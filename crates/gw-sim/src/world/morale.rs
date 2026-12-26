@@ -55,6 +55,20 @@ impl Toll {
 }
 
 impl Unit {
+    /// So many points less each heal gives to a foe that the party has already done much damage to: one for each half of its health that
+    /// it has lost to the party beyond the first whole, all together and also if it was healed since.
+    ///
+    /// The wiki does not know this. All of about 500 recorded heals of foes that had lost more than 1.5 times their health fit it exactly,
+    /// such as Orison of Healing, Healing Burst, Healing Light, Healing Touch and Infuse Health. Stolen health, what costs the foe its
+    /// own health, and heals of the party do not count.
+    pub(super) fn less_healing_of_worn(&self) -> f32 {
+        if !self.is_foe() {
+            return 0.0;
+        }
+        let times = self.toll.taken.0 / self.max_health.max(1) as f32;
+        ((2.0 * times).floor() - 2.0).max(0.0)
+    }
+
     /// Whether morale means anything for it. Foes, spirits, minions and pets have none.
     fn has_morale(&self) -> bool {
         self.is_party() || self.is_companion()

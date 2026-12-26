@@ -53,12 +53,17 @@ const HURT_MINIONS: f32 = 0.75;
 /// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
 /// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
 const ENERGY_FIRST: f32 = 0.47;
-/// A hero notices up to so much later that a skill has ended. Of 1,913 recorded
-/// interrupts of heroes 76% stopped a skill, 11% came too late and 13% began right after the skill. The wiki says that they are never
-/// late, but also that several can try to interrupt the same skill. With this it is 72%, and without it was 87 to 89%.
-const SEES_LATE: Duration = ms(100);
-/// It does not try to interrupt what would have ended this long before.
-const MISJUDGES: Duration = ms(350);
+/// How often a hero that is free uses an interrupt on somebody who uses a skill, each time that it thinks. In recordings of twenty maps
+/// heroes began 0.25 to 0.4 interrupts for each second that foes used a skill, as often right after it had begun as later, and
+/// whether it took 0.25 or 3 s: https://wiki.guildwars.com/wiki/Hero_behavior says that they have no reaction time.
+const HEROES_NOTICE: f32 = 0.09;
+/// The same for its own target, the only one for whom it has the interrupts that give no energy.
+const HEROES_NOTICE_TARGET: f32 = 0.22;
+/// The wiki also says that they are never late. But of 2,839 recorded interrupts 17% began after the skill was over, half of them because
+/// somebody else had stopped it, and all of these within so much time, as often early as late.
+const SAW_BEFORE: Duration = ms(650);
+/// So often a hero goes by what it saw then.
+const GOES_BY_BEFORE: f32 = 0.32;
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
@@ -153,11 +158,9 @@ const OVERLOOKS_SPELLS_OUT_OF_REACH: f32 = 0.05;
 /// Chance that it then thinks of a spell that is always ready.
 const FALLS_BACK_OUT_OF_REACH: f32 = 0.9;
 
-/// Heroes and foes notice that they can interrupt somebody at any time within so many times what the spell takes, as often early as
-/// late, and so sometimes not at all. In recordings of eight maps half of the interrupts of heroes began within 0.4 s of spells of
-/// 0.75 s, 0.5 s of those of 1 s, 0.6 s of those of 1.5 s, and 0.8 s of those of 2 s.
+/// Foes notice that they can interrupt somebody at any time within so many times what the spell takes, as often early as late,
 const NOTICES_WITHIN: f32 = 1.2;
-/// So much less often than heroes foes notice it. In recordings of eighteen maps they used such skills 55 times, and without this 80 times.
+/// and only in so many cases. In recordings of eighteen maps they used such skills 55 times, and without this 80 times.
 const FOES_NOTICE: f32 = 0.6;
 
 /// Heroes use these on the weakest foe in range, and not on the target of the player: with somebody weaker there than that one, 66% of
@@ -526,9 +529,8 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            let heals = |deed: &Deed| {
-                matches!(deed.what, Does::Heal(_)) && skill.aim.is_ally() && !skill.heals_aside
-            };
+            let heals =
+                |deed: &Deed| deed.heals_target() && skill.aim.is_ally() && !skill.heals_aside;
             let waits = waits_for_wounds(&skill).is_some();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
@@ -766,17 +768,21 @@ impl World {
             return Some((0, dead?.0));
         }
         if own.waits_to_interrupt(skill) {
-            // Heroes go by what they saw a moment ago
-            let late = match own.is_party() {
-                true => SEES_LATE.mul_f32(self.dice.roll()),
+            let is_hero = own.is_party();
+            let late = match is_hero && self.dice.roll() < GOES_BY_BEFORE {
+                true => SAW_BEFORE,
                 false => Duration::ZERO,
             };
             let target = self.whom_to_interrupt(index, skill, aim, late)?;
+            if is_hero {
+                let notices = match aim == Some(target) {
+                    true => HEROES_NOTICE_TARGET,
+                    false => HEROES_NOTICE,
+                };
+                return (self.dice.roll() < notices).then_some((1, target));
+            }
             // It sees what begins while it is busy with something else too, and then is quicker
-            let seen = self.units[target].last_cast.filter(|_| own.is_party());
-            let Some(cast) = self.units[target].cast.or(seen.map(|(cast, _)| cast)) else {
-                return (self.dice.roll() < 0.5).then_some((1, target));
-            };
+            let cast = self.units[target].cast?;
             let within = cast.done_at.saturating_sub(cast.begun_at);
             let within = within.mul_f32(NOTICES_WITHIN);
             let seen_for = self.now.saturating_sub(cast.begun_at);
@@ -787,18 +793,16 @@ impl World {
                 let left = within.saturating_sub(seen_for) + THINK;
                 THINK.as_secs_f32() / left.as_secs_f32()
             };
-            let part = match self.units[index].is_foe() {
-                true => part * FOES_NOTICE,
-                false => part,
-            };
-            return (self.dice.roll() < part).then_some((1, target));
+            return (self.dice.roll() < part * FOES_NOTICE).then_some((1, target));
         }
         let own_part = own.health_part();
         let is_spared = skill.spared_by_spirit && self.has_spirit_near(index);
         if skill.sacrifice > 0 && !is_spared && own_part < ENOUGH_TO_SACRIFICE {
             return None;
         }
-        if skill.needs_corpse && self.corpse_for(index).is_none()
+        // https://wiki.guildwars.com/wiki/Well_spell: "Monsters with a well spell will recklessly use it without a corpse available"
+        let can_pay = own.is_foe() && skill.without_corpse.is_some();
+        if skill.needs_corpse && !can_pay && self.corpse_for(index).is_none()
             || self.has_laid(index, skill.data.id)
         {
             return None;
@@ -806,7 +810,7 @@ impl World {
         if skill.aim.is_ally() {
             // https://wiki.guildwars.com/wiki/Spirit_Transfer: heroes use it within casting range of a spirit, also of the other side
             let has_spirit = self.spirit_to_drain(index).is_some();
-            if !skill.heals_aside && does(|does| matches!(does, Does::Heal(_))) {
+            if !skill.heals_aside && skill.deeds.iter().any(Deed::heals_target) {
                 let hurt = hurt(false).filter(|_| has_spirit || !costs_spirit);
                 if let Some(target) = hurt {
                     return Some((2, target));
@@ -865,7 +869,9 @@ impl World {
         if skill.deeds.iter().any(|deed| deed.to == To::NearestMinion) {
             let minion = &self.units[self.nearest_minion(index)?];
             let heals = |deed: &Deed| {
-                deed.to == To::Own && matches!(deed.what, Does::Heal(_) | Does::StealHealth(_))
+                let is_health =
+                    deed.what.gives_health() || matches!(deed.what, Does::StealHealth(_));
+                deed.to == To::Own && is_health
             };
             let takes = |does: &Does| {
                 matches!(
@@ -962,7 +968,7 @@ impl World {
                 let heals = |it: &Gives| matches!(it, Gives::HealthPips(pips) if *pips > 0.0);
                 deed.to == To::Own
                     && match &deed.what {
-                        Does::Heal(_) => true,
+                        Does::Heal(_) | Does::GainHealth(_) => true,
                         Does::Leaves(stay) => {
                             stay.on.is_empty()
                                 && !stay.gives.is_empty()
@@ -1002,6 +1008,9 @@ impl World {
         }
         match skill.aim {
             Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
+            // Foes use these again as soon as they can. Of 83 recorded uses of Tranquil Was Tanasen, which is ready after 10 s and lasts
+            // for 20, 36 were by somebody who had used it a while ago, mostly 11 to 15 s, and 14 of 56 of Grasping Was Kuurong after 20
+            Aim::Own if own.is_foe() && skill.kind == SkillKind::Item => Some((5, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly if is_for_front(skill) => {
                 self.who_is_in_front(index, skill).map(|it| (5, it))
@@ -1260,7 +1269,7 @@ impl World {
             return Some((3, index));
         }
         let pet = &self.units[self.pet_of(index)?];
-        if does(|does| matches!(does, Does::Heal(_))) {
+        if does(Does::gives_health) {
             return (pet.health_part() < HURT).then_some((3, index));
         }
         let aim = aim?;
@@ -1374,7 +1383,7 @@ impl World {
         let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
         let own = &self.units[index];
-        let stops_at = now + own.activation_of(skill);
+        let takes = own.activation_of(skill);
         let only_spells = skill
             .deeds
             .iter()
@@ -1384,11 +1393,11 @@ impl World {
             let cast = if own.is_party() {
                 let seen = unit.last_cast.filter(|(cast, at)| {
                     let is_seen = *at + late >= now && cast.begun_at + late <= now;
-                    is_seen && cast.done_at + MISJUDGES > stops_at
+                    is_seen && cast.done_at + late > now + takes
                 });
                 seen.map(|(cast, _)| cast)
             } else {
-                unit.cast.filter(|cast| cast.done_at > stops_at)
+                unit.cast.filter(|cast| cast.done_at > now + takes)
             };
             let Some(cast) = cast else {
                 return false;

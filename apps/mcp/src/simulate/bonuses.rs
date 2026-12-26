@@ -11,7 +11,7 @@ pub const DIVINE_FAVOR: &str = "Divine Favor";
 pub const ENERGY_STORAGE: &str = "Energy Storage";
 pub const SPAWNING_POWER: &str = "Spawning Power";
 const CRITICAL_STRIKES: &str = "Critical Strikes";
-const EXPERTISE: &str = "Expertise";
+pub const EXPERTISE: &str = "Expertise";
 const FAST_CASTING: &str = "Fast Casting";
 const LEADERSHIP: &str = "Leadership";
 const MYSTICISM: &str = "Mysticism";
@@ -81,8 +81,10 @@ pub fn of_skill(id: u32, skill: SimSkill, known: &Skill, rank: impl Fn(&str) -> 
 
     let fast = rank(FAST_CASTING) as f32;
     let faster = match kind {
-        SkillKind::Signet => 1.0 - 0.03 * fast,
-        kind if kind.is_spell() => 0.5f32.powf(fast / 15.0),
+        // The description says 3% for each rank with signets, but they follow the same formula: 0.4 s of 1 s with 15 and what makes it
+        // 20% faster in recordings
+        // https://wiki.guildwars.com/wiki/Fast_Casting
+        kind if kind.is_spell() || kind == SkillKind::Signet => 0.5f32.powf(fast / 15.0),
         _ => 1.0,
     };
     let sooner = if kind.is_spell() && known.list == "mesmer" {
@@ -144,6 +146,9 @@ mod tests {
         let orison = skill(281, FAST_CASTING);
         assert!(orison.contains("casts_in: Some(0.62"), "{orison}");
         assert!(orison.contains("recharges_in: Some(1.0)"), "{orison}");
+        // Signet of Clumsiness is faster by as much as a spell
+        let signet = skill(1657, FAST_CASTING);
+        assert!(signet.contains("casts_in: Some(0.62"), "{signet}");
         let surge = skill(39, FAST_CASTING);
         assert!(surge.contains("recharges_in: Some(0.7"), "{surge}");
     }

@@ -385,7 +385,7 @@ impl Reader<'_> {
                 self.does_now(Does::RemoveHex, To::Target);
             }
             ("Anthem of Purity", "remove_hex") => {
-                self.does_now(Does::RemoveHex, To::Party(EARSHOT));
+                self.does_now(Does::RemoveHex, To::Allies(EARSHOT));
                 // Before anything else is removed that would count
                 self.does_now(Does::DrainAsMany(EARSHOT), To::Own);
             }
@@ -791,7 +791,7 @@ impl Reader<'_> {
             }
             ("Angelic Bond", "immune") => {}
             ("Angelic Bond", "heal") => {
-                self.gives_to(To::Party(EARSHOT), lasts, Gives::Survives(points?));
+                self.gives_to(To::Allies(EARSHOT), lasts, Gives::Survives(points?));
             }
             ("Angelic Bond", _) => {}
             ("Life Barrier", "ends") => {
@@ -836,12 +836,12 @@ impl Reader<'_> {
                 }
             }
             ("Song of Concentration", "immune") => {
-                let to = To::Party(EARSHOT);
+                let to = To::Allies(EARSHOT);
                 self.gives_to(to, lasts, Gives::Immune(Immune::Interrupt));
                 self.holds_back(to, lasts, 1, When::UsesSkill);
             }
             ("Can't Touch This!", _) => {
-                let (to, times) = (To::Party(EARSHOT), self.times(effect)?);
+                let (to, times) = (To::Allies(EARSHOT), self.times(effect)?);
                 self.gives_to(to, lasts, Gives::TouchFails);
                 self.holds_back(to, lasts, times, When::Untouched);
             }

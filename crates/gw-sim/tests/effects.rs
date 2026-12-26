@@ -167,6 +167,84 @@ fn damage_can_go_by_the_energy_that_a_foe_has_lost() {
     assert_eq!(lost(4), [36.0]);
 }
 
+/// Whoever a foe has made, and what it loses by one skill of the player.
+fn made_by_a_foe_loses(made: Does, wanted: Who, deeds: impl IntoIterator<Item = Deed>) -> Vec<f32> {
+    let made = for_self(1, made).recharge(LONG);
+    let harm = skill(2, SkillKind::Spell, Aim::Foe, deeds);
+    let sim = start([caster(made)], [harm]);
+    wait_until_begun(&sim, 1);
+    wait(&sim, 500);
+    let target = Some(everybody(&sim, wanted)[0].id);
+    let slot = SkillSlot::new(1).unwrap();
+    send(&sim, Command::UseSkill { slot, target });
+    wait(&sim, 5_000);
+    hurt(&sim, wanted)
+}
+
+/// https://wiki.guildwars.com/wiki/Minion: "Minions have energy, even though they don't use it."
+#[test]
+fn minions_and_spirits_can_lose_energy_too() {
+    let deeds = || {
+        let burn = Deed::new(Does::LoseEnergy(3), To::Target);
+        let harm = Deed::new(damage(0), To::Target);
+        [burn, harm.for_each(Each::Points(9), Per::EnergyLost, None)]
+    };
+    let minion = Does::Spawn(servant());
+    assert_eq!(
+        made_by_a_foe_loses(minion, Who::MinionOfFoe, deeds()),
+        [27.0]
+    );
+    let spirit = Does::Summon(Spirit::new(10, LONG));
+    assert_eq!(
+        made_by_a_foe_loses(spirit, Who::SpiritOfFoe, deeds()),
+        [27.0]
+    );
+}
+
+/// All of 22 Enfeebling Touches on spirits were told in recordings, unlike what Spirit Transfer takes from them.
+#[test]
+fn what_a_skill_takes_from_a_spirit_is_told_but_not_if_it_is_its_price() {
+    let spirit = || Does::Summon(Spirit::new(10, LONG));
+    let touch = Deed::new(Does::LoseHealth(85), To::Target);
+    assert_eq!(
+        made_by_a_foe_loses(spirit(), Who::SpiritOfFoe, [touch]),
+        [85.0]
+    );
+    // None of 540 Spirit Transfers told what it takes
+    let price = Deed::new(Does::LoseHealth(85), To::NearestAnySpirit);
+    assert_eq!(made_by_a_foe_loses(spirit(), Who::SpiritOfFoe, [price]), []);
+}
+
+/// https://wiki.guildwars.com/wiki/Armor_of_Salvation_(skill): "damage dealt to you is reduced by 5". Recorded hits of Energy Surge were
+/// 5 less too, though it ignores armor. Health that is lost or stolen is no damage.
+#[test]
+fn damage_that_ignores_armor_is_less_for_those_who_take_less_from_all_damage() {
+    let loses = |does| {
+        let sturdy = idle(900.0).fighter(unarmed().less_damage(5));
+        foes_lose([sturdy], vec![at_foe(1, does)])
+    };
+    assert_eq!(loses(damage(77)), [72.0]);
+    assert_eq!(loses(Does::LoseHealth(77)), [77.0]);
+    assert_eq!(loses(Does::StealHealth(77)), [77.0]);
+}
+
+/// In recordings foes used Tranquil Was Tanasen again after 11 to 15 s, though it lasts for 20.
+#[test]
+fn foes_use_an_item_spell_again_while_they_still_hold_the_item() {
+    let takes = Deed::new(stays(Gives::Immune(Immune::KnockDown)), To::Own);
+    let uses = |kind| {
+        let ashes = skill(1, kind, Aim::Own, [takes.clone()]).recharge(ms(5_000));
+        let sim = start([caster(ashes)], []);
+        wait_until_begun(&sim, 1);
+        wait(&sim, 30_000);
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
+            .count()
+    };
+    assert!(uses(SkillKind::Item) >= 3);
+    assert_eq!(uses(SkillKind::Enchantment), 1);
+}
+
 /// Everything that a trap does waits for the first who comes near, and it happens once.
 #[test]
 fn a_trap_waits_until_a_foe_comes_near() {
@@ -191,6 +269,40 @@ fn a_trap_waits_until_a_foe_comes_near() {
     };
     assert_eq!(lost(1_200.0), [50.0]);
     assert!(lost(0.0).is_empty());
+}
+
+/// "Its effects will trigger if a foe walks in adjacent range of where it is placed", which is 166:
+/// https://wiki.guildwars.com/wiki/Trap. Recorded ones waited a second after the last who came near.
+#[test]
+fn a_trap_goes_off_a_second_after_the_last_foe_has_come() {
+    let around = To::FoesAround {
+        range: NEARBY,
+        with_target: true,
+        most: None,
+    };
+    let hits = |foes: Vec<Foe>| {
+        let trap = Does::Lay(vec![Deed::new(damage(50), around)]);
+        let trap = skill(1, SkillKind::Trap, Aim::Own, [Deed::new(trap, To::Own)]);
+        let sim = start(foes, [trap]);
+        use_skill(&sim, 1);
+        wait(&sim, 15_000);
+        let log = sim.log();
+        let done = |it: &&Entry| matches!(it.what, Happened::SkillUsed { .. });
+        let laid = log.iter().find(done).unwrap().at;
+        let hits = log
+            .iter()
+            .filter(|it| matches!(it.what, Happened::Hurt { points, .. } if points > 0.0));
+        hits.map(|it| it.at - laid).collect::<Vec<_>>()
+    };
+    let after = hits(vec![idle(160.0)]);
+    assert_eq!(after.len(), 1);
+    assert!(after[0].abs_diff(ms(1_000)) <= ms(20), "{after:?}");
+    assert!(hits(vec![idle(180.0)]).is_empty());
+    // The second one comes 0.87 s later, at 288 a second, and so the first one is not hit alone
+    let comes = |x: f32| idle(x).notices(1_500.0);
+    let after = hits(vec![comes(900.0), comes(1_150.0)]);
+    assert_eq!(after.len(), 2);
+    assert_eq!(after[0], after[1]);
 }
 
 /// Ward Against Elements: 24 more armor let through 66 of 100, as long as one stands in it.
@@ -2103,6 +2215,30 @@ fn an_attack_can_be_ready_again_after_several_hits() {
     assert!(!is_ready(&[]));
 }
 
+/// https://wiki.guildwars.com/wiki/Rending_Sweep: "If an enchantment was lost, you remove an enchantment from each foe you hit."
+/// https://wiki.guildwars.com/wiki/Wounding_Strike says it of a condition. Here it is damage, which is easier to see.
+#[test]
+fn an_enchantment_given_up_for_a_scythe_attack_counts_for_all_who_are_hit() {
+    let foes_lose = |slots: &[u8]| {
+        let stays = Deed::new(stays(Gives::HealthPips(1.0)), To::Own);
+        let own = skill(1, SkillKind::Enchantment, Aim::Own, [stays]);
+        let gives_up = Deed::new(Does::RemoveKind(SkillKind::Enchantment, 1), To::Own);
+        let hurts = Deed::new(damage(40), To::Target).only_if(OnlyIf::Removed);
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = map.foe(idle(100.0)).foe(idle(120.0));
+        let character = player([own, attack(2, [gives_up, hurts])]);
+        let character = character.fighter(unarmed().strikes_more(2));
+        let sim = Scenario::new(map).player(character).start();
+        for slot in slots {
+            use_skill(&sim, *slot);
+            wait(&sim, 1_500);
+        }
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(foes_lose(&[1, 2]), [40.0, 40.0]);
+    assert_eq!(foes_lose(&[2]), []);
+}
+
 /// https://wiki.guildwars.com/wiki/Calculated_Risk: the damage goes to whoever attacks, and at most so much.
 #[test]
 fn an_attack_can_hit_its_own_user() {
@@ -2902,6 +3038,47 @@ fn spirits_gain_health_but_cannot_be_healed() {
     assert_eq!(gets(Does::GainHealth(30)), 30.0);
 }
 
+/// https://wiki.guildwars.com/wiki/Spirit: they "are affected by chant and shout skills unless they specifically state that 'Does not
+/// affect Spirits.'"
+#[test]
+fn shouts_for_all_allies_reach_spirits_but_other_skills_do_not() {
+    let after = |kind| {
+        let spirit = for_self(1, Does::Summon(Spirit::new(10, LONG)));
+        let wound = Deed::new(Does::LoseHealth(50), To::Spirits(1_000.0));
+        let wound = skill(2, SkillKind::Other, Aim::Own, [wound]);
+        let gains = Deed::new(Does::GainHealth(30), To::Allies(1_000.0));
+        let gains = skill(3, kind, Aim::Own, [gains]);
+        spirits(&use_all([idle(900.0)], vec![spirit, wound, gains]))[0]
+    };
+    assert_eq!(after(SkillKind::Shout) - after(SkillKind::Spell), 30.0);
+}
+
+/// Recorded heals of foes were less by one point for each half of its health that a foe had lost to the party beyond the first whole.
+#[test]
+fn heals_give_less_to_a_foe_that_has_lost_much_already() {
+    let heals = for_self(9, Does::Heal(600)).recharge(ms(1_000));
+    let sim = start([caster(heals)], [at_foe(1, damage(650)).recharge(ms(500))]);
+    let healed = || {
+        let log = sim.log().into_iter();
+        let points = log.filter_map(|it| match it.what {
+            Happened::Healed { points, .. } => Some(points.round()),
+            _ => None,
+        });
+        points.collect::<Vec<_>>()
+    };
+    // It has lost 0.65, 1.3, 1.95 and 2.6 times its health
+    for count in 1..=4 {
+        use_skill(&sim, 1);
+        // Foes do not always use it at once
+        let is_healed = (0..60).any(|_| {
+            wait(&sim, 1_000);
+            healed().len() == count
+        });
+        assert!(is_healed, "{:?} {:?}", healed(), hurt(&sim, Who::Foe));
+    }
+    assert_eq!(healed(), [600.0, 600.0, 599.0, 597.0]);
+}
+
 /// Reverse Hex: a hit that is kept off completely uses it up too.
 #[test]
 fn a_protection_is_used_up_by_the_hit_that_it_keeps_off() {
@@ -3016,4 +3193,131 @@ fn whoever_dies_drops_the_ashes() {
         vec![ashes, for_self(2, Does::LoseHealth(1_000))],
     );
     assert_eq!(hurt(&sim, Who::Foe), [11.0]);
+}
+
+/// "using a new Stance will replace the previous one", and "the original stance ends just before the new stance takes effect"
+/// https://wiki.guildwars.com/wiki/Stance. The same goes for glyphs and weapon spells, but renewing one is no end:
+/// https://wiki.guildwars.com/wiki/Effect
+#[test]
+fn what_takes_the_place_of_another_one_ends_it() {
+    let lost = |kind, second: u32, lasts: Duration| {
+        let ends = Stay::new(LONG).on(When::Ends, Deed::new(damage(30), foes_near()));
+        let first = skill(
+            1,
+            kind,
+            Aim::Own,
+            [Deed::new(Does::Leaves(ends.clone()), To::Own)],
+        );
+        let other = match second {
+            1 => ends,
+            _ => Stay::new(lasts).gives(Gives::Armor(10)),
+        };
+        let other = Deed::new(Does::Leaves(other), To::Own);
+        let mut other = skill(second, kind, Aim::Own, [other]);
+        if second == 1 {
+            other = other.recharge(ms(0));
+        }
+        let sim = use_all([idle(900.0)], vec![first, other]);
+        hurt(&sim, Who::Foe)
+    };
+    for kind in [SkillKind::Stance, SkillKind::Glyph, SkillKind::Weapon] {
+        assert_eq!(lost(kind, 2, LONG), [30.0], "{kind:?}");
+        assert!(lost(kind, 1, LONG).is_empty(), "{kind:?}");
+    }
+    // Two enchantments stay beside each other
+    assert!(lost(SkillKind::Enchantment, 2, LONG).is_empty());
+}
+
+/// "If the current attribute rank would lower the values, the enchantment will continue at the higher values until the original
+/// enchantment expires." https://wiki.guildwars.com/wiki/Enchantment_spell
+#[test]
+fn a_weaker_enchantment_does_not_take_the_place_of_a_stronger_one() {
+    let lost = |first: (u64, i32), second: (u64, i32)| {
+        let armor = |(seconds, points): (u64, i32)| {
+            let stay = Stay::new(Duration::from_secs(seconds)).gives(Gives::Armor(points));
+            let deed = Deed::new(Does::Leaves(stay), To::Own);
+            skill(1, SkillKind::Enchantment, Aim::Own, [deed])
+        };
+        let fire = Does::Damage(100, Some(DamageKind::Fire));
+        let fire = at_foe(3, fire).activation(ms(4_000)).recharge(LONG);
+        let sim = start([caster(fire)], [armor(first), armor(second)]);
+        for slot in [1, 2] {
+            use_skill(&sim, slot);
+            wait(&sim, 1_100);
+        }
+        wait(&sim, 9_000);
+        hurt(&sim, Who::Party)
+    };
+    // 40 more armor halves it
+    assert_eq!(lost((60, 40), (50, 0)), [50.0]);
+    assert_eq!(lost((50, 0), (60, 40)), [50.0]);
+}
+
+/// "a trap always lasts for 90 seconds, and will automatically trigger themselves once that time has passed", and nothing says that
+/// somebody has only one of a kind. https://wiki.guildwars.com/wiki/Trap
+#[test]
+fn traps_go_off_when_their_time_is_over() {
+    let near = To::FoesAround {
+        range: 2_000.0,
+        with_target: true,
+        most: None,
+    };
+    let trap = Does::Lay(vec![Deed::new(damage(50), near)]);
+    let trap = skill(1, SkillKind::Trap, Aim::Own, [Deed::new(trap, To::Own)]).recharge(ms(0));
+    let sim = start([idle(900.0)], [trap]);
+    for _ in 0..2 {
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+    }
+    wait(&sim, 84_000);
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    wait(&sim, 5_000);
+    assert_eq!(hurt(&sim, Who::Foe), [50.0, 50.0]);
+}
+
+/// Recorded: Double Dragon hits 1, 2, 3, 4, 5 and 6 seconds after it was cast, whenever that was.
+#[test]
+fn what_works_each_second_counts_from_its_own_begin() {
+    let each = Deed::new(damage(7), To::Holder);
+    let every_other = Deed::new(damage(9), To::Holder);
+    let hex = Stay::new(ms(4_000))
+        .on(When::EachSecond, each)
+        .on(When::Every(2), every_other);
+    let hex = at_foe(1, Does::Leaves(hex)).activation(ms(370));
+    let sim = start([idle(900.0)], [hex]);
+    wait(&sim, 640);
+    use_skill(&sim, 1);
+    wait(&sim, 8_000);
+    let log = sim.log();
+    let done = |it: &&Entry| matches!(it.what, Happened::SkillUsed { .. });
+    let since = log.iter().find(done).unwrap().at;
+    let hits = |wanted: f32| -> Vec<Duration> {
+        let hits = log.iter().filter(
+            |it| matches!(it.what, Happened::Hurt { points, .. } if points.round() == wanted),
+        );
+        hits.map(|it| it.at - since).collect()
+    };
+    assert_eq!(hits(7.0), [1_000, 2_000, 3_000, 4_000].map(ms));
+    assert_eq!(hits(9.0), [2_000, 4_000].map(ms));
+}
+
+/// "If you cast this skill while you're not otherwise overcast [...] this skill will give you only 4 energy and 23 health", because a
+/// third of a point is gone by then. https://wiki.guildwars.com/wiki/Second_Wind
+#[test]
+fn a_part_of_a_point_of_overcast_counts_too() {
+    let each = |does, points| {
+        Deed::new(does, To::Own).for_each(Each::Points(points), Per::OwnOvercast, None)
+    };
+    let deeds = [each(Does::GainEnergy(0), 1), each(Does::GainHealth(0), 5)];
+    let second_wind = SimSkill::real(SkillId(1088), 0, Effect::Nothing).unwrap();
+    let second_wind = second_wind.does(SkillKind::Spell, Aim::Own, deeds);
+    let sim = start([idle(900.0)], [second_wind]);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    let log = sim.log().into_iter();
+    let healed = log.filter_map(|it| match it.what {
+        Happened::Healed { points, .. } => Some(points),
+        _ => None,
+    });
+    assert_eq!(healed.collect::<Vec<_>>(), [23.0]);
 }

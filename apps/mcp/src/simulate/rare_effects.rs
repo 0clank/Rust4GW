@@ -129,13 +129,6 @@ impl Reader<'_> {
                 let deed = deed.for_each(each, Per::MostHealth, None);
                 self.does_when(To::Own, lasts, When::GetsCondition, deed);
             }
-            ("Life Transfer", "health_regeneration") if only_if.is_some() => {
-                let stay = Stay::new(lasts).gives(Gives::HealthPips(1.0));
-                let each = Each::Points(points?);
-                let deed = Deed::new(Does::Leaves(stay), To::Own);
-                let of = Per::FoeAtTarget(ADJACENT as u32);
-                self.deeds.push(deed.for_each(each, of, None));
-            }
             ("Star Burst", "energy_gain") => {
                 let each = Each::Points(points?);
                 let deed = Deed::new(Does::GainEnergy(0), To::Own);
@@ -389,10 +382,10 @@ impl Reader<'_> {
                     Deed::new(Does::LoseHealth(points?), nearest),
                     Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
-                self.once(To::Party(NEARBY), effect, When::UsesSkill, deeds);
+                self.once(To::Allies(NEARBY), effect, When::UsesSkill, deeds);
             }
             ("Song of the Mists", "energy_regeneration") => {
-                self.gives_to(To::Party(NEARBY), lasts, Gives::EnergyPips(points? as f32));
+                self.gives_to(To::Allies(NEARBY), lasts, Gives::EnergyPips(points? as f32));
             }
             ("Song of the Mists", "ends") => {}
             ("Vengeance", "resurrect") => {
@@ -422,10 +415,6 @@ impl Reader<'_> {
             }
             // Whoever dies with it on gets no death penalty in any case
             ("Vengeance", "immune") => {}
-            ("Blessing of the Kirin", "remove_condition") => {
-                let deed = Deed::new(Does::RemoveCondition(1, None), To::Holder);
-                self.once(To::Party(NEARBY), effect, When::UsesSkill, [deed]);
-            }
             ("Blessing of the Kirin", "ends") => {}
             ("Death's Retreat", "shadow_step") => {
                 self.does_now(Does::StepToTarget, To::Target);
@@ -516,7 +505,7 @@ impl Reader<'_> {
             }
             ("Plague Sending", "other") => {}
             ("Never Give Up!", "energy_gain") => {
-                let deed = Deed::new(Does::GainEnergy(points?), To::Party(EARSHOT));
+                let deed = Deed::new(Does::GainEnergy(points?), To::Allies(EARSHOT));
                 self.deeds.push(deed.against([Against::HealthBelow(75)]));
             }
             ("Judge's Intervention", "immune") => {
@@ -590,13 +579,13 @@ impl Reader<'_> {
                 let does = self.condition_of(effect, Condition::Weakness)?;
                 let deed = Deed::new(does, To::Target);
                 let eight = Duration::from_secs(8);
-                self.does_when(To::Party(EARSHOT), eight, When::HitsWithSkill, deed);
-                let stay = self.stay(To::Party(EARSHOT), eight);
+                self.does_when(To::Allies(EARSHOT), eight, When::HitsWithSkill, deed);
+                let stay = self.stay(To::Allies(EARSHOT), eight);
                 *stay = stay.clone().counted(1, When::HitsWithSkill);
             }
             ("Anthem of Disruption", "interrupt") => {
                 let deed = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
-                self.once(To::Party(EARSHOT), effect, When::HitsWithSkill, [deed]);
+                self.once(To::Allies(EARSHOT), effect, When::HitsWithSkill, [deed]);
             }
             ("Charging Strike", "more_attack_damage") => {
                 self.gives_to(To::Own, lasts, Gives::StrikeHarder(points? as i32));

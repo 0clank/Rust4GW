@@ -385,9 +385,9 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
 }
 
 /// Heroes have no reaction time and may interrupt the same skill: https://wiki.guildwars.com/wiki/Hero_behavior
-/// As in recordings: each time is as likely as the others, up to 1.2 times what the skill takes.
+/// As in recordings: each moment is as likely as the others, so what takes longer is stopped more often.
 #[test]
-fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
+fn heroes_are_as_likely_to_interrupt_at_each_moment_of_a_skill() {
     let part_stopped = |takes| {
         let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
         let interrupt = SimSkill::new(2, Effect::Nothing)
@@ -408,15 +408,15 @@ fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
         });
         stopped.count() as f32 / 300.0
     };
-    // It has 0.75 of 1.2 s to notice
+    // It thinks 7 or 8 times in 0.75 s, goes by what is so now in 68% of them, and then acts in 22%. So 68 to 73% are in time
     let short = part_stopped(1_000);
-    assert!((0.53..0.72).contains(&short), "{short}");
+    assert!((0.6..0.81).contains(&short), "{short}");
+    // 37 times
     let long = part_stopped(4_000);
-    // 3.75 of 4.8 s
-    assert!((0.69..0.87).contains(&long), "{long}");
+    assert!(long > 0.95, "{long}");
 }
 
-/// The wiki says that their interrupts are never late: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 11% are.
+/// The wiki says that their interrupts are never late: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 17% are.
 #[test]
 fn heroes_rarely_interrupt_too_late_and_do_not_try_what_takes_too_long() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
@@ -441,13 +441,14 @@ fn heroes_rarely_interrupt_too_late_and_do_not_try_what_takes_too_long() {
         (used(2), used(1))
     };
     let count = |takes, spell_takes, how| {
-        let all = (0..40).filter(|&seed| ends(takes, spell_takes, seed) == how);
+        let all = (0..100).filter(|&seed| ends(takes, spell_takes, seed) == how);
         all.count()
     };
-    let late = count(250, 1_500, (true, true));
-    assert!((1..=12).contains(&late), "{late} of 40");
-    assert!(count(250, 1_500, (true, false)) > late);
-    assert_eq!(count(9_000, 8_000, (false, true)), 40);
+    // In time are 2 or 3 moments, with 15% each. In 0.25 s more it goes 2 or 3 times by what it saw before, with 7% each
+    let late = count(250, 500, (true, true));
+    assert!((3..=22).contains(&late), "{late} of 100");
+    assert!(count(250, 500, (true, false)) > late);
+    assert_eq!(count(9_000, 8_000, (false, true)), 100);
 }
 
 /// In three recordings heroes used Cry of Frustration 154 times, and 2 of them were on an attack skill.
@@ -3033,7 +3034,7 @@ fn walks_as(fighter: Fighter, all: &[Gives]) -> f32 {
 /// The example of the wiki: Flail and "Fall Back!" are 89.1%.
 // https://wiki.guildwars.com/wiki/Effect_stacking and https://wiki.guildwars.com/wiki/Speed_boost
 #[test]
-fn faster_and_slower_multiply_and_several_skills_give_at_most_34_percent() {
+fn faster_and_slower_multiply_and_several_skills_have_a_limit() {
     let is = |all: &[Gives], wanted: f32| {
         let found = walks(all);
         assert!((found - wanted).abs() < 0.02, "{found} instead of {wanted}");

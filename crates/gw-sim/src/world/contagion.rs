@@ -43,6 +43,11 @@ fn kind(unit: &Unit) -> Option<Kind<'_>> {
     }
 }
 
+/// Two whose kind is not known are not alike.
+pub(super) fn is_of_same_kind(one: &Unit, other: &Unit) -> bool {
+    kind(one).is_some_and(|it| kind(other).as_ref() == Some(&it))
+}
+
 fn spreads(stay: &Stay) -> bool {
     stay.spreads || stay.condition == Some(Condition::Disease)
 }

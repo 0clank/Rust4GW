@@ -40,7 +40,7 @@ impl Reader<'_> {
             ("Fall Back!" | "Incoming!", "heal") => {
                 let heals = Deed::new(Does::Heal(points?), To::Holder)
                     .only_if(OnlyIf::HolderIs(While::Moving));
-                let allies = To::Party(range::exact::EARSHOT);
+                let allies = To::Allies(range::exact::EARSHOT);
                 self.does_when(allies, lasts?, When::EachSecond, heals);
             }
             ("Defensive Stance", "adrenaline_gain") => {

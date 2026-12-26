@@ -260,7 +260,7 @@ impl Gear {
             return skill;
         }
         let skill = if uses_corpse && self.corpses_faster {
-            skill.slower_by(0.75)
+            skill.worn_faster(25)
         } else {
             skill
         };

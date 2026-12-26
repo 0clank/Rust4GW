@@ -208,17 +208,20 @@ fn the_same_hex_of_two_allies_ends_twice() {
     );
 }
 
-/// https://wiki.guildwars.com/wiki/Arcane_Conundrum: "Unlike other hexes that affect the caster, this one doesn't end if the caster
-/// dies"
+/// https://wiki.guildwars.com/wiki/Death has Life Siphon in its list of "hexes that are automatically removed when the caster dies".
+/// The pages of the other two say: "Unlike other hexes that affect the caster, this one doesn't end if the caster dies".
 #[test]
-fn hexes_that_do_something_for_their_maker_end_with_it() {
-    let goes_on = |to: To| {
+fn some_hexes_end_with_their_maker() {
+    const LIFE_SIPHON: u32 = 109;
+    const ARCANE_CONUNDRUM: u32 = 36;
+    const RENEWING_SURGE: u32 = 1478;
+    let goes_on = |id: u32| {
         let stay = Stay::new(LONG)
             .on(When::EachSecond, Deed::new(damage(7), To::Holder))
-            .on(When::Uses(Which::All), Deed::new(Does::GainEnergy(1), to));
-        let foe = caster(hex(9, stay).recharge(LONG)).health(100);
+            .on(When::Ends, Deed::new(Does::GainEnergy(1), To::Own));
+        let foe = caster(hex(id, stay).recharge(LONG)).health(100);
         let sim = start([foe], [at_foe(1, damage(200))]);
-        wait_until_begun(&sim, 9);
+        wait_until_begun(&sim, id);
         wait(&sim, 2_000);
         assert!(!hurt(&sim, Who::Party).is_empty());
         use_on(&sim, 1, 0);
@@ -227,8 +230,9 @@ fn hexes_that_do_something_for_their_maker_end_with_it() {
         wait(&sim, 4_000);
         hurt(&sim, Who::Party).len() > before
     };
-    assert!(!goes_on(To::Own));
-    assert!(goes_on(To::Holder));
+    assert!(!goes_on(LIFE_SIPHON));
+    assert!(goes_on(ARCANE_CONUNDRUM));
+    assert!(goes_on(RENEWING_SURGE));
 }
 
 /// https://wiki.guildwars.com/wiki/Life_Siphon: "Multiple copies on different foes have cumulative health regeneration effect", and

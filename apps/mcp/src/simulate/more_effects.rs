@@ -212,7 +212,8 @@ impl Reader<'_> {
             }) = only_if.and_then(words::sense)
         {
             let (each, lasts) = (self.points(effect)?, self.lasts(effect)?);
-            let sign = if effect.less { -1.0 } else { 1.0 };
+            let is_less = effect.less || self.number(&effect.amount).is_some_and(|it| it < 0.0);
+            let sign = if is_less { -1.0 } else { 1.0 };
             let does = Does::Leaves(Stay::new(lasts).gives(Gives::HealthPips(sign)));
             let deed = Deed::new(does, self.more_to(effect)?);
             let most = Some(most.unwrap_or(MOST_PIPS).min(MOST_PIPS));
@@ -407,6 +408,13 @@ impl Reader<'_> {
                 return Some(deed.against([Against::AnyCondition]));
             }
             Some("foe above 50% health") => return Some(deed.against([Against::HealthAbove(50)])),
+            // This is about the target, not about whoever uses the skill
+            Some("ally is under a weapon spell") => {
+                return Some(deed.against([Against::Has(SkillKind::Weapon)]));
+            }
+            Some("below 50% health") if deed.to == To::Target => {
+                return Some(deed.against([Against::HealthBelow(50)]));
+            }
             Some("same as damage prevented, at most this") => {
                 let most = self.points(effect);
                 return Some(deed.for_each(Each::Points(1), Per::DamageKeptOff, most));
@@ -452,7 +460,10 @@ impl Reader<'_> {
             Some("each second after trap triggered") => {
                 let times = self.number(&effect.times);
                 let times = times.or(self.lasts(effect).map(|it| it.as_secs_f32()))?;
-                for second in 1..=times as u64 {
+                // It goes off a second after somebody came. In recordings the first hit of Spike Trap comes together with that of
+                // Viper's Nest, and the second one a second later
+                self.trap.push(deed.clone());
+                for second in 1..times as u64 {
                     self.trap.push(after(second, deed.clone()));
                 }
             }
@@ -550,7 +561,11 @@ impl Reader<'_> {
                 }
             }
             (Some("allies" | "party"), Some(range)) if is_trap => To::AlliesAround(range),
-            (Some("allies" | "party"), Some(range)) => To::Party(range),
+            (Some("allies"), Some(range)) if effect.around.as_deref() == Some("target") => {
+                To::AlliesAround(range)
+            }
+            (Some("allies"), Some(range)) => To::Allies(range),
+            (Some("party"), Some(range)) => To::Party(range),
             (Some("party"), None) => To::Party(range::exact::PARTY),
             (Some("minions"), range) => To::Minions(range.unwrap_or(range::exact::SPIRIT)),
             _ => self.to(effect)?,
@@ -750,9 +765,7 @@ impl Reader<'_> {
         let on = on?;
         if let Some(step) = seconds_between(on) {
             let all = self.stays_for(effect).filter(|it| *it < UNTIL_REMOVED)?;
-            for second in (step..=all.as_secs()).step_by(step as usize) {
-                self.deeds.push(after(second, deed.clone()));
-            }
+            self.does_each(effect, step, all, deed);
             return Some(());
         }
         let by_hit = effect.only_if.as_deref() == Some("hit by physical damage");
@@ -825,7 +838,7 @@ impl Reader<'_> {
                 let with_holder = is_hex;
                 (user, To::FoesAroundHolder { range, with_holder })
             }
-            To::Party(range) => (To::Party(range), To::Holder),
+            to @ (To::Party(_) | To::Allies(_)) => (to, To::Holder),
             To::Target => {
                 let is_for_other = effect.to.as_deref() == Some("attacker")
                     || is_for_target
