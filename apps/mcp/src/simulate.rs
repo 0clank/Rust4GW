@@ -17,6 +17,7 @@ mod last_effects;
 mod minions;
 mod mission_skills;
 mod more_effects;
+mod patrols;
 mod pets;
 mod player_skills;
 mod prepares;
@@ -45,7 +46,7 @@ use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Consumable, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
+    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
 };
 use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
@@ -110,13 +111,17 @@ const HARDLY_USED: f32 = 0.1;
 const PASSIVE_UP_TO: u8 = 2;
 /// Longer than any fight. A morale boost ends it.
 const NEVER: Duration = Duration::from_secs(1_000_000);
-/// So far foes walk back and forth that nobody has watched for long. https://wiki.guildwars.com/wiki/Foe says that they wander, and has
-/// no number. In recordings of four maps they were 600 to 1,000 away from where they were first seen after 20 to 60 s.
-const WANDERS: f32 = 800.0;
-/// Directions that are tried for that.
-const WAYS: u32 = 8;
-/// The usual speed of foes on patrol in the database.
-const PATROL_SPEED: f32 = 130.0;
+/// https://wiki.guildwars.com/wiki/Movement has no number. Recorded of players, heroes and most foes, without what makes them faster.
+const SPEED: f32 = 288.0;
+/// That of foes on patrol. Three of four kinds in the database walk as fast.
+const PATROL_SPEED: f32 = 100.0;
+/// Foes that run have at least this speed in hard mode, and those on patrol the other. The slowest known kinds have 266 and 80.
+const SLOWEST_RUN: f32 = 250.0;
+const SLOWEST_PATROL: f32 = 75.0;
+/// Nobody who only walks is faster in hard mode, and a group was seen running at least so often before it counts as one that always
+/// runs on its patrol. Fewer looks can be foes that only catch up with the others.
+const WALKING: f32 = 250.0;
+const RUNS_IN_LOOKS: u32 = 5;
 /// Rank of a title of the player, if it is not written down. In recordings, Sunspear is this.
 const RANK_OF_TITLE: u32 = 5;
 /// In all recordings Summon Spirits gave the 87 health of this rank.
@@ -149,6 +154,9 @@ fn rank_of_title(name: &str) -> u32 {
 /// In hard mode. Measured: the time between two attacks is mostly multiplied with 0.67, and foes used Pain, Wanderlust, Water
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
+/// https://wiki.guildwars.com/wiki/Speed_boost: "33-50% faster than normal". Recorded: 383 of most kinds, whose own speed is 288, and 133
+/// of 100 on patrol.
+const MOVES_FASTER_IN_HARD_MODE: u32 = 33;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
 /// Skills of 2 seconds or more take less time in hard mode by https://wiki.guildwars.com/wiki/Hard_mode, 33 to 50% less by
 /// https://guildwars.fandom.com/wiki/Hard_mode. But foes took the full time for all of about 540 recorded ones, as Kindle Arrows,
@@ -897,6 +905,10 @@ impl<'a> Loader<'a> {
                 missing.insert(what);
             }
         }
+        // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
+        ground = world::doors(self.home, id.0)?
+            .into_iter()
+            .fold(ground, Ground::door);
         let mut foes = Vec::new();
         self.places = world::places_of(self.home, id.0)?;
 
@@ -914,12 +926,10 @@ impl<'a> Loader<'a> {
         let camps = self.camps(id, &models)?;
         for group in running::groups(&seen, &camps) {
             let hides = group.foes.iter().any(|it| it.appeared && !it.walking);
-            let way = match group.foes.first() {
-                Some(first) if group.way.len() < 2 && !hides => {
-                    let at = Position::new(first.x as f32, first.y as f32);
-                    wanders(&ground, at, first.plane, group.number)
-                }
-                _ => group.way.clone(),
+            let stops = if hides || patrols::stands(&group) {
+                Vec::new()
+            } else {
+                patrols::stops(&group)
             };
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
@@ -933,7 +943,12 @@ impl<'a> Loader<'a> {
                     Some(camp) => foe.camp(camp.number, camp.fights.iter().copied()),
                     None => foe,
                 };
-                foes.push(foe.patrols(PATROL_SPEED, patrol(&way, at)));
+                let speed = self.speed_on_patrol(spawn.model, runs_on_patrol(&group.speeds));
+                let stops = patrols::places(&group, &stops, at);
+                foes.push(
+                    foe.patrols(speed, stops)
+                        .waits(patrols::waits(group.number)),
+                );
             }
         }
         Ok(Place {
@@ -962,6 +977,16 @@ impl<'a> Loader<'a> {
         }
         let camps = camps::camps(&foes, &world::rivals(self.home, map.0)?);
         Ok(models.iter().copied().zip(camps).collect())
+    }
+
+    /// Without what makes it faster in hard mode.
+    fn speed_on_patrol(&self, model: u32, runs: bool) -> f32 {
+        let stats = self.kinds.get(&model).into_iter();
+        let stats = stats.flat_map(|kind| &kind.stats).filter(|it| it.hard);
+        if runs {
+            return own_speed(stats.map(|it| &it.speed), SLOWEST_RUN).unwrap_or(SPEED);
+        }
+        own_speed(stats.map(|it| &it.patrol_speed), SLOWEST_PATROL).unwrap_or(PATROL_SPEED)
     }
 
     fn foe(&mut self, map: MapId, model: u32, level: u8, at: Position) -> Answer<Foe> {
@@ -1034,15 +1059,14 @@ impl<'a> Loader<'a> {
         let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
         let weapon = weapon.ok_or("the database has no wands")?;
         let mut weapon = weapon.in_hard_mode().stronger(strength);
-        weapon.reach = self
-            .reaches
-            .get(&model)
-            .map_or(weapon.reach, |it| *it as f32);
+        if let Some(reach) = self.reaches.get(&model) {
+            weapon = weapon.reaching(*reach as f32);
+        }
         let health = match own.and_then(Numbers::own_health) {
             Some(health) => health,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
         };
-        let speed = own.and_then(Numbers::running_speed);
+        let speed = own_speed(stats.iter().map(|it| &it.speed), SLOWEST_RUN);
         let ranks: BTreeMap<String, u32> = known
             .iter()
             .flat_map(|it| it.hard_attributes.clone())
@@ -1070,7 +1094,8 @@ impl<'a> Loader<'a> {
         // https://wiki.guildwars.com/wiki/Primary_attribute
         let stored = 3 * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
-            .speed(speed.unwrap_or(380.0))
+            .speed(speed.unwrap_or(SPEED))
+            .moves_faster(MOVES_FASTER_IN_HARD_MODE)
             .energy(energy.0 + stored)
             .energy_pips(energy.1 + MORE_ENERGY_OF_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
@@ -1416,8 +1441,10 @@ impl<'a> Loader<'a> {
         };
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         let casts = casts.max(FASTEST_CASTS);
-        // rules in world.db: move_speed and fastest_move_percent
-        let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
+        // Each multiplies: a player with Essence of Celerity, 20%, and a Birthday Cupcake, 25%, was recorded with 216 of 288 while
+        // Crippled. The simulated game has the limit, because it is for skills too
+        let faster = own("faster_move").into_iter();
+        let faster: f32 = faster.map(|it| 1.0 + it as f32 / 100.0).product();
         let profession = build.profession.as_deref().and_then(profession_of);
         // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most, which take a third of the time
         let attacks = sum("faster_attack").max(most("faster_attack")).clamp(0, 33) as u32;
@@ -1448,7 +1475,8 @@ impl<'a> Loader<'a> {
             .attacks_faster(attacks)
             .casts_in(casts)
             .recharges_in(recharges)
-            .speed(speed);
+            .speed(SPEED)
+            .moves_faster((faster * 100.0 - 100.0).round() as u32);
         let fighter = bonuses::of_fighter(fighter, rank);
         let held = weapons::of_character(&build.worn, &build.ranks, &self.weapons);
         let mut fighter = match &held {
@@ -1509,19 +1537,31 @@ fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
     f64::from(used) * SELDOM < build.fight_seconds
 }
 
-/// A way for a group that nobody has seen walking: to a point that it can walk to in a straight line, the furthest of some.
-fn wanders(ground: &Ground, at: Position, plane: u32, number: u32) -> Vec<(i32, i32)> {
-    let ends = (0..WAYS).map(|it| {
-        // Groups with other numbers begin with other directions
-        let angle = number as f32 * 2.4 + it as f32 / WAYS as f32 * std::f32::consts::TAU;
-        ground.before_wall(at, plane, at.towards(angle, WANDERS))
-    });
-    let furthest = ends.reduce(|best, it| {
-        let is_further = it.distance_to(at) > best.distance_to(at) + 1.0;
-        if is_further { it } else { best }
-    });
-    let whole = |it: Position| (it.x.round() as i32, it.y.round() as i32);
-    std::iter::once(at).chain(furthest).map(whole).collect()
+/// Whether a group runs on its patrol, from how often it was seen with which speed in hard mode.
+fn runs_on_patrol(speeds: &Counts) -> bool {
+    let looks = |is_run: bool| -> u32 {
+        let fits = |speed: &str| speed.parse().is_ok_and(|it: f32| (it > WALKING) == is_run);
+        let looks = speeds.iter().filter(|(speed, _)| fits(speed));
+        looks.map(|(_, count)| count).sum()
+    };
+    looks(true) >= RUNS_IN_LOOKS.max(looks(false) + 1)
+}
+
+/// The speed that a kind has without hard mode, from the most frequent one of those that were counted in steps of 10. Without hard mode
+/// all that are known are tens too, 60 to 150 on patrol and 200 to 360 running, apart from [`SPEED`].
+fn own_speed<'a>(seen: impl Iterator<Item = &'a Counts>, at_least: f32) -> Option<f32> {
+    let mut times = BTreeMap::new();
+    for (speed, count) in seen.flatten() {
+        let speed: f32 = speed.parse().ok()?;
+        if speed >= at_least {
+            *times.entry(speed as u32).or_default() += *count;
+        }
+    }
+    let (speed, _) = times
+        .into_iter()
+        .max_by_key(|(_, count): &(u32, u32)| *count)?;
+    let tens = (speed as f32 * 10.0 / (100 + MOVES_FASTER_IN_HARD_MODE) as f32).round();
+    Some(if tens == 29.0 { SPEED } else { tens * 10.0 })
 }
 
 /// Foes that notice the party from further away than all others, by their pages in the wiki. How far it is for the River Skale Brood it
@@ -1707,21 +1747,45 @@ mod tests {
         assert!(loader.map(MapId(9_999), None).is_err());
     }
 
-    /// In a street of 200 by 2,000, a group in the middle can only go along it.
+    /// Drazach Thicket has one.
     #[test]
-    fn foes_wander_where_no_wall_is_in_the_way() {
-        let ground = Ground::drawn(&["##########"]);
-        for number in 0..20 {
-            let way = wanders(&ground, Position::new(1_000.0, 100.0), 0, number);
-            let [(1_000, 100), (x, y)] = way[..] else {
-                panic!("{way:?}");
-            };
-            assert!(
-                (0..=2_000).contains(&x) && (0..=200).contains(&y),
-                "{way:?}"
-            );
-            assert!((x - 1_000).abs() >= 120, "{way:?}");
-        }
+    fn doors_that_were_closed_in_a_recording_are_closed() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let place = Loader::new(&home).unwrap().map(MapId(195), None).unwrap();
+        let sim = Scenario::new(place.build()).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        assert_eq!(session.closed_planes().unwrap(), [23]);
+    }
+
+    /// Recorded looks at Sickened Lynxes and most other kinds. Speeds below 250 are those of foes that walk or that something slows.
+    #[test]
+    fn the_own_speed_of_a_kind_is_the_usual_one_without_hard_mode() {
+        let own = |seen: &[(&str, u32)], at_least| {
+            let seen: Counts = seen
+                .iter()
+                .map(|(at, times)| (at.to_string(), *times))
+                .collect();
+            own_speed([&seen].into_iter(), at_least)
+        };
+        let lynx = [("130", 20), ("200", 295), ("480", 126), ("390", 4)];
+        assert_eq!(own(&lynx, SLOWEST_RUN), Some(360.0));
+        assert_eq!(own(&lynx, SLOWEST_PATROL), Some(150.0));
+        assert_eq!(own(&[("190", 90), ("380", 40)], SLOWEST_RUN), Some(288.0));
+        assert_eq!(own(&[("130", 9)], SLOWEST_RUN), None);
+    }
+
+    #[test]
+    fn only_a_group_that_was_mostly_seen_running_runs_on_its_patrol() {
+        let runs = |seen: &[(&str, u32)]| {
+            let seen = seen.iter().map(|(at, times)| (at.to_string(), *times));
+            runs_on_patrol(&seen.collect())
+        };
+        // Groups of Rhea's Crater, one of them with foes that catch up with the others
+        assert!(runs(&[("380", 58)]));
+        assert!(runs(&[("130", 3), ("290", 4), ("380", 10)]));
+        assert!(!runs(&[("130", 40), ("380", 9)]));
+        assert!(!runs(&[("380", 2)]));
+        assert!(!runs(&[]));
     }
 
     /// The wiki lists the armor of a Jade Brotherhood Knight and of an Am Fah Marksman against seven kinds of damage, without chaos. The
