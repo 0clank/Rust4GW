@@ -286,6 +286,7 @@ impl World {
         let now = self.now;
         self.drop_item(index);
         self.units[index].fought_at = Some(now);
+        self.units[index].attacked_at = Some(now);
         self.units[index].opening = None;
         self.units[index].stir(now);
         let unit = &self.units[index];
@@ -4586,7 +4587,7 @@ impl World {
         unit.aim = Some(target);
         unit.goes_for(target, now);
         unit.next_hit = now + time;
-        unit.fought_at = Some(now);
+        (unit.fought_at, unit.attacked_at) = (Some(now), Some(now));
         unit.stir(now);
         unit.swing = Some(Swing {
             target,

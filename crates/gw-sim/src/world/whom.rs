@@ -9,7 +9,7 @@ use std::time::Duration;
 use gw_core::{Profession, SkillId, range};
 
 use super::World;
-use super::choose::{NEAR, SAME_FIGHT, goes_by_spirits, is_fighter};
+use super::choose::{NEAR, SAME_FIGHT, begins_to_attack, goes_by_spirits, is_fighter};
 use crate::fight::{AddedArmor, Condition, DamageKind, Deed, Does, OnlyIf, SkillKind, To};
 use crate::scenario::SimSkill;
 use crate::unit::{REMEMBERED, Unit};
@@ -67,11 +67,11 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     way_to_minion: -0.0074,
     health: 0.0,
     health_of_summoned: -0.01,
-    wounds: 10.0,
-    wounds_of_summoned: 0.4,
-    spirit: 5.95,
-    minion: 7.9,
-    company: 3.6,
+    wounds: 6.0,
+    wounds_of_summoned: -0.8,
+    spirit: 5.55,
+    minion: 7.4,
+    company: 4.4,
     last: 0.0,
     last_of_skill: 0.0,
 };
@@ -89,6 +89,20 @@ const TO_SHOOTERS: Worth = Worth {
     last: 0.0,
     last_of_skill: 0.0,
 };
+/// For the first attack after a skill: the target of the skill counts for more then, and the way and all others for less. Of 944
+/// recorded ones from afar and 463 by hand.
+const TO_SHOOTERS_AFTER_SKILL: Worth = Worth {
+    way: 0.0,
+    way_to_spirit: -0.0023,
+    way_to_minion: -0.0018,
+    wounds: 0.0,
+    wounds_of_summoned: -2.3,
+    spirit: 3.3,
+    minion: 4.1,
+    company: 1.5,
+    last_of_skill: 1.5,
+    ..TO_SHOOTERS
+};
 /// The same for those who have to stand next to their target. At the blow it is always one of the nearest, whomever they went for. So the
 /// way counts here as it did two seconds before the first blow, in 930 recorded cases, and at the moment when their last target died, in
 /// 310: 42% went for the nearest one then.
@@ -98,8 +112,8 @@ const TO_COMING_FIGHTERS: Worth = Worth {
     way_to_minion: -0.007,
     health: -0.008,
     health_of_summoned: -0.016,
-    wounds: 4.0,
-    wounds_of_summoned: 0.6,
+    wounds: 2.5,
+    wounds_of_summoned: -0.4,
     spirit: 0.85,
     minion: 4.5,
     company: 3.6,
@@ -119,6 +133,11 @@ const TO_FIGHTERS: Worth = Worth {
     company: 1.6,
     last: 0.0,
     last_of_skill: 0.0,
+};
+const TO_FIGHTERS_AFTER_SKILL: Worth = Worth {
+    company: 1.4,
+    last_of_skill: 1.25,
+    ..TO_FIGHTERS
 };
 /// The same after their target has died, until their next attack. With a minion more than 600 nearer than anybody of the party 24% of the
 /// recorded ones still did not go for minions, and with the numbers above 7%.
@@ -245,9 +264,9 @@ const OF_MINION_TO_AREAS: f32 = -1.9;
 /// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
 const OF_SPIRIT_WHERE_IT_HELPS: f32 = 1.0;
 const OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
-/// More of it for all spells of ritualists. Of 306 recorded ones 52% were on spirits, simulated 23%, with Spirit Rift, Channeled
-/// Strike and Spirit Burn alike, while their attacks went for spirits as often as those of others.
-const OF_SPIRIT_TO_RITUALISTS: f32 = 1.5;
+/// More of it for all spells of ritualists, while their attacks go for spirits as often as those of others. On 16 maps with minions
+/// 38% of their recorded spells were on spirits and 17% on the party, and for all other foes it is 8 and 50%.
+const OF_SPIRIT_TO_RITUALISTS: f32 = 2.3;
 /// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
 const OF_CROWD: f32 = 2.0;
 // https://wiki.guildwars.com/wiki/Spirit_Rift
@@ -453,14 +472,17 @@ impl World {
         let is_near = own.reach <= NEAR;
         // One that has not fought yet runs past others to its first target
         let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
+        let is_first = begins_to_attack(own, self.now);
         let attacked = own.attacked.and_then(|id| self.find(id));
         let is_alive = |it: usize| self.units[it].is_up();
         let has_lost_it = own.attacked.is_some() && !attacked.is_some_and(is_alive);
         let of = match (skill.map(|it| it.kind), is_near, comes) {
             (None, false, true) => TO_COMING_SHOOTERS,
+            (None, false, false) if is_first => TO_SHOOTERS_AFTER_SKILL,
             (None, false, false) => TO_SHOOTERS,
             (None, true, true) => TO_COMING_FIGHTERS,
             (None, true, false) if has_lost_it => TO_FIGHTERS_AFTER_DEATH,
+            (None, true, false) if is_first => TO_FIGHTERS_AFTER_SKILL,
             (None, true, false) => TO_FIGHTERS,
             (Some(SkillKind::Attack), false, _) => TO_SHOTS,
             (Some(SkillKind::Attack), true, true) => TO_FIRST_BLOWS,

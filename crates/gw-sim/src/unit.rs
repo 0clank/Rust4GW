@@ -103,6 +103,8 @@ pub(crate) struct Unit {
     pub hurt_at: Option<Duration>,
     /// When it last attacked, or began to use a skill on somebody of the other side.
     pub fought_at: Option<Duration>,
+    /// When it last attacked, with the weapon or a skill.
+    pub attacked_at: Option<Duration>,
     /// What spirits think of it for now, and what minions do.
     pub favors: [Favor; 2],
     /// Since it died: when the minions that attacked it turn to somebody else.
@@ -477,6 +479,7 @@ impl Unit {
             last_cast: None,
             hurt_at: None,
             fought_at: None,
+            attacked_at: None,
             favors: Default::default(),
             left_at: None,
             stirred_at: None,

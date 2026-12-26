@@ -16,6 +16,9 @@ use crate::unit::{Doing, Favor, Role, Unit};
 
 /// Whoever has fought within this time still does.
 pub(super) const SAME_FIGHT: Duration = Duration::from_secs(4);
+/// So long after its last attack a foe that has used skills goes back to the target of it. In 2,990 recorded cases from afar it did so in
+/// 97% within 2 s, 78% after 4 to 5 s, 59% after 5 to 6 s, 39% after 6 to 8 s and 15% later. The wiki has nothing about it.
+const GOES_BACK: Duration = ms(5_500);
 /// Whoever does not reach further than this has to stand next to its target.
 pub(super) const NEAR: f32 = 300.0;
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
@@ -353,6 +356,11 @@ pub(super) enum Only {
     },
 }
 
+/// Has not attacked yet, or so long ago that it does not go back to that target.
+pub(super) fn begins_to_attack(unit: &Unit, now: Duration) -> bool {
+    unit.attacked_at.is_none_or(|at| at + GOES_BACK < now)
+}
+
 fn interrupts(deed: &Deed) -> bool {
     matches!(deed.what, Does::Interrupt { .. })
 }
@@ -574,7 +582,11 @@ impl World {
         let goes_on = self.units[index].used_skill_last && !is_on_its_way;
         // https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them
         let is_stopped = is_on_its_way && self.is_stopped_by_bodies(index);
-        let looks_again = self.dice.roll() < often && !goes_on || is_stopped;
+        let unit = &self.units[index];
+        // Whoever begins its fight with a skill chooses whom to attack only after it, see TO_SHOOTERS_AFTER_SKILL
+        let is_just_free = unit.used_skill_last && now - unit.free_at < THINK;
+        let begins = is_just_free && begins_to_attack(unit, now);
+        let looks_again = self.dice.roll() < often && !goes_on || is_stopped || begins;
         let unit = &self.units[index];
         let (at, stands) = (unit.agent.position, unit.stands_still());
         let reach = if stands {
