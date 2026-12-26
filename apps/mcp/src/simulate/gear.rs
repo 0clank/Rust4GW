@@ -38,6 +38,9 @@ const BONUS_ATTRIBUTES: [&str; 5] = [
 const CUSTOMISED: i32 = 20;
 /// In the words of the database.
 const CORPSES_FASTER: &str = "spells that use corpses are cast 25% faster";
+/// The kind of an item that is a staff, and the mod of inscriptions and wrappings for a chance of 10%.
+const STAFF: u32 = 26;
+const NAMED_FASTER_RECHARGE: &str = "000AA823";
 const LONGER_KNOCK_DOWNS: &str = "foes stay knocked down 1 second longer, up to 3 seconds";
 
 /// What everything that somebody wears and holds does together.
@@ -121,6 +124,9 @@ impl Gear {
                     }
                 }
             }
+            let by_staff = faster_recharge_of_staff(item);
+            gear.halves_recharge
+                .extend(by_staff.map(|chance| (None, chance)));
         }
         if let Some(given) = best {
             gear.absorb(given, None, wearer);
@@ -310,6 +316,19 @@ fn for_skills(given: &GivenByUpgrade, item: &Worn, chance: u32) -> Vec<(Option<S
         }
         Some(of) => vec![(Some(of.to_owned()), chance)],
     }
+}
+
+/// How often a staff halves the recharge of a spell of any attribute, in percent. Staves have it by themselves, with 10 to 20%:
+/// https://wiki.guildwars.com/wiki/Staff. The table of upgrades does not know it. The second pair of digits is the chance, as in
+/// `STRUCT_MOD_HSR_10` of `gw-data`, which the table knows.
+fn faster_recharge_of_staff(item: &Worn) -> Option<u32> {
+    let mut starts = (0..item.mods.len()).step_by(8);
+    let chance = starts.find_map(|start| {
+        let one = item.mods.get(start..start + 8)?;
+        let is_own = item.kind == STAFF && one != NAMED_FASTER_RECHARGE;
+        one.strip_suffix("A823").filter(|_| is_own)?.get(2..4)
+    })?;
+    u32::from_str_radix(chance, 16).ok()
 }
 
 /// The attribute that an item needs.
@@ -692,6 +711,22 @@ mod tests {
         )]);
         let of = Some("Domination Magic".to_owned());
         assert_eq!(gear.halves_casting, [(of.clone(), 20), (of, 20)]);
+    }
+
+    /// The staff of the player in the recordings, and one of an Afflicted Mesmer. What the table knows does not count twice.
+    #[test]
+    fn a_staff_halves_the_recharge_of_all_spells_by_itself() {
+        let halves = |kind, mods: &str| read(&[(kind, mods, vec![])]).halves_recharge;
+        let staff = "0114A8230A229827000BB82406009826";
+        assert_eq!(halves(26, staff), [(None, 20)]);
+        assert_eq!(halves(26, "0111A823090198270006B824"), [(None, 17)]);
+        assert_eq!(halves(26, "0A229827000BB82406009826"), []);
+        let named = GivenByUpgrade {
+            chance: Some(10),
+            ..given("faster_recharge", 0)
+        };
+        let gear = read(&[(26, "000AA8230114A823", vec![named])]);
+        assert_eq!(gear.halves_recharge, [(None, 10), (None, 20)]);
     }
 
     /// Rune of Clarity
