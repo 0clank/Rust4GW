@@ -68,11 +68,11 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     way_to_minion: -0.0074,
     health: 0.0,
     health_of_summoned: -0.01,
-    wounds: 6.0,
+    wounds: 4.5,
     wounds_of_summoned: -0.8,
     spirit: 5.55,
     minion: 7.4,
-    company: 4.4,
+    company: 5.0,
     last: 0.0,
     last_of_skill: 0.0,
 };
@@ -98,8 +98,8 @@ const TO_SHOOTERS_AFTER_SKILL: Worth = Worth {
     way_to_minion: -0.0018,
     wounds: 0.0,
     wounds_of_summoned: -2.3,
-    spirit: 3.3,
-    minion: 4.1,
+    spirit: 3.65,
+    minion: 4.35,
     company: 1.5,
     last_of_skill: 1.5,
     ..TO_SHOOTERS
@@ -136,7 +136,8 @@ const TO_FIGHTERS: Worth = Worth {
     last_of_skill: 0.0,
 };
 const TO_FIGHTERS_AFTER_SKILL: Worth = Worth {
-    company: 1.4,
+    minion: 1.95,
+    company: 1.2,
     last_of_skill: 1.25,
     ..TO_FIGHTERS
 };

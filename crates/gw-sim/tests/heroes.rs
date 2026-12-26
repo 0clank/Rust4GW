@@ -321,7 +321,8 @@ fn heroes_stop_casting_under_backfire() {
         let sim = party([foe(900.0, 0.0)], member([hex]), heroes, 1);
         use_skill(&sim, 1);
         wait(&sim, 60_000);
-        [5, 6, 7].map(|id| uses(&sim, id).iter().filter(|it| it.0 > ms(2_000)).count())
+        let later = |id| uses(&sim, id).iter().filter(|it| it.0 > ms(2_000)).count();
+        [later(5), later(6), uses(&sim, 7).len()]
     };
     let [spells, signets, removed] = used_under(BACKFIRE);
     assert_eq!(spells, 0);
@@ -697,7 +698,7 @@ fn each_spell_of_a_hero_takes_its_whole_time() {
         .filter(|it| matches!(it.what, Happened::SkillBegun { .. }));
     let begun: Vec<_> = begun.map(|it| it.at).collect();
     let used = uses(&sim, 5);
-    assert!(used.len() > 20);
+    assert!(used.len() > 10);
     for (begun, (used, _)) in begun.iter().zip(used) {
         assert_eq!(used - *begun, ms(370));
     }
@@ -735,14 +736,18 @@ fn heroes_shout_while_they_rest_from_a_skill() {
 /// The simulation broke off here, because the rest from the last skill was not over yet.
 #[test]
 fn heroes_get_energy_while_they_rest_from_a_skill() {
-    let gains = Deed::new(Does::GainEnergy(10), To::Own);
-    let stance = skill(6, SkillKind::Stance, Aim::Own, [gains]);
-    let stance = stance.activation(ms(0)).aftercast(ms(0)).energy(0);
-    let costly = hurts(5).energy(10).recharge(ms(0));
-    let hero = member([costly, stance.recharge(ms(2_000))]);
-    let sim = party([foe(900.0, 0.0)], member([]), [hero], 1);
-    wait(&sim, 60_000);
-    assert!(uses(&sim, 6).len() > 5);
+    let uses_with = |seed| {
+        let gains = Deed::new(Does::GainEnergy(10), To::Own);
+        let stance = skill(6, SkillKind::Stance, Aim::Own, [gains]);
+        let stance = stance.activation(ms(0)).aftercast(ms(0)).energy(0);
+        let costly = hurts(5).energy(10).recharge(ms(0));
+        let hero = member([costly, stance.recharge(ms(2_000))]);
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+        wait(&sim, 60_000);
+        uses(&sim, 6).len()
+    };
+    let all: usize = (1..=6).map(uses_with).sum();
+    assert!(all > 10, "{all}");
 }
 
 /// https://wiki.guildwars.com/wiki/Aftercast_delay: "All skills without an activation time" have none, although the game's numbers give

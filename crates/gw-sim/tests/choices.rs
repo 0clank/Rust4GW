@@ -197,7 +197,7 @@ fn foes_give_some_spells_neither_too_early_nor_too_late() {
 /// 31 of 33 recorded ones were below 40% of the health. Of 700, 29% are left, and of 1,500 67%.
 #[test]
 fn foes_keep_shadow_form_until_they_are_nearly_dead() {
-    let uses = |health| {
+    let uses = |health, seed| {
         let stays = Stay::new(ms(5_000)).gives(Gives::Block(100));
         let form = skill(
             826,
@@ -206,13 +206,14 @@ fn foes_keep_shadow_form_until_they_are_nearly_dead() {
             [Deed::new(Does::Leaves(stays), To::Own)],
         );
         let hits = at_foe(1, Does::Damage(500, None)).recharge(LONG);
-        let sim = start([foe([form]).health(health)], player([hits]), 1);
+        let sim = start([foe([form]).health(health)], player([hits]), seed);
         use_skill(&sim, 1);
         wait(&sim, 5_000);
         used(&sim).iter().filter(|id| **id == 826).count()
     };
-    assert_eq!(uses(1_500), 0);
-    assert!(uses(700) > 0);
+    let all = |health| (1..=10).map(|seed| uses(health, seed)).sum::<usize>();
+    assert_eq!(all(1_500), 0);
+    assert!(all(700) > 3, "{}", all(700));
 }
 
 /// https://wiki.guildwars.com/wiki/Accumulated_Pain: with two hexes on the target.
@@ -632,7 +633,8 @@ fn foes_prefer_to_touch_somebody_beside_them() {
     assert!((80..140).contains(&touch), "{touch}");
 }
 
-/// In recordings of nineteen maps a plain attack came after 71 to 84% of 3,295 attack skills of warriors, assassins and rangers.
+/// In recordings of 21 maps something else than another skill came after 92% of the attack skills from afar of foes that had attacked before,
+/// and after 86% of those by hand.
 #[test]
 fn foes_mostly_attack_after_an_attack_skill() {
     let mut after = (0, 0);
@@ -656,7 +658,7 @@ fn foes_mostly_attack_after_an_attack_skill() {
         }
     }
     let part = after.0 as f32 / after.1 as f32;
-    assert!((0.7..0.9).contains(&part), "{part} of {}", after.1);
+    assert!((0.8..0.97).contains(&part), "{part} of {}", after.1);
 }
 
 /// The skill of a hero that stands beside the player, with two foes that have so much health and lose 500 at the beginning. Tells on
@@ -849,8 +851,8 @@ fn conditions_are_only_drawn_from_somebody_who_has_one() {
     assert!(uses(true) > 0);
 }
 
-/// Recorded foes whose target was out of reach of their weapon had a skill ready and began an attack next in 5% of 865 cases, and with a
-/// wand or a bow in 52 to 64%.
+/// Recorded foes whose target was out of reach of their weapon had a skill ready and began an attack next in 5% of 865 cases. Those with a
+/// wand or a bow did so in 22% of 6,493 cases, if they had not attacked before in that fight.
 #[test]
 fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
     let skills_in_a_row = |reach| {
@@ -874,8 +876,8 @@ fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
         begun.iter().filter(|it| **it).count() as f32 / begun.len() as f32
     };
     let (far, near) = (skills_in_a_row(144.0), skills_in_a_row(1_000.0));
-    assert!(far > 0.85, "{far}");
-    assert!((0.3..0.65).contains(&near), "{near}");
+    assert!(far > 0.9, "{far}");
+    assert!((0.55..0.85).contains(&near), "{near}");
 }
 
 /// How often a foe uses a skill on a player who holds a sword or no such weapon, in a minute.
@@ -1020,6 +1022,43 @@ fn foes_seldom_use_an_attack_that_does_nothing_more_to_its_target() {
     // The player stands still
     let (moving, all) = (uses(Some(Against::Moving)), uses(None));
     assert!(moving * 4 < all, "{moving} and {all}");
+}
+
+/// How often the next deed of a foe is a skill again: after one in a row at the beginning of its fight, and after one that came between
+/// attacks. It has more skills ready than it can use.
+fn next_is_a_skill(reach: f32) -> [f32; 2] {
+    let mut counts = [[0; 2]; 2];
+    for seed in 0..60 {
+        let skills = (1..=8).map(|id| hurts(id).recharge(ms(20_000)).range(1_000.0));
+        let foe = foe(skills).reach(reach);
+        let sim = start([foe], player([]), seed);
+        wait(&sim, 40_000);
+        let deeds = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::SkillBegun { by, .. } if by.0 != 1 => Some(true),
+            Happened::Attacks { by, .. } if by.0 != 1 => Some(false),
+            _ => None,
+        });
+        let deeds: Vec<bool> = deeds.collect();
+        let begins = deeds.iter().take_while(|it| **it).count();
+        for next in 1..=begins.min(deeds.len() - 1) {
+            counts[0][usize::from(deeds[next])] += 1;
+        }
+        for three in deeds[begins..].windows(3).filter(|it| !it[0] && it[1]) {
+            counts[1][usize::from(three[2])] += 1;
+        }
+    }
+    counts.map(|[attack, skill]| skill as f32 / (attack + skill) as f32)
+}
+
+/// Of 6,493 recorded skills with no attack before them in the fight 78% were followed by another one, and 10% of 5,108 that came after an
+/// attack. By hand it was 95% of 758 and 27% of 242, and here there are always more skills ready than there.
+#[test]
+fn foes_use_one_skill_after_the_other_only_until_their_first_attack() {
+    for reach in [1_000.0, 100.0] {
+        let [begins, later] = next_is_a_skill(reach);
+        assert!(begins > 0.7, "{begins} within {reach}");
+        assert!(later < 0.42, "{later} within {reach}");
+    }
 }
 
 /// Recorded rangers used Escape at one of twelve chances, and foes with Song of the Mists at more than half.

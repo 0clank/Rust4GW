@@ -246,35 +246,50 @@ fn a_foe_does_not_begin_again_at_once_after_an_interrupt() {
     }
 }
 
-/// In recordings 39 of 172 interrupted Ice Spears, which are ready again at once, were followed by another, and 105 by an attack.
+/// In recordings of 21 maps an attack came next after 96% of 1,179 interrupted skills of foes from afar that had attacked before that skill,
+/// and after 27% of 1,009 of those that had not. So an interrupt changes nothing about what they do next.
 #[test]
-fn a_foe_mostly_attacks_after_an_interrupt() {
+fn a_foe_attacks_after_an_interrupt_if_it_did_before() {
     let spell = at_foe(1, Does::Damage(1, None))
         .activation(ms(3_000))
         .recharge(ms(0));
     let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
     let foe = foe.fighter(unarmed().energy(50)).skill(spell);
     let stop = at_foe(2, Does::Interrupt { only_spells: true });
-    let goes_on_with_it = |seed: &u64| {
-        let scenario = Scenario::new(field([foe.clone()])).player(player([stop.clone()]));
-        let sim = scenario.seed(*seed).start();
-        let begins = |it: &Entry| match it.what {
-            Happened::SkillBegun { skill, .. } if skill.0 == 1 => Some((it.at, true)),
-            Happened::Attacks { by, .. } if by != AgentId(1) => Some((it.at, false)),
-            _ => None,
+    let part_that_goes_on = |has_attacked: bool| {
+        let goes_on = |seed: u64| {
+            let scenario = Scenario::new(field([foe.clone()])).player(player([stop.clone()]));
+            let sim = scenario.seed(seed).start();
+            let deeds = || -> Vec<bool> {
+                let log = sim.log();
+                let deeds = log.iter().filter_map(|it| match it.what {
+                    Happened::SkillBegun { skill, .. } if skill.0 == 1 => Some(true),
+                    Happened::Attacks { by, .. } if by != AgentId(1) => Some(false),
+                    _ => None,
+                });
+                deeds.collect()
+            };
+            while deeds().is_empty() {
+                wait(&sim, 100);
+            }
+            // A foe that begins with an attack has no spell without one before it
+            if !has_attacked && deeds() != [true] {
+                return None;
+            }
+            while has_attacked && !deeds().ends_with(&[false, true]) {
+                wait(&sim, 100);
+            }
+            let before = deeds().len();
+            use_skill(&sim, 1, 0);
+            wait(&sim, 8_000);
+            deeds().get(before).copied()
         };
-        let deeds = || -> Vec<_> { sim.log().iter().filter_map(begins).collect() };
-        while !deeds().iter().any(|(_, is_spell)| *is_spell) {
-            wait(&sim, 100);
-        }
-        use_skill(&sim, 1, 0);
-        wait(&sim, 8_000);
-        let deeds = deeds();
-        let first = deeds.iter().position(|(_, is_spell)| *is_spell).unwrap();
-        deeds[first + 1].1
+        let all: Vec<bool> = (0..60).filter_map(goes_on).collect();
+        all.iter().filter(|it| **it).count() as f32 / all.len() as f32
     };
-    let again = (0..100).filter(goes_on_with_it).count();
-    assert!((5..50).contains(&again), "{again}");
+    let (after_attack, at_first) = (part_that_goes_on(true), part_that_goes_on(false));
+    assert!(after_attack < 0.3, "{after_attack}");
+    assert!(at_first > 0.6, "{at_first}");
 }
 
 /// In recordings a quarter of the skills that broke off an attack of a hero came in its first 0.4 s, and a quarter after 1.1 s.

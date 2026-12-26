@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
+use super::choose::begins_to_attack;
 use super::contagion::is_of_same_kind;
 use super::shots::lands_after;
 use super::units::{Due, Mark, shown_of};
@@ -239,6 +240,10 @@ const AROUND_MAKER: Range<f32> = 45.0..105.0;
 /// quarters of them within a degree of that.
 const CALLED_AROUND: f32 = 72.0;
 const CALLED_APART: f32 = 0.548;
+/// After its first attack in a fight a foe thinks of its skills only when this part of it is over, or later, and so often only after the
+/// next one. Of 2,025 recorded ones from afar 34% came before a skill, and 1.0 s before it, where it is 40% and 0.7 s for later attacks.
+/// The wiki has nothing about it.
+const AFTER_FIRST_ATTACK: (f32, f32) = (0.5, 0.35);
 /// How late foes, heroes and minions begin their next attack, each as often as the others. In recordings of eight maps the time
 /// between 5,660 attacks of foes, 4,557 of heroes and 2,273 of bone fiends was what the wiki says and one of these more. That of
 /// 1,353 attacks of the player was always the same.
@@ -279,9 +284,16 @@ impl World {
             let place = (self.dice.roll() * BEGINS_LATE.len() as f32) as usize;
             BEGINS_LATE[place.min(BEGINS_LATE.len() - 1)]
         };
+        let (part, waits) = AFTER_FIRST_ATTACK;
+        let part = part + (1.0 - part) * self.dice.roll();
+        let thinks_late = self.dice.roll() < waits;
+        let part = part + f32::from(u8::from(thinks_late));
         let unit = &mut self.units[index];
         let time = unit.attack_time();
         unit.next_hit = now + time + late;
+        if unit.is_foe() && begins_to_attack(unit, now) {
+            unit.attacks_until = now + time.mul_f32(part);
+        }
         unit.used_skill_last = false;
         unit.lost_foe = false;
         unit.swing = Some(Swing {
@@ -300,6 +312,7 @@ impl World {
         self.units[index].fought_at = Some(now);
         self.units[index].attacked_at = Some(now);
         self.units[index].opening = None;
+        self.units[index].follows = false;
         self.units[index].stir(now);
         let unit = &self.units[index];
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
