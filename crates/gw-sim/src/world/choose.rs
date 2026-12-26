@@ -336,18 +336,19 @@ const PREFERS: [(SkillId, f32); 5] = [
     (SHELTER, 3.0),
 ];
 const SHELTER: SkillId = SkillId(982);
-/// What a hero begins without a foe in its own reach while the player fights one, and how often in a second it thinks of that. By the
-/// wiki they use Recuperation "as soon as combat has been entered" and Armor of Unfeeling "indiscriminately in combat", but Shelter, Union
-/// and Displacement once they "have entered combat or aggroed an enemy" themselves (<https://wiki.guildwars.com/wiki/Recuperation> and
-/// the pages of the others). In recordings of 21 maps they began Recuperation 0.13 times in a second while it was ready and every foe was
-/// 1,300 to 2,500 away, Shelter 0.21 times in the first 6 s of a fight, Armor of Unfeeling 0.06 times, and Union and Displacement
-/// 0.03 times each. Without this it was 0.1 times for Shelter and never for the others.
-const BEGINS_ON_ITS_WAY: [(SkillId, f32); 5] = [
-    (SHELTER, 0.35),
-    (SkillId(981), 0.16),
-    (SkillId(1232), 0.08),
-    (SkillId(911), 0.04),
-    (SkillId(1249), 0.04),
+/// What a hero begins without a foe in its own reach while the player fights one: how often in a second it thinks of that, and the part of
+/// them that comes in the moment in which the first hero begins with a foe, see [`World::enters_combat`]. By the wiki they use Recuperation
+/// "as soon as combat has been entered" and Armor of Unfeeling "indiscriminately in combat", but Shelter, Union and Displacement once they
+/// "have entered combat or aggroed an enemy" themselves (<https://wiki.guildwars.com/wiki/Recuperation> and the pages of the others). In
+/// recordings of twenty maps, with it ready and every foe more than 1,250 away, they began Shelter 6 times in 100 half seconds before that
+/// moment and 8 times after it, but 23 times in it. For Recuperation it was 5, 7 and 14, for Armor of Unfeeling 2, 3 and 5, and for Union
+/// and Displacement 1 to 2.
+const BEGINS_ON_ITS_WAY: [(SkillId, f32, f32); 5] = [
+    (SHELTER, 0.2, 0.17),
+    (SkillId(981), 0.16, 0.08),
+    (SkillId(1232), 0.08, 0.03),
+    (SkillId(911), 0.04, 0.01),
+    (SkillId(1249), 0.04, 0.01),
 ];
 /// Below half of the health it is the other way around: 44% of the first heals were Spirit Light and 16% Mend Body and Soul, 100 times in
 /// recordings of twenty maps, and 31 and 26% without this.
@@ -386,6 +387,8 @@ pub(super) enum Only {
     Renewing,
     /// See [`BEGINS_ON_ITS_WAY`].
     OnItsWay,
+    /// The same in the moment in which the first hero begins with a foe.
+    EntersCombat,
     /// What a foe has not weighed yet as the first thing that it does in a fight.
     First,
     /// All of them, for a foe that uses one skill after the other, see [`GOES_OVER_TO_ATTACKS`].
@@ -398,6 +401,13 @@ pub(super) enum Only {
         touches: bool,
         attacks: bool,
     },
+}
+
+impl Only {
+    /// Without a foe in the reach of the hero itself.
+    fn is_early(self) -> bool {
+        matches!(self, Only::OnItsWay | Only::EntersCombat)
+    }
 }
 
 /// Has not attacked yet, or so long ago that it does not go back to that target.
@@ -821,15 +831,19 @@ impl World {
     }
 
     /// Whether a hero thinks now of this one: see [`BEGINS_ON_ITS_WAY`].
-    fn begins_on_its_way(&mut self, index: usize, slot: usize) -> bool {
+    fn begins_on_its_way(&mut self, index: usize, slot: usize, only: Only) -> bool {
         let skills = &self.units[index].skills;
         let id = skills[slot].skill.data.id;
         let its = BEGINS_ON_ITS_WAY.iter().find(|it| it.0 == id);
         // Only the first Shelter of a fight comes this early
         let is_ready = |it: &Slot| it.skill.kind != SkillKind::Ritual || it.ready_at <= self.now;
         let is_late = id == SHELTER && !skills.iter().all(is_ready);
-        let often = its.filter(|_| !is_late).map_or(0.0, |it| it.1);
-        self.comes_true(often * THINK.as_secs_f32())
+        let often = its.filter(|_| !is_late).map_or(0.0, |it| match only {
+            Only::OnItsWay => it.1 * THINK.as_secs_f32(),
+            Only::EntersCombat => it.2,
+            _ => 0.0,
+        });
+        self.comes_true(often)
     }
 
     /// A skill that would be of use now, with those that cannot wait before all others.
@@ -848,7 +862,7 @@ impl World {
                 self.units[index].skills[slot].missing_since = None;
                 continue;
             }
-            let begins = matches!(only, Only::OnItsWay) && self.begins_on_its_way(index, slot);
+            let begins = only.is_early() && self.begins_on_its_way(index, slot, only);
             let unit = &self.units[index];
             let skill = unit.skills[slot].skill.clone();
             let waits = waits_for_wounds(unit, &skill).is_some();
@@ -870,7 +884,7 @@ impl World {
                 }
                 Only::WithoutRenewing => skill.is_kept_up || heals_all_minions(&skill),
                 Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
-                Only::OnItsWay => !begins,
+                Only::OnItsWay | Only::EntersCombat => !begins,
                 Only::First => unit.opening.is_none_or(|it| it.weighed[slot]),
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
@@ -915,7 +929,7 @@ impl World {
                 _ if is_calm
                     && skill.aim == Aim::Own
                     && !skill.is_instant()
-                    && !matches!(only, Only::OnItsWay) =>
+                    && !only.is_early() =>
                 {
                     None
                 }
@@ -946,7 +960,7 @@ impl World {
         if !self.units[index].is_foe() {
             let unit = &self.units[index];
             let is_attacking = !unit.used_skill_last && matches!(unit.doing, Doing::Attack(_));
-            if unit.is_party() && !matches!(only, Only::OnItsWay) {
+            if unit.is_party() && !only.is_early() {
                 wishes.retain(|(urgency, slot, _)| {
                     let skill = &unit.skills[*slot].skill;
                     let often = match *urgency {

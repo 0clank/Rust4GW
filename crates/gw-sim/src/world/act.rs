@@ -122,9 +122,10 @@ const GOES_BACK_WITHOUT_FOE: f32 = 0.4;
 /// that stood away from the player went back in the half second in which the foe died, 33% of the others in the next, and 68% in the
 /// one after it. The wiki has nothing about it. This counts from the last hit, [`FALL_TIME`] before the death in the recordings.
 const SEES_CALM_AFTER: (Duration, Duration) = (ms(150), ms(1_650));
-/// How often in a second a hero on its way to a player that stands ends it when a foe comes in reach. In the same recordings 58% of
-/// 912 still walked a second later, and 17% of 578 that had just used something.
-const STOPS_FOR_FOE: f32 = 0.87;
+/// How often in a second a hero on its way to a player that stands ends it when a foe comes in reach. In recordings of twenty maps 75% of
+/// 1,555 that walked near another hero with a foe in reach began in the same [`BEAT`] as that one, 16% in the next and 5% in the one after.
+/// So they rest where the foe came in reach: 28% of 1,749 more than 1,150 from a foe that stood. The wiki has nothing about it.
+const STOPS_FOR_FOE: f32 = 2.5;
 /// How often in a second a hero on its way to the player looks whether it has a skill to use that needs no foe, up to each distance. In
 /// recordings heroes used 3 to 6 of them in 100 s between fights at any distance up to 1,400, and without this 1 to 2 from 450 on.
 /// More than 1,300 behind recorded ones used Blood of the Master, Life, Masochism and Spirit Siphon only 0.2 to 0.4 times in a minute, a
@@ -141,9 +142,16 @@ const HELPS_THE_HURT: f32 = 0.6;
 /// The same for skills that need no time before they work, such as shouts. With somebody hurt who walks, "Fall Back!" came after 2 to 3 s
 /// at any distance, and Soul Twisting was used once in a minute at any distance.
 const SHOUTS_ON_ITS_WAY: f32 = 0.5;
-/// The same once the player fights somebody, but no foe is in reach of the hero yet. In recordings of 21 maps "Stand Your Ground!" was used
-/// 0.35 times in a second while it was ready and every foe was 1,300 to 2,500 away, and without this 0.1 times. The wiki does not say when.
-const SHOUTS_BEFORE_IT_IS_THERE: f32 = 0.35;
+/// The same once the player fights somebody, but no foe is in reach of the hero yet, before any hero has begun with a foe and after it.
+/// In recordings of twenty maps "Stand Your Ground!" was used 7 times in 100 half seconds before it and 16 times after it, with it ready
+/// and every foe more than 1,250 away. The wiki does not say when.
+const SHOUTS_BEFORE_IT_IS_THERE: (f32, f32) = (0.17, 0.33);
+/// The part of the shouts that are ready then which comes in the moment in which the first hero begins with a foe, see
+/// [`World::enters_combat`]: 37% of 178, together with those that would have come anyway.
+const SHOUTS_ENTERING_COMBAT: f32 = 0.3;
+/// Heroes enter combat again when none of them has begun with a foe for so long. After 8 to 12 s in recordings as many skills came in that
+/// moment as after minutes, 34% of 35 that were ready, and after 5 to 8 s none of 13.
+const COMBAT_ENDS_AFTER: Duration = Duration::from_secs(8);
 /// How often in a second a hero notices that somebody has a hex. In recordings Shatter Hex and Remove Hex were begun within 2.5 s
 /// for 29% of 348 hexes, within 4 s for 47% and later for 16%, with the skill ready. Without this it was 53, 59 and 6%.
 const NOTICES_HEX: f32 = 0.3;
@@ -223,9 +231,9 @@ const LEG_ENDS_WITHIN: f32 = 60.0;
 /// This part of the legs that end in range is followed by another one. With it 5.5% of the ways to a foe that stands still end 380 or more inside
 /// of the range, recorded 4.7%, and heroes go more than 500 ahead of a standing player as often as recorded.
 const GOES_ON_IN_RANGE: f32 = 0.1;
-/// The player goes on for a moment too: it attacks from about 40 further in than it has to, and uses skills from about 100. From the
-/// 150 attacks and 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
-const PLAYER_WALKS_ON: (Duration, Duration) = (ms(270), ms(640));
+/// The player goes on for up to so long too, for attacks and skills. In recordings of twenty maps it rested 1,185 from the foe for half of
+/// 434 attacks and 1,177 for half of 100 skills that began on the way. The wiki has nothing about it.
+const PLAYER_WALKS_ON: (Duration, Duration) = (ms(570), ms(640));
 /// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
 /// in a second 82% of 99 recorded ways to somebody up to 100 too far away were 140 to 200 long, and longer ones about 365 or 555. The
 /// wiki has nothing about it.
@@ -360,7 +368,10 @@ impl World {
                     }
                     let doing = match self.flight(index) {
                         Some(flight) => flight,
-                        None => self.hero_decision(index, flag),
+                        None => {
+                            let doing = self.hero_decision(index, flag);
+                            self.goes_to_its_place_first(index, flag, doing)
+                        }
                     };
                     let is_kept = self.stays_out(index, doing);
                     let doing = if is_kept { Doing::Nothing } else { doing };
@@ -921,6 +932,35 @@ impl World {
         })
     }
 
+    /// Whoever walks goes to its place first if it reaches the foe from there, and follows the player while that one still walks towards the
+    /// foe. In recordings of twenty maps 7% of the heroes that began with a foe within 5 s after a stop of the player were more than 130
+    /// nearer to it than the player. When they went straight to the foe it was 16%.
+    fn goes_to_its_place_first(&self, index: usize, flag: Option<Position>, doing: Doing) -> Doing {
+        let (hero, player) = (&self.units[index], &self.units[0]);
+        let walks = |unit: &Unit| unit.agent.velocity != (0.0, 0.0);
+        let (id, range) = match doing {
+            Doing::Attack(id) => (id, hero.reach),
+            Doing::Use(slot, id) => (id, hero.skills[slot].skill.range),
+            _ => return doing,
+        };
+        if hero.fighter.is_none() || !walks(hero) || flag.is_some() || !player.is_up() {
+            return doing;
+        }
+        let Some(target) = self.find(id).map(|it| &self.units[it]) else {
+            return doing;
+        };
+        let (far, of_player) = (target.distance_to(hero), target.distance_to(player));
+        if target.is_party() || range <= range::NEARBY || far <= range {
+            return doing;
+        }
+        let place = self.place_of_hero(index);
+        let will_be = place.distance_to(target.agent.position) <= range;
+        match will_be || walks(player) && far > of_player {
+            true => Doing::Walk(place),
+            false => doing,
+        }
+    }
+
     /// Whoever stood or walked begins in the beat of all heroes, see [`BEAT`].
     fn waits_for_beat(&mut self, index: usize, doing: Doing) -> Doing {
         let hero = &self.units[index];
@@ -957,7 +997,9 @@ impl World {
         if self.expects_foe(index) || !self.has_somebody_fought() {
             return None;
         }
-        if self.comes_true(SHOUTS_BEFORE_IT_IS_THERE * THINK.as_secs_f32()) {
+        let (before, after) = SHOUTS_BEFORE_IT_IS_THERE;
+        let often = if self.is_in_combat() { after } else { before };
+        if self.comes_true(often * THINK.as_secs_f32()) {
             self.shouts(index, Some(aim), flag);
         }
         self.wish_of_hero(index, Some(aim), Only::OnItsWay, flag)
@@ -968,6 +1010,63 @@ impl World {
         let fought = |unit: &Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
         let mut foes = self.units.with(Mark::AwakeFoe);
         self.units.party().any(fought) || foes.any(|(_, unit)| unit.is_awake_foe() && fought(unit))
+    }
+
+    fn is_in_combat(&self) -> bool {
+        self.combat
+            .is_some_and(|last| last + COMBAT_ENDS_AFTER >= self.now)
+    }
+
+    /// When the first hero begins with a foe, the whole party is in combat. Those who have no foe in their own reach yet begin some skills
+    /// for themselves in the same moment, however far away they are: in recordings of twenty maps 92 of 98 such skills within a quarter of
+    /// a second of it came within 25 ms. Heroes use Recuperation "as soon as combat has been entered":
+    /// <https://wiki.guildwars.com/wiki/Recuperation>.
+    pub(super) fn enters_combat(&mut self) {
+        let began = |unit: &Unit| {
+            matches!(unit.role, Role::Hero { .. }) && unit.fought_at == Some(self.now)
+        };
+        if !self.units[..self.party_size()].iter().any(began) {
+            return;
+        }
+        let was_in_combat = self.is_in_combat();
+        self.combat = Some(self.now);
+        if was_in_combat {
+            return;
+        }
+        // They decide at the same time, so several of them can use the same shout
+        let mut wishes = Vec::new();
+        for index in 1..self.party_size() {
+            let hero = &self.units[index];
+            let Role::Hero { flag } = hero.role else {
+                continue;
+            };
+            let is_free = hero.fighter.is_some() && hero.is_up() && !hero.is_busy(self.now);
+            if !is_free || self.expects_foe(index) {
+                continue;
+            }
+            let flag = flag.or(self.party_flag);
+            let aim = self.target_of_hero(index, flag);
+            if aim.is_none() {
+                continue;
+            }
+            if self.comes_true(SHOUTS_ENTERING_COMBAT) {
+                let shout = self.wish_of_hero(index, aim, Only::AtOnce, flag);
+                wishes.extend(shout.map(|shout| (index, shout)));
+            }
+            let skill = self.wish_of_hero(index, aim, Only::EntersCombat, flag);
+            wishes.extend(skill.map(|skill| (index, skill)));
+        }
+        for (index, wish) in wishes {
+            match wish {
+                Doing::Use(slot, _) if self.units[index].skills[slot].skill.is_instant() => {
+                    self.use_at_once(index, slot);
+                }
+                _ => {
+                    self.does(index, wish);
+                    self.act(index);
+                }
+            }
+        }
     }
 
     /// What a hero does on its way to the player: without a foe it still heals, raises and renews.

@@ -902,6 +902,58 @@ fn a_standing_hero_begins_in_the_common_beat() {
     assert!(begun.len() >= 5 && begun.iter().all(fits), "{begun:?}");
 }
 
+/// The player walks this far, and then to a foe so far from its start until its own attack reaches it. Returns how far from the foe the
+/// player and the five heroes are 3 s after it has stopped.
+fn rest_beside_a_foe(walks: f32, foe: f32, reach: f32, seed: u64) -> (f32, Vec<f32>) {
+    let hero = || member([hurts(5).range(range::exact::SPELL)]).reach(range::exact::SPELL);
+    let player = member([]).reach(reach);
+    let sim = party([asleep(foe)], player, (0..5).map(|_| hero()), seed);
+    let there = Position::new(walks, 0.0);
+    sim.send(&Command::Move(there)).unwrap();
+    while all_of(&sim, Who::Party)[0].position.distance_to(there) > 1.0 {
+        wait(&sim, 100);
+    }
+    let foe = &all_of(&sim, Who::Foe)[0];
+    sim.send(&Command::Attack(foe.id)).unwrap();
+    wait(&sim, 100);
+    while all_of(&sim, Who::Party)[0].velocity != (0.0, 0.0) {
+        wait(&sim, 100);
+    }
+    wait(&sim, 3_000);
+    let party = all_of(&sim, Who::Party).into_iter();
+    let far: Vec<f32> = party
+        .map(|it| it.position.distance_to(foe.position))
+        .collect();
+    (far[0], far[1..].to_vec())
+}
+
+/// Recorded heroes on their way to a player that has stopped beside a foe did not hesitate one by one: when one of them began, 75% of the
+/// others that walked near it with a foe in reach began in the same beat, and 16% in the next. So they stand together where they were.
+#[test]
+fn heroes_on_their_way_begin_as_soon_as_the_player_stops_beside_a_foe() {
+    let far: Vec<f32> = (0..20)
+        .flat_map(|seed| rest_beside_a_foe(3_000.0, 4_000.0, 1_000.0, seed).1)
+        .collect();
+    // In one beat they walk 144, and some have a foe in reach a moment before the player stands. Their places are 900 to 1,100 from it
+    let at_once = |it: &&f32| **it > range::exact::SPELL - 200.0;
+    let at_once = far.iter().filter(at_once).count();
+    assert!(far.len() == 100 && at_once >= 55, "{at_once} {far:?}");
+}
+
+/// Of recorded heroes that began with a foe within 5 s after a stop of the player, 7% were more than 130 nearer to it than the player. They
+/// follow the player to their place, and do not go straight to the foe that it has chosen.
+#[test]
+fn heroes_go_to_their_place_before_they_go_to_a_foe() {
+    let ahead = |seed| {
+        let (player, heroes) = rest_beside_a_foe(500.0, 2_600.0, range::exact::SPELL, seed);
+        let ahead = heroes.into_iter().filter(|it| *it < player - 130.0);
+        ahead.count()
+    };
+    let ahead: usize = (0..60).map(ahead).sum();
+    // Of 300 it would be 21
+    assert!(ahead <= 5, "{ahead}");
+}
+
 /// The way of recorded heroes behind a walking player: half of them were within 60 of another one, and most went left behind it. When
 /// they stand, they are 100 apart.
 #[test]
@@ -1550,6 +1602,42 @@ fn heroes_begin_some_skills_before_a_foe_is_in_their_reach_once_the_player_fight
     assert!((16..=29).contains(&shouts), "{shouts}");
     assert_eq!(count(1_400.0, 1_350.0, false), [0, 0]);
     assert_eq!(count(1_000.0, 1_480.0, true), [0, 0]);
+}
+
+/// "As soon as combat has been entered", https://wiki.guildwars.com/wiki/Recuperation: in recordings the whole party enters it in the moment
+/// in which the first hero begins with a foe. Of 107 heroes with Recuperation ready and every foe out of their reach 14% began it then, and
+/// of 178 with "Stand Your Ground!" 37%. Here only the first hero reaches the foe.
+#[test]
+fn the_whole_party_enters_combat_when_the_first_hero_begins_with_a_foe() {
+    let (recuperation, stand_your_ground) = (981, 1589);
+    let begins = |seed: u64| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let ritual = skill(recuperation, SkillKind::Ritual, Aim::Own, [spirit]);
+        let protects = Does::Leaves(Stay::new(ms(8_000)).gives(Gives::Armor(24)));
+        let protects = Deed::new(protects, To::Party(1_000.0));
+        let shout = skill(stand_your_ground, SkillKind::Shout, Aim::Own, [protects]);
+        let shout = shout.activation(ms(0)).aftercast(ms(0)).recharge(LONG);
+        let far = member([hurts(5).range(1_500.0).recharge(LONG)]);
+        let last = member([ritual.recharge(LONG), shout]);
+        let heroes = [far, member([]), member([]), last];
+        let player = member([]).reach(1_500.0);
+        let sim = party([asleep(1_400.0)], player, heroes, seed);
+        let foe = sim.world(|world| world.foes()[0].id);
+        sim.send(&Command::Attack(foe)).unwrap();
+        wait(&sim, 5_000);
+        let begun = |wanted: u32| {
+            sim.log().into_iter().find_map(|it| match it.what {
+                Happened::SkillBegun { skill, .. } if skill.0 == wanted => Some(it.at),
+                _ => None,
+            })
+        };
+        let first = begun(5).unwrap();
+        [recuperation, stand_your_ground].map(|id| begun(id) == Some(first))
+    };
+    let all: Vec<_> = (0..100).map(begins).collect();
+    let [rituals, shouts] = [0, 1].map(|which| all.iter().filter(|it| it[which]).count());
+    assert!((5..=25).contains(&rituals), "{rituals}");
+    assert!((22..=50).contains(&shouts), "{shouts}");
 }
 
 /// Two streets 800 apart are joined only at their left end, 3,000 away. The foe on the other one is 150 out of the reach of the hero, but
