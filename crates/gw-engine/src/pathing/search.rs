@@ -15,7 +15,7 @@ const LINE_STEP: f32 = 20.0;
 
 /// Length of a step to the square beside, and to one at a corner: 1.4 times as long.
 pub(super) const STEP: u32 = 5;
-const ACROSS: u32 = 7;
+pub(super) const ACROSS: u32 = 7;
 /// So many costs can be open at the same time.
 pub(super) const QUEUES: usize = 2 * MAX_COST as usize * ACROSS as usize + 1;
 

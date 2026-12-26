@@ -44,12 +44,33 @@ pub(super) struct Plan<'a> {
     goals_at: HashMap<usize, Vec<u32>>,
     /// The places at which each goal is reached.
     places_of: Vec<Rc<[u32]>>,
-    /// How often each of `open` is seen on the way.
+    /// How often each of `open` that is true is seen on the way.
     seen: Vec<u32>,
+    is_ground_open: bool,
+    /// What is seen on legs, once somebody has asked, and how often [`Known`] had forgotten all legs before.
+    sights: HashMap<(usize, usize), Rc<Sight>>,
+    forgotten: usize,
+    /// For [`Self::sight`], with 0 for everything.
+    times: Vec<u32>,
     /// Only every so many places on a way are looked from. Who sees far sees the same from the next one.
     apart: usize,
     ground: &'a WalkMap,
     known: &'a mut Known,
+}
+
+/// A part of the way from one stop to the next one, or its end.
+struct Leg {
+    before: usize,
+    after: Option<usize>,
+    length: i64,
+}
+
+/// What is seen from a leg.
+struct Sight {
+    /// Only what has to be seen, and from how many places. Whatever is seen for longer comes later.
+    sees: Vec<(u32, u32)>,
+    /// For how much it counts to find that out: see [`Known::work`].
+    work: usize,
 }
 
 impl<'a> Plan<'a> {
@@ -70,7 +91,7 @@ impl<'a> Plan<'a> {
         let mut goals_at = HashMap::<usize, Vec<u32>>::new();
         let mut places_of = Vec::new();
         for goal in goals {
-            let places = known.view_within(ground, goal.at, goal.reach);
+            let places = known.around(ground, goal.at, goal.reach);
             for &place in places.iter() {
                 let goals = goals_at.entry(place as usize).or_default();
                 goals.push(open.len() as u32);
@@ -82,6 +103,10 @@ impl<'a> Plan<'a> {
             start,
             stops,
             seen: vec![0; open.len()],
+            is_ground_open: open[..ground_count].contains(&true),
+            sights: HashMap::new(),
+            forgotten: known.forgotten,
+            times: vec![0; open.len()],
             open,
             ground_count,
             goals_at,
@@ -177,17 +202,34 @@ impl<'a> Plan<'a> {
         at.checked_sub(1).map_or(self.start, |at| self.stops[at])
     }
 
-    fn steps(&mut self, from: usize, to: usize) -> i64 {
-        self.known.ways(from).steps_to(to)
+    /// By how much a stop makes the way longer. After the last stop nothing comes, which costs nothing.
+    fn detour(&mut self, leg: &Leg, stop: usize) -> i64 {
+        let there = self.known.length(leg.before, stop);
+        // The way back has the same length, and the ways from the stop may not be known
+        let back = leg.after.map(|after| self.known.length(after, stop));
+        there + back.unwrap_or(0) - leg.length
     }
 
-    /// By how much a stop makes the way longer. After the last stop nothing comes, which costs nothing.
-    fn detour(&mut self, before: usize, stop: usize, after: Option<usize>) -> i64 {
-        let there = self.steps(before, stop);
-        // The way back has the same length, and the ways from the stop may not be known
-        after.map_or(there, |after| {
-            there + self.steps(after, stop) - self.steps(before, after)
-        })
+    /// It is at least so much.
+    fn least_detour(&self, leg: &Leg, stop: usize) -> i64 {
+        let there = self.known.least_length(leg.before, stop);
+        let back = leg.after.map(|after| self.known.least_length(after, stop));
+        there + back.unwrap_or(0) - leg.length
+    }
+
+    /// The parts of the way, and at last its end, where a stop can be added.
+    fn legs(&mut self) -> Vec<Leg> {
+        let legs = (0..=self.stops.len()).map(|at| {
+            let (before, after) = (self.before(at), self.stops.get(at).copied());
+            self.known.uses_ways(before);
+            let length = after.map_or(0, |after| self.known.length(before, after));
+            Leg {
+                before,
+                after,
+                length,
+            }
+        });
+        legs.collect()
     }
 
     fn at_wall(&self, place: usize) -> i64 {
@@ -201,25 +243,60 @@ impl<'a> Plan<'a> {
         let mut length = 0;
         for at in 0..self.stops.len() {
             let stop = self.stops[at];
-            length += self.steps(self.before(at), stop) + self.at_wall(stop);
+            length += self.known.length(self.before(at), stop) + self.at_wall(stop);
         }
         length
     }
 
-    /// What is seen from a place: ground and goals.
-    fn view(&mut self, place: usize) -> impl Iterator<Item = usize> + use<> {
+    /// What is seen from a place and has to be seen: ground and goals.
+    fn view(&mut self, place: usize) -> impl DoubleEndedIterator<Item = usize> {
         let ground = self.known.view(self.ground, place);
         self.known.work += ground.len();
-        let goals = self.goals_at.get(&place).cloned().unwrap_or_default();
-        let ground = (0..ground.len()).map(move |at| ground[at]);
-        ground.chain(goals).map(|it| it as usize)
+        let count = if self.is_ground_open { ground.len() } else { 0 };
+        let ground = (0..count).map(move |at| ground[at] as usize);
+        let goals = self.goals_at.get(&place).into_iter().flatten();
+        let goals = goals.map(|&goal| goal as usize);
+        ground.filter(|&it| self.open[it]).chain(goals)
     }
 
     /// The places on the way from which one looks around, also from its end. Its start is the end of the leg before.
-    fn leg(&mut self, from: usize, to: usize) -> impl Iterator<Item = usize> + use<> {
+    fn leg(&mut self, from: usize, to: usize) -> impl DoubleEndedIterator<Item = usize> + use<> {
         let leg = self.known.leg(self.ground, from, to);
-        let places = (0..leg.len()).rev().step_by(self.apart);
-        places.map(move |at| leg[at] as usize)
+        let last = leg.len().saturating_sub(1);
+        let count = leg.len().div_ceil(self.apart);
+        let apart = self.apart;
+        (0..count).map(move |at| leg[last - at * apart] as usize)
+    }
+
+    fn sight(&mut self, from: usize, to: usize) -> Rc<Sight> {
+        if self.forgotten != self.known.forgotten {
+            self.forgotten = self.known.forgotten;
+            self.sights.clear();
+        }
+        if let Some(sight) = self.sights.get(&(from, to)) {
+            self.known.work += sight.work;
+            return sight.clone();
+        }
+        let places = self.leg(from, to);
+        let begun = self.known.work;
+        let mut sees = Vec::new();
+        let mut times = std::mem::take(&mut self.times);
+        for place in places.rev() {
+            for it in self.view(place).rev() {
+                if times[it] == 0 {
+                    sees.push(it);
+                }
+                times[it] += 1;
+            }
+        }
+        let work = self.known.work - begun;
+        let sees = sees.into_iter().rev();
+        let sees = sees.map(|it| (it as u32, std::mem::take(&mut times[it])));
+        let sees = sees.collect();
+        self.times = times;
+        let sight = Rc::new(Sight { sees, work });
+        self.sights.insert((from, to), sight.clone());
+        sight
     }
 
     fn count_all(&mut self) {
@@ -234,10 +311,8 @@ impl<'a> Plan<'a> {
         let Some(to) = to else {
             return;
         };
-        for place in self.leg(from, to) {
-            for it in self.view(place) {
-                self.seen[it] += 1;
-            }
+        for &(it, times) in &self.sight(from, to).sees {
+            self.seen[it as usize] += times;
         }
     }
 
@@ -246,12 +321,11 @@ impl<'a> Plan<'a> {
         let Some(to) = to else {
             return;
         };
-        for place in self.leg(from, to) {
-            for it in self.view(place) {
-                self.seen[it] = self.seen[it].saturating_sub(1);
-                if self.seen[it] == 0 && self.open[it] {
-                    left.push(it);
-                }
+        for &(it, times) in &self.sight(from, to).sees {
+            let seen = &mut self.seen[it as usize];
+            *seen = seen.saturating_sub(times);
+            if *seen == 0 {
+                left.push(it as usize);
             }
         }
     }
@@ -289,9 +363,11 @@ impl<'a> Plan<'a> {
             let from = one.min(out.len() - count);
             out = out[from..from + count].to_vec();
         } else {
-            let ways = self.known.ways(out[one]);
-            out.sort_by_key(|&stop| ways.steps_to(stop));
-            out.truncate(count);
+            let from = out[one];
+            let known = &mut *self.known;
+            let least = out.iter().map(|&stop| known.least_length(from, stop));
+            let nearest = lowest(count, least.collect(), |at| known.length(from, out[at]));
+            out = nearest.into_iter().map(|(_, at)| out[at]).collect();
         }
         let mut left = Vec::new();
         for stop in out {
@@ -341,14 +417,11 @@ impl<'a> Plan<'a> {
         };
         // It is seen from itself, or a goal from the first of its places
         let itself = goal.map_or(what, |_| places[0] as usize);
-        let mut legs = Vec::new();
-        for at in 0..=self.stops.len() {
-            let (before, after) = (self.before(at), self.stops.get(at).copied());
-            legs.push((self.detour(before, itself, after), at));
-        }
-        legs.sort_unstable();
-        legs.truncate(LEGS);
-        let mut best = (f64::INFINITY, (legs[0].1, itself));
+        let legs = self.legs();
+        let least = legs.iter().map(|leg| self.least_detour(leg, itself));
+        let least = least.collect();
+        let closest = lowest(LEGS, least, |at| self.detour(&legs[at], itself));
+        let mut best = (f64::INFINITY, (closest[0].1, itself));
         let apart = places.len() / PLACES + 1;
         let some = places.iter().skip(random.below(apart)).step_by(apart);
         for place in some.map(|&place| place as usize) {
@@ -362,9 +435,9 @@ impl<'a> Plan<'a> {
                 continue;
             }
             let worth = f64::from(worth).powf(weight);
-            for &(_, at) in &legs {
-                let (before, after) = (self.before(at), self.stops.get(at).copied());
-                let more = self.detour(before, place, after) + self.at_wall(place);
+            let wall = self.at_wall(place);
+            for &(_, at) in &closest {
+                let more = self.detour(&legs[at], place) + wall;
                 let cost = (more.max(0) as f64 + LEAST_DETOUR) / worth;
                 let cost = cost * (1.0 + CHANCE * random.part());
                 if cost < best.0 {
@@ -391,14 +464,62 @@ impl<'a> Plan<'a> {
             let Some(at) = self.stops.iter().position(|it| *it == stop) else {
                 continue;
             };
-            let mut left = Vec::new();
-            self.remove(at, &mut left);
-            self.keep_unseen(&mut left);
-            if !left.is_empty() {
-                self.insert(at, stop, &mut Vec::new());
+            let (before, after) = (self.before(at), self.stops.get(at + 1).copied());
+            let past = after.map(|after| self.sight(before, after));
+            let there = self.sight(before, stop);
+            let back = after.map(|after| self.sight(stop, after));
+            if self.sees_all_without(past.as_deref(), [Some(&*there), back.as_deref()]) {
+                self.stops.remove(at);
+            } else {
+                // For putting it in again
+                let all = [Some(there), back, past];
+                self.known.work += all.iter().flatten().map(|it| it.work).sum::<usize>();
             }
         }
     }
+
+    /// Whether everything is still seen on the way with one leg more and others less. Only if it is, that is counted so from now on.
+    fn sees_all_without(&mut self, more: Option<&Sight>, less: [Option<&Sight>; 2]) -> bool {
+        let more = more.map_or(&[][..], |it| &it.sees);
+        for &(it, times) in more {
+            self.seen[it as usize] += times;
+        }
+        let less = less.into_iter().flatten().flat_map(|it| &it.sees);
+        let mut is_only_here = |&&(it, times): &&(u32, u32)| {
+            let seen = &mut self.seen[it as usize];
+            *seen = seen.saturating_sub(times);
+            *seen == 0
+        };
+        let Some(end) = less.clone().position(|it| is_only_here(&it)) else {
+            return true;
+        };
+        for &(it, times) in less.take(end + 1) {
+            self.seen[it as usize] += times;
+        }
+        for &(it, times) in more {
+            self.seen[it as usize] -= times;
+        }
+        false
+    }
+}
+
+/// The lowest of some values with their numbers, in their order. `least` says for each how low it can be, because it takes long to find
+/// the value itself.
+fn lowest(count: usize, least: Vec<i64>, mut value: impl FnMut(usize) -> i64) -> Vec<(i64, usize)> {
+    let mut least: Vec<_> = least.into_iter().zip(0..).collect();
+    least.sort_unstable();
+    let mut lowest = Vec::with_capacity(count + 1);
+    for (least, at) in least {
+        let is_too_high = |last: &(i64, usize)| last.0 < least;
+        if lowest.len() == count && lowest.last().is_some_and(is_too_high) {
+            break;
+        }
+        let new = (value(at), at);
+        let place = lowest.partition_point(|it| *it < new);
+        lowest.insert(place, new);
+        lowest.truncate(count);
+    }
+    lowest
 }
 
 /// Always gives the same numbers, so that the same map has the same plan.
@@ -423,5 +544,23 @@ impl Random {
     /// Less than `count`, or 0.
     fn below(&mut self, count: usize) -> usize {
         ((self.part() * count as f64) as usize).min(count.saturating_sub(1))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lowest_values_are_found_without_asking_for_all() {
+        let values = [7, 5, 9, 5, 30];
+        let mut asked = Vec::new();
+        let lowest = lowest(2, vec![6, 5, 0, 1, 20], |at| {
+            asked.push(at);
+            values[at]
+        });
+        assert_eq!(lowest, [(5, 1), (5, 3)]);
+        // The first one is at least 6 and the last one at least 20
+        assert_eq!(asked, [2, 3, 1]);
     }
 }
