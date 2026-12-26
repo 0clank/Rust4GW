@@ -186,8 +186,8 @@ const HEALERS_OVERLOOK: [(f32, f32); 3] = [(0.5, 0.05), (0.9, 0.2), (f32::MAX, 0
 const REMEMBERS_USUAL_SKILLS: f32 = 0.5;
 /// A hero this close to its place stays where it is.
 const IN_PLACE: f32 = 25.0;
-/// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
-/// of eight maps, where 6% of the foes and 10% of the heroes that had walked up were at the edge of their range.
+/// Heroes go on for up to so long after somebody is in range, and foes who fight hand to hand. With it heroes stand as far from their
+/// targets as in recordings of eight maps, where 10% of those that had walked up were at the edge of their range.
 const WALKS_ON: Duration = ms(900);
 /// Some heroes go on for much longer: this part of them, and for how long at least and at most. Of 844 recorded ways of heroes from out of
 /// range to a foe, with nobody else walking, 4.7% ended 380 or more inside of the range, and without this 2.9%. More of them do when
@@ -197,9 +197,10 @@ const WALKS_FAR: (Duration, Duration) = (ms(900), ms(2_400));
 /// The same for the player, who attacks from about 40 further in than it has to, and uses skills from about 100. From the 150 attacks and
 /// 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
 const PLAYER_WALKS_ON: (Duration, Duration) = (ms(270), ms(640));
-/// The same for foes that have fought already and go after somebody. Of the recorded ways of foes from afar between two attacks four
-/// of nine were longer than 300, and only three of ten when they stopped as soon as others.
-const WALKS_ON_AFTER_SOMEBODY: Duration = ms(1_800);
+/// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
+/// in a second 83% of 99 recorded ways to somebody up to 100 too far away were 160 to 220 long, and most of the longer ones 340 to
+/// 390. The wiki has nothing about it.
+const PIECE_OF_FOES: Duration = ms(500);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;
 /// How far minions stand from each other. On the way between the fights of seven recordings the nearest other one was 41 away in the
@@ -665,6 +666,9 @@ impl World {
                 Some(flight) => flight,
                 None => self.foe_by_rules(index),
             };
+            if !matches!(self.units[index].doing, Doing::Attack(_) | Doing::Use(..)) {
+                self.units[index].walks_on = None;
+            }
             return;
         }
         let own = &self.units[index];
@@ -1088,6 +1092,10 @@ impl World {
             return range;
         }
         let away = self.units[index].distance_to(&self.units[target]);
+        let unit = &self.units[index];
+        if unit.is_foe() && unit.minion.is_none() && range > NEAR {
+            return self.walks_in_pieces(index, away, range);
+        }
         if away > range && self.units[index].walks_on.is_none() {
             let is_long = self.units[index].is_hero() && self.comes_true(HEROES_WALK_FAR);
             let unit = &self.units[index];
@@ -1095,7 +1103,6 @@ impl World {
                 _ if index == 0 && matches!(unit.doing, Doing::Attack(_)) => PLAYER_WALKS_ON.0,
                 _ if index == 0 => PLAYER_WALKS_ON.1,
                 Some(_) => LEG,
-                None if unit.is_foe() && unit.fought_at.is_some() => WALKS_ON_AFTER_SOMEBODY,
                 None if is_long => WALKS_FAR.1,
                 None => WALKS_ON,
             };
@@ -1114,6 +1121,26 @@ impl World {
             Some(more) => (range - more).max(close),
             None => range,
         }
+    }
+
+    /// How near a foe goes to somebody this far away, whom it does something to from this range. Within a piece it does not stop.
+    fn walks_in_pieces(&mut self, index: usize, away: f32, range: f32) -> f32 {
+        let unit = &mut self.units[index];
+        let speed = unit.speed_now();
+        let left = match unit.walks_on {
+            Some(left) => left - speed * TICK.as_secs_f32(),
+            None => 0.0,
+        };
+        if left <= 0.0 && away <= range {
+            return range;
+        }
+        let next = if left <= 0.0 {
+            speed * PIECE_OF_FOES.as_secs_f32()
+        } else {
+            0.0
+        };
+        unit.walks_on = Some(left + next);
+        range.min(HAND_TO_HAND)
     }
 
     /// Walks to where it can do something to the target from, and returns whether it is there.
