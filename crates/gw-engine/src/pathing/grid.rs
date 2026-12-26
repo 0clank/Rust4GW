@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 use gw_core::{Position, Walkable};
 use gw_data::connections::EarlyExit;
 
+use super::cells::CellSet;
 use super::pieces::{Area, Piece, Pieces};
 use super::search::Open;
 
@@ -729,6 +730,20 @@ impl WalkMap {
     /// All ground that is joined to a cell, also what is blocked or near an exit. Begins with the cell itself.
     // Utils-Pathing.au3: PathingConnectedCells
     pub(crate) fn connected_cells(&self, start: CellId) -> Vec<CellId> {
+        self.joined_cells(start, |_| true)
+    }
+
+    /// The ground to which a cell is joined only past a closed exit. The player would leave the map on the way there.
+    pub(crate) fn cells_behind_exits(&self, start: CellId) -> CellSet {
+        let mut behind = CellSet::default();
+        behind.extend(self.connected_cells(start));
+        for cell in self.joined_cells(start, |state| state != State::NearExit) {
+            behind.remove(&cell);
+        }
+        behind
+    }
+
+    fn joined_cells(&self, start: CellId, leads_on: impl Fn(State) -> bool) -> Vec<CellId> {
         if self.is_wall(start) {
             return Vec::new();
         }
@@ -739,7 +754,8 @@ impl WalkMap {
         while let Some(&cell) = met.get(next) {
             next += 1;
             for &link in self.links(cell) {
-                if !std::mem::replace(&mut is_met[link.index()], true) {
+                let leads_on = leads_on(self.cell(link).state);
+                if leads_on && !std::mem::replace(&mut is_met[link.index()], true) {
                     met.push(link);
                 }
             }

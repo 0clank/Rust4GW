@@ -297,7 +297,6 @@ impl Walker {
         let mut told_at = start;
         let mut around = Around::new(session);
         let unstuck = Unstuck::default();
-        let total = self.ground.walkable_count();
         let (mut pass, mut retries, mut off_ground) = (1, 0, 0);
         let mut is_all_seen = !sweep.whole;
         self.note_progress(watch)?;
@@ -312,12 +311,12 @@ impl Walker {
             if is_all_seen && self.is_vanquished(watch)? {
                 session.info(format!(
                     "The area is vanquished: {}",
-                    self.seen_so_far(watch, total)?
+                    self.seen_so_far(watch)?
                 ));
                 return Ok(Ended::Done);
             }
             if session.now().saturating_sub(start) >= sweep.timeout {
-                let what = format!("searching the map ({})", self.seen_so_far(watch, total)?);
+                let what = format!("searching the map ({})", self.seen_so_far(watch)?);
                 return Err(Error::Timeout {
                     what,
                     limit: sweep.timeout,
@@ -328,7 +327,7 @@ impl Walker {
             watch.check_until()?;
             if session.now().saturating_sub(told_at) >= TELL_PAUSE {
                 told_at = session.now();
-                session.info(self.seen_so_far(watch, total)?);
+                session.info(self.seen_so_far(watch)?);
             }
             between()?;
 
@@ -385,7 +384,7 @@ impl Walker {
                     retries += 1;
                     session.info(format!(
                         "{}. Trying the places again that could not be reached ({retries}/{RETRIES})",
-                        self.seen_so_far(watch, total)?
+                        self.seen_so_far(watch)?
                     ));
                     self.swept.skipped.clear();
                     self.swept.failed.clear();
@@ -393,10 +392,7 @@ impl Walker {
                 }
             }
             if !self.swept.is_counted {
-                session.info(format!(
-                    "The search is over: {}",
-                    self.seen_so_far(watch, total)?
-                ));
+                session.info(format!("The search is over: {}", self.seen_so_far(watch)?));
                 return Ok(Ended::Done);
             }
             if !is_all_seen {
@@ -408,7 +404,7 @@ impl Walker {
             if self.look_closer() {
                 session.info(format!(
                     "{}. Going closer to all ground for foes that hide",
-                    self.seen_so_far(watch, total)?
+                    self.seen_so_far(watch)?
                 ));
                 retries = 0;
                 continue;
@@ -416,7 +412,7 @@ impl Walker {
             if pass >= PASSES {
                 return Err(Error::Failed(format!(
                     "the whole map was searched {pass} times and foes are still left: {}",
-                    self.seen_so_far(watch, total)?
+                    self.seen_so_far(watch)?
                 ))
                 .into());
             }
@@ -424,7 +420,7 @@ impl Walker {
             retries = 0;
             session.info(format!(
                 "{}. Searching the map again ({pass}/{PASSES})",
-                self.seen_so_far(watch, total)?
+                self.seen_so_far(watch)?
             ));
             self.swept.forget();
             self.forget_foes();
@@ -474,9 +470,24 @@ impl Walker {
     }
 
     // AutoSweep.au3: AutoSweepProgress
-    fn seen_so_far(&self, watch: &Watch, total: usize) -> watch::Result<String> {
-        let part = 100 * self.swept.seen.len() / total.max(1);
-        let mut text = format!("{}% of the map seen", part.min(100));
+    fn seen_so_far(&self, watch: &Watch) -> watch::Result<String> {
+        // Ground behind an exit belongs to the next map
+        let was_at = self.swept.trail.back();
+        let from = was_at.and_then(|at| {
+            let plane = Some(at.plane);
+            self.ground.nearest_walkable(at.position, plane, NEAR)
+        });
+        let behind = from.map(|from| self.ground.cells_behind_exits(from));
+        let behind = behind.unwrap_or_default();
+        let (mut seen, mut all) = (0, 0);
+        for cell in self.ground.walkable_cells() {
+            if !behind.contains(&cell) {
+                all += 1;
+                seen += usize::from(self.swept.seen.contains(&cell));
+            }
+        }
+        let part = 100 * seen / all.max(1);
+        let mut text = format!("{part}% of the map seen");
         if self.swept.is_counted {
             let foes = watch.read(|| watch.session.vanquish())?;
             text += &format!(", {} foes killed, {} left", foes.killed, foes.left);
@@ -848,12 +859,14 @@ impl Walker {
             plane: ground.plane(target),
         };
         let place = format!("{:.0}, {:.0}", to.position.x, to.position.y);
-        let count = piece.len();
-        if count >= SMALLEST_PIECE && far > FURTHEST_PIECE {
+        // It can be joined to the ground of the player, but only past an exit
+        let is_left = |&&cell: &&CellId| ground.is_walkable(cell) && !search.is_reached(cell);
+        let count = piece.iter().filter(is_left).count();
+        if piece.len() >= SMALLEST_PIECE && far > FURTHEST_PIECE {
             session.info(format!(
                 "No way leads to the ground at {place}, leaving its {count} cells"
             ));
-        } else if count >= SMALLEST_PIECE {
+        } else if piece.len() >= SMALLEST_PIECE {
             session.info(format!(
                 "No way is known to {place}, trying a straight line"
             ));

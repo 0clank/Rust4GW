@@ -532,6 +532,20 @@ fn ground_behind_an_exit_is_given_up_before_the_game_leads_the_player_out() {
     assert_eq!(session(&sim).map().unwrap().id, FIELD);
 }
 
+/// In Morostav Trail the log said that all 8,270 cells of the map were left, and that 86% of it had been seen.
+#[test]
+fn ground_behind_an_exit_does_not_count_as_ground_of_the_map() {
+    // A hall of 51 squares by 5, with an exit in its middle. That closes the squares up to 800 around it: 4 to each side in the
+    // middle row, and 3 in the others. The player is on the left. On the right 21 are left in the middle row and 4 times 22
+    let map = Map::explorable(FIELD, at(1_500.0, 500.0)).ground(ground(&vec!["#".repeat(51); 5]));
+    let map = map.exit(at(5_100.0, 500.0), ELSEWHERE, at(0.0, 0.0));
+    let sim = scenario(map).start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::EXPLORE), Ok(Ended::Done));
+    assert!(play.has_message("leaving its 109 cells"));
+    assert!(play.has_message("The search is over: 100% of the map seen"));
+}
+
 #[test]
 fn stop_ends_the_search_at_any_moment() {
     // Reading the ground, walking, fighting, after a death
