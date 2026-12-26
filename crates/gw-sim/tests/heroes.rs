@@ -240,6 +240,29 @@ fn heroes_take_a_moment_to_notice_a_hex() {
     assert!(soon < 40 && at_last > 80, "{soon} {at_last}");
 }
 
+/// https://wiki.guildwars.com/wiki/Soul_Leech: "Unlike Backfire, the AI will cast until death while under the effects of this hex." In
+/// 64 s with Backfire on them recorded heroes began no spell but Remove Hex, where 18 are usual, and ten signets, skills and rituals.
+#[test]
+fn heroes_stop_casting_under_backfire() {
+    const BACKFIRE: u32 = 28;
+    let used_under = |hex: u32| {
+        let hex = on_party(hex, SkillKind::Hex, Stay::new(LONG)).recharge(LONG);
+        let harms = Deed::new(Does::LoseHealth(1), To::Target);
+        let signet = skill(6, SkillKind::Signet, Aim::Foe, [harms]);
+        let removes = Deed::new(Does::RemoveHex, To::Target);
+        let removes = skill(7, SkillKind::Spell, Aim::Ally, [removes]).recharge(LONG);
+        let heroes = [[hurts(5)], [signet], [removes]].map(member);
+        let sim = party([foe(900.0, 0.0)], member([hex]), heroes, 1);
+        use_skill(&sim, 1);
+        wait(&sim, 60_000);
+        [5, 6, 7].map(|id| uses(&sim, id).iter().filter(|it| it.0 > ms(2_000)).count())
+    };
+    let [spells, signets, removed] = used_under(BACKFIRE);
+    assert_eq!(spells, 0);
+    assert!(signets > 5 && removed == 1, "{signets} {removed}");
+    assert!(used_under(1)[0] > 5);
+}
+
 /// https://wiki.guildwars.com/wiki/Union: heroes use it when they have entered combat. After a skill a ritualist without Union, Shelter
 /// and Displacement attacked in 11% of 98 recorded choices, and in 25% of 1,222 with one of them missing.
 #[test]
