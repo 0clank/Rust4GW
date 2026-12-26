@@ -218,6 +218,13 @@ const HARMS_WHO_IS_THERE: f32 = 3.0;
 /// began 2 of 72 such skills with nobody near, where any of the party was within 1,500: Inferno, Aftershock, Unholy Feast, Shockwave
 /// and "None Shall Pass!".
 const HITS_NOBODY: f32 = 0.02;
+/// For so long after another foe has begun a skill on somebody, a foe leaves out the same skill on that one, and so often it uses it all
+/// the same. The wiki has nothing about it. In recordings of 21 maps a foe did so 335 times in the first 1.75 s and simulated ones 997
+/// times without this, whether the skill takes 0.75 or 3 s, and after that as often as they. Of 597 recorded Ice Spears 8 were begun
+/// while another foe was using it on the same target, and of 605 simulated ones 86. On somebody else recorded foes used the same skill
+/// as often as simulated ones at any time. Those who begin at the same moment do not see each other: 62 recorded ones did, and 90
+/// simulated ones.
+const LEAVES_IT_TO_OTHERS: (Duration, f32) = (ms(1_750), 0.25);
 
 /// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
@@ -805,6 +812,9 @@ impl World {
                 && !self.would_begin_by_running_up(index, &skill, target)
                 && !self.is_in_vain(index, &skill, target)
                 && (!is_foe || self.is_moment_for(index, &skill, target))
+                && (!is_foe
+                    || !self.others_just_began(index, &skill, target)
+                    || self.dice.roll() < LEAVES_IT_TO_OTHERS.1)
                 && (!self.units[index].is_foe()
                     || self.harms_around_itself(index, &skill) != Some(false)
                     || self.dice.roll() < HITS_NOBODY)
@@ -1540,6 +1550,28 @@ impl World {
             }),
             _ => false,
         }
+    }
+
+    /// Whether another one of its side has just begun the same skill on the same target, see [`LEAVES_IT_TO_OTHERS`].
+    fn others_just_began(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        let own = &self.units[index];
+        let target = self.units[target].id();
+        let is_it = |unit: &Unit| {
+            let before = unit.last_cast.map(|(cast, _)| cast);
+            let mut casts = unit.cast.into_iter().chain(before);
+            casts.any(|cast| {
+                cast.target == target
+                    && cast.begun_at < self.now
+                    && cast.begun_at + LEAVES_IT_TO_OTHERS.0 > self.now
+                    && unit
+                        .skills
+                        .get(cast.slot)
+                        .is_some_and(|it| it.skill.data.id == skill.data.id)
+            })
+        };
+        let mut others = self.units.iter().enumerate();
+        skill.aim == Aim::Foe
+            && others.any(|(other, unit)| other != index && !unit.is_against(own) && is_it(unit))
     }
 
     /// Nothing is there that the skill needs besides its target.
