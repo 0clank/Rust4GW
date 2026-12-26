@@ -213,7 +213,7 @@ pub(crate) struct Unit {
     pub lost_foe: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
-    /// Until when a hero or minion walks towards its target before it decides anew.
+    /// Until when a hero, minion or foe walks towards its target before it decides anew.
     pub leg: Option<Duration>,
     /// How far beside its target it walks to on this leg.
     pub goes_beside: (f32, f32),
@@ -484,6 +484,16 @@ pub(crate) enum Doing {
     BendDown(AgentId, Duration),
     /// Walk up to a chest.
     GoTo(AgentId),
+}
+
+impl Doing {
+    /// Whom it attacks or uses a skill on.
+    pub fn aims_at(self) -> Option<AgentId> {
+        match self {
+            Doing::Attack(id) | Doing::Use(_, id) => Some(id),
+            _ => None,
+        }
+    }
 }
 
 /// A skill being used.

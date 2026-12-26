@@ -850,6 +850,35 @@ fn a_foe_looks_around_for_a_second_when_its_target_has_died() {
     }
 }
 
+/// Recorded foes who fight hand to hand passed a target that stood still by 48, 97, 109, 147, 167, 213 and 229, by eighths of 30 who set
+/// out 450 to 650 away and went on for a second, and one from 250 to 350 away went straight to it.
+#[test]
+fn foes_who_fight_hand_to_hand_come_to_a_far_target_from_the_side() {
+    let misses = |away: f32, seed: u64| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(away));
+        let player = Character::new().health(100_000);
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        let at = || foes(&sim)[0].position;
+        let from = at();
+        while at().distance_to(from) < 100.0 {
+            wait(&sim, 50);
+            assert!(sim.now() < ms(20_000), "it never sets out");
+        }
+        let to = at();
+        while attacks(&sim).is_empty() {
+            wait(&sim, 50);
+            assert!(sim.now() < ms(20_000), "it never attacks");
+        }
+        ((to.y - from.y) / (to.x - from.x) * away).abs()
+    };
+    let far: Vec<_> = (1..=60).map(|seed| misses(600.0, seed)).collect();
+    let by = |least: f32| far.iter().filter(|it| **it > least).count();
+    // Points all around the target at 250 from it give 7, 30 and 0 of 60 beyond these
+    assert!((1..15).contains(&(60 - by(50.0))), "{far:?}");
+    assert!((20..40).contains(&by(177.0)) && by(275.0) == 0, "{far:?}");
+    assert!((1..=10).all(|seed| misses(340.0, seed) < 5.0));
+}
+
 /// 309 recorded foes that ran up to somebody for at least 1.6 s stopped 256 times in 1,017 s, for 0.2 to 0.8 s.
 #[test]
 fn foes_who_fight_hand_to_hand_stop_for_a_moment_on_their_way() {

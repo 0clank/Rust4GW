@@ -380,27 +380,38 @@ fn a_trap_goes_off_a_second_after_the_last_foe_has_come() {
         with_target: true,
         most: None,
     };
-    let hits = |foes: Vec<Foe>| {
+    // The foes that come later are put 250 away, one after the other
+    let hits = |foes: Vec<Foe>, later: &[u64]| {
         let trap = Does::Lay(vec![Deed::new(damage(50), around)]);
         let trap = skill(1, SkillKind::Trap, Aim::Own, [Deed::new(trap, To::Own)]);
         let sim = start(foes, [trap]);
         use_skill(&sim, 1);
-        wait(&sim, 15_000);
-        let log = sim.log();
         let done = |it: &&Entry| matches!(it.what, Happened::SkillUsed { .. });
+        while !sim.log().iter().any(|it| done(&it)) {
+            wait(&sim, 10);
+        }
+        for (place, after) in later.iter().enumerate() {
+            wait(&sim, *after);
+            sim.world(|world| {
+                let foe = world.foes()[place].id;
+                world.put(foe, Position::new(250.0, 0.0));
+            });
+        }
+        wait(&sim, 10_000);
+        let log = sim.log();
         let laid = log.iter().find(done).unwrap().at;
         let hits = log
             .iter()
             .filter(|it| matches!(it.what, Happened::Hurt { points, .. } if points > 0.0));
         hits.map(|it| it.at - laid).collect::<Vec<_>>()
     };
-    let after = hits(vec![idle(160.0)]);
+    let after = hits(vec![idle(160.0)], &[]);
     assert_eq!(after.len(), 1);
     assert!(after[0].abs_diff(ms(1_000)) <= ms(20), "{after:?}");
-    assert!(hits(vec![idle(180.0)]).is_empty());
-    // The second one comes 0.87 s later, at 288 a second, and so the first one is not hit alone
-    let comes = |x: f32| idle(x).notices(1_500.0);
-    let after = hits(vec![comes(900.0), comes(1_150.0)]);
+    assert!(hits(vec![idle(180.0)], &[]).is_empty());
+    // The second one comes 0.87 s later, and so the first one is not hit alone
+    let comes = || idle(1_600.0).notices(1_500.0);
+    let after = hits(vec![comes(), comes()], &[0, 870]);
     assert_eq!(after.len(), 2);
     assert_eq!(after[0], after[1]);
 }

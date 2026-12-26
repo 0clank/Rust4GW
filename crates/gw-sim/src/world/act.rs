@@ -305,6 +305,13 @@ const FAR_FOR_MINIONS: (f32, f32) = (860.0, 480.0);
 /// foe that stood still by 36, 91, 126, 179, 218, 245 and 283, by eighths of them, and points all around it would give 49, 96, 139, 177,
 /// 208, 231 and 245. Short legs went straight to it. The wiki has nothing about it.
 const LONG_LEG_GOES_PAST: f32 = 250.0;
+/// Foes who fight hand to hand walk the same way to somebody further away than this. 25% of 113 recorded ways from 250 to 350 passed a target
+/// that stood still by more than 40, but 78% of 32 from 350 to 400 and 84% of 226 from further away. The wiki has nothing about it.
+const FAR_FOR_FOES: f32 = 350.0;
+/// How long a foe goes to one point beside its target, at least and how much longer on average, before it takes another one. 127 recorded
+/// ones that set out more than 600 away still went straight on in 87% after 0.9 s, 55% after 1.5 s, 38% after 2.2 s and 25% after 3 s,
+/// unless they were there before. The wiki has nothing about it.
+const FOE_GOES_BESIDE_FOR: (Duration, Duration) = (ms(700), ms(1_400));
 
 /// A minion that follows its master walks for so long and then looks again where that one is. In recordings of twenty maps 8,600 of 22,800
 /// straight ways of bone fiends behind a walking master took 1.3 to 1.6 s and hardly one took longer.
@@ -915,6 +922,9 @@ impl World {
                 Some(flight) => flight,
                 None => self.foe_by_rules(index),
             };
+            if doing.aims_at() != self.units[index].doing.aims_at() {
+                self.units.quietly(index).leg = None;
+            }
             self.does(index, doing);
             if !matches!(doing, Doing::Attack(_) | Doing::Use(..)) {
                 self.units.quietly(index).walks_on = None;
@@ -1643,10 +1653,7 @@ impl World {
         if self.units[index].distance_to(&self.units[foe]) <= from {
             return (LEG_TO_FOE, (0.0, 0.0));
         }
-        let at = self.units[foe].agent.position;
-        let there = at.towards(self.dice.roll() * TAU, LONG_LEG_GOES_PAST);
-        let there = self.on_this_side(foe, there);
-        (LONG_LEG_TO_FOE, (there.x - at.x, there.y - at.y))
+        (LONG_LEG_TO_FOE, self.point_beside(foe))
     }
 
     fn time_of_leg(&mut self, index: usize) -> Duration {
@@ -1739,12 +1746,53 @@ impl World {
         range.min(HAND_TO_HAND)
     }
 
+    /// The point beside its target that a foe who fights hand to hand walks to from far away, see [`FAR_FOR_FOES`]. It goes to the target
+    /// itself as soon as it is as near as that point.
+    fn beside_far_target(&mut self, index: usize, target: usize, range: f32) -> Option<Position> {
+        let unit = &self.units[index];
+        if !unit.is_foe() || unit.fighter.is_none() || unit.stands_still() || range > NEAR {
+            return None;
+        }
+        let away = unit.distance_to(&self.units[target]);
+        let is_on_leg = self.is_on_leg(index);
+        let enough = match is_on_leg {
+            true => LONG_LEG_GOES_PAST,
+            false => FAR_FOR_FOES,
+        };
+        if away <= enough {
+            self.units.quietly(index).leg = None;
+            return None;
+        }
+        if !is_on_leg {
+            let (least, more) = FOE_GOES_BESIDE_FOR;
+            let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
+            let beside = self.point_beside(target);
+            let unit = &mut self.units[index];
+            unit.leg = Some(self.now + least + more.mul_f32(-part.ln()));
+            unit.goes_beside = beside;
+        }
+        let to = self.units[target].agent.position;
+        let (x, y) = self.units[index].goes_beside;
+        Some(Position::new(to.x + x, to.y + y))
+    }
+
+    /// How far some point that is [`LONG_LEG_GOES_PAST`] from somebody is beside it.
+    fn point_beside(&mut self, target: usize) -> (f32, f32) {
+        let at = self.units[target].agent.position;
+        let there = at.towards(self.dice.roll() * TAU, LONG_LEG_GOES_PAST);
+        let there = self.on_this_side(target, there);
+        (there.x - at.x, there.y - at.y)
+    }
+
     /// Walks to where it can do something to the target from, and returns whether it is there.
     fn walk_into_range(&mut self, index: usize, target: usize, range: f32) -> bool {
         let unit = &self.units[index];
         let in_legs = unit.is_hero() || unit.minion.is_some();
         let is_there = if in_legs && unit.fighter.is_some() && !unit.stands_still() {
             self.walk_leg(index, target, range)
+        } else if let Some(beside) = self.beside_far_target(index, target, range) {
+            self.walk(index, beside, 0.0);
+            false
         } else {
             let closer = self.comes_closer(index, target, range);
             let to = self.units[target].agent.position;
