@@ -184,9 +184,10 @@ const IN_PLACE: f32 = 25.0;
 /// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
 /// of eight maps, where 6% of the foes and 10% of the heroes that had walked up were at the edge of their range.
 const WALKS_ON: Duration = ms(900);
-/// Some heroes go on for much longer: this part of them, and for how long at least and at most. Of 2,514 recorded ways of heroes from out of
-/// range to a foe 10% ended 380 or more inside of the range, 5% 480, and 2% 670. Without this it was 5, 1 and 0%.
-const HEROES_WALK_FAR: f32 = 0.12;
+/// Some heroes go on for much longer: this part of them, and for how long at least and at most. Of 844 recorded ways of heroes from out of
+/// range to a foe, with nobody else walking, 4.7% ended 380 or more inside of the range, and without this 2.9%. More of them do when
+/// the foe walks too, 13% of 2,653, because it comes closer in the meantime.
+const HEROES_WALK_FAR: f32 = 0.045;
 const WALKS_FAR: (Duration, Duration) = (ms(900), ms(2_400));
 /// The same for the player, who attacks from about 40 further in than it has to, and uses skills from about 100. From the 150 attacks and
 /// 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
@@ -298,7 +299,12 @@ impl World {
                         None => self.hero_decision(index, flag),
                     };
                     let is_kept = self.stays_out(index, doing);
-                    self.units[index].doing = if is_kept { Doing::Nothing } else { doing };
+                    let doing = if is_kept { Doing::Nothing } else { doing };
+                    let last = std::mem::replace(&mut self.units[index].doing, doing);
+                    // What it can do from where it is needs no way
+                    if last != doing {
+                        self.units[index].walks_on = None;
+                    }
                 }
                 Role::Foe { awake: true, .. } => self.foe_decision(index),
                 Role::Foe { .. } => {
@@ -1089,8 +1095,15 @@ impl World {
             let time = least + (most - least).mul_f32(self.dice.roll());
             self.units[index].walks_on = Some(time.as_secs_f32() * self.units[index].speed_now());
         }
+        let close = range.min(HAND_TO_HAND);
         match self.units[index].walks_on {
-            Some(more) => (range - more).max(range.min(HAND_TO_HAND)),
+            // A hero goes this far itself, also while its target comes towards it
+            Some(more) if away <= range && self.units[index].is_hero() => {
+                let left = more - self.units[index].speed_now() * TICK.as_secs_f32();
+                self.units[index].walks_on = Some(left);
+                if left > 0.0 { close } else { range }
+            }
+            Some(more) => (range - more).max(close),
             None => range,
         }
     }
@@ -1153,8 +1166,12 @@ impl World {
             hero
         };
         let too_far = hero.too_far.filter(|it| self.now < it.1);
+        // It leaves spirits alone when the player walks somewhere else, to a place or an item: 2.8% of 564 recorded attacks then were on
+        // one, and 17% without this
+        let fights = matches!(player.doing, Doing::Attack(_) | Doing::Use(..));
+        let goes_on = hero.fighter.is_some() && player.agent.velocity != (0.0, 0.0) && !fights;
         let is_near = |unit: &Unit| {
-            (unit.is_foe() || unit.is_made_by_foe())
+            (unit.is_foe() || unit.is_made_by_foe() && !(goes_on && unit.spirit.is_some()))
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
                 && too_far
