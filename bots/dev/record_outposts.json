@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Record Outposts",
+	"category": "Dev",
+	"description": "Records the NPCs of all towns and outposts for the map viewer. Travels to one after the other and searches it as Auto Explore does. It never goes out to fight, and talks to nobody. If the player gets out through an exit by accident, it travels back at once.\n\nChoose a campaign as the variant. \"Standard\" is all of them, one campaign after the other. Start it anywhere, best without heroes, because small outposts send some of them away.\n\nYou can press Stop at any time: finished outposts are remembered in conf/notes/recorded_outposts.json, for all characters, and the next run goes on with the others. To record one again, remove it from that file. The log lists the outposts that your character has not unlocked. Towns that are decorated for a festival are left out until it is over, because they are other maps then.\n\nEach run is one recording in logs/recordings. The Deep and Urgoz's Warren are missing, because nobody can travel there.",
+	"duration": 240,
+	"max_duration": 2880,
+	"free_slots": 0,
+	"start": "here",
+	"party": {"team": "keep"},
+	"fight": {"loot": false, "chests": false},
+	"record": true,
+	"variants": [
+		{"name": "Prophecies"},
+		{"name": "Factions"},
+		{"name": "Nightfall"},
+		{"name": "Eye of the North"},
+		{"name": "Battle Isles"}
+	],
+	"script": "record_outposts.py"
+}
