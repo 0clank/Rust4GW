@@ -79,6 +79,7 @@ def defend():
         gw.sleep(PAUSE)
         check_challenge()
         gw.fight.kill_foes(until=is_dragon_dead)
+        check_challenge()
         if not is_down():
             while_alive(lambda: gw.items.pick_up_items(SPIRIT))
         if gw.agents.foes_in_range(COMPASS) > FEW_FOES:
