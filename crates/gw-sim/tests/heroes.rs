@@ -260,8 +260,8 @@ fn heroes_leave_a_hurt_minion_alone_that_is_far_from_the_player() {
     assert_eq!(heals_at(1_100.0), 0);
 }
 
-/// With two minions below half, Blood of the Master was begun 0.6 times in a second at first, up to 1,300 from the player, and 0.02 to 0.05
-/// times after 3 s. Further away it was hardly ever used.
+/// Once two minions were below half, recorded heroes began Blood of the Master within half a second in 101 of 165 cases up to 600 from the
+/// player and in 170 of 461 up to 1,300, and 0.02 to 0.05 times in a second after 3 s. Further away it was hardly ever used.
 #[test]
 fn heroes_heal_all_minions_at_once_or_not_for_a_long_time() {
     let first_use = |away: f32, seed: u64| {
@@ -287,10 +287,13 @@ fn heroes_heal_all_minions_at_once_or_not_for_a_long_time() {
     let count = |away| {
         let all: Vec<_> = (0..40).filter_map(|seed| first_use(away, seed)).collect();
         let soon = all.iter().filter(|&&it| it < ms(3_500)).count();
+        let in_that_moment = all.iter().filter(|&&it| it < ms(1_000)).count();
+        assert!(away > 1_300.0 || in_that_moment >= 21, "{away} {all:?}");
         (soon, all.len() - soon)
     };
     let (soon, later) = count(500.0);
     assert!(soon >= 30 && later <= 8, "{soon} {later}");
+    count(1_000.0);
     let (soon, later) = count(1_600.0);
     assert!(soon + later <= 16, "{soon} {later}");
 }

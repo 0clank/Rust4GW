@@ -70,12 +70,18 @@ const OTHERS: (ByDistance, Later) = (
     ],
 );
 
-/// Blood of the Master, with two minions below half: 217 times in 350 s at 300 to 1,300 from the player in the first second, and 32 times in
-/// 1,540 s after three of them. Within 300 it did not matter how long, and further than 1,300 away it was hardly ever used.
-const HEALS_MINIONS: (ByDistance, Later) = (
-    [1.2, 1.0, 0.6, 0.04],
-    &[(Duration::MAX, [1.0, 0.05, 0.02, 0.003])],
-);
+/// Blood of the Master, once two minions are below half: the part of the heroes that uses it in that moment. In 23 recordings 21 of 34 up to
+/// 300 from the player did within half a second, 80 of 131 up to 600 and 170 of 461 up to 1,300. Further away it was hardly ever used.
+/// Some are busy or further away in that moment, so the part here is higher than that.
+const HEALS_MINIONS_NOW: ByDistance = [0.65, 0.6, 0.6, 0.01];
+/// How often in a second the others do later, when it has been possible for less than this. At 300 to 600 it was 30 times in 63 s before two
+/// seconds were over and 20 times in 422 s after three, at up to 1,300 33 times in 280 s and 9 times in 1,011 s. Next to the player it did
+/// not matter how long.
+const HEALS_MINIONS: [(Duration, ByDistance); 3] = [
+    (seconds(2), [0.6, 0.7, 0.17, 0.003]),
+    (seconds(8), [0.6, 0.045, 0.02, 0.003]),
+    (Duration::MAX, [0.6, 0.045, 0.005, 0.003]),
+];
 
 impl World {
     /// Whether a hero without a foe in reach thinks now of this skill, which it keeps up or heals its minions with.
@@ -87,7 +93,18 @@ impl World {
             *since = None;
             return false;
         }
+        let is_new = since.is_none();
         let missing = now - *since.get_or_insert(now);
+        if heals_all_minions(skill) {
+            let step = self.step_from_player(index);
+            let later = HEALS_MINIONS.iter().find(|it| missing < it.0);
+            let often = later.map_or(0.0, |it| it.1[step] * THINK.as_secs_f32());
+            return self.comes_true(if is_new {
+                HEALS_MINIONS_NOW[step]
+            } else {
+                often
+            });
+        }
         let often = self.renews_in_calm(index, skill, missing);
         self.comes_true(often * THINK.as_secs_f32())
     }
@@ -97,15 +114,14 @@ impl World {
         let (at_once, later) = match skill.kind {
             SkillKind::Ritual => RITUALS,
             SkillKind::Item => ITEMS,
-            _ if heals_all_minions(skill) => HEALS_MINIONS,
             _ if skill.data.activation.is_zero() => WITHOUT_CASTING,
             _ if skill.data.id == BOON_OF_CREATION => BOON,
             _ => OTHERS,
         };
-        let hero = &self.units[index];
-        let away = self.units[0].distance_to(hero);
-        let step = UP_TO.iter().filter(|&&to| away > to).count();
-        let calm = hero.last_foe.map(|(at, _)| self.now.saturating_sub(at));
+        let step = self.step_from_player(index);
+        let calm = self.units[index]
+            .last_foe
+            .map(|(at, _)| self.now.saturating_sub(at));
         let calm = calm.unwrap_or(Duration::MAX);
         let later = later.iter().find(|it| calm <= it.0);
         let later = later.map_or(0.0, |it| it.1[step]);
@@ -113,5 +129,11 @@ impl World {
             true => later.max(at_once[step]),
             false => later,
         }
+    }
+
+    /// The place of its distance from the player in [`ByDistance`].
+    fn step_from_player(&self, index: usize) -> usize {
+        let away = self.units[0].distance_to(&self.units[index]);
+        UP_TO.iter().filter(|&&to| away > to).count()
     }
 }
