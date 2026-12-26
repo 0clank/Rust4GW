@@ -1201,3 +1201,62 @@ fn heroes_use_what_is_only_for_fights_once_a_foe_is_near_themselves() {
     assert_eq!(made(1_330.0), 0);
     assert_eq!(made(1_100.0), 1);
 }
+
+/// The foe has made a spirit and died. The hero stands beside the player. In recordings 1.4% of the attacks of heroes behind a walking
+/// player were on a spirit that the player did not attack.
+#[test]
+fn heroes_leave_a_spirit_of_a_foe_alone_when_the_player_walks_on() {
+    let attacks = |walks: bool, seed: u64| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG);
+        let foe = foe(500.0, 0.0).skill(ritual);
+        let sim = party([foe], member([]), [member([])], seed);
+        while uses(&sim, 1).is_empty() {
+            wait(&sim, 100);
+        }
+        dies(&sim, sim.world(|world| world.foes()[0].id));
+        let since = sim.now();
+        if walks {
+            let away = Command::Move(Position::new(0.0, -1_200.0));
+            sim.send(&away).unwrap();
+        }
+        wait(&sim, 3_500);
+        let hero = all_of(&sim, Who::Party)[1].id;
+        let log = sim.log().into_iter().filter(|it| it.at > since);
+        log.filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == hero))
+            .count()
+    };
+    assert_eq!((0..20).map(|seed| attacks(true, seed)).sum::<usize>(), 0);
+    assert!((0..20).all(|seed| attacks(false, seed) > 0));
+}
+
+/// How far inside of its range of 1,000 a hero uses its first skill on a foe that was 1,250 away, on average.
+fn ends_inside(speed: f32) -> f32 {
+    let inside = |seed: u64| {
+        let foe = Foe::at(1_250.0, 0.0)
+            .health(MUCH)
+            .reach(100.0)
+            .notices(5_000.0);
+        let foe = foe.fighter(unarmed().speed(speed));
+        let sim = party([foe], member([]), [member([hurts(1)]).reach(100.0)], seed);
+        let begun = || {
+            let mut log = sim.log().into_iter();
+            log.any(|it| matches!(it.what, Happened::SkillBegun { .. }))
+        };
+        while !begun() {
+            wait(&sim, 10);
+        }
+        let place = |who| all_of(&sim, who).pop().unwrap().position;
+        1_000.0 - place(Who::Party).distance_to(place(Who::Foe))
+    };
+    (0..100).map(inside).sum::<f32>() / 100.0
+}
+
+/// A hero walks on for a moment after somebody is in range. In recordings 4.7% of 844 ways with nobody else walking ended 380 or more
+/// inside of the range, and 13% of 2,653 when the foe walked too.
+#[test]
+fn heroes_end_their_ways_closer_to_a_foe_that_comes_towards_them() {
+    let (stands, comes) = (ends_inside(0.0), ends_inside(288.0));
+    assert!((80.0..200.0).contains(&stands), "{stands}");
+    assert!(comes > 1.5 * stands, "{comes} and {stands}");
+}
