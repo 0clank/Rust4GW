@@ -8,7 +8,8 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
   why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
-- **Examples** under "Open": some clear their map, others are there to show how a team fails.
+- **Presets**: single builds to put on one member, and full teams. On the own computer there are also some that fail, to try the simulation.
+- **Open** has the teams that were saved in this browser.
 
 ## Start it
 

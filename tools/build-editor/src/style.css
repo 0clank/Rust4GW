@@ -1336,6 +1336,45 @@ dialog::backdrop {
 .tag.good { color: var(--jade); }
 .tag.bad { color: var(--cinnabar); }
 
+.library {
+  /* It stays as large while one searches */
+  height: calc(100vh - 40px);
+}
+
+.library .inside {
+  align-content: start;
+}
+
+.library .choices .mini {
+  grid-template-columns: repeat(8, 40px);
+  margin-top: 4px;
+}
+
+.library .choices a {
+  color: var(--jade);
+  font-weight: 500;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tabs [aria-pressed="true"] {
+  border-color: var(--jade);
+  color: var(--jade);
+  font-weight: 700;
+}
+
+.tabs .search {
+  flex: 1 1 200px;
+}
+
+.tabs .search input {
+  width: 100%;
+}
+
 .file {
   display: grid;
   gap: 3px;
