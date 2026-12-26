@@ -11,6 +11,56 @@ export const MOST_RUNS = 20;
 const LARGEST = 1_000_000;
 const PROGRAM = process.platform === "win32" ? "mcp.exe" : "mcp";
 const BUILD = "cargo build -p mcp --release";
+/** Milliseconds. A computer that needs longer than this for a simulation is stuck. */
+const LONGEST = 20 * 60_000;
+
+/** On a server that others can reach: only so many simulations play at the same time, and only so many more wait for their turn. */
+export class Turns {
+  private playing = 0;
+  private waiting: (() => void)[] = [];
+
+  constructor(
+    private readonly atOnce: number,
+    private readonly mostWaiting: number,
+  ) {}
+
+  get isFull(): boolean {
+    return this.playing >= this.atOnce && this.waiting.length >= this.mostWaiting;
+  }
+
+  /** Whether the next one has to wait. */
+  get isBusy(): boolean {
+    return this.playing >= this.atOnce;
+  }
+
+  /** `true` when it is its turn, and then it has to be ended with `end`. `false` if it has left before. */
+  async begin(left: AbortSignal): Promise<boolean> {
+    if (left.aborted) return false;
+    if (this.playing < this.atOnce) {
+      this.playing += 1;
+      return true;
+    }
+    return new Promise((done) => {
+      const turn = () => {
+        left.removeEventListener("abort", leave);
+        done(true);
+      };
+      const leave = () => {
+        this.waiting = this.waiting.filter((it) => it !== turn);
+        done(false);
+      };
+      this.waiting.push(turn);
+      left.addEventListener("abort", leave, { once: true });
+    });
+  }
+
+  end() {
+    // The next one takes the place, so nobody can come in between
+    const next = this.waiting.shift();
+    if (next) next();
+    else this.playing -= 1;
+  }
+}
 
 interface Wanted {
   map: number;
@@ -48,7 +98,7 @@ function isOwn(request: IncomingMessage): boolean {
 }
 
 /** `home` is the folder of the repository. */
-export async function simulate(home: string, request: IncomingMessage, response: ServerResponse) {
+export async function simulate(home: string, request: IncomingMessage, response: ServerResponse, turns?: Turns) {
   const refuse = (status: number, why: string) => {
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ is: "failed", error: why }));
   };
@@ -58,35 +108,54 @@ export async function simulate(home: string, request: IncomingMessage, response:
   const program = join(home, "target/release", PROGRAM);
   if (!existsSync(program)) return refuse(503, `The simulation is not built yet. Run "${BUILD}" in the folder of Rust4GW.`);
 
-  const folder = await mkdtemp(join(tmpdir(), "build-editor-"));
-  const file = join(folder, "party.json");
-  await writeFile(file, JSON.stringify(wanted.party));
-  const { map, runs, seed } = wanted;
-  const played = spawn(
-    program,
-    ["simulate", String(map), "--party", file, "--runs", String(runs), "--seed", String(seed), "--json"],
-    { cwd: home, windowsHide: true },
-  );
-  let errors = "";
-  let isOver = false;
-  played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-4_000)));
-  response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
-  played.stdout.pipe(response, { end: false });
-  const end = (error: string | null) => {
-    if (isOver) return;
-    isOver = true;
-    response.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`);
-    void rm(folder, { recursive: true, force: true });
-  };
-  played.on("error", (error) => end(error.message));
-  played.on("close", (code) => {
-    // Older ones do not know the options, and say how to use them
-    const isOld = errors.includes("mcp simulate MAP") && !errors.includes("--party FILE");
-    const why = isOld ? `The simulation is too old. Run "${BUILD}" in the folder of Rust4GW.` : errors.replace(/^Error: /, "");
-    end(code === 0 ? null : why.trim() || "The simulation stopped without a word.");
-  });
+  if (turns?.isFull) return refuse(503, "Too many simulations are waiting already. Try it again in a few minutes.");
+
   // Nobody waits for it any more
-  response.on("close", () => {
-    if (!isOver) played.kill();
-  });
+  const left = new AbortController();
+  response.on("close", () => left.abort());
+  response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
+  if (turns?.isBusy) response.write(`${JSON.stringify({ is: "waiting" })}\n`);
+  if (turns && !(await turns.begin(left.signal))) return;
+  try {
+    const error = await play(home, program, wanted, response, left.signal);
+    response.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`);
+  } finally {
+    turns?.end();
+  }
+}
+
+/** Why it failed, or `null`. */
+async function play(
+  home: string,
+  program: string,
+  { map, runs, seed, party }: Wanted,
+  response: ServerResponse,
+  left: AbortSignal,
+): Promise<string | null> {
+  const folder = await mkdtemp(join(tmpdir(), "build-editor-"));
+  try {
+    const file = join(folder, "party.json");
+    await writeFile(file, JSON.stringify(party));
+    if (left.aborted) return null;
+    return await new Promise((done) => {
+      const played = spawn(
+        program,
+        ["simulate", String(map), "--party", file, "--runs", String(runs), "--seed", String(seed), "--json"],
+        { cwd: home, windowsHide: true, signal: left, timeout: LONGEST },
+      );
+      let errors = "";
+      played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-4_000)));
+      played.stdout.pipe(response, { end: false });
+      played.on("error", (error) => done(error.message));
+      played.on("close", (code, signal) => {
+        // Older ones do not know the options, and say how to use them
+        const isOld = errors.includes("mcp simulate MAP") && !errors.includes("--party FILE");
+        const why = isOld ? `The simulation is too old. Run "${BUILD}" in the folder of Rust4GW.` : errors.replace(/^Error: /, "");
+        const silent = signal ? "The simulation took too long and was stopped." : "The simulation stopped without a word.";
+        done(code === 0 ? null : why.trim() || silent);
+      });
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }

@@ -1,0 +1,26 @@
+# The build editor with its simulation, and the map viewer, on a server with Coolify: docs/hosting.md
+services:
+  pages:
+    build:
+      context: .
+      dockerfile: tools/build-editor/Dockerfile
+    environment:
+      # Coolify makes both up: an address for port 8080, and a password that it shows under "Environment Variables"
+      - SERVICE_URL_PAGES_8080
+      - PASSWORD=${SERVICE_PASSWORD_PAGES}
+      # yes: no password, and everybody can start simulations
+      - WITHOUT_LOGIN=${WITHOUT_LOGIN:-no}
+      # Each one uses all cores. Others wait for their turn
+      - SIMULATIONS_AT_ONCE=${SIMULATIONS_AT_ONCE:-1}
+    # Other programs on the server come first
+    cpu_shares: 256
+    mem_limit: 1g
+    # It writes nothing but the team that is simulated right now
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

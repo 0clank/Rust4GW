@@ -20,15 +20,17 @@ npm install                    # only once
 npm run dev                    # then open http://localhost:5180
 ```
 
-The page stays on this computer: nobody else can open it. Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
+The page stays on this computer: nobody else can open it. For a server there is a container with a login: [docs/hosting.md](../../docs/hosting.md).
+ Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
 
 ## Where it has its facts from
 
 `server/facts.ts` reads skills, upgrades, weapons, consumables, maps and foes from `world/world.db`, and heroes and summoning stones from the
 tables of `gw-data`. Nothing about the game is written down here a second time.
 
-Pictures and descriptions of skills are not part of this repository. The server of the page gets them from the Guild Wars Wiki and keeps them
-in `data/`, in the same files as the window of Rust4GW. Without the wiki the page shows initials, and the effects as the database has them.
+Pictures, costs and descriptions of skills are shown as the Guild Wars Wiki has them. The browser loads them from there (`src/wiki.ts`), and
+they are kept neither in this repository nor by the server of the page. Until the wiki has answered, or without it, the page shows initials,
+and costs and effects as the database has them. Searching, sorting and the simulation always go by the database.
 
 The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
 weapons and food in them. So the numbers on the page are those that are simulated.
@@ -41,6 +43,7 @@ The page counts with characters of level 20 who have done both quests for attrib
 ## Checks
 
 ```bash
-npm run build   # types
+npm run types
+npm run build   # what the container shows
 npm test
 ```

@@ -89,6 +89,8 @@ export interface Ground {
 export type Line =
   | Ground
   | Run
+  // On a server that others use too
+  | { is: "waiting" }
   | { is: "progress"; seed: number; seconds: number; killed: number; left: number }
   | { is: "end"; missing: Record<string, string[]> }
   | { is: "failed"; error: string };

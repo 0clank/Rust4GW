@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit",
+    "types": "tsc --noEmit",
+    "build": "vite build && vite build --ssr server/main.ts --outDir dist-server",
     "test": "vitest run"
   },
   "dependencies": {

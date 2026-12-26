@@ -24,7 +24,8 @@ interface History {
 }
 
 export function App({ game, first, isBroken }: { game: Game; first: Team | null; isBroken: boolean }) {
-  const all = useMemo(() => examples(game), [game]);
+  // The others are for trying the simulation on the own computer, and not for visitors of a server
+  const all = useMemo(() => examples(game).slice(0, import.meta.env.PROD ? 1 : undefined), [game]);
   const [{ before, now: team, after }, setHistory] = useState<History>(() => ({
     before: [],
     now: first ?? all[0]!.team,
@@ -141,6 +142,8 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           <button type="button" disabled={after.length === 0} onClick={redo}>
             Redo
           </button>
+          {/* On the own computer the map viewer is a program of its own */}
+          {import.meta.env.PROD && <a href="maps/">Map viewer</a>}
         </div>
         <p class="said" role="status">
           {said}
@@ -208,6 +211,11 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           )}
         </main>
       </div>
+      <footer class="quiet">
+        Your browser loads the pictures and descriptions of skills from the{" "}
+        <a href="https://wiki.guildwars.com/wiki/Main_Page">Guild Wars Wiki</a>. They and Guild Wars belong to ArenaNet, which has nothing to do
+        with this page.
+      </footer>
       <dialog
         ref={dialog}
         aria-labelledby="open-title"
@@ -223,7 +231,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
             </button>
           </div>
           <p class="quiet">It takes the place of the open one. Undo brings that back.</p>
-          <h3>Examples</h3>
+          <h3>Presets</h3>
           <ul class="choices">
             {all.map((it) => (
               <li key={it.team.name}>

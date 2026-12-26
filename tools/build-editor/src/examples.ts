@@ -309,7 +309,7 @@ export function examples(game: Game): Example[] {
   return [
     works(
       team(
-        "Spirits and mesmers",
+        "Spirit Spammer",
         "Spirits take the hits and mesmers stop spells and take energy. This is close to the party in the recordings.",
         JAYA_BLUFFS,
         spiritTeam,
@@ -328,7 +328,7 @@ export function examples(game: Game): Example[] {
     fails(
       team(
         "Mesmers without runes and food",
-        "The same skills as Spirits and mesmers, but nobody has spent a point, wears a rune or holds a weapon. Compare the two.",
+        "The same skills as Spirit Spammer, but nobody has spent a point, wears a rune or holds a weapon. Compare the two.",
         JAYA_BLUFFS,
         spiritTeam.map(({ hero, profession, secondary, skills }) => ({
           ...(hero ? { hero } : {}),

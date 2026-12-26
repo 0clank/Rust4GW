@@ -1,0 +1,16 @@
+# For the container of the build editor and the map viewer: tools/build-editor/Dockerfile
+.git
+.github
+.claude
+target
+**/node_modules
+**/dist
+**/dist-server
+# Belongs to one computer, or shows who plays
+data
+logs
+conf
+**/*.log
+# From here it is only pictures that lie next to the program
+/*.png
+/*.jpg
