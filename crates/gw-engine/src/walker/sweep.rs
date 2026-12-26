@@ -81,8 +81,8 @@ const LONGEST_MISSION: Duration = Duration::from_secs(60 * 60);
 const WAIT_FOR_MISSION: Duration = Duration::from_secs(1);
 /// The player waits for somebody who has to live from this distance until that one. Those who go along with a party walk closely
 /// behind it, so this only happens if they stay to fight, or if the party is faster.
-const TOO_FAR_BEHIND: f32 = 2_000.0;
-const CLOSE_AGAIN: f32 = 1_000.0;
+const TOO_FAR_BEHIND: f32 = 2_500.0;
+const CLOSE_AGAIN: f32 = 1_700.0;
 /// It is looked at this often, and has to come this much nearer meanwhile. Otherwise the player goes to it.
 const WAIT_FOR_GUARDED: Duration = Duration::from_secs(2);
 const COMES_NEARER: f32 = 100.0;

@@ -241,7 +241,7 @@ fn foes_who_fight_somebody_who_has_to_live_are_fought_wherever_they_are() {
 #[test]
 fn the_party_waits_for_somebody_who_has_to_live() {
     let furthest = |goal: MissionGoal| {
-        let slow = togo(at(300.0, 500.0)).goes_along().speed(100.0);
+        let slow = togo(at(300.0, 500.0)).goes_along().speed(50.0);
         let sim = scenario(wide().ally(slow)).player(fighter()).start();
         let play = Play::new();
         let furthest = Rc::new(Cell::new(0.0_f32));
@@ -258,7 +258,7 @@ fn the_party_waits_for_somebody_who_has_to_live() {
         assert_eq!(ended, Ok(Ended::Done));
         furthest.get()
     };
-    assert!(furthest(kill_the_boss()) > 3_000.0);
+    assert!(furthest(kill_the_boss()) > 4_000.0);
     let waits = furthest(guards_togo());
-    assert!(waits < 2_500.0, "{waits}");
+    assert!(waits < 3_000.0, "{waits}");
 }
