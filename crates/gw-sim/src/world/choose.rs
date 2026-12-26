@@ -359,7 +359,7 @@ fn interrupts(deed: &Deed) -> bool {
 
 impl Unit {
     /// Whether it uses the skill only while its target uses one.
-    fn waits_to_interrupt(&self, skill: &SimSkill) -> bool {
+    pub(super) fn waits_to_interrupt(&self, skill: &SimSkill) -> bool {
         // Teinai's Wind only interrupts those who burn, and does something to everybody else too
         let of_the_ill = |of: &Against| matches!(of, Against::Condition(_) | Against::AnyCondition);
         let interrupts = |deed: &Deed| {

@@ -173,6 +173,10 @@ pub(crate) struct Unit {
     pub comes_back: bool,
     /// A hero that will do so after what it does now.
     pub wants_back: bool,
+    /// What a hero that stands or walks begins with the next beat.
+    pub plan: Option<Doing>,
+    /// Whether a hero was so far from the player that it goes straight there, and is not back yet.
+    pub is_left_behind: bool,
     /// When a foe was in the reach of a hero for the last time, and from when on the hero knows that none is.
     pub last_foe: Option<(Duration, Duration)>,
     /// The foe that a hero has chosen by itself while the player has none.
@@ -512,6 +516,8 @@ impl Unit {
             rests_until: Duration::ZERO,
             comes_back: false,
             wants_back: false,
+            plan: None,
+            is_left_behind: false,
             last_foe: None,
             own_foe: None,
             too_far: None,

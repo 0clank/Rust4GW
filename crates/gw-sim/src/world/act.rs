@@ -155,23 +155,41 @@ const NOTICES_HURT_MINION_AFTER_FIGHTS: [(f32, f32); 3] =
 const MAKES_UP_MIND: f32 = 0.85;
 /// Closer than this to the player nobody goes back.
 const NEAR_ENOUGH: f32 = 160.0;
-/// Where heroes stand, ahead of the player and left of it, turned to where it last walked. They had places in a grid like this in
-/// recordings of five maps with three and five heroes. The wiki says nothing about it. The last two are made up.
+/// Where heroes stand, ahead of the player and left of it, turned to where it last walked, in the order in which the places are taken.
+/// In recordings of twenty maps they stood exactly in such a grid, three beside each other and the player in the middle, with three, five
+/// and seven heroes. The wiki only says that they have a formation: https://wiki.guildwars.com/wiki/Hero
 const PLACES: [(f32, f32); 7] = [
     (100.0, 0.0),
     (100.0, -100.0),
     (100.0, 100.0),
-    (0.0, -100.0),
     (0.0, 100.0),
+    (0.0, -100.0),
     (-100.0, 0.0),
     (-100.0, 100.0),
 ];
-/// Where all of them go while the player walks, and which part of their own place counts then. Behind a player that walked straight ahead
-/// between fights, all heroes of twelve recordings were on its left: half of 40,000 samples 24 to 101 left of its way, 38 from each
-/// other to the side, and the nearest other one was 40 to 60 away. With their own places it was 82 and 105, and fights began with 2.7
-/// instead of 3.6 of the party side by side.
-const BEHIND: (f32, f32) = (0.0, 90.0);
-const OWN_PLACE_BEHIND: f32 = 0.2;
+/// Which of five and of seven heroes takes a place first, as recorded after each of the 19 times that a map had loaded. Three did it in
+/// their own order. It is not known what decides it: in both, the necromancers were in front of most mesmers.
+const FIRST_OF_FIVE: [usize; 5] = [2, 0, 3, 1, 4];
+const FIRST_OF_SEVEN: [usize; 7] = [3, 0, 4, 2, 6, 5, 1];
+/// Once the player has walked for this long, all heroes go to the same of these places. In recordings of twenty maps those who set out with
+/// it made for a line 100 right of its way, for its way itself and for a line 100 left of it equally often in the first 1.6 s. After 2.2 s half
+/// of them had changed to the left one, after 3 s nearly all, and 34 heroes that got there stood ahead of where the player had been.
+const LEAVE_FORMATION_AFTER: Duration = ms(1_700);
+const ON_LONG_WAYS: (f32, f32) = (100.0, 100.0);
+/// Only after the player stood this long do heroes go to their own places again. In recordings of twenty maps 38% to 42% of those with a
+/// place in the middle or on the right made for the left one when the player walked on after 0.35 to 1.05 s, and 4% for the right one. After
+/// 1.6 s and more it were 10% and 21%. And once the player had stopped, half of them had changed after 1.25 s: they look once a second.
+const SHORT_STOP: Duration = ms(1_000);
+/// A hero that was further than this from the player goes to the player itself, until it is so close again. In recordings of twenty maps the
+/// line that heroes behind a walking player made for was 100 left of its way in 65% of the cases and its way itself in 11%, as long as
+/// they had stayed within 1,350. Once they had been 1,450 away it was 14 and 53%, also when they were at 450 again, and with a skill used
+/// on the way. Closer than 350 it is as for the others. The wiki has nothing about it.
+const LEFT_BEHIND: f32 = 1_400.0;
+const IS_BACK: f32 = 350.0;
+/// Heroes that stood or walked begin a skill or an attack in one common beat. In recordings of twenty maps 73% of 17,573 differences between
+/// such a skill of one hero and another hero's within 4 s were whole multiples of this, to 25 ms, and 10% would be by chance. Of
+/// skills right after a skill or in an attack it is 26 and 50%. The wiki has nothing about it.
+const BEAT: Duration = ms(500);
 /// Chance that a hero attacks after a skill although it could use another one. In recordings heroes of all professions attacked after
 /// 37 to 43% of their skills. Simulated ones without this did so after 10 to 27%, and those with many skills for allies least.
 const OVERLOOKS_SKILLS: f32 = 0.34;
@@ -229,8 +247,9 @@ const MINION_TURNS_WITHIN: Duration = ms(900);
 const LEG: Duration = ms(1_410);
 /// The part of these legs after which they stand for a moment, and how long: at least, and so much more at most.
 const RESTS: (f32, Duration, Duration) = (0.67, ms(100), ms(200));
-/// Heroes look this often where the player is. So they are about 600 behind after 8 seconds of walking, as recorded.
-const FOLLOWS_AGAIN: Duration = ms(900);
+/// Heroes look this often where the player is, all of them at the same moment. Between two turns of a recorded hero on its way were 1, 2 or 3 s
+/// in most of 12,000 cases, and in 60% of them another one turned within 0.1 s.
+const FOLLOWS_AGAIN: Duration = ms(1_000);
 
 fn nearest_thought(at: Duration) -> Duration {
     let step = THINK.as_millis() as u64;
@@ -254,7 +273,15 @@ impl World {
             self.looks_for_another(index);
             self.units[index].agent.position
         } else {
-            self.beside_player(index)
+            let far = self.units[0].distance_to(&self.units[index]);
+            let was_left_behind = self.units[index].is_left_behind;
+            let is_left_behind = far > LEFT_BEHIND || was_left_behind && far > IS_BACK;
+            self.units[index].is_left_behind = is_left_behind;
+            if is_left_behind {
+                self.units[0].agent.position
+            } else {
+                self.beside_player(index)
+            }
         };
         self.units[index].led = Some((turn, place));
     }
@@ -284,6 +311,14 @@ impl World {
         self.show_fight();
         self.call_pets();
         self.note_aim_of_player();
+        self.watch_player_walk();
+        // All heroes at once, so that no two of them take the same place
+        for index in 1..self.party_size() {
+            let unit = &self.units[index];
+            if unit.is_up() && matches!(unit.role, Role::Hero { .. }) {
+                self.look_where_to_go(index);
+            }
+        }
         for index in 0..self.units.len() {
             let unit = &mut self.units[index];
             // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds, "whether dead or alive"
@@ -292,7 +327,7 @@ impl World {
             if !unit.is_up() {
                 continue;
             }
-            if index > 0 && (unit.minion.is_some() || matches!(unit.role, Role::Hero { .. })) {
+            if index > 0 && unit.minion.is_some() {
                 self.look_where_to_go(index);
             }
             if matches!(self.units[index].role, Role::Hero { .. }) {
@@ -313,6 +348,7 @@ impl World {
                     };
                     let is_kept = self.stays_out(index, doing);
                     let doing = if is_kept { Doing::Nothing } else { doing };
+                    let doing = self.waits_for_beat(index, doing);
                     let is_on_leg = self.is_on_leg(index);
                     let last = std::mem::replace(&mut self.units[index].doing, doing);
                     if is_on_leg && last != doing
@@ -821,6 +857,35 @@ impl World {
         })
     }
 
+    /// Whoever stood or walked begins in the beat of all heroes, see [`BEAT`].
+    fn waits_for_beat(&mut self, index: usize, doing: Doing) -> Doing {
+        let hero = &self.units[index];
+        let was_free = matches!(hero.doing, Doing::Nothing | Doing::Walk(_));
+        let is_just_free = self.now.saturating_sub(hero.free_at) < THINK;
+        let begins = matches!(doing, Doing::Attack(_) | Doing::Use(..));
+        // https://wiki.guildwars.com/wiki/Hero_behavior: heroes have no reaction time when they interrupt
+        let interrupts = match doing {
+            Doing::Use(slot, _) => hero.waits_to_interrupt(&hero.skills[slot].skill),
+            _ => false,
+        };
+        if hero.fighter.is_none() || !was_free || is_just_free || interrupts {
+            self.units[index].plan = None;
+            return doing;
+        }
+        if !self.now.as_millis().is_multiple_of(BEAT.as_millis()) {
+            if !begins {
+                return doing;
+            }
+            let hero = &mut self.units[index];
+            hero.plan.get_or_insert(doing);
+            return hero.doing;
+        }
+        // Whether it attacks does not go by chance, so what it decides now counts
+        let plan = self.units[index].plan.take().filter(|_| !begins);
+        let still_can = |plan: &Doing| matches!(plan, Doing::Use(_, id) if self.find(*id).is_some_and(|it| self.units[it].is_up()));
+        plan.filter(still_can).unwrap_or(doing)
+    }
+
     /// What a hero does on its way to the player: without a foe it still heals, raises and renews.
     fn on_its_way(&mut self, index: usize, flag: Option<Position>) -> Doing {
         if self.comes_true(SHOUTS_ON_ITS_WAY * THINK.as_secs_f32()) {
@@ -1072,21 +1137,65 @@ impl World {
         seen.unwrap_or_else(|| self.beside_player(index))
     }
 
-    /// Where a hero stands: beside, in front of or behind the player. Behind one that walks they all go to nearly the same place.
+    /// Keeps in mind for how long the player has walked.
+    fn watch_player_walk(&mut self) {
+        let Some(player) = self.units.first() else {
+            return;
+        };
+        let now = self.now;
+        if player.agent.velocity != (0.0, 0.0) {
+            let since = self.player_walks.map_or(now, |(since, _)| since);
+            self.player_walks = Some((since, now));
+        } else {
+            self.player_walks
+                .take_if(|(_, last)| now.saturating_sub(*last) >= SHORT_STOP);
+        }
+    }
+
+    /// Where a hero stands beside the player, or walks to while the player walks. If a wall is between, it goes to the place of the player:
+    /// in recordings up to five heroes stood there at once, and the places of all of them were behind a wall.
     fn beside_player(&self, index: usize) -> Position {
         let player = &self.units[0].agent;
-        let number = index.saturating_sub(1);
-        let (mut ahead, mut left) = PLACES[number % PLACES.len()];
-        if player.velocity != (0.0, 0.0) {
-            ahead = BEHIND.0 + ahead * OWN_PLACE_BEHIND;
-            left = BEHIND.1 + left * OWN_PLACE_BEHIND;
-        }
+        let walked = self.player_walks.map(|(since, last)| last - since);
+        let (ahead, left) = if walked.is_some_and(|walked| walked >= LEAVE_FORMATION_AFTER) {
+            ON_LONG_WAYS
+        } else {
+            PLACES[self.turn_in_formation(index) % PLACES.len()]
+        };
         let (cos, sin) = player.rotation;
         let place = Position::new(
             player.position.x + ahead * cos - left * sin,
             player.position.y + ahead * sin + left * cos,
         );
-        self.on_this_side(0, place)
+        if self.on_this_side(0, place).distance_to(place) < 1.0 {
+            place
+        } else {
+            player.position
+        }
+    }
+
+    /// How many other heroes take a place before this one. Those who attack or use a skill take none: in recordings the others stood closer
+    /// together then.
+    fn turn_in_formation(&self, index: usize) -> usize {
+        let heroes = 1..self.party_size();
+        let rank = |hero: usize| {
+            let number = hero.saturating_sub(1);
+            let first: &[usize] = match heroes.len() {
+                5 => &FIRST_OF_FIVE,
+                7 => &FIRST_OF_SEVEN,
+                _ => &[],
+            };
+            first.iter().position(|&it| it == number).unwrap_or(number)
+        };
+        let takes_place = |hero: usize| {
+            let unit = &self.units[hero];
+            unit.is_up() && matches!(unit.doing, Doing::Nothing | Doing::Walk(_))
+        };
+        let own = rank(index);
+        let others = heroes.clone().filter(|&hero| hero != index);
+        others
+            .filter(|&hero| takes_place(hero) && rank(hero) < own)
+            .count()
     }
 
     /// The place itself, or the last point before the wall that is between it and somebody. The way around the wall can be long.
