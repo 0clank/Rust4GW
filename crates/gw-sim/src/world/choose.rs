@@ -24,9 +24,10 @@ const LOOKS_AGAIN: f32 = 0.019;
 /// The same for one that attacks a spirit. In 2,052 recorded attacks on spirits foes left one that was still there 190 times, and with
 /// the usual chance it was twice as often.
 const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
-/// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
-/// first one that it walks to and attacks, and 2.4 were two seconds before.
-const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
+/// The same for a foe that is still too far away from its target to attack it. Recorded foes who fight hand to hand went for the one that
+/// was the nearest two seconds before the first blow in 32% of 930 cases. The more often they look again, the more of them end up at
+/// whoever is in front, all at the same one: with 0.4 it was 48%.
+const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.07;
 /// When the target of a foe dies, it does nothing for zero to two times this long, most often once, and then looks where to go. In 890
 /// recorded cases the next attack or skill came 0.8 to 1.4 s after the death in the middle half, and 1.0 s in the middle, for foes from
 /// afar and hand to hand. Each foe went on at its own moment. The wiki does not know it.

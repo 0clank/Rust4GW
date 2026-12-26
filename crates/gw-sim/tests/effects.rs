@@ -885,7 +885,7 @@ fn one_skill_can_leave_several_things_on_somebody() {
     );
     for slot in 1..=3 {
         use_skill(&sim, slot);
-        wait(&sim, 1_000);
+        wait(&sim, 1_500);
     }
     assert_eq!(hurt(&sim, Who::Foe), [40.0]);
     wait(&sim, 3_000);

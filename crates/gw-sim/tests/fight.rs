@@ -2708,26 +2708,30 @@ fn foes_wait_a_moment_between_two_skills_and_heroes_only_sometimes() {
     let foe = || Foe::at(900.0, 0.0).health(100_000);
     let fighter = unarmed().energy(1_000);
     let caster = twenty_spells().fold(foe().fighter(fighter), Foe::skill);
-    let of_foe = Scenario::new(field().foe(caster))
-        .player(mage([]).health(100_000))
-        .start();
-    let of_hero = Scenario::new(field().foe(foe().fighter(unarmed())))
-        .player(mage([]).health(100_000))
-        .hero(HeroId(1), mage(twenty_spells()).energy(1_000))
-        .start();
-    for (sim, longest) in [(of_foe, 2_200), (of_hero, 2_350)] {
-        wait(&sim, 120_000);
-        let gaps = gaps_between_skills(&sim);
-        assert!(gaps.len() >= 5, "{gaps:?}");
+    let of_foe = || Scenario::new(field().foe(caster.clone())).player(mage([]).health(100_000));
+    let of_hero = || {
+        Scenario::new(field().foe(foe().fighter(unarmed())))
+            .player(mage([]).health(100_000))
+            .hero(HeroId(1), mage(twenty_spells()).energy(1_000))
+    };
+    let gaps_of = |scenario: &dyn Fn() -> Scenario| {
+        let gaps = (1..=4).flat_map(|seed| {
+            let sim = scenario().seed(seed).start();
+            wait(&sim, 120_000);
+            gaps_between_skills(&sim)
+        });
+        gaps.collect::<Vec<_>>()
+    };
+    let all = [
+        (gaps_of(&of_foe), 2_200, 0.5..1.0),
+        (gaps_of(&of_hero), 2_350, 0.05..0.5),
+    ];
+    for (gaps, longest, usual) in all {
+        assert!(gaps.len() >= 20, "{gaps:?}");
         assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
         let waits = gaps.iter().filter(|it| (1_850..=longest).contains(*it));
         let part = waits.count() as f32 / gaps.len() as f32;
-        let usual = if longest == 2_200 {
-            0.5..1.0
-        } else {
-            0.05..0.5
-        };
-        assert!(usual.contains(&part), "{gaps:?}");
+        assert!(usual.contains(&part), "{part} {gaps:?}");
     }
 }
 
