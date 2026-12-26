@@ -305,6 +305,7 @@ function readWeapons(db: Database): Facts["weapons"] {
     "SELECT weapon, name, is_anniversary FROM weapon_attribute JOIN attribute ON name = attribute " +
       "ORDER BY is_anniversary, profession, is_primary DESC, name",
   );
+  const dividedBy = Number(rows(db, "SELECT value FROM rule WHERE name = 'damage_without_the_ranks_divided_by'")[0]?.value ?? 1);
   return rows(db, "SELECT * FROM weapon ORDER BY name").map((row) => ({
     name: text(row.name),
     kind: text(row.kind),
@@ -315,8 +316,12 @@ function readWeapons(db: Database): Facts["weapons"] {
     attackTime: number(row.attack_time),
     hands: Number(row.hands),
     armor: number(row.armor),
-    armorWithoutRank: number(row.armor_without_the_ranks),
     energy: number(row.energy),
+    withoutRank: {
+      damage: row.least_damage === null ? null : [Number(row.least_damage) / dividedBy, Number(row.most_damage) / dividedBy],
+      armor: number(row.armor_without_the_ranks),
+      energy: number(row.energy_without_the_ranks),
+    },
     fasterRecharge: number(row.faster_recharge_chance),
   }));
 }

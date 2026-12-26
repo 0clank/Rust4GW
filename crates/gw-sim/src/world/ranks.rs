@@ -7,7 +7,7 @@ use gw_core::{SkillId, range};
 
 use super::World;
 use super::fight::is_one_of;
-use crate::fight::{Aim, Condition, Gives};
+use crate::fight::{Aim, Condition, Gives, Unmet};
 use crate::scenario::SimSkill;
 use crate::skills;
 use crate::unit::{Copied, OtherRanks, Slot, Unit};
@@ -78,6 +78,26 @@ impl Unit {
 
     pub fn more_energy_by_ranks(&self) -> i32 {
         ENERGY_STORAGE.1 * self.more_ranks(ENERGY_STORAGE.0)
+    }
+
+    /// What it has more by what it holds than with the ranks it was counted with. Below 0 it is less.
+    pub fn more_energy_of_held(&self) -> i32 {
+        let needs = self.fighter.iter().flat_map(|it| &it.needs);
+        let of_held = needs.map(|it| match it.unmet {
+            Unmet::LessEnergy { points, is_counted } => {
+                let is_met = self.rank(&it.attribute) >= it.rank;
+                points as i32 * (i32::from(is_met) - i32::from(!is_counted))
+            }
+            _ => 0,
+        });
+        of_held.sum()
+    }
+
+    /// What it holds and does not have the rank for at this moment.
+    pub fn unmet(&self) -> impl Iterator<Item = Unmet> {
+        let needs = self.fighter.iter().flat_map(|it| &it.needs);
+        let unmet = needs.filter(|it| self.rank(&it.attribute) < it.rank);
+        unmet.map(|it| it.unmet)
     }
 
     /// Percent more health of what it summons.

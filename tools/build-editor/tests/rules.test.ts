@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { examples } from "../src/examples";
-import { mistakes, putSkill, templateOf, withProfession, withSecondary, withTemplate } from "../src/rules";
+import { mistakes, putSkill, templateOf, weakness, withProfession, withSecondary, withTemplate } from "../src/rules";
+import type { Held, Member } from "../src/team";
 import { readTemplate, writeTemplate } from "../src/template";
 import { game, hero, mod, player, runes, skill, team } from "./facts";
 
@@ -57,7 +58,7 @@ test("the primary attribute is lost with the profession", () => {
 });
 
 test("says what the game would not allow", () => {
-  const found = (member: Parameters<typeof mistakes>[2]) => mistakes(game, team([member]), member).join(" ");
+  const found = (member: Member) => mistakes(game, member).join(" ");
   const bar = (...names: string[]) => Array.from({ length: 8 }, (_, at) => (names[at] ? skill(names[at]).id : 0));
   expect(found(player("mesmer", { skills: bar("Energy Surge", "Panic") }))).toContain("Only one elite skill");
   expect(found(hero("Gwen", { skills: bar('"Finish Him!"') }))).toContain(
@@ -69,8 +70,29 @@ test("says what the game would not allow", () => {
   expect(found(player("mesmer", { points }))).toBe("");
   expect(found(player("mesmer", { points: { ...points, "Inspiration Magic": 4 } }))).toContain("204 attribute points");
   expect(found(player("mesmer", { armor: runes("Minor Communing") }))).toContain("only for the Ritualist");
-  const sword = { ...examples(game).find((it) => it.team.name === "Alone with a sword")!.team.members[0]!.main! };
-  expect(found(player("mesmer", { main: sword }))).toContain("needs 9 Swordsmanship, and there are only 0");
+});
+
+// https://wiki.guildwars.com/wiki/Requirement, https://wiki.guildwars.com/wiki/Shield and https://wiki.guildwars.com/wiki/Focus_item
+test("a weapon, a shield and a focus without the rank are allowed, but are worth less", () => {
+  const plain = { prefix: null, suffix: null, inscription: null, inherent: null, customised: false };
+  const held = (weapon: string, attribute: string): Held => ({ ...plain, weapon, attribute, needs: 9 });
+  const of = (main: Held, off: Held, points = {}) => {
+    const member = player("mesmer", { main, off, points });
+    const numbers = game.numbers(team([member]), member);
+    const less = [main, off].map((it) => weakness(game, it, numbers.ranks));
+    return { less, numbers, mistakes: mistakes(game, member) };
+  };
+  const [sword, shield] = [held("sword", "Swordsmanship"), held("shield", "Tactics")];
+  expect(of(sword, shield).less).toEqual([
+    "The sword does 5 to 7 damage instead of 15 to 22. It needs 9 Swordsmanship, and the rank is 0.",
+    "The shield gives 8 armor instead of 16. It needs 9 Tactics, and the rank is 0.",
+  ]);
+  expect(of(sword, shield).mistakes).toEqual([]);
+  const [wand, focus] = [held("wand", "Fast Casting"), held("focus", "Domination Magic")];
+  const energy = (rank: number) => of(wand, focus, { "Domination Magic": rank, "Fast Casting": 9 });
+  expect(energy(8).less).toEqual([null, "The focus gives 6 energy instead of 12. It needs 9 Domination Magic, and the rank is 8."]);
+  expect(energy(9).less).toEqual([null, null]);
+  expect(energy(9).numbers.energy.total - energy(8).numbers.energy.total).toBe(6);
 });
 
 test("the examples are teams that the game allows", () => {
@@ -78,6 +100,6 @@ test("the examples are teams that the game allows", () => {
   expect(all.filter((it) => it.fails).length).toBeGreaterThan(1);
   for (const { team: own } of all) {
     expect(game.facts.maps.some((it) => it.id === own.map)).toBe(true);
-    for (const member of own.members) expect([own.name, member.name, mistakes(game, own, member)]).toEqual([own.name, member.name, []]);
+    for (const member of own.members) expect([own.name, member.name, mistakes(game, member)]).toEqual([own.name, member.name, []]);
   }
 });

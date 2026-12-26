@@ -11,7 +11,7 @@ use super::{Happened, THINK, TICK, World};
 use crate::fight::{
     AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard,
     Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit,
-    Stay, Staying, To, Trap, When, Which, While, Zone, ZoneFor, whole_seconds_of,
+    Stay, Staying, To, Trap, Unmet, When, Which, While, Zone, ZoneFor, whole_seconds_of,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -623,6 +623,11 @@ impl World {
         } else {
             fighter.rolls(&mut self.dice)
         };
+        // https://wiki.guildwars.com/wiki/Requirement
+        let base = self.units[index].unmet().fold(base, |base, it| match it {
+            Unmet::WeakerWeapon(by) => base / by.max(1) as f32,
+            _ => base,
+        });
         // To count less armor is the same as to strike harder
         let strength = self.units[index].more_ranks("Strength");
         let strike = fighter.strength(rank) + fighter.ignores as f32;
@@ -1007,6 +1012,8 @@ impl World {
         // https://wiki.guildwars.com/wiki/Aurora_Glade: "As with any bundle, [...] you do not gain the benefit of any of your weapon mods"
         if self.holds(own, While::Has(SkillKind::Item)) {
             more_energy -= fighter.energy_of_weapon as i32;
+        } else {
+            more_energy += own.more_energy_of_held();
         }
         let is_of_form = |it| matches!(it, Gives::InForm { .. } | Gives::FormEnergy { .. });
         let is_in_form = own.all_given().any(is_of_form);
@@ -5467,7 +5474,12 @@ impl Unit {
         });
         let own = match &self.fighter {
             _ if let Some(armor) = in_form => armor,
-            Some(fighter) => fighter.armor_of(kind),
+            Some(fighter) => self
+                .unmet()
+                .fold(fighter.armor_of(kind), |armor, it| match it {
+                    Unmet::LessArmor(points) => armor - points as i32,
+                    _ => armor,
+                }),
             None => 3 * self.level() as i32,
         };
         let given = |gives| match gives {

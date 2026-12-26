@@ -181,7 +181,7 @@ export class Game {
       { from: "Everybody", points: basics.energy },
       { from: armorName, points: profession.energy },
       { from: "Energy Storage", points: basics.energyOfStorage * (ranks["Energy Storage"]?.total ?? 0) },
-      ...this.energyOfItems(member),
+      ...this.energyOfItems(member, ranks),
       ...always("energy"),
       ...this.eaten(team, member, "max_energy"),
     ];
@@ -193,7 +193,7 @@ export class Game {
     const shield = member.off && this.weapons.get(member.off.weapon);
     const armor = [
       { from: armorName, points: profession.armor },
-      ...(shield?.armor ? [{ from: "Shield", points: this.canUse(member.off!, ranks) ? shield.armor : (shield.armorWithoutRank ?? 0) }] : []),
+      ...(shield?.armor ? [{ from: "Shield", points: this.worth(shield, member.off!, ranks).armor ?? 0 }] : []),
       ...always("armor"),
       ...this.eaten(team, member, "armor"),
     ];
@@ -201,11 +201,19 @@ export class Game {
   }
 
   /** What staves and focus items have by themselves. */
-  private energyOfItems(member: Member): Sum["parts"] {
+  private energyOfItems(member: Member, ranks: Numbers["ranks"]): Sum["parts"] {
     return [member.main, member.off].flatMap((held) => {
       const weapon = held && this.weapons.get(held.weapon);
-      return weapon?.energy ? [{ from: capital(weapon.name), points: weapon.energy }] : [];
+      const energy = weapon && this.worth(weapon, held, ranks).energy;
+      return energy ? [{ from: capital(weapon.name), points: energy }] : [];
     });
+  }
+
+  /** What it does and gives by itself in the hands of somebody with these ranks: https://wiki.guildwars.com/wiki/Requirement */
+  worth(weapon: Weapon, held: Held, ranks: Numbers["ranks"]): Weapon["withoutRank"] {
+    const { damage, armor, energy, withoutRank: less } = weapon;
+    if (this.canUse(held, ranks)) return { damage, armor, energy };
+    return { damage: less.damage ?? damage, armor: less.armor ?? armor, energy: less.energy ?? energy };
   }
 
   canUse(held: Held, ranks: Numbers["ranks"]): boolean {

@@ -55,6 +55,8 @@ them, and `scripts/pvx/pages.ts` has what was read by hand. The tests check that
 ## What the game would not allow
 
 Two elite skills, a rune of another profession, more than 200 attribute points and so on are marked, but can be simulated all the same.
+Weapons, shields and focus items without the [rank that they need](https://wiki.guildwars.com/wiki/Requirement) are allowed. The page says
+how much less they are worth, and the simulation counts it, also when the rank changes during a fight.
 The page counts with characters of level 20 who have done both quests for attribute points.
 
 ## Checks

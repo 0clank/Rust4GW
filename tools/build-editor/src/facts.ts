@@ -93,9 +93,9 @@ export interface Weapon {
   attackTime: number | null;
   hands: number;
   armor: number | null;
-  /** For somebody without the rank that it needs. */
-  armorWithoutRank: number | null;
   energy: number | null;
+  /** What becomes less for somebody without the rank that it needs. */
+  withoutRank: Pick<Weapon, "damage" | "armor" | "energy">;
   /** Percent. */
   fasterRecharge: number | null;
 }

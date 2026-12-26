@@ -1275,7 +1275,7 @@ impl<'a> Loader<'a> {
         }
         fighter = bonuses::of_fighter(fighter, rank);
         let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
-        let shield = weapons::shield_of_foe(items, rank);
+        let shield = weapons::shield_of_foe(items, rank, self.basics.unmet.armor_of_shield);
         let level_of = (level, is_boss);
         fighter = armor_of_foe(fighter, level_of, profession, known.as_ref(), seen, shield);
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
@@ -1626,7 +1626,7 @@ impl<'a> Loader<'a> {
         let attacks = 100 * attacks / (100 - attacks);
         // https://wiki.guildwars.com/wiki/Infusion: heroes always are. For the player it is taken for granted, because recordings do
         // not have it
-        let armor = armor_of_character(profession) + weapons::shield(&build.worn, &build.ranks);
+        let armor = armor_of_character(profession) + weapons::shield(&build.worn);
         let kinds = [
             DamageKind::Physical,
             DamageKind::Cold,
@@ -1667,6 +1667,11 @@ impl<'a> Loader<'a> {
         }
         for fixed in FIXED_RANKS {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
+        }
+        for (attribute, needed, unmet) in weapons::needs(&build.worn, &build.ranks, basics.unmet) {
+            fighter = fighter
+                .fixed_rank(attribute, rank(attribute))
+                .needs(attribute, needed, unmet);
         }
         let gear = Arc::new(self.gear(build)?);
         let mut fighter = gear.of_fighter(fighter);

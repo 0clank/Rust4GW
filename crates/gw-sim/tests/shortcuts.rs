@@ -420,6 +420,17 @@ impl Chance {
         if self.below(6) == 0 {
             fighter = fighter.explodes(60, 250.0);
         }
+        if self.below(3) == 0 {
+            let unmet = self.one(&[
+                Unmet::WeakerWeapon(3),
+                Unmet::LessArmor(8),
+                Unmet::LessEnergy {
+                    points: 6,
+                    is_counted: false,
+                },
+            ]);
+            fighter = fighter.needs("Fire Magic", self.below(16), unmet);
+        }
         fighter
     }
 

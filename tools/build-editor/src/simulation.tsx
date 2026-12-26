@@ -3,7 +3,7 @@
 import { useRef, useState } from "preact/hooks";
 import type { Game } from "./numbers";
 import { Results } from "./results";
-import { mistakes } from "./rules";
+import { mistakes, weakness } from "./rules";
 import { clock, count, isCleared, simulate, type Ground, type Run } from "./runs";
 import type { Team } from "./team";
 import { Choose } from "./ui";
@@ -143,7 +143,11 @@ export function Simulation(props: {
   const [chosen, setChosen] = useState<number | null>(null);
   const map = game.facts.maps.find((it) => it.id === team.map);
   const foes = map?.foes.reduce((all, it) => all + it.count, 0) ?? 0;
-  const wrong = team.members.flatMap((it) => mistakes(game, team, it).map((text) => `${it.name}: ${text}`));
+  const wrong = team.members.flatMap((it) => mistakes(game, it).map((text) => `${it.name}: ${text}`));
+  const less = team.members.flatMap((it) => {
+    const { ranks } = game.numbers(team, it);
+    return [it.main, it.off].flatMap((held) => (held && weakness(game, held, ranks)) ?? []).map((text) => `${it.name}: ${text}`);
+  });
   const { sessions, running } = simulations;
   const session = sessions.find((it) => it.number === chosen) ?? sessions[0];
 
@@ -207,6 +211,16 @@ export function Simulation(props: {
             ))}
           </ul>
         </div>
+      )}
+      {less.length > 0 && (
+        <details class="less">
+          <summary>{count(less.length, "thing")} in the hands of this team {less.length === 1 ? "is" : "are"} weaker, because a rank is missing</summary>
+          <ul>
+            {less.map((it) => (
+              <li key={it}>{it}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {sessions.length > 1 && (
         <section class="earlier">

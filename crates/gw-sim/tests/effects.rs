@@ -1579,6 +1579,77 @@ fn less_energy_storage_means_less_energy() {
     assert_eq!(most(&sim), usual);
 }
 
+/// https://wiki.guildwars.com/wiki/Requirement: a third of the damage, but all that is added to it stays. Seven Weapons Stance gives
+/// ranks for a while, and other things take them.
+#[test]
+fn a_weapon_is_weak_as_long_as_its_rank_is_missing() {
+    let lost = |rank, before: Does| {
+        let holds = unarmed().weapon((30, 30), DamageKind::Physical, ms(1_750));
+        let holds = holds.rank("Swordsmanship", rank);
+        let holds = holds.needs("Swordsmanship", 9, Unmet::WeakerWeapon(3));
+        let skills = [for_self(1, before), attack(2, [harder(5)])];
+        let foe = Foe::at(100.0, 0.0).health(1_000).notices(0.0);
+        let foe = foe.fighter(unarmed().avoids_criticals(100));
+        let sim = start_with(foe, player(skills).fighter(holds));
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        use_skill(&sim, 2);
+        wait(&sim, 3_000);
+        hurt(&sim, Who::Foe)[0]
+    };
+    let nothing = || stays(Gives::Armor(0));
+    assert_eq!(lost(9, nothing()), 35.0);
+    assert_eq!(lost(8, nothing()), 15.0);
+    let more = Gives::MoreRanks(Attributes::These(&["Swordsmanship"]), 1);
+    assert_eq!(lost(8, stays(more)), 35.0);
+    assert_eq!(lost(9, stays(Gives::SetRanks(Attributes::All, 0))), 15.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Requirement: 40 armor less is twice the damage. One spell strikes before the rank is there, and one
+/// after it.
+#[test]
+fn a_shield_protects_less_as_long_as_its_rank_is_missing() {
+    let shield = |rank| {
+        let holds = unarmed().armor(100).rank("Tactics", rank);
+        holds.needs("Tactics", 9, Unmet::LessArmor(40))
+    };
+    let lost = |rank, more| {
+        let spell = at_foe(5, Does::Damage(100, Some(DamageKind::Fire)));
+        let stance = for_self(1, stays(Gives::MoreRanks(Attributes::All, more)));
+        let sim = start_with(caster(spell), player([stance]).fighter(shield(rank)));
+        use_skill(&sim, 1);
+        wait_until_begun(&sim, 5);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Party)[0]
+    };
+    assert_eq!(lost(9, 0), 50.0);
+    assert_eq!(lost(8, 0), 100.0);
+    assert_eq!(lost(8, 1), 50.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Requirement: a focus with 12 energy gives 6 without the rank.
+#[test]
+fn a_focus_gives_less_energy_as_long_as_its_rank_is_missing() {
+    let most = |rank, more| {
+        let unmet = Unmet::LessEnergy {
+            points: 6,
+            is_counted: rank < 9,
+        };
+        let holds = unarmed().rank("Curses", rank).needs("Curses", 9, unmet);
+        let change = for_self(1, stays(Gives::MoreRanks(Attributes::All, more)));
+        let sim = start_with(idle(900.0), player([change]).fighter(holds));
+        let most = || sim.world(|world| world.player().unwrap().max_energy);
+        let usual = most();
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        (usual, most())
+    };
+    assert_eq!(most(9, 1), (100, 100));
+    assert_eq!(most(9, -1), (100, 94));
+    assert_eq!(most(8, 0), (100, 100));
+    assert_eq!(most(8, 1), (100, 106));
+}
+
 /// The first slot of the skillbar.
 fn first_skill(sim: &Sim) -> u32 {
     sim.skillbar(Member::Player).unwrap().slots[0]
