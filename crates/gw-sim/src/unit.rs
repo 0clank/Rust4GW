@@ -28,10 +28,8 @@ use crate::world::morale::Toll;
 pub struct Noticed {
     /// Somebody on its side has a hex.
     pub hex: bool,
-    /// A minion has little health,
+    /// A minion has little health.
     pub hurt_minion: bool,
-    /// or several do.
-    pub hurt_minions: bool,
 }
 
 /// Way per second.

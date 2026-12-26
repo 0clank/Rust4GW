@@ -10,6 +10,7 @@ use std::time::Duration;
 use gw_core::ids::SkillId;
 
 use super::act::GUARDED;
+use super::choose::heals_all_minions;
 use super::{THINK, World};
 use crate::fight::SkillKind;
 use crate::scenario::SimSkill;
@@ -28,14 +29,16 @@ const UP_TO: [f32; 3] = [300.0, 600.0, GUARDED];
 const AT_ONCE: Duration = seconds(3);
 
 /// Life. Away from fights it was used within 4 s in 193 of 400 cases, and in 9 of 99 more than 1,300 from the player. For about 18 s after
-/// a fight it was used as soon as it was ready, 100 of 120 times, wherever the player was.
+/// a fight it was used as soon as it was ready, 100 of 120 times, wherever the player was. More than 30 s after one a hero within 300 of a
+/// player that walks used it 50 times in a minute, no matter how long it had been ready, those up to 600 at first 8 times and then 2, and
+/// those further away 2 to 6 times and then hardly ever.
 const RITUALS: (ByDistance, Later) = (
-    [0.35, 0.35, 0.35, 0.04],
+    [3.0, 0.23, 0.2, 0.04],
     &[
         (seconds(18), [0.8, 0.8, 0.8, 0.02]),
-        (seconds(30), [0.6, 0.25, 0.1, 0.02]),
-        (seconds(70), [0.6, 0.2, 0.05, 0.003]),
-        (Duration::MAX, [0.2, 0.12, 0.03, 0.003]),
+        (seconds(30), [0.8, 0.25, 0.1, 0.02]),
+        (seconds(70), [0.8, 0.06, 0.01, 0.003]),
+        (Duration::MAX, [0.8, 0.035, 0.003, 0.003]),
     ],
 );
 /// Protective Was Kaolai: within 4 s 19 of 21 times next to the player, 27 of 64 at up to 600, 21 of 97 at up to 1,300 and 4 of 34 further
@@ -67,8 +70,15 @@ const OTHERS: (ByDistance, Later) = (
     ],
 );
 
+/// Blood of the Master, with two minions below half: 217 times in 350 s at 300 to 1,300 from the player in the first second, and 32 times in
+/// 1,540 s after three of them. Within 300 it did not matter how long, and further than 1,300 away it was hardly ever used.
+const HEALS_MINIONS: (ByDistance, Later) = (
+    [1.2, 1.0, 0.6, 0.04],
+    &[(Duration::MAX, [1.0, 0.05, 0.02, 0.003])],
+);
+
 impl World {
-    /// Whether a hero without a foe in reach thinks now of this skill, which it keeps up.
+    /// Whether a hero without a foe in reach thinks now of this skill, which it keeps up or heals its minions with.
     pub(super) fn renews_now(&mut self, index: usize, slot: usize, skill: &SimSkill) -> bool {
         let is_missing = self.use_for(index, skill, None).is_some();
         let now = self.now;
@@ -87,6 +97,7 @@ impl World {
         let (at_once, later) = match skill.kind {
             SkillKind::Ritual => RITUALS,
             SkillKind::Item => ITEMS,
+            _ if heals_all_minions(skill) => HEALS_MINIONS,
             _ if skill.data.activation.is_zero() => WITHOUT_CASTING,
             _ if skill.data.id == BOON_OF_CREATION => BOON,
             _ => OTHERS,

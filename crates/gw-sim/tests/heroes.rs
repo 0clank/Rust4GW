@@ -169,16 +169,80 @@ fn heals_minion(id: u32, part: f32, is_player_hurt: bool) -> usize {
     count
 }
 
-/// 494 of 497 recorded uses on a minion were on one with less than 70%, and 483 of them while the whole party had more than 95%. They
-/// come once in about a minute. https://wiki.guildwars.com/wiki/Spirit_Light: heroes do not use that on minions.
+/// 494 of 497 recorded uses on a minion were on one with less than 70%, and 483 of them while the whole party had more than 95%. With one
+/// near the player and nobody fighting, a hero within 600 did it 5 to 14 times in a minute. https://wiki.guildwars.com/wiki/Spirit_Light: heroes do not use that on minions.
 #[test]
 fn heroes_heal_a_hurt_minion_now_and_then_while_the_party_is_well() {
     let often = heals_minion(MEND_BODY_AND_SOUL, 0.6, false);
-    assert!((3..=20).contains(&often), "{often}");
+    assert!((50..=140).contains(&often), "{often}");
     assert_eq!(heals_minion(MEND_BODY_AND_SOUL, 0.8, false), 0);
     assert_eq!(heals_minion(SPIRIT_LIGHT, 0.6, false), 0);
     let less = heals_minion(MEND_BODY_AND_SOUL, 0.6, true);
     assert!(less < often, "{less} of {often}");
+}
+
+/// 495 of 501 recorded minions that heroes healed were within 1,012 of the player. With one only further away nobody did it in two hours,
+/// although it was in reach.
+#[test]
+fn heroes_leave_a_hurt_minion_alone_that_is_far_from_the_player() {
+    let heals_at = |x: f32| {
+        let servant = Minion::new(unarmed(), 1_000_000, 144.0);
+        let raises = Deed::new(Does::Spawn(servant), To::Own);
+        let raises = skill(1, SkillKind::Other, Aim::Own, [raises]);
+        let healer = member([heals(MEND_BODY_AND_SOUL)]);
+        let sim = party([asleep(4_500.0)], member([raises]), [healer], 1);
+        let hero = HeroIndex::new(1).unwrap();
+        let at = Some(Position::new(600.0, 0.0));
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+        use_skill(&sim, 1);
+        wait(&sim, 5_000);
+        let minion = all_of(&sim, Who::Minion)[0].id;
+        for _ in 0..600 {
+            sim.world(|world| {
+                world.set_health(minion, 0.5);
+                world.put(minion, Position::new(x, 0.0));
+            });
+            wait(&sim, 100);
+        }
+        uses(&sim, MEND_BODY_AND_SOUL).len()
+    };
+    assert!(heals_at(950.0) > 0);
+    assert_eq!(heals_at(1_100.0), 0);
+}
+
+/// With two minions below half, Blood of the Master was begun 0.6 times in a second at first, up to 1,300 from the player, and 0.02 to 0.05
+/// times after 3 s. Further away it was hardly ever used.
+#[test]
+fn heroes_heal_all_minions_at_once_or_not_for_a_long_time() {
+    let first_use = |away: f32, seed: u64| {
+        let servant = Minion::new(unarmed(), 1_000_000, 144.0);
+        let raise = Deed::new(Does::Spawn(servant), To::Own);
+        let raises = skill(1, SkillKind::Other, Aim::Own, [raise.clone(), raise]);
+        let heals = Deed::new(Does::HealUndead(1), To::Own);
+        let hero = member([skill(5, SkillKind::Spell, Aim::Own, [heals])]);
+        let sim = party([asleep(4_500.0)], member([raises]), [hero], seed);
+        let hero = HeroIndex::new(1).unwrap();
+        let at = Some(Position::new(-away, 0.0));
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+        use_skill(&sim, 1);
+        wait(&sim, 8_000);
+        let begins = sim.world(|world| world.now());
+        let minions = all_of(&sim, Who::Minion);
+        sim.world(|world| {
+            minions.iter().for_each(|it| world.set_health(it.id, 0.45));
+        });
+        wait(&sim, 13_000);
+        uses(&sim, 5).first().map(|it| it.0 - begins)
+    };
+    let count = |away| {
+        let all: Vec<_> = (0..40).filter_map(|seed| first_use(away, seed)).collect();
+        let soon = all.iter().filter(|&&it| it < ms(3_500)).count();
+        (soon, all.len() - soon)
+    };
+    let (soon, later) = count(500.0);
+    assert!(soon >= 30 && later <= 8, "{soon} {later}");
+    let (soon, later) = count(1_600.0);
+    assert!(soon + later <= 16, "{soon} {later}");
 }
 
 /// The first one of player and two heroes from whom a third hero takes a condition, by their places in the party.
@@ -1113,6 +1177,35 @@ fn heals_far_behind(health: f32, seconds: u64, seed: u64) -> usize {
     uses(&sim, 5).len()
 }
 
+/// 68 to 76% of 363 recorded uses of Life up to 1,300 from the player were followed by Spirit Siphon at once, and 23% of 31 at 1,600 to
+/// 2,000. It was like that for other skills too.
+#[test]
+fn heroes_far_behind_the_player_seldom_use_two_skills_in_a_row() {
+    let in_a_row = |walks: u64| {
+        let both = (0..40).filter(|&seed| {
+            let healer = member([heals(5), heals(6)]);
+            let sim = party([asleep(-4_500.0)], member([]), [healer], seed);
+            let send = |command| sim.send(&command).unwrap();
+            let hero = HeroIndex::new(1).unwrap();
+            let at = Some(Position::new(0.0, 0.0));
+            send(Command::FlagHero { hero, at });
+            send(Command::Move(Position::new(9_000.0, 0.0)));
+            wait(&sim, walks);
+            let own = all_of(&sim, Who::Party)[1].id;
+            sim.world(|world| world.set_health(own, 0.7));
+            send(Command::FlagHero { hero, at: None });
+            wait(&sim, 8_000);
+            let first = |id| uses(&sim, id).first().map(|it| it.0);
+            let both = first(5).zip(first(6));
+            both.is_some_and(|(one, other)| one.abs_diff(other) < ms(1_200))
+        });
+        both.count()
+    };
+    let near = in_a_row(1_000);
+    let far = in_a_row(6_000);
+    assert!(near >= 28 && far * 2 < near, "{near} {far}");
+}
+
 /// One of nine recorded attacks and skills of heroes on another foe than that of the player went to one that stood 50 to 450 further from it
 /// than they reach. For an ally they do not go that far.
 #[test]
@@ -1153,7 +1246,7 @@ fn heroes_far_behind_the_player_only_help_the_badly_hurt() {
 }
 
 /// Recorded heroes 200 to 1,300 from the player without a fight used Life again within 4 s 193 of 400 times, and the other times mostly not for
-/// a long time. More than 1,300 away it was 9 of 99 times.
+/// a long time. More than 1,300 away it was 9 of 99 times, and within 300 of a player that walks 65 of 100 in the first second.
 #[test]
 fn heroes_renew_a_spirit_at_once_every_second_time() {
     let gaps = |away: f32| {
@@ -1175,6 +1268,9 @@ fn heroes_renew_a_spirit_at_once_every_second_time() {
     assert!((0.35..0.75).contains(&at_once) && later > 0.1, "{near:?}");
     let far = gaps(1_600.0);
     assert!(far.len() * 3 < near.len(), "{} {}", far.len(), near.len());
+    let beside = gaps(100.0);
+    let at_once = beside.iter().filter(|&&gap| gap < ms(6_000)).count();
+    assert!(at_once * 20 >= beside.len() * 19, "{beside:?}");
 }
 
 /// Within 18 s after a fight they used Life as soon as it was ready 100 of 120 times, 600 to 1,300 from the player too.
