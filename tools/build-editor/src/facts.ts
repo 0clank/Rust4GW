@@ -139,8 +139,8 @@ export interface Basics {
   attributePoints: number;
   /** What all ranks up to this one cost, from 0 on. */
   costs: number[];
-  /** Skills that are only for PvE go by them. `ofPlayer` is what the simulation takes if nobody chooses. */
-  titles: { name: string; highest: number; ofPlayer: number }[];
+  /** Skills that are only for PvE go by them. */
+  titles: { name: string; highest: number }[];
   /** Only for the player. */
   blessings: { side: Side; effect: number; health: number; healthRegeneration: number }[];
 }

@@ -91,7 +91,7 @@ test("the simulation is told what the page shows", () => {
   expect(stones).toEqual(["AMBER_SUMMON"]);
   expect(own).toMatchObject({ hero: null, profession: "ranger", health: 480 + 50 + 25, energy: 30, energy_without_weapon: 25 });
   expect(own!.bow).toBe("recurve bow");
-  expect(own!.ranks).toMatchObject({ Marksmanship: 12, "Allegiance rank": 4 });
+  expect(own!.ranks).toMatchObject({ Marksmanship: 12, "Allegiance rank": 12 });
   const held = own!.worn.at(-1);
   // GWA2.au3, GetItemReq: 09 for the rank, and 19 for 25, which is Marksmanship
   expect(held.mods.startsWith("09199827")).toBe(true);
