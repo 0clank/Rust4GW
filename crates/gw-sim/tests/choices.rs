@@ -724,6 +724,15 @@ fn foes_keep_some_skills_until_they_are_hurt_enough() {
     // Any other one is used below 82%
     assert!(uses_with_health(own(5), [0.7, 1.0]) > 0);
 
+    // It gives health without healing: 35 of 36 recorded ones were below 95% of the health, and simulated ones used it unhurt
+    let second_wind = || {
+        let gives = [Does::GainEnergy(4), Does::GainHealth(23)];
+        let gives = gives.map(|it| Deed::new(it, To::Own));
+        skill(1088, SkillKind::Spell, Aim::Own, gives)
+    };
+    assert_eq!(uses_with_health(second_wind(), [1.0, 1.0]), 0);
+    assert!(uses_with_health(second_wind(), [0.7, 1.0]) > 0);
+
     let feast = || at_foe(40, Does::Damage(1, None));
     assert_eq!(uses_with_health(feast(), [0.8, 1.0]), 0);
     assert!(uses_with_health(feast(), [0.5, 1.0]) > 0);
