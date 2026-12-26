@@ -2641,10 +2641,10 @@ fn who_comes(places: &[f32], seed: u64) -> Vec<bool> {
     foes.map(|(foe, x)| foe.position.x < x - 50.0).collect()
 }
 
-/// Each is 400 from the one before it. So the fourth is 1,200 from the first, and has heard it from the third.
+/// Each is 150 from the one before it. So the fourth is 450 from the first, and has heard it from the third.
 #[test]
 fn a_foe_that_begins_to_fight_brings_others_and_they_bring_more() {
-    let places = [900.0, 1_300.0, 1_700.0, 2_100.0, 7_000.0];
+    let places = [900.0, 1_050.0, 1_200.0, 1_350.0, 7_000.0];
     for seed in 0..10 {
         let come = who_comes(&places, seed);
         assert_eq!(come, [true, true, true, true, false], "{seed}");
@@ -2659,10 +2659,10 @@ fn fewer_foes_come_from_further_away() {
         let comes = |seed: &u64| who_comes(&[900.0, 900.0 + away], *seed)[1];
         (0..200).filter(comes).count() as f32 / 200.0
     };
-    let (near, middle, far) = (part(875.0), part(1_200.0), part(2_000.0));
-    assert!((0.3..0.6).contains(&near), "{near}");
-    assert!((0.12..0.35).contains(&middle), "{middle}");
-    assert!(far < 0.12, "{far}");
+    let (near, middle, far) = (part(400.0), part(875.0), part(2_000.0));
+    assert!((0.45..0.7).contains(&near), "{near}");
+    assert!((0.1..0.3).contains(&middle), "{middle}");
+    assert!(far < 0.06, "{far}");
 }
 
 /// 10 points let through 84 of 100 and 25 points 65, but 34 would only let through 55.
@@ -3211,8 +3211,8 @@ fn without_energy_the_newest_enchantments_end_first() {
     assert_eq!(health(), 600);
 }
 
-/// In recordings three of four of those 250 to 500 from the first foe were on their way 0.5 s after its first deed, and nearly all
-/// within some seconds.
+/// In recordings three of four of those 250 to 500 from the first foe were on their way 0.5 s after its first deed, and nearly all of
+/// the nearest ones within some seconds.
 #[test]
 fn foes_come_to_help_one_after_the_other() {
     let moved_after = |time, seed| {
@@ -3220,12 +3220,12 @@ fn foes_come_to_help_one_after_the_other() {
             let foe = Foe::at(x, 0.0).notices(950.0).reach(300.0);
             foe.fighter(unarmed())
         };
-        let sim = Scenario::new(field().foe(foe(900.0)).foe(foe(1_300.0)))
+        let sim = Scenario::new(field().foe(foe(900.0)).foe(foe(1_050.0)))
             .player(mage([]).health(100_000))
             .seed(seed)
             .start();
         wait(&sim, time);
-        sim.world(|world| world.foes()[1].position.x < 1_299.0)
+        sim.world(|world| world.foes()[1].position.x < 1_049.0)
     };
     let part = |time| (0..200).filter(|&seed| moved_after(time, seed)).count() as f32 / 200.0;
     let at_once = part(400);

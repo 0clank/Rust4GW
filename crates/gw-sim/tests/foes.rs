@@ -399,6 +399,29 @@ fn foes_choose_those_with_less_armor() {
     assert!(on(1) > 5 * on(0), "{} and {}", on(1), on(0));
 }
 
+/// In 2,800 recorded choices of foes who fight hand to hand a target was worth less for each foe beside it but the first. If only the first
+/// one counted, all eight would choose the same one in 70% of the fights.
+#[test]
+fn foes_who_fight_hand_to_hand_do_not_all_choose_the_same_one() {
+    let all_on_one = |seed: &u64| {
+        let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = (0..8).fold(map, |map, it| map.foe(foe(600.0 + 100.0 * it as f32)));
+        let sim = Scenario::new(map).player(hero.clone()).seed(*seed);
+        let sim = sim.hero(HeroId(1), hero.clone()).hero(HeroId(2), hero);
+        let sim = sim.start();
+        wait(&sim, 10_000);
+        let all = attacks(&sim);
+        let mut firsts = foes(&sim)
+            .into_iter()
+            .map(|foe| all.iter().find(|it| it.1 == foe.id).map(|it| it.2));
+        let first = firsts.next().flatten();
+        first.is_some() && firsts.all(|it| it == first)
+    };
+    let part = (1..=200).filter(all_on_one).count() as f32 / 200.0;
+    assert!((0.4..0.6).contains(&part), "{part}");
+}
+
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
 #[test]
 fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
@@ -478,13 +501,17 @@ fn foes_who_fight_hand_to_hand_stop_for_a_moment_on_their_way() {
     assert!((4..60).contains(longest), "{all:?}");
 }
 
+/// 16 foes, of which the first one notices the player. Each of them stands so close to the next one that it always brings it, and the
+/// last one is 3,150 away.
+fn row() -> impl Iterator<Item = Foe> {
+    (0..16).map(|number| foe(900.0 + 150.0 * number as f32))
+}
+
 /// Of 326 recorded foes that stood 2,500 to 4,500 from the party, and up to 2,000 from one that fought already, 42 came within 12 s.
 #[test]
 fn foes_come_to_a_fight_from_further_away_than_they_follow() {
-    // Each of them stands so close to the next one that it always brings it
-    let calls = [900.0, 1_500.0, 2_100.0, 2_700.0, 3_300.0];
-    let sim = start(Character::new(), calls.map(foe));
-    let far = foes(&sim)[4].id;
+    let sim = start(Character::new(), row());
+    let far = foes(&sim)[15].id;
     wait(&sim, 20_000);
     assert!(attacks(&sim).iter().any(|it| it.1 == far));
 }
@@ -492,13 +519,12 @@ fn foes_come_to_a_fight_from_further_away_than_they_follow() {
 /// It goes to where the fight was, and back to what it did before if nobody is there.
 #[test]
 fn a_foe_that_is_called_and_finds_nobody_gives_up() {
-    let calls = [900.0, 1_500.0, 2_100.0, 2_700.0, 3_300.0];
-    let sim = start(Character::new(), calls.map(foe));
+    let sim = start(Character::new(), row());
     wait(&sim, 200);
     sim.world(|world| world.put_player(Position::new(-1_700.0, 0.0)));
     wait(&sim, 30_000);
     let at: Vec<f32> = foes(&sim).iter().map(|foe| foe.position.x).collect();
-    assert!((900.0..1_100.0).contains(&at[4]), "{at:?}");
+    assert!((900.0..1_100.0).contains(&at[15]), "{at:?}");
 }
 
 /// In recordings the first one that a foe walks to and attacks is near it then, and was not two seconds before.
