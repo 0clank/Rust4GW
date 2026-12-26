@@ -71,6 +71,7 @@ impl Reader<'_> {
             .or_else(|| self.of_campaigns(&name))
             .or_else(|| self.of_places(&name))
             .or_else(|| self.of_flux(&name))
+            .or_else(|| self.of_bosses(&name))
     }
 
     /// Mounts. What they have instead of the own skills is in [`super::mission_skills::FORMS`].

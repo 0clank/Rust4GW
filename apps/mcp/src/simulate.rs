@@ -1,6 +1,7 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
 mod bonuses;
+mod boss_skills;
 mod builds;
 mod camps;
 mod caster_skills;

@@ -12,6 +12,7 @@ use gw_sim::fight::{
 use gw_sim::skills;
 
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+use super::boss_skills;
 use super::caster_skills;
 use super::creature_skills;
 use super::minions;
@@ -408,6 +409,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         skill_of_game = skill_of_game.exposes(armor);
     }
     skill_of_game = single_skills::limits(&skill.name, skill_of_game);
+    skill_of_game = boss_skills::limits(&skill.name, skill_of_game);
     if skill.name == creature_skills::DEVOURER_SIEGE {
         skill_of_game = skill_of_game.not_nearer(range::exact::NEARBY).flies();
     }
