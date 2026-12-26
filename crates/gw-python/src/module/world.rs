@@ -1,9 +1,11 @@
 //! `gw.world`: all maps of the game, what the character has done on them, and what is left to uncover on the world map.
 
 use std::collections::{BTreeSet, HashSet};
+use std::time::SystemTime;
 
 use gw_api::world_map;
 use gw_core::{Anchor, Completion, MAP_COUNT, MapId, Square};
+use gw_data::{maps, outposts};
 use gw_engine::pathing::WalkMap;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -53,7 +55,7 @@ impl Area {
     /// Such as "Mount Qinkai". None if it is not known.
     #[getter]
     fn name(&self) -> Option<&'static str> {
-        gw_data::maps::display_name(self.id)
+        maps::display_name(self.id)
     }
 
     /// Such as "explorable", "outpost", "city" or "mission_outpost". None if it is not known.
@@ -110,6 +112,52 @@ impl Area {
 
     fn __repr__(&self) -> String {
         format!("<Area {}, {}>", self.id, self.name().unwrap_or("?"))
+    }
+}
+
+/// A town or an outpost, from the list of the program.
+#[pyclass(frozen, module = "gw")]
+pub struct Outpost(outposts::Outpost);
+
+#[pymethods]
+impl Outpost {
+    /// Of the map without a festival.
+    #[getter]
+    fn id(&self) -> u32 {
+        self.0.id.0
+    }
+
+    /// Of the map that it is today: another one while the town is decorated for a festival.
+    #[getter]
+    fn id_today(&self) -> u32 {
+        maps::at_festival(self.0.id, SystemTime::now()).0
+    }
+
+    #[getter]
+    fn name(&self) -> &'static str {
+        self.0.name
+    }
+
+    /// "town", "outpost", or "mission" for the outpost of a mission.
+    #[getter]
+    fn kind(&self) -> &'static str {
+        self.0.kind
+    }
+
+    /// Such as "Factions", or "Core" on the Battle Isles.
+    #[getter]
+    fn campaign(&self) -> &'static str {
+        self.0.campaign
+    }
+
+    /// Such as "Shing Jea Island".
+    #[getter]
+    fn region(&self) -> &'static str {
+        self.0.region
+    }
+
+    fn __repr__(&self) -> String {
+        format!("<Outpost {}, {}>", self.0.id, self.0.name)
     }
 }
 
@@ -192,6 +240,16 @@ pub mod world {
             let areas = world_map::areas(&play.session)?.into_iter();
             Ok(areas.map(|(id, area)| Area { id, area }).collect())
         })
+    }
+
+    /// All towns and outposts by campaign and region, whether or not the character can travel there.
+    #[pyfunction]
+    fn outposts() -> Vec<Outpost> {
+        gw_data::outposts::all()
+            .iter()
+            .copied()
+            .map(Outpost)
+            .collect()
     }
 
     /// IDs of the areas that the character has vanquished.

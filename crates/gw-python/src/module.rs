@@ -299,7 +299,7 @@ pub mod gw {
         quests::quests,
         skills::{Slot, skills},
         values::Position,
-        world::{Area, world},
+        world::{Area, Outpost, world},
     };
 
     #[pymodule_export]
