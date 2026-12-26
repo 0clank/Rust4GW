@@ -260,9 +260,9 @@ const LEG_ENDS_WITHIN: f32 = 60.0;
 /// This part of the legs that end in range is followed by another one. With it 5.5% of the ways to a foe that stands still end 380 or more inside
 /// of the range, recorded 4.7%, and heroes go more than 500 ahead of a standing player as often as recorded.
 const GOES_ON_IN_RANGE: f32 = 0.1;
-/// The player goes on for up to so long too, for attacks and skills. In recordings of twenty maps it rested 1,185 from the foe for half of
-/// 434 attacks and 1,177 for half of 100 skills that began on the way. The wiki has nothing about it.
-const PLAYER_WALKS_ON: (Duration, Duration) = (ms(570), ms(640));
+/// The player walks to a target out of range for so long too, before the game looks again. Of 24 recorded attacks on a foe 1,250 to 1,285
+/// away that both stood before, 18 began after 187 to 201, at 380 a second. The wiki has nothing about it.
+const LEG_OF_PLAYER: Duration = ms(500);
 /// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
 /// in a second 82% of 99 recorded ways to somebody up to 100 too far away were 140 to 200 long, and longer ones about 365 or 555. The
 /// wiki has nothing about it.
@@ -1654,6 +1654,9 @@ impl World {
     }
 
     fn time_of_leg(&mut self, index: usize) -> Duration {
+        if index == 0 {
+            return LEG_OF_PLAYER;
+        }
         let attacks = matches!(self.units[index].doing, Doing::Attack(_));
         match attacks && self.comes_true(LONG_LEG_FOR_ATTACK) {
             true => 2 * LEG_OF_HERO,
@@ -1661,12 +1664,15 @@ impl World {
         }
     }
 
-    /// Heroes and minions walk in legs, see [`LEG_OF_HERO`] and [`LEG_TO_FOE`]. Returns whether somebody is there.
+    /// The player, heroes and minions walk in legs, see [`LEG_OF_PLAYER`], [`LEG_OF_HERO`] and [`LEG_TO_FOE`]. Returns whether somebody
+    /// is there.
     fn walk_leg(&mut self, index: usize, target: usize, range: f32) -> bool {
         let is_minion = self.units[index].minion.is_some();
-        if is_minion && self.units[index].leg.is_some_and(|until| until <= self.now) {
+        let is_over = self.units[index].leg.is_some_and(|until| until <= self.now);
+        // Heroes decide first, see [`Self::begins_leg`]
+        if is_over && !self.units[index].is_hero() {
             self.units[index].leg = None;
-            if self.looks_for_another(index) {
+            if is_minion && self.looks_for_another(index) {
                 return false;
             }
         }
@@ -1708,13 +1714,7 @@ impl World {
             return self.walks_in_pieces(index, away, range);
         }
         if away > range && self.units[index].walks_on.is_none() {
-            let unit = &self.units[index];
-            let most = match unit.doing {
-                Doing::Attack(_) if index == 0 => PLAYER_WALKS_ON.0,
-                _ if index == 0 => PLAYER_WALKS_ON.1,
-                _ => WALKS_ON,
-            };
-            let time = most.mul_f32(self.dice.roll());
+            let time = WALKS_ON.mul_f32(self.dice.roll());
             self.units[index].walks_on = Some(time.as_secs_f32() * self.units[index].speed_now());
         }
         match self.units[index].walks_on {
@@ -1784,7 +1784,7 @@ impl World {
     /// Walks to where it can do something to the target from, and returns whether it is there.
     fn walk_into_range(&mut self, index: usize, target: usize, range: f32) -> bool {
         let unit = &self.units[index];
-        let in_legs = unit.is_hero() || unit.minion.is_some();
+        let in_legs = index == 0 || unit.is_hero() || unit.minion.is_some();
         let is_there = if in_legs && unit.fighter.is_some() && !unit.stands_still() {
             self.walk_leg(index, target, range)
         } else if let Some(beside) = self.beside_far_target(index, target, range) {

@@ -31,8 +31,8 @@
 //!
 //! # What is simulated
 //!
-//! - **Commands** take effect one ping after they were sent, and only if they are possible then. If not, the [`Sim::log`] says
-//!   why: the sender is not told, as in the game.
+//! - **Commands** take effect one ping after they were sent, or after [`Scenario::commands_take`], and only if they are possible
+//!   then. If not, the [`Sim::log`] says why: the sender is not told, as in the game.
 //! - **Walking** in a straight line at a fixed speed. Obstacles are circles that only stop the player: it stands still at the
 //!   edge until told to go elsewhere.
 //! - **Walls:** a map can have a [`Ground`]. Then the player walks only on it and stands still at its walls, as at an obstacle.

@@ -29,6 +29,10 @@ impl World {
             return Err("no map is loaded");
         }
         let explorable = self.map.instance == Instance::Explorable;
+        if let Command::Move(_) | Command::Attack(_) | Command::UseSkill { .. } = command {
+            // The game looks at once whether the target is in range
+            self.units.quietly(0).leg = None;
+        }
         match *command {
             Command::Move(to) => {
                 self.gives_up_skill();

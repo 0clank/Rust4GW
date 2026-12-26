@@ -1040,6 +1040,11 @@ fn a_standing_hero_begins_in_the_common_beat() {
     assert!(begun.len() >= 5 && begun.iter().all(fits), "{begun:?}");
 }
 
+/// The player walks in legs of half a second, 145 long, so where it stops depends on where it began. With this it stops anywhere.
+fn part_of_leg(seed: u64) -> f32 {
+    (seed % 10) as f32 * 14.5
+}
+
 /// The player walks this far, and then to a foe so far from its start until its own attack reaches it. Returns how far from the foe the
 /// player and the five heroes are 3 s after it has stopped.
 fn rest_beside_a_foe(walks: f32, foe: f32, reach: f32, seed: u64) -> (f32, Vec<f32>) {
@@ -1083,7 +1088,8 @@ fn heroes_on_their_way_begin_as_soon_as_the_player_stops_beside_a_foe() {
 #[test]
 fn heroes_go_to_their_place_before_they_go_to_a_foe() {
     let ahead = |seed| {
-        let (player, heroes) = rest_beside_a_foe(500.0, 2_600.0, range::exact::SPELL, seed);
+        let foe = 2_600.0 + part_of_leg(seed);
+        let (player, heroes) = rest_beside_a_foe(500.0, foe, range::exact::SPELL, seed);
         let ahead = heroes.into_iter().filter(|it| *it < player - 130.0);
         ahead.count()
     };
@@ -1099,7 +1105,8 @@ fn heroes_stop_together_when_the_first_of_them_begins_with_a_foe() {
     let others = |seed| {
         let hero = || member([hurts(5).range(range::exact::SPELL)]).reach(range::exact::SPELL);
         let player = member([]).reach(1_000.0);
-        let sim = party([asleep(4_000.0)], player, (0..5).map(|_| hero()), seed);
+        let foe = asleep(4_000.0 + part_of_leg(seed));
+        let sim = party([foe], player, (0..5).map(|_| hero()), seed);
         let foe = all_of(&sim, Who::Foe).remove(0);
         sim.send(&Command::Attack(foe.id)).unwrap();
         let begins = |it: &Entry| matches!(it.what, Happened::SkillBegun { .. });
@@ -1356,6 +1363,48 @@ fn an_attack_that_a_quick_skill_breaks_off_does_not_delay_the_next_one() {
     wait(&sim, 3_000);
     let next = attacks()[before + 1] - begun;
     assert!((ms(1_000)..=ms(1_100)).contains(&next), "{next:?}");
+}
+
+/// 18 of 24 recorded attacks on a foe just out of range began after a way of half a second, however far it was. The skill that the bot
+/// sent 0.15 s after the attack began at once if the foe was in range by then: 34 of 67 ways were 50 to 70 long.
+#[test]
+fn the_player_walks_for_half_a_second_before_it_looks_again_whether_a_foe_is_in_range() {
+    let way = |away: f32, seed: u64, then_uses: bool| {
+        let sim = party([asleep(away)], member([hurts(1)]), [], seed);
+        let foe = all_of(&sim, Who::Foe)[0].id;
+        sim.send(&Command::Attack(foe)).unwrap();
+        if then_uses {
+            wait(&sim, 300);
+            use_on_foe(&sim, 1);
+        }
+        wait(&sim, 2_500);
+        sim.world(|world| world.player().unwrap().position.x)
+    };
+    // At 290 a second, with a reach of 1,000
+    for seed in 0..5 {
+        for (away, wanted) in [(1_010.0, 145.0), (1_140.0, 145.0), (1_200.0, 290.0)] {
+            let way = way(away, seed, false);
+            assert!((way - wanted).abs() <= 6.0, "{seed}: {away}: {way}");
+        }
+        let way = way(1_050.0, seed, true);
+        assert!((way - 87.0).abs() <= 6.0, "{seed}: {way}");
+    }
+}
+
+/// A player that walks up to foes sends an attack every 0.15 s. Recorded ones took effect 0.03 s after they were sent, though the pauses of
+/// the bot, which have the ping in them, were as long as with a ping of 0.05 s.
+#[test]
+fn commands_can_take_less_than_the_ping() {
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let sim = Scenario::new(map).ping(ms(50)).commands_take(ms(20));
+    let sim = sim.start();
+    assert_eq!(sim.ping(), Ok(ms(50)));
+    sim.send(&Command::Move(Position::new(500.0, 0.0))).unwrap();
+    let is_moving = || sim.world(|world| world.player().unwrap().is_moving());
+    wait(&sim, 10);
+    assert!(!is_moving());
+    wait(&sim, 20);
+    assert!(is_moving());
 }
 
 /// Of 210 recorded attacks right after a skill on another foe than the last attacked one, 209 went to the old one while it lived. If it had
@@ -2006,7 +2055,8 @@ fn heroes_far_behind_the_player_begin_only_with_shelter() {
             ritual.recharge(LONG)
         };
         let heroes = [member([ritual(first), ritual(second)])];
-        let sim = party([asleep(2_600.0)], member([]), heroes, seed);
+        let foe = asleep(2_600.0 + part_of_leg(seed));
+        let sim = party([foe], member([]), heroes, seed);
         let send = |command| sim.send(&command).unwrap();
         let hero = HeroIndex::new(1).unwrap();
         let at = Some(Position::new(-600.0, 0.0));
@@ -2020,9 +2070,9 @@ fn heroes_far_behind_the_player_begin_only_with_shelter() {
         wait(&sim, 2_500);
         [first, second].map(|id| uses(&sim, id).len())
     };
-    let all: Vec<_> = (0..40).map(|seed| made(shelter, 5, seed)).collect();
+    let all: Vec<_> = (0..200).map(|seed| made(shelter, 5, seed)).collect();
     let began = all.iter().filter(|it| it[0] > 0).count();
-    assert!((4..=24).contains(&began), "{began}");
+    assert!((20..=120).contains(&began), "{began}");
     assert!(all.iter().all(|it| it[1] == 0), "{all:?}");
 }
 

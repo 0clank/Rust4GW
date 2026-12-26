@@ -211,8 +211,8 @@ impl World {
         if let Some(loss) = loss {
             loss.left -= 1;
         } else {
-            self.commands
-                .push_back((self.now + self.ping, command.clone()));
+            let takes = self.commands_take.unwrap_or(self.ping);
+            self.commands.push_back((self.now + takes, command.clone()));
         }
         self.happened(Happened::Received {
             command: command.clone(),

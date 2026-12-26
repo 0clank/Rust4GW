@@ -456,6 +456,7 @@ pub struct World {
     arrived_at: Duration,
 
     ping: Duration,
+    commands_take: Option<Duration>,
     /// Commands on their way, with the time they take effect.
     commands: VecDeque<(Duration, Command)>,
     plans: Vec<Plan>,
@@ -975,6 +976,7 @@ impl World {
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
+            commands_take: scenario.commands_take,
             commands: VecDeque::new(),
             plans: scenario.plans,
             losses: Vec::new(),

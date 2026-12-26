@@ -97,6 +97,9 @@ const LOOK: Duration = Duration::from_millis(500);
 const FASTEST: f32 = 1_000.0;
 /// Of simulated time.
 const LONGEST: Duration = Duration::from_secs(4 * 3_600);
+/// Until a command of the bot takes effect. In recordings its first skill in front of new foes came without an attack before it in 57% of
+/// 140 cases, because the attack that it had sent 0.15 s earlier still found the foe out of range. With 0.05 s it was 25%.
+const COMMANDS_TAKE: Duration = Duration::from_millis(20);
 const HEROES: usize = 3;
 /// More than anybody can use on a map: one every 10 minutes.
 const STONES: u32 = 25;
@@ -417,6 +420,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         choices.allowed.feast = !food.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let scenario = Scenario::new(map.build()).player(party.0.clone());
+        let scenario = scenario.commands_take(COMMANDS_TAKE);
         let mut scenario = portals::behind(&map.portals, scenario);
         if let Some((told, _)) = &map.mission {
             scenario = scenario.map(Map::outpost(told.leads_to, Position::default()));

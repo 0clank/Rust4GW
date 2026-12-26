@@ -41,6 +41,7 @@ pub struct Scenario {
     pub(crate) ghost: Option<SimSkill>,
     pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
+    pub(crate) commands_take: Option<Duration>,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
     pub(crate) gold: Gold,
@@ -76,6 +77,7 @@ impl Scenario {
             ghost: None,
             deeds: Deeds::default(),
             ping: ms(50),
+            commands_take: None,
             loading: ms(3_000),
             plans: Vec::new(),
             gold: Gold::default(),
@@ -280,9 +282,15 @@ impl Scenario {
         self
     }
 
-    /// Time until a command takes effect. 50 ms if not set.
+    /// The ping that a bot can read, and the time until a command takes effect. 50 ms if not set.
     pub fn ping(mut self, ping: Duration) -> Self {
         self.ping = ping;
+        self
+    }
+
+    /// Commands take this long to have an effect, instead of the whole ping.
+    pub fn commands_take(mut self, time: Duration) -> Self {
+        self.commands_take = Some(time);
         self
     }
 
