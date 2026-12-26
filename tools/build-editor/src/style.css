@@ -1182,6 +1182,11 @@ tr.more > td {
 .findings .fair::before { border: 2px solid var(--gold); }
 .findings .good::before { background: var(--jade); border-radius: 50%; }
 
+/* Without this the shape of the map keeps it wider than a narrow window */
+.results .ground {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .map {
   position: relative;
   max-width: 1000px;
