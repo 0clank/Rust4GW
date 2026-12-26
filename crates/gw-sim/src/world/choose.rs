@@ -1320,9 +1320,11 @@ impl World {
             Aim::Own if skill.is_kept_up => {
                 (!self.has_long_enough(index, skill)).then_some((4, index))
             }
-            // Foes use these again as soon as they can. Of 83 recorded uses of Tranquil Was Tanasen, which is ready after 10 s and lasts
-            // for 20, 36 were by somebody who had used it a while ago, mostly 11 to 15 s, and 14 of 56 of Grasping Was Kuurong after 20
-            Aim::Own if own.is_foe() && skill.kind == SkillKind::Item => Some((5, index)),
+            // Foes use these again once they hold nothing any more. In 53 of 60 recorded cases they had begun an attack since the last time,
+            // which makes them drop the ashes, and in 6 of the others these were gone after their time
+            Aim::Own if own.is_foe() && skill.kind == SkillKind::Item => {
+                (!own.holds_item()).then_some((5, index))
+            }
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly if is_for_front(skill) => {
                 self.who_is_in_front(index, skill).map(|it| (5, it))

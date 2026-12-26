@@ -228,21 +228,121 @@ fn damage_that_ignores_armor_is_less_for_those_who_take_less_from_all_damage() {
     assert_eq!(loses(Does::StealHealth(77)), [77.0]);
 }
 
-/// In recordings foes used Tranquil Was Tanasen again after 11 to 15 s, though it lasts for 20.
+/// The ashes of a spirit, which take 11 from the foes so near when their holder drops them.
+fn ashes(range: f32, stay: Stay) -> SimSkill {
+    let foes = To::FoesNear { range, most: None };
+    let stay = stay.on(When::Dropped, Deed::new(damage(11), foes));
+    let takes = Deed::new(Does::Leaves(stay), To::Own);
+    skill(1, SkillKind::Item, Aim::Own, [takes])
+}
+
+fn attacks_of(sim: &Sim, wanted: AgentId) -> Vec<Duration> {
+    let log = sim.log().into_iter();
+    log.filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == wanted))
+        .map(|it| it.at)
+        .collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Bundle: "Your weapons are disabled: you cannot use them to attack". In 53 of 60 recorded cases foes
+/// had begun an attack between two uses of an item spell. Those who still held the ashes nearly never took others.
 #[test]
-fn foes_use_an_item_spell_again_while_they_still_hold_the_item() {
-    let takes = Deed::new(stays(Gives::Immune(Immune::KnockDown)), To::Own);
-    let uses = |kind| {
-        let ashes = skill(1, kind, Aim::Own, [takes.clone()]).recharge(ms(5_000));
-        let sim = start([caster(ashes)], []);
+fn foes_drop_ashes_to_attack_and_take_up_others_then() {
+    let fight = |stay: Stay| {
+        let foe = caster(ashes(1_000.0, stay).recharge(ms(5_000)));
+        let sim = start([foe], [at_foe(2, Does::LoseHealth(1))]);
+        // It would not take up what only protects without a wound
+        use_skill(&sim, 1);
         wait_until_begun(&sim, 1);
         wait(&sim, 30_000);
-        let log = sim.log().into_iter();
-        log.filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
-            .count()
+        sim
     };
-    assert!(uses(SkillKind::Item) >= 3);
-    assert_eq!(uses(SkillKind::Enchantment), 1);
+    let times = |sim: &Sim, is_it: fn(&Happened) -> bool| {
+        let log = sim.log().into_iter().filter(|it| is_it(&it.what));
+        log.map(|it| it.at).collect::<Vec<_>>()
+    };
+    let is_used = |it: &Happened| matches!(it, Happened::SkillUsed { skill, .. } if skill.0 == 1);
+    let is_dropped = |it: &Happened| matches!(it, Happened::Hurt { points, .. } if *points > 10.0);
+
+    let sim = fight(Stay::new(LONG));
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (used, dropped) = (times(&sim, is_used), times(&sim, is_dropped));
+    let attacks = attacks_of(&sim, foe);
+    assert!(used.len() >= 3, "{used:?}");
+    let next = |used: &Duration| attacks.iter().find(|it| *it >= used).copied();
+    let next: Vec<_> = used.iter().filter_map(next).collect();
+    assert_eq!(dropped, next);
+
+    // Without a reason to drop them it keeps them
+    let sim = fight(Stay::new(LONG).gives(Gives::NoAttacks));
+    assert_eq!(times(&sim, is_used).len(), 1);
+    assert!(times(&sim, is_dropped).is_empty());
+}
+
+/// "You cannot use them to attack (nor use attack skills)", https://wiki.guildwars.com/wiki/Bundle. "You always drop bundles when you
+/// shadow step", https://wiki.guildwars.com/wiki/Shadow_step, "before, not after, the step".
+#[test]
+fn the_player_attacks_only_after_a_shadow_step_has_taken_the_ashes() {
+    let strikes = Deed::new(Does::StrikeHarder(1), To::Target);
+    let skills = [
+        ashes(NEARBY, Stay::new(LONG)),
+        skill(
+            2,
+            SkillKind::Spell,
+            Aim::Foe,
+            [Deed::new(Does::StepToTarget, To::Own)],
+        ),
+        skill(3, SkillKind::Attack, Aim::Foe, [strikes]),
+    ];
+    let sim = start([rooted(900.0), rooted(-150.0)], skills);
+    let (me, [far, near]) = sim.world(|world| {
+        let foes = [world.foes()[0].id, world.foes()[1].id];
+        (world.player().unwrap().id, foes)
+    });
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    use_skill(&sim, 3);
+    wait(&sim, 5_000);
+    send(&sim, Command::Attack(near));
+    wait(&sim, 5_000);
+    assert!(attacks_of(&sim, me).is_empty());
+
+    use_skill(&sim, 2);
+    wait(&sim, 1_500);
+    let lost: Vec<_> = sim
+        .log()
+        .into_iter()
+        .filter_map(|it| match it.what {
+            Happened::Hurt { target, points, .. } if points > 10.0 => Some(target),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lost, [near]);
+    send(&sim, Command::Attack(far));
+    wait(&sim, 3_000);
+    assert!(!attacks_of(&sim, me).is_empty());
+}
+
+/// "Shadow stepping while activating a skill cancels the skill, e.g. if a stance such as Shadow Walk ends while casting."
+/// https://wiki.guildwars.com/wiki/Shadow_step
+#[test]
+fn a_shadow_step_stops_the_skill_that_is_being_used() {
+    let lost = |lasts| {
+        let back = Stay::new(ms(lasts)).on(When::Ends, Deed::new(Does::StepBack, To::Own));
+        let deeds = [
+            Deed::new(Does::StepToTarget, To::Own),
+            Deed::new(Does::Leaves(back), To::Own),
+        ];
+        let walk = skill(1, SkillKind::Stance, Aim::Foe, deeds);
+        let slow = at_foe(2, damage(50)).activation(ms(3_000));
+        let sim = start([rooted(900.0)], [walk, slow]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        use_skill(&sim, 2);
+        wait(&sim, 5_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(lost(20_000), [50.0]);
+    assert!(lost(3_000).is_empty());
 }
 
 /// Everything that a trap does waits for the first who comes near, and it happens once.

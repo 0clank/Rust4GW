@@ -254,10 +254,8 @@ impl World {
 
     /// Begins an attack by hand. It lands after nearly half of its time, unless something stops it.
     pub(super) fn swing(&mut self, index: usize, target: usize) {
-        if self.units[index]
-            .all_given()
-            .any(|it| it == Gives::NoAttacks)
-        {
+        let unit = &self.units[index];
+        if unit.cannot_attack() || unit.all_given().any(|it| it == Gives::NoAttacks) {
             return;
         }
         let now = self.now;
@@ -285,6 +283,7 @@ impl World {
     /// With the weapon or a skill.
     pub(super) fn begins_attack(&mut self, index: usize) {
         let now = self.now;
+        self.drop_item(index);
         self.units[index].fought_at = Some(now);
         self.units[index].stir(now);
         let unit = &self.units[index];
@@ -2470,6 +2469,7 @@ impl World {
                 Does::StepBack => {
                     let own = &mut self.units[by.index];
                     if let Some((at, plane)) = own.came_from.take().filter(|_| own.is_up()) {
+                        self.leaves_by_step(by.index);
                         self.be_at(by.index, at, plane);
                     }
                 }
@@ -3212,6 +3212,8 @@ impl World {
             Does::SwapPlaces => {
                 let place = |unit: &Unit| (unit.agent.position, unit.agent.plane);
                 let (mine, its) = (place(&self.units[own]), place(&self.units[target]));
+                self.leaves_by_step(own);
+                self.leaves_by_step(target);
                 self.be_at(own, its.0, its.1);
                 self.be_at(target, mine.0, mine.1);
             }
@@ -3394,8 +3396,20 @@ impl World {
         }
     }
 
+    /// Just before a shadow step.
+    // https://wiki.guildwars.com/wiki/Shadow_step: "You always drop bundles when you shadow step", and "Shadow stepping while activating a
+    // skill cancels the skill, e.g. if a stance such as Shadow Walk ends while casting". https://wiki.guildwars.com/wiki/Bundle: "The
+    // bundle is dropped before, not after, the step"
+    fn leaves_by_step(&mut self, index: usize) {
+        self.drop_item(index);
+        if let Some(cast) = self.units[index].cast {
+            self.fail(index, cast);
+        }
+    }
+
     /// Is at once beside this point, not on it.
     fn step_to(&mut self, index: usize, at: Position, plane: u32) {
+        self.leaves_by_step(index);
         let me = &mut self.units[index].agent;
         let away = me.position.distance_to(at).max(1.0);
         let part = (BESIDE / away).min(1.0);
@@ -3432,6 +3446,7 @@ impl World {
             };
             (at, plane) = (there, its_plane);
         }
+        self.leaves_by_step(index);
         let me = &mut self.units[index].agent;
         (me.position, me.plane) = (at, plane);
         self.units[index].way = None;
@@ -3666,6 +3681,17 @@ impl World {
             return;
         }
         self.take_off(index, place);
+    }
+
+    /// Whoever holds the ashes of a spirit puts them down.
+    // https://wiki.guildwars.com/wiki/Bundle: "Your weapons are disabled: you cannot use them to attack (nor use attack skills)". So foes
+    // have to drop them first. They stole health with Vengeful Was Khanhei after 185 of 339 recorded blows that they took before their
+    // next attack, and after 3 of 213 since then
+    fn drop_item(&mut self, index: usize) {
+        let mut staying = self.units[index].staying.iter();
+        if let Some(place) = staying.position(|it| it.kind == SkillKind::Item) {
+            self.take_off(index, place);
+        }
     }
 
     /// Something is gone from `index`, and does what it does then.
@@ -5170,7 +5196,7 @@ impl Unit {
             Gives::Cannot(which) => is_one_of(which, skill, gw_core::SkillId(0)),
             Gives::NoAttacks => skill.kind == SkillKind::Attack,
             _ => false,
-        })
+        }) || skill.kind == SkillKind::Attack && self.cannot_attack()
     }
 
     /// The part of the usual adrenaline that it gets.
@@ -5295,12 +5321,16 @@ impl Unit {
         self.part_of_damage() * of_kind * more
     }
 
-    /// The ashes of an item spell. In recordings a necromancer began 153 attacks with a weapon in its hand, and none in 397 minutes
-    /// with Protective Was Kaolai. Foes with ashes attacked all the same.
+    /// The ashes of an item spell, which take the place of its weapon.
     // https://wiki.guildwars.com/wiki/Item_spell: it "creates a bundle [...] that is held in the caster's hands"
     pub fn holds_item(&self) -> bool {
-        let holds = |it: &Staying| it.kind == SkillKind::Item;
-        self.is_party() && self.staying.iter().any(holds)
+        self.staying.iter().any(|it| it.kind == SkillKind::Item)
+    }
+
+    /// The party keeps the ashes in its hands and does not attack. In recordings a necromancer began 153 attacks with a weapon in its
+    /// hand, and none in 397 minutes with Protective Was Kaolai. Foes drop them instead, see [`World::drop_item`].
+    pub fn cannot_attack(&self) -> bool {
+        self.is_party() && self.holds_item()
     }
 
     pub fn is_moving(&self) -> bool {

@@ -761,7 +761,7 @@ impl World {
             // It only thinks of attacking right after a skill, and not in the middle of an attack
             let hero = &self.units[index];
             let is_after_skill = hero.used_skill_last || hero.lost_foe;
-            let can_attack = aim.is_some() && is_after_skill && !hero.holds_item();
+            let can_attack = aim.is_some() && is_after_skill && !hero.cannot_attack();
             let overlooks = match self.has_healing_ready(index) {
                 true => {
                     let lowest = self.lowest_health_around(index);
@@ -1024,7 +1024,7 @@ impl World {
                 && flag.is_none()
                 && player.is_up()
                 && target.distance_to(player) > hero.reach + STAYS_NEAR;
-            if !is_astray && can_reach(target, hero.reach) && !hero.holds_item() {
+            if !is_astray && can_reach(target, hero.reach) && !hero.cannot_attack() {
                 return Doing::Attack(target.id());
             }
         }
@@ -1644,7 +1644,7 @@ impl World {
 
     /// The skill does nothing. What it cost is lost, but it does not have to recharge, and nobody has to wait after it.
     // https://wiki.guildwars.com/wiki/Fail
-    fn fail(&mut self, index: usize, cast: Cast) {
+    pub(super) fn fail(&mut self, index: usize, cast: Cast) {
         let now = self.now;
         let unit = &mut self.units[index];
         unit.stop_cast();
