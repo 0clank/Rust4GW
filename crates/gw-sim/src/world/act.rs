@@ -178,6 +178,11 @@ const RESTS: (f32, Duration, Duration) = (0.67, ms(100), ms(200));
 /// Heroes look this often where the player is. So they are about 600 behind after 8 seconds of walking, as recorded.
 const FOLLOWS_AGAIN: Duration = ms(900);
 
+fn nearest_thought(at: Duration) -> Duration {
+    let step = THINK.as_millis() as u64;
+    ms((at.as_millis() as u64 + step / 2) / step * step)
+}
+
 impl World {
     /// Those who follow somebody do not see all the time where to go.
     fn look_where_to_go(&mut self, index: usize) {
@@ -712,7 +717,7 @@ impl World {
             steps.find(|it| far <= it.0).map_or(0.0, |it| it.1)
         };
         // After Life all of 52 recorded ones used Spirit Siphon before they went on
-        let is_just_free = hero.used_skill_last && self.now - hero.free_at <= THINK;
+        let is_just_free = hero.used_skill_last && self.now - hero.free_at < THINK;
         let often = up_to(&HELPS_ON_ITS_WAY) * THINK.as_secs_f32();
         let helps = !self.has_foe_in_reach(index) && (is_just_free || self.comes_true(often));
         let only = match self.comes_true(up_to(&RENEWS_ON_ITS_WAY)) {
@@ -1319,20 +1324,12 @@ impl World {
         }
         // Recorded times are the exact ones, such as 0.6 s
         let time = ms((time.as_secs_f64() * 1_000.0).round() as u64);
-        // Heroes only think ten times in a second. Without this, that made each of their skills 0.05 s longer than recorded
-        let late = self.now.saturating_sub(unit.free_at);
-        let is_hero = matches!(unit.role, Role::Hero { .. }) && unit.fighter.is_some();
-        let late = if is_hero && late < THINK {
-            late
-        } else {
-            Duration::ZERO
-        };
         let cast = Cast {
             slot,
             target,
             at: on_place.unwrap_or(unit.agent.position),
             begun_at: self.now,
-            done_at: self.now + time.saturating_sub(late),
+            done_at: self.now + time,
         };
         let id = skill.id;
         unit.energy -= cost as f32;
@@ -1472,6 +1469,11 @@ impl World {
         let is_hero = matches!(unit.role, Role::Hero { .. }) && unit.fighter.is_some();
         if is_hero && !is_attack && self.dice.roll() < HEROES_WAIT {
             unit.free_at += WAIT_OF_HEROES.mul_f32(self.dice.roll());
+        }
+        if is_hero {
+            // Heroes only think ten times in a second. The nearest of these moments is as often too early as too late, and with the next
+            // one after it they rested 0.05 s longer than recorded
+            unit.free_at = nearest_thought(unit.free_at);
         }
         let mut used = slot.skill.clone();
         if let Some((percent, deeds)) = used.sometimes.take()

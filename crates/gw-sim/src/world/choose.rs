@@ -1108,7 +1108,7 @@ impl World {
             }
         }
         if may && only_energy && !skill.deeds.is_empty() {
-            let is_just_free = own.used_skill_last && self.now - own.free_at <= THINK;
+            let is_just_free = own.used_skill_last && self.now - own.free_at < THINK;
             let is_calm = own.is_party() && aim.is_none();
             if is_calm && (!is_just_free || self.dice.roll() >= ENERGY_AFTER_SKILL) {
                 return None;
