@@ -55,7 +55,8 @@ A map without foes has a button to the one on the same ground that has some.
 - A click on a mark shows what is known about it. A click anywhere else shows whether one can stand there.
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
 - `#239` at the end of the address opens that map.
-- A dashed line is the patrol of a group, or the part of it that was seen.
+- A dashed line is the patrol of a group of foes or of an NPC, or the part of it that was seen. It has the color of the mark. A
+  click on an NPC tells how fast it walks, or that it walks along with the player.
 - A hollow purple foe is not there from the beginning, and a purple triangle marks its group. With "!" it is an ambush: the foe
   only appeared when the player was near, and a click shows where the player stood then. With "+" it comes when others of its
   group are dead. If the other foes are hidden, the groups with a switched on triangle stay on the map.

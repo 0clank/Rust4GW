@@ -227,7 +227,7 @@ export class View {
       add(x - width / 2, y - height / 2);
       add(x + width / 2, y + height / 2);
     }
-    for (const p of [...this.exits(), ...map.npcs, ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
+    for (const p of [...this.exits(), ...map.npcs.flatMap((npc) => [npc, ...npc.patrol]), ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
     if (left > right) [left, right, bottom, top] = [-1000, 1000, -1000, 1000];
     this.frame({ x: (left + right) / 2, y: (bottom + top) / 2, width: right - left, height: top - bottom });
     this.least = this.zoom / 3;
@@ -373,6 +373,11 @@ export class View {
     return about.marks;
   }
 
+  /** Those that are shown, for their kind or for a quest. */
+  private npcs(): Npc[] {
+    return this.map?.npcs.filter((npc) => this.shown.has(npc.kind) || this.signs(npc).length > 0) ?? [];
+  }
+
   /** The signs above an NPC for the quests that are shown. */
   private signs(npc: Npc): { sign: string; color: string; ink: string }[] {
     const { layers, classes, isClassMain } = this.marksAt(npc);
@@ -414,7 +419,7 @@ export class View {
       ...on("bosses", map.bosses).map((at) => ({ kind: "boss", at }) as const),
       ...on("animals", map.animals).map((at) => ({ kind: "animal", at }) as const),
       ...on("shrines", map.shrines.filter((shrine) => !shrine.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "shrine", at }) as const),
-      ...map.npcs.filter((npc) => this.shown.has(npc.kind) || this.signs(npc).length > 0).map((at) => ({ kind: "npc", at }) as const),
+      ...this.npcs().map((at) => ({ kind: "npc", at }) as const),
       ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
       ...map.outposts.filter(({ kind }) => this.shown.has(OUTPOST_LAYERS[kind])).map((at) => ({ kind: "outpost", at }) as const),
@@ -464,7 +469,10 @@ export class View {
   private drawMarks(zoom: number) {
     const together = this.groups();
     for (const group of together) this.outline(group);
-    if (this.shown.has("patrols")) this.patrols(together);
+    if (this.shown.has("patrols")) {
+      for (const npc of this.npcs()) this.patrol(npc.patrol, lookOf(npc.kind).color);
+      for (const group of together) this.patrol(group.patrol, COLORS.foes);
+    }
     const marks = this.marks();
     const [outposts, others] = [marks.filter(({ kind }) => kind === "outpost"), marks.filter(({ kind }) => kind !== "outpost")];
     for (const place of others) this.mark(place);
@@ -482,18 +490,16 @@ export class View {
     return x > -50 && y > -50 && x < this.width + 50 && y < this.height + 50;
   }
 
-  private patrols(groups: Group[]) {
+  private patrol(way: Point[], color: string) {
+    if (way.length < 2) return;
     const { pen } = this;
     pen.save();
-    pen.strokeStyle = COLORS.foes;
+    pen.strokeStyle = color;
     pen.lineWidth = 2;
     pen.setLineDash([7, 5]);
-    for (const { patrol } of groups) {
-      if (patrol.length < 2) continue;
-      pen.beginPath();
-      for (const at of patrol) pen.lineTo(...this.toScreen(at));
-      pen.stroke();
-    }
+    pen.beginPath();
+    for (const at of way) pen.lineTo(...this.toScreen(at));
+    pen.stroke();
     pen.restore();
   }
 

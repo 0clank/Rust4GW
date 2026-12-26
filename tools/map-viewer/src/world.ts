@@ -61,6 +61,12 @@ export interface Npc extends Point {
   shop: string | null;
   wares: Ware[];
   says: string | null;
+  /** Where it walks back and forth, or the part of it that was seen */
+  patrol: Point[];
+  /** Way per second on it */
+  speed: number | null;
+  /** It walks with the player, so it has no patrol */
+  goesAlong: boolean;
   /** Missing if it has no name yet, or if the wiki has nobody of its name on this map */
   wiki: WikiNpc | null;
   kind: NpcKind;
@@ -374,8 +380,7 @@ export class World {
       const middle = inMap(area, area);
       outposts.push(...this.outposts(area.landscape, undefined, middle).map(move));
       for (const { id } of area.maps) {
-        const standing = this.npcs(id);
-        npcs.push(...standing.map(move));
+        npcs.push(...this.npcs(id).map((npc) => ({ ...move(npc), patrol: npc.patrol.map(move) })));
         notes.push(...this.notes(id).map(move));
         animals.push(...this.animals(id).map(move));
         for (const old of this.groups(id)) {
@@ -680,6 +685,10 @@ export class World {
       ),
       (r) => Number(r.npc),
     );
+    const patrols = Map.groupBy(
+      has(this.db, "npc_way") ? this.rows("SELECT w.* FROM npc_way w JOIN npc n ON n.id = w.npc WHERE n.map = ? ORDER BY w.npc, w.place", map) : [],
+      (r) => Number(r.npc),
+    );
     return this.rows(
       `SELECT n.*, (SELECT text FROM npc_page WHERE npc = n.id AND after IS NULL ORDER BY place LIMIT 1) AS says
        FROM npc n WHERE n.map = ? ORDER BY n.name IS NULL, n.name, n.id`,
@@ -707,6 +716,9 @@ export class World {
         };
       }),
       says: text(r.says),
+      patrol: (patrols.get(Number(r.id)) ?? []).map(point),
+      speed: number(r.patrol_speed ?? null),
+      goesAlong: r.goes_along === 1,
       wiki: this.wiki.get(Number(r.id)) ?? null,
       kind: this.kinds.get(Number(r.id)) ?? "others",
     }));

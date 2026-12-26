@@ -185,7 +185,7 @@ function listLayers(map: GameMap) {
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ...ambushLayers.map((layer): [Layer, string, number, string] =>
       [layer, AMBUSHES[layer].name, map.groups.filter((g) => g.foes.some((foe) => ambushOf(foe) === layer)).length, "ambush"]),
-    ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
+    ["patrols", "Patrols", [...map.groups, ...map.npcs].filter(({ patrol }) => patrol.length > 1).length, "patrol"],
     ["bosses", "Bosses with an elite skill", map.bosses.length, "boss"],
     ["shrines", "Resurrection shrines", map.shrines.length, "shrine"],
     ["animals", "Animals", map.animals.length, "animal"],
@@ -393,6 +393,8 @@ function factsOf(place: Place): [string, string][] {
         ...(n.shop
           ? [["Shop", n.shop] as [string, string]]
           : n.wiki && n.wiki.services.length > 0 ? [["Does", n.wiki.services.join(", ")] as [string, string]] : []),
+        ...(n.goesAlong ? [["Moving", "Walks along with you"] as [string, string]] : []),
+        ...(n.patrol.length > 1 ? [["Moving", `Patrol${n.speed === null ? "" : `, ${n.speed} per second`}`] as [string, string]] : []),
         ...(n.says ? [["Says", n.says] as [string, string]] : []),
       ];
     }
