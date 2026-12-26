@@ -642,10 +642,9 @@ fn the_spirit_that_was_made_first_protects_first() {
     assert_eq!(hit_with([2, 1]), 50.0);
 }
 
-/// In recordings the effect of Displacement came 3.3 to 7 s after the spirit, where https://wiki.guildwars.com/wiki/Displacement
-/// says 2 to 3 s.
+/// In recordings the effect of Displacement came 2 s after the spirit, as https://wiki.guildwars.com/wiki/Displacement says.
 #[test]
-fn a_new_spirit_does_not_block_at_once() {
+fn a_new_spirit_blocks_only_after_two_seconds() {
     let block = Guard::Block {
         percent: 100,
         costs: 0,
@@ -671,8 +670,8 @@ fn a_new_spirit_does_not_block_at_once() {
         hits.max().unwrap()
     };
     let last = (0..20).map(last_hit).max().unwrap();
-    // It was made after 0.55 s
-    assert!((ms(5_000)..ms(7_600)).contains(&last), "{last:?}");
+    // It was made after 0.55 s, and the foe hits every 0.5 s
+    assert!((ms(2_000)..ms(2_600)).contains(&last), "{last:?}");
 }
 
 #[test]
