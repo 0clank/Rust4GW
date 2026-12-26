@@ -261,10 +261,11 @@ fn foes_prefer_their_elite_skill() {
         wait(&sim, 10_000);
         used(&sim).first().copied()
     };
-    let elites = (0..200)
+    // Together that is 1.6 times as often as the other one, or 369 of 600, and luck alone gives 12 more or fewer
+    let elites = (0..600)
         .filter(|&seed| first(seed) == Some(MIND_BURN))
         .count();
-    assert!((120..185).contains(&elites), "{elites}");
+    assert!((333..405).contains(&elites), "{elites}");
 }
 
 /// Recorded foes used a lead attack 142 times on whom they had just used one.
