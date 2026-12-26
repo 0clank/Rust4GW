@@ -1316,10 +1316,11 @@ fn a_minion_does_nothing_right_after_it_was_raised() {
 }
 
 /// https://wiki.guildwars.com/wiki/Blood_of_the_Master#Hero_Usage: "when at least two allied minions are below 50% health". In
-/// recordings of four maps they did that 107 times while no foe was near.
+/// recordings of four maps they did that 107 times while no foe was near. Of 424 uses on twenty maps hardly any was with the second one
+/// further away than 2,500.
 #[test]
 fn heroes_heal_minions_between_fights_when_two_are_below_half() {
-    let heals = |parts: [f32; 2]| {
+    let heals_at = |parts: [f32; 2], away: f32| {
         let servant = Minion::new(unarmed(), 100_000, 144.0);
         let raise = Deed::new(Does::Spawn(servant), To::Own);
         let both = [raise.clone(), raise];
@@ -1338,14 +1339,25 @@ fn heroes_heal_minions_between_fights_when_two_are_below_half() {
         wait(&sim, 2_000);
         let all = minions(&sim).into_iter().zip(parts);
         assert_eq!(all.len(), 2);
-        all.for_each(|(minion, part)| sim.world(|world| world.set_health(minion.id, part)));
-        wait(&sim, 60_000);
+        for _ in 0..600 {
+            sim.world(|world| {
+                for (minion, part) in all.clone() {
+                    world.set_health(minion.id, part);
+                    if away > 0.0 {
+                        world.put(minion.id, Position::new(0.0, away));
+                    }
+                }
+            });
+            wait(&sim, 100);
+        }
         let log = sim.log().into_iter();
         log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
             .count()
     };
-    assert_eq!(heals([0.55, 0.2]), 0);
-    assert!(heals([0.45, 0.45]) > 0);
+    assert_eq!(heals_at([0.55, 0.2], 0.0), 0);
+    assert!(heals_at([0.45, 0.45], 0.0) > 0);
+    assert!(heals_at([0.45, 0.45], 2_000.0) > 0);
+    assert_eq!(heals_at([0.45, 0.45], 2_700.0), 0);
 }
 
 /// Recorded ritualists and monks took any skill that was ready, also with somebody of their group hurt.

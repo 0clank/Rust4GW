@@ -124,7 +124,7 @@ const LITTLE_ENERGY: f32 = 0.82;
 /// From so far away on heroes make a spirit again that they still are in reach of, and so often when they think of it. With foes near and
 /// the last one up they made Union, Shelter and Displacement 4 to 8 times in 100 s in recordings of twenty maps while it was 2,200 to
 /// 2,500 away, 17 to 26 times from there on, and never closer. The wiki does not say how far away it has to be.
-const LEAVES_SPIRIT_EARLY: (f32, f32) = (2_200.0, 0.3);
+const LEAVES_SPIRIT_EARLY: (f32, f32) = (2_200.0, 0.2);
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
 const LEAST_DRAINED: f32 = 6.0;
 /// The part of its energy below which others give somebody energy. https://wiki.guildwars.com/wiki/Hero_behavior
@@ -260,9 +260,12 @@ const PREFERS_USUAL_SKILLS: f32 = 2.3;
 const PREFERS_SHOUTS: f32 = 10.0;
 /// Others that they choose more often. A healer with somebody hurt used Spirit Transfer, which takes a quarter of a second, about as
 /// often as its two other healing skills together, and without this a third of that. Rejuvenation was used 5 to 7 times in a minute with
-/// somebody hurt and the last one gone, and 3 times without this. Shelter was the first skill of its hero in 40% of 353 fights, and the
+/// somebody hurt and the last one gone, and 3 times without this. With a foe near and two minions below half, Blood of the Master was 42% of
+/// what 419 recorded deeds were, and 25% without this and [`THINKS_OF_HEALING`]. Shelter was the first skill of its hero in 40% of 353 fights, and the
 /// other three rituals in 7 to 15%. Spirit Light was used 15% less often with somebody to use it on than without this.
-const PREFERS: [(SkillId, f32); 4] = [
+const PREFERS: [(SkillId, f32); 5] = [
+    // Blood of the Master
+    (SkillId(120), 1.9),
     (SPIRIT_LIGHT, 0.65),
     (SkillId(962), 2.0),
     (REJUVENATION, 2.5),
@@ -300,7 +303,7 @@ pub(super) enum Only {
     AtOnce,
     /// Skills for whoever uses them that need no time before they work.
     WithoutCasting,
-    /// Everything but what is kept up.
+    /// Everything but what is kept up, and what heals all minions.
     WithoutRenewing,
     /// Only that.
     Renewing,
@@ -711,8 +714,8 @@ impl World {
                         || skill.data.weapon != 0
                         || skill.aim != Aim::Own
                 }
-                Only::WithoutRenewing => skill.is_kept_up,
-                Only::Renewing => !skill.is_kept_up,
+                Only::WithoutRenewing => skill.is_kept_up || heals_all_minions(&skill),
+                Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
                 Only::Shelter => skill.data.id != SHELTER,
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
@@ -721,8 +724,8 @@ impl World {
             };
             let is_foe = unit.is_foe();
             let is_calm = unit.is_hero() && !self.expects_foe(index);
-            if !is_left_out && is_calm && skill.is_kept_up && !self.renews_now(index, slot, &skill)
-            {
+            let comes_and_goes = skill.is_kept_up || heals_all_minions(&skill);
+            if !is_left_out && is_calm && comes_and_goes && !self.renews_now(index, slot, &skill) {
                 continue;
             }
             let is_left_out = is_left_out
@@ -782,6 +785,7 @@ impl World {
                         _ if !is_attacking => 1.0,
                         _ if usual.contains(slot) => THINKS_OF_USUAL_SKILL,
                         HEALING => THINKS_OF_HEALING,
+                        _ if heals_all_minions(skill) => THINKS_OF_HEALING,
                         _ => THINKS_OF_SKILL,
                     };
                     let seldom = THINKS_SELDOM_OF.iter().find(|(id, _)| *id == skill.data.id);
@@ -1173,9 +1177,8 @@ impl World {
         // Heroes also heal their minions and get energy between fights. In recordings of four maps they did so 107 times with Blood of
         // the Master and 135 times with Spirit Siphon while no foe was near
         let may = aim.is_some() || own.is_party();
-        if may && does(|does| matches!(does, Does::HealUndead(_) | Does::HealMinions(_))) {
-            let sees = aim.is_some() || own.noticed.hurt_minions;
-            return (sees && self.has_hurt_minions(index)).then_some((5, index));
+        if may && heals_all_minions(skill) {
+            return self.has_hurt_minions(index).then_some((5, index));
         }
         let mut deeds = skill.deeds.iter();
         let only_energy = deeds.all(|deed| {
@@ -1565,17 +1568,28 @@ impl World {
     pub(super) fn has_hurt_minions(&self, index: usize) -> bool {
         // By the page of Verata's Sacrifice, heroes also count the minions of others for it
         let (least, below) = HURT_MINIONS;
+        let own = &self.units[index];
         let minions = self.undead_beside(index).into_iter();
-        let hurt = minions.filter(|it| self.units[*it].health_part() < below);
+        let hurt = minions.filter(|&it| {
+            let minion = &self.units[it];
+            // The wiki has no distance. Of 424 recorded uses hardly any were for minions that lay further behind
+            minion.health_part() < below && minion.distance_to(own) <= range::SPIRIT
+        });
         hurt.count() >= least
     }
 
     /// The one of the party's minions near it that needs healing most.
     pub(super) fn hurt_minion(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
+        let player = &self.units[0];
         let minions = self.undead_beside(index).into_iter().filter(|&it| {
             let minion = &self.units[it];
-            minion.health_part() < HURT_MINION && minion.distance_to(own) <= range::exact::SPELL
+            // The wiki does not say that they leave the others alone. 495 of 501 recorded minions that heroes healed were in earshot of the
+            // player, and with one in reach only further away nobody did it in two hours
+            let is_near = minion.distance_to(player) <= range::exact::EARSHOT || !player.is_up();
+            is_near
+                && minion.health_part() < HURT_MINION
+                && minion.distance_to(own) <= range::exact::SPELL
         });
         let health = |it: &usize| self.units[*it].health_part();
         minions.min_by(|a, b| health(a).total_cmp(&health(b)))
@@ -1599,11 +1613,6 @@ impl World {
         let is_minion = target.is_some_and(|it| it.minion.is_some());
         let own = &mut self.units[index];
         let skill = &own.skills[slot].skill;
-        let heals_all =
-            |deed: &Deed| matches!(deed.what, Does::HealUndead(_) | Does::HealMinions(_));
-        if skill.deeds.iter().any(heals_all) {
-            own.noticed.hurt_minions = false;
-        }
         if skill.deeds.iter().any(|deed| removes_hexes(&deed.what)) {
             own.noticed.hex = false;
         }
@@ -1832,6 +1841,12 @@ fn only_below(skill: &SimSkill) -> Option<u32> {
     };
     let all: Option<Vec<_>> = skill.deeds.iter().map(below).collect();
     all?.into_iter().max()
+}
+
+/// Whether a skill heals all minions at once.
+pub(super) fn heals_all_minions(skill: &SimSkill) -> bool {
+    let heals = |deed: &Deed| matches!(deed.what, Does::HealUndead(_) | Does::HealMinions(_));
+    skill.deeds.iter().any(heals)
 }
 
 /// Whether it is for healing somebody, and does not only do that beside something else.

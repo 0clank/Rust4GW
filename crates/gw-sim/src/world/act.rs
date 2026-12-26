@@ -124,6 +124,10 @@ const STOPS_FOR_FOE: f32 = 0.87;
 /// More than 1,300 behind recorded ones used Blood of the Master, Life, Masochism and Spirit Siphon only 0.2 to 0.4 times in a minute, a
 /// quarter as often as closer.
 const HELPS_ON_ITS_WAY: [(f32, f32); 3] = [(600.0, 4.0), (GUARDED, 1.7), (f32::MAX, 0.01)];
+/// How often such a hero looks for another skill as soon as one has ended, up to each distance. Otherwise it walks on first. 76% of 175
+/// recorded uses of Life within 1,300 were followed by Spirit Siphon at once, 49% of 82 up to 1,600 and 23% of 31 up to 2,000. After
+/// other skills it fell in the same way, and far behind nearly nobody used two in a row. The wiki has nothing about it.
+const GOES_ON_WITH_SKILLS: [(f32, f32); 3] = [(1_600.0, 0.75), (2_000.0, 0.45), (f32::MAX, 0.12)];
 /// The same while somebody around it has less health than this, at any distance. Of 250 that fell below it more than 16 s after a fight,
 /// nearly all from Blood of the Master, half had more again after 1.0 s and nine of ten after 2.5 s, also 1,300 to 2,500 from the player.
 const BADLY_HURT: f32 = 0.8;
@@ -141,12 +145,11 @@ const BEGINS_ON_ITS_WAY: f32 = 0.15;
 const NOTICES_HEX: f32 = 0.3;
 /// The same for a minion with little health. There was one in half of the recorded time, in fights and between them, and two heroes
 /// used Mend Body and Soul on it 1.6 times in a minute, no matter how much health it had left.
-const NOTICES_HURT_MINION: f32 = 0.0095;
-/// While nobody fights they have less to do and see it sooner.
-const NOTICES_HURT_MINION_AFTER_FIGHTS: f32 = 0.03;
-/// And for several of them while no foe is near. Recorded heroes on their way used Blood of the Master 3.5 times in a minute then, and
-/// 10 times in a fight, which is about as often as it is ready.
-const NOTICES_HURT_MINIONS: f32 = 0.09;
+const NOTICES_HURT_MINION: f32 = 0.0065;
+/// While nobody fights they have less to do and see it sooner, by how far they are from the player. Recorded ones within 600 did it 6 to
+/// 11 times in a minute, up to 1,000 it was 2 to 4 times, and further away hardly ever.
+const NOTICES_HURT_MINION_AFTER_FIGHTS: [(f32, f32); 3] =
+    [(600.0, 0.13), (1_000.0, 0.04), (f32::MAX, 0.004)];
 /// The part of an attack within which a hero decides for what comes next. In recordings half of the skills of mesmers after an attack
 /// began within 0.8 s and three quarters within 1.4 s, and with the whole attack it was 0.95 and 1.5 s.
 const MAKES_UP_MIND: f32 = 0.85;
@@ -833,14 +836,16 @@ impl World {
         }
         let hero = &self.units[index];
         let far = self.units[0].distance_to(hero);
-        // After Life all of 52 recorded ones used Spirit Siphon before they went on
         let is_just_free = hero.used_skill_last && self.now - hero.free_at < THINK;
         let mut steps = HELPS_ON_ITS_WAY.iter();
         let often = steps.find(|it| far <= it.0).map_or(0.0, |it| it.1);
         let is_needed =
             self.lowest_health_around(index) < BADLY_HURT && self.has_healing_ready(index);
         let often = if is_needed { HELPS_THE_HURT } else { often };
-        if !is_just_free && !self.comes_true(often * THINK.as_secs_f32()) {
+        let mut steps = GOES_ON_WITH_SKILLS.iter();
+        let goes_on = steps.find(|it| far <= it.0).map_or(0.0, |it| it.1);
+        let goes_on = is_just_free && (far <= GUARDED || self.comes_true(goes_on));
+        if !goes_on && !self.comes_true(often * THINK.as_secs_f32()) {
             return back;
         }
         // A shout does not make it stop
@@ -864,13 +869,14 @@ impl World {
         let is_fight = self.units.iter().any(Unit::fights_party);
         let often = match is_fight {
             true => NOTICES_HURT_MINION,
-            false => NOTICES_HURT_MINION_AFTER_FIGHTS,
+            false => {
+                let far = self.units[0].distance_to(&self.units[index]);
+                let mut steps = NOTICES_HURT_MINION_AFTER_FIGHTS.iter();
+                steps.find(|it| far <= it.0).map_or(0.0, |it| it.1)
+            }
         };
         if self.comes_true(often * second) {
             self.units[index].noticed.hurt_minion = self.hurt_minion(index).is_some();
-        }
-        if self.comes_true(NOTICES_HURT_MINIONS * second) {
-            self.units[index].noticed.hurt_minions = self.has_hurt_minions(index);
         }
     }
 
