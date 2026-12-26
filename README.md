@@ -20,6 +20,7 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | [docs/mcp.md](docs/mcp.md) | The MCP server, with which an AI looks at runs, bots and builds |
 | [docs/recordings.md](docs/recordings.md) | Recording runs, and saving the skills of the game |
 | [docs/hosting.md](docs/hosting.md) | The build editor and the map viewer on a server with Coolify |
+| [docs/versions.md](docs/versions.md) | What the version numbers mean, and how to simulate with an earlier bot |
 | [docs/release.md](docs/release.md) | How a version is released, and what is in the zip |
 | [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
 

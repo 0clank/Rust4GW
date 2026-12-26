@@ -8,7 +8,7 @@ git push origin v0.1.0
 ```
 
 The workflow `.github/workflows/release.yml` then builds `Rust4GW-v0.1.0.zip` on Windows, tries it, and puts it on the
-[releases page](https://github.com/0clank/Rust4GW/releases). Any name without `/` will do for a tag. If something fails, there is no
+[releases page](https://github.com/0clank/Rust4GW/releases). Any name without `/` will do for a tag. Those that begin with `version/` make no release, see [versions.md](versions.md). If something fails, there is no
 release.
 
 To build a zip without a release, start the workflow "Release" by hand on GitHub, or on Windows:

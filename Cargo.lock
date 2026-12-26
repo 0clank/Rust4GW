@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "bot"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "gpui",
@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "gw-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-core",
  "gw-data",
@@ -2196,14 +2196,14 @@ dependencies = [
 
 [[package]]
 name = "gw-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "gw-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-core",
  "rusqlite",
@@ -2213,7 +2213,7 @@ dependencies = [
 
 [[package]]
 name = "gw-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-api",
  "gw-core",
@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "gw-json"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-api",
  "gw-core",
@@ -2239,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "gw-memory"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-core",
  "iced-x86",
@@ -2249,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "gw-python"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-api",
  "gw-core",
@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "gw-record"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "gw-api",
@@ -2279,14 +2279,14 @@ dependencies = [
 
 [[package]]
 name = "gw-sim"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-core",
 ]
 
 [[package]]
 name = "gw-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
@@ -3110,7 +3110,7 @@ dependencies = [
 
 [[package]]
 name = "mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gw-api",
  "gw-core",
