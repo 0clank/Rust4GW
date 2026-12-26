@@ -417,6 +417,40 @@ fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
     assert!(turns.sum::<usize>() > 0);
 }
 
+/// In 890 recorded cases the next attack or skill came 1.0 s after the death in the middle, and 0.8 to 1.4 s in the middle half.
+#[test]
+fn a_foe_looks_around_for_a_second_when_its_target_has_died() {
+    let waits = |foe: Foe, seed| {
+        let hero = |health| Character::new().health(health).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe);
+        let mut scenario = Scenario::new(map).player(hero(100_000)).seed(seed);
+        for it in 1..=6 {
+            scenario = scenario.hero(HeroId(it), hero(10));
+        }
+        let sim = scenario.start();
+        wait(&sim, 40_000);
+        let all = attacks(&sim);
+        let log = sim.log().into_iter();
+        let died = log.filter_map(|it| matches!(it.what, Happened::Died(_)).then_some(it.at));
+        let id = foes(&sim)[0].id;
+        let mut own = all.iter().filter(|it| it.1 == id).map(|it| it.0);
+        let mut next = |at| own.find(|it| *it >= at);
+        let waits: Vec<_> = died.filter_map(|at| Some(next(at)? - at)).collect();
+        waits
+    };
+    // Their attacks are quick, so that what is left of the last one does not hide it
+    let quick = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(600));
+    for foe in [foe(100.0), archer(1_000.0)] {
+        let foe = foe.fighter(quick.clone().armor(60));
+        let mut all: Vec<_> = (1..=10).flat_map(|seed| waits(foe.clone(), seed)).collect();
+        all.sort();
+        assert!(all.len() >= 30, "{all:?}");
+        let part = |part: f32| all[(all.len() as f32 * part) as usize];
+        assert!((ms(800)..ms(1_500)).contains(&part(0.5)), "{all:?}");
+        assert!(part(0.1) >= ms(200) && part(0.9) <= ms(2_500), "{all:?}");
+    }
+}
+
 /// In recordings the first one that a foe walks to and attacks is near it then, and was not two seconds before.
 #[test]
 fn foes_turn_to_somebody_nearer_on_their_way() {
