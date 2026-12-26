@@ -62,6 +62,11 @@ const CALM_TIME: Duration = ms(5_000);
 /// average. 309 recorded ones that ran for at least 1.6 s stopped 256 times in 1,017 s, for 0.2 to 0.8 s, and then most ran on in the
 /// same direction. Those who attack from afar rarely did. The wiki does not know it.
 const STOPS: (f32, Duration, Duration) = (0.25, ms(150), ms(200));
+/// How often a foe that fights hand to hand stands beside a new target before it does something to it, for how long at least, and how much
+/// longer at most. 20% of 751 recorded ones that came to their first target in a fight stood 0.3 s or more, 0.75 s on average and up to
+/// 1.5 s, 21% of 399 that came to another one later, and most others began in the same moment. It did not matter who the target was, how
+/// they had come, or what they began with. The wiki does not know it.
+const STANDS_BESIDE: (f32, Duration, Duration) = (0.25, ms(200), ms(1_100));
 /// Foes give up, and stop fleeing, when the party is this far away. Those who are called to a fight come from further: in twenty
 /// recordings 42 of 326 did that stood 2,500 to 4,500 from the nearest of the party and up to 2,000 from a foe that fought already.
 const GIVE_UP_RANGE: f32 = range::SPIRIT;
@@ -1430,6 +1435,9 @@ impl World {
                 stands && closer < range && from.distance_to(to) <= range
             }
         };
+        if is_there && self.stands_beside(index, target, range) {
+            return false;
+        }
         if is_there {
             self.units.quietly(index).walks_on = None;
         } else if self.leaves_player(index, target, range) {
@@ -1440,6 +1448,27 @@ impl World {
             self.units[index].doing = Doing::Nothing;
         }
         is_there
+    }
+
+    /// See [`STANDS_BESIDE`].
+    fn stands_beside(&mut self, index: usize, target: usize, range: f32) -> bool {
+        let unit = &self.units[index];
+        if !unit.is_foe() || unit.fighter.is_none() || unit.reach.max(range) > NEAR {
+            return false;
+        }
+        if unit.rests_until > self.now {
+            return true;
+        }
+        let was_there = unit.walks_on.is_none();
+        let is_new = unit.attacked != Some(self.units[target].id());
+        let (often, least, more) = STANDS_BESIDE;
+        if was_there || !is_new || self.dice.roll() >= often {
+            return false;
+        }
+        let until = self.now + least + more.mul_f32(self.dice.roll());
+        let unit = &mut self.units[index];
+        (unit.rests_until, unit.walks_on) = (until, None);
+        true
     }
 
     /// Whether a hero would leave the player on its way to somebody: one who is near in a straight line can stand behind a wall or on

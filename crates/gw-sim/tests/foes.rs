@@ -834,6 +834,34 @@ fn foes_who_fight_hand_to_hand_stop_for_a_moment_on_their_way() {
     assert!((4..60).contains(longest), "{all:?}");
 }
 
+/// 20% of 751 recorded foes stood 0.3 s or more beside their first target before they did something, 0.75 s on average, and most others
+/// began in the moment in which they came there.
+#[test]
+fn some_foes_who_fight_hand_to_hand_stand_beside_a_new_target_first() {
+    let stands = |seed| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(400.0));
+        let player = Character::new().health(100_000);
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        let mut came = None;
+        while attacks(&sim).is_empty() {
+            let last = foes(&sim)[0].position.x;
+            wait(&sim, 50);
+            let at = foes(&sim)[0].position.x;
+            assert!(sim.now() < ms(20_000), "it never attacks");
+            if last - at > 1.0 {
+                came = Some(sim.now());
+            }
+        }
+        attacks(&sim)[0].0.saturating_sub(came.unwrap())
+    };
+    let all: Vec<_> = (1..=100).map(stands).collect();
+    let long = all.iter().filter(|it| **it >= ms(300)).count();
+    assert!((10..35).contains(&long), "{all:?}");
+    assert!(all.iter().all(|it| *it < ms(2_000)), "{all:?}");
+    let at_once = all.iter().filter(|it| **it < ms(150)).count();
+    assert!(at_once > 55, "{all:?}");
+}
+
 /// 16 foes, of which the first one notices the player. Each of them stands so close to the next one that it always brings it, and the
 /// last one is 3,150 away.
 fn row() -> impl Iterator<Item = Foe> {
