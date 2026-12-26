@@ -74,7 +74,7 @@ const COUNTS_FOR_TRAPS: Duration = ms(900);
 const TRAP_LASTS: Duration = Duration::from_secs(90);
 /// Whoever steps to somebody at once stands this far from it. https://wiki.guildwars.com/wiki/Shadow_step has no number. After 31 of
 /// 39 recorded steps of foes, with Death's Charge, Ride the Lightning and Dark Prison, it was 91 to 105.
-const BESIDE: f32 = 100.0;
+pub(super) const BESIDE: f32 = 100.0;
 /// What happens can make something else happen, such as damage for damage, but not forever.
 const DEEPEST: u32 = 4;
 /// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
@@ -2557,6 +2557,7 @@ impl World {
             let what = counted.map(|points| deed.what.with_points(points));
             match what.as_ref().unwrap_or(&deed.what) {
                 Does::Summon(spirit) => self.summon(by, spirit),
+                Does::CallAlly(called) => self.call_ally(by, target, called),
                 Does::Later(time, deeds) => self.pending.push(Pending {
                     at: self.now + *time,
                     place: at,
@@ -3511,6 +3512,7 @@ impl World {
             | Does::OneOf(_)
             | Does::All(_)
             | Does::Summon(_)
+            | Does::CallAlly(_)
             | Does::CallSpirits
             | Does::StepToTarget
             | Does::StepAway(_)

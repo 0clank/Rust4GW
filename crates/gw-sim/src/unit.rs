@@ -345,8 +345,10 @@ pub(crate) enum Role {
     /// An ally that fights with its own skills and is not in the party.
     Summoned {
         stays: Stays,
-        /// When its time is over, if an item has called it. The others belong to the map.
+        /// When its time is over, if an item or a skill has called it. The others belong to the map.
         until: Option<Duration>,
+        by: Option<CalledBy>,
+        leaves_corpse: bool,
         /// The mission fails when it dies.
         must_live: bool,
         fights: bool,
@@ -370,6 +372,15 @@ pub struct Patrol {
     pub speed: f32,
     /// It walks to the first point, and does not fight.
     pub is_walking: bool,
+}
+
+/// The skill that called an ally, and whose it was.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CalledBy {
+    pub master: AgentId,
+    pub skill: SkillId,
+    /// The next one like this takes its place.
+    pub is_only_one: bool,
 }
 
 /// Where an ally is without a foe.
@@ -790,6 +801,8 @@ impl Unit {
         let role = Role::Summoned {
             stays,
             until,
+            by: None,
+            leaves_corpse: ally.leaves_corpse,
             must_live: false,
             fights: true,
             patrol: Patrol::default(),
@@ -883,7 +896,7 @@ impl Unit {
         match &self.role {
             _ if self.minion.is_some() => self.minion.as_ref().is_some_and(|it| it.corpses > 0),
             Role::Foe { kind, .. } => kind.leaves_corpse,
-            Role::Summoned { .. } => self.is_fleshy,
+            Role::Summoned { leaves_corpse, .. } => *leaves_corpse,
             _ => self.is_party() || self.is_companion(),
         }
     }

@@ -2,15 +2,16 @@
 
 use std::sync::Arc;
 
-use gw_core::{Instance, SkillId, range};
+use gw_core::{Instance, Position, SkillId, range};
 
 use super::choose::Only;
+use super::fight::{BESIDE, By};
 use super::units::Mark;
 use super::{Happened, World};
 use crate::fight::When;
 use crate::scenario::MapAlly;
-use crate::summons::Summons;
-use crate::unit::{Doing, Role, Stays, Unit};
+use crate::summons::{CalledAlly, Summons};
+use crate::unit::{CalledBy, Doing, Role, Stays, Unit};
 
 /// Without a foe one that was called stays this close to its master, as minions do. Made up.
 const FOLLOWS: f32 = 200.0;
@@ -34,7 +35,22 @@ impl Unit {
 
     /// By an item, so that no other can be called.
     fn was_called(&self) -> bool {
-        matches!(self.role, Role::Summoned { until: Some(_), .. })
+        matches!(
+            self.role,
+            Role::Summoned {
+                until: Some(_),
+                by: None,
+                ..
+            }
+        )
+    }
+
+    /// By a skill.
+    pub(super) fn called_by(&self) -> Option<CalledBy> {
+        match self.role {
+            Role::Summoned { by, .. } => by,
+            _ => None,
+        }
     }
 
     /// The mission has failed, because this one had to live.
@@ -109,6 +125,54 @@ impl World {
                     self.react(0, self.units.len() - 1, When::Creates);
                 }
             }
+        }
+    }
+
+    /// The ally that a skill calls. Without a target it appears beside its master.
+    pub(super) fn call_ally(&mut self, by: By, target: Option<usize>, called: &CalledAlly) {
+        let own = &self.units[by.index];
+        let (master, side) = (own.id(), own.side);
+        let (from, beside) = (own.agent.position, target.unwrap_or(by.index));
+        let beside = &self.units[beside].agent;
+        let (at, plane) = (beside.position, beside.plane);
+        let part = (BESIDE / at.distance_to(from).max(1.0)).min(1.0);
+        let at = Position::new(at.x + (from.x - at.x) * part, at.y + (from.y - at.y) * part);
+        if called.is_only_one {
+            let now = self.now;
+            for index in 0..self.units.len() {
+                let last = self.units[index].called_by();
+                if last.is_some_and(|it| it.master == master && it.is_only_one)
+                    && let Role::Summoned { until, .. } = &mut self.units[index].role
+                {
+                    *until = Some(now);
+                }
+            }
+        }
+        let id = self.new_id();
+        let until = Some(self.now + called.lasts);
+        let stays = Stays::With(master, FOLLOWS, FOLLOWS);
+        let mut unit = Unit::summoned(id, at, &called.ally, stays, until);
+        unit.agent.plane = plane;
+        unit.side = side;
+        if let Role::Summoned { by: caller, .. } = &mut unit.role {
+            *caller = Some(CalledBy {
+                master,
+                skill: by.cause.0,
+                is_only_one: called.is_only_one,
+            });
+        }
+        // https://wiki.guildwars.com/wiki/Ebon_Vanguard_Assassin_Support: "targets the foe closest to its creation point"
+        let foes = self.units.near(at, range::EARSHOT);
+        let foes = foes.filter(|(_, foe)| foe.can_be_hurt() && unit.may_fight(foe));
+        let nearest = foes.min_by(|(_, one), (_, other)| {
+            let away = |foe: &Unit| foe.agent.position.distance_to(at);
+            away(one).total_cmp(&away(other))
+        });
+        unit.aim = nearest.map(|(_, foe)| foe.id());
+        self.units.push(unit);
+        self.happened(Happened::Summoned(id));
+        if called.ally.counts_as_created {
+            self.react(by.index, self.units.len() - 1, When::Creates);
         }
     }
 

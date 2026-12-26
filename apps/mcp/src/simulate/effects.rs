@@ -18,6 +18,7 @@ use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::pets;
 use super::single_skills;
+use super::summons;
 use super::weapon_fighters;
 use super::weapons;
 use super::words::condition;
@@ -707,6 +708,10 @@ impl Reader<'_> {
             && let Some(kind) = effect.of.as_deref().and_then(minions::by_name)
         {
             return self.raises(effect, kind);
+        }
+        // They come with everything that they can do, see there
+        if what == "summon" && summons::ally_of_skill(&self.skill.name).is_some() {
+            return Some(());
         }
         let raises = |deed: &Deed| matches!(deed.what, Does::Raise(_));
         // The minion brings that itself

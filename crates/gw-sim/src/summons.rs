@@ -18,6 +18,7 @@ pub struct Summoned {
     pub(crate) profession: Option<Profession>,
     pub(crate) model: ModelId,
     pub(crate) is_fleshy: bool,
+    pub(crate) leaves_corpse: bool,
     pub(crate) counts_as_created: bool,
 }
 
@@ -32,6 +33,7 @@ impl Summoned {
             profession: None,
             model: ModelId(0),
             is_fleshy: true,
+            leaves_corpse: true,
             counts_as_created: false,
         }
     }
@@ -59,12 +61,42 @@ impl Summoned {
     /// It cannot bleed, be poisoned or get a disease, and leaves no corpse.
     pub fn not_fleshy(mut self) -> Self {
         self.is_fleshy = false;
+        self.without_corpse()
+    }
+
+    /// Nobody can use its corpse.
+    pub fn without_corpse(mut self) -> Self {
+        self.leaves_corpse = false;
         self
     }
 
     /// What happens when its master creates a creature happens for it too.
     pub fn counts_as_created(mut self) -> Self {
         self.counts_as_created = true;
+        self
+    }
+}
+
+/// Whom a skill calls. https://wiki.guildwars.com/wiki/Ebon_Vanguard_Assassin_Support
+#[derive(Clone, Debug)]
+pub struct CalledAlly {
+    pub(crate) ally: Arc<Summoned>,
+    pub(crate) lasts: Duration,
+    pub(crate) is_only_one: bool,
+}
+
+impl CalledAlly {
+    pub fn new(ally: Arc<Summoned>, lasts: Duration) -> Self {
+        Self {
+            ally,
+            lasts,
+            is_only_one: false,
+        }
+    }
+
+    /// It takes the place of the last one like this of the same master.
+    pub fn only_one(mut self) -> Self {
+        self.is_only_one = true;
         self
     }
 }

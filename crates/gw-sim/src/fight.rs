@@ -9,6 +9,7 @@ use std::time::Duration;
 use gw_core::Position;
 
 use crate::ms;
+use crate::summons::CalledAlly;
 
 /// How somebody fights. What it starts with is that of a creature without anything special.
 #[derive(Clone, Debug)]
@@ -1281,6 +1282,8 @@ pub enum Does {
     /// This happens at the same place, later.
     Later(Duration, Vec<Deed>),
     Summon(Spirit),
+    /// An ally that fights with its own skills appears beside the target, and is gone when its time is over.
+    CallAlly(CalledAlly),
     /// Takes the nearest corpse of a foe for it.
     Raise(Minion),
     /// Another one appears where the one that this happens to is, without a corpse.

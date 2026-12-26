@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use gw_core::{MapId, ModelId, Position, Profession, SkillId, range};
 use gw_data::{ITEMS, SKILLS};
-use gw_record::world::{self, SeenArmor, Skill};
-use gw_sim::fight::{Condition, DamageKind, Fighter, Gives, Immune, Stay};
-use gw_sim::{MapAlly, Stuff, Summoned, Summons};
+use gw_record::world::{self, Amount, SeenArmor, Skill};
+use gw_sim::fight::{Against, Condition, DamageKind, Deed, Does, Fighter, Gives, Immune, Stay, To};
+use gw_sim::{CalledAlly, MapAlly, SimSkill, Stuff, Summoned, Summons};
 
 use super::{
-    Answer, Loader, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, patrol,
+    Answer, Loader, Ranks, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, patrol,
     profession_of, weapons, words,
 };
 use Who::{Any, Each, One, Same};
@@ -19,6 +19,8 @@ use Who::{Any, Each, One, Same};
 /// Of an attribute at level 20 that the wiki has no number for: the middle one of the 70 that it has.
 const USUAL_RANK: u32 = 14;
 const HIGHEST_LEVEL: u8 = 20;
+/// Of a title that makes skills stronger.
+const HIGHEST_RANK: u32 = 10;
 /// Its own claws or teeth, although its profession has a staff.
 const CLAWS: &str = "claws";
 /// It has no number in the database. https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(summon)
@@ -37,7 +39,7 @@ const WITHOUT_FLESH: [&str; 7] = [
     "Plant",
 ];
 
-struct Ally<'a> {
+pub struct Ally<'a> {
     /// With its set of skills if it can have several.
     name: &'a str,
     creature: &'a str,
@@ -378,7 +380,128 @@ fn level_of(stone: &str, player: u8) -> u8 {
     }
 }
 
+const ASSASSIN: &str = "Ebon Vanguard Assassin";
+
+/// By skill, https://wiki.guildwars.com/wiki/Ebon_Vanguard_Assassin and the pages of the others. Those that Asura summon have these ranks
+/// at level 20, and leave no corpse that can be used.
+const OF_SKILLS: [(&str, Ally); 5] = [
+    (
+        "Ebon Vanguard Assassin Support",
+        ally(
+            ASSASSIN,
+            "Human",
+            "assassin",
+            &[
+                ("Dagger Mastery", 15),
+                ("Critical Strikes", 14),
+                ("Deadly Arts", 9),
+            ],
+            &["Iron Palm", "Fox Fangs", "Nine Tail Strike"],
+        ),
+    ),
+    (
+        "Summon Ice Imp",
+        ally(
+            "Ice Imp",
+            "Imp",
+            "elementalist",
+            &[("Water Magic", 15)],
+            &["Ice Spikes"],
+        ),
+    ),
+    (
+        "Summon Mursaat",
+        ally(
+            "Mursaat",
+            "Mursaat",
+            "elementalist",
+            &[("Air Magic", 15)],
+            &["Enervating Charge"],
+        ),
+    ),
+    (
+        "Summon Naga Shaman",
+        ally(
+            "Naga Shaman",
+            "Naga",
+            "elementalist",
+            &[("Earth Magic", 15)],
+            &["Stoning"],
+        ),
+    ),
+    (
+        "Summon Ruby Djinn",
+        ally(
+            "Ruby Djinn",
+            "Elemental",
+            "elementalist",
+            &[("Fire Magic", 15)],
+            &["Immolate"],
+        ),
+    ),
+];
+
+/// Whom this skill of a player calls.
+pub fn ally_of_skill(name: &str) -> Option<&'static Ally<'static>> {
+    let mut all = OF_SKILLS.iter();
+    all.find(|(skill, _)| *skill == name).map(|(_, ally)| ally)
+}
+
+/// The skill also calls the ally of its level at these ranks.
+pub fn calls(
+    mut made: SimSkill,
+    skill: &Skill,
+    allies: &BTreeMap<u32, Arc<Summoned>>,
+    rank: Ranks,
+) -> SimSkill {
+    if allies.is_empty() {
+        return made;
+    }
+    let rank = skill.attribute.as_deref().map_or(0, rank);
+    let of = |amount: &Option<Amount>| skill.at_rank(amount.as_ref()?, rank);
+    for effect in skill.does.iter().filter(|it| it.what == "summon") {
+        let level = of(&effect.level).map(|it| it as u32);
+        let lasts = of(&effect.lasts).map(|it| Duration::from_secs(it as u64));
+        let (Some(ally), Some(lasts)) = (level.and_then(|it| allies.get(&it)), lasts) else {
+            continue;
+        };
+        let called = CalledAlly::new(ally.clone(), lasts);
+        made = made.also(match skill.name.as_str() {
+            // The database has first how long it stays against Charr, and then for how long against all others
+            "Ebon Vanguard Assassin Support" => {
+                let against = match effect.only_if {
+                    None => Against::Creature("Charr"),
+                    Some(_) => Against::NoCreature("Charr"),
+                };
+                Deed::new(Does::CallAlly(called), To::Target).against([against])
+            }
+            _ => Deed::new(Does::CallAlly(called.only_one()), To::Own),
+        });
+    }
+    made
+}
+
 impl Loader<'_> {
+    /// Whom the skill calls, at each level that they can have.
+    pub fn allies_of(&mut self, skill: &Skill) -> Answer<BTreeMap<u32, Arc<Summoned>>> {
+        let mut allies = BTreeMap::new();
+        let Some(ally) = ally_of_skill(&skill.name) else {
+            return Ok(allies);
+        };
+        let effects = skill.does.iter().filter(|it| it.what == "summon");
+        let levels = effects.filter_map(|it| it.level.as_ref());
+        let levels = levels.flat_map(|level| (0..=HIGHEST_RANK).map(move |rank| (level, rank)));
+        let levels = levels.filter_map(|(level, rank)| skill.at_rank(level, rank));
+        for level in levels.map(|it| it as u8).collect::<BTreeSet<_>>() {
+            let mut called = self.ally(ally, level)?;
+            if ally.name != ASSASSIN {
+                called = called.without_corpse();
+            }
+            allies.insert(level.into(), Arc::new(called));
+        }
+        Ok(allies)
+    }
+
     /// So many summoning stones, by the name of the item in the lists of this program.
     pub fn stones(&mut self, stone: &str, count: u32, player: u8) -> Answer<Stuff> {
         let wanted = stone.replace(' ', "_").to_uppercase();
@@ -594,6 +717,24 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    /// https://wiki.guildwars.com/wiki/Ebon_Vanguard_Assassin_Support: 24 to 30 seconds against Charr and 12 to 15 against others, at
+    /// the levels 14 to 20
+    #[test]
+    fn the_assassin_stays_twice_as_long_against_charr() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        loader.learn(&[2235]).unwrap();
+        for (rank, level, times) in [(0, 14, [24, 12]), (10, 20, [30, 15])] {
+            let skill = loader.skill(2235, 1_000.0, &Arc::default(), &|_| rank);
+            let shown = format!("{:?}", skill.unwrap());
+            for time in times {
+                assert!(shown.contains(&format!("lasts: {time}s")), "{shown}");
+            }
+            assert!(shown.contains(&format!("level: {level}")), "{shown}");
+        }
+        assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+    }
 
     #[test]
     fn all_skills_of_the_allies_of_recorded_maps_can_be_simulated() {

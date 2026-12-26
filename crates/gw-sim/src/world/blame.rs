@@ -64,11 +64,13 @@ fn all(shares: &Shares) -> impl Iterator<Item = ByArrows> {
 }
 
 impl World {
-    /// Who has called this spirit or raised this minion, and with which skill.
+    /// Who has called this spirit or ally or raised this minion, and with which skill.
     pub fn made_by(&self, id: AgentId) -> Option<(AgentId, SkillId)> {
         let unit = self.units.iter().find(|unit| unit.id() == id)?;
         let spirit = unit.spirit.as_ref().map(|it| (it.master, it.skill));
-        spirit.or(unit.minion.as_ref().map(|it| (it.master, it.skill)))
+        let minion = unit.minion.as_ref().map(|it| (it.master, it.skill));
+        let called = unit.called_by().map(|it| (it.master, it.skill));
+        spirit.or(minion).or(called)
     }
 
     /// Health that is lost to arrows is not in the log, because it goes bit by bit.

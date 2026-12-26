@@ -62,7 +62,7 @@ use gw_sim::fight::{
 };
 use gw_sim::{
     Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
-    Terrain, Who, World, skills,
+    Summoned, Terrain, Who, World, skills,
 };
 
 use builds::Skills;
@@ -749,6 +749,8 @@ struct Bearer {
     weapon_spells: Arc<Vec<(u32, Skill)>>,
     /// What it has instead of its own skills after this one.
     of_form: Vec<Bearer>,
+    /// Whom the skill calls, by their level.
+    allies: Arc<BTreeMap<u32, Arc<Summoned>>>,
 }
 
 impl Bearer {
@@ -779,6 +781,7 @@ impl Bearer {
                 }
                 _ => read.skill,
             };
+            let made = summons::calls(made, &self.skill, &self.allies, &rank);
             let made = bonuses::of_skill(self.id, made, &self.skill, rank);
             Some((made, read.missing))
         };
@@ -975,6 +978,8 @@ impl<'a> Loader<'a> {
             missing.insert("the database does not know what it does".into());
             return None;
         };
+        let skill = skill.clone();
+        let allies = Arc::new(self.allies_of(&skill).ok()?);
         let bearer = |id, skill, of_form| Bearer {
             id,
             skill,
@@ -982,16 +987,17 @@ impl<'a> Loader<'a> {
             gear: gear.clone(),
             weapon_spells: self.weapon_spells.clone(),
             of_form,
+            allies: allies.clone(),
         };
         let name = skill.name.clone();
         let mut of_form = Vec::new();
-        for (id, skill) in self.skills_of_form(skill).ok()? {
+        for (id, skill) in self.skills_of_form(&skill).ok()? {
             // One of them can give others in turn, as Junundu Feast does
             let others = self.skills_of_form(&skill).ok()?.into_iter();
             let others = others.map(|(id, skill)| bearer(id, Arc::new(skill), Vec::new()));
             of_form.push(bearer(id, Arc::new(skill), others.collect()));
         }
-        let bearer = bearer(id, skill.clone(), of_form);
+        let bearer = bearer(id, skill, of_form);
         let (made, missing) = bearer.skill(rank)?;
         if !missing.is_empty() {
             self.missing.entry(name).or_default().extend(missing);

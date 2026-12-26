@@ -122,7 +122,7 @@ pub use scenario::{
 };
 pub use sim::Sim;
 pub use stuff::Stuff;
-pub use summons::{Summoned, Summons};
+pub use summons::{CalledAlly, Summoned, Summons};
 pub use world::{
     ByArrows, Entry, GroundEffect, GroundFor, Happened, HasOn, Lost, OnBar, TICK, Value, Who, World,
 };
