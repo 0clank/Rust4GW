@@ -124,9 +124,10 @@ const WAITS_FOR_MORE: f32 = 0.14;
 /// one was ready, recorded foes of nineteen maps touched somebody in 47% of 720 choices after a skill and in 32% of 416 after an
 /// attack. Without this simulated ones did so half as often.
 const HARMS_WHO_IS_THERE: f32 = 3.0;
-/// Chance that a foe wants a skill that harms only those around itself while nobody is there. Recorded foes of nineteen maps took
-/// Inferno, Aftershock or Unholy Feast in 4% of 619 choices with nobody near and in 31% of 124 with somebody.
-const HITS_NOBODY: f32 = 0.25;
+/// Chance that a foe wants a skill that harms only those around itself while nobody is there, each time that it thinks of it. Recorded foes
+/// began 2 of 72 such skills with nobody near, where any of the party was within 1,500: Inferno, Aftershock, Unholy Feast, Shockwave
+/// and "None Shall Pass!".
+const HITS_NOBODY: f32 = 0.02;
 
 /// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
@@ -655,7 +656,10 @@ impl World {
         if skill.aim != Aim::Own || skill.deeds.is_empty() {
             return None;
         }
-        let ranges: Option<Vec<_>> = skill.deeds.iter().map(range).collect();
+        // "None Shall Pass!" recharges faster if it has hit somebody
+        let recharges = |deed: &Deed| matches!(deed.what, Does::RechargeBy(..));
+        let deeds = skill.deeds.iter().filter(|deed| !recharges(deed));
+        let ranges: Option<Vec<_>> = deeds.map(range).collect();
         let far = ranges?.into_iter().fold(0.0, f32::max);
         let mut units = self.units.iter();
         Some(
