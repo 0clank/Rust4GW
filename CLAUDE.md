@@ -8,6 +8,7 @@ finished, and the original is not in this repository any more. These rules apply
 - JSON rules for using skills: `docs/skill-rules.md`
 - What is known about foes, maps, skills and gear: `world/world.db`, SQLite. Ask it with `cargo run -p mcp --release -- sql ".schema"`
 - Decisions and their reasons: `docs/decisions.md`. Add every new one there
+- What the version numbers mean, and how to simulate with an earlier bot: `docs/versions.md`
 - Work packages and gates: `docs/orchestrator.md`, state in `docs/STATUS.md`
 
 ## Commit every change
