@@ -119,7 +119,8 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `npc_prey` | By hand: people of a map who do not fight, and whom foes attacked in a recording |
 | `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else |
 | `ground_effect_place` | Where it is on a map: a circle, or all terrain between two heights that can be reached from a point, such as a lake. The view `ground_effect_missing` lists the areas where the wiki knows of it, but nobody knows the place |
-| `foe_rival`, `foe_habit` | From the wiki: which foes of an area fight each other, and which are passive, never move or only flee |
+| `foe_army` | From the wiki: whom foes belong to, such as the Outcasts. Bosses have names that do not tell it |
+| `foe_rival`, `foe_habit` | From the wiki: which foes of an area fight each other, and which are passive, never move or only flee. Pairs that only recordings show have `recorded` as their source |
 | `shrine` | Resurrection shrines, worked out from `world/props.db` |
 | `visit`, `npc_visit`, `animal_visit`, `party_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |

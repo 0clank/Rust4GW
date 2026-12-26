@@ -38,6 +38,8 @@ pub(super) fn known(db: &Connection, which: &str, values: impl Params) -> Sql<Ve
         foe.levels = all(db, sql, id, |row| Ok((row.get(0)?, row.get(1)?)))?;
         let sql = "SELECT name FROM foe_location JOIN location ON location.id = location WHERE foe = ? ORDER BY name";
         foe.maps = all(db, sql, id, |row| row.get(0))?;
+        let sql = "SELECT army FROM foe_army WHERE foe = ? ORDER BY army";
+        foe.armies = all(db, sql, id, |row| row.get(0))?;
         let sql = "SELECT damage_type, armor FROM foe_armor WHERE foe = ?";
         foe.armor
             .extend(all(db, sql, id, |row| Ok((row.get(0)?, row.get(1)?)))?);

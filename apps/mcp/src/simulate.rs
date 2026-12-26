@@ -2288,9 +2288,22 @@ mod tests {
             let of = |kind: &&Kind| kind.name.as_ref().is_some_and(|it| it.starts_with(start));
             loader.kinds.values().find(of).unwrap().model
         };
-        let (yeti, sensali) = (named("Mountain Yeti"), named("Sensali Claw"));
-        let camps = loader.camps(MapId(196), &[yeti, sensali].into()).unwrap();
-        assert!(camps[&yeti].fights.contains(&camps[&sensali].number));
+        let fight = |map: u32, one: &str, other: &str| {
+            let (one, other) = (named(one), named(other));
+            let camps = loader.camps(MapId(map), &[one, other].into()).unwrap();
+            camps[&one].fights.contains(&camps[&other].number)
+        };
+        assert!(fight(196, "Mountain Yeti", "Sensali Claw"));
+        // https://wiki.guildwars.com/wiki/Boreas_Seabed_(explorable_area), and an Outcast by its affiliation
+        assert!(fight(247, "Naga Warrior", "Outcast Assassin"));
+        assert!(fight(247, "Naga Warrior", "Geoffer Pain Bringer"));
+        assert!(!fight(247, "Outcast Assassin", "Geoffer Pain Bringer"));
+        // https://wiki.guildwars.com/wiki/Rhea's_Crater
+        assert!(fight(202, "Lorelle Jade Cutter", "Oni"));
+        assert!(!fight(202, "Lorelle Jade Cutter", "Outcast Assassin"));
+        // Recorded in Sunjiang District and Maishang Hills
+        assert!(!fight(256, "Warrior's Construct", "Afflicted Monk"));
+        assert!(fight(199, "Naga Warrior", "Rot Wallow"));
     }
 
     #[test]
