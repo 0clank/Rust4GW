@@ -72,8 +72,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 
 Decisions are in `decisions.md`.
 
-On Linux, building needs `libxkbcommon-dev` and `libxkbcommon-x11-dev`. With `gcc-mingw-w64-x86-64`,
-`cargo check --target x86_64-pc-windows-gnu -p bot -p gw-memory` checks the Windows code too.
+On Linux, building needs `libxkbcommon-dev` and `libxkbcommon-x11-dev`, and `window.md` says how to look at the window there.
+With `gcc-mingw-w64-x86-64`, `cargo check --target x86_64-pc-windows-gnu -p bot -p gw-memory` checks the Windows code too.
 
 ## Found in the original
 
