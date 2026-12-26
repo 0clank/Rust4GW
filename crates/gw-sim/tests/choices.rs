@@ -249,6 +249,36 @@ fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
     on_spirit.count() as f32 / all.len() as f32
 }
 
+/// Of recorded skills of foes from afar 44% of 4,143 were on minions if they hurt only their target, and 37% of 985 if they hurt others
+/// near it too, although more stood around minions.
+#[test]
+fn what_hits_an_area_is_used_less_on_minions() {
+    let on_minions = |to: To, seed| {
+        let body = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+        let servant = Does::Spawn(Minion::new(body.armor(60), 480, 144.0));
+        let raises = Deed::new(servant, To::Own);
+        let raises = skill(1, SkillKind::Spell, Aim::Own, [raises]).recharge(LONG);
+        let hurts = Deed::new(Does::Damage(0, None), to);
+        let hurts = skill(5, SkillKind::Spell, Aim::Foe, [hurts]);
+        // Beside the player, so that the minion is not much nearer to it. Alone, because foes go for whom others have chosen
+        let foe = Foe::at(150.0, 0.0).health(100_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed()).skill(hurts);
+        let sim = start([foe], player([raises]).health(480), seed);
+        use_skill(&sim, 1);
+        wait(&sim, 60_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let all = targets(&sim, 5).into_iter();
+        all.map(|it| it != player).collect::<Vec<_>>()
+    };
+    let part = |to: To| {
+        let all = (1..=40).flat_map(|seed| on_minions(to, seed));
+        let all: Vec<_> = all.collect();
+        all.iter().filter(|it| **it).count() as f32 / all.len() as f32
+    };
+    let (single, area) = (part(To::Target), part(around(252.0)));
+    assert!(area > 0.2 && area < 0.93 * single, "{area} and {single}");
+}
+
 /// A spirit uses no spells. None of 77 recorded Broad Head Arrows was on a spirit or a minion.
 #[test]
 fn what_only_makes_spells_harder_is_not_used_on_spirits() {
