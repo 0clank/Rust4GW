@@ -2999,6 +2999,10 @@ impl World {
     /// Its health is 0. The dead bit comes a moment later.
     pub(super) fn fell(&mut self, index: usize) {
         let now = self.now;
+        if self.units.get(index).is_some_and(|unit| unit.is_deathless) {
+            self.units[index].health = 1.0;
+            return;
+        }
         if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
             unit.health = 0.0;
             unit.fell_at = Some(now);

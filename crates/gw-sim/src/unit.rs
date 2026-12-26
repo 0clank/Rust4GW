@@ -182,6 +182,10 @@ pub(crate) struct Unit {
     pub told: Vec<ToldOf>,
     /// Where the fight is that a foe has heard of, until it is near somebody there.
     pub called_to: Option<Position>,
+    /// What a mission calls it, by itself and with others: see [`crate::mission`].
+    pub names: [Option<Arc<str>>; 2],
+    /// It cannot have less than 1 health.
+    pub is_deathless: bool,
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
@@ -586,6 +590,8 @@ impl Unit {
             at_war: 0,
             told: Vec::new(),
             called_to: None,
+            names: [None, None],
+            is_deathless: false,
             area_hits: Vec::new(),
             flight: None,
             led: None,
@@ -702,6 +708,8 @@ impl Unit {
             side: foe.side,
             leaves_corpse: foe.leaves_corpse,
             is_fleshy: foe.leaves_corpse,
+            names: [foe.name.clone(), None],
+            is_deathless: foe.is_deathless,
             ..Self::new(
                 agent,
                 Role::Foe {

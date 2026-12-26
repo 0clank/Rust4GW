@@ -58,6 +58,8 @@
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
 //! - **Challenges:** an outpost can have one, see [`Map::challenge`]. Entering it is a map change. It costs nothing.
+//! - **Missions** have goals, gates that open, foes that come later or again and again, and end when they are won or lost: see
+//!   [`mission::Mission`].
 //! - **NPCs** open a dialog when the player has walked up to them. Answers only count while it is open.
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
@@ -105,6 +107,7 @@ pub mod demo;
 pub mod fight;
 mod generated;
 mod ground;
+pub mod mission;
 mod noted;
 mod scenario;
 mod sides;

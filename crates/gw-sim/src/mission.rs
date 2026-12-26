@@ -1,0 +1,159 @@
+//! What a mission does by itself: its goals, gates and foes that come later, and how it is won or lost.
+//!
+//! A mission is a list of [`Step`]s. Each happens once, as soon as everything it waits for is true at the same moment.
+// https://wiki.guildwars.com/wiki/Mission
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gw_core::{MapId, Position};
+
+use crate::scenario::{Foe, MapAlly};
+
+/// What a step waits for. Somebody is called by the own name, or by that of the team it came with.
+#[derive(Clone, Debug, PartialEq)]
+pub enum If {
+    /// The party has been on the map for so long.
+    Passed(Duration),
+    /// This step has happened.
+    Happened(String),
+    /// All of them have been there and are dead or gone.
+    Dead(String),
+    /// One of them has at most this part of its health left.
+    Below(String, f32),
+    /// Somebody of the party is alive and this close to a place.
+    Near(Position, f32),
+}
+
+/// What happens then.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Do {
+    /// The party gets a goal.
+    AddGoal(String),
+    /// And has reached it.
+    ReachGoal(String),
+    /// A door of the ground, by its plane.
+    Open(u32),
+    Close(u32),
+    /// A team comes to the map.
+    Come(String),
+    /// Every so often so many of a team come that it has this many again.
+    Refill {
+        team: String,
+        every: Duration,
+        most: usize,
+    },
+    /// No more of them come.
+    EndRefill(String),
+    /// It flies straight from place to place with this speed, over walls and gates, and does nothing else meanwhile. Then it is on this
+    /// plane.
+    Fly {
+        who: String,
+        way: Vec<Position>,
+        plane: u32,
+        speed: f32,
+    },
+    /// An ally walks from place to place, and fights on the way. It stays at the last one.
+    Walk {
+        who: String,
+        way: Vec<Position>,
+    },
+    /// An ally goes along with the party from now on.
+    GoAlong(String),
+    /// They are gone, without having died.
+    Leave(String),
+    /// The whole party and those who go along with it are somewhere else at once.
+    Bring {
+        to: Position,
+        plane: u32,
+    },
+    Cinematic(Duration),
+    Win,
+    Fail,
+}
+
+/// Something that happens once.
+#[derive(Clone, Debug)]
+pub struct Step {
+    pub(crate) name: String,
+    pub(crate) needs: Vec<If>,
+    pub(crate) later: Duration,
+    pub(crate) does: Vec<Do>,
+}
+
+impl Step {
+    /// Without a condition it happens as soon as the party is there.
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            needs: Vec::new(),
+            later: Duration::ZERO,
+            does: Vec::new(),
+        }
+    }
+
+    pub fn needs(mut self, condition: If) -> Self {
+        self.needs.push(condition);
+        self
+    }
+
+    /// It happens so long after everything was true for the first time.
+    pub fn later(mut self, time: Duration) -> Self {
+        self.later = time;
+        self
+    }
+
+    pub fn does(mut self, what: Do) -> Self {
+        self.does.push(what);
+        self
+    }
+}
+
+#[derive(Clone)]
+pub(crate) enum Member {
+    Foe(Box<Foe>),
+    Ally(Box<MapAlly>),
+}
+
+/// All of this happens on one map.
+#[derive(Clone, Default)]
+pub struct Mission {
+    pub(crate) steps: Vec<Step>,
+    pub(crate) teams: Vec<(Arc<str>, Vec<Member>)>,
+    pub(crate) leads_to: Option<MapId>,
+}
+
+impl Mission {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Where the party is once it has won.
+    pub fn leads_to(mut self, map: MapId) -> Self {
+        self.leads_to = Some(map);
+        self
+    }
+
+    pub fn step(mut self, step: Step) -> Self {
+        self.steps.push(step);
+        self
+    }
+
+    /// A foe that comes with this team, see [`Do::Come`].
+    pub fn foe(self, team: &str, foe: Foe) -> Self {
+        self.member(team, Member::Foe(Box::new(foe)))
+    }
+
+    /// The same for an ally.
+    pub fn ally(self, team: &str, ally: MapAlly) -> Self {
+        self.member(team, Member::Ally(Box::new(ally)))
+    }
+
+    fn member(mut self, team: &str, member: Member) -> Self {
+        match self.teams.iter_mut().find(|(name, _)| **name == *team) {
+            Some((_, members)) => members.push(member),
+            None => self.teams.push((team.into(), vec![member])),
+        }
+        self
+    }
+}

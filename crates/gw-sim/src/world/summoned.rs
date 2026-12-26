@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gw_core::{Instance, Position, SkillId, range};
+use gw_core::{AgentId, Instance, Position, SkillId, range};
 
 use super::choose::Only;
 use super::fight::{BESIDE, By};
@@ -30,6 +30,11 @@ const AT_POST: f32 = 50.0;
 /// Ground that does nothing to them.
 // https://wiki.guildwars.com/wiki/Summoning_stone: "immune to the poisoned Swamp water in Kryta and Sulfurous Haze"
 const HARMLESS: [SkillId; 2] = [SkillId(585), SkillId(1384)];
+
+pub(super) fn goes_along_with(player: AgentId) -> Stays {
+    let (far, near) = GOES_ALONG;
+    Stays::With(player, far, near)
+}
 
 impl Unit {
     /// Called by an item, or an ally of the map. It is on the side of the party, but not in it.
@@ -205,15 +210,15 @@ impl World {
             return;
         };
         for ally in allies {
-            let (far, near) = GOES_ALONG;
             let stays = match ally.goes_along {
-                true => Stays::With(player, far, near),
+                true => goes_along_with(player),
                 false => Stays::At(ally.at),
             };
             let id = self.new_id();
             let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
             unit.agent.plane = ally.plane;
-            unit.speed = ally.follows_hurt.unwrap_or(unit.speed);
+            unit.speed = ally.follows_hurt.or(ally.speed).unwrap_or(unit.speed);
+            unit.names[0] = ally.name;
             if let Role::Summoned {
                 must_live,
                 fights,

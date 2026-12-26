@@ -12,6 +12,7 @@ use gw_core::{
 };
 
 use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While, whole_seconds_of};
+use crate::mission::Mission;
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::patrol::Round;
@@ -329,6 +330,7 @@ pub struct Map {
     pub(crate) challenge: Option<MapId>,
     pub(crate) area: AreaInfo,
     pub(crate) edges: Option<MapEdges>,
+    pub(crate) mission: Option<Arc<Mission>>,
     groups: u32,
 }
 
@@ -344,6 +346,8 @@ pub struct MapAlly {
     pub(crate) patrol: VecDeque<Position>,
     pub(crate) patrol_speed: f32,
     pub(crate) follows_hurt: Option<f32>,
+    pub(crate) speed: Option<f32>,
+    pub(crate) name: Option<Arc<str>>,
 }
 
 impl MapAlly {
@@ -359,11 +363,19 @@ impl MapAlly {
             patrol: VecDeque::new(),
             patrol_speed: WALKING_SPEED,
             follows_hurt: None,
+            speed: None,
+            name: None,
         }
     }
 
     pub fn plane(mut self, plane: u32) -> Self {
         self.plane = plane;
+        self
+    }
+
+    /// It stays at its place, until a [`Mission`] sends it somewhere.
+    pub fn stays(mut self) -> Self {
+        self.goes_along = false;
         self
     }
 
@@ -389,6 +401,18 @@ impl MapAlly {
     /// Foes attack it, and it does nothing to them.
     pub fn does_not_fight(mut self) -> Self {
         self.fights = false;
+        self
+    }
+
+    /// Not the usual one.
+    pub fn speed(mut self, speed: f32) -> Self {
+        self.speed = Some(speed);
+        self
+    }
+
+    /// What a [`Mission`] calls it.
+    pub fn named(mut self, name: &str) -> Self {
+        self.name = Some(name.into());
         self
     }
 
@@ -476,6 +500,7 @@ impl Map {
             challenge: None,
             area: plain(instance),
             edges: None,
+            mission: None,
             groups: 0,
         }
     }
@@ -543,6 +568,12 @@ impl Map {
     // https://wiki.guildwars.com/wiki/Ally
     pub fn ally(mut self, ally: MapAlly) -> Self {
         self.allies.push(ally);
+        self
+    }
+
+    /// What happens here by itself, until it is won or lost.
+    pub fn mission(mut self, mission: Mission) -> Self {
+        self.mission = Some(Arc::new(mission));
         self
     }
 
@@ -1415,6 +1446,8 @@ pub struct Foe {
     pub(crate) has_form: bool,
     pub(crate) others: Vec<Foe>,
     pub(crate) moves: Moves,
+    pub(crate) name: Option<Arc<str>>,
+    pub(crate) is_deathless: bool,
 }
 
 /// When a foe takes one of its forms.
@@ -1466,6 +1499,8 @@ impl Foe {
             has_form: false,
             others: Vec::new(),
             moves: Moves::Always,
+            name: None,
+            is_deathless: false,
         }
     }
 
@@ -1495,6 +1530,18 @@ impl Foe {
     /// The plane it stands on, and stays on wherever it goes. 0 if not set.
     pub fn plane(mut self, plane: u32) -> Self {
         self.plane = plane;
+        self
+    }
+
+    /// What a [`Mission`] calls it.
+    pub fn named(mut self, name: &str) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// It is never dead, however much it loses. What happens then is up to the mission.
+    pub fn never_dies(mut self) -> Self {
+        self.is_deathless = true;
         self
     }
 

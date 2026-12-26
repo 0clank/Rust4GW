@@ -13,6 +13,7 @@ mod fight;
 mod fire;
 pub(crate) mod flee;
 mod forms;
+mod goals;
 mod hidden;
 mod items;
 mod mission;
@@ -216,6 +217,12 @@ pub enum Happened {
     /// The player has captured this skeleton.
     Captured(AgentId),
     Defeated,
+    /// This one of a mission.
+    Step(String),
+    GoalAdded(String),
+    GoalReached(String),
+    /// The mission.
+    Won,
     /// The whole party was dead, and is back at this shrine.
     BackAtShrine(Position),
     Left(MapId),
@@ -477,6 +484,7 @@ pub struct World {
     laid: Vec<Laid>,
     /// Foes that are not there yet.
     hidden: Vec<hidden::Hidden>,
+    goals: goals::Goals,
     /// How many things that happen have made each other happen, one inside of the other.
     depth: u32,
     /// The skill of what happens at this moment, 0 if there is none.
@@ -957,6 +965,7 @@ impl World {
             shots: Vec::new(),
             laid: Vec::new(),
             hidden: Vec::new(),
+            goals: goals::Goals::default(),
             depth: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,
@@ -1033,6 +1042,13 @@ impl World {
         self.end_summoned();
         self.end_old_effects();
         self.note_deeds();
+        if self
+            .now
+            .as_millis()
+            .is_multiple_of(goals::LOOKS.as_millis())
+        {
+            self.follow_goals();
+        }
         self.check_defeat();
         self.use_exits();
         self.remember();
@@ -1184,6 +1200,7 @@ impl World {
             }
         }
         self.happened(Happened::Arrived(id));
+        self.begin_goals();
     }
 
     /// On the plane that it is on, or else on the lowest one there.
@@ -1286,7 +1303,11 @@ impl World {
     }
 
     fn check_defeat(&mut self) {
-        if self.defeated || self.map.instance != Instance::Explorable || !self.map.loaded {
+        if self.defeated
+            || self.goals.is_won
+            || self.map.instance != Instance::Explorable
+            || !self.map.loaded
+        {
             return;
         }
         self.wake_shrines();

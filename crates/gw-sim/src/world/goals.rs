@@ -1,0 +1,392 @@
+//! Plays what a [`Mission`] does by itself.
+
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::time::Duration;
+
+use gw_core::Position;
+
+use super::act::follow_distance;
+use super::{Happened, World};
+use crate::mission::{Do, If, Member, Mission, Step};
+use crate::ms;
+use crate::unit::{Doing, Role, Stays, Unit};
+
+/// How often a mission looks whether something is true by now. In a recording of Unwaking Waters it took less than 0.1 s from the last
+/// hit until everybody was in the temple.
+pub(super) const LOOKS: Duration = ms(100);
+/// An ally that walks its way has reached a place of it when it is so close.
+const REACHED: f32 = 100.0;
+/// So far ahead on its way is the place that it guards meanwhile. Made up, but less than it follows foes.
+const AHEAD: f32 = 500.0;
+
+/// Where the mission of the current map is.
+#[derive(Default)]
+pub(super) struct Goals {
+    mission: Option<Arc<Mission>>,
+    /// When each step happens, once that is known.
+    due: Vec<Option<Duration>>,
+    happened: Vec<bool>,
+    /// The goals of the party, and which are reached.
+    shown: Vec<(String, bool)>,
+    /// Those of [`If::Dead`] who have been on the map.
+    met: Vec<String>,
+    refills: Vec<Refill>,
+    flights: Vec<Flight>,
+    walks: Vec<Walk>,
+    pub is_won: bool,
+}
+
+struct Refill {
+    team: String,
+    every: Duration,
+    most: usize,
+    next: Duration,
+}
+
+struct Flight {
+    who: Arc<str>,
+    way: VecDeque<Position>,
+    plane: u32,
+    speed: f32,
+}
+
+struct Walk {
+    who: Arc<str>,
+    way: VecDeque<Position>,
+}
+
+impl Unit {
+    fn is_called(&self, name: &str) -> bool {
+        self.names.iter().flatten().any(|it| **it == *name)
+    }
+}
+
+/// For the scenario and for tests.
+impl World {
+    /// The goals of the mission so far, and whether the party has reached them.
+    pub fn goals(&self) -> &[(String, bool)] {
+        &self.goals.shown
+    }
+
+    pub fn is_won(&self) -> bool {
+        self.goals.is_won
+    }
+
+    /// Everybody whom the mission calls that, or who came with the team of that name. Also the dead.
+    pub fn those_called(&self, name: &str) -> Vec<gw_core::Agent> {
+        self.shown(|unit| unit.is_called(name))
+    }
+
+    /// A team of the mission comes, but only if none of it is alive on the map: whoever a bell calls, for example.
+    pub fn call_team(&mut self, team: &str) {
+        if !self.units.iter().any(|it| it.is_up() && it.is_called(team)) {
+            self.come(team, usize::MAX);
+        }
+    }
+}
+
+impl World {
+    pub(super) fn begin_goals(&mut self) {
+        let mission = self.here().and_then(|map| map.mission.clone());
+        let count = mission.as_ref().map_or(0, |it| it.steps.len());
+        self.goals = Goals {
+            mission,
+            due: vec![None; count],
+            happened: vec![false; count],
+            ..Goals::default()
+        };
+    }
+
+    pub(super) fn follow_goals(&mut self) {
+        let Some(mission) = self.goals.mission.clone() else {
+            return;
+        };
+        if !self.map.loaded || self.defeated {
+            return;
+        }
+        if self.goals.is_won {
+            if self.cinematic.is_none()
+                && let Some(to) = mission.leads_to
+            {
+                self.change_map(to);
+            }
+            return;
+        }
+        self.meet(&mission);
+        for (number, step) in mission.steps.iter().enumerate() {
+            if self.goals.happened[number] {
+                continue;
+            }
+            if self.goals.due[number].is_none() && self.are_true(&mission, step) {
+                self.goals.due[number] = Some(self.now + step.later);
+            }
+            if self.goals.due[number].is_some_and(|at| at <= self.now) {
+                self.goals.happened[number] = true;
+                self.happened(Happened::Step(step.name.clone()));
+                for what in &step.does {
+                    self.carries_on(what);
+                }
+            }
+        }
+        self.refill();
+        self.fly();
+        self.walk_ahead();
+    }
+
+    /// Whoever is not there yet is not dead.
+    fn meet(&mut self, mission: &Mission) {
+        for need in mission.steps.iter().flat_map(|step| &step.needs) {
+            if let If::Dead(name) = need
+                && !self.goals.met.contains(name)
+                && self.units.iter().any(|it| it.is_called(name))
+            {
+                self.goals.met.push(name.clone());
+            }
+        }
+    }
+
+    fn are_true(&self, mission: &Mission, step: &Step) -> bool {
+        step.needs.iter().all(|it| self.is_true(mission, it))
+    }
+
+    fn is_true(&self, mission: &Mission, condition: &If) -> bool {
+        match condition {
+            If::Passed(time) => self.now - self.arrived_at >= *time,
+            If::Happened(name) => {
+                let mut steps = mission.steps.iter().zip(&self.goals.happened);
+                steps.any(|(step, happened)| step.name == *name && *happened)
+            }
+            If::Dead(name) => {
+                self.goals.met.contains(name)
+                    && !self.units.iter().any(|it| it.is_up() && it.is_called(name))
+            }
+            If::Below(name, part) => {
+                let mut those = self.units.iter().filter(|it| it.is_called(name));
+                those.any(|it| it.health_part() <= *part)
+            }
+            If::Near(place, within) => {
+                let mut party = self.units.party().filter(|it| it.is_up());
+                party.any(|it| it.agent.position.distance_to(*place) <= *within)
+            }
+        }
+    }
+
+    fn carries_on(&mut self, what: &Do) {
+        match what {
+            Do::AddGoal(goal) => {
+                if !self.goals.shown.iter().any(|(it, _)| it == goal) {
+                    self.goals.shown.push((goal.clone(), false));
+                    self.happened(Happened::GoalAdded(goal.clone()));
+                }
+            }
+            Do::ReachGoal(goal) => {
+                let mut goals = self.goals.shown.iter_mut();
+                if let Some((_, is_reached)) = goals.find(|(it, _)| it == goal) {
+                    *is_reached = true;
+                    self.happened(Happened::GoalReached(goal.clone()));
+                }
+            }
+            Do::Open(plane) => self.open_door(*plane),
+            Do::Close(plane) => self.close_door(*plane),
+            Do::Come(team) => self.come(team, usize::MAX),
+            Do::Refill { team, every, most } => {
+                let next = self.now + *every;
+                self.goals.refills.push(Refill {
+                    team: team.clone(),
+                    every: *every,
+                    most: *most,
+                    next,
+                });
+            }
+            Do::EndRefill(team) => self.goals.refills.retain(|it| it.team != *team),
+            Do::Fly {
+                who,
+                way,
+                plane,
+                speed,
+            } => {
+                self.goals.flights.retain(|it| *it.who != **who);
+                self.goals.flights.push(Flight {
+                    who: who.as_str().into(),
+                    way: way.iter().copied().collect(),
+                    plane: *plane,
+                    speed: *speed,
+                });
+            }
+            Do::Walk { who, way } => {
+                self.goals.walks.retain(|it| *it.who != **who);
+                self.goals.walks.push(Walk {
+                    who: who.as_str().into(),
+                    way: way.iter().copied().collect(),
+                });
+            }
+            Do::GoAlong(who) => {
+                self.goals.walks.retain(|it| *it.who != **who);
+                let Some(player) = self.units.first().map(Unit::id) else {
+                    return;
+                };
+                self.stay(who, super::summoned::goes_along_with(player));
+            }
+            Do::Leave(who) => self.units.retain(|it| !it.is_called(who)),
+            Do::Bring { to, plane } => self.bring_party(*to, *plane),
+            Do::Cinematic(time) => self.play_cinematic(*time),
+            Do::Win => {
+                self.goals.is_won = true;
+                self.happened(Happened::Won);
+            }
+            Do::Fail => self.defeat_at = Some(self.now),
+        }
+    }
+
+    /// At most so many of a team come. Those who come again are the ones who are not there.
+    fn come(&mut self, team: &str, most: usize) {
+        let Some(mission) = self.goals.mission.clone() else {
+            return;
+        };
+        let teams = mission.teams.iter().find(|(name, _)| **name == *team);
+        let Some((name, members)) = teams else {
+            return;
+        };
+        for member in members.iter().take(most) {
+            let count = self.units.len();
+            match member {
+                Member::Foe(foe) => self.add_foe((**foe).clone()),
+                Member::Ally(ally) => self.place_allies(vec![(**ally).clone()]),
+            }
+            for index in count..self.units.len() {
+                self.units[index].names[1] = Some(name.clone());
+            }
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Unwaking_Waters: "enough Afflicted reinforcements will spawn every two minutes (at the barrier) in
+    // order to maintain a group size of seven"
+    fn refill(&mut self) {
+        let now = self.now;
+        let mut due = Vec::new();
+        for refill in &mut self.goals.refills {
+            if refill.next <= now {
+                refill.next += refill.every;
+                due.push((refill.team.clone(), refill.most));
+            }
+        }
+        for (team, most) in due {
+            let those = self.units.iter();
+            let living = those.filter(|it| it.is_up() && it.is_called(&team));
+            let missing = most.saturating_sub(living.count());
+            self.come(&team, missing);
+        }
+    }
+
+    fn fly(&mut self) {
+        let mut flights = std::mem::take(&mut self.goals.flights);
+        flights.retain_mut(|flight| {
+            let is_it = |unit: &Unit| unit.is_up() && unit.is_called(&flight.who);
+            let Some(index) = (0..self.units.len()).find(|&it| is_it(&self.units[it])) else {
+                return false;
+            };
+            let free_at = self.now + LOOKS + LOOKS;
+            let unit = &mut self.units[index];
+            if unit.cast.is_some() || unit.doing != Doing::Nothing {
+                unit.stop();
+            }
+            unit.free_at = free_at;
+            unit.way = None;
+            let mut left = flight.speed * LOOKS.as_secs_f32();
+            while let Some(&to) = flight.way.front() {
+                let at = unit.agent.position;
+                let far = at.distance_to(to);
+                if far > left {
+                    let part = left / far;
+                    let (x, y) = ((to.x - at.x) * part, (to.y - at.y) * part);
+                    unit.agent.position = Position::new(at.x + x, at.y + y);
+                    let each = 1.0 / LOOKS.as_secs_f32();
+                    unit.agent.velocity = (x * each, y * each);
+                    return true;
+                }
+                unit.agent.position = to;
+                left -= far;
+                flight.way.pop_front();
+            }
+            unit.agent.velocity = (0.0, 0.0);
+            unit.agent.plane = flight.plane;
+            false
+        });
+        self.goals.flights = flights;
+    }
+
+    /// The place that an ally guards moves on before it, so that it goes there whenever there is nobody to fight.
+    fn walk_ahead(&mut self) {
+        let mut walks = std::mem::take(&mut self.goals.walks);
+        walks.retain_mut(|walk| {
+            let is_it = |unit: &&Unit| unit.is_up() && unit.is_called(&walk.who);
+            let Some(unit) = self.units.iter().find(is_it) else {
+                return false;
+            };
+            let at = unit.agent.position;
+            while walk
+                .way
+                .front()
+                .is_some_and(|to| at.distance_to(*to) <= REACHED)
+            {
+                let last = walk.way.pop_front();
+                if walk.way.is_empty() {
+                    self.stay(&walk.who, Stays::At(last.unwrap_or(at)));
+                    return false;
+                }
+            }
+            let Some(&to) = walk.way.front() else {
+                return false;
+            };
+            let part = (AHEAD / at.distance_to(to).max(1.0)).min(1.0);
+            let next = Position::new(at.x + (to.x - at.x) * part, at.y + (to.y - at.y) * part);
+            let is_ahead = |post: Position| at.distance_to(post) > AHEAD / 2.0;
+            let Role::Summoned { stays, .. } = unit.role else {
+                return false;
+            };
+            if !matches!(stays, Stays::At(post) if post == to || is_ahead(post)) {
+                self.stay(&walk.who, Stays::At(next));
+            }
+            true
+        });
+        self.goals.walks = walks;
+    }
+
+    fn stay(&mut self, who: &str, place: Stays) {
+        let those = (0..self.units.len()).filter(|&it| self.units[it].is_called(who));
+        for index in those.collect::<Vec<_>>() {
+            if let Role::Summoned { stays, .. } = &mut self.units[index].role {
+                *stays = place;
+            }
+        }
+    }
+
+    /// Spirits and minions stay behind and are gone. So it was in a recording of Unwaking Waters.
+    fn bring_party(&mut self, to: Position, plane: u32) {
+        let Some(player) = self.units.first().map(Unit::id) else {
+            return;
+        };
+        self.units.retain(|it| {
+            let is_made = it.spirit.is_some() || it.minion.is_some();
+            it.is_hostile() || !is_made
+        });
+        let goes = |unit: &Unit| {
+            unit.is_party()
+                || matches!(unit.role, Role::Summoned { stays: Stays::With(master, ..), .. } if master == player)
+        };
+        let those = (0..self.units.len()).filter(|&it| goes(&self.units[it]));
+        for (number, index) in those.collect::<Vec<_>>().into_iter().enumerate() {
+            let unit = &mut self.units[index];
+            unit.stop();
+            unit.way = None;
+            unit.agent.position = match number {
+                0 => to,
+                _ => to.towards(number as f32, follow_distance(number)),
+            };
+            unit.agent.plane = plane;
+        }
+        self.find_footing();
+        (self.target, self.attacked, self.next_foe) = (None, None, None);
+    }
+}
