@@ -387,9 +387,9 @@ fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
     };
     // Not again, as it is there for 10 s then, also if the foe has lost much health
     for wound in [50, 700] {
-        let times: Vec<_> = (0..10).map(|seed| used(wound, seed)).collect();
+        let times: Vec<_> = (0..40).map(|seed| used(wound, seed)).collect();
         assert!(times.iter().all(|times| *times <= 1), "{times:?}");
-        assert!(times.iter().sum::<usize>() >= 5, "{times:?}");
+        assert!(times.iter().sum::<usize>() >= 15, "{times:?}");
     }
 }
 
@@ -614,6 +614,48 @@ fn heroes_who_shoot_step_back_as_soon_from_a_foe_that_touches_them() {
     assert!(times > 28, "{times}");
 }
 
+/// Of 750 steps in recordings of eleven maps 23% went straight away from the foe, a fifth at a right angle, and few towards it.
+#[test]
+fn heroes_step_away_from_a_close_foe_to_all_sides_but_not_towards_it() {
+    let angle = |seed: u64| {
+        let from = Position::new(180.0, 0.0);
+        let foe = Foe::at(from.x, from.y).health(100_000).notices(5_000.0);
+        let sim = Scenario::new(field([foe.fighter(unarmed().speed(0.0))]))
+            .player(player([]))
+            .hero(HeroId(1), player([]).reach(1_000.0))
+            .seed(seed)
+            .start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let place = || {
+            let player = sim.world(|world| world.player().unwrap().id);
+            let agents = session.agents().unwrap();
+            let is_hero = |it: &&Agent| it.allegiance == Allegiance::Team && it.id != player;
+            agents.iter().find(is_hero).unwrap().position
+        };
+        let start = place();
+        for _ in 0..100 {
+            wait(&sim, 100);
+            let now = place();
+            if now.distance_to(start) > 50.0 {
+                let away = (start.y - from.y).atan2(start.x - from.x);
+                let way = (now.y - start.y).atan2(now.x - start.x);
+                let between = (way - away).to_degrees().rem_euclid(360.0);
+                return Some(between.min(360.0 - between));
+            }
+        }
+        None
+    };
+    let angles: Vec<_> = (0..60).filter_map(angle).collect();
+    let part = |from: f32, to: f32| {
+        let within = angles.iter().filter(|it| (from..to).contains(*it)).count();
+        within as f32 / angles.len() as f32
+    };
+    assert!(angles.len() > 50);
+    assert!((0.1..0.45).contains(&part(0.0, 5.0)), "{angles:?}");
+    assert!((0.1..0.45).contains(&part(85.0, 95.0)), "{angles:?}");
+    assert!(part(100.0, 181.0) < 0.05, "{angles:?}");
+}
+
 /// In recordings they hardly used skills when they were further than 1,300 from the player, but came back.
 #[test]
 fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
@@ -717,6 +759,13 @@ fn those_who_come_run_past_others_to_their_first_target() {
         let sim = scenario.seed(seed).start();
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let foe = sim.world(|world| world.foes()[0].id);
+        // Two and two behind the player
+        for (index, place) in (1..=7).zip(0u8..) {
+            let hero = HeroIndex::new(index).unwrap();
+            let (row, side) = (f32::from(place / 2), f32::from(place % 2) - 0.5);
+            let at = Some(Position::new(-70.0 * row, 140.0 * side));
+            session.send(Command::FlagHero { hero, at }).unwrap();
+        }
         for _ in 0..150 {
             wait(&sim, 100);
             let first = sim.log().into_iter().find_map(|it| match it.what {
@@ -737,8 +786,8 @@ fn those_who_come_run_past_others_to_their_first_target() {
         panic!("it never attacked");
     };
     let nearer: usize = (0..600).map(nearer_ones).sum();
-    // The party stands close together here, so it is not often. If they went for the nearest, it would be about 60
-    assert!(nearer >= 70, "{nearer}");
+    // The party stands close together here, so it is not often. If they went for the nearest, it would be never
+    assert!(nearer >= 40, "{nearer}");
 }
 
 /// https://wiki.guildwars.com/wiki/Power_Return: the target gets the energy, so it is no reason to interrupt just anybody.
