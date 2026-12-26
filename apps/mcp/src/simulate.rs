@@ -137,6 +137,8 @@ const HARDLY_USED: f32 = 0.1;
 /// Foes up to this level do not begin fights. In hard mode the same kinds have a higher level, and recorded ones attacked first.
 // https://wiki.guildwars.com/wiki/Passive_foe
 const PASSIVE_UP_TO: u8 = 2;
+/// The army of the Afflicted and the Shiro'ken, who attack minions less than others. Seen in recordings of six maps.
+const LEAVE_MINIONS: &str = "Shiro's army";
 /// Longer than any fight. A morale boost ends it.
 const NEVER: Duration = Duration::from_secs(1_000_000);
 /// https://wiki.guildwars.com/wiki/Movement has no number. Recorded of players, heroes and most foes, without what makes them faster.
@@ -1364,6 +1366,13 @@ impl<'a> Loader<'a> {
         }
         if known.as_ref().is_some_and(|it| it.fleshy == Some(false)) {
             foe = foe.no_corpse();
+        }
+        let is_army = |army: &String| army == LEAVE_MINIONS;
+        if known
+            .as_ref()
+            .is_some_and(|it| it.armies.iter().any(is_army))
+        {
+            foe = foe.leaves_minions();
         }
         if let Some(profession) = profession {
             foe = foe.profession(profession);

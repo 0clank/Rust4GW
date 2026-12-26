@@ -425,7 +425,7 @@ fn a_foe_goes_on_with_its_target_after_a_skill() {
     let foe = Foe::at(700.0, 0.0).health(1_000).reach(1_000.0);
     let foe = foe.fighter(unarmed().energy(1_000)).skill(spell);
     let (mut skills, mut after_skills, mut after_attacks) = (0, 0, 0);
-    for seed in 0..20 {
+    for seed in 0..80 {
         let one = || player([]).health(100_000);
         let scenario = Scenario::new(field([foe.clone()])).player(one());
         let scenario = scenario.hero(HeroId(1), one()).hero(HeroId(2), one());

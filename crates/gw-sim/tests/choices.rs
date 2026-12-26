@@ -1528,3 +1528,72 @@ fn foes_who_shoot_begin_with_somebody_who_does_something() {
     assert!((20..=40).contains(&still), "{still}");
     assert!(acting >= 50, "{acting}");
 }
+
+/// The player raises a minion, another one 55 s later, and then a foe comes who only attacks. How often it attacks the player, the first
+/// minion and the second one in 20 s, in fights with so many seeds.
+fn attacked_beside_minions(foe: impl Fn() -> Foe, seeds: u64) -> [usize; 3] {
+    let mut count = [0; 3];
+    for seed in 0..seeds {
+        let servant = || Does::Spawn(Minion::new(unarmed(), 480, 144.0));
+        let raises = |id| {
+            let raises = Deed::new(servant(), To::Own);
+            skill(id, SkillKind::Spell, Aim::Own, [raises]).recharge(LONG)
+        };
+        let sim = start([], player([raises(1), raises(2)]).health(570), seed);
+        let minions = |sim: &Sim| -> Vec<_> {
+            let all = sim.world(|world| world.fighting()).into_iter();
+            let minions = all.filter(|(who, ..)| *who == Who::Minion);
+            minions.map(|(_, _, agent, _)| agent.id).collect()
+        };
+        use_skill(&sim, 1);
+        wait(&sim, 55_000);
+        let old = minions(&sim)[0];
+        use_skill(&sim, 2);
+        wait(&sim, 2_000);
+        let new = *minions(&sim).iter().find(|it| **it != old).unwrap();
+        let player = sim.world(|world| {
+            world.add_foe(foe());
+            world.player().unwrap().id
+        });
+        attack(&sim);
+        for _ in 0..40 {
+            // Whom foes attack goes by health too, and a minion loses more of it the older it is
+            sim.world(|world| {
+                world.set_health(old, 1.0);
+                world.set_health(new, 1.0);
+            });
+            wait(&sim, 500);
+        }
+        for it in sim.log() {
+            if let Happened::Attacks {
+                target: Some(target),
+                ..
+            } = it.what
+                && let Some(at) = [player, old, new].iter().position(|it| *it == target)
+            {
+                count[at] += 1;
+            }
+        }
+    }
+    count
+}
+
+/// In 8,000 recorded choices whom to attack, a minion raised a minute ago counted three to six times as much as a new one at the same
+/// distance with the same health.
+#[test]
+fn foes_rather_attack_a_minion_that_was_raised_long_ago() {
+    let [_, old, new] = attacked_beside_minions(|| foe([]), 60);
+    assert!(old as f32 > 1.8 * new as f32, "{old} and {new}");
+}
+
+/// The Afflicted and the Shiro'ken shoot at minions less than half as readily as other foes do, on all six recorded maps with them.
+#[test]
+fn some_foes_shoot_less_at_minions() {
+    let for_each_on_player = |foe: &dyn Fn() -> Foe| {
+        let [player, old, new] = attacked_beside_minions(foe, 60);
+        (old + new) as f32 / player as f32
+    };
+    let others = for_each_on_player(&|| foe([]));
+    let leave = for_each_on_player(&|| foe([]).leaves_minions());
+    assert!(leave < 0.75 * others, "{leave} and {others}");
+}

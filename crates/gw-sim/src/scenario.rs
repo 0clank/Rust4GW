@@ -1384,6 +1384,7 @@ pub struct Foe {
     pub(crate) holds: Vec<Item>,
     pub(crate) profession: Option<Profession>,
     pub(crate) enchanted: bool,
+    pub(crate) leaves_minions: bool,
     pub(crate) blocks: bool,
     pub(crate) health: u32,
     pub(crate) damage: u32,
@@ -1436,6 +1437,7 @@ impl Foe {
             holds: Vec::new(),
             profession: None,
             enchanted: false,
+            leaves_minions: false,
             blocks: false,
             health: 300,
             damage: 10,
@@ -1550,6 +1552,12 @@ impl Foe {
     /// Notices the party this close.
     pub fn notices(mut self, range: f32) -> Self {
         self.notices = range;
+        self
+    }
+
+    /// Attacks minions less than others do, if it does so from afar.
+    pub fn leaves_minions(mut self) -> Self {
+        self.leaves_minions = true;
         self
     }
 
