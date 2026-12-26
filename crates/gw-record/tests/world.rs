@@ -792,6 +792,37 @@ fn a_group_that_runs_far_away_from_the_party_is_on_patrol() {
     assert_eq!(map.groups[0].speeds, [("380".to_owned(), 24)].into());
 }
 
+/// As an Afflicted Ritualist on Sunjiang District, that went 1,129 away while four others stayed. The simulated group went there as a
+/// whole, and joined fights that it had kept out of.
+#[test]
+fn one_foe_that_strolls_far_away_is_no_patrol_of_its_group() {
+    let home = Home::new("stroller");
+    let stands = |agent: u32, x: i32| foe(0, agent, 5, &format!(r#""x":{x},"y":0"#));
+    let there = [1, 2, 3, 4, 5].map(|it| (4_000 + 280 * it, 130, ""));
+    let arrived = ARRIVED.to_owned() + &stands(7, 4_000) + &stands(8, 4_100) + &stands(9, 4_200);
+    // Another one strolls too, but not there
+    let alone = arrived.clone() + &walks(8, 1, &[(3_800, 130, "")]) + &walks(7, 1, &there[..1]);
+    home.add(1, &(alone.clone() + &walks(7, 2, &there[1..])));
+    let map = home.map();
+    assert_eq!((map.groups.len(), map.groups[0].foes.len()), (1, 3));
+    assert_eq!(map.groups[0].way, []);
+
+    // Nobody knows whether those went along that were out of sight then
+    let unseen = Home::new("stroller unseen");
+    let gone = "{\"t\":1500,\"is\":\"gone\",\"agents\":[8,9]}\n";
+    unseen.add(1, &(alone.clone() + gone + &walks(7, 2, &there[1..])));
+    assert_eq!(unseen.map().groups[0].way.last(), Some(&(5_400, 0)));
+
+    // In the next visit one of the two others goes along, a bit behind
+    let last = walks(7, 1, &there) + &walks(9, 1, &there.map(|(x, ..)| (x - 100, 130, "")));
+    let mut last: Vec<_> = last.lines().collect();
+    last.sort_unstable();
+    home.add(2, &(arrived + &last.join("\n") + "\n"));
+    let map = home.map();
+    assert_eq!((map.groups.len(), map.groups[0].seen), (1, 2));
+    assert_eq!(map.groups[0].way.last(), Some(&(5_400, 0)));
+}
+
 /// As three Afflicted in Xaquang Skyway, that nobody saw taking a step in 10 minutes. A recording only has those that move.
 #[test]
 fn how_long_a_foe_was_watched_in_peace_is_known_also_if_it_stands() {

@@ -39,6 +39,12 @@ pub(crate) struct FoeLog {
     pub first: Spawn,
     /// Where it went until it began to fight or was hurt.
     pub way: Vec<Point>,
+    /// When it was at each point of the way, in seconds of the recording.
+    #[serde(default)]
+    pub times: Vec<u32>,
+    /// When it came into sight, in seconds of the recording.
+    #[serde(default)]
+    pub since: u32,
     /// How fast it went there, in tens, and in how many looks. Those that were written earlier do not have it.
     #[serde(default, skip_serializing_if = "Counts::is_empty")]
     pub speeds: Counts,

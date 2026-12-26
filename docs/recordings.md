@@ -193,6 +193,8 @@ something new. A run that brings nothing new does not touch the file.
 - Builds are not in here, they are in the bots. What the player wore and had is in each recording.
 - A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
+- A foe that walks far away is a patrol only if at least half of the others in sight went there too. Otherwise it only strolled, and the
+  way of its group stays empty.
 - Of the most health of a foe, the game knows nothing until the foe was hurt.
 - Several clients on the same map at the same time count as several visits.
 

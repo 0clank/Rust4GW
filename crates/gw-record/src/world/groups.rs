@@ -19,6 +19,27 @@ const IN_SIGHT: f32 = 4_000.0;
 /// Jaya Bluffs groups of Sensali were met up to 3,800 from where they had been before.
 const WALKED_ON: f32 = 5_000.0;
 
+/// Whether at least half of the others were nearer to the end of its way than to its beginning when it got there. Otherwise it only
+/// strolled, as in 56 of 404 groups that had a way of more than 1,000. Those that were out of sight then say nothing.
+fn others_went_along(one: usize, foes: &[FoeLog]) -> bool {
+    let log = &foes[one];
+    let away = |point: Point| distance((log.first.x, log.first.y), point);
+    let way = log.way.iter().copied().zip(log.times.iter().copied());
+    let Some((end, then)) = way.max_by(|a, b| away(a.0).total_cmp(&away(b.0))) else {
+        return true;
+    };
+    let was_in_sight = |foe: &FoeLog| (foe.since..=foe.since + foe.watched).contains(&then);
+    let others = foes.iter().enumerate().filter(|(index, _)| *index != one);
+    let others: Vec<_> = others.filter(|(_, foe)| was_in_sight(foe)).collect();
+    let went = |foe: &FoeLog| {
+        let before = foe.way.iter().zip(&foe.times);
+        let last = before.take_while(|(_, time)| **time <= then).last();
+        let place = last.map_or((foe.first.x, foe.first.y), |(point, _)| *point);
+        distance(place, end) <= away(end) / 2.0
+    };
+    others.iter().filter(|(_, foe)| went(foe)).count() * 2 >= others.len()
+}
+
 /// Foes that stand together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
@@ -38,7 +59,8 @@ pub struct Group {
     pub sizes: BTreeMap<u32, u32>,
     /// By model and level.
     pub kinds: BTreeMap<(u32, u8), GroupKind>,
-    /// Where one of its foes went until a fight began, so the patrol or a part of it. The longest of all visits. Empty if they stayed.
+    /// Where one of its foes went until a fight began, together with at least half of the others in sight, so the patrol or a part of
+    /// it. The longest of all visits. Empty if they stayed.
     pub way: Vec<Point>,
     /// How fast they went there, in tens, and in how many looks of all visits together.
     pub speeds: Counts,
@@ -99,7 +121,7 @@ impl Group {
         self.y += (y - self.y) / count;
         let size = foes.len() as u32;
         *self.sizes.entry(size).or_default() += 1;
-        for log in &foes {
+        for (index, log) in foes.iter().enumerate() {
             let FoeLog { first, way, .. } = log;
             add_counts(&mut self.speeds, &log.speeds);
             self.watched = self.watched.max(log.watched);
@@ -108,7 +130,7 @@ impl Group {
             kind.name = kind.name.take().or_else(|| first.name.clone());
             let place = (first.x, first.y);
             let is_patrol = way.iter().any(|&point| distance(place, point) >= PATROL);
-            if is_patrol && way.len() + 1 > self.way.len() {
+            if is_patrol && way.len() + 1 > self.way.len() && others_went_along(index, &foes) {
                 self.way = [&[place], &way[..]].concat();
             }
         }
