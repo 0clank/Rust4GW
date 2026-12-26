@@ -5,11 +5,15 @@ only and never touches the game. The game does not have to run.
 
 ## Connect it
 
-Build it once with `cargo build -p mcp --release`. Then, for Claude Code, with the folder of Rust4GW in both places:
+Build it once with `cargo build -p mcp --release`. Then, for Claude Code, with the folder of Rust4GW:
 
 ```powershell
-claude mcp add rust4gw -- C:\path\to\Rust4GW\target\release\mcp.exe serve C:\path\to\Rust4GW
+claude mcp add rust4gw -- cmd /c C:\path\to\Rust4GW\tools\mcp.cmd
 ```
+
+This starts a copy of the newest build, so that a new one can be built while Claude is open. A chat that is open keeps the one it
+started with. Without the repository, for example from the zip, name the program and the folder:
+`claude mcp add rust4gw -- C:\path\to\Rust4GW\mcp.exe serve C:\path\to\Rust4GW`.
 
 The folder holds `bots`, `data` and `logs`. Save the skills and record runs in the same folder: see `recordings.md`.
 

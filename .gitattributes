@@ -2,3 +2,5 @@
 *.exe binary
 *.db binary
 *.png binary
+# Windows needs these line ends in batch files
+*.cmd text eol=crlf
