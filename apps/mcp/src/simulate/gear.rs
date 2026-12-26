@@ -34,10 +34,11 @@ const BONUS_ATTRIBUTES: [&str; 5] = [
     "Water Magic",
 ];
 
-/// In the words of the database.
 /// So many percent more damage does a customised weapon: https://wiki.guildwars.com/wiki/Customize
 const CUSTOMISED: i32 = 20;
+/// In the words of the database.
 const CORPSES_FASTER: &str = "spells that use corpses are cast 25% faster";
+const LONGER_KNOCK_DOWNS: &str = "foes stay knocked down 1 second longer, up to 3 seconds";
 
 /// What everything that somebody wears and holds does together.
 #[derive(Default)]
@@ -50,6 +51,7 @@ pub struct Gear {
     less_dealt: i32,
     more_at_most: Vec<(While, i32, i32)>,
     corpses_faster: bool,
+    longer_knock_downs: bool,
     /// One rank more for skills of an attribute, so many percent of the times.
     lucky: Vec<(String, u32)>,
     weapon: WeaponUpgrades,
@@ -194,6 +196,7 @@ impl Gear {
             ("faster_recharge", _) => self.halves_recharge.extend(for_skills(given, item, chance)),
             ("other", _) => match given.text.as_deref() {
                 Some(CORPSES_FASTER) => self.corpses_faster = true,
+                Some(LONGER_KNOCK_DOWNS) => self.longer_knock_downs = true,
                 // Nothing of a fight
                 Some("easier to salvage" | "worth more at the merchant") => {}
                 _ => self.misses(name, given),
@@ -233,6 +236,9 @@ impl Gear {
         }
         if let Some(kind) = self.weapon_kind {
             fighter = fighter.weapon_damage_kind(kind);
+        }
+        if self.longer_knock_downs {
+            fighter = fighter.longer_knock_downs();
         }
         fighter
             .shorter_hexes(self.shorter_hexes)
@@ -385,6 +391,7 @@ fn when(only_if: Option<&str>, wearer: &Wearer) -> Option<While> {
         Some("with a weapon spell") => While::Has(SkillKind::Weapon),
         Some("with a shout, echo or chant") => While::Has(SkillKind::Shout),
         Some("with a condition") => While::Suffering,
+        Some("while holding an item") => While::Has(SkillKind::Item),
         Some(other) => {
             let percent = |start: &str| {
                 let rest = other.strip_prefix(start)?.strip_suffix("% health")?;
@@ -545,9 +552,9 @@ mod tests {
         assert_eq!(all("with 14 Strength"), Some((While::Never, 5)));
     }
 
-    /// All conditions that the database has for armor are known, except those that say who attacks or need an item.
+    /// All conditions that the database has for armor are known, except those that say who attacks.
     #[test]
-    fn every_insignia_of_the_database_is_simulated_or_named_as_missing() {
+    fn every_insignia_of_the_database_is_simulated() {
         let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let upgrades = gw_record::world::upgrades(&home).unwrap_or_default();
         assert!(upgrades.len() > 300, "{}", upgrades.len());
@@ -563,7 +570,7 @@ mod tests {
             .filter(|it| when(Some(it), &wearer).is_none())
             .filter(|it| *it != "for each signet on the skill bar")
             .collect();
-        assert_eq!(unknown, BTreeSet::from(["while holding an item"]));
+        assert_eq!(unknown, BTreeSet::new());
     }
 
     #[test]
@@ -652,9 +659,8 @@ mod tests {
         );
     }
 
-    /// Everything that is left out, by what it does.
     #[test]
-    fn nearly_all_upgrades_of_the_database_do_something() {
+    fn all_upgrades_of_the_database_do_something() {
         let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let upgrades = gw_record::world::upgrades(&home).unwrap_or_default();
         let mut left = BTreeSet::new();
@@ -668,11 +674,7 @@ mod tests {
                 left.extend(whats.map(|(_, what)| what));
             }
         }
-        let wanted = [
-            "armor, while holding an item",
-            "foes stay knocked down 1 second longer, up to 3 seconds, other",
-        ];
-        assert_eq!(left, BTreeSet::from(wanted.map(str::to_owned)));
+        assert_eq!(left, BTreeSet::new());
     }
 
     /// The staff of a hero: Domination Magic, twice a chance of 20% for half the casting time.

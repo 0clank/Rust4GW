@@ -1148,6 +1148,31 @@ fn whoever_is_knocked_down_can_lie_there_for_longer() {
     assert!(!lies_after_two_and_a_half(Gives::Armor(0)));
 }
 
+/// https://wiki.guildwars.com/wiki/Stonefist_Insignia: a second more, up to three. Longer ones stay as they are, and so do those of the
+/// own skills that make oneself fall, except Grapple.
+#[test]
+fn knock_downs_can_be_longer_because_of_who_does_them() {
+    const GRAPPLE: u32 = 2011;
+    let lasts = |id, time, to| {
+        let falls = Deed::new(Does::KnockDown(ms(time)), to);
+        let falls = skill(id, SkillKind::Other, Aim::Foe, [falls]);
+        let player = player([falls]).fighter(unarmed().longer_knock_downs());
+        let sim = start_with(idle(900.0), player);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        let mut log = sim.log().into_iter();
+        log.find_map(|it| match it.what {
+            Happened::KnockedDown { lasts, .. } => Some(lasts),
+            _ => None,
+        })
+    };
+    assert_eq!(lasts(1, 2_000, To::Target), Some(ms(3_000)));
+    assert_eq!(lasts(1, 2_500, To::Target), Some(ms(3_000)));
+    assert_eq!(lasts(1, 4_000, To::Target), Some(ms(4_000)));
+    assert_eq!(lasts(1, 2_000, To::Own), Some(ms(2_000)));
+    assert_eq!(lasts(GRAPPLE, 2_000, To::Own), Some(ms(3_000)));
+}
+
 /// Frozen Soil: nobody comes back while the spirit is there.
 #[test]
 fn a_spirit_can_keep_everybody_from_reviving() {
