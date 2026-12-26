@@ -39,6 +39,11 @@ const WITHOUT_FLESH: [&str; 7] = [
     "Plant",
 ];
 
+/// Who goes to hurt allies to heal them, and how fast. In recordings all Kurzick ones walked at 200 and all Luxon ones at 288.
+// https://wiki.guildwars.com/wiki/Kurzick_Priest and https://wiki.guildwars.com/wiki/Luxon_Priest: "They tend to follow allies if any of them
+// need to be healed, especially minions". The wiki says it of nobody else
+const FOLLOW_HURT: [(&str, f32); 2] = [("Kurzick Priest", 200.0), ("Luxon Priest", 288.0)];
+
 pub struct Ally<'a> {
     /// With its set of skills if it can have several.
     name: &'a str,
@@ -545,8 +550,8 @@ impl Loader<'_> {
         })
     }
 
-    /// Those of a map who can fight: https://wiki.guildwars.com/wiki/Ally. Peasants, merchants and other people who only heal
-    /// themselves are left out, except where foes attacked them in a recording. None of them fought.
+    /// Those of a map who can fight: https://wiki.guildwars.com/wiki/Ally, and those who heal the party. Peasants, merchants and other
+    /// people who only heal themselves are left out, except where foes attacked them in a recording. None of them fought.
     pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<MapAlly>> {
         let mut all = Vec::new();
         for known in world::allies(self.home, map.0, true)? {
@@ -574,7 +579,8 @@ impl Loader<'_> {
             };
             let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
             let fights = known.profession.as_deref() == Some("warrior") || is.has_skill_for_foes();
-            if !fights && !known.is_prey {
+            let follows = FOLLOW_HURT.iter().find(|(name, _)| *name == known.name);
+            if !fights && !known.is_prey && follows.is_none() {
                 continue;
             }
             // One with a patrol was at the first point of it when it was first seen walking
@@ -586,6 +592,9 @@ impl Loader<'_> {
             }
             if !fights {
                 on_map = on_map.does_not_fight();
+            }
+            if let Some((_, speed)) = follows {
+                on_map = on_map.follows_hurt(*speed);
             }
             if known.goes_along {
                 on_map = on_map.goes_along();
@@ -754,6 +763,23 @@ mod tests {
         let peasants = known.iter().filter(|it| it.name == "Canthan Peasant");
         let peasants = peasants.count();
         assert!(peasants > 50 && loader.allies(MapId(239)).unwrap().len() >= peasants);
+        assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Drazach_Thicket has three shrines with one, and https://wiki.guildwars.com/wiki/Maishang_Hills others.
+    #[test]
+    fn the_priests_of_shrines_are_there_and_go_to_hurt_allies() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let mut follow = |map, speed: &str| {
+            let allies = loader.allies(MapId(map)).unwrap();
+            let shown = allies.iter().map(|it| format!("{it:?}"));
+            shown
+                .filter(|it| it.contains(&format!("follows_hurt: Some({speed})")))
+                .count()
+        };
+        assert_eq!(follow(195, "200.0"), 3);
+        assert_eq!((follow(199, "200.0"), follow(199, "288.0")), (2, 1));
         assert!(loader.missing.is_empty(), "{:?}", loader.missing);
     }
 

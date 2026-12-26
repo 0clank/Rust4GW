@@ -21,6 +21,10 @@ const FOLLOWS: f32 = 200.0;
 const GOES_ALONG: (f32, f32) = (1_000.0, 300.0);
 /// One with a post does not follow foes farther than this. Recorded guards went up to 1,480.
 const LEAVES_POST: f32 = 1_500.0;
+/// A priest sets out to somebody hurt who is up to so far away, and follows until that one is further away than the second number. In
+/// recordings of thirteen maps they set out when somebody hurt had just left the reach of their spells. While all who were hurt were
+/// 1,500 to 4,000 away they did so in 15 of 631 half seconds. 6 of 10 that were outrun gave up at 1,810 to 2,200, and two followed for longer.
+const GOES_TO_HURT: (f32, f32) = (1_500.0, 1_900.0);
 /// So close it is at its post. Made up.
 const AT_POST: f32 = 50.0;
 /// Ground that does nothing to them.
@@ -50,6 +54,25 @@ impl Unit {
         match self.role {
             Role::Summoned { by, .. } => by,
             _ => None,
+        }
+    }
+
+    /// Whether it goes after hurt ones to heal them, as priests do.
+    pub fn follows_hurt(&self) -> bool {
+        matches!(
+            self.role,
+            Role::Summoned {
+                follows_hurt: true,
+                ..
+            }
+        )
+    }
+
+    /// How far away somebody can be to get help from this one.
+    pub(super) fn helps_within(&self) -> f32 {
+        match self.follows_hurt() {
+            true => GOES_TO_HURT.0,
+            false => range::SPIRIT,
         }
     }
 
@@ -190,13 +213,16 @@ impl World {
             let id = self.new_id();
             let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
             unit.agent.plane = ally.plane;
+            unit.speed = ally.follows_hurt.unwrap_or(unit.speed);
             if let Role::Summoned {
                 must_live,
                 fights,
+                follows_hurt,
                 patrol,
                 ..
             } = &mut unit.role
             {
+                *follows_hurt = ally.follows_hurt.is_some();
                 *fights = ally.fights;
                 *must_live = ally.must_live;
                 patrol.points = ally.patrol;
@@ -213,6 +239,7 @@ impl World {
         let Role::Summoned { stays, fights, .. } = unit.role else {
             return;
         };
+        let follows_hurt = unit.follows_hurt();
         // Nothing happens where nobody of the party can see it, as with foes that fight each other
         if !self.is_in_sight_of_party(unit) {
             self.goes_on_patrol(index);
@@ -230,6 +257,9 @@ impl World {
                 return;
             }
         }
+        if follows_hurt && self.is_outrun(index) {
+            self.units[index].doing = Doing::Nothing;
+        }
         if self.units[index].is_busy(self.now) {
             return;
         }
@@ -240,7 +270,11 @@ impl World {
             unit.agent.position.distance_to(at) <= range
         };
         let at = self.units[index].agent.position;
-        let wish = self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
+        let mut wish =
+            self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
+        if wish.is_none() && follows_hurt {
+            wish = self.goes_to_hurt(index);
+        }
         if wish.is_some() {
             self.leaves_patrol(index);
         } else if self.goes_on_patrol(index) {
@@ -254,6 +288,7 @@ impl World {
                 let master = self.find(master).map(|it| self.units[it].agent.position);
                 master.map(|at| (at, most))
             }
+            Stays::At(_) if follows_hurt => None,
             Stays::At(post) => Some((post, AT_POST)),
         };
         let away = goal.filter(|(at, most)| unit.agent.position.distance_to(*at) > *most);
@@ -262,6 +297,24 @@ impl World {
             None => Doing::Nothing,
         });
         self.does(index, doing);
+    }
+
+    /// The skill for somebody out of its range, whom it goes to for it. Then it stays where it is.
+    // https://wiki.guildwars.com/wiki/Kurzick_Priest and https://wiki.guildwars.com/wiki/Luxon_Priest: "They tend to follow allies if any of
+    // them need to be healed, especially minions". They have nothing about how far, or whether they go back. Recorded ones did not
+    fn goes_to_hurt(&mut self, index: usize) -> Option<Doing> {
+        let id = self.units[index].id();
+        self.wished_skill(index, None, Only::All, |other, _| other.id() != id)
+    }
+
+    /// Whether the one that it goes to for a skill is too far away by now.
+    fn is_outrun(&self, index: usize) -> bool {
+        let unit = &self.units[index];
+        let Doing::Use(_, id) = unit.doing else {
+            return false;
+        };
+        let target = self.find(id).filter(|_| unit.cast.is_none());
+        target.is_some_and(|it| self.units[it].distance_to(unit) > GOES_TO_HURT.1)
     }
 
     /// Whether it has one. It guards the place where it is at the moment, and not that where the patrol began.

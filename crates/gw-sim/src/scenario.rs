@@ -343,6 +343,7 @@ pub struct MapAlly {
     pub(crate) fights: bool,
     pub(crate) patrol: VecDeque<Position>,
     pub(crate) patrol_speed: f32,
+    pub(crate) follows_hurt: Option<f32>,
 }
 
 impl MapAlly {
@@ -357,6 +358,7 @@ impl MapAlly {
             fights: true,
             patrol: VecDeque::new(),
             patrol_speed: WALKING_SPEED,
+            follows_hurt: None,
         }
     }
 
@@ -375,6 +377,12 @@ impl MapAlly {
     pub fn patrols(mut self, speed: f32, points: impl IntoIterator<Item = Position>) -> Self {
         self.patrol = points.into_iter().collect();
         self.patrol_speed = speed;
+        self
+    }
+
+    /// It goes after hurt ones of the party, with this speed, until its skills reach them. It stays wherever that has led it.
+    pub fn follows_hurt(mut self, speed: f32) -> Self {
+        self.follows_hurt = Some(speed);
         self
     }
 

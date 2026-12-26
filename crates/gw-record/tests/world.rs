@@ -2431,6 +2431,23 @@ fn somebody_whose_skills_nobody_knows_is_no_ally() {
     assert_eq!(world::allies(&home.0, 237, true).unwrap(), []);
 }
 
+/// https://wiki.guildwars.com/wiki/Luxon_Priest names Fort Aspenwood and Pongmei Valley. They were recorded at Maishang Hills too.
+#[test]
+fn an_ally_on_a_map_that_its_page_does_not_name_has_its_skills_too() {
+    let home = Home::new("ally-elsewhere").with_our_database();
+    home.add(
+        1,
+        &with_npc(
+            (199, "Maishang Hills"),
+            ("Luxon Priest", 20, "monk"),
+            &[(0, 100)],
+        ),
+    );
+    let all = world::allies(&home.0, 199, true).unwrap();
+    assert_eq!(all.len(), 1);
+    assert!(all[0].skills.iter().any(|it| it == "Word of Healing"));
+}
+
 /// Two guards who walk their patrol side by side. Met at another point of it in the next visit, they are the same two.
 #[test]
 fn guards_on_patrol_are_stored_once_with_their_way() {

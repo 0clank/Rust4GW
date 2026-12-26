@@ -1290,11 +1290,14 @@ impl World {
         let (any, luck) = (self.dice.roll(), self.dice.roll());
         let own = &self.units[index];
         let me = own.id();
+        // 45 of 46 recorded heals of priests were on minions
+        let heals_minions = own.follows_hurt();
+        let within = own.helps_within();
         let is_ally = |unit: &Unit| {
             !unit.is_against(own)
                 && unit.spirit.is_none()
-                && unit.is_somebody()
-                && unit.distance_to(own) <= range::SPIRIT
+                && (unit.is_somebody() || heals_minions && unit.minion.is_some())
+                && unit.distance_to(own) <= within
         };
         let has_it = |unit: &Unit| unit.has_from(skill.data.id, None);
         // Some skills cannot be used on oneself
@@ -1312,7 +1315,7 @@ impl World {
             None => own.heals_below(),
         };
         // Whoever is an ally is so close
-        let near = || self.units.near(own.agent.position, range::SPIRIT);
+        let near = || self.units.near(own.agent.position, within);
         let hurt = |spirits: bool| -> Vec<usize> {
             let is_hurt = |unit: &Unit| unit.is_up() && unit.health / unit.most_health() < below;
             let is_own = |unit: &Unit| unit.spirit.as_ref().is_some_and(|it| it.master == me);

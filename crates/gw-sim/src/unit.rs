@@ -356,6 +356,8 @@ pub(crate) enum Role {
         /// The mission fails when it dies.
         must_live: bool,
         fights: bool,
+        /// Whether it goes after hurt ones to heal them.
+        follows_hurt: bool,
         patrol: Patrol,
     },
     /// What happens when somebody uses it.
@@ -810,6 +812,7 @@ impl Unit {
             leaves_corpse: ally.leaves_corpse,
             must_live: false,
             fights: true,
+            follows_hurt: false,
             patrol: Patrol::default(),
         };
         let mut unit = Self {

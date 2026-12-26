@@ -193,3 +193,126 @@ fn a_guard_goes_on_with_its_patrol_after_a_fight() {
     let way = (allies(&sim)[0].position.x - before).abs();
     assert!((300.0..=420.0).contains(&way), "{way}");
 }
+
+/// It heals from 1,248 away, and walks 200 a second to those who are hurt further away.
+fn priest(x: f32) -> MapAlly {
+    let heal = SimSkill::new(1, Effect::Nothing)
+        .range(range::exact::SPELL)
+        .activation(ms(750))
+        .recharge(ms(3_000))
+        .does(
+            SkillKind::Spell,
+            Aim::Ally,
+            [Deed::new(Does::Heal(50), To::Target)],
+        );
+    let healer = Summoned::new(fighter(0).energy(100), HEALTH, range::exact::TOUCH).skill(heal);
+    let priest = MapAlly::new(healer, at(x)).does_not_fight();
+    priest.follows_hurt(200.0)
+}
+
+fn set_health(sim: &Sim, part: f32) {
+    sim.world(|world| {
+        let player = world.player().unwrap().id;
+        world.set_health(player, part);
+    });
+}
+
+fn heals(sim: &Sim) -> usize {
+    let used = |it: &Happened| {
+        matches!(
+            it,
+            Happened::SkillUsed {
+                skill: SkillId(1),
+                ..
+            }
+        )
+    };
+    sim.log().iter().filter(|entry| used(&entry.what)).count()
+}
+
+/// https://wiki.guildwars.com/wiki/Kurzick_Priest: "They tend to follow allies if any of them need to be healed"
+#[test]
+fn a_priest_goes_to_somebody_hurt_until_its_spell_reaches() {
+    let sim = start(field().ally(priest(1_480.0)));
+    wait(&sim, 5);
+    assert_eq!(allies(&sim)[0].position.x, 1_480.0);
+    set_health(&sim, 0.3);
+    wait(&sim, 1);
+    let way = 1_480.0 - allies(&sim)[0].position.x;
+    assert!((150.0..=200.0).contains(&way), "{way}");
+    assert_eq!(heals(&sim), 0);
+    wait(&sim, 5);
+    assert!(heals(&sim) > 0);
+    let left = allies(&sim)[0].position.x;
+    assert!((1_060.0..=1_260.0).contains(&left), "{left}");
+}
+
+/// Most of the recorded ones who were slower gave up when nobody hurt was within 1,810 to 2,200. The player walks 90 a second faster, so
+/// that is after about 5 s, in which the priest gets 940 far.
+#[test]
+fn a_priest_follows_somebody_hurt_who_walks_on_until_it_is_outrun() {
+    let sim = start(field().ally(priest(1_480.0)));
+    set_health(&sim, 0.3);
+    walk(&sim, -5_000.0, 10);
+    let left = allies(&sim)[0].position.x;
+    assert!((800.0..=1_100.0).contains(&(1_480.0 - left)), "{left}");
+    wait(&sim, 3);
+    assert_eq!(allies(&sim)[0].position.x, left);
+}
+
+/// 45 of 46 recorded heals were on minions, who were the most hurt.
+#[test]
+fn a_priest_goes_to_hurt_minions_too() {
+    let minion = Minion::new(fighter(0), 1_000, range::exact::TOUCH);
+    let raise = Deed::new(Does::Raise(minion), To::Own);
+    let raise = SimSkill::new(2, Effect::Nothing).activation(ms(500)).does(
+        SkillKind::Spell,
+        Aim::Own,
+        [raise],
+    );
+    let player = Character::new()
+        .health(5_000)
+        .fighter(fighter(0).energy(50));
+    let map = field().foe(foe(300.0).notices(0.0)).ally(priest(1_500.0));
+    let sim = Scenario::new(map).player(player.skill(raise)).start();
+    let corpse = sim.world(|world| world.foes()[0].id);
+    sim.world(|world| world.kill(corpse));
+    session(&sim)
+        .send(Command::UseSkill {
+            slot: SkillSlot::new(1).unwrap(),
+            target: None,
+        })
+        .unwrap();
+    wait(&sim, 4);
+    let agents = session(&sim).agents().unwrap();
+    let minion = agents.iter().find(|it| it.allegiance == Allegiance::Minion);
+    let minion = minion.unwrap().id;
+    assert_eq!(heals(&sim), 0);
+    sim.world(|world| world.set_health(minion, 0.5));
+    wait(&sim, 8);
+    let on_it =
+        |it: &Happened| matches!(it, Happened::SkillUsed { target, .. } if *target == minion);
+    assert!(sim.log().iter().any(|entry| on_it(&entry.what)));
+}
+
+/// A recorded one stood 3,700 from its shrine for 12 s when nobody was near it any more, and went on from there.
+#[test]
+fn a_priest_stays_where_it_followed_somebody() {
+    let sim = start(field().ally(priest(1_480.0)));
+    set_health(&sim, 0.3);
+    wait(&sim, 4);
+    set_health(&sim, 1.0);
+    wait(&sim, 1);
+    let left = allies(&sim)[0].position.x;
+    assert!(left < 1_300.0);
+    walk(&sim, -5_000.0, 20);
+    assert_eq!(allies(&sim)[0].position.x, left);
+}
+
+#[test]
+fn a_priest_leaves_somebody_hurt_alone_who_is_far_away() {
+    let sim = start(field().ally(priest(1_700.0)));
+    set_health(&sim, 0.3);
+    wait(&sim, 5);
+    assert_eq!(allies(&sim)[0].position.x, 1_700.0);
+}

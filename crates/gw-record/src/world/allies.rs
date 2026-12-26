@@ -98,7 +98,8 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
     let names = [Some(name), region, campaign.clone()];
     let names: Vec<_> = names.into_iter().flatten().map(|it| plain(&it)).collect();
 
-    // Several of the same kind that were recorded at different places are all there
+    // Several of the same kind that were recorded at different places are all there. The wiki does not name all maps that somebody is on: it
+    // has Luxon Priests on two, and they were recorded on five more. So a name that only one there has is enough
     let sql = "SELECT wiki_npc.id, wiki_npc.name, npc.model, npc.level, coalesce(npc.profession, wiki_npc.profession),
             npc.x, npc.y, npc.plane, npc.goes_along, npc.id, npc.patrol_speed,
             EXISTS (SELECT 1 FROM ally_must_live AS it
@@ -108,7 +109,10 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
                 WHERE map.id = npc.map AND it.name = wiki_npc.name),
             EXISTS (SELECT 1 FROM npc_prey AS it JOIN map ON map.location = it.location
                 WHERE map.id = npc.map AND it.name = wiki_npc.name)
-        FROM npc JOIN npc_of_wiki ON npc_of_wiki.npc = npc.id JOIN wiki_npc ON wiki_npc.id = npc_of_wiki.wiki_npc
+        FROM npc LEFT JOIN npc_of_wiki ON npc_of_wiki.npc = npc.id
+        JOIN wiki_npc ON wiki_npc.id = coalesce(npc_of_wiki.wiki_npc, (SELECT id FROM wiki_npc AS it
+            WHERE it.name = trim(CASE instr(npc.name, '[') WHEN 0 THEN npc.name ELSE substr(npc.name, 1, instr(npc.name, '[') - 1) END)
+            GROUP BY name HAVING count(*) = 1))
         WHERE npc.map = ? AND EXISTS (SELECT 1 FROM wiki_npc_skill WHERE npc = wiki_npc.id)
         GROUP BY npc.id ORDER BY npc.id";
     let found = all(db, sql, [map], |row| {
