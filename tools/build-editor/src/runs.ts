@@ -1,0 +1,243 @@
+// What the simulation tells about its runs, and what can be read from it: why a team failed, and what each skill was good for.
+
+import type { Game } from "./numbers";
+import type { Member, Team } from "./team";
+
+/** See apps/mcp/src/simulate/statistics.rs. Times are in milliseconds since the start. */
+export interface OfSkill {
+  used: number;
+  failed: number;
+  hits: number;
+  damage: number;
+  /** By conditions and hexes, bit by bit. */
+  worn_down: number;
+  healing: number;
+  energy_paid: number;
+  energy_got: number;
+}
+
+export interface OfMember {
+  deaths: number;
+  interrupted: number;
+  knocked_down: number;
+  taken: number;
+  was_healed: number;
+  mean_energy: number;
+  most_energy: number;
+  /** Percent of the time in fights with fewer than 5 points. */
+  without_energy: number;
+  skills: Record<string, OfSkill>;
+  /** Percent of the time in fights. */
+  effects: Record<string, number>;
+}
+
+export interface Death {
+  t: number;
+  member: number;
+  by: string | null;
+  skill: number;
+  hits: { before: number; by: string; skill: number; points: number }[];
+}
+
+export interface Fight {
+  from: number;
+  to: number;
+  at: [number, number];
+  dealt: number;
+  taken: number;
+  healed: number;
+  killed: Record<string, number>;
+  deaths: Death[];
+  used: [t: number, member: number, skill: number][];
+}
+
+export interface OfKind {
+  name: string;
+  level: number;
+  to_party: number;
+  to_others: number;
+  kills: number;
+  skills: Record<string, OfSkill>;
+}
+
+export interface Run {
+  is: "run";
+  seed: number;
+  error: string | null;
+  seconds: number;
+  way: number;
+  killed: number;
+  left: number;
+  hidden: number;
+  members: OfMember[];
+  fights: Fight[];
+  kinds: OfKind[];
+  foes: { kind: number; at: [number, number]; died: number | null }[];
+  shrines: [t: number, at: [number, number]][];
+  looks: { every: number; at: [number, number][]; health: number[][] };
+}
+
+export interface Ground {
+  is: "map";
+  id: number;
+  start: [number, number];
+  shrines: [number, number][];
+  /** y, left and right of the upper side, and then of the lower side. */
+  pieces: [number, number, number, number, number, number][];
+}
+
+export type Line =
+  | Ground
+  | Run
+  | { is: "progress"; seed: number; seconds: number; killed: number; left: number }
+  | { is: "end"; missing: Record<string, string[]> }
+  | { is: "failed"; error: string };
+
+/** Plays the team, and hands over each line as soon as it is there. */
+export async function simulate(
+  game: Game,
+  team: Team,
+  { runs, seed }: { runs: number; seed: number },
+  hear: (line: Line) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const answer = await fetch("/simulate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ map: team.map, runs, seed, party: game.partyFile(team) }),
+    signal,
+  });
+  if (!answer.body) throw new Error("The simulation gave no answer.");
+  const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();
+  let left = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    const lines = (left + (value ?? "")).split("\n");
+    left = done ? "" : lines.pop()!;
+    for (const line of lines.filter((it) => it.trim() !== "")) hear(JSON.parse(line) as Line);
+    if (done) return;
+  }
+}
+
+export const isCleared = (run: Run) => run.left === 0 && run.error === null;
+
+const all = <T>(items: T[], of: (item: T) => number) => items.reduce((sum, it) => sum + of(it), 0);
+
+export const damageOf = (skill: OfSkill) => skill.damage + skill.worn_down;
+export const damageBy = (member: OfMember) => all(Object.values(member.skills), damageOf);
+export const healingBy = (member: OfMember) => all(Object.values(member.skills), (it) => it.healing);
+export const deathsIn = (run: Run) => all(run.members, (it) => it.deaths);
+export const secondsInFights = (run: Run) => all(run.fights, (it) => it.to - it.from) / 1_000;
+
+export function clock(milliseconds: number): string {
+  const seconds = Math.round(milliseconds / 1_000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export const number = (value: number) => Math.round(value).toLocaleString("en-US");
+export const count = (value: number, one: string, many = `${one}s`) => `${number(value)} ${value === 1 ? one : many}`;
+
+/** "4 Red Yetis and a Longhair Yeti", in the order of how many they are. */
+export function listOf(names: Record<string, number>, most = 3): string {
+  const sorted = Object.entries(names).sort(([, a], [, b]) => b - a);
+  const shown = sorted.slice(0, most).map(([name, times]) => `${times} ${name}`);
+  const others = all(sorted.slice(most), ([, times]) => times);
+  if (others > 0) shown.push(count(others, "other"));
+  return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : (shown[0] ?? "nobody");
+}
+
+/** One thing that stands out in a run. The worst ones come first. */
+export interface Finding {
+  is: "bad" | "fair" | "good";
+  text: string;
+}
+
+/** Healing below this part of what the party lost cannot keep it alive for long. */
+const LITTLE_HEALING = 0.6;
+/** Percent of the time in fights. */
+const OFTEN_WITHOUT_ENERGY = 30;
+const OFTEN_STOPPED = 10;
+const OFTEN_DEAD = 3;
+/** A skill with a use in fewer fights than this is hardly worth its place. */
+const HARDLY_USED = 0.1;
+
+export function findings(game: Game, team: Team, run: Run): Finding[] {
+  const found: Finding[] = [];
+  const add = (is: Finding["is"], text: string) => found.push({ is, text });
+  const deaths = run.fights.flatMap((fight) => fight.deaths.map((death) => ({ ...death, fight })));
+  const taken = all(run.members, (it) => it.taken);
+  const healed = all(run.members, (it) => it.was_healed);
+  const size = run.members.length;
+
+  // https://wiki.guildwars.com/wiki/Party_defeated: when all are dead at the same time
+  const wipes = run.shrines.length + (run.error?.includes("wiped") ? 1 : 0);
+  const firstDead = deaths[0];
+  if (wipes > 0 && firstDead) {
+    const last = run.fights.find((fight) => new Set(fight.deaths.map((it) => it.member)).size === size) ?? firstDead.fight;
+    const who = Object.keys(last.killed).length > 0 ? `, after it had killed ${listOf(last.killed)}` : ", and it had killed nobody";
+    add("bad", `The whole party died ${wipes === 1 ? "once" : `${wipes} times`}. The first time was in the fight at ${clock(last.from)}${who}.`);
+  }
+  if (run.left > 0) {
+    const left: Record<string, number> = {};
+    for (const foe of run.foes.filter((it) => it.died === null)) {
+      const { name } = run.kinds[foe.kind]!;
+      left[name] = (left[name] ?? 0) + 1;
+    }
+    add("bad", `${count(run.left, "foe")} ${run.left === 1 ? "is" : "are"} still alive: ${listOf(left)}.`);
+  }
+  const worst = [...run.kinds].sort((a, b) => b.to_party - a.to_party)[0];
+  if (worst && worst.to_party > 0 && deaths.length > 0) {
+    const [skill, numbers] = Object.entries(worst.skills).sort(([, a], [, b]) => damageOf(b) - damageOf(a))[0] ?? [];
+    const with_ = numbers && Number(skill) !== 0 ? `, mostly with ${game.skillName(Number(skill))}` : ", mostly with plain attacks";
+    const part = Math.round((100 * worst.to_party) / Math.max(1, taken));
+    add("bad", `${worst.name} did ${part}% of the damage to the party${with_}.`);
+  }
+  if (deaths.length > 0 && taken > 0 && healed < taken * LITTLE_HEALING) {
+    add("bad", `The party lost ${number(taken)} health in hits and was healed for only ${number(healed)}.`);
+  }
+  const died = run.members
+    .map((member, at) => ({ name: team.members[at]?.name ?? `Member ${at + 1}`, deaths: member.deaths }))
+    .filter((it) => it.deaths >= OFTEN_DEAD)
+    .sort((a, b) => b.deaths - a.deaths);
+  if (died.length > 0) add("bad", `Died most often: ${died.map((it) => `${it.name} (${it.deaths} times)`).join(", ")}.`);
+  run.members.forEach((member, at) => {
+    const name = team.members[at]?.name ?? `Member ${at + 1}`;
+    if (member.without_energy >= OFTEN_WITHOUT_ENERGY) {
+      add("bad", `${name} had fewer than 5 energy for ${Math.round(member.without_energy)}% of the time in fights.`);
+    }
+    if (member.interrupted + member.knocked_down >= OFTEN_STOPPED) {
+      add("fair", `${name} was interrupted ${member.interrupted} times and knocked down ${member.knocked_down} times.`);
+    }
+  });
+  for (const [at, member] of team.members.entries()) {
+    const idle = unused(game, member, run, at);
+    if (idle.length > 0) {
+      const names = idle.map((id) => game.skillName(id)).join(", ");
+      add("fair", `${member.name} hardly used ${names}.`);
+    }
+  }
+  if (deaths.length === 0 && run.left === 0) add("good", "Nobody died.");
+  else if (wipes === 0) add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
+  if (healed >= taken && taken > 0) {
+    add("good", `Healing made up for all ${number(taken)} health that hits took from the party.`);
+  }
+  const best = run.members.map((own, at) => ({ own, at, damage: damageBy(own) })).sort((a, b) => b.damage - a.damage)[0];
+  if (best && best.damage > 0 && size > 1) {
+    const [skill] = Object.entries(best.own.skills).sort(([, a], [, b]) => damageOf(b) - damageOf(a))[0]!;
+    const part = Math.round((100 * best.damage) / all(run.members, damageBy));
+    const how = skill === "0" ? "attacks" : game.skillName(Number(skill));
+    add("good", `${team.members[best.at]?.name} did the most damage, ${part}% of all, and most of that with ${how}.`);
+  }
+  const order = { bad: 0, fair: 1, good: 2 };
+  return found.sort((a, b) => order[a.is] - order[b.is]);
+}
+
+/** Skills that were used in fewer than a tenth of the fights. Those that bring back the dead only count if somebody else died. */
+function unused(game: Game, member: Member, run: Run, at: number): number[] {
+  const own = run.members[at];
+  if (!own || run.fights.length < 3) return [];
+  const isRevival = (id: number) => game.skills.get(id)?.effects.some((it) => it.text.startsWith("resurrect")) ?? false;
+  const isUnused = (id: number) => (own.skills[id]?.used ?? 0) < run.fights.length * HARDLY_USED;
+  const isNeeded = (id: number) => !isRevival(id) || deathsIn(run) > own.deaths;
+  return member.skills.filter((id) => id !== 0 && isUnused(id) && isNeeded(id));
+}

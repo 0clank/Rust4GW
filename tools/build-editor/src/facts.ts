@@ -1,0 +1,135 @@
+// What the page knows about the game: skills, armor, weapons, consumables and maps. All of it comes from the database of the
+// repository and from the tables of `gw-data`, see server/facts.ts.
+
+/** A number of a skill: always the same, or one for each rank from 0 on. */
+export type Grows = number | number[];
+
+export interface Effect {
+  /** With the names of numbers in braces, such as "damage: {amount}". */
+  text: string;
+  numbers: Record<string, Grows>;
+  /** If its numbers go by another attribute than that of the skill. */
+  attribute?: string;
+}
+
+export interface Skill {
+  /** The number of the game, which templates and the simulation use. */
+  id: number;
+  name: string;
+  profession: string | null;
+  attribute: string | null;
+  type: string;
+  elite: boolean;
+  /** Only for players, and not more than three on a bar. */
+  pveOnly: boolean;
+  energy: number | null;
+  adrenaline: number | null;
+  sacrifice: number | null;
+  upkeep: number | null;
+  overcast: number | null;
+  activation: number | null;
+  recharge: number | null;
+  effects: Effect[];
+}
+
+export interface Attribute {
+  /** The number of the game, for templates. */
+  id: number;
+  name: string;
+  isPrimary: boolean;
+}
+
+export interface Profession {
+  /** The number of the game, for templates. */
+  id: number;
+  name: string;
+  armor: number;
+  armorAgainst: { kind: string; armor: number }[];
+  /** What all five pieces of its armor give together. */
+  health: number;
+  energy: number;
+  energyArrows: number;
+  /** The primary one first. */
+  attributes: Attribute[];
+}
+
+export interface Given {
+  what: string;
+  amount: number | null;
+  against?: string;
+  onlyIf?: string;
+  /** Percent. */
+  chance?: number;
+  /** Only the best one of a kind counts. */
+  once?: boolean;
+  text?: string;
+  /** Attributes, conditions or kinds of damage. */
+  of?: string[];
+  /** The amount for each piece of armor, if it is not the same for all. */
+  pieces?: Record<string, number>;
+}
+
+export type UpgradeKind = "runes" | "insignias" | "prefixes" | "suffixes" | "inscriptions" | "inherent";
+
+export interface Upgrade {
+  /** Its name in the original, by which the simulation knows it. */
+  mod: string;
+  digits: string;
+  kind: UpgradeKind;
+  name: string;
+  profession: string | null;
+  /** Kinds of weapons. */
+  fits: string[];
+  gives: Given[];
+}
+
+export interface Weapon {
+  name: string;
+  /** Upgrades go by it: all bows are "bow". */
+  kind: string;
+  /** Nothing if it depends on the item. */
+  attribute: string | null;
+  damage: [number, number] | null;
+  attackTime: number | null;
+  hands: number;
+  armor: number | null;
+  energy: number | null;
+  /** Percent. */
+  fasterRecharge: number | null;
+}
+
+export interface Consumable {
+  /** The number of its effect, by which the simulation knows it. */
+  effect: number;
+  item: string;
+  minutes: number;
+  wholeParty: boolean;
+  gives: { what: string; amount: number; of: string | null }[];
+}
+
+export interface Hero {
+  id: number;
+  name: string;
+  /** Nothing for mercenaries, who can have any. */
+  profession: string | null;
+}
+
+export interface GameMap {
+  id: number;
+  name: string;
+  /** Foes of hard mode by name, the most frequent first. */
+  foes: { name: string; count: number }[];
+}
+
+export interface Facts {
+  professions: Profession[];
+  skills: Skill[];
+  /** Names of all skills of the game by their number, also of those nobody can put on a bar. */
+  skillNames: Record<number, string>;
+  upgrades: Upgrade[];
+  weapons: Weapon[];
+  consumables: Consumable[];
+  heroes: Hero[];
+  stones: string[];
+  maps: GameMap[];
+}

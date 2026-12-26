@@ -1,0 +1,2 @@
+# Windows does not find labels in a batch file without these line ends
+*.cmd text eol=crlf

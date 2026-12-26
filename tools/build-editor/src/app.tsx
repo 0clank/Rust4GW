@@ -1,0 +1,463 @@
+// The page: the party on the left, and beside it the chosen member, food and buffs, or the simulation.
+
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Hero } from "./facts";
+import { examples } from "./examples";
+import { Armor, Attributes, Weapons } from "./gear";
+import { capital, type Game, type Sum } from "./numbers";
+import { mistakes, templateOf, withProfession, withSecondary, withTemplate } from "./rules";
+import { Simulation, useSimulations } from "./simulation";
+import { Bar, SkillList } from "./skills";
+import { forgetTeam, keepOpen, packed, savedTeams, saveTeam } from "./store";
+import { Supplies } from "./supplies";
+import { MOST_HEROES, newMember, newTeam, readTeam, type Member, type Team } from "./team";
+import { Choose, hint, HintLayer, SkillPicture, SumCard } from "./ui";
+
+type View = number | "supplies" | "simulation";
+
+const MOST_UNDONE = 100;
+
+interface History {
+  before: Team[];
+  now: Team;
+  after: Team[];
+}
+
+export function App({ game, first, isBroken }: { game: Game; first: Team | null; isBroken: boolean }) {
+  const all = useMemo(() => examples(game), [game]);
+  const [{ before, now: team, after }, setHistory] = useState<History>(() => ({
+    before: [],
+    now: first ?? all[0]!.team,
+    after: [],
+  }));
+  const [view, setView] = useState<View>(0);
+  const [slot, setSlot] = useState(0);
+  const [said, setSaid] = useState(isBroken ? "The link does not hold a team that can be read." : "");
+  const [saved, setSaved] = useState(savedTeams);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const simulations = useSimulations(game);
+
+  const change = (next: Team) =>
+    setHistory((it) => ({ before: [...it.before, it.now].slice(-MOST_UNDONE), now: next, after: [] }));
+  const undo = () =>
+    setHistory((it) => {
+      const last = it.before.at(-1);
+      return last ? { before: it.before.slice(0, -1), now: last, after: [it.now, ...it.after] } : it;
+    });
+  const redo = () =>
+    setHistory((it) => {
+      const [next, ...others] = it.after;
+      return next ? { before: [...it.before, it.now], now: next, after: others } : it;
+    });
+  const open = (next: Team) => {
+    change(next);
+    setView(0);
+    setSlot(0);
+    dialog.current?.close();
+  };
+
+  useEffect(() => keepOpen(team), [team]);
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(""), 6_000);
+    return () => clearTimeout(timer);
+  }, [said]);
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      const isWriting = event.target instanceof HTMLInputElement && event.target.type !== "checkbox";
+      if (!(event.ctrlKey || event.metaKey) || isWriting) return;
+      const key = event.key.toLowerCase();
+      if (key === "z") (event.shiftKey ? redo : undo)();
+      else if (key === "y") redo();
+      else return;
+      event.preventDefault();
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, []);
+
+  const at = typeof view === "number" ? Math.min(view, team.members.length - 1) : null;
+  const taken = new Set(team.members.map((it) => it.hero));
+  const free = game.facts.heroes.filter((it) => !taken.has(it.id));
+
+  const copyLink = async () => {
+    const link = `${location.origin}${location.pathname}#team=${await packed(team)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setSaid("The link is copied. It works in every build editor.");
+    } catch {
+      setSaid("The browser did not let the link be copied.");
+    }
+  };
+  const download = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(team, null, 2)], { type: "application/json" }));
+    link.download = `${team.name.replace(/[^\w -]+/g, "").trim() || "team"}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
+  };
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    let read: Team | null = null;
+    try {
+      read = readTeam(JSON.parse(await file.text()));
+    } catch {
+      // It is said below
+    }
+    if (read) open(read);
+    else setSaid(`${file.name} is no team of the build editor.`);
+  };
+
+  return (
+    <>
+      <header class="top">
+        <h1>Build editor</h1>
+        <label class="teamname">
+          <span class="unseen">Name of the team</span>
+          <input value={team.name} onChange={(event) => change({ ...team, name: event.currentTarget.value.trim() || "Team" })} />
+        </label>
+        <div class="tools">
+          <button type="button" onClick={() => dialog.current?.showModal()}>
+            Open
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSaved(saveTeam(team));
+              setSaid(`${team.name} is saved in this browser.`);
+            }}
+          >
+            Save
+          </button>
+          <button type="button" onClick={() => void copyLink()}>
+            Copy link
+          </button>
+          <button type="button" onClick={download}>
+            Download
+          </button>
+          <button type="button" disabled={before.length === 0} onClick={undo}>
+            Undo
+          </button>
+          <button type="button" disabled={after.length === 0} onClick={redo}>
+            Redo
+          </button>
+        </div>
+        <p class="said" role="status">
+          {said}
+        </p>
+      </header>
+      <div class="frame">
+        <nav aria-label="Team">
+          <ol class="party">
+            {team.members.map((member, index) => (
+              <Row key={member.hero ?? "you"} game={game} team={team} member={member} isShown={at === index} show={() => setView(index)} />
+            ))}
+          </ol>
+          {team.members.length <= MOST_HEROES && (
+            <Choose
+              label="Add a hero"
+              hidden
+              value={null}
+              none="Add a hero"
+              groups={heroGroups(free)}
+              choose={(id) => {
+                const hero = free.find((it) => String(it.id) === id);
+                if (!hero) return;
+                const member = newMember(hero.id, hero.name, hero.profession ?? "warrior");
+                change({ ...team, members: [...team.members, member] });
+                setView(team.members.length);
+                setSlot(0);
+              }}
+            />
+          )}
+          <button type="button" class="view" aria-current={view === "supplies"} onClick={() => setView("supplies")}>
+            Food and buffs
+            <span class="quiet">
+              {team.consumables.length + team.blessings.length + team.stones.length || "none"}
+            </span>
+          </button>
+          <button type="button" class="view" aria-current={view === "simulation"} onClick={() => setView("simulation")}>
+            Simulation
+            <span class="quiet">{simulations.running ? "running" : game.facts.maps.find((it) => it.id === team.map)?.name}</span>
+          </button>
+          <label class="notes">
+            <span>Notes</span>
+            <textarea rows={4} value={team.notes} onChange={(event) => change({ ...team, notes: event.currentTarget.value })} />
+          </label>
+        </nav>
+        <main>
+          {at !== null && (
+            <OneMember
+              key={team.members[at]!.hero ?? "you"}
+              game={game}
+              team={team}
+              at={at}
+              free={free}
+              slot={slot}
+              chooseSlot={setSlot}
+              change={change}
+              remove={() => {
+                change({ ...team, members: team.members.filter((_, index) => index !== at) });
+                setView(at - 1);
+              }}
+            />
+          )}
+          {view === "supplies" && <Supplies game={game} team={team} change={change} />}
+          {view === "simulation" && (
+            <Simulation game={game} team={team} change={change} simulations={simulations} open={open} />
+          )}
+        </main>
+      </div>
+      <dialog
+        ref={dialog}
+        aria-labelledby="open-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div class="inside">
+          <div class="line">
+            <h2 id="open-title">Open a team</h2>
+            <button type="button" onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
+          <p class="quiet">It takes the place of the open one. Undo brings that back.</p>
+          <h3>Examples</h3>
+          <ul class="choices">
+            {all.map((it) => (
+              <li key={it.team.name}>
+                <button type="button" onClick={() => open(it.team)}>
+                  <b>{it.team.name}</b>
+                  <span class={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
+                  <span>{it.team.notes}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h3>Saved in this browser</h3>
+          {saved.length === 0 && <p class="quiet">None yet. Save keeps the open team here.</p>}
+          <ul class="choices">
+            {saved.map((it) => (
+              <li key={it.name}>
+                <button type="button" onClick={() => open(it)}>
+                  <b>{it.name}</b>
+                  <span>{it.members.map((own) => own.name).join(", ")}</span>
+                </button>
+                <button type="button" class="plain" aria-label={`Delete ${it.name}`} onClick={() => setSaved(forgetTeam(it.name))}>
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div class="line">
+            <button type="button" onClick={() => open(newTeam())}>
+              Begin with an empty team
+            </button>
+            <label class="file">
+              Open a downloaded team
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  void upload(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </dialog>
+      <HintLayer />
+    </>
+  );
+}
+
+const asChoice = (hero: Hero) => ({ value: String(hero.id), text: hero.name });
+
+function heroGroups(heroes: Hero[]) {
+  const professions = [...new Set(heroes.map((it) => it.profession))].filter((it) => it !== null).sort();
+  return [
+    ...professions.map((name) => ({
+      name: capital(name),
+      choices: heroes.filter((it) => it.profession === name).map(asChoice),
+    })),
+    { name: "Any profession", choices: heroes.filter((it) => it.profession === null).map(asChoice) },
+  ];
+}
+
+function professionsOf({ profession, secondary }: Member): string {
+  return secondary ? `${capital(profession)} / ${capital(secondary)}` : capital(profession);
+}
+
+function Row(props: { game: Game; team: Team; member: Member; isShown: boolean; show: () => void }) {
+  const { game, team, member, isShown, show } = props;
+  const wrong = mistakes(game, team, member).length;
+  return (
+    <li>
+      <button type="button" class={`row of-${member.profession}`} aria-current={isShown} onClick={show}>
+        <span class="line">
+          <b>{member.name}</b>
+          <span class="quiet">{professionsOf(member)}</span>
+          {wrong > 0 && (
+            <span class="flag" title="The game would not allow it">
+              {wrong}
+              <span class="unseen"> {wrong === 1 ? "mistake" : "mistakes"}</span>
+            </span>
+          )}
+        </span>
+        <span class="mini">
+          {member.skills.map((id, at) => (
+            <SkillPicture key={at} game={game} id={id} />
+          ))}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function OneMember(props: {
+  game: Game;
+  team: Team;
+  at: number;
+  free: Hero[];
+  slot: number;
+  chooseSlot: (slot: number) => void;
+  change: (team: Team) => void;
+  remove: () => void;
+}) {
+  const { game, team, at, free, slot, chooseSlot, remove } = props;
+  const member = team.members[at]!;
+  const numbers = useMemo(() => game.numbers(team, member), [game, team, member]);
+  const wrong = mistakes(game, team, member);
+  const change = (next: Member) =>
+    props.change({ ...team, members: team.members.map((it, index) => (index === at ? next : it)) });
+  const hero = game.facts.heroes.find((it) => it.id === member.hero);
+  const professions = game.facts.professions.map(({ name }) => ({ value: name, text: capital(name) }));
+  const shared = { game, team, member, numbers, change, slot, choose: chooseSlot };
+  const total = (name: string, sum: Sum) => (
+    <div tabIndex={0} {...hint(() => <SumCard name={name} sum={sum} />)}>
+      <dt>{name}</dt>
+      <dd>{sum.total}</dd>
+    </div>
+  );
+
+  return (
+    <div class={`member of-${member.profession}`}>
+      <div class="who">
+        {member.hero === null ? (
+          <h2>{member.name}</h2>
+        ) : (
+          <Choose
+            label="Hero"
+            hidden
+            value={String(member.hero)}
+            groups={heroGroups([...(hero ? [hero] : []), ...free])}
+            choose={(id) => {
+              const other = free.find((it) => String(it.id) === id);
+              if (!other) return;
+              const renamed = { ...member, hero: other.id, name: other.name };
+              change(other.profession ? withProfession(game, renamed, other.profession) : renamed);
+            }}
+          />
+        )}
+        {hero?.profession ? (
+          <p class="fixed">{capital(member.profession)}</p>
+        ) : (
+          <Choose
+            label="Profession"
+            value={member.profession}
+            groups={[{ choices: professions }]}
+            choose={(name) => name && change(withProfession(game, member, name))}
+          />
+        )}
+        <Choose
+          label="Second profession"
+          value={member.secondary}
+          none="None"
+          groups={[{ choices: professions.filter((it) => it.value !== member.profession) }]}
+          choose={(name) => change(withSecondary(game, member, name))}
+        />
+        <dl class="totals">
+          {total("Health", numbers.health)}
+          {total("Energy", numbers.energy)}
+          {total("Energy regeneration", numbers.energyArrows)}
+          {total("Armor", numbers.armor)}
+        </dl>
+        {member.hero !== null && (
+          <button type="button" class="plain" onClick={remove}>
+            Remove {member.name}
+          </button>
+        )}
+      </div>
+      <Bar {...shared} />
+      <TemplateCode game={game} member={member} change={change} />
+      {wrong.length > 0 && (
+        <ul class="mistakes">
+          {wrong.map((it) => (
+            <li key={it}>{it}</li>
+          ))}
+        </ul>
+      )}
+      <div class="halves">
+        <SkillList {...shared} />
+        <div class="gear">
+          <Attributes {...shared} />
+          <Armor {...shared} />
+          <Weapons {...shared} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The code by which the game shares skills and attributes. A new one is taken over as soon as it is complete. */
+function TemplateCode({ game, member, change }: { game: Game; member: Member; change: (member: Member) => void }) {
+  const code = templateOf(game, member);
+  const [written, setWritten] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  const read = (text: string) => {
+    const wanted = text.trim();
+    setWritten(text);
+    setSaid("");
+    if (wanted === "" || wanted === code) return;
+    try {
+      change(withTemplate(game, member, wanted));
+      setWritten(null);
+    } catch (error) {
+      setSaid(error instanceof Error ? `${error.message}.` : "This is no template code.");
+    }
+  };
+  return (
+    <div class="code">
+      <label>
+        <span>Template code</span>
+        <input
+          spellcheck={false}
+          autocomplete="off"
+          value={written ?? code}
+          onFocus={(event) => event.currentTarget.select()}
+          onInput={(event) => read(event.currentTarget.value)}
+          onBlur={() => {
+            setWritten(null);
+            setSaid("");
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          navigator.clipboard.writeText(code).then(
+            () => setSaid("Copied. Paste it in the game to load it."),
+            () => setSaid("The browser did not let it be copied."),
+          );
+        }}
+      >
+        Copy
+      </button>
+      <p class="quiet" role="status">
+        {said || "Paste a code from the game here to use it."}
+      </p>
+    </div>
+  );
+}
