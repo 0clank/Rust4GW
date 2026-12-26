@@ -1618,10 +1618,9 @@ fn a_run_is_recorded_only_if_the_user_wants_it() {
     let of = |kind| lines.iter().filter(move |line| line["is"] == kind);
     assert_eq!(lines[0]["bot"], "Mount Qinkai, first group");
     assert_eq!(of("map").count(), 1);
-    assert_eq!(
-        of("message").next().unwrap()["text"],
-        "<character> has arrived"
-    );
+    // The recorder may warn before that: it looks in real time, but the simulated game stands still until the bot waits
+    let mut said = of("message").filter(|line| line["level"] == "info");
+    assert_eq!(said.next().unwrap()["text"], "<character> has arrived");
     assert!(of("places").count() > 0);
     let last = lines.last().unwrap();
     assert_eq!(
