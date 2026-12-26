@@ -346,6 +346,8 @@ struct Stay {
     kinds: BTreeMap<u32, Kind>,
     /// Models that are spirits, also those that the recording has as foes.
     spirits: BTreeSet<u32>,
+    /// Models of foes that were seen walking, which no spirit does.
+    walkers: BTreeSet<u32>,
     ground: Option<Ground>,
 }
 
@@ -1498,6 +1500,7 @@ impl Stay {
             jumped: None,
             kinds: BTreeMap::new(),
             spirits: BTreeSet::new(),
+            walkers: BTreeSet::new(),
             ground: None,
         }
     }
@@ -1514,6 +1517,8 @@ impl Stay {
         self.visit.hard = is_hard;
         // A ritualist makes them in a fight, so they have no place on the map
         self.spirits.extend(spirits_by_name(&self.kinds));
+        // At the exit of Bukdek Byway stands a friend of the kind of 18 foes, whom the game shows as a spirit
+        self.spirits.retain(|model| !self.walkers.contains(model));
         self.kinds.retain(|model, _| !self.spirits.contains(model));
         self.spawns
             .retain(|foe| !self.spirits.contains(&foe.first.model));
@@ -1804,6 +1809,9 @@ impl Stay {
             let away = party.map(|other| distance((other.x, other.y), here));
             let away = away.min_by(f32::total_cmp).unwrap_or(f32::MAX);
             // Some use a skill while nobody is near, which looks like fighting
+            if place.v > 0 {
+                self.walkers.insert(kind.0);
+            }
             let is_quick = place.v > WALKING;
             let is_after_us =
                 (away <= range::SPIRIT && (place.f || is_quick)) || (place.f && is_quick);
