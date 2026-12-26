@@ -61,6 +61,8 @@ struct Fight {
 /// What a run comes to.
 struct Summary {
     bot: String,
+    /// For so long the user played, not the bot.
+    by_hand: u64,
     /// `None`: the file has no end. `Some(None)`: finished.
     end: Option<Option<String>>,
     time: u64,
@@ -137,7 +139,7 @@ impl Runs {
             let _ = writeln!(
                 out,
                 "{name} | {} | {} | {} | {} | {} | {} | {} | {}% | {}",
-                run.bot,
+                run.who_played(),
                 run.result(),
                 clock(run.time),
                 run.fights.len(),
@@ -278,6 +280,7 @@ impl Summary {
     fn of(entries: &[Entry]) -> Self {
         let mut run = Self {
             bot: "by hand".into(),
+            by_hand: 0,
             end: None,
             time: entries.last().map_or(0, |entry| entry.t),
             maps: Vec::new(),
@@ -292,6 +295,7 @@ impl Summary {
         let mut people = People::default();
         let mut health = BTreeMap::new();
         let mut me = None;
+        let mut taken_over = None;
         // The start of a fight is only known afterwards
         let mut healths = Vec::new();
         let mut skills = Vec::new();
@@ -375,10 +379,15 @@ impl Summary {
                 What::Message { level, text } if level == "warning" || level == "error" => {
                     run.warnings.push((*t, format!("{level}: {text}")));
                 }
+                What::User { plays: true } => taken_over = taken_over.or(Some(*t)),
+                What::User { plays: false } => {
+                    run.by_hand += taken_over.take().map_or(0, |since| t - since);
+                }
                 What::End { error } => run.end = Some(error.clone()),
                 _ => {}
             }
         }
+        run.by_hand += taken_over.map_or(0, |since| run.time - since);
         run.skills = count(&skills, 0, u64::MAX);
         for fight in &mut run.fights {
             let from = fight.from.saturating_sub(LEAD);
@@ -430,10 +439,17 @@ impl Summary {
         }
     }
 
+    fn who_played(&self) -> String {
+        match self.by_hand {
+            0 => self.bot.clone(),
+            time => format!("{} (played by hand for {})", self.bot, clock(time)),
+        }
+    }
+
     fn line(&self) -> String {
         format!(
             "{}, {}, {}, {} foes killed, {} party deaths",
-            self.bot,
+            self.who_played(),
             self.result(),
             clock(self.time),
             self.killed(),
@@ -683,6 +699,25 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn runs_say_for_how_long_the_user_played() {
+        let home = Home::new("by-hand");
+        // From 0:01 to 0:03, and from 0:10 on until the program was closed
+        let taken_over = r#"{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":1,"bot":"Test","file":"test.json"}
+{"t":1000,"is":"user","plays":true}
+{"t":3000,"is":"user","plays":false}
+{"t":10000,"is":"user","plays":true}
+{"t":70000,"is":"message","level":"info","text":"on and on"}"#;
+        fs::write(home.0.join(FOLDER).join("b.jsonl"), taken_over).unwrap();
+        let runs = Runs::new(&home.0);
+        let list = runs.list().unwrap();
+        assert!(list.contains("b.jsonl: Test (played by hand for 1:02), no end, 1:10"));
+        assert!(list.contains("a.jsonl: Test, failed"));
+        let names = ["a.jsonl".to_owned(), "b.jsonl".to_owned()];
+        let compared = runs.compare(&names).unwrap();
+        assert!(compared.contains("b.jsonl | Test (played by hand for 1:02) | no end"));
     }
 
     #[test]
