@@ -12,7 +12,7 @@ use gw_sim::{Entry, Happened, Sim, Who, World};
 use serde::Serialize;
 use serde_json::json;
 
-use super::{Answer, CALM, Place, Run};
+use super::{Answer, CALM, Place, Run, VERSION};
 
 /// Between two looks at the party.
 const EVERY: Duration = Duration::from_millis(500);
@@ -139,6 +139,7 @@ pub fn map(home: &Path, map: &Place) -> Answer<String> {
         .collect();
     let line = json!({
         "is": "map",
+        "version": VERSION,
         "id": map.id.0,
         "start": whole(map.start),
         "shrines": map.shrines.iter().map(|(at, _)| whole(*at)).collect::<Vec<_>>(),

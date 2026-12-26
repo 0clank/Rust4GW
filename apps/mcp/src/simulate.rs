@@ -326,6 +326,9 @@ impl Options {
     }
 }
 
+/// Runs of different versions cannot be compared, see `docs/versions.md`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = crate::way::map(&options.map)?;
     let database = world::keep_open(home)?;
@@ -426,7 +429,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         Ok((run, error))
     };
-    let mut out = String::new();
+    let mut out = format!("Played by the bot of version {VERSION}\n");
     let mut runs = Vec::new();
     let seeds: Vec<u64> = (0..options.runs).map(|it| options.seed + it).collect();
     for result in all_at_once(&seeds, |seed| play(*seed)) {

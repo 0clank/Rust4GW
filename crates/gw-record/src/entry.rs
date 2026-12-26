@@ -27,6 +27,8 @@ pub enum What {
         bot: Option<String>,
         /// Its file.
         file: Option<String>,
+        /// The version of this program, see `docs/versions.md`. Not in recordings from before there were any.
+        program: Option<String>,
     },
     /// All agents before it are gone.
     Map {

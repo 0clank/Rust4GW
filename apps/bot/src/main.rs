@@ -63,7 +63,7 @@ fn main() {
             ))),
             window_min_size: Some(size(px(760.), px(480.))),
             titlebar: Some(TitlebarOptions {
-                title: Some("Rust4GW".into()),
+                title: Some(concat!("Rust4GW ", env!("CARGO_PKG_VERSION")).into()),
                 ..Default::default()
             }),
             ..Default::default()
