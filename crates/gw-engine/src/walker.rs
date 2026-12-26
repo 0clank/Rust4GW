@@ -518,7 +518,7 @@ impl Walker {
                     .flatten();
                 let search = here.as_ref().unwrap_or(search);
                 if (stops.foes && self.has_foes(&view, Some(search)))
-                    || self.is_hunt_due(&view, search, stops, now)
+                    || self.is_hunt_due(&view, search, stops)
                 {
                     return Ok(Walked::Interrupted);
                 }

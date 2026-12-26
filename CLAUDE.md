@@ -80,11 +80,3 @@ cargo test --workspace
 ```
 
 While working, test only your own crate with `-p <crate>`. Report a check that could not run as not run.
-
-On the user's PC, build with few cores and at low priority, because they play and work there at the same time and all cores make it
-hot. In PowerShell:
-
-```powershell
-(Get-Process -Id $PID).PriorityClass = 'BelowNormal'  # cargo and the compilers take it over
-cargo build --release -j 4 -p bot -p mcp
-```

@@ -104,9 +104,6 @@ const BACK: f32 = 1_500.0;
 /// So often in a row, the player can be off the ground.
 const OFF_GROUND: u32 = 5;
 const TELL_PAUSE: Duration = Duration::from_secs(60);
-/// The foes of a group come onto the compass one after the other. The plan is made anew this long after the first of them, and not
-/// for each one: every new plan takes up to 0.1 seconds, and sends another command to walk. The ways are as long as without waiting.
-const GROUP_PAUSE: Duration = Duration::from_millis(1_500);
 
 /// Somebody whom the plan leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,8 +144,6 @@ pub(super) struct Swept {
     sighted: HashMap<AgentId, Position>,
     /// Those that the plan was made with.
     planned: HashSet<AgentId>,
-    /// Since when there are foes that the plan does not know.
-    unplanned_since: Option<Duration>,
     /// Where recordings show foes, without the places that the player has looked at since. As long as there are any, only they
     /// and the foes that were seen are gone to, and not the rest of the ground.
     expected: BTreeMap<usize, Position>,
@@ -188,7 +183,6 @@ impl Swept {
         self.marked_at = None;
         self.sighted.clear();
         self.planned.clear();
-        self.unplanned_since = None;
         self.expected.clear();
         self.trail.clear();
     }
@@ -602,28 +596,16 @@ impl Walker {
 
     /// Whether a walk ends because of a foe that is too far away for a fight.
     // AutoSweep.au3: AutoSweepWalkPath
-    pub(super) fn is_hunt_due(
-        &mut self,
-        view: &View,
-        search: &Search,
-        stops: Stops,
-        now: Duration,
-    ) -> bool {
+    pub(super) fn is_hunt_due(&self, view: &View, search: &Search, stops: Stops) -> bool {
         match stops.hunted {
             Some(hunted) => !self.prey(view).any(|foe| foe.id == hunted),
-            None => self.find_prey(view, search).is_some() || stops.seen && self.is_plan_old(now),
+            None => {
+                // A new foe changes the plan
+                let mut known = self.swept.sighted.keys();
+                let is_new = |foe| !self.swept.planned.contains(foe);
+                self.find_prey(view, search).is_some() || stops.seen && known.any(is_new)
+            }
         }
-    }
-
-    /// A new foe changes the plan, but the others of its group come first.
-    fn is_plan_old(&mut self, now: Duration) -> bool {
-        let mut known = self.swept.sighted.keys();
-        if !known.any(|foe| !self.swept.planned.contains(foe)) {
-            self.swept.unplanned_since = None;
-            return false;
-        }
-        let since = *self.swept.unplanned_since.get_or_insert(now);
-        now.saturating_sub(since) >= GROUP_PAUSE
     }
 
     // AutoSweep.au3: AutoSweepFoeFilter
@@ -762,7 +744,6 @@ impl Walker {
         let next = tour.next(&self.ground, search_here, is_open, cover, &goals);
         self.swept.tour = tour;
         self.swept.planned = self.swept.sighted.keys().copied().collect();
-        self.swept.unplanned_since = None;
         self.swept.goal.clear();
         self.swept.to_meet.clear();
         let Some(stop) = next else {
