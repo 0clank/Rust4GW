@@ -376,8 +376,8 @@ struct Run {
     since: u64,
     /// As it was first seen, if it ran then already.
     first: Option<Spawn>,
-    /// Where it was on this run, and how fast.
-    looks: Vec<(Point, u32)>,
+    /// When and where it was on this run, and how fast.
+    looks: Vec<(u64, Point, u32)>,
 }
 
 impl Run {
@@ -392,21 +392,25 @@ impl Run {
 }
 
 impl FoeLog {
-    const fn new(first: Spawn) -> Self {
+    /// `t` is when it came into sight.
+    const fn new(first: Spawn, t: u64) -> Self {
         Self {
             first,
             way: Vec::new(),
+            times: Vec::new(),
+            since: (t / 1_000) as u32,
             speeds: Counts::new(),
             watched: 0,
         }
     }
 
     /// It is here in peace.
-    fn goes(&mut self, here: Point, speed: u32) {
+    fn goes(&mut self, t: u64, here: Point, speed: u32) {
         let last = self.way.last().copied();
         let last = last.unwrap_or((self.first.x, self.first.y));
         if distance(last, here) >= STEP && self.way.len() < MOST_POINTS {
             self.way.push(here);
+            self.times.push((t / 1_000) as u32);
         }
         if speed > 0 {
             count(&mut self.speeds, in_tens(speed));
@@ -1845,7 +1849,7 @@ impl Stay {
                     let place = foe.spawn.unwrap_or(self.spawns.len());
                     foe.spawn = Some(place);
                     self.spawn_of.insert(who, place);
-                    let log = FoeLog::new(first);
+                    let log = FoeLog::new(first, t);
                     match self.spawns.get_mut(place) {
                         Some(before) => *before = log,
                         None => self.spawns.push(log),
@@ -1891,20 +1895,20 @@ impl Stay {
                     self.running.retain(|it| (it.model, it.x, it.y) != place);
                     foe.spawn = Some(self.spawns.len());
                     self.spawn_of.insert(who, self.spawns.len());
-                    self.spawns.push(FoeLog::new(first));
+                    self.spawns.push(FoeLog::new(first, foe.placed_at));
                 }
                 if let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index)) {
-                    for (point, speed) in run.looks {
-                        spawn.goes(point, speed);
+                    for (then, point, speed) in run.looks {
+                        spawn.goes(then, point, speed);
                     }
                 }
             }
             if let Some(run) = &mut foe.run {
-                run.looks.push((here, place.v));
+                run.looks.push((t, here, place.v));
             } else if !foe.is_disturbed
                 && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
             {
-                spawn.goes(here, place.v);
+                spawn.goes(t, here, place.v);
             }
             let is_disturbed = foe.is_disturbed;
             let runs = foe.run.is_some();
