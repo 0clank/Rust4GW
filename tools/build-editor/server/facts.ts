@@ -288,7 +288,6 @@ function readBasics(db: Database): Facts["basics"] {
     titles: rows(db, "SELECT * FROM title_rank ORDER BY title").map((row) => ({
       name: text(row.title),
       highest: Number(row.highest),
-      ofPlayer: Number(row.of_player),
     })),
     blessings: blessings.map((row) => ({
       side: row.side as Side,

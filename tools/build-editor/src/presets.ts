@@ -137,7 +137,7 @@ export function withBuild(game: Game, member: Member, build: Wanted): Member {
 
 /** The team plays where the one before it did. Without a build for the player that one stays. */
 export function teamFrom(game: Game, preset: TeamPreset, before: Team): Team {
-  const { map, titles } = before;
+  const { map } = before;
   const taken = new Set(preset.heroes.flatMap((it) => it.hero ?? []));
   const heroes = preset.heroes.map((it) => {
     if (it.hero) return memberFrom(game, it);
@@ -158,5 +158,5 @@ export function teamFrom(game: Game, preset: TeamPreset, before: Team): Team {
   ].join("\n");
   const first = preset.player ? memberFrom(game, preset.player) : (before.members[0] ?? newTeam(game.basics).members[0]!);
   const members = [first, ...heroes];
-  return { ...newTeam(game.basics), name, notes, members, map, titles };
+  return { ...newTeam(game.basics), name, notes, members, map };
 }

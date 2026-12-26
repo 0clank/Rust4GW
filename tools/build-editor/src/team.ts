@@ -75,8 +75,11 @@ export function newMember(hero: number | null, name: string, profession: string)
   };
 }
 
-/** What the player has if nobody chooses. */
-const usualTitles = ({ titles }: Basics) => Object.fromEntries(titles.map((it) => [it.name, it.ofPlayer]));
+/** The highest rank of each title that nobody has chosen a rank for. */
+function readTitles({ titles }: Basics, value: unknown): Team["titles"] {
+  const chosen = isObject(value) ? value : {};
+  return Object.fromEntries(titles.map(({ name, highest }) => [name, whole(chosen[name], 0, highest, highest)]));
+}
 
 export function newTeam(basics: Basics): Team {
   return {
@@ -86,7 +89,7 @@ export function newTeam(basics: Basics): Team {
     consumables: [],
     blessings: [],
     stones: [],
-    titles: usualTitles(basics),
+    titles: readTitles(basics, null),
     map: 196,
   };
 }
@@ -99,9 +102,9 @@ const whole = (value: unknown, least: number, most: number, otherwise: number) =
   Number.isInteger(value) ? Math.min(Math.max(value as number, least), most) : otherwise;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-function readRanks(value: unknown, most: (name: string) => number): Record<string, number> {
+function readPoints(value: unknown, most: number): Record<string, number> {
   if (!isObject(value)) return {};
-  const ranks = Object.entries(value).map(([name, rank]) => [name, whole(rank, 0, most(name), 0)] as const);
+  const ranks = Object.entries(value).map(([name, rank]) => [name, whole(rank, 0, most, 0)] as const);
   return Object.fromEntries(ranks.filter(([, rank]) => rank > 0));
 }
 
@@ -135,7 +138,7 @@ function readMember(basics: Basics, value: unknown): Member | null {
     profession: value.profession,
     secondary: name(value.secondary),
     skills: Array.from({ length: SLOTS }, (_, slot) => whole(skills[slot], 0, 100_000, 0)),
-    points: readRanks(value.points, () => basics.costs.length - 1),
+    points: readPoints(value.points, basics.costs.length - 1),
     headgear: name(value.headgear),
     armor,
     main: readHeld(value.main),
@@ -149,7 +152,6 @@ export function readTeam(basics: Basics, value: unknown): Team | null {
   const members = list(value.members).map((it) => readMember(basics, it)).filter((it) => it !== null);
   const player = members.find((it) => it.hero === null);
   if (!player) return null;
-  const highest = (name: string) => basics.titles.find((it) => it.name === name)?.highest ?? 0;
   const heroes = members.filter((it, at) => it.hero !== null && members.findIndex((other) => other.hero === it.hero) === at);
   return {
     name: text(value.name, "Team"),
@@ -158,7 +160,7 @@ export function readTeam(basics: Basics, value: unknown): Team | null {
     consumables: list(value.consumables).filter((it) => Number.isInteger(it)) as number[],
     blessings: list(value.blessings).filter((it) => it === "kurzick" || it === "luxon"),
     stones: list(value.stones).filter((it) => typeof it === "string"),
-    titles: { ...usualTitles(basics), ...readRanks(value.titles, highest) },
+    titles: readTitles(basics, value.titles),
     map: whole(value.map, 1, 10_000, 196),
   };
 }
