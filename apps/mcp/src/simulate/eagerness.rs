@@ -4,19 +4,19 @@
 //! ready: warriors used Endure Pain at a quarter of their chances, and rangers Escape at one of twelve.
 
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
-/// often than another one they take it. Fitted to 18,000 recorded skills of foes on 20 maps until simulated ones began them as often. On
+/// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
-const EAGERNESS: [(u32, f32); 241] = [
+const EAGERNESS: [(u32, f32); 240] = [
     (348, 4.1),   // "Watch Yourself!"
     (1052, 1.19), // Accumulated Pain
     (257, 3.6),   // Aegis
     (174, 0.44),  // Aftershock
     (225, 0.29),  // Air Attunement
-    (1246, 1.14), // Ancestors' Rage
+    (1246, 1.36), // Ancestors' Rage
     (85, 2.5),    // Animate Bone Minions
     (435, 1.16),  // Apply Poison
     (804, 0.08),  // Arcane Languor
-    (1085, 0.69), // Ash Blast
+    (1085, 0.99), // Ash Blast
     (180, 0.03),  // Aura of Restoration
     (334, 0.48),  // Axe Rake
     (28, 2.35),   // Backfire
@@ -26,12 +26,12 @@ const EAGERNESS: [(u32, f32); 241] = [
     (101, 1.54),  // Barbs
     (1236, 0.54), // Binding Chains
     (1068, 1.71), // Bitter Chill
-    (941, 0.68),  // Blessed Light
+    (941, 1.13),  // Blessed Light
     (1153, 0.1),  // Blessing of the Kirin
     (973, 5.2),   // Blinding Powder
     (235, 0.16),  // Blurred Vision
     (947, 0.06),  // Brambles
-    (1198, 0.42), // Broad Head Arrow
+    (1198, 0.33), // Broad Head Arrow
     (1258, 0.14), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
     (403, 2.79),  // Called Shot
@@ -54,7 +54,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (1043, 0.27), // Dash
     (775, 0.51),  // Death Blossom
     (952, 1.26),  // Death's Charge
-    (105, 1.36),  // Deathly Swarm
+    (105, 1.62),  // Deathly Swarm
     (812, 0.28),  // Defiant Was Xinrae
     (129, 0.23),  // Defile Flesh
     (1152, 0.98), // Demonic Agility
@@ -79,10 +79,9 @@ const EAGERNESS: [(u32, f32); 241] = [
     (1126, 0.78), // Empathic Removal
     (347, 1.02),  // Endure Pain
     (118, 0.33),  // Enfeebling Blood
-    (1079, 1.46), // Enfeebling Touch
+    (1079, 1.74), // Enfeebling Touch
     (993, 3.2),   // Enraged Smash
     (448, 0.57),  // Escape
-    (40, 0.75),   // Ether Feast
     (959, 0.54),  // Ethereal Light
     (990, 8.0),   // Expunge Enchantments
     (135, 0.68),  // Faintheartedness
@@ -104,7 +103,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (313, 0.8),   // Healing Touch
     (1117, 0.6),  // Heaven's Delight
     (10, 5.0),    // Hex Breaker
-    (214, 0.89),  // Ice Spear
+    (214, 1.03),  // Ice Spear
     (211, 0.42),  // Ice Spikes
     (903, 2.11),  // Icy Prism
     (899, 0.58),  // Images of Remorse
@@ -123,7 +122,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (961, 0.04),  // Lacerate
     (849, 1.84),  // Lacerating Chop
     (824, 1.15),  // Lava Arrows
-    (1251, 1.14), // Life
+    (1251, 1.62), // Life
     (562, 0.56),  // Lightning Orb
     (232, 0.75),  // Lightning Touch
     (142, 0.27),  // Lingering Curse
@@ -131,7 +130,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (215, 1.59),  // Maelstrom
     (908, 1.45),  // Marauder's Shot
     (853, 1.76),  // Melandru's Shot
-    (290, 0.3),   // Mending
+    (290, 0.48),  // Mending
     (185, 2.4),   // Mind Burn
     (49, 0.36),   // Mind Wrack
     (795, 1.82),  // Nightmare Weapon
@@ -146,11 +145,11 @@ const EAGERNESS: [(u32, f32); 241] = [
     (154, 0.75),  // Plague Touch
     (25, 0.2),    // Power Drain
     (803, 1.42),  // Power Leech
-    (931, 1.6),   // Power Return
+    (931, 0.97),  // Power Return
     (394, 0.59),  // Power Shot
     (400, 0.67),  // Precision Shot
     (831, 0.31),  // Primal Rage
-    (295, 3.0),   // Purge Signet
+    (295, 5.2),   // Purge Signet
     (397, 0.8),   // Quick Shot
     (892, 0.79),  // Quivering Blade
     (830, 3.0),   // Ray of Judgment
@@ -195,7 +194,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (96, 1.26),   // Soul Feast
     (273, 0.16),  // Spell Breaker
     (957, 0.86),  // Spell Shield
-    (461, 0.52),  // Spike Trap
+    (461, 0.64),  // Spike Trap
     (1114, 0.72), // Spirit Bond
     (919, 0.53),  // Spirit Burn
     (915, 0.2),   // Spirit Light
@@ -232,7 +231,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (964, 1.6),   // Vengeful Weapon
     (828, 0.68),  // Vile Miasma
     (155, 0.1),   // Vile Touch
-    (1211, 0.58), // Viper's Nest
+    (1211, 0.74), // Viper's Nest
     (764, 8.0),   // Wail of Doom
     (794, 8.0),   // Wailing Weapon
     (1255, 0.2),  // Wanderlust
@@ -241,7 +240,7 @@ const EAGERNESS: [(u32, f32); 241] = [
     (208, 0.23),  // Water Attunement
     (159, 1.97),  // Weaken Armor
     (822, 0.65),  // Weaken Knees
-    (1268, 1.29), // Weapon of Quickening
+    (1268, 1.08), // Weapon of Quickening
     (92, 0.24),   // Well of Blood
     (94, 0.39),   // Well of the Profane
     (1265, 0.21), // Wielder's Boon
