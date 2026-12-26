@@ -68,6 +68,24 @@ impl Held {
         })
     }
 
+    /// Of weapons that only foes have: the lowest and the highest damage, and by how many hundredths of a point the highest grows with
+    /// each level. Swords do not grow.
+    // Neither the original nor the wiki has these three. Worked out from the recorded hits of 13 kinds of foes with such weapons
+    pub fn own_damage(&self) -> Option<((u8, u8), u8)> {
+        let numbers = |ends: &str| {
+            let mut starts = (0..self.mods.len()).step_by(8);
+            starts.find_map(|start| {
+                let digits = self.mods.get(start..start + 8)?.strip_suffix(ends)?;
+                let byte = |at| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok();
+                byte(0).zip(byte(2))
+            })
+        };
+        match numbers("A8A4") {
+            Some(damage) => Some((damage, numbers("C8A4").map_or(0, |(_, grows)| grows))),
+            None => Some((numbers("88A4")?, 0)),
+        }
+    }
+
     /// The one whose rank it needs.
     // GWA2.au3: GetItemReq, GetItemAttribute
     pub fn attribute(&self) -> Option<&'static str> {
