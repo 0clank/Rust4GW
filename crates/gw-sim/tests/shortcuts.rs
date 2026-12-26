@@ -441,7 +441,9 @@ impl Chance {
             .reach(self.one(&[144.0, 1_000.0]))
             .fighter(match self.below(4) {
                 0 => {
-                    let pet = Minion::new(self.fighter(), 300, 144.0);
+                    let own = self.fighter().beast_mastery(self.below(16));
+                    let own = own.slow_attack(self.below(4), SkillId(511), ms(4_000));
+                    let pet = Minion::new(own, 300, 144.0);
                     self.fighter().pet(pet.as_pet(ms(8_000)))
                 }
                 _ => self.fighter(),
@@ -496,7 +498,8 @@ impl Chance {
             self.below(1_000) as f32,
         ));
         let hero = HeroIndex::new(1 + self.below(3) as u8).unwrap();
-        match (self.below(9), foe) {
+        match (self.below(10), foe) {
+            (9, _) => Command::ChangeWeaponSet(WeaponSet::new(1 + self.below(2) as u8).unwrap()),
             (6, _) => Command::CancelAction,
             (7, _) => Command::FlagHero {
                 hero,
@@ -533,7 +536,8 @@ fn fight(number: u32, leaves_nobody_out: bool) -> (Vec<Look>, Vec<Entry>, Lost) 
         _ => field.ground(chance.ground()),
     };
     let map = (0..9).fold(field, |map, number| map.foe(chance.foe(number)));
-    let scenario = Scenario::new(map).player(chance.character(1..5));
+    let player = chance.character(1..5);
+    let scenario = Scenario::new(map).player(player.weapon_set(chance.character(1..5)));
     let heroes = (1..4).map(|hero| (HeroId(hero), chance.character(10 * hero..10 * hero + 5)));
     let heroes: Vec<_> = heroes.collect();
     let scenario = heroes

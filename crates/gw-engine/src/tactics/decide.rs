@@ -33,7 +33,7 @@ const CALLED_SOON: Duration = Duration::from_secs(6);
 // GWA2_ID.au3: region Conditions
 pub(super) const BLIND: SkillId = SkillId(479);
 const BURNING: SkillId = SkillId(480);
-const CRIPPLED: SkillId = SkillId(481);
+pub(super) const CRIPPLED: SkillId = SkillId(481);
 const DISEASE: SkillId = SkillId(483);
 const DAZED: SkillId = SkillId(485);
 const WEAKNESS: SkillId = SkillId(486);
@@ -50,6 +50,8 @@ pub(super) struct Place<'a> {
     pub ready_in: Option<Duration>,
     /// It did not work a moment ago, so others have their turn.
     pub is_resting: bool,
+    /// The foe is out of reach for it, and the player has another weapon set for that.
+    pub is_too_far: bool,
     pub used_at: Option<Duration>,
 }
 
@@ -103,7 +105,22 @@ fn is_up(agent: &Agent) -> bool {
 }
 
 impl Scene<'_> {
-    fn has(&self, id: SkillId) -> bool {
+    /// The same for a player who is a little different.
+    pub fn seen_by<'b>(&'b self, me: &'b Agent) -> Scene<'b> {
+        Scene {
+            me,
+            foe: if self.foe.id == me.id { me } else { self.foe },
+            agents: self.agents,
+            effects: self.effects.clone(),
+            blocking: self.blocking.clone(),
+            used_on: self.used_on,
+            now: self.now,
+            made: self.made,
+            book: self.book,
+        }
+    }
+
+    pub fn has(&self, id: SkillId) -> bool {
         self.effects.iter().any(|(effect, _)| *effect == id)
     }
 
@@ -521,6 +538,9 @@ impl Scene<'_> {
         }
         if place.is_resting {
             return Some("did not work a moment ago".into());
+        }
+        if place.is_too_far {
+            return Some("the foe is out of reach".into());
         }
         if rule.makes_spirits() && self.still_stand(place.skill.id, places) {
             return Some("its spirits still stand".into());

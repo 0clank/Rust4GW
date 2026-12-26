@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use gw_core::{AgentId, SkillId};
+use gw_core::{AgentId, SkillId, WeaponSet};
 use gw_record::world;
 use gw_sim::{Entry, Happened, Sim, Who, World};
 use serde::Serialize;
@@ -54,6 +54,8 @@ struct State {
     energy: f32,
     most_energy: u32,
     has_on: Vec<SkillId>,
+    /// The weapon set in its hands, if it has several.
+    set: Option<WeaponSet>,
 }
 
 #[derive(Default)]
@@ -107,6 +109,7 @@ fn look(world: &mut World, watched: Shared) {
                     energy: agent.energy * agent.max_energy as f32,
                     most_energy: agent.max_energy,
                     has_on: world.staying_on(agent.id),
+                    set: world.worn_set().filter(|_| agent.id == player.id),
                 };
             }
         }
@@ -198,6 +201,16 @@ struct OfMember {
     skills: BTreeMap<u32, OfSkill>,
     /// By skill, percent of its time in fights.
     effects: BTreeMap<u32, u32>,
+    /// By number, if it has several.
+    sets: BTreeMap<u8, OfSet>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+struct OfSet {
+    /// How often it took it in its hands.
+    taken: u32,
+    /// Percent of its time in fights.
+    worn: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -515,6 +528,11 @@ impl Told {
                 Happened::Revived(id) => {
                     died_at.remove(id);
                 }
+                Happened::TookWeaponSet(set) => {
+                    if let Some(player) = told.members.first_mut() {
+                        player.sets.entry(set.number()).or_default().taken += 1;
+                    }
+                }
                 Happened::BackAtShrine(at) => told.shrines.push((t, whole(*at))),
                 _ => {}
             }
@@ -593,6 +611,7 @@ impl Told {
         let mut times = vec![0_u32; self.members.len()];
         let mut effects = vec![BTreeMap::<u32, u32>::new(); self.members.len()];
         let mut low = vec![0_u32; self.members.len()];
+        let mut sets = BTreeMap::<u8, u32>::new();
         for (number, look) in looks.iter().enumerate() {
             let t = number as u64 * EVERY.as_millis() as u64;
             let next = self.fights.partition_point(|it| it.to < t);
@@ -604,10 +623,20 @@ impl Told {
                 times[member] += 1;
                 low[member] += u32::from(state.energy < LOW_ENERGY);
                 self.members[member].mean_energy += state.energy;
-                self.members[member].most_energy = state.most_energy;
+                let most = &mut self.members[member].most_energy;
+                *most = state.most_energy.max(*most);
+                if let Some(set) = state.set {
+                    *sets.entry(set.number()).or_default() += 1;
+                }
                 for skill in &state.has_on {
                     *effects[member].entry(skill.0).or_default() += 1;
                 }
+            }
+        }
+        let percent = |times: u32, all: f32| (100.0 * times as f32 / all).round() as u32;
+        if let (Some(player), Some(all)) = (self.members.first_mut(), times.first()) {
+            for (set, times) in sets {
+                player.sets.entry(set).or_default().worn = percent(times, (*all).max(1) as f32);
             }
         }
         for (member, of) in self.members.iter_mut().enumerate() {
@@ -616,7 +645,7 @@ impl Told {
             of.without_energy = 100.0 * low[member] as f32 / all;
             let effects = std::mem::take(&mut effects[member]).into_iter();
             of.effects = effects
-                .map(|(skill, times)| (skill, (100.0 * times as f32 / all).round() as u32))
+                .map(|(skill, times)| (skill, percent(times, all)))
                 .collect();
         }
     }
@@ -774,6 +803,7 @@ mod tests {
     #[test]
     fn energy_and_effects_are_only_counted_in_fights_and_for_the_living() {
         let state = |energy, has_on: &[SkillId]| State {
+            set: None,
             health: 1.0,
             energy,
             most_energy: 50,

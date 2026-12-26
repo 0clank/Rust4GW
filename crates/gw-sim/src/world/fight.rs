@@ -289,7 +289,7 @@ impl World {
         let thinks_late = self.dice.roll() < waits;
         let part = part + f32::from(u8::from(thinks_late));
         let unit = &mut self.units[index];
-        let time = unit.attack_time();
+        let (time, skill) = unit.next_attack();
         unit.next_hit = now + time + late;
         if unit.is_foe() && begins_to_attack(unit, now) {
             unit.attacks_until = now + time.mul_f32(part);
@@ -299,6 +299,7 @@ impl World {
         unit.swing = Some(Swing {
             target: aim,
             lands: now + lands_after(time),
+            skill,
         });
         unit.agent.attack_time = time.as_secs_f32();
         unit.agent.attack_factor = 1.0;
@@ -379,8 +380,16 @@ impl World {
             if let Some(swing) = swing {
                 self.units[index].swing = None;
                 let target = self.find(swing.target);
-                if let Some(target) = target.filter(|it| self.units[*it].is_up()) {
-                    self.let_go(index, target);
+                match (target.filter(|it| self.units[*it].is_up()), swing.skill) {
+                    (Some(target), None) => self.let_go(index, target),
+                    (Some(target), skill) => {
+                        let blow = Blow {
+                            skill,
+                            ..Blow::default()
+                        };
+                        self.strike(index, target, &blow);
+                    }
+                    (None, _) => {}
                 }
             }
             self.act_as_spirit(index);
@@ -521,6 +530,17 @@ impl World {
         self.because_of(skill, |world| world.strike_with(index, target, blow))
     }
 
+    /// The rank that its attacks go by. Those of pets go by that of their master, also while something raises or lowers it.
+    fn rank_of_attacks(&self, index: usize) -> Option<u32> {
+        let unit = &self.units[index];
+        let Some(own) = unit.fighter.as_ref().and_then(|it| it.beast_mastery) else {
+            return unit.weapon_rank();
+        };
+        let master = unit.minion.as_ref().and_then(|it| self.find(it.master));
+        let more = master.map_or(0, |it| self.units[it].more_ranks("Beast Mastery"));
+        Some(own.saturating_add_signed(more))
+    }
+
     fn strike_with(&mut self, index: usize, target: usize, blow: &Blow) -> Lands {
         let Some(fighter) = self.units[index].fighter.clone() else {
             return Lands::Misses;
@@ -613,7 +633,7 @@ impl World {
             Gives::CriticalByMaker(percent) => Some(*percent),
             _ => None,
         });
-        let rank = attacker.weapon_rank();
+        let rank = self.rank_of_attacks(index);
         // Those of skills are added up, and what is not critical by itself can be so by them
         // https://wiki.guildwars.com/wiki/Critical_hit
         let by_skills = (more_critical as f32 + by_mark.sum::<u32>() as f32) / 100.0;
@@ -1010,7 +1030,7 @@ impl World {
     }
 
     /// The most health and energy change with what is true for now. What is left of them changes with it.
-    fn change_most(&mut self, index: usize) {
+    pub(super) fn change_most(&mut self, index: usize) {
         if self.units[index].wound_now().is_some() {
             self.units[index].change_wound();
         }
@@ -1035,7 +1055,7 @@ impl World {
         let mut more_energy = more_energy + own.more_energy_by_ranks();
         // https://wiki.guildwars.com/wiki/Aurora_Glade: "As with any bundle, [...] you do not gain the benefit of any of your weapon mods"
         if self.holds(own, While::Has(SkillKind::Item)) {
-            more_energy -= fighter.energy_of_weapon as i32;
+            more_energy -= fighter.energy_of_weapon;
         } else {
             more_energy += own.more_energy_of_held();
         }
@@ -3795,7 +3815,7 @@ impl World {
     // https://wiki.guildwars.com/wiki/Bundle: "Your weapons are disabled: you cannot use them to attack (nor use attack skills)". So foes
     // have to drop them first. They stole health with Vengeful Was Khanhei after 185 of 339 recorded blows that they took before their
     // next attack, and after 3 of 213 since then
-    fn drop_item(&mut self, index: usize) {
+    pub(super) fn drop_item(&mut self, index: usize) {
         let mut staying = self.units[index].staying.iter();
         if let Some(place) = staying.position(|it| it.kind == SkillKind::Item) {
             self.take_off(index, place);
@@ -4296,7 +4316,12 @@ impl World {
             self.fell(oldest);
         }
         let own = &self.units[index];
-        let more = own.summons_stronger();
+        // https://wiki.guildwars.com/wiki/Spawning_Power: "creatures you create (or animate)", and nobody makes a pet
+        let more = if minion.is_pet {
+            0
+        } else {
+            own.summons_stronger()
+        };
         // Recorded bone fiends had 600 health at level 21, 576 at 20 and 552 at 19: 20% more, and nothing from consumables. But they
         // lost less from hits than their own armor explains
         let armor = own.fighter.as_ref().map_or(0, |it| it.lent_armor);
@@ -4682,6 +4707,7 @@ impl World {
         unit.swing = Some(Swing {
             target,
             lands: now + aims,
+            skill: None,
         });
         let by = unit.id();
         let target = Some(target);
@@ -5546,6 +5572,22 @@ impl Unit {
         } else {
             core + bonus.min(most.max(MOST_BONUS_ARMOR))
         }
+    }
+
+    /// How long the attack takes that begins now, and the skill if it is not one with the weapon alone.
+    fn next_attack(&mut self) -> (Duration, Option<gw_core::SkillId>) {
+        let (time, fighter) = (self.attack_time(), self.fighter.as_ref());
+        let Some((slow, usual)) = fighter.and_then(|it| Some((it.slow_attack?, it.attack_time)))
+        else {
+            return (time, None);
+        };
+        self.attacks_begun += 1;
+        if self.attacks_begun <= slow.after {
+            return (time, None);
+        }
+        self.attacks_begun = 0;
+        let part = time.as_secs_f32() / usual.as_secs_f32().max(0.01);
+        (slow.time.mul_f32(part), Some(slow.skill))
     }
 
     pub(super) fn attack_time(&self) -> Duration {
