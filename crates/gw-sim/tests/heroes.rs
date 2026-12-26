@@ -475,6 +475,25 @@ fn heroes_wait_for_somebody_hurt_with_rejuvenation() {
     assert!(!is_used(1.0));
 }
 
+/// A spell takes as long as it says, whenever the last one was over: 520 of 1,439 recorded Spirit Siphons took 0.2 s, and most others
+/// were within 0.02 s of it.
+#[test]
+fn each_spell_of_a_hero_takes_its_whole_time() {
+    let spell = hurts(5).activation(ms(370)).recharge(ms(0));
+    let sim = party([foe(900.0, 0.0)], member([]), [member([spell])], 1);
+    wait(&sim, 60_000);
+    let log = sim.log();
+    let begun = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::SkillBegun { .. }));
+    let begun: Vec<_> = begun.map(|it| it.at).collect();
+    let used = uses(&sim, 5);
+    assert!(used.len() > 20);
+    for (begun, (used, _)) in begun.iter().zip(used) {
+        assert_eq!(used - *begun, ms(370));
+    }
+}
+
 /// https://wiki.guildwars.com/wiki/Shout: they can be used during other skills. After those half of the recorded "Stand Your Ground!"
 /// came within 0.5 s, and their aftercast is 0.75 s.
 #[test]
