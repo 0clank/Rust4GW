@@ -1,5 +1,6 @@
 //! Finding ways on the walkable ground of a map.
 
+mod cells;
 mod gaps;
 mod grid;
 mod pieces;
@@ -10,6 +11,7 @@ use std::time::Duration;
 
 use gw_core::{Error, Result, Session, Walkable, WalkableMark};
 
+pub use cells::CellSet;
 pub(crate) use grid::EXIT_RADIUS;
 pub use grid::{CellId, WalkMap};
 pub use search::{MAX_LEG, Search, Waypoint};

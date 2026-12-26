@@ -13,7 +13,10 @@ impl Position {
     }
 
     pub fn distance_to(self, other: Self) -> f32 {
-        (self.x - other.x).hypot(self.y - other.y)
+        let (x, y) = (self.x - other.x, self.y - other.y);
+        // The same as `f32::hypot`, which is a call into the C library, and this is asked more often than anything else
+        let (x, y) = (f64::from(x), f64::from(y));
+        (x * x + y * y).sqrt() as f32
     }
 
     /// The point this far away in a direction, given in radians.

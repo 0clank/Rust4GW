@@ -1,6 +1,7 @@
 //! A short way through a map from which everything is seen that was not seen yet.
 
 use std::collections::{BinaryHeap, HashMap};
+use std::ops::Range;
 use std::rc::Rc;
 
 use super::grid::{CellId, WalkMap};
@@ -61,8 +62,11 @@ impl Tour {
             self.known = Some(Known::new(ground, search, cover));
         }
         let known = self.known.as_mut()?;
-        let open: Vec<bool> = known.cells.iter().map(|cell| is_open(*cell)).collect();
-        if !open.contains(&true) {
+        let mut open = vec![0; known.cells.len()];
+        for (place, cell) in known.cells.iter().enumerate() {
+            open[known.spots[place] as usize] = u16::from(is_open(*cell));
+        }
+        if !open.contains(&1) {
             self.stops.clear();
             return None;
         }
@@ -74,6 +78,7 @@ impl Tour {
             open: &open,
             ground,
             known,
+            lost: None,
         };
         plan.fill();
         plan.leave_out();
@@ -102,6 +107,9 @@ impl Tour {
 }
 
 /// The ground that can be reached, with its cells numbered one after the other, because most squares of a map are walls.
+///
+/// They have two numbers: the place, where the nearest to the player come first, and the spot, which goes along the rows of the
+/// map. What is seen from somewhere is a few pieces of rows, and those are quick to go through.
 #[derive(Debug)]
 struct Known {
     changes: u32,
@@ -109,11 +117,16 @@ struct Known {
     cells: Vec<CellId>,
     /// For all cells of the map.
     places: Vec<Option<u32>>,
-    /// What is seen from each place, once somebody has asked.
-    views: Vec<Option<Rc<[u32]>>>,
+    /// For each place its spot, and the other way round.
+    spots: Vec<u32>,
+    at_spots: Vec<u32>,
+    /// What is seen from each place, once somebody has asked, as spots.
+    views: Vec<Option<View>>,
     /// The ways from each stop.
     ways: HashMap<usize, Rc<Way>>,
 }
+
+type View = Rc<[Range<u32>]>;
 
 impl Known {
     fn new(ground: &WalkMap, search: &Search, cover: f32) -> Self {
@@ -122,12 +135,19 @@ impl Known {
         for (place, cell) in cells.iter().enumerate() {
             places[cell.index()] = Some(place as u32);
         }
+        let at_spots: Vec<u32> = places.iter().copied().flatten().collect();
+        let mut spots = vec![0; cells.len()];
+        for (spot, place) in at_spots.iter().enumerate() {
+            spots[*place as usize] = spot as u32;
+        }
         Self {
             changes: ground.changes(),
             cover,
             views: vec![None; cells.len()],
             cells,
             places,
+            spots,
+            at_spots,
             ways: HashMap::new(),
         }
     }
@@ -145,13 +165,37 @@ impl Known {
         place.map(|place| place as usize)
     }
 
-    fn view(&mut self, ground: &WalkMap, place: usize) -> Rc<[u32]> {
+    /// The places that are seen from one, those around it first.
+    fn seen_from(&self, ground: &WalkMap, place: usize) -> impl Iterator<Item = usize> {
+        let cells = ground.cells_seen_from(self.cells[place], self.cover);
+        cells.into_iter().filter_map(|cell| self.place(cell))
+    }
+
+    fn view(&mut self, ground: &WalkMap, place: usize) -> View {
         if let Some(view) = &self.views[place] {
             return view.clone();
         }
-        let cells = ground.cells_seen_from(self.cells[place], self.cover);
-        let places = cells.into_iter().filter_map(|cell| self.place(cell));
-        let view: Rc<[u32]> = places.map(|place| place as u32).collect();
+        // One bit for each spot, because sorting them takes longer
+        let mut is_seen = vec![0_u64; self.spots.len() / 64 + 1];
+        for seen in self.seen_from(ground, place) {
+            let spot = self.spots[seen];
+            is_seen[spot as usize / 64] |= 1 << (spot % 64);
+        }
+        let mut view: Vec<Range<u32>> = Vec::new();
+        for (word, bits) in is_seen.into_iter().enumerate() {
+            let mut left = bits;
+            while left != 0 {
+                let from = left.trailing_zeros();
+                let count = (left >> from).trailing_ones();
+                left &= !(u64::MAX >> (64 - count) << from);
+                let from = word as u32 * 64 + from;
+                match view.last_mut().filter(|part| part.end == from) {
+                    Some(part) => part.end += count,
+                    None => view.push(from..from + count),
+                }
+            }
+        }
+        let view = View::from(view);
         self.views[place] = Some(view.clone());
         view
     }
@@ -223,11 +267,28 @@ struct Plan<'a> {
     stops: Vec<usize>,
     /// The ways from the player.
     here: Rc<Way>,
-    /// From how many places on the way each place is seen.
-    seen_by: Vec<u32>,
-    open: &'a [bool],
+    /// From how many places on the way each spot is seen.
+    seen_by: Vec<u16>,
+    /// 1 for the spots that have to be seen.
+    open: &'a [u16],
     ground: &'a WalkMap,
     known: &'a mut Known,
+    /// For the stop that was last tried to be replaced.
+    lost: Option<Lost>,
+}
+
+/// What is seen from some places on the way, and from nowhere else.
+struct Lost {
+    places: Vec<usize>,
+    /// All of it is between these spots, and the others are counted from the first one.
+    around: Range<usize>,
+    spots: Vec<usize>,
+    is_lost: Vec<bool>,
+    /// One of the spots that was still lost at the last try.
+    last: Option<usize>,
+    /// The way between two stops can be found anew and lead elsewhere, and then the numbers in [`Plan::seen_by`] are not those of
+    /// the places. It has to be tried then.
+    is_certain: bool,
 }
 
 impl Plan<'_> {
@@ -270,22 +331,40 @@ impl Plan<'_> {
         let Some(to) = to else {
             return;
         };
-        for place in self.leg(from, to) {
-            for &seen in self.known.view(self.ground, place).iter() {
-                let count = &mut self.seen_by[seen as usize];
-                *count = match is_new {
-                    true => *count + 1,
-                    false => count.saturating_sub(1),
-                };
+        let places = self.leg(from, to);
+        self.count_places(&places, is_new);
+    }
+
+    fn count_places(&mut self, places: &[usize], is_new: bool) {
+        self.lost = None;
+        for &place in places {
+            for part in self.known.view(self.ground, place).iter() {
+                let counts = &mut self.seen_by[spots(part)];
+                match is_new {
+                    true => counts
+                        .iter_mut()
+                        .for_each(|count| *count = count.saturating_add(1)),
+                    false => count_down(counts),
+                }
             }
         }
     }
 
     fn count_all(&mut self) {
+        self.lost = None;
         self.seen_by.fill(0);
         for at in 0..self.stops.len() {
             self.count(self.before(at), Some(self.stops[at]), true);
         }
+    }
+
+    /// Whether something of this is open and not seen on the way.
+    fn is_missing(&self, view: &View) -> bool {
+        view.iter().any(|part| {
+            let (open, seen_by) = (&self.open[spots(part)], &self.seen_by[spots(part)]);
+            let pairs = open.iter().zip(seen_by);
+            pairs.fold(0, |any, (open, count)| any | open & u16::from(*count == 0)) > 0
+        })
     }
 
     /// Adds stops until everything open is seen.
@@ -305,25 +384,29 @@ impl Plan<'_> {
 
     /// Stops from which all is seen that is not seen on the way: always the one that sees the most of it.
     fn missing_stops(&mut self) -> Vec<usize> {
-        let is_missing = |place: &usize| self.open[*place] && self.seen_by[*place] == 0;
-        let missing: Vec<usize> = (0..self.open.len()).filter(is_missing).collect();
-        let mut is_missing = vec![false; self.open.len()];
-        // How many missing places are seen from each one
-        let mut worth = vec![0_u32; self.open.len()];
-        for &place in &missing {
-            is_missing[place] = true;
-            for &from in self.known.view(self.ground, place).iter() {
-                worth[from as usize] += 1;
+        let mut is_missing: Vec<bool> = std::iter::zip(self.open, &self.seen_by)
+            .map(|(open, count)| *open > 0 && *count == 0)
+            .collect();
+        // How many missing places are seen from each spot
+        let mut worth = vec![0_u16; self.open.len()];
+        for spot in (0..is_missing.len()).filter(|spot| is_missing[*spot]) {
+            let place = self.known.at_spots[spot] as usize;
+            for part in self.known.view(self.ground, place).iter() {
+                let worth = &mut worth[spots(part)];
+                worth.iter_mut().for_each(|worth| *worth += 1);
             }
         }
         // Their worth only sinks, so each is looked at again when it comes up
-        let candidates = (0..worth.len()).filter(|&place| worth[place] > 0);
-        let mut heap: BinaryHeap<(u32, bool, usize)> = candidates
-            .map(|place| (worth[place], !self.is_at_wall(place), place))
+        let candidates = (0..worth.len()).filter(|&spot| worth[spot] > 0);
+        let mut heap: BinaryHeap<(u16, bool, usize)> = candidates
+            .map(|spot| {
+                let place = self.known.at_spots[spot] as usize;
+                (worth[spot], !self.is_at_wall(place), place)
+            })
             .collect();
         let mut stops = Vec::new();
         while let Some((then, is_open, stop)) = heap.pop() {
-            let now = worth[stop];
+            let now = worth[self.known.spots[stop] as usize];
             if now < then {
                 heap.push((now, is_open, stop));
                 continue;
@@ -332,12 +415,12 @@ impl Plan<'_> {
                 break;
             }
             let mut is_of_use = false;
-            for &seen in self.known.view(self.ground, stop).iter() {
-                if std::mem::take(&mut is_missing[seen as usize]) {
+            for seen in self.known.view(self.ground, stop).iter().flat_map(spots) {
+                if std::mem::take(&mut is_missing[seen]) {
                     is_of_use = true;
-                    for &from in self.known.view(self.ground, seen as usize).iter() {
-                        let worth = &mut worth[from as usize];
-                        *worth = worth.saturating_sub(1);
+                    let place = self.known.at_spots[seen] as usize;
+                    for part in self.known.view(self.ground, place).iter() {
+                        count_down(&mut worth[spots(part)]);
                     }
                 }
             }
@@ -429,8 +512,8 @@ impl Plan<'_> {
             let stop = self.stops[at];
             let (before, after) = (self.before(at), self.stops.get(at + 1).copied());
             let mut places = Vec::new();
-            for &place in self.known.view(self.ground, stop).iter() {
-                let place = place as usize;
+            for spot in self.known.view(self.ground, stop).iter().flat_map(spots) {
+                let place = self.known.at_spots[spot] as usize;
                 if place != stop && !self.stops.contains(&place) {
                     // Ways from these two are known, and those from all places around would take long
                     let to = self.steps_from(before, place);
@@ -476,43 +559,122 @@ impl Plan<'_> {
     ) -> bool {
         let stop = self.stops[at];
         // Only what is seen from the old legs can be lost
-        let mut old = self.leg(before, stop);
-        if let Some(after) = after {
-            old.extend(self.leg(Some(stop), after));
+        let old = self.around(before, Some(stop), after);
+        if self.lost.as_ref().is_none_or(|lost| lost.places != old) {
+            self.lost = Some(self.lost_without(&old));
+        }
+        let new = self.around(before, by, after);
+        if self.stays_lost(&new) {
+            return false;
+        }
+        self.count_places(&new, true);
+        self.count_places(&old, false);
+        let is_seen = old.iter().all(|&place| {
+            let view = self.known.view(self.ground, place);
+            !self.is_missing(&view)
+        });
+        if !is_seen {
+            self.count_places(&old, true);
+            self.count_places(&new, false);
+            return false;
         }
         match by {
-            Some(by) => {
-                self.count(before, Some(by), true);
-                self.count(Some(by), after, true);
+            Some(by) => self.stops[at] = by,
+            None => {
+                self.stops.remove(at);
             }
-            None => self.count(before, after, true),
         }
-        self.count(before, Some(stop), false);
-        self.count(Some(stop), after, false);
-        let is_seen = old.into_iter().all(|place| {
-            let view = self.known.view(self.ground, place);
-            let mut open = view.iter().filter(|seen| self.open[**seen as usize]);
-            open.all(|seen| self.seen_by[*seen as usize] > 0)
-        });
-        if is_seen {
-            match by {
-                Some(by) => self.stops[at] = by,
-                None => {
-                    self.stops.remove(at);
-                }
+        true
+    }
+
+    /// The places on the legs to a stop and on from there, or on the leg past it.
+    fn around(
+        &mut self,
+        before: Option<usize>,
+        stop: Option<usize>,
+        after: Option<usize>,
+    ) -> Vec<usize> {
+        let Some(stop) = stop else {
+            return after.map_or_else(Vec::new, |after| self.leg(before, after));
+        };
+        let mut places = self.leg(before, stop);
+        if let Some(after) = after {
+            places.extend(self.leg(Some(stop), after));
+        }
+        places
+    }
+
+    /// What is seen from these places and from nowhere else.
+    fn lost_without(&mut self, places: &[usize]) -> Lost {
+        let mut around = self.seen_by.len()..0;
+        for &place in places {
+            if let [first, .., last] | [first @ last] = &*self.known.view(self.ground, place) {
+                around.start = around.start.min(first.start as usize);
+                around.end = around.end.max(last.end as usize);
             }
+        }
+        around.start = around.start.min(around.end);
+        let mut is_certain = true;
+        let mut left = self.seen_by[around.clone()].to_vec();
+        for &place in places {
+            for part in self.known.view(self.ground, place).iter() {
+                let mut has_none = false;
+                let part = spots(part);
+                for count in &mut left[part.start - around.start..part.end - around.start] {
+                    has_none |= *count == 0;
+                    *count = count.saturating_sub(1);
+                }
+                is_certain &= !has_none;
+            }
+        }
+        let (seen_by, open) = (&self.seen_by[around.clone()], &self.open[around.clone()]);
+        let counts = seen_by.iter().zip(&left).zip(open);
+        let is_lost = counts.map(|((all, left), open)| *all > 0 && *left == 0 && *open > 0);
+        let is_lost: Vec<bool> = is_lost.collect();
+        Lost {
+            places: places.to_vec(),
+            around,
+            spots: (0..is_lost.len()).filter(|spot| is_lost[*spot]).collect(),
+            is_lost,
+            last: None,
+            is_certain,
+        }
+    }
+
+    /// Whether something that is lost is not seen from these places either, for certain.
+    fn stays_lost(&mut self, places: &[usize]) -> bool {
+        let Some(mut lost) = self.lost.take_if(|lost| lost.is_certain) else {
+            return false;
+        };
+        // What was lost at one place is mostly lost at the next one too, and one spot is found out soon
+        let last = lost.last.map(|spot| (lost.around.start + spot) as u32);
+        let stays = last.is_some_and(|spot| {
+            let mut views = places.iter().map(|&it| self.known.view(self.ground, it));
+            !views.any(|view| is_in(&view, spot))
+        });
+        if stays {
+            self.lost = Some(lost);
             return true;
         }
-        self.count(before, Some(stop), true);
-        self.count(Some(stop), after, true);
-        match by {
-            Some(by) => {
-                self.count(before, Some(by), false);
-                self.count(Some(by), after, false);
+        for &place in places {
+            for part in self.known.view(self.ground, place).iter() {
+                let part = spots(part);
+                let from = part.start.max(lost.around.start) - lost.around.start;
+                let to = part.end.min(lost.around.end).max(lost.around.start) - lost.around.start;
+                if let Some(is_lost) = lost.is_lost.get_mut(from..to) {
+                    is_lost.fill(false);
+                }
             }
-            None => self.count(before, after, false),
         }
-        false
+        lost.last = None;
+        for &spot in &lost.spots {
+            if std::mem::replace(&mut lost.is_lost[spot], true) {
+                lost.last = Some(spot);
+            }
+        }
+        let stays = lost.last.is_some();
+        self.lost = Some(lost);
+        stays
     }
 
     /// The first stop on the way to which something is seen that is not seen later.
@@ -524,11 +686,20 @@ impl Plan<'_> {
             self.count(before, Some(stop), false);
             let mut sees = Vec::new();
             for place in self.leg(before, stop) {
-                for &seen in self.known.view(self.ground, place).iter() {
-                    let seen = seen as usize;
-                    // Counted as seen, so that it is taken once
-                    if self.open[seen] && std::mem::replace(&mut self.seen_by[seen], 1) == 0 {
-                        sees.push(self.known.cells[seen]);
+                let view = self.known.view(self.ground, place);
+                if self.is_missing(&view) {
+                    for seen in self.known.seen_from(self.ground, place) {
+                        let spot = self.known.spots[seen] as usize;
+                        if self.open[spot] > 0 && self.seen_by[spot] == 0 {
+                            sees.push(self.known.cells[seen]);
+                        }
+                    }
+                }
+                // Counted as seen, so that it is taken once
+                for part in view.iter() {
+                    let counts = self.seen_by[spots(part)].iter_mut();
+                    for (count, open) in counts.zip(&self.open[spots(part)]) {
+                        *count = if *open > 0 { 1 } else { *count };
                     }
                 }
             }
@@ -540,6 +711,21 @@ impl Plan<'_> {
         }
         None
     }
+}
+
+fn spots(part: &Range<u32>) -> Range<usize> {
+    part.start as usize..part.end as usize
+}
+
+fn is_in(view: &View, spot: u32) -> bool {
+    let after = view.partition_point(|part| part.end <= spot);
+    view.get(after).is_some_and(|part| part.start <= spot)
+}
+
+fn count_down(counts: &mut [u16]) {
+    counts
+        .iter_mut()
+        .for_each(|count| *count = count.saturating_sub(1));
 }
 
 /// Moves some neighbouring stops to where they make the way shorter by the most, maybe turned around. False if they are best

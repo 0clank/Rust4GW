@@ -1,6 +1,7 @@
 //! Finding ways on a [`WalkMap`], and making few straight legs of them.
 
-use std::collections::VecDeque;
+use std::cell::{OnceCell, Ref, RefCell};
+use std::sync::Arc;
 
 use gw_core::Position;
 
@@ -12,12 +13,44 @@ pub const MAX_LEG: f32 = 2_000.0;
 /// So far apart are the points of a line that are looked up.
 const LINE_STEP: f32 = 20.0;
 
-/// All cells that can be reached from one, with the way there. Valid until the [`WalkMap`] changes.
+/// All cells that can be reached from one, with the way there. It stands for the [`WalkMap`] as it was when the search began.
+///
+/// Most ways are short and most maps are big, so it only goes as far as somebody asks.
 #[derive(Clone, Debug)]
 pub struct Search {
-    /// For each cell the cost of walking there, and the cell before it.
-    reached: Vec<Option<(u32, Option<CellId>)>>,
+    ground: Arc<Open>,
+    found: RefCell<Found>,
+    /// All cells, once somebody has asked for them.
+    all: OnceCell<Vec<CellId>>,
+}
+
+/// The cells that can be walked on, and those one can walk to from each, with what that costs.
+#[derive(Debug, Default)]
+pub(super) struct Open {
+    /// Where the links of each cell begin. Those of the next one begin where they end.
+    begins: Vec<u32>,
+    links: Vec<(CellId, u8)>,
+    /// Column and row of each cell.
+    squares: Vec<(u32, u32)>,
+}
+
+/// How far a [`Search`] has come.
+#[derive(Clone, Debug)]
+struct Found {
+    places: Vec<Place>,
     order: Vec<CellId>,
+    /// One for each cost that can be open at the same time. Among ways of the same cost, the one found first counts.
+    queues: [Vec<CellId>; MAX_COST as usize + 1],
+    waiting: usize,
+    /// All that costs less has been looked at. So up to this, there are no cheaper ways than those found.
+    cost: u32,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    cost: u32,
+    /// The cell before it.
+    before: Option<CellId>,
 }
 
 /// A point to walk to in a straight line.
@@ -27,41 +60,145 @@ pub struct Waypoint {
     pub plane: u32,
 }
 
+impl Open {
+    pub fn new(ground: &WalkMap) -> Self {
+        let mut open = Self::default();
+        for cell in ground.all_cells() {
+            open.begins.push(open.links.len() as u32);
+            let (column, row) = ground.column_and_row(ground.cell(cell).square);
+            open.squares.push((column as u32, row as u32));
+            if !ground.is_walkable(cell) {
+                continue;
+            }
+            let links = ground.links(cell).iter().copied();
+            let links = links.filter(|&next| ground.is_walkable(next));
+            open.links
+                .extend(links.map(|next| (next, ground.cell(next).cost)));
+        }
+        open.begins.push(open.links.len() as u32);
+        open
+    }
+
+    pub fn column_and_row(&self, cell: CellId) -> (u32, u32) {
+        self.squares.get(cell.index()).copied().unwrap_or_default()
+    }
+
+    pub fn links(&self, cell: CellId) -> &[(CellId, u8)] {
+        let ends = self.begins.get(cell.index()..cell.index() + 2);
+        match ends {
+            Some(&[from, to]) => &self.links[from as usize..to as usize],
+            _ => &[],
+        }
+    }
+}
+
+impl Place {
+    const NOT_REACHED: Self = Self {
+        cost: u32::MAX,
+        before: None,
+    };
+}
+
+impl Found {
+    fn place(&self, cell: CellId) -> Place {
+        let place = self.places.get(cell.index()).copied();
+        place.unwrap_or(Place::NOT_REACHED)
+    }
+
+    fn reach(&mut self, cell: CellId, place: Place) {
+        self.places[cell.index()] = place;
+        self.queues[place.cost as usize % (MAX_COST as usize + 1)].push(cell);
+        self.waiting += 1;
+    }
+
+    /// Goes on from all cells of the lowest cost. False if everything was found.
+    fn go_on(&mut self, ground: &Open) -> bool {
+        if self.waiting == 0 {
+            return false;
+        }
+        let cost = self.cost;
+        let queue = cost as usize % (MAX_COST as usize + 1);
+        let mut cells = std::mem::take(&mut self.queues[queue]);
+        self.waiting -= cells.len();
+        for cell in cells.drain(..) {
+            // A cheaper way was found in the meantime
+            if self.places[cell.index()].cost != cost {
+                continue;
+            }
+            self.order.push(cell);
+            for &(next, more) in ground.links(cell) {
+                let place = Place {
+                    cost: cost + u32::from(more),
+                    before: Some(cell),
+                };
+                if place.cost < self.places[next.index()].cost {
+                    self.reach(next, place);
+                }
+            }
+        }
+        // Keeps its memory
+        self.queues[queue] = cells;
+        self.cost += 1;
+        true
+    }
+}
+
 impl Search {
     // Utils-Pathing.au3: PathingIsReached
     pub fn is_reached(&self, cell: CellId) -> bool {
-        self.place(cell).is_some()
+        let is_found = |found: &Found| found.place(cell).cost != u32::MAX;
+        is_found(&self.found_until(is_found))
     }
 
     /// The reached cells, the cheapest first. The first one is the start.
     pub fn reached(&self) -> &[CellId] {
-        &self.order
+        self.all.get_or_init(|| {
+            drop(self.found_until(|_| false));
+            std::mem::take(&mut self.found.borrow_mut().order)
+        })
     }
 
     /// Number of cells to walk through. Times [`WalkMap::square_size`], this is about the length of the way.
     // Utils-Pathing.au3: PathingStepsTo
     pub fn steps_to(&self, cell: CellId) -> Option<usize> {
-        self.is_reached(cell).then(|| self.chain(cell).len() - 1)
+        self.place(cell).map(|_| self.chain(cell).len() - 1)
     }
 
     /// The cell before this one on the way.
     pub(super) fn before(&self, cell: CellId) -> Option<CellId> {
-        self.place(cell).and_then(|(_, before)| before)
+        self.place(cell).and_then(|place| place.before)
     }
 
     /// What it costs to walk there. A cell at a wall counts up to four times.
     // Utils-Pathing.au3: $pathing_distance, which is one more
     pub fn cost_to(&self, cell: CellId) -> Option<u32> {
-        self.place(cell).map(|(cost, _)| cost)
+        self.place(cell).map(|place| place.cost)
     }
 
-    fn place(&self, cell: CellId) -> Option<(u32, Option<CellId>)> {
-        self.reached.get(cell.index()).copied().flatten()
+    fn place(&self, cell: CellId) -> Option<Place> {
+        let is_final = |found: &Found| found.place(cell).cost <= found.cost;
+        let place = self.found_until(is_final).place(cell);
+        (place.cost != u32::MAX).then_some(place)
+    }
+
+    /// Goes on until this is found, or until there is nothing more.
+    fn found_until(&self, is_found: impl Fn(&Found) -> bool) -> Ref<'_, Found> {
+        let found = self.found.borrow();
+        if found.waiting == 0 || is_found(&found) {
+            return found;
+        }
+        drop(found);
+        let mut found = self.found.borrow_mut();
+        while !is_found(&found) && found.go_on(&self.ground) {}
+        drop(found);
+        self.found.borrow()
     }
 
     /// The cells from the start to this one. Only itself if it was not reached.
     fn chain(&self, to: CellId) -> Vec<CellId> {
-        let before = |cell: &CellId| self.place(*cell).and_then(|(_, before)| before);
+        let is_final = |found: &Found| found.place(to).cost <= found.cost;
+        let found = self.found_until(is_final);
+        let before = |cell: &CellId| found.place(*cell).before;
         let mut chain: Vec<CellId> = std::iter::successors(Some(to), before).collect();
         chain.reverse();
         chain
@@ -72,43 +209,25 @@ impl WalkMap {
     /// Finds the cheapest ways from a cell to all others. Nothing is reached from one that cannot be walked on.
     // Utils-Pathing.au3: PathingSearchFrom
     pub fn search_from(&self, start: CellId) -> Search {
-        let mut search = Search {
-            reached: vec![None; self.cell_count()],
+        let mut found = Found {
+            places: vec![Place::NOT_REACHED; self.cell_count()],
             order: Vec::new(),
+            queues: Default::default(),
+            waiting: 0,
+            cost: 0,
         };
-        if !self.is_walkable(start) {
-            return search;
+        if self.is_walkable(start) {
+            let place = Place {
+                cost: 0,
+                before: None,
+            };
+            found.reach(start, place);
         }
-        // One queue for each cost that can be open at the same time. Among ways of the same cost, the one found first counts
-        let mut queues = [const { VecDeque::new() }; MAX_COST as usize + 1];
-        let queue_of = |cost: u32| cost as usize % (MAX_COST as usize + 1);
-        search.reached[start.index()] = Some((0, None));
-        queues[0].push_back((0, start));
-        let mut waiting = 1;
-        let mut cost = 0;
-        while waiting > 0 {
-            while let Some((then, cell)) = queues[queue_of(cost)].pop_front() {
-                waiting -= 1;
-                // A cheaper way was found in the meantime
-                if search.reached[cell.index()].is_none_or(|(now, _)| now != then) {
-                    continue;
-                }
-                search.order.push(cell);
-                for &next in self.links(cell) {
-                    let next_cost = cost + u32::from(self.cell(next).cost);
-                    let known = search.reached[next.index()];
-                    if !self.is_walkable(next) || known.is_some_and(|(known, _)| known <= next_cost)
-                    {
-                        continue;
-                    }
-                    search.reached[next.index()] = Some((next_cost, Some(cell)));
-                    queues[queue_of(next_cost)].push_back((next_cost, next));
-                    waiting += 1;
-                }
-            }
-            cost += 1;
+        Search {
+            ground: self.open(),
+            found: RefCell::new(found),
+            all: OnceCell::new(),
         }
-        search
     }
 
     /// The reached cell nearest to a point in a straight line, if one is closer than `range`.

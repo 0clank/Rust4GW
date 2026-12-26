@@ -1,10 +1,11 @@
 //! The walkable ground as a grid of squares.
 
-use std::collections::HashSet;
+use std::sync::{Arc, OnceLock};
 
 use gw_core::{Position, Walkable};
 
 use super::pieces::{Area, Piece, Pieces};
+use super::search::Open;
 
 /// Width of a square, if the map is not too big for it.
 // Utils-Pathing.au3: PATHING_CELL_SIZE
@@ -122,6 +123,8 @@ pub struct WalkMap {
     exits: Vec<Position>,
     /// How often something was closed or opened since the ground was read.
     changes: u32,
+    /// What all searches go over, until something is closed or opened.
+    open: OnceLock<Arc<Open>>,
 }
 
 impl WalkMap {
@@ -165,6 +168,7 @@ impl WalkMap {
             all_links: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
             changes: 0,
+            open: OnceLock::new(),
             pieces,
         };
         for index in 0..walkable.trapezoids.len() {
@@ -406,7 +410,7 @@ impl WalkMap {
     /// Lets the player walk to the exit at this point, to leave the map through it. The others stay closed.
     // Utils-Pathing.au3: PathingOpenExit
     pub fn open_exit(&mut self, at: Position) {
-        self.changes += 1;
+        self.has_changed();
         self.exits
             .retain(|exit| exit.distance_to(at) >= SAME_EXIT as f32);
         for cell in &mut self.cells {
@@ -424,7 +428,7 @@ impl WalkMap {
             return false;
         }
         self.pieces.closed = planes;
-        self.changes += 1;
+        self.has_changed();
         for index in 0..self.links.len() {
             let Cell { square, piece, .. } = self.cells[index];
             let mut links = Links::NONE;
@@ -452,7 +456,7 @@ impl WalkMap {
             && cell.state == State::Open
         {
             cell.state = State::Blocked;
-            self.changes += 1;
+            self.has_changed();
         }
     }
 
@@ -462,8 +466,19 @@ impl WalkMap {
         let blocked = self.cells.iter_mut();
         let blocked = blocked.filter(|cell| cell.state == State::Blocked);
         let count = blocked.map(|cell| cell.state = State::Open).count();
-        self.changes += u32::from(count > 0);
+        if count > 0 {
+            self.has_changed();
+        }
         count
+    }
+
+    fn has_changed(&mut self) {
+        self.changes += 1;
+        self.open = OnceLock::new();
+    }
+
+    pub(super) fn open(&self) -> Arc<Open> {
+        self.open.get_or_init(|| Arc::new(Open::new(self))).clone()
     }
 
     /// Another number than before means that ways can lead elsewhere now.
@@ -546,43 +561,27 @@ impl WalkMap {
     /// what is around it, but not behind walls or on other levels. Begins with the cell itself.
     // Utils-Pathing.au3: PathingCellsWithin
     pub fn cells_within(&self, start: CellId, steps: u32, distance: f32) -> Vec<CellId> {
-        let mut met = HashSet::new();
-        self.spread(start, steps, distance, |cell| met.insert(cell))
-    }
-
-    /// What a player on a cell sees who sees so far.
-    pub(crate) fn cells_seen_from(&self, cell: CellId, cover: f32) -> Vec<CellId> {
-        self.cells_within(cell, self.steps_in_sight(cover), cover)
-    }
-
-    /// Ways on the squares are up to 1.4 times longer than straight lines.
-    pub(super) fn steps_in_sight(&self, cover: f32) -> u32 {
-        (1.4 * cover / self.square_size()).ceil() as u32
-    }
-
-    /// As [`WalkMap::cells_within`]. `is_new` says whether it is asked for the first time about a cell.
-    pub(super) fn spread(
-        &self,
-        start: CellId,
-        steps: u32,
-        distance: f32,
-        mut is_new: impl FnMut(CellId) -> bool,
-    ) -> Vec<CellId> {
         if !self.is_walkable(start) {
             return Vec::new();
         }
-        is_new(start);
-        let radius = f64::from(distance) / self.size;
+        let ground = self.open();
+        let (column, row) = ground.column_and_row(start);
+        let reach = self.reach(distance);
+        let is_near = |cell: CellId| {
+            let (other_column, other_row) = ground.column_and_row(cell);
+            let columns = reach.get(row.abs_diff(other_row) as usize);
+            columns.is_some_and(|columns| column.abs_diff(other_column) <= *columns)
+        };
+        let mut is_met = vec![false; self.cells.len()];
+        is_met[start.index()] = true;
         let mut met = vec![start];
         let mut from = 0;
         for _ in 0..steps {
             let to = met.len();
             for index in from..to {
-                for &next in self.links(met[index]) {
-                    if self.is_walkable(next)
-                        && self.squares_between(start, next) <= radius
-                        && is_new(next)
-                    {
+                for &(next, _) in ground.links(met[index]) {
+                    if !is_met[next.index()] && is_near(next) {
+                        is_met[next.index()] = true;
                         met.push(next);
                     }
                 }
@@ -592,10 +591,41 @@ impl WalkMap {
         met
     }
 
+    /// For each number of rows, how many columns away a square can be to be within a distance.
+    fn reach(&self, distance: f32) -> Vec<u32> {
+        let radius = f64::from(distance) / self.size;
+        let most = radius.max(0.0) as u32;
+        let mut columns = most;
+        let mut reach = Vec::new();
+        for row in 0..=most {
+            while f64::from(columns).hypot(f64::from(row)) > radius {
+                let Some(less) = columns.checked_sub(1) else {
+                    return reach;
+                };
+                columns = less;
+            }
+            reach.push(columns);
+        }
+        reach
+    }
+
+    /// What a player on a cell sees who sees so far.
+    pub(crate) fn cells_seen_from(&self, cell: CellId, cover: f32) -> Vec<CellId> {
+        self.cells_within(cell, self.steps_in_sight(cover), cover)
+    }
+
+    /// Ways on the squares are up to 1.4 times longer than straight lines.
+    fn steps_in_sight(&self, cover: f32) -> u32 {
+        (1.4 * cover / self.square_size()).ceil() as u32
+    }
+
     /// All cells that can be walked on.
     pub(crate) fn walkable_cells(&self) -> impl Iterator<Item = CellId> {
-        let cells = (0..self.cells.len()).map(CellId::new);
-        cells.filter(|&cell| self.is_walkable(cell))
+        self.all_cells().filter(|&cell| self.is_walkable(cell))
+    }
+
+    pub(super) fn all_cells(&self) -> impl Iterator<Item = CellId> + use<> {
+        (0..self.cells.len()).map(CellId::new)
     }
 
     /// All ground that is joined to a cell, also what is blocked or near an exit. Begins with the cell itself.
