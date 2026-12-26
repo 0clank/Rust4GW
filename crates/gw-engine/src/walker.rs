@@ -102,6 +102,8 @@ struct Stops {
     seen: bool,
     /// The walk leads to this foe, and is over once it is dead or gone. Others do not end it.
     hunted: Option<AgentId>,
+    /// Coming close to an exit. For walks on ground to which no way is known: the game finds one by itself, also past an exit.
+    exits: bool,
 }
 
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
@@ -470,6 +472,9 @@ impl Walker {
         let mut moved_at = start;
         let mut last = me.position;
         let mut sidesteps = 0;
+        // Whoever has just come in is close to one already
+        let closest = stops.exits.then(|| self.way_to_exit(me.position));
+        let closest = closest.flatten().map(|way| way.min(EXIT_RADIUS as f32));
         watch.send(Command::Move(to))?;
         while me.position.distance_to(to) > PRECISION {
             if me.is_dead() {
@@ -507,6 +512,11 @@ impl Walker {
             }
             if stops.seen && self.has_seen_goal() {
                 return Ok(Walked::Interrupted);
+            }
+            let exit = self.way_to_exit(me.position).zip(closest);
+            if exit.is_some_and(|(way, closest)| way < closest) {
+                watch.send(Command::Move(me.position))?;
+                return Ok(Walked::Stuck);
             }
             let is_late = limit.is_some_and(|limit| now.saturating_sub(start) > limit);
             if me.position.distance_to(last) > 50.0 {
@@ -856,6 +866,14 @@ impl Walker {
             .ground
             .nearest_walkable(agent.position, Some(agent.plane), 3);
         cell.filter(|&cell| search.is_reached(cell))
+    }
+
+    /// To the nearest exit in a straight line. `None` if the map has none.
+    fn way_to_exit(&self, from: Position) -> Option<f32> {
+        let exits = self.ground.closed_exits().iter();
+        exits
+            .map(|exit| exit.distance_to(from))
+            .min_by(f32::total_cmp)
     }
 
     // Utils-Pathing.au3: PathingSegmentNearExit

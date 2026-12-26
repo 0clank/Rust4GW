@@ -382,6 +382,24 @@ fn exits_are_not_walked_to() {
     assert_eq!(session(&sim).map().unwrap().id, FIELD);
 }
 
+/// The run through the outposts of Factions on 2026-12-26 lost the player in five of them like this, such as Gyala Hatchery.
+#[test]
+fn ground_behind_an_exit_is_given_up_before_the_game_leads_the_player_out() {
+    // Two rooms, each 3000 wide and 3000 high. The only door between them is at the top, and it is an exit. So the search knows
+    // no way to the second room, but the game does
+    let wall = format!("{}.{}", "#".repeat(15), "#".repeat(15));
+    let mut lines = vec!["#".repeat(31); 2];
+    lines.extend(vec![wall; 13]);
+    let map = Map::explorable(FIELD, at(1_500.0, 1_000.0)).ground(ground(&lines));
+    let map = map.exit(at(3_100.0, 2_650.0), ELSEWHERE, at(0.0, 0.0));
+    let sim = scenario(map).start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::EXPLORE), Ok(Ended::Done));
+    assert!(play.has_message("trying a straight line"));
+    assert!(play.has_message("Could not get to"));
+    assert_eq!(session(&sim).map().unwrap().id, FIELD);
+}
+
 #[test]
 fn stop_ends_the_search_at_any_moment() {
     // Reading the ground, walking, fighting, after a death

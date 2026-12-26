@@ -638,6 +638,7 @@ impl Walker {
             chests: true,
             seen: true,
             hunted: None,
+            exits: false,
         };
         let mut walked = Walked::Arrived;
         let mut from = None;
@@ -715,6 +716,7 @@ impl Walker {
                 chests: true,
                 seen: true,
                 hunted: None,
+                exits: true,
             };
             let way = self.straight_way(me, to);
             if self.walk_legs(watch, search, &way, stops)? == Walked::Interrupted {
