@@ -47,6 +47,7 @@ use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkil
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
+pub use blame::{ByArrows, HasOn, OnBar};
 pub use places::{GroundEffect, GroundFor};
 use units::Mark;
 
@@ -111,6 +112,11 @@ pub enum Happened {
         skill: SkillId,
         target: AgentId,
     },
+    /// Its user has begun something else before it was done.
+    SkillGivenUp {
+        by: AgentId,
+        skill: SkillId,
+    },
     /// Somebody lost health in a fight by the rules of the game.
     Hurt {
         target: AgentId,
@@ -133,6 +139,8 @@ pub enum Happened {
         /// Where it comes from. 0 if it is not from a skill.
         skill: SkillId,
         points: f32,
+        /// Without what was more than it had room for.
+        useful: f32,
     },
     /// Somebody got energy at once, not from arrows.
     Energised {
@@ -155,7 +163,14 @@ pub enum Happened {
         lasts: Duration,
     },
     /// The skill or the attack of this one came to nothing.
-    Interrupted(AgentId),
+    Interrupted {
+        target: AgentId,
+        by: AgentId,
+        /// What it was using. 0 for an attack.
+        skill: SkillId,
+        /// What has stopped it. 0 if it is not from a skill.
+        because: SkillId,
+    },
     KnockedDown {
         target: AgentId,
         by: AgentId,
@@ -466,7 +481,8 @@ pub struct World {
     depth: u32,
     /// The skill of what happens at this moment, 0 if there is none.
     because: SkillId,
-    lost_to_arrows: blame::Worn,
+    lost_to_arrows: blame::Shares,
+    got_by_arrows: blame::Got,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -952,7 +968,8 @@ impl World {
             unreadable: Vec::new(),
             late: Vec::new(),
             because: SkillId(0),
-            lost_to_arrows: blame::Worn::new(),
+            lost_to_arrows: blame::Shares::new(),
+            got_by_arrows: blame::Got::default(),
             history: VecDeque::new(),
             log: Vec::new(),
         };

@@ -749,7 +749,7 @@ impl World {
             None => self.harm(target, index, all, way),
         }
         self.units[index].strikes_critically = false;
-        self.disturb(target);
+        self.disturb(target, index);
         self.units[index].gain_adrenaline(self.now);
         let more = self.units[index].sum(|gives| match gives {
             Gives::MoreAdrenalineFrom(name, percent) if self.is_a(target, name) => Some(percent),
@@ -787,7 +787,7 @@ impl World {
 
     /// Any hit of an attack stops the spells of somebody who is dazed, and the setting of a trap.
     // https://wiki.guildwars.com/wiki/Dazed and https://wiki.guildwars.com/wiki/Trap
-    fn disturb(&mut self, index: usize) {
+    fn disturb(&mut self, index: usize, by: usize) {
         let unit = &self.units[index];
         let kind = unit
             .cast
@@ -804,7 +804,7 @@ impl World {
             None => false,
         };
         if is_easy {
-            self.interrupt(index, false, false);
+            self.interrupt(index, (by, self.because), false, false);
         }
     }
 
@@ -905,6 +905,14 @@ impl World {
 
     /// By which skills the spirits are there that protect this one.
     pub(super) fn guarded_by(&self, target: usize) -> impl Iterator<Item = gw_core::SkillId> {
+        self.guards_of(target).map(|(_, skill)| skill)
+    }
+
+    /// The same, with the spirits.
+    pub(super) fn guards_of(
+        &self,
+        target: usize,
+    ) -> impl Iterator<Item = (gw_core::AgentId, gw_core::SkillId)> {
         let kinds: [fn(Guard) -> bool; 3] = [
             |guard| matches!(guard, Guard::Block { .. }),
             |guard| matches!(guard, Guard::Limit { .. }),
@@ -912,7 +920,9 @@ impl World {
         ];
         kinds.into_iter().filter_map(move |kind| {
             let (spirit, _) = self.guard(target, kind)?;
-            self.units[spirit].spirit.as_ref().map(|it| it.skill)
+            let spirit = &self.units[spirit];
+            let state = spirit.spirit.as_ref()?;
+            Some((spirit.id(), state.skill))
         })
     }
 
@@ -1408,19 +1418,28 @@ impl World {
     fn gain_health(&mut self, index: usize, by: usize, points: f32, skill: gw_core::SkillId) {
         let unit = &mut self.units[index];
         if unit.is_up() {
+            let before = unit.health;
             unit.health = unit.most_health().min(unit.health + points);
-            self.log_healed(index, by, points, skill);
+            let useful = unit.health - before;
+            self.log_healed((index, by), points, useful, skill);
             self.falls_in_spite_of_that(index);
         }
     }
 
-    fn log_healed(&mut self, target: usize, by: usize, points: f32, skill: gw_core::SkillId) {
+    fn log_healed(
+        &mut self,
+        (target, by): (usize, usize),
+        points: f32,
+        useful: f32,
+        skill: gw_core::SkillId,
+    ) {
         if points > 0.0 {
             self.happened(Happened::Healed {
                 target: self.units[target].id(),
                 by: self.units[by].id(),
                 skill,
                 points,
+                useful: useful.max(0.0),
             });
         }
     }
@@ -3084,11 +3103,12 @@ impl World {
                 }
             }
             Does::InterruptSurely => {
-                self.interrupt(target, false, true);
+                self.interrupt(target, (by.index, by.cause.0), false, true);
             }
             Does::Interrupt { only_spells } => {
                 let slot = self.units[target].cast.map(|cast| cast.slot);
-                if let Some(kind) = self.interrupt(target, *only_spells, false) {
+                let cause = (by.index, by.cause.0);
+                if let Some(kind) = self.interrupt(target, cause, *only_spells, false) {
                     done.interrupted = true;
                     done.interrupted_spell |= kind.is_spell();
                     done.interrupted_attack |= kind == SkillKind::Attack;
@@ -3647,28 +3667,44 @@ impl World {
         let (less, more): (Vec<f32>, Vec<f32>) = all.into_iter().partition(|part| *part < 1.0);
         let part = within(LEAST_HEALING, &less) * more.iter().product::<f32>();
         let points = (points * part - unit.less_healing_of_worn()).max(0.0);
+        let before = unit.health;
         unit.health = unit.most_health().min(unit.health + points);
-        self.log_healed(index, by, points, skill);
+        let useful = unit.health - before;
+        self.log_healed((index, by), points, useful, skill);
         self.falls_in_spite_of_that(index);
     }
 
     /// The kind of the skill that was stopped. If it `is_sure`, nothing keeps it off.
-    fn interrupt(&mut self, index: usize, only_spells: bool, is_sure: bool) -> Option<SkillKind> {
+    fn interrupt(
+        &mut self,
+        index: usize,
+        (by, because): (usize, gw_core::SkillId),
+        only_spells: bool,
+        is_sure: bool,
+    ) -> Option<SkillKind> {
         let unit = &self.units[index];
+        let (target, by) = (unit.id(), self.units[by].id());
+        let stops = |skill| Happened::Interrupted {
+            target,
+            by,
+            skill,
+            because,
+        };
         let is_kept_off = unit.is_immune(Immune::Interrupt) && !is_sure;
         let Some(cast) = unit.cast else {
             // https://wiki.guildwars.com/wiki/Interrupt: "any skill with an activation time and all attacks"
             let attacks = !only_spells && unit.spirit.is_none() && unit.swing.is_some();
             let is_stopped = attacks && !is_kept_off && self.stop_attack(index);
             if is_stopped {
-                self.happened(Happened::Interrupted(self.units[index].id()));
+                self.happened(stops(NO_SKILL));
             }
             if attacks {
                 self.react(index, index, When::AttackInterrupted);
             }
             return is_stopped.then_some(SkillKind::Attack);
         };
-        let kind = unit.skills.get(cast.slot)?.skill.kind;
+        let used = &unit.skills.get(cast.slot)?.skill;
+        let (kind, skill) = (used.kind, used.data.id);
         if only_spells && !kind.is_spell() {
             return None;
         }
@@ -3681,7 +3717,7 @@ impl World {
             return None;
         }
         let stopped = self.stop_skill(index);
-        self.happened(Happened::Interrupted(self.units[index].id()));
+        self.happened(stops(skill));
         if kind.is_spell() {
             self.react(index, index, When::SpellStopped);
         }
@@ -4079,7 +4115,7 @@ impl World {
         }
         // https://wiki.guildwars.com/wiki/Interrupt: "The dazed condition interrupts the target's spells on application"
         if stay.condition == Some(Condition::Dazed) {
-            self.interrupt(target, true, false);
+            self.interrupt(target, (by.index, skill), true, false);
         }
         if is_party && stay.condition.is_none() {
             self.affect(target, skill, stay.lasts);
@@ -4840,7 +4876,7 @@ impl World {
             Gives::FormEnergy { pips, .. } => pips,
             _ => None,
         });
-        let energy = in_form.unwrap_or(fighter.energy_pips);
+        let own_energy = in_form.unwrap_or(fighter.energy_pips);
         let own_pips = fighter.health_pips;
         let is_bad = |it: &&Staying| it.kind == SkillKind::Hex || it.stay.condition.is_some();
         let suffers = unit.staying.iter().filter(is_bad).count() as f32;
@@ -4850,7 +4886,7 @@ impl World {
             _ => 0.0,
         });
         // https://wiki.guildwars.com/wiki/Energy: not more than 10 arrows either way
-        let energy = energy + more_energy.sum::<f32>() - kept as f32;
+        let energy = own_energy + more_energy.sum::<f32>() - kept as f32;
         let without_limit = energy;
         let energy = energy.clamp(-MOST_PIPS, MOST_PIPS);
         // Losing health counts as being hurt
@@ -4889,10 +4925,12 @@ impl World {
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.arrows = (pips, energy);
         let lost = (-2.0 * pips * seconds).min(unit.health);
+        let before = (unit.health, unit.energy);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
         let more = energy / 3.0 * seconds;
         let is_empty = kept > 0 && unit.energy + more <= 0.0;
         unit.change_energy(more);
+        let got = (unit.health - before.0, unit.energy - before.1);
         let is_drained = unit.energy <= 0.0 && unit.max_energy > 0;
         let has_any = !unit.staying.is_empty();
         let is_dead = unit.health <= 0.0 && pips < 0.0;
@@ -4900,6 +4938,7 @@ impl World {
         if lost > 0.0 {
             self.note_arrows(index, lost);
         }
+        self.note_what_arrows_gave(index, got, (own_pips + from_others + rest, own_energy));
         if is_dead && !self.stays_alive(index) {
             self.fell(index);
         }
@@ -5283,12 +5322,15 @@ impl Unit {
     }
 
     pub(super) fn all_given(&self) -> impl Iterator<Item = Gives> + '_ {
-        self.staying.iter().flat_map(|it| {
-            let more = it.stay.gives_while.iter();
-            let more = more.filter(|(when, _)| self.is_so(*when));
-            let always = it.stay.gives.iter().copied();
-            always.chain(more.map(|(_, gives)| *gives))
-        })
+        self.staying.iter().flat_map(|it| self.given_by(it))
+    }
+
+    /// What one of the things that it has on gives at the moment.
+    pub(super) fn given_by<'a>(&'a self, it: &'a Staying) -> impl Iterator<Item = Gives> + 'a {
+        let more = it.stay.gives_while.iter();
+        let more = more.filter(|(when, _)| self.is_so(*when));
+        let always = it.stay.gives.iter().copied();
+        always.chain(more.map(|(_, gives)| *gives))
     }
 
     /// Only what somebody can tell without looking at others. All else is not so.

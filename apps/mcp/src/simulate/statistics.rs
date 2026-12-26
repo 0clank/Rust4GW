@@ -8,10 +8,11 @@ use std::time::Duration;
 
 use gw_core::{AgentId, SkillId, WeaponSet};
 use gw_record::world;
-use gw_sim::{Entry, Happened, Sim, Who, World};
+use gw_sim::{ByArrows, Entry, Happened, Sim, Who, World};
 use serde::Serialize;
 use serde_json::json;
 
+use super::details::Details;
 use super::{Answer, CALM, Place, Run, VERSION};
 
 /// Between two looks at the party.
@@ -19,7 +20,7 @@ const EVERY: Duration = Duration::from_millis(500);
 /// So many looks between two lines that tell how far the run is.
 const TELLS: usize = 60;
 /// So many looks between two places on the way that are told.
-const APART: usize = 4;
+const APART: usize = 2;
 /// Whoever hit last before somebody died has killed it, if it was not longer ago.
 const KILLS_WITHIN: Duration = Duration::from_secs(10);
 /// So many hits before a death are told.
@@ -320,6 +321,7 @@ pub fn tell(
     run: &Run,
     names: &BTreeMap<u32, String>,
     error: &Option<String>,
+    details: &Details,
 ) -> Answer<String> {
     let watched = watched.lock().map_err(|error| error.to_string())?;
     let arrows: Vec<_> = sim.world(|world| world.lost_to_arrows().collect());
@@ -328,7 +330,18 @@ pub fn tell(
         of_models: names,
         members: watched.members,
     };
-    let told = Told::read(&sim.log(), &arrows, &watched, &names);
+    let (told, kinds) = Told::read(&sim.log(), &arrows, &watched, &names);
+    let seen = watched.seen.iter().map(|(id, seen)| {
+        json!({
+            "id": id.0,
+            "side": side(seen.who),
+            "level": seen.level,
+            "kind": kinds.get(id),
+            "name": names.of_models.get(&seen.model),
+            "by": seen.made_by.map(|(master, _)| master.0),
+            "skill": seen.made_by.map(|(_, skill)| skill.0),
+        })
+    });
     let looks = || watched.looks.iter().step_by(APART);
     let part = |it: f32| (it * 100.0).round() as u32;
     let line = json!({
@@ -351,9 +364,26 @@ pub fn tell(
             "health": looks().map(|it| {
                 it.members.iter().map(|it| part(it.health)).collect::<Vec<_>>()
             }).collect::<Vec<_>>(),
+            "energy": looks().map(|it| {
+                it.members.iter().map(|it| it.energy.round() as i32).collect::<Vec<_>>()
+            }).collect::<Vec<_>>(),
         },
+        "seen": seen.collect::<Vec<_>>(),
+        "details": details,
     });
     Ok(line.to_string())
+}
+
+fn side(who: Who) -> &'static str {
+    match who {
+        Who::Party => "party",
+        Who::Spirit => "spirit",
+        Who::Minion => "minion",
+        Who::Summoned => "summoned",
+        Who::Foe => "foe",
+        Who::SpiritOfFoe => "spirit_of_foe",
+        Who::MinionOfFoe => "minion_of_foe",
+    }
 }
 
 #[derive(Debug, Default)]
@@ -367,12 +397,13 @@ struct Told {
 }
 
 impl Told {
+    /// Also of which kind each foe is.
     fn read(
         log: &[Entry],
-        arrows: &[(Who, AgentId, SkillId, f32)],
+        arrows: &[ByArrows],
         watched: &Watched,
         names: &Names,
-    ) -> Self {
+    ) -> (Self, BTreeMap<AgentId, usize>) {
         let mut told = Self {
             members: vec![OfMember::default(); names.members as usize],
             ..Self::default()
@@ -457,6 +488,7 @@ impl Told {
                     by,
                     skill,
                     points,
+                    ..
                 } => {
                     let (owner, made_with) = owner(*by);
                     let skill = if *skill == NONE {
@@ -495,8 +527,8 @@ impl Told {
                         told.of_skill(owner, *skill, |it| it.failed += 1);
                     }
                 }
-                Happened::Interrupted(id) => {
-                    if let Some(member) = names.member(*id) {
+                Happened::Interrupted { target, .. } => {
+                    if let Some(member) = names.member(*target) {
                         told.members[member].interrupted += 1;
                     }
                 }
@@ -537,13 +569,13 @@ impl Told {
                 _ => {}
             }
         }
-        for (who, by, skill, points) in arrows {
-            let (owner, made_with) = owner(*by);
-            let skill = made_with.unwrap_or(*skill);
-            match (owner, who) {
+        for it in arrows {
+            let (owner, made_with) = owner(it.by);
+            let skill = made_with.unwrap_or(it.skill);
+            match (owner, it.who) {
                 (Some(Owner::Member(_)), Who::Foe)
                 | (Some(Owner::Kind(_)), Who::Party | Who::Spirit | Who::Minion) => {
-                    told.of_skill(owner, skill, |it| it.worn_down += points);
+                    told.of_skill(owner, skill, |of| of.worn_down += it.points);
                 }
                 _ => {}
             }
@@ -557,7 +589,7 @@ impl Told {
             })
             .collect();
         told.read_looks(&watched.looks);
-        told
+        (told, kind_of)
     }
 
     fn of_skill(&mut self, owner: Option<Owner>, skill: SkillId, does: impl FnOnce(&mut OfSkill)) {
@@ -703,11 +735,7 @@ mod tests {
         }
     }
 
-    fn told(
-        log: &[(u64, Happened)],
-        arrows: &[(Who, AgentId, SkillId, f32)],
-        looks: Vec<Look>,
-    ) -> Told {
+    fn told(log: &[(u64, Happened)], arrows: &[ByArrows], looks: Vec<Look>) -> Told {
         let seen = |who, made_by| Seen {
             who,
             model: 7,
@@ -736,7 +764,7 @@ mod tests {
             at: Duration::from_millis(*t),
             what: what.clone(),
         });
-        Told::read(&log.collect::<Vec<_>>(), arrows, &watched, &names)
+        Told::read(&log.collect::<Vec<_>>(), arrows, &watched, &names).0
     }
 
     #[test]
@@ -755,7 +783,13 @@ mod tests {
             // Not foes
             (7_100, hurt(PLAYER, SPIRIT, Who::SpiritOfFoe, 40.0, STRIKE)),
         ];
-        let arrows = [(Who::Foe, PLAYER, STRIKE, 30.0)];
+        let arrows = [ByArrows {
+            target: YETI,
+            who: Who::Foe,
+            by: PLAYER,
+            skill: STRIKE,
+            points: 30.0,
+        }];
         let told = told(&log, &arrows, Vec::new());
         let of_hero = told.members[1].skills[&BLOODSONG.0];
         assert_eq!(

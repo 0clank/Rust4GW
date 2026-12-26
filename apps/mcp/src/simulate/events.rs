@@ -213,6 +213,7 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 by,
                 skill,
                 points,
+                ..
             } => format!(
                 r#""is":"healed","target":{},"by":{},"skill":{},"name":{:?},"points":{points:.1}"#,
                 target.0,
@@ -282,7 +283,9 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                     lasts.as_millis()
                 )
             }
-            Happened::Interrupted(id) => format!(r#""is":"interrupted","agent":{}"#, id.0),
+            Happened::Interrupted { target, .. } => {
+                format!(r#""is":"interrupted","agent":{}"#, target.0)
+            }
             Happened::KnockedDown { target, by, lasts } => format!(
                 r#""is":"knocked_down","agent":{},"by":{},"lasts":{}"#,
                 target.0,

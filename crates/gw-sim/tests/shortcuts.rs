@@ -524,11 +524,11 @@ impl Chance {
 /// Everybody at one time, and the arrows of health and energy that they have.
 type Look = (Vec<Agent>, Vec<(f32, f32)>);
 
-/// How much health arrows took from each side, by who had left what did it.
-type Lost = Vec<(Who, AgentId, SkillId, f32)>;
+/// What everybody lost to arrows and got from them, by who had left what did it.
+type Arrows = [Vec<ByArrows>; 3];
 
 /// Everything that anybody sees of a fight, and what happens in it.
-fn fight(number: u32, leaves_nobody_out: bool) -> (Vec<Look>, Vec<Entry>, Lost) {
+fn fight(number: u32, leaves_nobody_out: bool) -> (Vec<Look>, Vec<Entry>, Arrows) {
     let mut chance = Chance(number.wrapping_mul(2_654_435_761));
     let field = Map::explorable(MapId(1), Position::new(300.0, 500.0));
     let field = match number % 4 {
@@ -563,8 +563,14 @@ fn fight(number: u32, leaves_nobody_out: bool) -> (Vec<Look>, Vec<Entry>, Lost) 
         (agents, arrows)
     });
     let looks = looks.collect();
-    let lost = sim.world(|world| world.lost_to_arrows().collect());
-    (looks, sim.log(), lost)
+    let by_arrows = sim.world(|world| {
+        [
+            world.lost_to_arrows().collect(),
+            world.healed_by_arrows().collect(),
+            world.energised_by_arrows().collect(),
+        ]
+    });
+    (looks, sim.log(), by_arrows)
 }
 
 #[test]

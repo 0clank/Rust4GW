@@ -8,6 +8,7 @@ mod changed_skills;
 mod compared_skills;
 mod coverage;
 mod creature_skills;
+mod details;
 mod eagerness;
 mod effects;
 mod events;
@@ -413,7 +414,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let places = walked.clone();
         sim.world(|world| follow(world, places));
         let seen = options.events.as_ref().map(|_| events::watch(&sim));
-        let watched = options.json.then(|| statistics::watch(&sim, seed, size));
+        let watched = options.json.then(|| {
+            let sums = statistics::watch(&sim, seed, size);
+            (sums, details::watch(&sim, size))
+        });
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
         let mut run = Run::read(&sim.log(), size);
@@ -426,10 +430,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         run.hidden = sim.world(|world| world.hidden_foes()) as u32;
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         let error = ended.err().map(|error| error.to_string());
-        if let Some(watched) = watched {
+        if let Some((sums, all)) = watched {
+            let all = details::read(&sim, &all)?;
             println!(
                 "{}",
-                statistics::tell(&sim, &watched, &run, &names, &error)?
+                statistics::tell(&sim, &sums, &run, &names, &error, &all)?
             );
         }
         Ok((run, error))

@@ -11,6 +11,18 @@ use crate::scenario::Map;
 use crate::unit::{Doing, Role, Unit};
 
 impl World {
+    /// The player is told to do something else in the middle of a skill.
+    fn gives_up_skill(&mut self) {
+        let Some(player) = self.units.first().filter(|it| it.is_up()) else {
+            return;
+        };
+        let used = player.cast.and_then(|cast| player.skills.get(cast.slot));
+        if let Some(skill) = used.map(|slot| slot.skill.data.id) {
+            let by = player.id();
+            self.happened(Happened::SkillGivenUp { by, skill });
+        }
+    }
+
     /// Fails with the reason if it is not possible.
     pub(super) fn carry_out(&mut self, command: &Command) -> Result<(), &'static str> {
         if !self.map.loaded {
@@ -19,6 +31,7 @@ impl World {
         let explorable = self.map.instance == Instance::Explorable;
         match *command {
             Command::Move(to) => {
+                self.gives_up_skill();
                 let player = self.living_player()?;
                 // Walking ends a skill, but not its aftercast
                 player.stop_cast();
@@ -27,6 +40,7 @@ impl World {
                 self.attacked = None;
             }
             Command::CancelAction => {
+                self.gives_up_skill();
                 self.living_player()?.stop();
                 self.attacked = None;
             }

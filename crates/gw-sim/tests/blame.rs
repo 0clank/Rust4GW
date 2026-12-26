@@ -124,12 +124,120 @@ fn arrows_are_shared_by_what_has_brought_them() {
     let lost = |of: u32| {
         sim.world(|world| {
             let all = world.lost_to_arrows();
-            let own =
-                all.filter(|(who, by, skill, _)| (*who, *by, skill.0) == (Who::Foe, PLAYER, of));
-            own.map(|(.., points)| points).sum::<f32>()
+            let own = all.filter(|it| (it.who, it.by, it.skill.0) == (Who::Foe, PLAYER, of));
+            own.map(|it| it.points).sum::<f32>()
         })
     };
     // 2 x 7 x 4 and 2 x 3 x 4, and it is looked at every tenth of a second
     assert!((lost(7) - 56.0).abs() <= 3.0, "{}", lost(7));
     assert!((lost(8) - 24.0).abs() <= 3.0, "{}", lost(8));
+}
+
+fn for_itself(id: u32, kind: SkillKind, deeds: impl IntoIterator<Item = Deed>) -> SimSkill {
+    SimSkill::new(id, Effect::Nothing)
+        .activation(ms(250))
+        .recharge(Duration::from_secs(60))
+        .does(kind, Aim::Own, deeds)
+}
+
+/// https://wiki.guildwars.com/wiki/Health_regeneration and https://wiki.guildwars.com/wiki/Energy: an arrow of health is 2 points in a
+/// second, and one of energy a third of a point.
+#[test]
+fn what_arrows_give_is_shared_by_what_has_brought_them() {
+    let ten = Duration::from_secs(10);
+    let stay = Stay::new(ten)
+        .gives(Gives::HealthPips(3.0))
+        .gives(Gives::EnergyPips(6.0));
+    let hurt = Deed::new(Does::Damage(1_000, None), To::Own);
+    let skills = [
+        for_itself(7, SkillKind::Spell, [hurt]).energy(50),
+        for_itself(
+            8,
+            SkillKind::Enchantment,
+            [Deed::new(Does::Leaves(stay), To::Own)],
+        ),
+    ];
+    let sim = fight(skills, foe().notices(0.0));
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    use_skill(&sim, 2);
+    wait(&sim, 12_000);
+    let got = |all: Vec<ByArrows>| {
+        let own = all.iter().filter(|it| it.skill.0 == 8);
+        own.map(|it| it.points).sum::<f32>()
+    };
+    let health = got(sim.world(|world| world.healed_by_arrows().collect()));
+    let energy = got(sim.world(|world| world.energised_by_arrows().collect()));
+    assert!((health - 60.0).abs() <= 2.0, "{health}");
+    assert!((energy - 20.0).abs() <= 1.0, "{energy}");
+}
+
+/// https://wiki.guildwars.com/wiki/Heal: what is more than the most health is lost.
+#[test]
+fn healing_tells_how_much_of_it_was_useful() {
+    let hurt = Deed::new(Does::Damage(100, None), To::Own);
+    let heal = Deed::new(Does::Heal(150), To::Own);
+    let skills = [
+        for_itself(7, SkillKind::Spell, [hurt]),
+        for_itself(8, SkillKind::Spell, [heal]),
+    ];
+    let sim = fight(skills, foe().notices(0.0));
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    use_skill(&sim, 2);
+    wait(&sim, 1_500);
+    let log = sim.log().into_iter();
+    let healed = log.filter_map(|it| match it.what {
+        Happened::Healed { points, useful, .. } => Some((points, useful)),
+        _ => None,
+    });
+    assert_eq!(healed.collect::<Vec<_>>(), [(150.0, 100.0)]);
+}
+
+#[test]
+fn an_interruption_tells_who_stopped_what_with_which_skill() {
+    let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let nothing = Deed::new(Does::Damage(1, None), To::Target);
+    let own = at_foe(9, SkillKind::Spell, [nothing]).activation(ms(3_000));
+    let sim = fight(
+        [at_foe(7, SkillKind::Spell, [stop]).recharge(ms(500))],
+        foe().skill(own),
+    );
+    let foe = sim.world(|world| world.foes()[0].id);
+    let mut stopped = Vec::new();
+    for _ in 0..20 {
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        let log = sim.log().into_iter();
+        stopped = log
+            .filter_map(|it| match it.what {
+                Happened::Interrupted {
+                    target,
+                    by,
+                    skill,
+                    because,
+                } => Some((target, by, skill.0, because.0)),
+                _ => None,
+            })
+            .collect();
+    }
+    assert!(stopped.contains(&(foe, PLAYER, 9, 7)), "{stopped:?}");
+}
+
+#[test]
+fn a_skill_on_the_bar_tells_when_it_is_ready_again() {
+    let nothing = Deed::new(Does::Damage(1, None), To::Target);
+    let skills = [
+        at_foe(7, SkillKind::Spell, [nothing.clone()]).recharge(ms(5_000)),
+        at_foe(8, SkillKind::Spell, [nothing]).energy(101),
+    ];
+    let sim = fight(skills, foe().notices(0.0));
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    let (now, bar) = sim.world(|world| (world.now(), world.bar_of(PLAYER)));
+    let left = bar[0].ready_at - now;
+    assert!(left > ms(2_500) && left <= ms(4_000), "{left:?}");
+    // Nobody has so much energy
+    assert_eq!((bar[0].is_paid, bar[1].is_paid), (true, false));
+    assert!(bar[1].ready_at <= now);
 }

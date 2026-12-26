@@ -985,9 +985,14 @@ impl Unit {
     /// Whether the skill can be used now, apart from its target.
     pub fn is_ready(&self, place: usize, now: Duration) -> bool {
         self.skills.get(place).is_some_and(|slot| {
-            slot.ready_at <= now
-                && !self.cannot_use(&slot.skill)
-                && slot.adrenaline >= slot.skill.data.adrenaline
+            slot.ready_at <= now && !self.cannot_use(&slot.skill) && self.can_pay(place)
+        })
+    }
+
+    /// Whether it has the energy and the adrenaline for the skill.
+    pub fn can_pay(&self, place: usize) -> bool {
+        self.skills.get(place).is_some_and(|slot| {
+            slot.adrenaline >= slot.skill.data.adrenaline
                 && self.energy >= self.cost_of(place) as f32
         })
     }
