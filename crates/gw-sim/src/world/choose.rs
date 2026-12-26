@@ -1649,7 +1649,10 @@ impl World {
         let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
         let own = &self.units[index];
-        let takes = own.activation_of(skill);
+        // An attack strikes long before it is over. Recorded foes began Distracting Blow, which takes 0.5 s, on spells of 0.6 s, and it
+        // stopped them 50 to 90 ms later. They did not think of how long an arrow flies: 8 of 17 Concussion Shots came too late
+        let strikes = own.strikes_after(skill);
+        let takes = strikes.unwrap_or_else(|| own.activation_of(skill));
         let only_spells = skill
             .deeds
             .iter()

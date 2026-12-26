@@ -270,6 +270,12 @@ impl Unit {
         }
     }
 
+    /// How long after its beginning an attack skill lands, or shoots, for those who go by the rules. Nothing for other skills.
+    pub(super) fn strikes_after(&self, skill: &SimSkill) -> Option<Duration> {
+        let is_attack = self.fighter.is_some() && skill.kind == SkillKind::Attack;
+        is_attack.then(|| lands_after(self.time_of_attack(skill)))
+    }
+
     /// What is left to do after an attack skill has landed: the second half of an attack, or its own aftercast.
     // With Quick Shot and Melandru's Shot the next attack began 1.0 s after the arrow was gone, and with Staggering Blow half of an
     // attack after the blow

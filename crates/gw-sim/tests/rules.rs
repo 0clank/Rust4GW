@@ -790,6 +790,28 @@ fn those_who_come_run_past_others_to_their_first_target() {
     assert!(nearer >= 40, "{nearer}");
 }
 
+/// It takes 0.5 s, but strikes much sooner. Recorded Distracting Blows stopped spells of 0.6 s.
+#[test]
+fn foes_interrupt_short_spells_with_an_attack() {
+    let blow = skill(
+        1,
+        SkillKind::Attack,
+        Aim::Foe,
+        Does::Interrupt { only_spells: false },
+    );
+    let blow = blow.range(144.0).activation(ms(500)).recharge(ms(1_000));
+    let foe = Foe::at(100.0, 0.0).health(100_000);
+    let foe = foe.fighter(unarmed().energy(500)).skill(blow);
+    let short = at_foe(2, Does::Damage(1, None)).activation(ms(500));
+    let sim = start([foe], [short.recharge(ms(0))]);
+    for _ in 0..60 {
+        use_skill(&sim, 1, 0);
+        wait(&sim, 3_000);
+    }
+    let count = times_used(&sim, 1);
+    assert!(count >= 5, "{count}");
+}
+
 /// https://wiki.guildwars.com/wiki/Power_Return: the target gets the energy, so it is no reason to interrupt just anybody.
 #[test]
 fn foes_only_interrupt_somebody_else_than_their_target_for_energy_of_their_own() {
