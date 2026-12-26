@@ -27,6 +27,10 @@ const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
+/// When the target of a foe dies, it does nothing for zero to two times this long, most often once, and then looks where to go. In 890
+/// recorded cases the next attack or skill came 0.8 to 1.4 s after the death in the middle half, and 1.0 s in the middle, for foes from
+/// afar and hand to hand. Each foe went on at its own moment. The wiki does not know it.
+const LOOKS_AROUND: Duration = ms(900);
 /// The part of the health below which heroes heal somebody.
 pub(super) const HURT: f32 = 0.87;
 /// Each healing skill has its own part, with the same number for everybody: of 3,600 recorded uses on somebody without a condition
@@ -482,6 +486,14 @@ impl World {
         if self.units[index].is_busy(now) {
             return self.turns_to_another(index);
         }
+        if self.has_lost_its_target(index) {
+            let (one, other) = (self.dice.roll(), self.dice.roll());
+            let unit = &mut self.units[index];
+            (unit.aim, unit.swing) = (None, None);
+            unit.free_at = now + LOOKS_AROUND.mul_f32(one + other);
+            unit.attacks_until = unit.free_at;
+            return Doing::Nothing;
+        }
         let unit = &self.units[index];
         let aim = unit.aim.and_then(|id| self.find(id));
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
@@ -576,6 +588,12 @@ impl World {
             unit.attacks_until = now.max(unit.next_hit) + when;
         }
         Doing::Attack(id)
+    }
+
+    /// Whether the one that it attacks has died.
+    fn has_lost_its_target(&self, index: usize) -> bool {
+        let aim = self.units[index].aim;
+        aim.is_some_and(|id| self.find(id).is_none_or(|it| !self.units[it].is_up()))
     }
 
     /// A foe that uses an attack skill on somebody else than it attacks goes on with that one. After a spell on somebody else it goes
