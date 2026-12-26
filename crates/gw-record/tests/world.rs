@@ -2257,7 +2257,8 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     home.add(1, &town(100, NAME));
     home.change(
         "INSERT INTO location (id, name) VALUES (901, 'Minister Cho''s Estate'), (902, 'Droknar''s Forge'),
-         (903, 'Droknar''s Forge (explorable area)'), (904, 'Archipelagos'), (905, 'Jade Flats (Luxon)');",
+         (903, 'Droknar''s Forge (explorable area)'), (904, 'Archipelagos'), (905, 'Jade Flats (Luxon)'),
+         (906, 'Melandru''s Hope');",
     );
     let maps = [
         (245, "Minister Chos Estate Explorable"),
@@ -2265,6 +2266,7 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
         (362, "Jade Explorable"),
         (198, "Archipelago"),
         (391, "Jade Flats Luxon"),
+        (201, "Melandus Hope"),
     ];
     for (clock, (id, name)) in (2..).zip(maps) {
         let town = town(100, NAME).replace("Ascalon City", name);
@@ -2279,6 +2281,7 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     assert!(of(783).ends_with("(explorable area)"), "{}", of(783));
     assert!(of(198).ends_with("\nArchipelagos"), "{}", of(198));
     assert!(of(391).ends_with("\nJade Flats (Luxon)"), "{}", of(391));
+    assert!(of(201).ends_with("\nMelandru's Hope"), "{}", of(201));
     // The wiki has nothing with this name
     assert!(of(362).ends_with("\nJade Explorable"), "{}", of(362));
 }

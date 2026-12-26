@@ -270,8 +270,21 @@ pub(super) fn location(db: &Connection, name: &str) -> Sql<i64> {
     }
 }
 
-/// Names of the game's list for which the wiki has another word.
-const OTHER_NAMES: [(&str, &str); 1] = [("Archipelago", "Archipelagos")];
+/// Names of the game's list that the wiki spells in another way.
+const OTHER_NAMES: [(&str, &str); 12] = [
+    ("Archipelago", "Archipelagos"),
+    ("Ascalon Footills", "Ascalon Foothills"),
+    ("Chuurhir Fields", "Churrhir Fields"),
+    ("Cliffs of Dojok", "Cliffs of Dohjok"),
+    ("HoldingsOfChokhin", "Holdings of Chokhin"),
+    ("Island of Shekhah", "Island of Shehkah"),
+    ("Lahteda Bog", "Lahtenda Bog"),
+    ("Melandus Hope", "Melandru's Hope"),
+    ("Plain of Jarin", "Plains of Jarin"),
+    ("Tahnakai Temple Explorable", "Tahnnakai Temple"),
+    ("The Floodplain of Mahkelen", "The Floodplain of Mahnkelon"),
+    ("The Masoleum", "The Mausoleum"),
+];
 
 /// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate", and
 /// "Jade Flats Luxon" for "Jade Flats (Luxon)". Those of some outposts are further off, such as "Tahnakai Temple" for "Tahnnakai
