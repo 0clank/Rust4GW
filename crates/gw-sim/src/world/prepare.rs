@@ -48,7 +48,9 @@ impl World {
         } else {
             own.has_from(skill.data.id, None)
         };
-        skill.is_kept_up && !is_there
+        // Of 213 recorded uses of Life by foes none was far from the party
+        let is_for_fights = skill.is_renewed && own.is_foe();
+        skill.is_kept_up && !is_there && !is_for_fights
     }
 
     /// Whether a spirit of this skill is still near the one who made it. To a hero that of an ally is as good: with the player using
