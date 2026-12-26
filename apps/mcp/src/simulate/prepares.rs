@@ -39,6 +39,14 @@ const OF_SPIRITS: [&str; 2] = ["Beast Mastery", "Wilderness Survival"];
 /// Used whenever it is ready: https://wiki.guildwars.com/wiki/Life
 pub const RENEWED: &str = "Life";
 
+/// Foes keep these up too, and heroes do not. The wiki says nothing about it. With nobody near, recorded ones had Song of the Mists, which
+/// lasts 10 s, again every 10 to 11 s, and Mantra of Persistence every 61 s.
+const OF_FOES: [&str; 3] = ["Hex Breaker", "Mantra of Persistence", "Song of the Mists"];
+
+pub fn is_kept_up_by_foes(name: &str) -> bool {
+    OF_FOES.contains(&name)
+}
+
 pub fn is_kept_up(skill: &Skill) -> bool {
     let is_kind = |kind: &str| skill.skill_type.to_lowercase().contains(kind);
     let attribute = skill.attribute.as_deref().unwrap_or_default();
