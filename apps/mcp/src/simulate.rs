@@ -111,9 +111,11 @@ const RANK_OF_FOE: u32 = 20;
 const RANK_OF_LOW_FOE: u32 = 19;
 const HIGHER_RANK_FROM: u8 = 25;
 /// These are 16 for most foes in hard mode: 41 of 57 ranks that the wiki has for them are, and only seven 20. All recorded heals of
-/// monks and with Healing Signet fit it too.
+/// monks and with Healing Signet fit it too. And with that rank in Energy Storage a Jade Brotherhood Mage has 131 energy, where a recorded
+/// Energy Surge showed 132.
 const LOWER_RANK_OF_FOE: u32 = 16;
-const LOWER_RANKS: [&str; 5] = [
+const LOWER_RANKS: [&str; 6] = [
+    bonuses::ENERGY_STORAGE,
     bonuses::DIVINE_FAVOR,
     bonuses::EXPERTISE,
     "Healing Prayers",
@@ -214,6 +216,9 @@ const MAPS_OF_USUAL_BOSSES: [u32; 3] = [235, 236, 238];
 /// Also from that page, for bosses of Factions, Nightfall and Eye of the North. It does not say if this comes on top of
 /// [`RECHARGES_IN_HARD_MODE`], so it replaces it. Recorded bosses took as long as other foes.
 const RECHARGES_OF_BOSSES: f32 = 0.5;
+/// So much more energy foes have in hard mode. https://wiki.guildwars.com/wiki/Spirit has it only for spirits: 41 instead of 31. This is what
+/// makes 27 of the 20 points of a warrior, see [`energy_of_foe`].
+const ENERGY_IN_HARD_MODE: f32 = 4.0 / 3.0;
 /// Foes get this many arrows of energy more than characters: https://wiki.guildwars.com/wiki/Energy
 const MORE_ENERGY_OF_FOES: f32 = 1.0;
 /// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
@@ -1173,14 +1178,13 @@ impl<'a> Loader<'a> {
             let known = ranks.get(name).copied();
             known.unwrap_or_else(|| usual_rank(name, profession, level))
         };
-        let energy = energy_of(profession);
         // https://wiki.guildwars.com/wiki/Primary_attribute
         let stored = 3 * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
             .speed(speed.unwrap_or(SPEED))
             .moves_faster(MOVES_FASTER_IN_HARD_MODE)
-            .energy(energy.0 + stored)
-            .energy_pips(energy.1 + MORE_ENERGY_OF_FOES)
+            .energy(energy_of_foe(profession, stored))
+            .energy_pips(energy_of(profession).1 + MORE_ENERGY_OF_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
@@ -1704,7 +1708,22 @@ fn profession_of(name: &str) -> Option<Profession> {
     all.find(|it| format!("{it:?}").eq_ignore_ascii_case(name))
 }
 
-/// Points and arrows of energy that a character of the profession has without anything else. That of foes is not known.
+/// Points of energy of a foe in hard mode. The wiki does not say how many. In recordings each point that Energy Surge took did 7 damage, so
+/// those with less than 77 tell what the foe had left, and with what it had used and lost before, what it had at first: 26 to 27 in 19 of
+/// 34 cases with warriors, 40 to 48 in 4 of 5 with assassins, who get some back, and 65 to 73 in 9 of 13 with monks, ritualists and
+/// mesmers. Rangers used up to 43.
+fn energy_of_foe(profession: Option<Profession>, stored: u32) -> u32 {
+    let usual = match profession {
+        Some(Profession::Warrior) => 20,
+        Some(Profession::Ranger | Profession::Assassin) => 30,
+        // None was recorded
+        Some(Profession::Dervish | Profession::Paragon) => 30,
+        _ => 50,
+    };
+    ((usual + stored) as f32 * ENERGY_IN_HARD_MODE).round() as u32
+}
+
+/// Points and arrows of energy that a character of the profession has without anything else.
 fn energy_of(profession: Option<Profession>) -> (u32, f32) {
     // https://wiki.guildwars.com/wiki/Energy
     match profession {
@@ -2148,6 +2167,17 @@ mod tests {
     }
 
     /// Healing Burst heals for 51 with 16 in Divine Favor, as recorded, and for 64 with 20.
+    /// As much as recorded Energy Surges left them.
+    #[test]
+    fn foes_have_the_energy_of_hard_mode() {
+        let energy = |profession| energy_of_foe(Some(profession), 0);
+        assert_eq!(energy(Profession::Warrior), 27);
+        assert_eq!(energy(Profession::Assassin), 40);
+        assert_eq!(energy(Profession::Ritualist), 67);
+        let rank = usual_rank(bonuses::ENERGY_STORAGE, Some(Profession::Elementalist), 26);
+        assert_eq!(energy_of_foe(Some(Profession::Elementalist), 3 * rank), 131);
+    }
+
     #[test]
     fn foes_have_a_lower_rank_in_what_protects_and_heals() {
         let monk = Some(Profession::Monk);
