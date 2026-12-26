@@ -1,8 +1,9 @@
-// Teams to begin with. Some of them fail on their map, to see in the statistics why.
+// The team that the page begins with, and others for trying the simulation. Some of them fail on their map, to see in the statistics
+// why.
 
-import type { UpgradeKind } from "./facts";
 import type { Game } from "./numbers";
-import { newMember, newTeam, PIECES, type Held, type Member, type Team } from "./team";
+import { memberFrom, type Hands, type Wanted } from "./presets";
+import { newTeam, type Team } from "./team";
 
 export interface Example {
   team: Team;
@@ -10,85 +11,19 @@ export interface Example {
   fails: boolean;
 }
 
-interface Hands {
-  weapon: string;
-  attribute: string;
-  prefix?: string;
-  suffix?: string;
-  inscription?: string;
-}
-
-interface Wanted {
-  /** The player without one. */
-  hero?: string;
-  profession: string;
-  secondary?: string;
-  skills: string[];
-  points: Record<string, number>;
-  headgear?: string;
-  insignia?: string;
-  /** From the head down to the feet. */
-  runes?: string[];
-  main?: Hands;
-  off?: Hands;
-}
-
 const JAYA_BLUFFS = 196;
 const DRAZACH_THICKET = 195;
 
 const HEALTHY = ["Superior Vigor", "Vitae", "Vitae", "Attunement"];
 
-/** Builds the examples by the names that the game uses. Throws if there is no such thing, which a test finds out. */
+/** Throws if there is no such thing in the game, which a test finds out. */
 export function examples(game: Game): Example[] {
-  const mod = (kind: UpgradeKind, name: string | undefined, fits?: string) => {
-    if (!name) return null;
-    const isIt = game.facts.upgrades.find((it) => it.kind === kind && it.name === name && (!fits || it.fits.includes(fits)));
-    if (!isIt) throw new Error(`There is no upgrade ${name}`);
-    return isIt.mod;
-  };
-  const skill = (name: string) => {
-    const known = game.facts.skills.find((it) => it.name === name);
-    if (!known) throw new Error(`There is no skill ${name}`);
-    return known.id;
-  };
-  const held = (hands: Hands | undefined): Held | null => {
-    if (!hands) return null;
-    const weapon = game.weapons.get(hands.weapon);
-    if (!weapon) throw new Error(`There is no weapon ${hands.weapon}`);
-    return {
-      weapon: weapon.name,
-      attribute: hands.attribute,
-      needs: 9,
-      prefix: mod("prefixes", hands.prefix, weapon.kind),
-      suffix: mod("suffixes", hands.suffix, weapon.kind),
-      inscription: mod("inscriptions", hands.inscription),
-      inherent: null,
-      customised: true,
-    };
-  };
-  const member = (wanted: Wanted): Member => {
-    const hero = wanted.hero ? game.facts.heroes.find((it) => it.name === wanted.hero) : null;
-    if (hero === undefined) throw new Error(`There is no hero ${wanted.hero}`);
-    const made = newMember(hero?.id ?? null, hero?.name ?? "You", wanted.profession);
-    PIECES.forEach((piece, at) => {
-      made.armor[piece] = { insignia: mod("insignias", wanted.insignia), rune: mod("runes", wanted.runes?.[at]) };
-    });
-    return {
-      ...made,
-      secondary: wanted.secondary ?? null,
-      skills: made.skills.map((_, at) => (wanted.skills[at] ? skill(wanted.skills[at]) : 0)),
-      points: wanted.points,
-      headgear: wanted.headgear ?? null,
-      main: held(wanted.main),
-      off: held(wanted.off),
-    };
-  };
   const team = (name: string, notes: string, map: number, members: Wanted[], items: string[] = []): Team => ({
     ...newTeam(),
     name,
     notes,
     map,
-    members: members.map(member),
+    members: members.map((it) => memberFrom(game, it)),
     consumables: items.map((item) => {
       const known = game.facts.consumables.find((it) => it.item === item);
       if (!known) throw new Error(`There is no ${item}`);

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Hero } from "./facts";
 import { examples } from "./examples";
 import { Armor, Attributes, Weapons } from "./gear";
+import { Library, professionsOf } from "./library";
 import { capital, type Game, type Sum } from "./numbers";
 import { mistakes, templateOf, withProfession, withSecondary, withTemplate } from "./rules";
 import { Simulation, useSimulations } from "./simulation";
@@ -36,6 +37,8 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
   const [said, setSaid] = useState(isBroken ? "The link does not hold a team that can be read." : "");
   const [saved, setSaved] = useState(savedTeams);
   const dialog = useRef<HTMLDialogElement>(null);
+  const library = useRef<HTMLDialogElement>(null);
+  const [isLibraryOpen, setLibraryOpen] = useState(false);
   const simulations = useSimulations(game);
 
   const change = (next: Team) =>
@@ -55,6 +58,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
     setView(0);
     setSlot(0);
     dialog.current?.close();
+    library.current?.close();
   };
 
   useEffect(() => keepOpen(team), [team]);
@@ -120,6 +124,15 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
         <div class="tools">
           <button type="button" onClick={() => dialog.current?.showModal()}>
             Open
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLibraryOpen(true);
+              library.current?.showModal();
+            }}
+          >
+            Presets
           </button>
           <button
             type="button"
@@ -225,26 +238,13 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
       >
         <div class="inside">
           <div class="line">
-            <h2 id="open-title">Open a team</h2>
+            <h2 id="open-title">Your builds</h2>
             <button type="button" onClick={() => dialog.current?.close()}>
               Close
             </button>
           </div>
-          <p class="quiet">It takes the place of the open one. Undo brings that back.</p>
-          <h3>Presets</h3>
-          <ul class="choices">
-            {all.map((it) => (
-              <li key={it.team.name}>
-                <button type="button" onClick={() => open(it.team)}>
-                  <b>{it.team.name}</b>
-                  <span class={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
-                  <span>{it.team.notes}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <h3>Saved in this browser</h3>
-          {saved.length === 0 && <p class="quiet">None yet. Save keeps the open team here.</p>}
+          <p class="quiet">It takes the place of the one that is open now. Undo brings that back.</p>
+          {saved.length === 0 && <p class="quiet">None yet. "Save" keeps the open team here, in this browser.</p>}
           <ul class="choices">
             {saved.map((it) => (
               <li key={it.name}>
@@ -276,6 +276,39 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           </div>
         </div>
       </dialog>
+      <dialog
+        ref={library}
+        class="library"
+        aria-labelledby="library-title"
+        onClose={() => setLibraryOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div class="inside">
+          <div class="line">
+            <h2 id="library-title">Presets</h2>
+            <button type="button" onClick={() => library.current?.close()}>
+              Close
+            </button>
+          </div>
+          {isLibraryOpen && (
+            <Library
+              game={game}
+              team={team}
+              at={at ?? 0}
+              own={all}
+              open={open}
+              take={(index, member) => {
+                change({ ...team, members: team.members.map((it, own) => (own === index ? member : it)) });
+                setView(index);
+                setSlot(0);
+                library.current?.close();
+              }}
+            />
+          )}
+        </div>
+      </dialog>
       <HintLayer />
     </>
   );
@@ -292,10 +325,6 @@ function heroGroups(heroes: Hero[]) {
     })),
     { name: "Any profession", choices: heroes.filter((it) => it.profession === null).map(asChoice) },
   ];
-}
-
-function professionsOf({ profession, secondary }: Member): string {
-  return secondary ? `${capital(profession)} / ${capital(secondary)}` : capital(profession);
 }
 
 function Row(props: { game: Game; team: Team; member: Member; isShown: boolean; show: () => void }) {
