@@ -229,7 +229,7 @@ fn help() -> Div {
     let lines = [
         "Walk, fight, talk to NPCs, take quests, travel and go through exits as always. The steps show up here while you play.",
         "The bot does not repeat your skills and every turn. It goes the same way, and fights with its own build and your team.",
-        "Not recorded: the button \"Enter Mission\", hero flags, items you use, weapon sets, and what you carry in your hands. \
+        "Not recorded: hero flags, items you use, weapon sets, and what you carry in your hands. \
          Steps that you have to complete yourself are marked MISSING.",
         "The file has no names of characters in it, and nothing of the chat.",
     ];

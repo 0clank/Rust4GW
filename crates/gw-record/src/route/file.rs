@@ -87,6 +87,7 @@ fn action(step: &Step, now: SystemTime) -> String {
             fields.extend(is_mission.then(|| ("mission", json!(true))));
             ("wait_map", fields)
         }
+        StepKind::EnterMission(map) => ("enter_mission", vec![("map", map_value(*map, now))]),
         StepKind::Travel(map) => ("travel", vec![("map", map_value(*map, now))]),
         StepKind::Talk { at, model, dialogs } => {
             let mut fields = vec![("at", place(at))];

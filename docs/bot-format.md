@@ -415,6 +415,7 @@ window is closed.
 | Go through an exit | `exit` |
 | Travel, or go back to the outpost after a defeat | `travel`, `resign` |
 | Talk to an NPC, take a quest, hand it in | `talk` with your answers, by their text or quest. An answer that leads to another map is followed by `wait_map` |
+| Press "Enter Mission" | `enter_mission`. The end of the mission is a `wait_map` |
 | Abandon a quest | `abandon` |
 | Use something that stands there, such as a lever | `use` |
 | Go to a chest | No step: chests stand somewhere else each time, and bots open those close to their way |
@@ -425,7 +426,6 @@ from a shrine after a death. A recording that begins outside of an outpost has `
 
 A `note` that begins with `MISSING` marks a step that you have to look at. Until then the bot may wait there in vain. It is there for:
 
-- The button "Enter Mission", which bots cannot press
 - Something that you took in your hands
 - Quests, when your answers to NPCs could not be seen
 - A way that you began at a shrine and not where you died

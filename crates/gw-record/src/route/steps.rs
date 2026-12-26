@@ -52,6 +52,8 @@ pub enum StepKind {
         map: MapId,
         is_mission: bool,
     },
+    /// With the button of the outpost.
+    EnterMission(MapId),
     Travel(MapId),
     Talk {
         at: Position,
@@ -95,6 +97,7 @@ impl Step {
             }
             StepKind::Exit { map, .. } => format!("Go through the exit to {}", name(*map)),
             StepKind::WaitMap { map, .. } => format!("Wait for {}", name(*map)),
+            StepKind::EnterMission(map) => format!("Enter the mission {}", name(*map)),
             StepKind::Travel(map) => format!("Travel to {}", name(*map)),
             StepKind::Talk { at, dialogs, .. } => {
                 let answers: Vec<_> = dialogs.iter().map(answer).collect();
@@ -174,7 +177,8 @@ impl Route {
         let mut steps = Vec::new();
         for (index, visit) in visits.iter().enumerate() {
             let next = visits.get(index + 1);
-            Steps::on(visit, index == 0, begins_outside, &mut steps).all(next);
+            let before = index.checked_sub(1).and_then(|index| visits.get(index));
+            Steps::on(visit, before, begins_outside, &mut steps).all(next);
         }
         steps
     }
@@ -217,6 +221,8 @@ struct Return {
 /// Makes the steps of one map.
 struct Steps<'a> {
     visit: &'a Visit<'a>,
+    /// The outpost of the mission that this is.
+    mission_of: Option<MapId>,
     steps: &'a mut Vec<Step>,
     begins_outside: bool,
     fights: bool,
@@ -235,7 +241,7 @@ struct Steps<'a> {
 impl<'a> Steps<'a> {
     fn on(
         visit: &'a Visit<'a>,
-        is_first: bool,
+        before: Option<&Visit>,
         begins_outside: bool,
         steps: &'a mut Vec<Step>,
     ) -> Self {
@@ -250,9 +256,20 @@ impl<'a> Steps<'a> {
             _ => None,
         });
         // A bot comes to the same place, except in the outpost where it begins
-        let comes_here = !is_first || visit.is_explorable;
+        let comes_here = before.is_some() || visit.is_explorable;
+        let is_mission = matches!(
+            steps.last().map(|step| &step.kind),
+            Some(
+                StepKind::EnterMission(_)
+                    | StepKind::WaitMap {
+                        is_mission: true,
+                        ..
+                    }
+            )
+        );
         Self {
             visit,
+            mission_of: before.filter(|_| is_mission).map(|before| before.map),
             steps,
             begins_outside,
             // Whoever has passed foes and killed none was running
@@ -505,6 +522,17 @@ impl<'a> Steps<'a> {
                 self.way.clear();
                 self.add(wait);
             }
+            // Won, wherever the player was going then
+            _ if self.mission_of.is_some_and(|from| from != next.map) && !is_same => {
+                self.go();
+                self.add(wait);
+            }
+            // The game counts down to it, and the player can walk around meanwhile: the button works everywhere in the outpost.
+            // No exit leads to a map with the ID of the outpost
+            _ if is_same && next.is_explorable && !self.visit.is_explorable => {
+                self.way.clear();
+                self.add(StepKind::EnterMission(next.map));
+            }
             // The character has been there, so there is no need to walk
             _ if to_outpost && !self.visit.is_explorable => {
                 self.way.clear();
@@ -515,18 +543,15 @@ impl<'a> Steps<'a> {
                 self.go();
                 self.add(StepKind::Travel(next.map));
             }
+            _ if !self.visit.is_explorable => {
+                self.way.clear();
+                self.add(StepKind::EnterMission(next.map));
+            }
             _ => {
                 self.go();
                 self.add(wait);
-                let why = match self.visit.is_explorable {
-                    true => "what led to this map was not seen",
-                    false => {
-                        "you entered this with the button of the outpost, which bots do not press. The bot waits here \
-                         until you do"
-                    }
-                };
                 if let Some(step) = self.steps.last_mut() {
-                    step.note = Some(format!("{MISSING}: {why}"));
+                    step.note = Some(format!("{MISSING}: what led to this map was not seen"));
                 }
             }
         }

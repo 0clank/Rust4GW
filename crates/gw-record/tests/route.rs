@@ -11,6 +11,7 @@ use gw_core::*;
 use gw_json::{Choices, JsonBot, read_text};
 use gw_record::EVERY;
 use gw_record::route::{Route, RouteRecorder, Step, StepKind};
+use gw_sim::mission::{self, Do, If, Mission};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_CAVALON, ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI, ID_GYALA_HATCHERY
@@ -171,6 +172,7 @@ fn names(route: &Route) -> Vec<&'static str> {
         StepKind::Clear(_) => "clear",
         StepKind::Exit { .. } => "exit",
         StepKind::WaitMap { .. } => "wait_map",
+        StepKind::EnterMission(_) => "enter_mission",
         StepKind::Travel(_) => "travel",
         StepKind::Talk { .. } => "talk",
         StepKind::Use(_) => "use",
@@ -569,25 +571,33 @@ fn travel_and_a_talk_that_leads_to_another_map() {
 }
 
 #[test]
-fn a_mission_with_the_id_of_its_outpost_is_another_map() {
-    let sim = Scenario::new(gate())
-        .map(Map::explorable(GATE, at(0.0, 0.0)))
-        .start();
+fn a_mission_is_entered_and_won_again() {
+    // Whoever walks to the end of it wins, and is in the town then
+    let end = at(2_000.0, 0.0);
+    let scenario = || {
+        let won = mission::Step::new("won")
+            .needs(If::Near(end, 200.0))
+            .does(Do::Win);
+        let mission = Mission::new().step(won).leads_to(TOWN);
+        let field = Map::explorable(GATE, at(0.0, 0.0)).ground(meadow());
+        Scenario::new(gate().challenge(GATE))
+            .map(field.mission(mission))
+            .map(town())
+    };
+    let sim = scenario().start();
     let mut hand = Hand::new(&sim);
     hand.wait(ms(3_000));
-    sim.world(|world| world.begin_mission());
+    sim.send(&Command::EnterChallenge).unwrap();
     hand.wait(ms(6_000));
-    hand.walk(2_000.0, 0.0);
+    sim.send(&Command::Move(end)).unwrap();
+    hand.arrive(TOWN);
     let route = hand.end();
-    let steps = route.steps();
-    assert_eq!(names(&route), ["run", "wait_map", "route"]);
-    let mission = StepKind::WaitMap {
-        map: GATE,
-        is_mission: true,
-    };
-    assert_eq!(steps[1].kind, mission);
-    // Bots do not press that button
-    assert!(steps[1].is_incomplete());
+    // The player was still walking when it was won, and that is no exit
+    assert_eq!(names(&route), ["enter_mission", "route", "wait_map"]);
+    assert!(route.steps().iter().all(|step| !step.is_incomplete()));
+    let again = scenario().start();
+    assert_eq!(play(&route, &again), Ok(()));
+    assert_eq!(arrivals(&again)[..3], [GATE, GATE, TOWN]);
 }
 
 #[test]
