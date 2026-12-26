@@ -11,7 +11,6 @@
 3. Under **Domains**, give the service `pages` your address with the port of the container behind it, such as `https://builds.example.com:8080`.
    The port is only for Coolify: the page is opened without it. Coolify makes an address up if you have a wildcard domain.
 4. **Deploy**. The first time takes some minutes, because the simulation is compiled on the server.
-5. The password is `SERVICE_PASSWORD_PAGES` under **Environment Variables**. The browser also asks for a name: any will do.
 
 Steps and names are those of the [Coolify documentation](https://coolify.io/docs/applications/build-packs/docker-compose).
 
@@ -30,7 +29,7 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
 
 ## Who may use it
 
-- Without the password one sees nothing. To let everybody in, set `WITHOUT_LOGIN` to `yes`.
+- Everybody who knows the address, and everybody can start simulations. There is no login.
 - One simulation plays at a time, with up to 20 runs. Five more wait for their turn, and others are asked to come back later. One that needs
   more than 20 minutes is stopped. `SIMULATIONS_AT_ONCE` allows more of them.
 - Other programs on the server come first when the processor is busy.
@@ -46,7 +45,7 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
 ## Without Coolify
 
 ```bash
-SERVICE_PASSWORD_PAGES=choose-one docker compose up -d --build
+docker compose up -d --build
 ```
 
-Then something has to pass on requests to port 8080 of the container, with HTTPS: the password is only safe with it.
+Then something has to pass on requests to port 8080 of the container.

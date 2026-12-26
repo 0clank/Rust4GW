@@ -1,6 +1,5 @@
 // Shows the build editor and the map viewer to others: for a server, not for the own computer. See docs/hosting.md.
 
-import { createHash, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -50,7 +49,7 @@ async function send(address: string, path: string, request: IncomingMessage, res
   // The names of these change with what is in them
   const isForever = address.includes("/assets/");
   response.setHeader("etag", tag);
-  response.setHeader("cache-control", isForever ? "private, max-age=31536000, immutable" : "private, no-cache");
+  response.setHeader("cache-control", isForever ? "max-age=31536000, immutable" : "no-cache");
   if (request.headers["if-none-match"]?.includes(tag)) return response.writeHead(304).end();
   response.writeHead(200, { "content-type": KINDS[extname(path)], "content-length": size });
   if (request.method === "HEAD") return response.end();
@@ -59,19 +58,7 @@ async function send(address: string, path: string, request: IncomingMessage, res
     .pipe(response);
 }
 
-const digest = (text: string) => createHash("sha256").update(text).digest();
-
-/** Any name will do: only the password counts. */
-function knowsPassword(request: IncomingMessage, password: string): boolean {
-  const [, code = ""] = /^Basic (.+)$/i.exec(request.headers.authorization ?? "") ?? [];
-  const said = Buffer.from(code, "base64").toString("utf8");
-  const own = said.slice(said.indexOf(":") + 1);
-  // Compared by their digests, so that the time it takes tells nothing about the password
-  return said.includes(":") && timingSafeEqual(digest(own), digest(password));
-}
-
-/** `password` is `null` if everybody may come in. */
-export async function host(home: string, password: string | null, turns: Turns): Promise<Server> {
+export async function host(home: string, turns: Turns): Promise<Server> {
   const files = await filesOf(home);
   const answers = answersFrom(home, turns);
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
@@ -80,10 +67,6 @@ export async function host(home: string, password: string | null, turns: Turns):
     response.setHeader("x-robots-tag", "noindex");
     // Tells Coolify that it runs, and nothing else
     if (pathname === "/health") return response.end("ok");
-    if (password !== null && !knowsPassword(request, password)) {
-      response.setHeader("www-authenticate", 'Basic realm="Rust4GW", charset="UTF-8"');
-      return response.writeHead(401, { "content-type": "text/plain" }).end("The password is missing or wrong.");
-    }
     if (pathname === "/maps") return response.writeHead(302, { location: "/maps/" }).end();
     const path = files.get(pathname);
     if (path && (request.method === "GET" || request.method === "HEAD")) return send(pathname, path, request, response);

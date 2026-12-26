@@ -22,7 +22,7 @@ npm install                    # only once
 npm run dev                    # then open http://localhost:5180
 ```
 
-The page stays on this computer: nobody else can open it. For a server there is a container with a login: [docs/hosting.md](../../docs/hosting.md).
+The page stays on this computer: nobody else can open it. For a server there is a container: [docs/hosting.md](../../docs/hosting.md).
  Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
 
 ## Where it has its facts from

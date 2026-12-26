@@ -5,11 +5,8 @@ services:
       context: .
       dockerfile: tools/build-editor/Dockerfile
     environment:
-      # Coolify makes both up: an address for port 8080, and a password that it shows under "Environment Variables"
+      # Coolify makes it up: an address for port 8080
       - SERVICE_URL_PAGES_8080
-      - PASSWORD=${SERVICE_PASSWORD_PAGES}
-      # yes: no password, and everybody can start simulations
-      - WITHOUT_LOGIN=${WITHOUT_LOGIN:-no}
       # Each one uses all cores. Others wait for their turn
       - SIMULATIONS_AT_ONCE=${SIMULATIONS_AT_ONCE:-1}
     # Other programs on the server come first
