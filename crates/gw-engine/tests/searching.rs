@@ -361,6 +361,33 @@ fn a_foe_that_was_seen_is_not_forgotten_while_nearer_ones_are_hunted() {
 }
 
 #[test]
+fn foes_that_come_onto_the_compass_one_after_the_other_change_the_way_once() {
+    // The player walks 288 in a second, so the last of them comes 1.3 seconds after the first one. The game gets a command to walk
+    // each time that the way changes
+    let moves = |foes: u8| {
+        let mut map = Map::explorable(FIELD, at(300.0, 300.0));
+        map = map.ground(ground(&vec!["#".repeat(75); 3]));
+        for number in 0..foes {
+            let x = 8_000.0 + 40.0 * f32::from(number);
+            map = map.foe(foe(at(x, 300.0)).notices(0.0));
+        }
+        let sim = scenario(map).player(fighter()).hard_mode().start();
+        // Far enough away that nobody is hunted yet, but the last one is on the compass
+        let play = Play::new();
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let is_near = || player(&sim).position.x > 5_500.0;
+        let ended = walker.sweep_until(&session, &Sweep::HUNT, &[], &mut || Ok(()), Some(&is_near));
+        assert_eq!(ended, Ok(Ended::Done));
+        let commands = sim.commands().into_iter();
+        commands
+            .filter(|(_, command)| matches!(command, Command::Move(_)))
+            .count()
+    };
+    assert_eq!(moves(10), moves(1));
+}
+
+#[test]
 fn a_foe_that_was_given_up_is_hunted_as_soon_as_it_is_elsewhere() {
     // Things that the ground does not show stand across a hall 18000 long, with the foe behind them. The other end is much further
     // away, and not seen yet when the foe is given up. Then it is on the side of the player, as is another foe to which the game
