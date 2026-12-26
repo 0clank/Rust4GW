@@ -919,6 +919,47 @@ fn the_player_does_not_walk_far_away_to_get_around_a_wall() {
     assert!(end.distance_to(at(100.0, 200.0)) <= 10.0, "{end:?}");
 }
 
+/// As on Rhea's Crater at -5145, -7612: the player walked back and forth at a wall for minutes, and its heroes fought without it.
+#[test]
+fn the_player_stands_still_as_near_to_a_point_behind_a_wall_as_it_gets() {
+    // The right wall goes from (200, 0) to (600, 400). Its point nearest to (500, 100) is (400, 200)
+    let edge = |y, right| Edge {
+        y,
+        left: 0.0,
+        right,
+    };
+    let ground = Ground::drawn(&[]).trapezoid(Trapezoid {
+        plane: 0,
+        bottom: edge(0.0, 200.0),
+        top: edge(400.0, 600.0),
+    });
+    let map = Map::explorable(FIELD, at(100.0, 50.0)).ground(ground);
+    let sim = Scenario::new(map).start();
+    let session = play(&sim);
+    // A bot sends it again and again until the player is there or stands still
+    let go_on = |times: u32| {
+        for _ in 0..times {
+            session.send(walk(500.0, 100.0)).unwrap();
+            session.sleep(ms(150)).unwrap();
+        }
+        session.player().unwrap()
+    };
+    let there = go_on(20);
+    assert!(
+        there.position.distance_to(at(400.0, 200.0)) < 5.0,
+        "{:?}",
+        there.position
+    );
+    for _ in 0..20 {
+        let later = go_on(1);
+        assert!(!later.is_moving());
+        assert!(later.position.distance_to(there.position) < 5.0);
+    }
+    // It can go elsewhere, and there again
+    assert_eq!(go(&sim, 100.0, 50.0).0, at(100.0, 50.0));
+    assert!(go(&sim, 500.0, 100.0).0.distance_to(there.position) < 5.0);
+}
+
 #[test]
 fn walls_stop_the_player_and_gaps_let_it_through() {
     // The wall is from y = 200 to 400, with a gap from x = 400 to 600

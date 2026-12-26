@@ -204,6 +204,8 @@ pub(crate) struct Unit {
 pub(crate) struct Way {
     /// Where it leads to.
     pub to: Position,
+    /// The point of the ground that is nearest to it.
+    pub end: Position,
     /// The points that are left, the next one first. Empty if it cannot get nearer.
     pub points: VecDeque<Place>,
     /// The piece of ground it stands on now.

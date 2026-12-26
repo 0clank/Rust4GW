@@ -1855,6 +1855,10 @@ impl World {
         if index > 0 && self.walk_around(index, to) {
             return false;
         }
+        if index == 0 && self.is_player_at_the_end(to) {
+            self.player_is_blocked();
+            return false;
+        }
         if index == 0 && self.is_player_on_its_way(to) && self.walk_player_around(to) {
             return false;
         }
@@ -1901,10 +1905,7 @@ impl World {
             return false;
         }
         if footing.is_err() || is_stopped || (index == 0 && self.is_in_the_way(from, next)) {
-            if !self.is_blocked {
-                self.is_blocked = true;
-                self.happened(Happened::Blocked(from));
-            }
+            self.player_is_blocked();
             return false;
         }
         let agent = &mut self.units[index].agent;
@@ -1933,6 +1934,31 @@ impl World {
     fn is_player_on_its_way(&self, to: Position) -> bool {
         let way = self.units[0].way.as_ref();
         way.is_some_and(|way| way.to == to && !way.points.is_empty())
+    }
+
+    /// Whether the player stands where the ground is nearest to this point, which is off the ground. It gets no nearer then.
+    fn is_player_at_the_end(&mut self, to: Position) -> bool {
+        let at = self.units[0].agent.position;
+        let ends_here = |way: &Way| way.to == to && way.end != to && way.end.distance_to(at) < 1.0;
+        let Some(way) = self.units[0].way.take_if(|way| ends_here(way)) else {
+            return false;
+        };
+        let is_late = self.now >= way.looked_at + LOOK_AGAIN;
+        // A door can have opened
+        self.units[0].way = match is_late {
+            true => self
+                .look_for_way(0, to)
+                .filter(|way| way.length_from(at) <= LONGEST_WAY_AROUND),
+            false => Some(way),
+        };
+        self.units[0].way.as_ref().is_some_and(ends_here)
+    }
+
+    fn player_is_blocked(&mut self) {
+        if !self.is_blocked {
+            self.is_blocked = true;
+            self.happened(Happened::Blocked(self.units[0].agent.position));
+        }
     }
 
     /// The game client finds ways around walls by itself: <https://wiki.guildwars.com/wiki/Movement_controls>. In the recording of
@@ -2062,6 +2088,7 @@ impl World {
         }
         Some(Way {
             to,
+            end: end.at,
             points,
             piece: start.piece,
             looked_at: self.now,

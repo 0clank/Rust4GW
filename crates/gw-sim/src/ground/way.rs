@@ -158,9 +158,28 @@ fn between(number: f32, low: f32, high: f32) -> f32 {
     number.clamp(low + BESIDE, high - BESIDE)
 }
 
-/// The point of a piece that is nearest to this one, to the side or straight up or down.
+/// The point of a piece that is nearest to this one.
 fn within(piece: &Trapezoid, at: Position) -> Position {
     let y = at.y.max(piece.bottom.y).min(piece.top.y);
     let (left, right) = edges_at(piece, y);
-    Position::new(at.x.max(left).min(right), y)
+    let level = Position::new(at.x.max(left).min(right), y);
+    // Beside a slanted side, a point further up or down is nearer than the one at the same height
+    let (low, high) = (&piece.bottom, &piece.top);
+    let side = match (at.x < left, at.x > right) {
+        (true, _) => (low.left, high.left),
+        (_, true) => (low.right, high.right),
+        _ => return level,
+    };
+    let (x, y) = (side.1 - side.0, high.y - low.y);
+    let length = x * x + y * y;
+    if x == 0.0 || length == 0.0 {
+        return level;
+    }
+    let part = ((at.x - side.0) * x + (at.y - low.y) * y) / length;
+    let part = part.clamp(0.0, 1.0);
+    let beside = Position::new(side.0 + x * part, low.y + y * part);
+    match beside.distance_to(at) < level.distance_to(at) {
+        true => beside,
+        false => level,
+    }
 }
