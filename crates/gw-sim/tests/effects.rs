@@ -3421,6 +3421,48 @@ fn spirits_of_one_type_can_stand_far_apart_until_they_are_called() {
     assert_eq!(count(3_000.0), (2, 1));
 }
 
+/// All recorded spirits stood 72 from the player after Summon Spirits, 31 degrees from one to the next, so skills that hit an area get
+/// all or none of them more often than when they stand all around.
+#[test]
+fn called_spirits_stand_close_together_beside_the_caller() {
+    let mut firsts = Vec::new();
+    for seed in 0..4 {
+        let spirits = Spirit::new(10, LONG).count(5);
+        let skills = [
+            for_self(1, Does::Summon(spirits)),
+            for_self(2, Does::CallSpirits),
+        ];
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let scenario = Scenario::new(field.foe(idle(-3_000.0))).player(player(skills));
+        let sim = scenario.seed(seed).start();
+        for slot in [1, 2] {
+            let slot = SkillSlot::new(slot).unwrap();
+            send(&sim, Command::UseSkill { slot, target: None });
+            wait(&sim, 1_200);
+        }
+        let all = sim.world(|world| world.fighting());
+        let places = all.iter().filter(|(who, ..)| *who == Who::Spirit);
+        let places: Vec<_> = places.map(|(_, _, agent, _)| agent.position).collect();
+        let player = sim.world(|world| world.player().unwrap().position);
+        assert_eq!(places.len(), 5);
+        for place in &places {
+            assert!((place.distance_to(player) - 72.0).abs() < 1.0, "{place:?}");
+        }
+        let pairs = (0..5).flat_map(|one| (0..one).map(move |other| (one, other)));
+        let mut apart: Vec<_> = pairs
+            .map(|(one, other)| places[one].distance_to(places[other]))
+            .collect();
+        apart.sort_by(f32::total_cmp);
+        // One to four steps of 31.4 degrees on that circle
+        let expected = [39, 39, 39, 39, 75, 75, 75, 106, 106, 128];
+        for (apart, expected) in apart.into_iter().zip(expected) {
+            assert!((apart - expected as f32).abs() < 1.0, "{apart}");
+        }
+        firsts.push(places[0]);
+    }
+    assert!(firsts.iter().any(|it| it.distance_to(firsts[0]) > 10.0));
+}
+
 /// Defiant Was Xinrae: who dies drops the ashes, and what they do then happens once.
 #[test]
 fn whoever_dies_drops_the_ashes() {
