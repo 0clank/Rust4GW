@@ -1,6 +1,6 @@
 //! Writes down everything that happens in a simulated run, to compare it with a recording.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -13,6 +13,8 @@ use super::{Answer, skill_name};
 
 /// Between two looks at where everybody stands.
 const EVERY: Duration = Duration::from_millis(500);
+/// Between two looks at what the party has on it. A recording has the time of each effect to about a tenth of a second.
+const EFFECTS_EVERY: Duration = Duration::from_millis(100);
 /// Others are too far from the player to matter.
 const NEAR: f32 = 3_000.0;
 
@@ -24,7 +26,32 @@ pub fn watch(sim: &Sim) -> Lines {
     let lines = Lines::default();
     let own = lines.clone();
     sim.world(|world| look(world, own, BTreeSet::new()));
+    let own = lines.clone();
+    sim.world(|world| look_at_effects(world, own, BTreeMap::new()));
     lines
+}
+
+/// Notes what begins and ends on the members of the party.
+fn look_at_effects(world: &mut World, lines: Lines, mut on: BTreeMap<AgentId, BTreeSet<u32>>) {
+    let now = world.now();
+    let party = world.fighting().into_iter();
+    let party = party.filter(|(who, ..)| matches!(who, Who::Party));
+    let party: Vec<_> = party.map(|(_, _, agent, _)| agent.id).collect();
+    if let Ok(mut lines) = lines.lock() {
+        for id in party {
+            let has: BTreeSet<_> = world.staying_on(id).iter().map(|skill| skill.0).collect();
+            let had = on.insert(id, has.clone()).unwrap_or_default();
+            for skill in has.symmetric_difference(&had) {
+                let begins = has.contains(skill);
+                let line = format!(
+                    r#""is":"on","agent":{},"skill":{skill},"on":{begins}"#,
+                    id.0
+                );
+                lines.push((now, line));
+            }
+        }
+    }
+    world.after(EFFECTS_EVERY, |world| look_at_effects(world, lines, on));
 }
 
 fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
@@ -214,8 +241,8 @@ mod tests {
 
     use super::*;
     use gw_core::{Control, MapId, ModelId, Position, Session};
-    use gw_sim::fight::Fighter;
-    use gw_sim::{Character, Foe, Map, Scenario};
+    use gw_sim::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, Stay, To};
+    use gw_sim::{Character, Effect, Foe, Map, Scenario, SimSkill};
 
     /// The game does not tell the health of a foe that nobody has targeted yet, and whoever reads the file needs it.
     #[test]
@@ -236,5 +263,27 @@ mod tests {
         };
         assert!(seen(r#""model":7,"#, r#""max":640,"#), "{lines:?}");
         assert!(seen(r#""side":"Party""#, r#""max":785,"#), "{lines:?}");
+    }
+
+    /// Who is hit in the half of a second before the next look at the places has a Shelter that began since the last one.
+    #[test]
+    fn effects_on_the_party_are_written_at_the_time_they_begin_and_end() {
+        let at = Position::new(0.0, 0.0);
+        let stay = Stay::new(Duration::from_millis(1_300)).gives(Gives::Health(20));
+        let deed = Deed::new(Does::Leaves(stay), To::Own);
+        let short = SimSkill::new(9, Effect::Nothing).does(SkillKind::Other, Aim::Own, [deed]);
+        let map = Map::explorable(MapId(1), at);
+        let sim = Scenario::new(map).party_begins_with(short).start();
+        let lines = watch(&sim);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.sleep(Duration::from_secs(3)).unwrap();
+        let lines = lines.lock().unwrap();
+        let when = |on: bool| {
+            let text = format!(r#""skill":9,"on":{on}"#);
+            let line = lines.iter().find(|(_, line)| line.contains(&text));
+            line.map(|(time, _)| *time)
+        };
+        let lasted = when(false).unwrap() - when(true).unwrap();
+        assert!((1_200..=1_400).contains(&lasted.as_millis()), "{lines:?}");
     }
 }
