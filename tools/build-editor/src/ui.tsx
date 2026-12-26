@@ -93,18 +93,34 @@ const initials = (name: string) => {
   return words.slice(0, 2).map((it) => it.charAt(0)).join("");
 };
 
+/** Milliseconds until a picture that could not be loaded is asked for again, once. */
+const AGAIN = 3_000;
+
 /** The picture of a skill, or its initials in the color of its profession until there is one. */
 export function SkillPicture({ game, id }: { game: Game; id: number }) {
-  const [missing, setMissing] = useState(0);
   const skill = game.skills.get(id);
+  const name = game.skillName(id);
   return (
     <span class={`picture of-${skill?.profession ?? "nobody"} ${skill?.elite ? "elite" : ""}`}>
-      <span aria-hidden="true">{id === 0 ? "" : initials(game.skillName(id))}</span>
-      {id !== 0 && missing !== id && (
-        <img src={pictureAddress(game.skillName(id))} alt="" loading="lazy" draggable={false} onError={() => setMissing(id)} />
-      )}
+      <span aria-hidden="true">{id === 0 ? "" : initials(name)}</span>
+      {id !== 0 && <Picture key={id} address={pictureAddress(name)} />}
     </span>
   );
+}
+
+function Picture({ address }: { address: string }) {
+  const [failed, setFailed] = useState(0);
+  const [isShown, setShown] = useState(true);
+  useEffect(() => {
+    if (failed !== 1) return;
+    const timer = setTimeout(() => setShown(true), AGAIN);
+    return () => clearTimeout(timer);
+  }, [failed]);
+  const fail = () => {
+    setShown(false);
+    setFailed(failed + 1);
+  };
+  return isShown && <img src={address} alt="" loading="lazy" draggable={false} onError={fail} />;
 }
 
 const valueAt = (grows: Grows, rank: number) =>
