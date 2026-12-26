@@ -60,7 +60,7 @@ const SEES_DEATH_AFTER: Duration = ms(170);
 /// does not say that foes go by it, but 28% of 285 recorded ones began within 4 s of a hit, and 35% of simulated ones.
 const TRAPS_WHILE_HURT: (Duration, f32) = (Duration::from_secs(4), 0.5);
 /// The part of the health below which heroes heal somebody.
-pub(super) const HURT: f32 = 0.87;
+const HURT: f32 = 0.87;
 /// Each healing skill has its own part, with the same number for everybody: of 3,600 recorded uses on somebody without a condition
 /// hardly any was above it, whatever the ranks of the hero and the most health of the ally were, and as many were right below it as
 /// further down. The wiki has no numbers for these.

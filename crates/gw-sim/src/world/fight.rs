@@ -83,8 +83,10 @@ const LOSES_ADRENALINE: Duration = ms(25_000);
 // https://wiki.guildwars.com/wiki/Attack_spirit has the range of a longbow, 1,498. But of 14,214 recorded attacks of spirits only 5%
 // were on somebody more than 1,310 to 1,340 away, and up to 1,250 they became more with the distance
 const SPIRITS_SHOOT: f32 = 1_280.0;
-/// So many of the party have to be hurt before a hero drops ashes that heal.
-const DROPS_FOR: usize = 3;
+/// So many of the party need less than this part of their health before a hero drops ashes that heal.
+// https://wiki.guildwars.com/wiki/Protective_Was_Kaolai#Hero_Usage: "once three or more party members need healing". It has no number.
+// With the third most wounded below 83% recorded heroes dropped them in 18 of 63 half seconds, and at 83 to 87% in 4 of 151
+const DROPS_FOR: (usize, f32) = (3, 0.8);
 /// These hexes do something for whoever has made them, and end when that one dies. Others that do so stay, such as Arcane Conundrum.
 // https://wiki.guildwars.com/wiki/Death#Hexes_that_are_automatically_removed_when_the_caster_dies
 const END_WITH_MAKER: [&str; 10] = [
@@ -3832,7 +3834,6 @@ impl World {
     }
 
     /// Whoever holds the ashes of a spirit drops them when enough of the party can use the healing that this brings.
-    // https://wiki.guildwars.com/wiki/Hero_behavior: heroes drop Protective Was Kaolai once three or more need healing
     pub(super) fn drop_ashes(&mut self, index: usize) {
         let own = &self.units[index];
         let heals = |it: &Staying| {
@@ -3842,14 +3843,15 @@ impl World {
         let Some(place) = own.staying.iter().position(heals) else {
             return;
         };
+        let (least, below) = DROPS_FOR;
         let is_hurt = |unit: &&Unit| {
             is_member(unit)
                 && unit.is_up()
                 && !unit.is_against(own)
                 && unit.distance_to(own) <= range::exact::EARSHOT
-                && unit.health / unit.most_health() < super::choose::HURT
+                && unit.health / unit.most_health() < below
         };
-        if self.units.iter().filter(is_hurt).count() < DROPS_FOR {
+        if self.units.iter().filter(is_hurt).count() < least {
             return;
         }
         self.take_off(index, place);

@@ -141,6 +141,34 @@ fn heroes_heal_with_each_skill_below_its_own_part_of_the_health() {
     }
 }
 
+/// https://wiki.guildwars.com/wiki/Protective_Was_Kaolai#Hero_Usage: "They will drop the ashes once three or more party members need
+/// healing." In recordings they kept them with three at 83 to 87%.
+#[test]
+fn heroes_drop_ashes_that_heal_once_three_of_the_party_are_below_80_percent() {
+    let heals = Deed::new(Does::Heal(1_000), To::Party(5_000.0));
+    let holds = Does::Leaves(Stay::new(LONG).on(When::Dropped, heals));
+    let ashes = skill(1, SkillKind::Item, Aim::Own, [Deed::new(holds, To::Own)]);
+    let is_dropped = |parts: [f32; 3]| {
+        let heroes = [member([ashes.clone()]), member([])];
+        let sim = party([foe(900.0, 0.0)], member([]), heroes, 1);
+        wait(&sim, 5_000);
+        assert_eq!(uses(&sim, 1).len(), 1);
+        let members = all_of(&sim, Who::Party);
+        sim.world(|world| {
+            for (member, part) in members.iter().zip(parts) {
+                world.set_health(member.id, part);
+            }
+        });
+        let health = || all_of(&sim, Who::Party)[0].health;
+        let before = health();
+        wait(&sim, 1_000);
+        health() > before + 0.005
+    };
+    assert!(is_dropped([0.78, 0.78, 0.78]));
+    assert!(!is_dropped([0.84, 0.84, 0.84]));
+    assert!(!is_dropped([0.84, 0.5, 0.5]));
+}
+
 /// The player raises one that has this part of its health. How often a hero uses a healing skill on it in 10 minutes.
 fn heals_minion(id: u32, part: f32, is_player_hurt: bool) -> usize {
     let servant = Minion::new(unarmed(), 1_000_000, 144.0);
