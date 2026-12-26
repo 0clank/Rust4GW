@@ -732,6 +732,19 @@ fn heroes_shout_while_they_rest_from_a_skill() {
     assert!(during > 5, "{during} of {all}");
 }
 
+/// The simulation broke off here, because the rest from the last skill was not over yet.
+#[test]
+fn heroes_get_energy_while_they_rest_from_a_skill() {
+    let gains = Deed::new(Does::GainEnergy(10), To::Own);
+    let stance = skill(6, SkillKind::Stance, Aim::Own, [gains]);
+    let stance = stance.activation(ms(0)).aftercast(ms(0)).energy(0);
+    let costly = hurts(5).energy(10).recharge(ms(0));
+    let hero = member([costly, stance.recharge(ms(2_000))]);
+    let sim = party([foe(900.0, 0.0)], member([]), [hero], 1);
+    wait(&sim, 60_000);
+    assert!(uses(&sim, 6).len() > 5);
+}
+
 /// https://wiki.guildwars.com/wiki/Aftercast_delay: "All skills without an activation time" have none, although the game's numbers give
 /// Soul Twisting one. Asuran Scan and Burning Shield have it. In recordings Soul Twisting came 0.3 s after the end of a ritual.
 #[test]

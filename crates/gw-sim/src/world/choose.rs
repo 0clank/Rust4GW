@@ -604,7 +604,7 @@ impl World {
         let is_stopped = is_on_its_way && self.is_stopped_by_bodies(index);
         let unit = &self.units[index];
         // Whoever begins its fight with a skill chooses whom to attack only after it, see TO_SHOOTERS_AFTER_SKILL
-        let is_just_free = unit.used_skill_last && now - unit.free_at < THINK;
+        let is_just_free = unit.used_skill_last && now.saturating_sub(unit.free_at) < THINK;
         let begins = is_just_free && begins_to_attack(unit, now);
         let looks_again = self.dice.roll() < often && !goes_on || is_stopped || begins;
         let unit = &self.units[index];
@@ -1314,7 +1314,7 @@ impl World {
             }
         }
         if may && only_energy && !skill.deeds.is_empty() {
-            let is_just_free = own.used_skill_last && self.now - own.free_at < THINK;
+            let is_just_free = own.used_skill_last && self.now.saturating_sub(own.free_at) < THINK;
             let is_calm = own.is_party() && aim.is_none();
             if is_calm && (!is_just_free || self.dice.roll() >= ENERGY_AFTER_SKILL) {
                 return None;
