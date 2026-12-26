@@ -8,6 +8,7 @@ use gw_core::Position;
 
 use super::act::follow_distance;
 use super::{Happened, World};
+use crate::fight::Dice;
 use crate::mission::{Do, If, Member, Mission, Step};
 use crate::ms;
 use crate::unit::{Doing, Role, Stays, Unit};
@@ -24,6 +25,8 @@ const AHEAD: f32 = 500.0;
 #[derive(Default)]
 pub(super) struct Goals {
     mission: Option<Arc<Mission>>,
+    /// Which line-up of each team plays.
+    line_ups: Vec<usize>,
     /// When each step happens, once that is known.
     due: Vec<Option<Duration>>,
     happened: Vec<bool>,
@@ -91,8 +94,19 @@ impl World {
     pub(super) fn begin_goals(&mut self) {
         let mission = self.here().and_then(|map| map.mission.clone());
         let count = mission.as_ref().map_or(0, |it| it.steps.len());
+        // https://wiki.guildwars.com/wiki/Unwaking_Waters: "the composition of the group will remain the same for the remainder of the
+        // mission but will differ next time you play"
+        let mut line_ups = Vec::new();
+        for (_, all) in mission.iter().flat_map(|it| &it.teams) {
+            let one_of = |dice: &mut Dice| (dice.roll() * all.len() as f32) as usize;
+            line_ups.push(match all.len() {
+                0 | 1 => 0,
+                _ => one_of(&mut self.dice),
+            });
+        }
         self.goals = Goals {
             mission,
+            line_ups,
             due: vec![None; count],
             happened: vec![false; count],
             ..Goals::default()
@@ -116,7 +130,10 @@ impl World {
         }
         self.meet(&mission);
         for (number, step) in mission.steps.iter().enumerate() {
-            if self.goals.happened[number] {
+            let is_off = step.unless.as_ref();
+            if self.goals.happened[number]
+                || is_off.is_some_and(|it| self.has_happened(&mission, it))
+            {
                 continue;
             }
             if self.goals.due[number].is_none() && self.are_true(&mission, step) {
@@ -151,13 +168,15 @@ impl World {
         step.needs.iter().all(|it| self.is_true(mission, it))
     }
 
+    fn has_happened(&self, mission: &Mission, name: &str) -> bool {
+        let mut steps = mission.steps.iter().zip(&self.goals.happened);
+        steps.any(|(step, happened)| step.name == *name && *happened)
+    }
+
     fn is_true(&self, mission: &Mission, condition: &If) -> bool {
         match condition {
             If::Passed(time) => self.now - self.arrived_at >= *time,
-            If::Happened(name) => {
-                let mut steps = mission.steps.iter().zip(&self.goals.happened);
-                steps.any(|(step, happened)| step.name == *name && *happened)
-            }
+            If::Happened(name) => self.has_happened(mission, name),
             If::Dead(name) => {
                 // Somebody without health left is dead only a moment later
                 let lives = |unit: &Unit| !unit.agent.is_dead() && unit.is_called(name);
@@ -254,8 +273,11 @@ impl World {
         let Some(mission) = self.goals.mission.clone() else {
             return;
         };
-        let teams = mission.teams.iter().find(|(name, _)| **name == *team);
-        let Some((name, members)) = teams else {
+        let mut teams = mission.teams.iter().zip(&self.goals.line_ups);
+        let Some(((name, line_ups), which)) = teams.find(|((name, _), _)| **name == *team) else {
+            return;
+        };
+        let Some(members) = line_ups.get(*which) else {
             return;
         };
         for member in members.iter().take(most) {

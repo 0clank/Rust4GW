@@ -193,6 +193,9 @@ struct Team {
     name: String,
     #[serde(default)]
     foes: Vec<Member>,
+    /// Other line-ups that were recorded for this group. One of them comes.
+    #[serde(default)]
+    or: Vec<Vec<Member>>,
     /// Allies from recordings, who only come with this team.
     #[serde(default)]
     allies: Vec<String>,
@@ -219,6 +222,9 @@ struct FileStep {
     name: String,
     #[serde(default)]
     needs: Vec<Need>,
+    /// It does not happen any more once this step has.
+    #[serde(default)]
+    unless: Option<String>,
     /// Seconds.
     #[serde(default)]
     later: f32,
@@ -449,7 +455,7 @@ impl Known {
         self.file.only_teams
     }
 
-    /// The models of all who come later, each as often as they are in a team.
+    /// The models of all who come later, each as often as they are in the first line-up of a team.
     pub fn models_of_teams(&self) -> impl Iterator<Item = u32> {
         let foes = self.file.teams.iter().flat_map(|team| &team.foes);
         foes.map(|foe| foe.model)
@@ -494,6 +500,13 @@ fn files(home: &Path) -> Answer<Vec<File>> {
         files.push(serde_json::from_str(&text).map_err(|it| wrong(&it))?);
     }
     Ok(files)
+}
+
+/// The map of the mission with this name. Some names, such as Unwaking Waters, belong to more than one map.
+pub fn named(home: &Path, name: &str) -> Answer<Option<MapId>> {
+    let mut files = files(home)?.into_iter();
+    let file = files.find(|it| it.name.eq_ignore_ascii_case(name));
+    Ok(file.map(|it| MapId(it.map)))
 }
 
 /// `None` if there is no file about this map.
@@ -574,24 +587,30 @@ impl Loader<'_> {
         }
         let map = MapId(file.map);
         for (number, team) in file.teams.iter().enumerate() {
-            for member in &team.foes {
-                let at = member.at.at();
-                let foe = self.foe(map, member.model, (member.level, true), at)?;
-                let foe = foe.plane(member.at.plane());
-                // Far from the numbers of the groups from recordings
-                let foe = foe.in_group(1_000_000 + number as u32);
-                let name = member.name.clone().or_else(|| self.name_of(member.model));
-                names.extend(name.clone());
-                let foe = known.special(name.as_deref().unwrap_or_default(), foe);
-                let speed = self.speed_on_patrol(member.model, false);
-                let to = member.goes_to.map(Place::at);
-                mission = mission.foe(&team.name, foe.patrols(speed, to));
+            for (line_up, members) in [&team.foes].into_iter().chain(&team.or).enumerate() {
+                if line_up > 0 {
+                    mission = mission.or(&team.name);
+                }
+                for member in members {
+                    let at = member.at.at();
+                    let foe = self.foe(map, member.model, (member.level, true), at)?;
+                    let foe = foe.plane(member.at.plane());
+                    // Far from the numbers of the groups from recordings
+                    let foe = foe.in_group(1_000_000 + number as u32);
+                    let name = member.name.clone().or_else(|| self.name_of(member.model));
+                    names.extend(name.clone());
+                    let foe = known.special(name.as_deref().unwrap_or_default(), foe);
+                    let speed = self.speed_on_patrol(member.model, false);
+                    let to = member.goes_to.map(Place::at);
+                    mission = mission.foe(&team.name, foe.patrols(speed, to));
+                }
             }
         }
         let is_hard = self.is_hard;
         for step in &file.steps {
             let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
             let new = step.needs.iter().map(Need::read).fold(new, Step::needs);
+            let new = step.unless.iter().fold(new, |new, it| new.unless(it));
             let does = step.does.iter().map(|it| it.read(is_hard));
             mission = mission.step(does.fold(new, Step::does));
         }
@@ -634,6 +653,15 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             }
             _ => {}
         }
+    }
+    for name in file.steps.iter().filter_map(|it| it.unless.as_ref()) {
+        if !steps.contains(&**name) {
+            return wrong("step", name);
+        }
+    }
+    let is_mixed = |it: &&Team| !it.or.is_empty() && !it.allies.is_empty();
+    if let Some(team) = file.teams.iter().find(is_mixed) {
+        return wrong("other line-up of the allies in", &team.name);
     }
     for bell in &file.bells {
         if !teams.contains(&*bell.calls) {
@@ -724,6 +752,7 @@ mod tests {
                 r#"{"name": "a", "needs": [{"dead": "Shirro"}], "does": []}"#,
                 "Shirro",
             ),
+            (r#"{"name": "a", "unless": "began", "does": []}"#, "began"),
             (r#"{"name": "a", "does": [{"come": "second"}]}"#, "second"),
             (r#"{"name": "a", "does": [{"go_along": "Togo"}]}"#, "Togo"),
             (r#"{"name": "a", "does": [{"reach_goal": "Lose"}]}"#, "Lose"),
@@ -735,6 +764,14 @@ mod tests {
 
     /// https://wiki.guildwars.com/wiki/Imperial_Sanctum: 3 and 6 minutes in hard mode, 2:30 and 5 in normal mode.
     /// https://wiki.guildwars.com/wiki/Zen_Daijun: 20 and 25 minutes in both
+    /// The outposts are 297 and 298, and the mission itself is 204
+    #[test]
+    fn a_mission_is_found_by_the_name_that_players_know() {
+        let map = |name| named(&home(), name).unwrap();
+        assert_eq!(map("unwaking waters"), Some(MapId(204)));
+        assert_eq!(map("Wajjun Bazaar"), None);
+    }
+
     #[test]
     fn the_reward_depends_on_the_time_and_the_mode() {
         let rewards = |map, is_hard, times: [u64; 3]| {

@@ -358,7 +358,10 @@ impl Options {
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
-    let id = crate::way::map(&options.map)?;
+    let id = match missions::named(home, &options.map)? {
+        Some(mission) => mission,
+        None => crate::way::map(&options.map)?,
+    };
     let database = world::keep_open(home)?;
     let mut loader = Loader::new(home)?;
     loader.is_hard = !options.normal;

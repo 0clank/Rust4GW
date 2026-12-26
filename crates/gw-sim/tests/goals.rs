@@ -446,3 +446,63 @@ fn a_bell_calls_somebody_who_is_only_there_once() {
     ring();
     assert_eq!(living(&sim, "Zunraa"), 1);
 }
+
+/// https://wiki.guildwars.com/wiki/Unwaking_Waters: "the composition of the group will remain the same for the remainder of the mission but
+/// will differ next time you play"
+#[test]
+fn a_group_has_another_line_up_next_time_but_not_when_it_comes_again() {
+    let line_up = |seed: u64| {
+        let guards = || text("guards");
+        let begins = Step::new("begins")
+            .does(Do::Come(guards()))
+            .does(Do::Refill {
+                team: guards(),
+                every: Duration::from_secs(10),
+                most: 2,
+            });
+        let mission = Mission::new()
+            .step(begins)
+            .foe("guards", foe(4_000.0).model(ModelId(1)))
+            .foe("guards", foe(4_100.0).model(ModelId(1)))
+            .or("guards")
+            .foe("guards", foe(4_000.0).model(ModelId(2)))
+            .foe("guards", foe(4_100.0).model(ModelId(2)));
+        let player = Character::new().health(5_000).fighter(fighter(0));
+        let sim = Scenario::new(field(mission)).player(player);
+        let sim = sim.seed(seed).start();
+        let models = || {
+            let those = called(&sim, "guards");
+            let living = those.iter().filter(|it| !it.is_dead());
+            living.map(|it| it.model.0).collect::<Vec<_>>()
+        };
+        wait(&sim, 1.0);
+        let first = models();
+        kill_all(&sim, "guards");
+        wait(&sim, 11.0);
+        assert_eq!(models(), first);
+        first
+    };
+    let all: Vec<_> = (0..20).map(line_up).collect();
+    assert!(
+        all.iter().all(|it| *it == [1, 1] || *it == [2, 2]),
+        "{all:?}"
+    );
+    assert!(all.contains(&vec![1, 1]) && all.contains(&vec![2, 2]));
+}
+
+/// https://wiki.guildwars.com/wiki/Unwaking_Waters: "Kuunavang cannot move back beyond an opened gate"
+#[test]
+fn a_step_is_left_out_once_another_one_has_happened() {
+    let happens = |second_at: u64| {
+        let back = Step::new("back")
+            .needs(If::Passed(ms(1_000)))
+            .unless("on")
+            .later(ms(4_000));
+        let on = Step::new("on").needs(If::Passed(ms(second_at)));
+        let sim = start(field(Mission::new().step(back).step(on)));
+        wait(&sim, 20.0);
+        when(&sim, &Happened::Step(text("back"))).is_some()
+    };
+    assert!(happens(10_000));
+    assert!(!happens(3_000));
+}

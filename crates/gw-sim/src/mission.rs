@@ -81,6 +81,7 @@ pub enum Do {
 pub struct Step {
     pub(crate) name: String,
     pub(crate) needs: Vec<If>,
+    pub(crate) unless: Option<String>,
     pub(crate) later: Duration,
     pub(crate) does: Vec<Do>,
 }
@@ -91,6 +92,7 @@ impl Step {
         Self {
             name: name.to_owned(),
             needs: Vec::new(),
+            unless: None,
             later: Duration::ZERO,
             does: Vec::new(),
         }
@@ -98,6 +100,12 @@ impl Step {
 
     pub fn needs(mut self, condition: If) -> Self {
         self.needs.push(condition);
+        self
+    }
+
+    /// It does not happen any more once the step of this name has.
+    pub fn unless(mut self, step: &str) -> Self {
+        self.unless = Some(step.to_owned());
         self
     }
 
@@ -123,7 +131,8 @@ pub(crate) enum Member {
 #[derive(Clone, Default)]
 pub struct Mission {
     pub(crate) steps: Vec<Step>,
-    pub(crate) teams: Vec<(Arc<str>, Vec<Member>)>,
+    /// Each has one or more line-ups, and one of them plays.
+    pub(crate) teams: Vec<(Arc<str>, Vec<Vec<Member>>)>,
     pub(crate) leads_to: Option<MapId>,
 }
 
@@ -153,11 +162,28 @@ impl Mission {
         self.member(team, Member::Ally(Box::new(ally)))
     }
 
+    /// Whoever is added to this team from now on belongs to another line-up of it. Which one comes is up to chance, and stays the
+    /// same until the mission ends.
+    pub fn or(mut self, team: &str) -> Self {
+        self.line_ups(team).push(Vec::new());
+        self
+    }
+
     fn member(mut self, team: &str, member: Member) -> Self {
-        match self.teams.iter_mut().find(|(name, _)| **name == *team) {
-            Some((_, members)) => members.push(member),
-            None => self.teams.push((team.into(), vec![member])),
+        let line_ups = self.line_ups(team);
+        match line_ups.last_mut() {
+            Some(members) => members.push(member),
+            None => line_ups.push(vec![member]),
         }
         self
+    }
+
+    fn line_ups(&mut self, team: &str) -> &mut Vec<Vec<Member>> {
+        let known = self.teams.iter().position(|(name, _)| **name == *team);
+        let at = known.unwrap_or_else(|| {
+            self.teams.push((team.into(), Vec::new()));
+            self.teams.len() - 1
+        });
+        &mut self.teams[at].1
     }
 }
