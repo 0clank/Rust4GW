@@ -975,7 +975,7 @@ impl World {
         }
         let hero = &self.units[index];
         let far = self.units[0].distance_to(hero);
-        let is_just_free = hero.used_skill_last && self.now - hero.free_at < THINK;
+        let is_just_free = hero.used_skill_last && self.now.saturating_sub(hero.free_at) < THINK;
         let mut steps = HELPS_ON_ITS_WAY.iter();
         let often = steps.find(|it| far <= it.0).map_or(0.0, |it| it.1);
         let is_needed =
