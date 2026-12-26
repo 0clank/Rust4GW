@@ -201,7 +201,7 @@ fn foes_and_heroes_keep_up_only_some_skills_outside_of_fights() {
     assert_eq!((times_used(&sim, 2), times_used(&sim, 4)), (0, 0));
 }
 
-/// Foes use Life whenever it is ready, as heroes do, https://wiki.guildwars.com/wiki/Life. Recorded Afflicted Ritualists did so again every
+/// Foes use Life whenever it is ready, https://wiki.guildwars.com/wiki/Life. Recorded Afflicted Ritualists did so again every
 /// 21 s, with the party and every fight far away.
 #[test]
 fn foes_renew_life_outside_of_fights_too() {

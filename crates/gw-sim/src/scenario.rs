@@ -1139,7 +1139,7 @@ impl SimSkill {
         self
     }
 
-    /// They use it whenever they can, although the last one is still there.
+    /// The same, but foes use it whenever they can, although the last one is still there.
     pub fn renewed(mut self) -> Self {
         self.is_renewed = true;
         self.kept_up()
