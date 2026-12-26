@@ -5,9 +5,13 @@
 
 mod common;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use common::*;
 use gw_core::*;
 use gw_engine::*;
+use gw_sim::fight::{DamageKind, Fighter};
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::*;
 
@@ -161,4 +165,100 @@ fn a_mission_ends_at_its_time_limit_and_when_the_user_stops_it() {
         .at(ms(20_000), move |_| control.stop())
         .start();
     assert_eq!(mission(&play, &sim, &behind, 60_000), Err(Error::Stopped));
+}
+
+/// Wide ground without a door, with the boss at the end.
+fn wide() -> Map {
+    let lines = vec!["#".repeat(40); 30];
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    Map::explorable(FIELD, at(500.0, 500.0))
+        .ground(Ground::drawn(&lines))
+        .mission(Mission::new().step(wins(If::Dead("boss".to_owned()))))
+        .foe(boss(7_000.0))
+}
+
+fn kill_the_boss() -> MissionGoal {
+    MissionGoal {
+        dead: dead(None),
+        passes_others: true,
+        ..goal("Kill the boss", 6_500.0)
+    }
+}
+
+/// How many other foes are left once the goal is reached.
+fn others_left(map: Map, goal: MissionGoal) -> usize {
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    let left = sim.world(|world| world.foes());
+    let others = left.iter().filter(|it| it.model != BOSS && !it.is_dead());
+    others.count()
+}
+
+/// Foes notice the party from 1,010.
+#[test]
+fn foes_beside_the_way_are_only_passed_if_the_goal_says_so_and_they_do_not_notice_the_party() {
+    let beside = |y: f32| wide().foe(Foe::at(3_500.0, y).damage(1));
+    let all = MissionGoal {
+        passes_others: false,
+        ..kill_the_boss()
+    };
+    assert_eq!(others_left(beside(1_900.0), all), 0);
+    assert_eq!(others_left(beside(1_900.0), kill_the_boss()), 1);
+    assert_eq!(others_left(beside(1_100.0), kill_the_boss()), 0);
+}
+
+const TOGO: ModelId = ModelId(3129);
+
+/// Who does no harm, so that only the party can end a fight for him.
+fn togo(at: Position) -> MapAlly {
+    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let is = Summoned::new(fighter, 100_000, 1_200.0).model(TOGO);
+    MapAlly::new(is, at).named("Togo")
+}
+
+fn guards_togo() -> MissionGoal {
+    MissionGoal {
+        guarded: Some(TOGO),
+        ..kill_the_boss()
+    }
+}
+
+#[test]
+fn foes_who_fight_somebody_who_has_to_live_are_fought_wherever_they_are() {
+    let fight = || {
+        let foe = Foe::at(3_500.0, 2_700.0).damage(1);
+        wide().foe(foe).ally(togo(at(3_500.0, 2_500.0)).stays())
+    };
+    assert_eq!(others_left(fight(), kill_the_boss()), 1);
+    assert_eq!(others_left(fight(), guards_togo()), 0);
+}
+
+/// https://wiki.guildwars.com/wiki/Zen_Daijun: the mission is lost if Master Togo dies, so the party does not leave him behind
+#[test]
+fn the_party_waits_for_somebody_who_has_to_live() {
+    let furthest = |goal: MissionGoal| {
+        let slow = togo(at(300.0, 500.0)).goes_along().speed(100.0);
+        let sim = scenario(wide().ally(slow)).player(fighter()).start();
+        let play = Play::new();
+        let furthest = Rc::new(Cell::new(0.0_f32));
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || {
+            let agents = session.agents()?;
+            let me = session.player()?;
+            let mut those = agents.iter().filter(|it| it.model == TOGO);
+            let away = those.next().map_or(0.0, |it| it.distance_to(&me));
+            furthest.set(furthest.get().max(away));
+            Ok(())
+        });
+        assert_eq!(ended, Ok(Ended::Done));
+        furthest.get()
+    };
+    assert!(furthest(kill_the_boss()) > 3_000.0);
+    let waits = furthest(guards_togo());
+    assert!(waits < 2_500.0, "{waits}");
 }

@@ -73,11 +73,13 @@ impl Stage<'_> {
                 radius,
                 timeout,
                 quiet,
+                until,
             } => {
                 let hold = Hold {
                     at: *at,
                     radius: *radius,
                     quiet: *quiet,
+                    until: *until,
                     limit: self.at_most(*timeout),
                 };
                 return self.walker_for(&action.fight)?.hold(session, &hold);
@@ -103,9 +105,9 @@ impl Stage<'_> {
                 };
                 return self.walker_for(&action.fight)?.follow(session, &follow);
             }
-            ActionKind::Use { at, run } => {
+            ActionKind::Use { at, run, times } => {
                 let walker = self.walker_for(&action.fight)?;
-                return walker.use_object(session, *at, !*run);
+                return walker.use_object(session, *at, !*run, *times);
             }
             ActionKind::Loot { item, timeout } => {
                 let limit = self.at_most(*timeout);
@@ -297,6 +299,7 @@ impl Stage<'_> {
                 at: *point,
                 radius,
                 quiet: Some(Duration::from_secs(1)),
+                until: None,
                 limit: self.at_most(Duration::from_secs(5 * 60)),
             });
             let walker = self.walker_for(fight)?;

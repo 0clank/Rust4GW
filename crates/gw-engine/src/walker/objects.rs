@@ -20,12 +20,19 @@ const MOST_BLOCKED: u32 = 14;
 impl Walker {
     /// Uses the lever, gate, chest or shrine nearest to a point. Whether that did something cannot be read.
     ///
-    /// Fails if the player does not get near the point, or if there is nothing to use.
+    /// Fails if the player does not get near the point, or if there is nothing to use. With `times` it is used again, a second later
+    /// each time, in case that a command gets lost.
     // CampaignStory.au3: CampaignStoryUse
-    pub fn use_object(&mut self, session: &Session, at: Position, fight: bool) -> Result<Ended> {
+    pub fn use_object(
+        &mut self,
+        session: &Session,
+        at: Position,
+        fight: bool,
+        times: u32,
+    ) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
-            self.use_here(&watch, at, fight, 1)?;
+            self.use_here(&watch, at, fight, times)?;
             Ok(Ended::Done)
         })())
     }

@@ -229,9 +229,11 @@ impl Reader<'_> {
             "use" => {
                 let at = self.need(fields, "at", Self::point);
                 let run = self.maybe(fields, "run", Self::flag);
+                let times = self.maybe(fields, "times", |r, node| r.whole(node, 1, 10));
                 ActionKind::Use {
                     at: at?,
                     run: run.unwrap_or(false),
+                    times: times.unwrap_or(1),
                 }
             }
             // CampaignStoryAction
@@ -279,11 +281,19 @@ impl Reader<'_> {
                     Some(0.0) => None,
                     _ => r.seconds(node),
                 });
+                let until = self.maybe(fields, "until", |r, node| {
+                    let mut fields = r.object(node)?;
+                    let model = r.need(&mut fields, "model", Self::model);
+                    let at = r.need(&mut fields, "at", Self::point);
+                    r.finish(fields);
+                    model.zip(at)
+                });
                 ActionKind::Hold {
                     at: at?,
                     radius: radius.unwrap_or(range::SPIRIT),
                     timeout,
                     quiet,
+                    until,
                 }
             }
             // CampaignStoryFlag
@@ -491,6 +501,13 @@ impl Reader<'_> {
             Some((model?, f32::from(percent?) / 100.0))
         });
         let reach = self.maybe(fields, "reach", Self::point);
+        let passes_others = self.maybe(fields, "pass_others", Self::flag);
+        let guarded = self.maybe(fields, "guard", |r, node| {
+            let mut fields = r.object(node)?;
+            let model = r.need(&mut fields, "model", Self::model);
+            r.finish(fields);
+            model
+        });
         self.finish(goal);
         Some(MissionGoal {
             name: name?,
@@ -498,6 +515,8 @@ impl Reader<'_> {
             dead: dead.unwrap_or_default(),
             below,
             reach,
+            passes_others: passes_others.unwrap_or(false),
+            guarded,
         })
     }
 

@@ -79,6 +79,13 @@ const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
 const LONGEST_MISSION: Duration = Duration::from_secs(60 * 60);
 /// So long, a mission is given time to open a way or to bring foes, before the search looks again.
 const WAIT_FOR_MISSION: Duration = Duration::from_secs(1);
+/// The player waits for somebody who has to live from this distance until that one. Those who go along with a party walk closely
+/// behind it, so this only happens if they stay to fight, or if the party is faster.
+const TOO_FAR_BEHIND: f32 = 2_000.0;
+const CLOSE_AGAIN: f32 = 1_000.0;
+/// It is looked at this often, and has to come this much nearer meanwhile. Otherwise the player goes to it.
+const WAIT_FOR_GUARDED: Duration = Duration::from_secs(2);
+const COMES_NEARER: f32 = 100.0;
 /// The compass shows foes up to here.
 const SIGHT: f32 = range::exact::PARTY;
 /// One that is so near and that the compass does not show is not there any more.
@@ -139,6 +146,10 @@ pub(super) struct Swept {
     first_failures: u32,
     /// The foes that a mission is about now. The player goes to them however long the way is, and stays where it sees them.
     wanted: Vec<ModelId>,
+    /// Others are left alone, see [`Walker::passes`].
+    passes_others: bool,
+    /// Somebody who has to live, see [`Walker::is_after_guarded`] and [`Walker::wait_for_guarded`].
+    guarded: Option<ModelId>,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: CellSet,
@@ -245,6 +256,8 @@ impl Walker {
                 sweep: Some(*sweep),
                 first: first.iter().copied().collect(),
                 wanted: std::mem::take(&mut self.swept.wanted),
+                passes_others: self.swept.passes_others,
+                guarded: self.swept.guarded,
                 ..Swept::default()
             };
             self.forget_foes();
@@ -376,6 +389,9 @@ impl Walker {
             };
             off_ground = 0;
 
+            if self.wait_for_guarded(watch, &search)? {
+                continue;
+            }
             if self.hunt(watch, &search)? {
                 continue;
             }
@@ -456,10 +472,18 @@ impl Walker {
     }
 
     /// From now on a search that was cut short is about this, see [`Sweep::MISSION`].
-    pub(super) fn turn_to(&mut self, way: &[Position], wanted: Vec<ModelId>) {
+    pub(super) fn turn_to(
+        &mut self,
+        way: &[Position],
+        wanted: Vec<ModelId>,
+        passes_others: bool,
+        guarded: Option<ModelId>,
+    ) {
         self.swept.first = way.iter().copied().collect();
         self.swept.first_failures = 0;
         self.swept.wanted = wanted;
+        self.swept.passes_others = passes_others;
+        self.swept.guarded = guarded;
     }
 
     /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.
@@ -475,6 +499,67 @@ impl Walker {
     /// Whether the mission is about this foe now.
     pub(super) fn wants(&self, foe: &Agent) -> bool {
         self.swept.wanted.contains(&foe.model)
+    }
+
+    /// Whether the player goes on without a fight against this foe: the mission is not about it, and it has not noticed the party.
+    pub(super) fn passes(&self, foe: &Agent, me: &Agent) -> bool {
+        self.swept.passes_others
+            && !self.wants(foe)
+            && !foe.is_fighting()
+            && foe.distance_to(me) > range::MOB_AGGRO
+    }
+
+    fn guarded<'a>(&self, view: &'a View) -> Option<&'a Agent> {
+        let model = self.swept.guarded?;
+        let mut those = view.agents.iter();
+        those.find(|agent| agent.model == model && !agent.is_dead() && !agent.has_no_health())
+    }
+
+    /// Whether this foe fights so close to whoever has to live that it is probably after it.
+    fn is_after_guarded(&self, view: &View, foe: &Agent) -> bool {
+        let guarded = self.guarded(view);
+        foe.is_fighting() && guarded.is_some_and(|it| it.distance_to(foe) <= MEET)
+    }
+
+    /// Whether the one who has to live is so far behind that the player waits for it. Not while it fights: then the player goes there.
+    pub(super) fn is_guarded_behind(&self, view: &View) -> bool {
+        let guarded = self.guarded(view);
+        guarded.is_some_and(|it| it.distance_to(&view.me) > TOO_FAR_BEHIND)
+            && !self.prey(view).any(|foe| self.is_after_guarded(view, foe))
+    }
+
+    /// Waits until whoever has to live is with the player again, and goes to it if it does not come. False if it is not behind.
+    fn wait_for_guarded(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
+        let session = watch.session;
+        let mut view = watch.look()?;
+        if !self.is_guarded_behind(&view) {
+            return Ok(false);
+        }
+        session.debug("Waiting for the one who has to live");
+        let mut closest = f32::INFINITY;
+        while let Some(guarded) = self.guarded(&view) {
+            let distance = guarded.distance_to(&view.me);
+            if distance <= CLOSE_AGAIN || self.has_foes(&view, Some(search)) {
+                break;
+            }
+            if distance > closest - COMES_NEARER {
+                let to = self.ground.nearest_walkable(guarded.position, None, NEAR);
+                let stops = Stops {
+                    foes: true,
+                    ..Stops::default()
+                };
+                if let Some(to) = to.filter(|&cell| search.is_reached(cell)) {
+                    self.walk_way(watch, search, to, stops)?;
+                }
+                break;
+            }
+            closest = distance;
+            watch.check_until()?;
+            session.sleep(WAIT_FOR_GUARDED)?;
+            view = watch.look()?;
+        }
+        self.note_progress(watch)?;
+        Ok(true)
     }
 
     /// Whoever could not be reached is tried again after it.
@@ -679,13 +764,16 @@ impl Walker {
     fn prey<'a>(&self, view: &'a View) -> impl Iterator<Item = &'a Agent> {
         foes_around(&view.agents, &view.me, SIGHT, None)
             .filter(|foe| foe.is_enemy() && !self.is_given_up(foe))
+            .filter(|foe| {
+                !self.swept.passes_others || self.wants(foe) || self.is_after_guarded(view, foe)
+            })
     }
 
     pub(super) fn sees_prey(&self, view: &View) -> bool {
         self.is_hunting() && self.prey(view).next().is_some()
     }
 
-    /// The foe with the shortest way to it.
+    /// The foe with the shortest way to it. First those who fight somebody who has to live.
     // AutoSweep.au3: AutoSweepHuntTarget
     fn find_prey<'a>(&self, view: &'a View, search: &Search) -> Option<(&'a Agent, CellId)> {
         if !self.is_hunting() {
@@ -694,9 +782,10 @@ impl Walker {
         let near = self.prey(view).filter_map(|foe| {
             let cell = self.cell_near(search, foe)?;
             let is_near = self.way_length(search, cell) <= HUNT_WALK;
-            (is_near || self.wants(foe)).then_some((foe, cell))
+            let is_due = is_near || self.wants(foe) || self.is_after_guarded(view, foe);
+            is_due.then_some((foe, cell))
         });
-        near.min_by_key(|(_, cell)| search.cost_to(*cell))
+        near.min_by_key(|(foe, cell)| (!self.is_after_guarded(view, foe), search.cost_to(*cell)))
     }
 
     fn way_length(&self, search: &Search, to: CellId) -> f32 {
@@ -719,6 +808,7 @@ impl Walker {
         ));
         let stops = Stops {
             foes: true,
+            waits: true,
             hunted: Some(foe.id),
             ..Stops::default()
         };
@@ -782,6 +872,7 @@ impl Walker {
         };
         let stops = Stops {
             foes: true,
+            waits: true,
             ..Stops::default()
         };
         match self.walk_way(watch, search, target, stops)? {
@@ -842,6 +933,7 @@ impl Walker {
             foes: true,
             chests: true,
             seen: true,
+            waits: true,
             hunted: None,
             exits: false,
         };
@@ -936,6 +1028,7 @@ impl Walker {
                 foes: true,
                 chests: true,
                 seen: true,
+                waits: true,
                 hunted: None,
                 exits: true,
             };

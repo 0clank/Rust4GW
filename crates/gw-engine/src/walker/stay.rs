@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_api::npc::{NpcFilter, find_npc};
 use gw_api::travel::{push_out, wait_for_exit, wait_for_map};
-use gw_core::{Command, Error, MapId, Position, Result, Session, range};
+use gw_core::{Command, Error, MapId, ModelId, Position, Result, Session, range};
 
 use super::{GoOptions, Walked, Walker};
 use crate::Ended;
@@ -21,6 +21,8 @@ pub struct Hold {
     pub radius: f32,
     /// Done after this time without foes. `None`: stay until the time is up.
     pub quiet: Option<Duration>,
+    /// Done as soon as an NPC of this model is at this place. If none comes, the player goes on when the time is up.
+    pub until: Option<(ModelId, Position)>,
     pub limit: Duration,
 }
 
@@ -40,6 +42,8 @@ pub struct Follow {
 /// Further away from the point, the player goes back to it.
 // CampaignStory.au3: CampaignStoryHold
 const AWAY: f32 = 700.0;
+/// Whoever is waited for is there when it is this close to the place. In a recording Master Togo stopped within 10 of his places.
+const THERE: f32 = 150.0;
 /// The way to an exit ends up to this far from it, for example at the edge of the ground.
 // TitleTour.au3: TITLE_TOUR_EXIT_FAR
 const EXIT_FAR: f32 = 1_500.0;
@@ -101,6 +105,16 @@ impl Walker {
             let mut around = Around::new(session);
             while session.now().saturating_sub(start) < hold.limit {
                 self.wait_while_dead(&watch)?;
+                if let Some((model, at)) = hold.until {
+                    let npc = NpcFilter {
+                        at: Some(at),
+                        model: Some(model),
+                    };
+                    let found = watch.read(|| find_npc(session, &npc))?;
+                    if found.is_some_and(|it| it.position.distance_to(at) <= THERE) {
+                        return Ok(Ended::Done);
+                    }
+                }
                 if self.fight_here(&watch)? {
                     quiet_since = session.now();
                     continue;
@@ -131,6 +145,10 @@ impl Walker {
                     self.walk_once(&watch, hold.at, &mut around)?;
                 }
                 session.sleep(Duration::from_millis(500))?;
+            }
+            if hold.until.is_some() {
+                session.warn("Nobody came to the place to wait for, going on");
+                return Ok(Ended::Done);
             }
             if hold.quiet.is_none() {
                 return Ok(Ended::Done);

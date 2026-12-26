@@ -183,6 +183,49 @@ fn reads_all_campaign_steps() {
 }
 
 #[test]
+fn a_place_can_be_held_until_somebody_comes_and_a_bell_rung_twice() {
+    let action = read_action(&step_with_action(
+        r#"{"do": "hold", "at": [1, 2], "radius": 900, "seconds": 40, "until": {"model": 3129, "at": [3, 4]}}"#,
+    ));
+    let expected = ActionKind::Hold {
+        at: Position::new(1.0, 2.0),
+        radius: 900.0,
+        timeout: Duration::from_secs(40),
+        quiet: None,
+        until: Some((ModelId(3129), Position::new(3.0, 4.0))),
+    };
+    assert_eq!(action.kind, expected);
+    let action = read_action(&step_with_action(
+        r#"{"do": "use", "at": [1, 2], "times": 2}"#,
+    ));
+    let expected = ActionKind::Use {
+        at: Position::new(1.0, 2.0),
+        run: false,
+        times: 2,
+    };
+    assert_eq!(action.kind, expected);
+}
+
+#[test]
+fn a_goal_of_a_mission_can_pass_foes_and_guard_somebody() {
+    let goal = |keys: &str| {
+        let text =
+            format!(r#"{{"do": "mission", "goals": [{{"name": "Go", "reach": [1, 2]{keys}}}]}}"#);
+        match read_action(&bot_with_action(&text)).kind {
+            ActionKind::Mission { mut goals, .. } => goals.remove(0),
+            other => panic!("{other:?}"),
+        }
+    };
+    let plain = goal("");
+    assert_eq!((plain.passes_others, plain.guarded), (false, None));
+    let both = goal(r#", "pass_others": true, "guard": {"model": 3129}"#);
+    assert_eq!(
+        (both.passes_others, both.guarded),
+        (true, Some(ModelId(3129)))
+    );
+}
+
+#[test]
 fn a_step_has_the_defaults_of_the_original() {
     let action = read_action(&step_with_action(r#"{"do": "hold", "at": [1, 2]}"#));
     let expected = ActionKind::Hold {
@@ -190,6 +233,7 @@ fn a_step_has_the_defaults_of_the_original() {
         radius: 2500.0,
         timeout: Duration::from_secs(600),
         quiet: None,
+        until: None,
     };
     assert_eq!(action.kind, expected);
     // AutoSweep.au3: AUTO_SWEEP_FIGHT_TIMEOUT_MS

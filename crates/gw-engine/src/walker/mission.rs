@@ -22,6 +22,10 @@ pub struct MissionGoal {
     pub below: Option<(ModelId, f32)>,
     /// The player is there.
     pub reach: Option<Position>,
+    /// Foes who are not named here are left alone, unless they notice the party or stand where it walks.
+    pub passes_others: bool,
+    /// Somebody who has to live and goes along with the party. The player waits for it, and goes to the foes who fight it.
+    pub guarded: Option<ModelId>,
 }
 
 /// A foe that has to die.
@@ -137,7 +141,7 @@ impl Walker {
                 continue;
             }
             session.info(format!("Next goal: {}", goal.name));
-            self.turn_to(&goal.way, goal.wanted());
+            self.turn_to(&goal.way, goal.wanted(), goal.passes_others, goal.guarded);
             let until = || is_reached(number);
             let ended = self.sweep_until(session, &left(), &goal.way, between, Some(&until))?;
             if ended != Ended::Done {
@@ -145,7 +149,7 @@ impl Walker {
             }
             session.info(format!("Reached: {}", goal.name));
         }
-        self.turn_to(&[], Vec::new());
+        self.turn_to(&[], Vec::new(), false, None);
         Ok(Ended::Done)
     }
 }

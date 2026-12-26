@@ -327,6 +327,8 @@ pub enum ActionKind {
         at: Position,
         /// Go there without fighting.
         run: bool,
+        /// Use it so many times, a second apart, in case that a command gets lost.
+        times: u32,
     },
     /// Pick up an item, waiting for it to drop.
     Loot {
@@ -347,6 +349,8 @@ pub enum ActionKind {
         timeout: Duration,
         /// Done after this time without foes. `None`: stay until the time is up.
         quiet: Option<Duration>,
+        /// Done as soon as an NPC of this model is at this place.
+        until: Option<(ModelId, Position)>,
     },
     /// Send heroes to a point.
     Flag { at: Position, heroes: Heroes },

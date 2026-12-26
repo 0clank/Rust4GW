@@ -214,6 +214,13 @@ Changed for bots, but not in campaign steps:
 | `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
 
+Changed for bots and campaign steps:
+
+| `do` | New key | Meaning |
+|---|---|---|
+| `hold` | `until: {"model": 3129, "at": [x, y]}` | Done as soon as an NPC of this model stands within 150 of this place, such as somebody who leads the way in a mission. If it does not come, the bot goes on after `seconds` |
+| `use` | `times: 2` | Uses it so many times, a second apart, where a lost command would matter and more than once does no harm |
+
 A quest is a name such as `"MISSING_DAUGHTER"`, its name in the game such as `"Missing Daughter"`, or an ID.
 
 ### Answers to NPCs
@@ -299,6 +306,8 @@ any other map. It has an hour, or the `timeout` in seconds.
 | `dead` | Reached when these foes are dead: `[{"model": 3831}]`. With `"at": [x, y]` only one that dies within 5,000 of there counts, for a model that several foes have |
 | `below` | Reached when a foe has less health than this: `{"model": 4016, "percent": 75}` |
 | `reach` | Reached when the player is at this place |
+| `pass_others` | `true`: foes who are not named in the goal are left alone. The bot fights them only if they fight or if it comes so near that they notice it (1,010). Without it, all foes within a walk of 2,000 of the way are killed |
+| `guard` | `{"model": 3129}`: somebody who goes along and has to live. The bot waits when it is more than 2,000 behind, and goes to foes who fight it, also with `pass_others` |
 
 - One of `dead`, `below` and `reach` is enough. A goal without them is only over when the mission is, so it can only be the last one.
 - Foes named in `dead` and `below` are hunted, however far away the compass shows them, also those that fly and to which nobody can walk.

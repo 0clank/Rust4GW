@@ -22,6 +22,7 @@ fn hold(radius: f32, quiet: Option<u64>, limit: u64) -> Hold {
         at: at(500.0, 500.0),
         radius,
         quiet: quiet.map(ms),
+        until: None,
         limit: ms(limit),
     }
 }
@@ -68,6 +69,33 @@ fn a_place_held_without_a_quiet_time_is_held_to_the_end() {
     assert_eq!(ended, Ok(Ended::Done));
     assert!(session.now() - start >= ms(60_000));
     assert!(player(&sim).position.distance_to(at(500.0, 500.0)) <= 700.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Zen_Daijun: "Follow Master Togo a short walk", and he stops at some places
+#[test]
+fn a_place_is_held_until_somebody_comes_to_another_one_but_not_for_ever() {
+    const TOGO: ModelId = ModelId(3129);
+    let took = |comes_at: u64| {
+        let there = at(1_500.0, 500.0);
+        let map = plain().npc(Npc::at(2_500.0, 500.0).model(TOGO));
+        let sim = scenario(map).player(fighter()).start();
+        let session = session(&sim);
+        let agents = session.agents().unwrap();
+        let togo = agents.iter().find(|it| it.model == TOGO).unwrap().id;
+        sim.world(|world| world.after(ms(comes_at), move |world| world.put(togo, there)));
+        let mut walker = Walker::start(&session).unwrap();
+        let start = session.now();
+        let hold = Hold {
+            until: Some((TOGO, there)),
+            ..hold(1_000.0, None, 40_000)
+        };
+        assert_eq!(walker.hold(&session, &hold), Ok(Ended::Done));
+        (session.now(), session.now() - start)
+    };
+    let (at_time, _) = took(10_000);
+    assert!((ms(10_000)..=ms(12_000)).contains(&at_time), "{at_time:?}");
+    let (_, never) = took(500_000);
+    assert!((ms(40_000)..=ms(42_000)).contains(&never), "{never:?}");
 }
 
 #[test]

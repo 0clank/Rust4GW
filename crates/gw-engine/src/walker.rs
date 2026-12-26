@@ -142,6 +142,8 @@ struct Stops {
     seen: bool,
     /// The walk leads to this foe, and is over once it is dead or gone. Others do not end it.
     hunted: Option<AgentId>,
+    /// Whoever has to live is too far behind.
+    waits: bool,
     /// Coming close to an exit. For walks on ground to which no way is known: the game finds one by itself, also past an exit.
     exits: bool,
 }
@@ -554,6 +556,7 @@ impl Walker {
                 let search = here.as_ref().unwrap_or(search);
                 if (stops.foes && self.has_foes(&view, Some(search)))
                     || self.is_hunt_due(&view, search, stops)
+                    || (stops.waits && self.is_guarded_behind(&view))
                 {
                     return Ok(Walked::Interrupted);
                 }
@@ -806,7 +809,7 @@ impl Walker {
         }
         let me = &view.me;
         foes_around(&view.agents, me, self.fights.range, None).any(|foe| {
-            if self.unkilled.contains_key(&foe.id) {
+            if self.unkilled.contains_key(&foe.id) || self.passes(foe, me) {
                 return false;
             }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
