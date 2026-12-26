@@ -41,7 +41,7 @@ const EAGERNESS: [(u32, f32); 276] = [
     (235, 0.03),  // Blurred Vision
     (947, 0.25),  // Brambles
     (1198, 0.26), // Broad Head Arrow
-    (1258, 0.14), // Brutal Weapon
+    (1258, 0.28), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
     (403, 5.5),   // Called Shot
     (1225, 0.44), // Channeled Strike
@@ -158,7 +158,7 @@ const EAGERNESS: [(u32, f32); 276] = [
     (185, 2.4),   // Mind Burn
     (49, 0.36),   // Mind Wrack
     (1197, 1.53), // Needling Shot
-    (795, 1.82),  // Nightmare Weapon
+    (795, 1.3),   // Nightmare Weapon
     (219, 4.4),   // Obsidian Flame
     (218, 1.46),  // Obsidian Flesh
     (864, 0.47),  // Oppressive Gaze
@@ -425,7 +425,7 @@ const FIRST: [(u32, f32); 224] = [
     (853, 3.3),   // Melandru's Shot
     (290, 0.25),  // Mending
     (185, 2.04),  // Mind Burn
-    (795, 131.0), // Nightmare Weapon
+    (795, 95.0),  // Nightmare Weapon
     (863, 1.82),  // Order of Apostasy
     (281, 7.0),   // Orison of Healing
     (898, 0.42),  // Overload

@@ -1396,6 +1396,67 @@ fn shatter_hex_is_for_an_ally_with_foes_beside_it() {
     assert_eq!(targets(&sim, 67).first(), Some(&beside));
 }
 
+/// The pages of Nightmare Weapon ("only on characters wielding martial weapons"), Splinter Weapon and Weapon of Quickening
+/// ("on spellcasting professions"). In recordings 75 of 79 Splinter Weapons of foes were on fighters and none of 137 Weapons of Quickening,
+/// and most of them on somebody whom nobody had hurt. Here the player hurts the first one, an elementalist.
+#[test]
+fn what_helps_attacks_is_for_fighters_and_what_helps_spells_for_casters() {
+    use Profession::{Elementalist, Ritualist, Warrior};
+    let helped = |stay: Stay, professions: [Profession; 3]| {
+        let helps = Deed::new(Does::Leaves(stay), To::Target);
+        let helps = skill(9, SkillKind::Weapon, Aim::Ally, [helps]).recharge(ms(5_000));
+        let [first, second, third] = professions;
+        let foes = [
+            foe([]).profession(first),
+            foe([]).profession(second),
+            foe([helps]).profession(third),
+        ];
+        let sim = start(foes, player([]), 1);
+        attack(&sim);
+        wait(&sim, 100_000);
+        let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
+        let place = |target| ids.iter().position(|id| *id == target);
+        let mut places: Vec<_> = targets(&sim, 9).into_iter().filter_map(place).collect();
+        places.sort_unstable();
+        places.dedup();
+        places
+    };
+    let stay = || Stay::new(ms(3_000));
+    let steals = stay().on(When::Hits, Deed::new(Does::StealHealth(1), To::Target));
+    let splinters = stay().on(When::Hits, Deed::new(Does::Damage(1, None), around(166.0)));
+    let interrupts = Does::Interrupt { only_spells: false };
+    let wails = stay().on(When::Hits, Deed::new(interrupts, To::Target));
+    let quickens = stay().gives(Gives::FasterRecharge(Which::Spells, 33));
+
+    let with_warrior = [Elementalist, Warrior, Ritualist];
+    assert_eq!(helped(steals.clone(), with_warrior), [1]);
+    assert_eq!(helped(splinters.clone(), with_warrior), [1]);
+    assert_eq!(helped(quickens, with_warrior), [0, 2]);
+    assert_eq!(helped(wails, with_warrior), [0, 1, 2]);
+    // Without a fighter Nightmare Weapon still steals health
+    let casters = [Elementalist, Ritualist, Ritualist];
+    assert_eq!(helped(steals, casters), [0, 1, 2]);
+    assert!(helped(splinters, casters).is_empty());
+}
+
+/// "Heroes will only cast Brutal Weapon on party members who are engaged in combat and are wielding a martial weapon",
+/// <https://wiki.guildwars.com/wiki/Brutal_Weapon>. It makes attacks stronger while there is no enchantment on the holder. Here the
+/// player hurts another one.
+#[test]
+fn a_weapon_that_is_stronger_without_enchantments_is_for_who_fights_beside_a_foe() {
+    let harder = Stay::new(ms(3_000)).gives_while(While::NotEnchanted, Gives::StrikeHarder(1));
+    let brutal = Deed::new(Does::Leaves(harder), To::Target);
+    let brutal = skill(9, SkillKind::Weapon, Aim::Ally, [brutal]).recharge(ms(5_000));
+    let by_hand = Foe::at(100.0, 0.0).health(100_000).fighter(unarmed());
+    let sim = start([foe([]), by_hand, foe([brutal])], player([]), 1);
+    let beside = sim.world(|world| world.foes()[1].id);
+    attack(&sim);
+    wait(&sim, 60_000);
+    let targets = targets(&sim, 9);
+    assert!(targets.len() > 3, "{targets:?}");
+    assert!(targets.iter().all(|it| *it == beside), "{targets:?}");
+}
+
 /// How often a foe uses the skill in 200 s on a party that stands close together, with so many heroes beside the player.
 /// The player uses its own skill at the beginning.
 fn uses_on_group(skill: SimSkill, heroes: u8, own: Option<SimSkill>, seed: u64) -> usize {

@@ -10,7 +10,7 @@ use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{
     AddedArmor, Against, Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
-    Staying, To, When, ZoneFor,
+    Staying, To, When, Which, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -574,8 +574,67 @@ fn hurts_around_holder((when, deed): &(When, Deed)) -> bool {
 }
 
 fn strengthens_attacks(stay: &Stay) -> bool {
-    let mut gives = stay.gives.iter();
+    let mut gives = stay
+        .gives
+        .iter()
+        .chain(stay.gives_while.iter().map(|(_, it)| it));
     gives.any(|it| matches!(it, Gives::StrikeHarder(points) if *points > 0))
+}
+
+/// How much more often what helps attacks or spells goes to an ally who has begun something against a foe in the last 5 s than to
+/// another one. Recorded foes chose such a one in 52 to 57% of the cases with Splinter Weapon, Nightmare Weapon and Weapon of
+/// Quickening, and 31 to 37% of the others were such. "Engaged in combat" says the page of Brutal Weapon.
+const FAVORS_FIGHTING: f32 = 2.4;
+
+/// Whom a skill for an ally is of use for, whether somebody attacks that one or not: Splinter Weapon and Nightmare Weapon for whoever
+/// fights with a weapon, Weapon of Quickening for whoever casts, and Wailing Weapon and what is kept up for anybody.
+///
+/// The pages of Splinter Weapon, Nightmare Weapon and Weapon of Quickening say so of heroes. In recordings of 25 runs foes put 75 of 79
+/// Splinter Weapons on fighters and none of 137 Weapons of Quickening. The ally had been hurt within 3 s in 23 to 47% of the cases with
+/// these five, but in 60 to 100% with everything else that foes use on an ally.
+#[derive(Clone, Copy, PartialEq)]
+enum Helps {
+    /// Those with a weapon, and others if there is none of them.
+    FightersFirst,
+    Fighters,
+    Casters,
+    Anybody,
+}
+
+impl Helps {
+    fn of(skill: &SimSkill) -> Option<Helps> {
+        let stays = skill.deeds.iter().filter_map(|deed| match &deed.what {
+            Does::Leaves(stay) if deed.to == To::Target => Some(stay),
+            _ => None,
+        });
+        let on_hits = |stay: &Stay| {
+            let mut deeds = stay.on.iter().filter(|(when, _)| *when == When::Hits);
+            deeds.find_map(|(_, deed)| match deed.what {
+                // 33 of 148 recorded Nightmare Weapons were on casters, 21 of them with no fighter near who had no weapon spell
+                Does::StealHealth(_) => Some(Helps::FightersFirst),
+                Does::Damage(..) => Some(Helps::Fighters),
+                Does::Interrupt { .. } => Some(Helps::Anybody),
+                _ => None,
+            })
+        };
+        let for_spells = |stay: &Stay| {
+            let mut gives = stay.gives.iter();
+            gives.any(|it| matches!(it, Gives::FasterRecharge(Which::Spells, _)))
+        };
+        stays.into_iter().find_map(|stay| match on_hits(stay) {
+            None if for_spells(stay) => Some(Helps::Casters),
+            None if skill.is_kept_up => Some(Helps::Anybody),
+            helps => helps,
+        })
+    }
+
+    fn fits(self, unit: &Unit) -> bool {
+        match self {
+            Helps::Fighters | Helps::FightersFirst => is_fighter(unit),
+            Helps::Casters => !is_fighter(unit),
+            Helps::Anybody => true,
+        }
+    }
 }
 
 /// The part of a spirit's energy that it takes.
@@ -1789,13 +1848,37 @@ impl World {
                 let has_to_be_hurt = own.is_foe() && skill.deeds.iter().any(regenerates);
                 let below = own.heals_below();
                 let is_weapon = skill.kind == SkillKind::Weapon;
-                // Whoever was hurt last stands where the foes attack
-                let gets_it = |unit: &Unit| {
+                let is_free = |unit: &Unit| {
                     let has_weapon =
                         is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
+                    can_get(unit) && !has_it(unit) && !has_weapon
+                };
+                if let Some(helps) = Helps::of(skill) {
+                    let free = |helps: Helps| {
+                        let fitting = near().filter(|(_, unit)| is_free(unit) && helps.fits(unit));
+                        let weighed = fitting.map(|(target, unit)| {
+                            let fights = unit.fought_at.is_some_and(|at| self.now - at < ms(5_000));
+                            (target, if fights { FAVORS_FIGHTING } else { 1.0 })
+                        });
+                        weighed.collect::<Vec<(usize, f32)>>()
+                    };
+                    let mut fitting = free(helps);
+                    if fitting.is_empty() && helps == Helps::FightersFirst {
+                        fitting = free(Helps::Anybody);
+                    }
+                    // Not the nearest: that one got it in a quarter of the recorded cases, with two others to choose from
+                    let mut left = any * fitting.iter().map(|(_, weight)| weight).sum::<f32>();
+                    let chosen = fitting.iter().find(|(_, weight)| {
+                        left -= weight;
+                        left < 0.0
+                    });
+                    return chosen.or(fitting.last()).map(|(target, _)| (5, *target));
+                }
+                // Whoever was hurt last stands where the foes attack
+                let gets_it = |unit: &Unit| {
                     let is_attacked = unit.hurt_at.is_some_and(|at| self.now - at < ms(3_000));
                     let is_hurt = !has_to_be_hurt || unit.health_part() < below;
-                    can_get(unit) && is_attacked && is_hurt && !has_it(unit) && !has_weapon
+                    is_free(unit) && is_attacked && is_hurt
                 };
                 let mut without = near().filter(|(_, unit)| gets_it(unit));
                 // Foes use it as often as what heals at once: 58 Weapons of Warding and 75 Soothing Memories were recorded
