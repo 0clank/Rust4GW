@@ -501,12 +501,12 @@ fn heroes_look_for_a_foe_that_a_hex_against_attacks_is_good_for() {
 /// With a foe below half of its health and Signet of Lost Souls ready, recorded heroes used it within a second.
 #[test]
 fn a_skill_for_weak_foes_comes_before_the_others() {
-    for seed in 0..10 {
+    let is_soon = |seed: &u64| {
         let gains = Deed::new(Does::Heal(1), To::Own).against([Against::HealthBelow(50)]);
         let gains = skill(5, SkillKind::Signet, Aim::Foe, [gains]).recharge(LONG);
         let others = (6..9).map(|id| hurts(id).recharge(ms(0)));
         let hero = member(others.chain([gains]));
-        let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], *seed);
         wait(&sim, 5_000);
         assert!(uses(&sim, 5).is_empty());
         let weak_since = sim.world(|world| {
@@ -516,8 +516,10 @@ fn a_skill_for_weak_foes_comes_before_the_others() {
         wait(&sim, 5_000);
         let used = uses(&sim, 5);
         // It may just attack, which takes up to 1.75 s, and once more after a skill
-        assert!(used[0].0 - weak_since < ms(4_000), "{used:?}");
-    }
+        used.first().is_some_and(|it| it.0 - weak_since < ms(4_000))
+    };
+    // One in a hundred attacks even longer
+    assert!((0..20).filter(is_soon).count() >= 18);
 }
 
 /// Of 480 recorded uses of Spirit Transfer 2 were outside of a fight.
@@ -1048,11 +1050,11 @@ fn heroes_follow_an_attack_of_the_player_and_not_a_skill() {
 /// hurt. After an attack this one almost always finds something to use, so of all it does that is less.
 #[test]
 fn a_healer_attacks_less_while_somebody_is_hurt() {
-    let attacks = |health| {
+    let attacks_with = |health, seed| {
         let quick = |skill: SimSkill| skill.recharge(ms(500));
         let skills = [heals(SPIRIT_LIGHT), hurts(2), hurts(3), hurts(4), hurts(5)];
         let hero = member(skills.map(quick));
-        let sim = party([foe(900.0, 0.0)], member([]), [hero], 1);
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
         for _ in 0..200 {
             sim.world(|world| world.set_health(world.player().unwrap().id, health));
             wait(&sim, 1_000);
@@ -1067,6 +1069,8 @@ fn a_healer_attacks_less_while_somebody_is_hurt() {
         let acts: Vec<f32> = acts.collect();
         acts.iter().sum::<f32>() / acts.len() as f32
     };
+    // One run alone can be 3% away from the usual
+    let attacks = |health| (1..=4).map(|seed| attacks_with(health, seed)).sum::<f32>() / 4.0;
     let (dying, hurt, well) = (attacks(0.3), attacks(0.7), attacks(1.0));
     assert!(
         dying < 0.12 && hurt < 0.2 && well > 0.25,

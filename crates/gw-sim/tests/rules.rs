@@ -583,7 +583,7 @@ fn after_player_left(foe: f32, player_at: f32, seed: u64) -> Vec<f32> {
 #[test]
 fn heroes_go_back_to_the_player_seldom_with_a_foe_in_reach_and_soon_without() {
     let come_back = |foe: f32| {
-        let seeds = 0..40;
+        let seeds = 0..100;
         let nearer = |seed: &u64| {
             let distances = after_player_left(foe, -450.0, *seed);
             assert!(distances[0] > 400.0, "{distances:?}");
@@ -594,7 +594,7 @@ fn heroes_go_back_to_the_player_seldom_with_a_foe_in_reach_and_soon_without() {
     let with_foe = come_back(900.0);
     assert!((1..14).contains(&with_foe), "{with_foe}");
     let without = come_back(1_500.0);
-    assert!(without > 32, "{without}");
+    assert!(without > 80, "{without}");
 }
 
 /// In recordings of sixteen maps a foe that touched them made 18 to 20% go within a second, as many as one 200 away.

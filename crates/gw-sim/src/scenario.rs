@@ -865,6 +865,8 @@ pub struct SimSkill {
     /// Of foes: below 1 the part of the times that they think of it when it is ready, and above how much more often than another one
     /// they take it.
     pub(crate) eager: f32,
+    /// Of foes: how much more often than an attack it is the first thing that they do in a fight.
+    pub(crate) first: f32,
     /// So long before its end it is used again.
     pub(crate) renewed_before_end: Duration,
     /// Armor while it is being used.
@@ -875,6 +877,9 @@ pub struct SimSkill {
     /// It is for the place of its target, and goes on there if that dies.
     pub(crate) is_for_place: bool,
 }
+
+/// Without a number of its own a foe hardly ever begins a fight with an attack while it has a skill for the moment.
+const BEGINS_WITH_SKILLS: f32 = 100.0;
 
 impl SimSkill {
     pub fn new(id: u32, effect: Effect) -> Self {
@@ -925,6 +930,7 @@ impl SimSkill {
             is_kept_up: false,
             is_renewed: false,
             eager: 1.0,
+            first: BEGINS_WITH_SKILLS,
             renewed_before_end: Duration::ZERO,
             exposed: 0,
             faster_while: None,
@@ -1165,6 +1171,12 @@ impl SimSkill {
     /// Foes take it so much more often than others that are ready, or if it is less than 1, think of it at only this part of their chances.
     pub fn eager(mut self, often: f32) -> Self {
         self.eager = often.max(0.0);
+        self
+    }
+
+    /// Foes begin a fight with it so much more often than with an attack.
+    pub fn begins_fights(mut self, often: f32) -> Self {
+        self.first = often.max(0.0);
         self
     }
 

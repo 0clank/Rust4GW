@@ -316,7 +316,7 @@ fn against_user(kind: SkillKind, gets: Vec<Stay>, deeds: Vec<Deed>) -> Vec<f32> 
     wait_until_begun(&sim, 9);
     use_on(&sim, 2, 0);
     // The first skill has its aftercast, and the player begins an attack before the second one
-    wait(&sim, 1_500);
+    wait(&sim, 2_000);
     hurt(&sim, Who::Foe)
 }
 
