@@ -127,16 +127,17 @@ fn helped_with(
     targets.filter_map(place).collect()
 }
 
-/// https://wiki.guildwars.com/wiki/Infuse_Health: heroes use it on allies below 55%. Of 800, 38% are left, of 1,000 50%, and of 1,250 60%.
+/// The wiki only has a number for heroes, 55%. Recorded foes used it up to 80%. Of 800, 38% are left, of 1,250 60%, and of 3,500 86%.
 #[test]
-fn infuse_health_is_for_an_ally_below_55_percent() {
+fn foes_infuse_an_ally_below_80_percent() {
     let infused = |health| {
         let gives = Deed::new(Does::Heal(1), To::Target);
         let costs = Deed::new(Does::LosePart(50), To::Own);
         helped(health, INFUSE_HEALTH, [costs, gives])
     };
-    assert_eq!(infused([1_250, 800, 100_000]), [1]);
-    assert!(infused([1_250, 1_250, 100_000]).is_empty());
+    assert_eq!(infused([3_500, 800, 100_000]), [1]);
+    assert_eq!(infused([3_500, 1_250, 100_000]), [1]);
+    assert!(infused([3_500, 3_500, 100_000]).is_empty());
     // It has 90% itself, and keeps them
     assert!(infused([1_000, 800, 5_000]).is_empty());
 }
