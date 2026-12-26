@@ -1,0 +1,306 @@
+// Reads everything that the page needs from world/world.db and from the tables of gw-data, once when the page is started.
+
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import initSqlJs, { type Database } from "sql.js";
+import type { Effect, Facts, Given, Grows, Hero, Skill, UpgradeKind } from "../src/facts";
+
+type Row = Record<string, string | number | null>;
+
+/** Numbers of the game: gw-core, `Profession`. */
+const PROFESSIONS = [
+  "warrior",
+  "ranger",
+  "monk",
+  "necromancer",
+  "mesmer",
+  "elementalist",
+  "assassin",
+  "ritualist",
+  "paragon",
+  "dervish",
+];
+
+/** Skills that a character can put on its bar. The other lists have those of foes, of disguises and of missions. */
+const ON_A_BAR = `(
+  (list NOT IN ('common', 'monster') AND (kind IS NULL OR kind IN ('duplicate skill', 'resurrection skill')))
+  OR (list = 'common' AND pve_only = 1 AND (kind IS NULL OR kind = 'resurrection skill'))
+  OR name = 'Resurrection Signet'
+) AND name NOT LIKE '%(PvP)'`;
+
+/** The game has these twice, and the wiki once: https://wiki.guildwars.com/wiki/Allegiance_rank. Those of the Luxons have the lower
+ * numbers, as TRIPLE_SHOT_LUXON and TRIPLE_SHOT_KURZICK in gw-data: generated/skills.rs. */
+const LUXON = [1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1957, 2051];
+
+function rows(db: Database, sql: string): Row[] {
+  const [answer] = db.exec(sql);
+  if (!answer) return [];
+  return answer.values.map((values) => Object.fromEntries(answer.columns.map((name, at) => [name, values[at] as string])));
+}
+
+const text = (value: string | number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+const number = (value: string | number | null | undefined) => (value === null || value === undefined ? null : Number(value));
+
+/** `(1, "Healing Signet", 1, false),` */
+export function namesOfSkills(source: string): Map<number, string> {
+  const names = new Map<number, string>();
+  for (const [, id, name] of source.matchAll(/^\s*\((\d+), ("(?:[^"\\]|\\.)*"), \d+, (?:true|false)\),$/gm)) {
+    names.set(Number(id), JSON.parse(name!) as string);
+  }
+  return names;
+}
+
+/** `Hero { id: HeroId(1), name: "NORGU", display_name: "Norgu", profession: Some(Profession::Mesmer) },` */
+export function readHeroes(source: string): Hero[] {
+  const line = /HeroId\((\d+)\).*display_name: "([^"]+)", profession: (?:None|Some\(Profession::(\w+)\))/g;
+  return [...source.matchAll(line)].map(([, id, name, profession]) => ({
+    id: Number(id),
+    name: name!,
+    profession: profession?.toLowerCase() ?? null,
+  }));
+}
+
+/** The names of all summoning stones that the simulation knows, from its table. */
+export function readStones(source: string): string[] {
+  const table = source.split("const STONES")[1]?.split("\n];")[0] ?? "";
+  return [...table.matchAll(/"([A-Z_]+)",\s*\d+,/g)].map(([, name]) => name!);
+}
+
+/** In plain words, for as long as the description of the wiki is not there. */
+function wordsOf(effect: Row): string {
+  const words = text(effect.what).replaceAll("_", " ");
+  const numbers = text(effect.numbers).split(",");
+  const has = (name: string) => numbers.includes(name);
+  const all = [
+    effect.what === "other" ? "" : `${effect.less ? "less " : ""}${words}`,
+    effect.of && `(${text(effect.of)})`,
+    has("amount") && "{amount}",
+    effect.damage_type && `${text(effect.damage_type)} damage`,
+    effect.ignores_armor && "that ignores armor",
+    effect.text && text(effect.text),
+    has("targets") && "{targets} targets",
+    has("times") && "{times} times",
+    has("lasts") && "for {lasts} s",
+    has("chance") && "with a chance of {chance}%",
+    effect.target && `for ${text(effect.target)}`,
+    effect.area && text(effect.area),
+    effect.starts_on && `on ${text(effect.starts_on)}`,
+    effect.only_if && `if ${text(effect.only_if)}`,
+  ];
+  return all.filter(Boolean).join(" ");
+}
+
+function readEffects(db: Database): Map<number, Effect[]> {
+  const scales = new Map<number, { attribute: string | null; values: number[] }>();
+  for (const row of rows(db, "SELECT id, attribute FROM skill_scale")) {
+    scales.set(Number(row.id), { attribute: row.attribute as string | null, values: [] });
+  }
+  for (const row of rows(db, "SELECT scale, rank, value FROM skill_scale_value ORDER BY rank")) {
+    const values = scales.get(Number(row.scale))?.values;
+    if (values) values[Number(row.rank)] = Number(row.value);
+  }
+  const numbers = new Map<number, Row[]>();
+  for (const row of rows(db, "SELECT effect, name, value, scale FROM skill_effect_number")) {
+    const effect = Number(row.effect);
+    numbers.set(effect, [...(numbers.get(effect) ?? []), row]);
+  }
+  const effects = new Map<number, Effect[]>();
+  for (const row of rows(db, "SELECT * FROM skill_effect ORDER BY skill, place")) {
+    const own = numbers.get(Number(row.id)) ?? [];
+    let attribute: string | null = null;
+    const read = own.map((it): [string, Grows] => {
+      const scale = it.scale === null ? undefined : scales.get(Number(it.scale));
+      attribute ??= scale?.attribute ?? null;
+      return [text(it.name), scale ? scale.values : Number(it.value)];
+    });
+    const effect: Effect = {
+      text: wordsOf({ ...row, numbers: own.map((it) => it.name).join(",") }),
+      numbers: Object.fromEntries(read),
+      ...(attribute ? { attribute } : {}),
+    };
+    const skill = Number(row.skill);
+    effects.set(skill, [...(effects.get(skill) ?? []), effect]);
+  }
+  return effects;
+}
+
+function readSkills(db: Database, names: Map<number, string>): Skill[] {
+  const ids = new Map<number, number[]>();
+  for (const row of rows(db, "SELECT game_skill, skill FROM skill_game_id ORDER BY sure DESC, game_skill")) {
+    const skill = Number(row.skill);
+    ids.set(skill, [...(ids.get(skill) ?? []), Number(row.game_skill)]);
+  }
+  const byName = new Map([...names].reverse().map(([id, name]) => [name.toLowerCase(), id]));
+  const effects = readEffects(db);
+  const skills: Skill[] = [];
+  for (const row of rows(db, `SELECT * FROM skill WHERE ${ON_A_BAR} ORDER BY name`)) {
+    const name = text(row.name);
+    const known = ids.get(Number(row.id)) ?? [];
+    const named = known.filter((id) => names.get(id)?.toLowerCase() === name.toLowerCase());
+    const first = named[0] ?? known[0] ?? byName.get(name.toLowerCase());
+    if (first === undefined) continue;
+    const ofAllegiance = LUXON.includes(first) ? named.slice(0, 2) : [];
+    const skill = (id: number, name: string): Skill => ({
+      id,
+      name,
+      profession: row.profession as string | null,
+      attribute: row.attribute as string | null,
+      type: text(row.type),
+      elite: Boolean(row.elite),
+      pveOnly: Boolean(row.pve_only),
+      energy: number(row.energy),
+      adrenaline: number(row.adrenaline),
+      sacrifice: number(row.sacrifice),
+      upkeep: number(row.upkeep),
+      overcast: number(row.overcast),
+      activation: number(row.activation),
+      recharge: number(row.recharge),
+      effects: effects.get(Number(row.id)) ?? [],
+    });
+    if (ofAllegiance.length === 2) {
+      const [luxon, kurzick] = ofAllegiance as [number, number];
+      skills.push(skill(kurzick, `${name} (Kurzick)`), skill(luxon, `${name} (Luxon)`));
+    } else {
+      skills.push(skill(first, name));
+    }
+  }
+  return skills;
+}
+
+function readUpgrades(db: Database): Facts["upgrades"] {
+  const groups = <T>(sql: string, read: (row: Row) => T) => {
+    const all = new Map<number, T[]>();
+    for (const row of rows(db, sql)) {
+      const key = Number(row.key);
+      all.set(key, [...(all.get(key) ?? []), read(row)]);
+    }
+    return all;
+  };
+  const of = groups("SELECT effect AS key, of FROM upgrade_effect_of ORDER BY place", (row) => text(row.of));
+  const pieces = groups("SELECT effect AS key, body_part, amount FROM upgrade_effect_piece", (row) => row);
+  const fits = groups("SELECT upgrade AS key, weapon_kind FROM upgrade_fits ORDER BY place", (row) => text(row.weapon_kind));
+  const gives = groups("SELECT upgrade AS key, * FROM upgrade_effect ORDER BY upgrade, place", (row): Given => {
+    const own = pieces.get(Number(row.id));
+    return {
+      what: text(row.what),
+      amount: number(row.amount),
+      ...(row.against ? { against: text(row.against) } : {}),
+      ...(row.only_if ? { onlyIf: text(row.only_if) } : {}),
+      ...(row.chance ? { chance: Number(row.chance) } : {}),
+      ...(row.once ? { once: true } : {}),
+      ...(row.text ? { text: text(row.text) } : {}),
+      ...(of.has(Number(row.id)) ? { of: of.get(Number(row.id))! } : {}),
+      ...(own ? { pieces: Object.fromEntries(own.map((it) => [text(it.body_part), Number(it.amount)])) } : {}),
+    };
+  });
+  return rows(db, "SELECT * FROM upgrade ORDER BY name, id").map((row) => ({
+    mod: text(row.mod),
+    digits: text(row.digits),
+    kind: row.kind as UpgradeKind,
+    name: text(row.name),
+    profession: row.profession as string | null,
+    fits: fits.get(Number(row.id)) ?? [],
+    gives: gives.get(Number(row.id)) ?? [],
+  }));
+}
+
+function readProfessions(db: Database, attributeIds: Map<string, number>): Facts["professions"] {
+  const attributes = rows(db, "SELECT * FROM attribute WHERE profession IS NOT NULL ORDER BY is_primary DESC, name");
+  const against = rows(db, "SELECT * FROM armor_against");
+  const pieces = rows(
+    db,
+    "SELECT profession, sum(health) health, sum(energy) energy, sum(energy_regeneration) arrows FROM armor_piece GROUP BY profession",
+  );
+  const armor = new Map(rows(db, "SELECT name, armor FROM profession").map((row) => [row.name, Number(row.armor)]));
+  return PROFESSIONS.map((name, at) => {
+    const own = pieces.find((row) => row.profession === name);
+    return {
+      id: at + 1,
+      name,
+      armor: armor.get(name) ?? 60,
+      armorAgainst: against
+        .filter((row) => row.profession === name)
+        .map((row) => ({ kind: text(row.kind), armor: Number(row.armor) })),
+      health: Number(own?.health ?? 0),
+      energy: Number(own?.energy ?? 0),
+      energyArrows: Number(own?.arrows ?? 0),
+      attributes: attributes
+        .filter((row) => row.profession === name)
+        .map((row) => ({
+          id: attributeIds.get(text(row.name)) ?? -1,
+          name: text(row.name),
+          isPrimary: Boolean(row.is_primary),
+        })),
+    };
+  });
+}
+
+function readConsumables(db: Database): Facts["consumables"] {
+  const gives = rows(db, "SELECT * FROM consumable_effect");
+  return rows(db, "SELECT * FROM consumable ORDER BY whole_party DESC, item").map((row) => ({
+    effect: Number(row.game_skill),
+    item: text(row.item),
+    minutes: Number(row.minutes),
+    wholeParty: Boolean(row.whole_party),
+    gives: gives
+      .filter((it) => it.game_skill === row.game_skill)
+      .map((it) => ({ what: text(it.what), amount: Number(it.amount), of: (it.of as string | null) ?? null })),
+  }));
+}
+
+function readMaps(db: Database): Facts["maps"] {
+  const found = new Map<number, Facts["maps"][number]>();
+  const sql = `SELECT g.map, l.name, coalesce(f.name, 'Unknown foe') AS foe, count(*) AS count
+    FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group JOIN map m ON m.id = g.map JOIN location l ON l.id = m.location
+    LEFT JOIN seen_foe f ON f.model = s.seen_foe
+    WHERE g.hard = 1 GROUP BY g.map, foe ORDER BY l.name, count DESC`;
+  for (const row of rows(db, sql)) {
+    const id = Number(row.map);
+    const map = found.get(id) ?? { id, name: text(row.name), foes: [] };
+    map.foes.push({ name: text(row.foe), count: Number(row.count) });
+    found.set(id, map);
+  }
+  return [...found.values()];
+}
+
+/** `home` is the folder of the repository. */
+export async function readFacts(home: string): Promise<Facts> {
+  const source = (name: string) => readFile(join(home, name), "utf8");
+  const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
+  const [data, skillInfo, heroes, attributes, summons] = await Promise.all([
+    readFile(join(home, "world/world.db")),
+    source("crates/gw-data/src/generated/skill_info.rs"),
+    source("crates/gw-data/src/generated/heroes.rs"),
+    source("crates/gw-data/src/generated/attributes.rs"),
+    source("apps/mcp/src/simulate/summons.rs"),
+  ]);
+  const db = new sql.Database(data);
+  try {
+    const names = namesOfSkills(skillInfo);
+    const ids = [...attributes.matchAll(/\(AttributeId\((\d+)\), "([^"]+)"\)/g)];
+    return {
+      professions: readProfessions(db, new Map(ids.map(([, id, name]) => [name!, Number(id)]))),
+      skills: readSkills(db, names),
+      skillNames: Object.fromEntries(names),
+      upgrades: readUpgrades(db),
+      weapons: rows(db, "SELECT * FROM weapon ORDER BY name").map((row) => ({
+        name: text(row.name),
+        kind: text(row.kind),
+        attribute: row.attribute as string | null,
+        damage: row.least_damage === null ? null : [Number(row.least_damage), Number(row.most_damage)],
+        attackTime: number(row.attack_time),
+        hands: Number(row.hands),
+        armor: number(row.armor),
+        energy: number(row.energy),
+        fasterRecharge: number(row.faster_recharge_chance),
+      })),
+      consumables: readConsumables(db),
+      heroes: readHeroes(heroes),
+      stones: readStones(summons),
+      maps: readMaps(db),
+    };
+  } finally {
+    db.close();
+  }
+}

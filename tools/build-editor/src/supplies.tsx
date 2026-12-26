@@ -1,0 +1,104 @@
+// What the team has used before it goes out: food, consumables for the whole party, blessings, summoning stones and titles.
+
+import type { Consumable } from "./facts";
+import { ARROWS_OF_BLESSING, blessingName, type Game } from "./numbers";
+import { MOST_OF_TITLE, type Side, type Team } from "./team";
+import { nameOfStone, wordsOfConsumable } from "./words";
+
+const SIDES: Side[] = ["kurzick", "luxon"];
+
+/** With it if it is not there, and without it if it is. */
+const toggled = <T,>(all: T[], one: T) => (all.includes(one) ? all.filter((it) => it !== one) : [...all, one]);
+
+function Check(props: { name: string; words: string; checked: boolean; toggle: () => void }) {
+  return (
+    <li>
+      <label class="check">
+        <input type="checkbox" checked={props.checked} onChange={props.toggle} />
+        <span>
+          {props.name}
+          {props.words && <span class="quiet">{props.words}</span>}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+export function Supplies({ game, team, change }: { game: Game; team: Team; change: (team: Team) => void }) {
+  const consumable = (it: Consumable) => (
+    <Check
+      key={it.effect}
+      name={it.item}
+      words={`${wordsOfConsumable(it)}. ${it.minutes} minutes`}
+      checked={team.consumables.includes(it.effect)}
+      toggle={() => change({ ...team, consumables: toggled(team.consumables, it.effect) })}
+    />
+  );
+  const { consumables, stones } = game.facts;
+  return (
+    <div class="supplies">
+      <h2>Food and buffs</h2>
+      <p>The team uses them again as soon as they run out. The numbers of the members already count them.</p>
+      <div class="columns">
+        <section>
+          <h3>For the whole party</h3>
+          <ul>{consumables.filter((it) => it.wholeParty).map(consumable)}</ul>
+          <h3>Food and sweets, only for you</h3>
+          <ul>{consumables.filter((it) => !it.wholeParty).map(consumable)}</ul>
+        </section>
+        <section>
+          <h3>Blessings, only for you</h3>
+          <ul>
+            {SIDES.map((side) => (
+              <Check
+                key={side}
+                name={blessingName(side)}
+                words={`+25 health, +${ARROWS_OF_BLESSING} health regeneration`}
+                checked={team.blessings.includes(side)}
+                toggle={() => change({ ...team, blessings: toggled(team.blessings, side) })}
+              />
+            ))}
+          </ul>
+          <h3>Ranks of titles</h3>
+          <p class="quiet">Skills that are only for PvE go by them.</p>
+          <ul class="titles">
+            {Object.entries(MOST_OF_TITLE).map(([title, most]) => (
+              <li key={title}>
+                <label>
+                  <span>{title.replace(" rank", "")}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={most}
+                    value={team.titles[title] ?? 0}
+                    onChange={(event) => {
+                      const rank = Math.round(Math.min(most, Math.max(0, Number(event.currentTarget.value) || 0)));
+                      event.currentTarget.value = String(rank);
+                      change({ ...team, titles: { ...team.titles, [title]: rank } });
+                    }}
+                  />
+                  <span class="quiet">of {most}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>Summoning stones</h3>
+          <p class="quiet">One ally at a time, and the next one 10 minutes later.</p>
+          <ul>
+            {stones.map((item) => (
+              <Check
+                key={item}
+                name={nameOfStone(item)}
+                words=""
+                checked={team.stones.includes(item)}
+                toggle={() => change({ ...team, stones: toggled(team.stones, item) })}
+              />
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

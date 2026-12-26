@@ -1,0 +1,46 @@
+# Build editor
+
+A page to put a team for Guild Wars together, the player and up to seven heroes, and to let it play in the simulation.
+
+- **Skills**: all 1,330 that one can put on a bar outside of PvP, with search, filters, drag and drop, and template codes of the game.
+- **Attributes and gear**: insignias, runes, headgear, weapons with prefix, suffix and inscription. The page adds up ranks, health, energy
+  and armor, and shows where each point comes from.
+- **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
+- **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
+  why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
+- **Examples** under "Open": some clear their map, others are there to show how a team fails.
+
+## Start it
+
+Double-click `start.cmd` on Windows, or run in this folder:
+
+```bash
+cargo build -p mcp --release   # the simulation, again after each change of it
+npm install                    # only once
+npm run dev                    # then open http://localhost:5180
+```
+
+The page stays on this computer: nobody else can open it. Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
+
+## Where it has its facts from
+
+`server/facts.ts` reads skills, upgrades, weapons, consumables, maps and foes from `world/world.db`, and heroes and summoning stones from the
+tables of `gw-data`. Nothing about the game is written down here a second time.
+
+Pictures and descriptions of skills are not part of this repository. The server of the page gets them from the Guild Wars Wiki and keeps them
+in `data/`, in the same files as the window of Rust4GW. Without the wiki the page shows initials, and the effects as the database has them.
+
+The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
+weapons and food in them. So the numbers on the page are those that are simulated.
+
+## What the game would not allow
+
+Two elite skills, a rune of another profession, more than 200 attribute points and so on are marked, but can be simulated all the same.
+The page counts with characters of level 20 who have done both quests for attribute points.
+
+## Checks
+
+```bash
+npm run build   # types
+npm test
+```

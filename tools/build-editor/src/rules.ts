@@ -1,0 +1,128 @@
+// What the game does not allow on a skill bar or on a character. The page says it, and lets the user go on all the same.
+
+import type { Skill } from "./facts";
+import { readTemplate, writeTemplate } from "./template";
+import { capital, type Game } from "./numbers";
+import { ALL_POINTS, MOST_POINTS, noArmor, PIECES, pointsUsed, type Member, type Team } from "./team";
+
+const MOST_PVE_ONLY = 3;
+
+/** Another second profession. The points in attributes that are gone with the old one are free again. */
+export function withSecondary(game: Game, member: Member, secondary: string | null): Member {
+  const changed = { ...member, secondary: secondary === member.profession ? null : secondary };
+  const own = new Set(game.attributesOf(changed));
+  const points = Object.fromEntries(Object.entries(member.points).filter(([name]) => own.has(name)));
+  return { ...changed, points };
+}
+
+/** Another profession. Runes and insignias that are only for the old one are taken off, and so is its headgear. */
+export function withProfession(game: Game, member: Member, profession: string): Member {
+  const stays = (mod: string | null) => {
+    const of = mod ? game.upgrades.get(mod)?.profession : null;
+    return of && of !== profession ? null : mod;
+  };
+  const armor = noArmor();
+  for (const piece of PIECES) {
+    const { insignia, rune } = member.armor[piece];
+    armor[piece] = { insignia: stays(insignia), rune: stays(rune) };
+  }
+  const changed = { ...member, profession, armor };
+  const has = game.profession(profession).attributes.some((it) => it.name === member.headgear);
+  return withSecondary(game, { ...changed, headgear: has ? member.headgear : null }, member.secondary);
+}
+
+/** Puts a skill on the bar. One that is there already changes places, and one of a third profession brings that as the second one. */
+export function putSkill(game: Game, member: Member, slot: number, skill: Skill): Member {
+  const skills = [...member.skills];
+  const before = skills.indexOf(skill.id);
+  if (before >= 0) skills[before] = skills[slot]!;
+  skills[slot] = skill.id;
+  const { profession } = skill;
+  const isKnown = !profession || profession === member.profession || profession === member.secondary;
+  return isKnown ? { ...member, skills } : withSecondary(game, { ...member, skills }, profession);
+}
+
+/** Puts a template on a member, or throws why it does not fit. Armor and weapons stay, as in the game. */
+export function withTemplate(game: Game, member: Member, code: string): Member {
+  const { primary, secondary, attributes, skills } = readTemplate(code);
+  const nameOf = (id: number) => game.facts.professions.find((it) => it.id === id)?.name;
+  const profession = nameOf(primary);
+  if (!profession) throw new Error("The template code has a profession that does not exist");
+  const fixed = game.facts.heroes.find((it) => it.id === member.hero)?.profession;
+  if (fixed && fixed !== profession) {
+    throw new Error(`This is a template for the ${capital(profession)}, and ${member.name} is a ${capital(fixed)}`);
+  }
+  const names = new Map([...game.attributeIds].map(([name, id]) => [id, name]));
+  const points = attributes.flatMap(([id, rank]) => {
+    const name = names.get(id);
+    return name && rank > 0 ? [[name, Math.min(rank, MOST_POINTS)] as const] : [];
+  });
+  const changed = withProfession(game, member, profession);
+  return withSecondary(
+    game,
+    { ...changed, skills, points: Object.fromEntries(points) },
+    nameOf(secondary) ?? null,
+  );
+}
+
+export function templateOf(game: Game, member: Member): string {
+  return writeTemplate({
+    primary: game.profession(member.profession).id,
+    secondary: member.secondary ? game.profession(member.secondary).id : 0,
+    attributes: Object.entries(member.points).flatMap(([name, rank]) => {
+      const id = game.attributeIds.get(name);
+      return id === undefined ? [] : [[id, rank] as [number, number]];
+    }),
+    skills: member.skills,
+  });
+}
+
+/** Why the game would not take this member as it is. */
+export function mistakes(game: Game, team: Team, member: Member): string[] {
+  const found: string[] = [];
+  const bar = member.skills.filter((id) => id !== 0);
+  const known = bar.flatMap((id) => game.skills.get(id) ?? []);
+  for (const id of bar.filter((id) => !game.skills.has(id))) {
+    found.push(`${game.skillName(id)} is no skill that one can put on a bar outside of PvP.`);
+  }
+  for (const id of new Set(bar.filter((id, at) => bar.indexOf(id) !== at))) {
+    found.push(`${game.skillName(id)} is there twice.`);
+  }
+  const elites = known.filter((it) => it.elite);
+  if (elites.length > 1) found.push(`Only one elite skill is allowed, and there are ${elites.length}.`);
+  const pveOnly = known.filter((it) => it.pveOnly);
+  // https://wiki.guildwars.com/wiki/Hero: only the player can use them
+  if (member.hero !== null && pveOnly.length > 0) {
+    found.push(`Heroes cannot use PvE-only skills: ${pveOnly.map((it) => it.name).join(", ")}.`);
+  } else if (pveOnly.length > MOST_PVE_ONLY) {
+    found.push(`Only ${MOST_PVE_ONLY} PvE-only skills are allowed, and there are ${pveOnly.length}.`);
+  }
+  for (const skill of known) {
+    const { profession } = skill;
+    if (profession && profession !== member.profession && profession !== member.secondary) {
+      found.push(`${skill.name} is a skill of the ${capital(profession)}.`);
+    }
+  }
+  const points = pointsUsed(member);
+  if (points > ALL_POINTS) found.push(`${points} attribute points are used, and there are only ${ALL_POINTS}.`);
+  for (const piece of PIECES) {
+    const { insignia, rune } = member.armor[piece];
+    for (const mod of [insignia, rune]) {
+      const upgrade = mod ? game.upgrades.get(mod) : undefined;
+      if (upgrade?.profession && upgrade.profession !== member.profession) {
+        found.push(`${upgrade.name} on the ${piece} is only for the ${capital(upgrade.profession)}.`);
+      }
+    }
+  }
+  const numbers = game.numbers(team, member);
+  for (const held of [member.main, member.off]) {
+    if (held && !game.canUse(held, numbers.ranks)) {
+      const has = numbers.ranks[held.attribute!]?.total ?? 0;
+      found.push(`The ${held.weapon} needs ${held.needs} ${held.attribute}, and there are only ${has}.`);
+    }
+  }
+  if (member.off && member.main && (game.weapons.get(member.main.weapon)?.hands ?? 1) > 1) {
+    found.push(`Nothing fits beside a ${member.main.weapon}, which needs both hands.`);
+  }
+  return found;
+}

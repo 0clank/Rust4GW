@@ -131,7 +131,7 @@ Rust4GW/
     runs/          JSON or Python
     farms/         JSON or Python
     missions/      mostly Python
-  tools/           the numbers of the skills for gw-sim, the map viewer, and the release
+  tools/           the numbers of the skills for gw-sim, the map viewer, the build editor, and the release
   docs/
 ```
 
