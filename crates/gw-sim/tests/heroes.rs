@@ -982,13 +982,17 @@ fn heroes_go_back_a_moment_after_the_last_foe_has_died() {
 fn a_hero_with_ashes_stays_where_it_is_while_a_foe_is_near() {
     let holds = Deed::new(Does::Leaves(Stay::new(LONG)), To::Own);
     let holds = skill(5, SkillKind::Item, Aim::Own, [holds]).recharge(LONG);
-    let stayed = (0..40).filter(|&seed| {
+    let mut all = 0;
+    let stayed = (0..60).filter(|&seed| {
         let sim = beside_a_foe(member([holds.clone()]), seed);
-        assert_eq!(uses(&sim, 5).len(), 1);
+        // It takes them once it is in the fight, and some attack first
+        let has_them = uses(&sim, 5).len() == 1;
+        all += usize::from(has_them);
         wait(&sim, 3_000);
-        all_of(&sim, Who::Party)[1].position.x > 500.0
+        has_them && all_of(&sim, Who::Party)[1].position.x > 500.0
     });
-    assert!(stayed.count() >= 34);
+    let stayed = stayed.count();
+    assert!(all >= 40 && stayed * 40 >= all * 34, "{stayed} of {all}");
 }
 
 /// How often one of two heroes 1,700 behind a player that walks on, all without a foe near, is healed in so many seconds.
@@ -1151,4 +1155,49 @@ fn heroes_far_behind_the_player_begin_only_with_shelter() {
     let began = all.iter().filter(|it| it[0] > 0).count();
     assert!((4..=24).contains(&began), "{began}");
     assert!(all.iter().all(|it| it[1] == 0), "{all:?}");
+}
+
+/// Two streets 800 apart are joined only at their left end, 3,000 away. The foe on the other one is 150 out of the reach of the hero, but
+/// no way of less than 6,000 leads there. In a simulated run heroes walked 2,900 away from a player that stood, because of such a foe.
+#[test]
+fn heroes_do_not_leave_the_player_for_a_foe_behind_a_wall() {
+    let street = "####################";
+    let place = Position::new(3_000.0, 100.0);
+    for skills in [vec![], vec![hurts(1).range(700.0)]] {
+        let ground = Ground::drawn(&[street, "#", "#", "#", street]);
+        let map = Map::explorable(MapId(1), place).ground(ground);
+        let map = map.foe(foe(3_000.0, 950.0));
+        let hero = member(skills).reach(700.0);
+        let scenario = Scenario::new(map).player(member([]));
+        let sim = scenario.hero(HeroId(1), hero).seed(1).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let hero = session.party().unwrap().heroes[0].agent.unwrap();
+        let foe = sim.world(|world| world.foes()[0].id);
+        session.send(Command::Attack(foe)).unwrap();
+        for _ in 0..100 {
+            wait(&sim, 200);
+            let place = session.agent(hero).unwrap().unwrap().position;
+            let away = sim.world(|world| world.player().unwrap().position.distance_to(place));
+            assert!(away < 700.0, "{away}");
+        }
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Union: heroes use it once they have entered combat or aggroed a foe themselves. In recordings a
+/// ritualist without a foe in reach used it 0.3 times in a minute behind a walking player, and 2 to 2.6 times with one. The fourth hero
+/// stands beside the player, who shoots at a foe 1,330 away.
+#[test]
+fn heroes_use_what_is_only_for_fights_once_a_foe_is_near_themselves() {
+    let made = |x: f32| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let ritual = skill(5, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG);
+        let heroes = [vec![], vec![], vec![], vec![ritual]].map(member);
+        let sim = party([foe(x, 0.0)], member([]).reach(1_400.0), heroes, 1);
+        let foe = sim.world(|world| world.foes()[0].id);
+        sim.send(&Command::Attack(foe)).unwrap();
+        wait(&sim, 10_000);
+        uses(&sim, 5).len()
+    };
+    assert_eq!(made(1_330.0), 0);
+    assert_eq!(made(1_100.0), 1);
 }

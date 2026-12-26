@@ -729,6 +729,14 @@ impl World {
                     let last = aim.filter(|&it| self.can_be_target(index, &skill, it));
                     self.whom_foes_choose(index, reach, Some(&skill)).or(last)
                 }
+                // Without a foe near itself a hero does not begin what is only for fights, see [`Only::Shelter`]
+                _ if is_calm
+                    && skill.aim == Aim::Own
+                    && !skill.is_instant()
+                    && !matches!(only, Only::Shelter) =>
+                {
+                    None
+                }
                 _ => aim,
             };
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)

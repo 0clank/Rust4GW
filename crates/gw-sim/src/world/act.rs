@@ -88,6 +88,8 @@ pub(super) const GUARDED: f32 = 1_300.0;
 const STAYS_NEAR: f32 = 300.0;
 /// The same to help an ally.
 const STAYS_NEAR_FOR_ALLIES: f32 = 120.0;
+/// For so long a hero does not think again of somebody whom it cannot reach without leaving the player. Made up.
+const LEAVES_ALONE: Duration = ms(2_000);
 /// How much likelier than others heroes choose a foe while the player has none: the one nearest to the player, one that another hero has
 /// chosen, one that fights a hero, and one that has lost all of its health. From 592 recorded choices with the last foe of the player dead.
 /// How far it was from the hero made no difference: 54% of their attacks went to the nearest one, and with that alone it was 85%. The wiki
@@ -862,7 +864,12 @@ impl World {
         };
         let own = &self.units[index];
         let (id, side, at) = (own.id(), own.side, own.agent.position);
+        let too_far = own.too_far.filter(|it| self.now < it.1);
         self.wished_skill(index, aim, only, |unit, range| {
+            let is_too_far = too_far.is_some_and(|it| it.0 == unit.id());
+            if is_too_far && at.distance_to(unit.agent.position) > range {
+                return false;
+            }
             // It does not have to go anywhere for itself, or to somebody this near. Recorded heroes far behind the player healed each other
             // as soon as others
             let is_hurt = unit.side == side && unit.is_party() && unit.health_part() < BADLY_HURT;
@@ -933,10 +940,12 @@ impl World {
         hero.comes_back
     }
 
-    /// Whether a hero has a foe in its reach, or has not seen yet that the last one is gone.
+    /// Whether a hero has a foe in its reach, or has not seen yet that the last one is gone. It sees that at once when the player walks
+    /// away.
     pub(super) fn expects_foe(&self, index: usize) -> bool {
         let last = self.units[index].last_foe;
-        last.is_some_and(|(_, gone)| self.now < gone)
+        let player_walks = self.units[0].agent.velocity != (0.0, 0.0);
+        last.is_some_and(|(at, gone)| self.now < gone && !(player_walks && at < self.now))
     }
 
     /// Whether a living foe is as close as spells reach.
@@ -1098,8 +1107,36 @@ impl World {
         };
         if is_there {
             self.units[index].walks_on = None;
+        } else if self.leaves_player(index, target, range) {
+            let unit = &self.units[target];
+            self.units[index].too_far = Some((unit.id(), self.now + LEAVES_ALONE));
+            self.units[index].walks_on = None;
+            self.units[index].doing = Doing::Nothing;
         }
         is_there
+    }
+
+    /// Whether a hero would leave the player on its way to somebody: one who is near in a straight line can stand behind a wall or on
+    /// another level. In Wajjun Bazaar such a way was 24,000 long.
+    fn leaves_player(&self, index: usize, target: usize, range: f32) -> bool {
+        let (hero, player) = (&self.units[index], &self.units[0]);
+        let Role::Hero { flag } = hero.role else {
+            return false;
+        };
+        if hero.fighter.is_none() || flag.or(self.party_flag).is_some() || !player.is_up() {
+            return false;
+        }
+        let to = self.units[target].agent.position;
+        let way = hero.way.as_ref();
+        // It can still be the way to where it wanted to go before
+        let Some(way) = way.filter(|it| it.to.distance_to(to) <= GOAL_MOVED) else {
+            return false;
+        };
+        let mut before = way
+            .points
+            .iter()
+            .take_while(|it| it.at.distance_to(to) > range);
+        way.points.is_empty() || before.any(|it| it.at.distance_to(player.agent.position) > GUARDED)
     }
 
     /// The foe that a hero fights.
@@ -1115,10 +1152,13 @@ impl World {
         } else {
             hero
         };
+        let too_far = hero.too_far.filter(|it| self.now < it.1);
         let is_near = |unit: &Unit| {
             (unit.is_foe() || unit.is_made_by_foe())
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
+                && too_far
+                    .is_none_or(|it| it.0 != unit.id() || unit.distance_to(hero) <= hero.reach)
                 && can_reach(unit, hero.reach.max(range::exact::SPELL))
         };
         // After 1,483 recorded skills of the player on itself or an ally heroes still attacked its last foe in 97% of the cases
