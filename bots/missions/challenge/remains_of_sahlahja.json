@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Remains of Sahlahja",
+	"category": "Missions",
+	"description": "Challenge mission for one player without heroes, for ancient armor remnants: kill the insects in the tombs and stay away from the ghosts.",
+	"start": "REMAINS_OF_SAHLAHJA",
+	"planned": true
+}

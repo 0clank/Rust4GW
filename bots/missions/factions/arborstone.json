@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Arborstone",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 6},
+	"description": "Bring Danika to the door of the cathedral, kill the five groups of guardians, take the Urn of Saint Viktor, and fight your way out. Mhenlo and Danika must live. The faster, the better the reward.",
+	"start": "ARBORSTONE",
+	"planned": true
+}

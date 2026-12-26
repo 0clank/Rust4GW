@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Nolani Academy",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 4},
+	"description": "Break the siege of the academy, meet Prince Rurik there, protect him on the way to Rin, and save the city with Stormcaller. Bonus: bring back the Tome of the Fallen.",
+	"start": "NOLANI_ACADEMY",
+	"planned": true
+}

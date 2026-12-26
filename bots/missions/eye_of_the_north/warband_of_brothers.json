@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Warband of Brothers",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 5},
+	"description": "Free the three members of Pyre Fierceshot's warband from the Cathedral of Flames, and slay Flamemaster Maultooth.",
+	"start": "DOOMLORE_SHRINE",
+	"campaign_step": "0015_EotN_All_Warband of Brothers.json"
+}

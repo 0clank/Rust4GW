@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Amatz Basin",
+	"category": "Missions",
+	"description": "Challenge mission for Kurzick faction: bring as many refugees as possible to the portal before the time is up.",
+	"start": "AMTZ_BASIN",
+	"planned": true
+}

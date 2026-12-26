@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ring of Fire",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 23},
+	"description": "Open the main gate of the Citadel Guardhouse and kill the Mursaat inside. Bonus: defeat the eidolon.",
+	"start": "RING_OF_FIRE",
+	"planned": true
+}

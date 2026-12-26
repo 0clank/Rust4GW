@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gate of Desolation",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 16},
+	"description": "Needs Zhed Shadowhoof in the party. Defeat Queen Aijundu, call a junundu, and ride it through the sulfur to the Remains of Sahlahja. Bonus: save the three junundu young.",
+	"start": "GATE_OF_DESOLATION",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Elusive Golemancer",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 8},
+	"description": "Find the way through Oola's laboratory with the help of its golems, and defeat the indestructible golem.",
+	"start": "RATA_SUM",
+	"campaign_step": "0023_EotN_All_The Elusive Golemancer.json"
+}

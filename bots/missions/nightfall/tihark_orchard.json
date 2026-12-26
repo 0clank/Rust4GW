@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Tihark Orchard",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 10},
+	"description": "Win the three princes over by talking to them, and defend the garden against the harpies. Bonus: join the five festivities.",
+	"start": "TIHARK_ORCHARD",
+	"planned": true
+}

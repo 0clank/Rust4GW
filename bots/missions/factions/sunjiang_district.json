@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Sunjiang District",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 8},
+	"description": "Find Shiro in the sewers, close the four spirit rifts, and defeat his constructs. Togo and Mhenlo must live. The faster, the better the reward.",
+	"start": "SUNJIANG_DISTRICT",
+	"planned": true
+}

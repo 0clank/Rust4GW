@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Divinity Coast",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 9},
+	"description": "Get the Eye of Janthir from Justiciar Hablion, cleanse yourself in the Fountain of Truth, and bring the Eye to Loamhurst. Bonus: find all the chosen and take them there too.",
+	"start": "DIVINITY_COAST",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "D'Alessio Seaboard",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 8},
+	"description": "Clear the village of Hakewood, protect Confessor Dorian from the undead, and find Dinas and the Scepter of Orr. Bonus: bring the village's offering to the statue of Melandru.",
+	"start": "DALESSIO_SEABOARD",
+	"planned": true
+}

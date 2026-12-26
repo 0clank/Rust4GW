@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Altrumm Ruins",
+	"category": "Missions",
+	"description": "Challenge mission for Kurzick faction: collect amber before the thieves do. Each boss gives more time.",
+	"start": "ALTRUMM_RUINS",
+	"planned": true
+}

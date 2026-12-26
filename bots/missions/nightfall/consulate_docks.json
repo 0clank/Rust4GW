@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Consulate Docks",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 4},
+	"description": "Needs Dunkoro in the party. Join the two fronts, capture the wall and the bombard, and rally the army in front of the Plaza of the Five Gods. Bonus: kill the three groups of field marshals.",
+	"start": "CONSULATE_DOCKS",
+	"planned": true
+}

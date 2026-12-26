@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Finding the Bloodstone",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 7},
+	"description": "Open the passages with the inscriptions of the sentries for Gadd and Livia, and destroy the guardian of the Bloodstone.",
+	"start": "GADDS_ENCAMPMENT",
+	"campaign_step": "0020_EotN_All_Finding the Bloodstone.json"
+}

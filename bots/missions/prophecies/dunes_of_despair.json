@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Dunes of Despair",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 15},
+	"description": "Bring the Ghostly Hero to the Temple of Ascension, defeat the enemy's Ghostly Hero, and hold out during the ritual. Bonus: kill the three forgotten generals in their forts.",
+	"start": "DUNES_OF_DESPAIR",
+	"planned": true
+}

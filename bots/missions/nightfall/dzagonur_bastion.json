@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Dzagonur Bastion",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 12},
+	"description": "Needs Master of Whispers in the party. Defend the gates and bombards of the bastion, and kill the four generals. Bonus: keep its six defenses intact.",
+	"start": "DZAGONUR_BASTION",
+	"planned": true
+}

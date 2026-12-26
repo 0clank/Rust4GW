@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Vizunah Square",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 3},
+	"description": "Two parties, one from the local and one from the foreign quarter, meet and look for the source of the plague together, up to Shiro's construct. Mhenlo and Togo must live. The faster, the better the reward.",
+	"start": "VIZUNAH_SQUARE_LOCAL_QUARTER",
+	"planned": true
+}

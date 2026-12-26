@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Abaddon's Mouth",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 24},
+	"description": "Break the seals of the Onyx Gate, climb up into Abaddon's Mouth, and break the seals of the Door of Komalie. Bonus: bring the spirit of Leah Stone to her resting place.",
+	"start": "ABADDONS_MOUTH",
+	"planned": true
+}

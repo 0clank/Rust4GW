@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Rilohn Refuge",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 8},
+	"description": "Needs Master of Whispers in the party. Protect Dehjah, reach the central reservoir, and defeat the Drought, which the five water pumps make strong. Bonus: leave the pumps running.",
+	"start": "RILOHN_REFUGE",
+	"planned": true
+}

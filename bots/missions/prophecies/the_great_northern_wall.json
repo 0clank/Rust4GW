@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Great Northern Wall",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 1},
+	"description": "Find the Charr army north of the Wall, report it to Captain Calhaan, and run back to the Wall by another way. Bonus: bring the four pieces of Kilnn Testibrie's armor to his tomb.",
+	"start": "THE_GREAT_NORTHERN_WALL",
+	"planned": true
+}

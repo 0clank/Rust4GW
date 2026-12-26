@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Blacktide Den",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 3},
+	"description": "Needs Tahlkora in the party. Take the clothes of the corsairs, pass the check point in them, follow Captain Besuz, and kill Kahyet. Bonus: kill the five rinkhal monitors.",
+	"start": "BLACKTIDE_DEN",
+	"planned": true
+}

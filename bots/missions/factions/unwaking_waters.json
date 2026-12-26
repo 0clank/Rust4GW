@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Unwaking Waters",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 11},
+	"description": "Weaken the dragon Kuunavang until each of the barriers falls, and defeat her. Only with a full party of 8. It can also be entered from the outpost of the Luxons. The faster, the better the reward.",
+	"start": "UNWAKING_WATERS_KURZICK_MISSION",
+	"planned": true
+}

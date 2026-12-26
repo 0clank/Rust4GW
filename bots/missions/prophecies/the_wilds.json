@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Wilds",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 10},
+	"description": "Follow the Shining Blade through the jungle and rescue the chosen. Bonus: kill the two centaur chieftains.",
+	"start": "THE_WILDS",
+	"planned": true
+}

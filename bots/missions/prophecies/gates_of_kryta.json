@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gates of Kryta",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 7},
+	"description": "Find Justiciar Hablion south of the beach and clear the swamp of undead with him. Bonus: find the Orrian text and have it translated.",
+	"start": "GATES_OF_KRYTA",
+	"planned": true
+}

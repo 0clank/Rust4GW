@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Iron Mines of Moladune",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 21},
+	"description": "Find the Seer, kill the eidolon, and bring its spectral essence back to have your armor infused. Bonus: kill the Inquisitor before he leaves.",
+	"start": "IRON_MINES_OF_MOLADUNE",
+	"planned": true
+}

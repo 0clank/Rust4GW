@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Dasha Vestibule",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 11},
+	"description": "Needs Margrid the Sly in the party. Complete the trials of eternity, divinity and wisdom, and defeat the enraged djinn. Goren must live. Bonus: find the three treasures.",
+	"start": "DASHA_VESTIBULE",
+	"planned": true
+}

@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Ebony Citadel of Mallyx",
+	"category": "Missions",
+	"description": "Elite mission: defeat the four Lords of Anguish in the Domain of Anguish, and then Mallyx the Unyielding.",
+	"start": "GATE_OF_ANGUISH",
+	"planned": true
+}

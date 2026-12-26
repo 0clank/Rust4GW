@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gate of Madness",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 19},
+	"description": "Go to the Temple of the Six Gods, close the five rifts by killing the portal wraiths, use the shrines of the gods, and defeat the Undead Lich and Shiro Tagachi. Bonus: rally the five avatars.",
+	"start": "GATE_OF_MADNESS",
+	"planned": true
+}

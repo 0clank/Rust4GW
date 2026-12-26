@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Imperial Sanctum",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 13},
+	"description": "Defeat Shiro. The faster, the better the reward.",
+	"start": "IMPERIAL_SANCTUM",
+	"planned": true
+}

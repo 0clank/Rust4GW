@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Deep",
+	"category": "Missions",
+	"description": "Elite mission of the Luxons for up to 12 players: fight down to Kanaxai, the source of the outcasts and Oni.",
+	"start": "THE_DEEP",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Aurora Glade",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 12},
+	"description": "Clear the vine gates by attuning the thorn pedestals, kill the Henge Guardian, and attune the Henge Portal before the White Mantle does. Bonus: kill the Demagogue.",
+	"start": "AURORA_GLADE",
+	"planned": true
+}

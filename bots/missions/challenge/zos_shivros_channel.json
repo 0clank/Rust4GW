@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Zos Shivros Channel",
+	"category": "Missions",
+	"description": "Challenge mission for Luxon faction: keep Battle Priest Calibos alive for as long as possible.",
+	"start": "ZOS_SHIVROS_CHANNEL",
+	"planned": true
+}

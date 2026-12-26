@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Elona Reach",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 17},
+	"description": "Bring the three crystal shards to the Ghostly Hero, the last two within 30 minutes. Bonus: wake the three ritual priests of Elona with the shards.",
+	"start": "ELONA_REACH",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ruins of Morah",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 17},
+	"description": "Needs General Morgahn in the party. Kill Varesh, and once more when she comes back with creatures of torment. The faster, the better the reward.",
+	"start": "RUINS_OF_MORAH",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Bloodstone Fen",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 11},
+	"description": "Cross the jungle on the vine bridges to the Bloodstone, and kill Justiciar Hablion and his guards. Bonus: wake the druids while their guardians live.",
+	"start": "BLOODSTONE_FEN",
+	"planned": true
+}

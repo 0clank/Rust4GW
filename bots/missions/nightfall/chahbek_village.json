@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Chahbek Village",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 1},
+	"description": "Needs Koss in the party. Kill the corsairs in the village and sink their two ships. Bonus: keep the Sunspear recruits alive.",
+	"start": "CHAHBEK_VILLAGE",
+	"planned": true
+}

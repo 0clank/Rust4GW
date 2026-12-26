@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Destruction's Depths",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 10},
+	"description": "Go down to the destroyers with the Asura, the Vanguard and the Norn, and clear the Central Transfer Chamber.",
+	"start": "EYE_OF_THE_NORTH_DEFAULT",
+	"campaign_step": "0028_EotN_All_Destruction's Depths.json"
+}

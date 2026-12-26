@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Abaddon's Gate",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 20},
+	"description": "Destroy the monoliths to chain Abaddon, and attack him while he is vulnerable. The faster, the better the reward.",
+	"start": "ABADDONS_GATE",
+	"planned": true
+}

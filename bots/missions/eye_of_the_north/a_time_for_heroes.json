@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "A Time for Heroes",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 11},
+	"description": "Defeat the Great Destroyer.",
+	"start": "CENTRAL_TRANSFER_CHAMBER",
+	"campaign_step": "0029_EotN_All_A Time for Heroes.json"
+}

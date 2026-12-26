@@ -5,8 +5,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use gw_api::quests::quest_of;
 use gw_core::{Answer, DialogId, Position};
-use gw_json::format::{ActionKind, Mode, Play};
-use gw_json::{Content, File, read_file};
+use gw_json::format::{ActionKind, Mode, Play, Story, StoryCampaign};
+use gw_json::{Content, File, StepFile, read_file};
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots")
@@ -41,15 +41,68 @@ fn every_bot_is_without_mistakes() {
             } else if path.extension().is_some_and(|end| end == "json") {
                 bots += 1;
                 let file = read(&path).unwrap_or_else(|mistakes| panic!("{mistakes}"));
-                // Scripts are played by another program
-                let has_script = matches!(&file.content, Content::Bot(bot) if matches!(bot.play, Play::Script(_)));
-                if !has_script {
+                // Scripts are played by another program, and some missions are only in the list
+                let has_actions = match &file.content {
+                    Content::Bot(bot) => matches!(bot.play, Play::Actions(_)),
+                    Content::Step(_) => true,
+                };
+                if has_actions {
                     assert_eq!(file.not_built_yet(), [], "{}", path.display());
                 }
             }
         }
     }
     assert!(bots >= 7, "only {bots} bots were found");
+}
+
+/// The numbers are those of https://wiki.guildwars.com/wiki/Category:Zaishen_Mission_quests, which has each mission of the story
+/// once: 69.
+#[test]
+fn every_mission_of_the_story_is_listed_once() {
+    let mut places = Vec::new();
+    for campaign in ["prophecies", "factions", "nightfall", "eye_of_the_north"] {
+        for entry in std::fs::read_dir(folder().join("missions").join(campaign)).unwrap() {
+            let path = entry.unwrap().path();
+            let Content::Bot(bot) = read(&path).unwrap().content else {
+                panic!("{} is a campaign step", path.display());
+            };
+            assert_eq!(bot.category, "Missions", "{}", path.display());
+            places.push(bot.story.expect("it has a place in the story"));
+        }
+    }
+    places.sort();
+    let all = [
+        (StoryCampaign::Prophecies, 25),
+        (StoryCampaign::Factions, 13),
+        (StoryCampaign::Nightfall, 20),
+        (StoryCampaign::EyeOfTheNorth, 11),
+    ];
+    let all = all
+        .into_iter()
+        .flat_map(|(campaign, count)| (1..=count).map(move |place| Story { campaign, place }));
+    assert_eq!(places, all.collect::<Vec<_>>());
+}
+
+#[test]
+fn a_mission_that_a_campaign_plays_names_a_step_that_exists() {
+    let steps = std::fs::read_dir(folder().join("campaign")).unwrap();
+    let steps = steps.map(|entry| entry.unwrap().path());
+    let steps: Vec<_> = steps
+        .filter_map(|path| StepFile::parse(&path))
+        .map(|(campaign, step)| (campaign, step.name))
+        .collect();
+    for entry in std::fs::read_dir(folder().join("missions/eye_of_the_north")).unwrap() {
+        let path = entry.unwrap().path();
+        let Content::Bot(bot) = read(&path).unwrap().content else {
+            panic!("{} is a campaign step", path.display());
+        };
+        if let Play::CampaignStep { campaign, step } = bot.play {
+            assert!(
+                steps.contains(&(campaign, step.clone())),
+                "there is no step {step}"
+            );
+        }
+    }
 }
 
 /// Counted in the tables `$foes` of the AutoIt files, not taken from the converter.

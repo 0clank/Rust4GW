@@ -40,6 +40,8 @@ What `world/world.db` says about levels, foes, areas, skills and gear, in the ta
 of its texts, which are under the GNU Free Documentation License.
 Which maps are towns and outposts, with their campaign and region (`crates/gw-data/src/outposts.txt`), is from there too.
 What one has to do in a quest (`wiki_quest_step`) is what the quest log of the game says, as the wiki has it.
+Which missions there are, their order, and what `bots/missions/prophecies` and the folders next to it say about them, is from there too, in
+our own words.
 
 ## PvX wiki
 

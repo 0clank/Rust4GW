@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Dragon's Throat",
+	"category": "Missions",
+	"description": "Challenge mission: kill as many afflicted as possible before the time is up. Each boss gives more time.",
+	"start": "DRAGONS_THROAT",
+	"planned": true
+}

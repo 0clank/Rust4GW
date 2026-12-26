@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Venta Cemetery",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 5},
+	"description": "Needs Koss in the party. Kill the guards before they sound the alarm, disarm the traps, and negotiate with Margrid the Sly. Bonus: take all 12 guard posts.",
+	"start": "VENTA_CEMETERY",
+	"planned": true
+}

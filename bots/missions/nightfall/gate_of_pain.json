@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gate of Pain",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 18},
+	"description": "Needs Dunkoro in the party. Kill the dryders that hold the souls, and destroy the Emissary of Dhuum. Bonus: kill the three elite emissaries.",
+	"start": "GATE_OF_PAIN",
+	"planned": true
+}

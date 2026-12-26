@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "G.O.L.E.M.",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 9},
+	"description": "Protect the kilns while they heat up, and destroy the hive of the destroyers with the golems.",
+	"start": "RATA_SUM",
+	"campaign_step": "0025_EotN_All_G.O.L.E.M.json"
+}

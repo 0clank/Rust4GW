@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Assault on the Stronghold",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 6},
+	"description": "Break into the hierophant's stronghold with the siege devourers, free the Ebon Vanguard, and defeat Hierophant Burntsoul.",
+	"start": "DOOMLORE_SHRINE",
+	"campaign_step": "0017_EotN_All_Assault on the Stronghold.json"
+}

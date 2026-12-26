@@ -116,6 +116,22 @@ The table counted 64 files when it was made: the 62 scripts open then except Con
 | VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | - | ported, in `bots/missions`. Like the original, it ends once the foes at the wall are dead, without the chest |
 | VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | - | ported, as a variant of the one above |
 
+## Missions of the story
+
+All 69 are in the list of the window, category Missions, in the order of the story. The list is that of the
+[Zaishen Missions](https://wiki.guildwars.com/wiki/Category:Zaishen_Mission_quests), and what each file says is from the wiki too.
+Six challenge missions and three elite missions that no bot plays are there as well. Left out are those against other players, the
+Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween and Ascalon Academy, which each character has once.
+
+| Campaign | Missions | Can be played | A bot in [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) |
+|---|---|---|---|
+| Prophecies | 25 | none yet | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
+| Factions | 13 | none yet | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
+| Nightfall | 20 | none yet | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
+| Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
+
+As of 26 December 2026, commit `1f39957`. That repository has no licence, so its code cannot be copied (decision 14).
+
 ## Runs (11 files)
 
 All are scripts: they time skills while running, and nearly all count lockpicks and open chests.

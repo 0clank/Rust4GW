@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Blood Washes Blood",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 2},
+	"description": "Go with Bear to the Shrine of the Bear Spirit, and drive the five groups of Charr out of Jora's homestead.",
+	"start": "SIFHALLA",
+	"campaign_step": "0008_EotN_All_Blood Washes Blood.json"
+}

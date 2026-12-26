@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Hell's Precipice",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 25},
+	"description": "Close the portals of the titans, defeat Undead Rurik, and destroy the Lich. Bonus: kill all three Armageddon Lords.",
+	"start": "HELLS_PRECIPICE",
+	"planned": true
+}

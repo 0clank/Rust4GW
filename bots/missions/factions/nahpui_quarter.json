@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Nahpui Quarter",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 4},
+	"description": "Defeat the four celestial creatures: kirin, turtle dragon, phoenix and dragon. The faster, the better the reward.",
+	"start": "NAHPUI_QUARTER",
+	"planned": true
+}

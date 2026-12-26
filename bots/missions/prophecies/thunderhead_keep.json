@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Thunderhead Keep",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 22},
+	"description": "Clear the city and the fort, kill Dagnar Stonepate, and hold the keep with King Jalis Ironhammer. Bonus: light the beacons that draw more Mursaat.",
+	"start": "THUNDERHEAD_KEEP",
+	"planned": true
+}

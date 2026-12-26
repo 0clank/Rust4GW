@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Aurios Mines",
+	"category": "Missions",
+	"description": "Challenge mission for Luxon faction: take the nine quarries from the Shadows of Kanaxai and hold them against the nightmare horde.",
+	"start": "THE_AURIOS_MINES",
+	"planned": true
+}

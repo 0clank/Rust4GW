@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Augury Rock",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 18},
+	"description": "Alone, without heroes: defeat your doppelganger, who has your own skills. Bonus: do it within 10 minutes, in hard mode within 2.",
+	"start": "AUGURY_ROCK",
+	"planned": true
+}

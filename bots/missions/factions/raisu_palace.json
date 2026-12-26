@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Raisu Palace",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 12},
+	"description": "Choose two allies and reach the emperor through the Shiro'ken. Master Togo and Mhenlo must live. The faster, the better the reward.",
+	"start": "RAISU_PALACE",
+	"planned": true
+}

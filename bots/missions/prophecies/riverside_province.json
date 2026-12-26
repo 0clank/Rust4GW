@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Riverside Province",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 13},
+	"description": "Get to the temple without being seen, take the scepter from Dinas, and escape to the bridge in the northeast. Bonus: kill the watchman at each tower.",
+	"start": "RIVERSIDE_PROVINCE",
+	"planned": true
+}

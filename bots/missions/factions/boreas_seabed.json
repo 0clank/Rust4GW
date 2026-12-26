@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Boreas Seabed",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 7},
+	"description": "Defeat the three champions and their seaguard, take the Spear of Archemorus, and defeat Zhu Hanuku with it. The faster, the better the reward.",
+	"start": "BOREAS_SEABED",
+	"planned": true
+}

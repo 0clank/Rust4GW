@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Urgoz's Warren",
+	"category": "Missions",
+	"description": "Elite mission of the Kurzicks for up to 12 players: fight down to Urgoz, the corrupted spirit of the forest.",
+	"start": "URGOZS_WARREN",
+	"planned": true
+}

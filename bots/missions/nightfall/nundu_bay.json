@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Nundu Bay",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 15},
+	"description": "Needs Melonni in the party. Defend Elder Jonah, who must live. Only the water from the vials makes the harbingers vulnerable. Bonus: kill two more harbingers.",
+	"start": "NUNDU_BAY",
+	"planned": true
+}

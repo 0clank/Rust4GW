@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ruins of Surmia",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 3},
+	"description": "Prince Rurik must live. Free the captives, open the drawbridge for him, and reach the obelisks in the academy. Bonus: follow the Flame Keepers into their temple and put out its flame.",
+	"start": "RUINS_OF_SURMIA",
+	"planned": true
+}

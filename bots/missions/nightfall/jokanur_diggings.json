@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Jokanur Diggings",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 2},
+	"description": "Needs Melonni in the party. Put the stone tablets on their pedestals, guard Kahdash, and defeat the Apocrypha. Kormir must live. Bonus: harm no Sunspear ghosts.",
+	"start": "JOKANUR_DIGGINGS",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Borlis Pass",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 5},
+	"description": "Light the beacons through the storm, get into Maladar's Fort, and end the siege of Krok's Hollow by destroying its ballistae. Bonus: kill the ice drake.",
+	"start": "BORLIS_PASS",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Thirsty River",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 16},
+	"description": "Defeat the six teams of forgotten, one after the other. Bonus: clear the area before the spirit of King Khimaar is driven away.",
+	"start": "THIRSTY_RIVER",
+	"planned": true
+}

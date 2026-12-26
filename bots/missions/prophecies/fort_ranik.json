@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Fort Ranik",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 2},
+	"description": "Drive the Charr back to the Wall, and bring Siegemaster Lormar the bolt, the crank and the lever for his trebuchets. Bonus: free Deeter Saberlin.",
+	"start": "FORT_RANIK",
+	"planned": true
+}

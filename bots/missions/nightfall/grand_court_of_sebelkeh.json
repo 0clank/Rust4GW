@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Grand Court of Sebelkeh",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 13},
+	"description": "Needs Tahlkora in the party. Capture the three rifts that the Margonites guard by standing next to them. The faster, the better the reward.",
+	"start": "GRAND_COURT_OF_SEBELKEH",
+	"planned": true
+}

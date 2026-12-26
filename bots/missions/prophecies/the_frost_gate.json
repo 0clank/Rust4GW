@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Frost Gate",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 6},
+	"description": "Destroy the ballistae, take the gear lever from the dwarven fort, and use the three levers of the gate before Prince Rurik is overrun. Bonus: steal the plans of the Stone Summit.",
+	"start": "THE_FROST_GATE",
+	"planned": true
+}

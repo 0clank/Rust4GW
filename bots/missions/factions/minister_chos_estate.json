@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Minister Cho's Estate",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 1},
+	"description": "Bring Master Togo and Yijo Tahn to the minister's estate, both must live, and defeat the minister, who is afflicted. The faster, the better the reward.",
+	"start": "MINISTER_CHOS_ESTATE",
+	"planned": true
+}

@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ice Caves of Sorrow",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 20},
+	"description": "Find the way to the prison, free Evennia from her cell, and escape with her to the ice ship. Bonus: bring Hamdor Grandaxe the news of Rornak Stonesledge.",
+	"start": "ICE_CAVES_OF_SORROW",
+	"planned": true
+}

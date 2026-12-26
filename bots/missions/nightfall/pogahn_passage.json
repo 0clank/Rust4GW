@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Pogahn Passage",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 7},
+	"description": "Needs Margrid the Sly in the party. Bring her to the treasure vault of Gandara, free Kormir from the prison, and escape. Bonus: do the four optional tasks.",
+	"start": "POGAHN_PASSAGE",
+	"planned": true
+}

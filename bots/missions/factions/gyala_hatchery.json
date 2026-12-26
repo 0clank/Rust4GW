@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gyala Hatchery",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 10},
+	"description": "For the Luxons: bring the five young turtles south to the Leviathan Pits and kill the afflicted on the way. At least one must live, and the more, the better the reward.",
+	"start": "GYALA_HATCHERY",
+	"planned": true
+}

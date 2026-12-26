@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Moddok Crevice",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 9},
+	"description": "Needs Dunkoro in the party. Go through the caverns to Vabbi, and defeat Bayel and the Hunger at the end. Bonus: follow Dunkoro's four suggestions.",
+	"start": "MODDOK_CREVICE",
+	"planned": true
+}

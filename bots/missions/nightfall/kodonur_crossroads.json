@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Kodonur Crossroads",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 6},
+	"description": "Needs Zhed Shadowhoof in the party. Take the keys from the taskmasters, free the centaurs from six cells, and kill the two overseers. Bonus: kill the three cruel taskmasters.",
+	"start": "KODONUR_CROSSROADS",
+	"planned": true
+}

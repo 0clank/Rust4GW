@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Jennur's Horde",
+	"category": "Missions",
+	"story": {"campaign": "Nightfall", "place": 14},
+	"description": "Needs Koss in the party. Protect the spirits of Seborhin. Only the Light of Seborhin, dropped next to them, harms the harbingers. Hinon must live. Bonus: kill two more harbingers.",
+	"start": "JENNURS_HORDE",
+	"planned": true
+}

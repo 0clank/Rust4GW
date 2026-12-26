@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Dragon's Lair",
+	"category": "Missions",
+	"story": {"campaign": "Prophecies", "place": 19},
+	"description": "Defeat the six facets in the lair of Glint. Bonus: defeat Glint herself.",
+	"start": "THE_DRAGONS_LAIR",
+	"planned": true
+}

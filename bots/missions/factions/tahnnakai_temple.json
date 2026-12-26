@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Tahnnakai Temple",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 5},
+	"description": "Free the eight bound souls, room by room, before Vizu is lost. Togo and Mhenlo must live. The faster, the better the reward.",
+	"start": "TAHNAKAI_TEMPLE",
+	"planned": true
+}

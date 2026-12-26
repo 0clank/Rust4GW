@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "The Eternal Grove",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 9},
+	"description": "For the Kurzicks: protect the tree singers from the Luxons and the 12 groups of afflicted. The more of the 12 singers live, the better the reward.",
+	"start": "THE_ETERNAL_GROVE",
+	"planned": true
+}
