@@ -13,6 +13,7 @@
   --jade-pale: #cfe3da;
   --cinnabar: #b3372f;
   --cinnabar-pale: #f3dcd6;
+  --gold-pale: #f0e6c8;
   --ground: #bccabf;
   /* On the lacquer */
   --pale: #efeaf5;
@@ -800,6 +801,19 @@ ul.words {
   background: var(--cinnabar-pale);
   border-radius: 6px;
   padding: 9px 14px;
+}
+
+/* Allowed, but worth less */
+
+.less {
+  background: var(--gold-pale);
+  border-radius: 6px;
+  padding: 7px 14px;
+}
+
+.hand .less {
+  font-size: 14px;
+  padding: 6px 10px;
 }
 
 /* The card beside the mouse */

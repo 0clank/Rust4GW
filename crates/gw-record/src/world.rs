@@ -42,7 +42,7 @@ mod wiki_npcs;
 
 pub use allies::{Ally, allies};
 pub use armor::{SeenArmor, armor};
-pub use basics::{Basics, Blessing};
+pub use basics::{Basics, Blessing, Unmet};
 use db::Said;
 pub use db::{KeptOpen, keep_open};
 pub use facts::{Question, facts};

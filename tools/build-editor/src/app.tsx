@@ -166,7 +166,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
         <nav aria-label="Team">
           <ol class="party">
             {team.members.map((member, index) => (
-              <Row key={member.hero ?? "you"} game={game} team={team} member={member} isShown={at === index} show={() => setView(index)} />
+              <Row key={member.hero ?? "you"} game={game} member={member} isShown={at === index} show={() => setView(index)} />
             ))}
           </ol>
           {team.members.length <= MOST_HEROES && (
@@ -327,9 +327,9 @@ function heroGroups(heroes: Hero[]) {
   ];
 }
 
-function Row(props: { game: Game; team: Team; member: Member; isShown: boolean; show: () => void }) {
-  const { game, team, member, isShown, show } = props;
-  const wrong = mistakes(game, team, member).length;
+function Row(props: { game: Game; member: Member; isShown: boolean; show: () => void }) {
+  const { game, member, isShown, show } = props;
+  const wrong = mistakes(game, member).length;
   return (
     <li>
       <button type="button" class={`row of-${member.profession}`} aria-current={isShown} onClick={show}>
@@ -366,7 +366,7 @@ function OneMember(props: {
   const { game, team, at, free, slot, chooseSlot, remove } = props;
   const member = team.members[at]!;
   const numbers = useMemo(() => game.numbers(team, member), [game, team, member]);
-  const wrong = mistakes(game, team, member);
+  const wrong = mistakes(game, member);
   const change = (next: Member) =>
     props.change({ ...team, members: team.members.map((it, index) => (index === at ? next : it)) });
   const hero = game.facts.heroes.find((it) => it.id === member.hero);

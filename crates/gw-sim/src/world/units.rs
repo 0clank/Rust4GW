@@ -1134,6 +1134,7 @@ fn changes(unit: &Unit, stays: StayNote) -> bool {
         || unit.own_skills.is_some()
         || unit.own_side.is_some()
         || unit.other_ranks.is_some()
+        || unit.more_energy_of_held() != 0
         || unit.for_now != (0, 0)
         || unit.wound > 0.0
         || fighter.is_some_and(|it| it.needs_rest || !it.more_health.is_empty())

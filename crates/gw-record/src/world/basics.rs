@@ -19,6 +19,18 @@ pub struct Basics {
     /// The ranks of the player if nobody says them, by names such as `Norn rank`.
     pub titles: BTreeMap<String, u32>,
     pub blessings: Vec<Blessing>,
+    pub unmet: Unmet,
+}
+
+/// What is held is worth to somebody with fewer ranks than it needs. Its upgrades work all the same.
+// https://wiki.guildwars.com/wiki/Requirement
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unmet {
+    pub damage_divided_by: u32,
+    /// The most that any shield has then.
+    pub armor_of_shield: u8,
+    /// So much less energy than a focus gives otherwise.
+    pub less_energy_of_focus: u32,
 }
 
 impl Basics {
@@ -57,11 +69,22 @@ pub(super) fn read(db: &Connection) -> Sql<Basics> {
             health_regeneration: row.get(2)?,
         })
     })?;
+    let sql = "SELECT (SELECT CAST(value AS INTEGER) FROM rule WHERE name = 'damage_without_the_ranks_divided_by'), \
+               coalesce(max(armor_without_the_ranks), 0), \
+               coalesce(max(energy - energy_without_the_ranks), 0) FROM weapon";
+    let unmet = db.query_row(sql, [], |row| {
+        Ok(Unmet {
+            damage_divided_by: row.get(0)?,
+            armor_of_shield: row.get(1)?,
+            less_energy_of_focus: row.get(2)?,
+        })
+    })?;
     Ok(Basics {
         health,
         energy,
         energy_of_energy_storage,
         titles: titles.into_iter().collect(),
         blessings,
+        unmet,
     })
 }

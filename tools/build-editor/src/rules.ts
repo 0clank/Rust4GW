@@ -2,8 +2,8 @@
 
 import type { Skill } from "./facts";
 import { readTemplate, writeTemplate } from "./template";
-import { capital, type Game } from "./numbers";
-import { noArmor, PIECES, type Member, type Team } from "./team";
+import { capital, type Game, type Numbers } from "./numbers";
+import { noArmor, PIECES, type Held, type Member } from "./team";
 
 const MOST_PVE_ONLY = 3;
 
@@ -78,7 +78,7 @@ export function templateOf(game: Game, member: Member): string {
 }
 
 /** Why the game would not take this member as it is. */
-export function mistakes(game: Game, team: Team, member: Member): string[] {
+export function mistakes(game: Game, member: Member): string[] {
   const found: string[] = [];
   const bar = member.skills.filter((id) => id !== 0);
   const known = bar.flatMap((id) => game.skills.get(id) ?? []);
@@ -115,15 +115,23 @@ export function mistakes(game: Game, team: Team, member: Member): string[] {
       }
     }
   }
-  const numbers = game.numbers(team, member);
-  for (const held of [member.main, member.off]) {
-    if (held && !game.canUse(held, numbers.ranks)) {
-      const has = numbers.ranks[held.attribute!]?.total ?? 0;
-      found.push(`The ${held.weapon} needs ${held.needs} ${held.attribute}, and there are only ${has}.`);
-    }
-  }
   if (member.off && member.main && (game.weapons.get(member.main.weapon)?.hands ?? 1) > 1) {
     found.push(`Nothing fits beside a ${member.main.weapon}, which needs both hands.`);
   }
   return found;
+}
+
+/** How a thing in somebody's hands is worth less, because a rank is missing. It is allowed: https://wiki.guildwars.com/wiki/Requirement */
+export function weakness(game: Game, held: Held, ranks: Numbers["ranks"]): string | null {
+  const full = game.weapons.get(held.weapon);
+  if (!full || game.canUse(held, ranks)) return null;
+  const now = game.worth(full, held, ranks);
+  const range = (damage: number[]) => damage.map(Math.round).join(" to ");
+  const changes = [
+    full.damage && now.damage && `does ${range(now.damage)} damage instead of ${range(full.damage)}`,
+    now.armor !== full.armor && `gives ${now.armor} armor instead of ${full.armor}`,
+    now.energy !== full.energy && `gives ${now.energy} energy instead of ${full.energy}`,
+  ];
+  const has = ranks[held.attribute!]?.total ?? 0;
+  return `The ${held.weapon} ${changes.filter(Boolean).join(" and ")}. It needs ${held.needs} ${held.attribute}, and the rank is ${has}.`;
 }

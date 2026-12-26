@@ -1,18 +1,15 @@
 import { expect, test } from "vitest";
 import { loadPresets, memberFrom, teamFrom, type BuildPreset } from "../src/presets";
 import { mistakes } from "../src/rules";
-import { newTeam, type Member, type Team } from "../src/team";
+import { newTeam } from "../src/team";
 import { game, player } from "./facts";
 
 const { builds, teams } = await loadPresets();
 
-/** Some hold a weapon only for what is on it, so its attribute may be too low. */
-const wrong = (team: Team, member: Member) => mistakes(game, team, member).filter((it) => !/^The [\w ]+ needs 9 /.test(it));
-
 test("the game would take every single build", () => {
   const all = builds.flatMap(({ name, page, build }: BuildPreset) => {
     const member = memberFrom(game, build);
-    return wrong({ ...newTeam(game.basics), members: [member] }, member).map((it) => `${page}, ${name}: ${it}`);
+    return mistakes(game, member).map((it) => `${page}, ${name}: ${it}`);
   });
   expect(all).toEqual([]);
 });
@@ -23,7 +20,7 @@ test("the game would take every team, and no hero is in it twice", () => {
     const team = teamFrom(game, preset, before);
     const heroes = team.members.flatMap((it) => it.hero ?? []);
     const twice = heroes.length === new Set(heroes).size ? [] : ["a hero is there twice"];
-    return [...twice, ...team.members.flatMap((it) => wrong(team, it))].map((it) => `${team.name}: ${it}`);
+    return [...twice, ...team.members.flatMap((it) => mistakes(game, it))].map((it) => `${team.name}: ${it}`);
   });
   expect(all).toEqual([]);
 });

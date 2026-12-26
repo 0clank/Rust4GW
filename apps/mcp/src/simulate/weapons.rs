@@ -6,9 +6,9 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
-use gw_record::world::{Held, Numbers, SeenBuild, Skill, WeaponNumbers};
+use gw_record::world::{self, Held, Numbers, SeenBuild, Skill, WeaponNumbers};
 use gw_sim::Flight;
-use gw_sim::fight::{DamageKind, Fighter};
+use gw_sim::fight::{DamageKind, Fighter, Unmet};
 
 use super::effects::damage_kind;
 use super::gear::attribute_of;
@@ -35,8 +35,6 @@ const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 740.0;
 /// How far all other creatures shoot without a weapon. Of 1,608 recorded attacks on even land 19% came from farther away than the 1,248
 /// that no wand or staff ever reached, and the farthest from 1,498.
 const REACH_OF_OWN_WEAPON: f32 = range::exact::LONGBOW;
-/// Armor of a shield for somebody without the rank that it needs: https://wiki.guildwars.com/wiki/Requirement
-const WITHOUT_THE_RANK: u8 = 8;
 /// The attribute of claws, teeth and so on, which has no name in the game.
 pub const OWN_WEAPON: &str = "Own weapon";
 
@@ -324,8 +322,8 @@ pub fn items_of_foe<'a>(stats: &[&'a Numbers], own: Option<&Numbers>, number: us
     }
 }
 
-/// Armor of the shield, which protects everywhere.
-pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32) -> i32 {
+/// Armor of the shield, which protects everywhere. `without_rank` is the most of somebody who has fewer ranks than it needs.
+pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32, without_rank: u8) -> i32 {
     let shield = items.iter().find_map(|it| Some((it, it.armor?)));
     let Some((item, armor)) = shield else {
         return 0;
@@ -334,7 +332,7 @@ pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32) -> i32 {
     if item.attribute().is_none_or(is_enough) {
         armor.into()
     } else {
-        armor.min(WITHOUT_THE_RANK).into()
+        armor.min(without_rank).into()
     }
 }
 
@@ -447,7 +445,7 @@ pub fn of_foe(
 
 /// What a character holds in its first weapon set. `None` if it is not recorded.
 pub fn of_character(build: &SeenBuild, all: &Weapons) -> Option<Weapon> {
-    let (worn, ranks) = (&build.worn, &build.ranks);
+    let worn = &build.worn;
     let mut bows = ["flatbow", "hornbow", "longbow", "shortbow"].into_iter();
     let bow = bows.find(|it| build.bow.as_deref() == Some(*it));
     let names = [
@@ -466,10 +464,6 @@ pub fn of_character(build: &SeenBuild, all: &Weapons) -> Option<Weapon> {
         let mut weapon = Weapon::new(name, all)?;
         let (least, most) = item.damage?;
         weapon.damage = (least.into(), most.into());
-        if !can_use(item, ranks) {
-            // https://wiki.guildwars.com/wiki/Requirement: "reduced by approximately two-thirds"
-            weapon.damage = (weapon.damage.0 / 3, weapon.damage.1 / 3);
-        }
         let of = attribute_of(&item.mods).and_then(skills::attribute_name);
         Some(match of {
             Some(of) => weapon.with_attribute(of),
@@ -479,26 +473,40 @@ pub fn of_character(build: &SeenBuild, all: &Weapons) -> Option<Weapon> {
 }
 
 /// Armor of the shield, which protects everywhere.
-pub fn shield(worn: &[Worn], ranks: &BTreeMap<String, u32>) -> i32 {
+pub fn shield(worn: &[Worn]) -> i32 {
     let shield = worn.iter().find(|item| is(item, "TYPE_SHIELD"));
-    let Some((item, armor)) = shield.and_then(|it| Some((it, it.shield?))) else {
-        return 0;
-    };
-    if can_use(item, ranks) {
-        armor.into()
-    } else {
-        armor.min(WITHOUT_THE_RANK).into()
-    }
+    shield.and_then(|it| it.shield).map_or(0, i32::from)
+}
+
+/// The attribute and the rank that each thing needs which somebody holds, and what it is worth without that rank. That can change
+/// during a fight, as with Weakness and Seven Weapons Stance. `ranks` are those with which its energy was counted.
+pub fn needs(
+    worn: &[Worn],
+    ranks: &BTreeMap<String, u32>,
+    unmet: world::Unmet,
+) -> Vec<(&'static str, u32, Unmet)> {
+    let needs = worn.iter().filter_map(|item| {
+        let attribute = attribute_of(&item.mods).and_then(skills::attribute_name)?;
+        let rank = u32::from(item.needs);
+        let without = if item.damage.is_some() {
+            Unmet::WeakerWeapon(unmet.damage_divided_by)
+        } else if let Some(armor) = item.shield {
+            Unmet::LessArmor(armor.saturating_sub(unmet.armor_of_shield).into())
+        } else if is(item, "TYPE_OFFHAND") {
+            Unmet::LessEnergy {
+                points: unmet.less_energy_of_focus,
+                is_counted: ranks.get(attribute).copied().unwrap_or(0) < rank,
+            }
+        } else {
+            return None;
+        };
+        Some((attribute, rank, without))
+    });
+    needs.collect()
 }
 
 fn is(item: &Worn, kind: &str) -> bool {
     ITEM_TYPES.id(kind).is_some_and(|it| it.0 == item.kind)
-}
-
-fn can_use(item: &Worn, ranks: &BTreeMap<String, u32>) -> bool {
-    let of = attribute_of(&item.mods).and_then(skills::attribute_name);
-    let rank = of.and_then(|of| ranks.get(of)).copied().unwrap_or(0);
-    of.is_none() || rank >= item.needs.into()
 }
 
 #[cfg(test)]
@@ -778,9 +786,9 @@ mod tests {
     #[test]
     fn a_shield_of_a_foe_protects_less_without_the_rank_that_it_needs() {
         let items = [item(24, None, "0A1598270810B8A7")];
-        assert_eq!(shield_of_foe(&items, |_| 14), 16);
-        assert_eq!(shield_of_foe(&items, |_| 9), 8);
-        assert_eq!(shield_of_foe(&[], |_| 14), 0);
+        assert_eq!(shield_of_foe(&items, |_| 14, 8), 16);
+        assert_eq!(shield_of_foe(&items, |_| 9, 8), 8);
+        assert_eq!(shield_of_foe(&[], |_| 14, 8), 0);
     }
 
     #[test]
@@ -819,9 +827,10 @@ mod tests {
         assert_eq!(staff.reaching(740.0).shot_speed, OF_WANDS);
     }
 
-    /// A shield that needs 9 Tactics, and a spear that needs 8 Spear Mastery. The end of the first mod has the attribute.
+    /// A spear that needs 8 Spear Mastery, a shield that needs 9 Command, and a focus that needs 9 Fire Magic. The end of the first
+    /// mod has the attribute. Of 12 energy, a focus gives 6 without the rank.
     #[test]
-    fn weapons_and_shields_are_weak_without_the_ranks_that_they_need() {
+    fn what_is_held_needs_ranks_and_is_worth_less_without_them() {
         let item = |kind, needs, mods: &str| Worn {
             model: 0,
             kind,
@@ -833,20 +842,36 @@ mod tests {
             upgrades: Vec::new(),
             mods: mods.to_owned(),
         };
-        let worn = [item(36, 8, "08259827"), item(24, 9, "09269827")];
-        let with = |spear, command| {
-            let ranks = [("Spear Mastery", spear), ("Command", command)];
-            let build = SeenBuild {
-                ranks: ranks.map(|(name, rank)| (name.to_owned(), rank)).into(),
-                worn: worn.to_vec(),
-                ..SeenBuild::default()
-            };
-            let weapon = of_character(&build, &weapons()).unwrap();
-            (weapon.damage, shield(&worn, &build.ranks))
+        let worn = [
+            item(36, 8, "08259827"),
+            item(24, 9, "09269827"),
+            item(12, 9, "090A9827"),
+        ];
+        let unmet = world::Unmet {
+            damage_divided_by: 3,
+            armor_of_shield: 8,
+            less_energy_of_focus: 6,
         };
-        assert_eq!(with(8, 9), ((14, 25), 16));
-        assert_eq!(with(7, 8), ((4, 8), 8));
+        let less_energy = |is_counted| Unmet::LessEnergy {
+            points: 6,
+            is_counted,
+        };
+        let with = |fire| needs(&worn, &[("Fire Magic".to_owned(), fire)].into(), unmet);
+        let held = [
+            ("Spear Mastery", 8, Unmet::WeakerWeapon(3)),
+            ("Command", 9, Unmet::LessArmor(8)),
+        ];
+        let [spear, shield] = held;
+        assert_eq!(
+            with(9),
+            [spear, shield, ("Fire Magic", 9, less_energy(false))]
+        );
+        assert_eq!(
+            with(8),
+            [spear, shield, ("Fire Magic", 9, less_energy(true))]
+        );
     }
+
     /// https://wiki.guildwars.com/wiki/Bow
     #[test]
     fn a_bow_is_the_one_that_was_chosen() {

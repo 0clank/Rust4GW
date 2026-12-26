@@ -2,6 +2,7 @@
 
 import type { Upgrade, UpgradeKind, Weapon } from "./facts";
 import { capital, type Game, type Numbers } from "./numbers";
+import { weakness } from "./rules";
 import { PIECES, type Held, type Member, type Piece } from "./team";
 import { Choose, hint, SumCard } from "./ui";
 import { wordsOfUpgrade } from "./words";
@@ -181,8 +182,9 @@ function wordsOfWeapon(weapon: Weapon): string {
 }
 
 function InHand(props: Props & { label: string; held: Held | null; weapons: Weapon[]; put: (held: Held | null) => void }) {
-  const { game, member, label, held, weapons, put } = props;
+  const { game, member, numbers, label, held, weapons, put } = props;
   const weapon = held && game.weapons.get(held.weapon);
+  const less = held && weakness(game, held, numbers.ranks);
   const choose = (name: string | null) => {
     const chosen = name ? game.weapons.get(name) : undefined;
     if (!chosen) return put(null);
@@ -239,6 +241,7 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
               choose={(rank) => put({ ...held, needs: Number(rank) })}
             />
           </div>
+          {less && <p class="less">{less}</p>}
           {SLOTS.map((slot) => {
             const choices = game.upgradesFor(weapon, slot.kind).sort(byName).map(asChoice);
             if (choices.length === 0) return null;

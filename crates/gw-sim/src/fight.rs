@@ -68,8 +68,29 @@ pub struct Fighter {
     pub(crate) fixed_ranks: BTreeMap<String, u32>,
     pub(crate) long_casts_in: Option<(Duration, f32)>,
     pub(crate) infused: u32,
+    pub(crate) needs: Vec<Needs>,
     pub(crate) needs_rest: bool,
     pub(crate) name: Option<String>,
+}
+
+/// Something that it holds, and the rank that this needs. Whoever has fewer can hold it all the same.
+// https://wiki.guildwars.com/wiki/Requirement
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Needs {
+    pub attribute: String,
+    pub rank: u32,
+    pub unmet: Unmet,
+}
+
+/// What it is worth without that rank.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unmet {
+    /// The damage of the weapon divided by this. Whatever is added to a hit stays.
+    WeakerWeapon(u32),
+    /// So many points less than the armor that it is set to.
+    LessArmor(u32),
+    /// So many points less energy. `is_counted`: they are left out already in the energy that it is set to.
+    LessEnergy { points: u32, is_counted: bool },
 }
 
 /// A piece of armor. Each hit strikes one, and only what is on that one counts.
@@ -294,6 +315,7 @@ impl Fighter {
             fixed_ranks: BTreeMap::new(),
             long_casts_in: None,
             infused: 0,
+            needs: Vec::new(),
             needs_rest: false,
             name: None,
         }
@@ -423,6 +445,16 @@ impl Fighter {
     /// That of a title, or whatever else no skill can change.
     pub fn fixed_rank(mut self, name: &str, rank: u32) -> Self {
         self.fixed_ranks.insert(name.to_owned(), rank);
+        self
+    }
+
+    /// It holds something that needs this rank, which can change during a fight.
+    pub fn needs(mut self, attribute: &str, rank: u32, unmet: Unmet) -> Self {
+        self.needs.push(Needs {
+            attribute: attribute.to_owned(),
+            rank,
+            unmet,
+        });
         self
     }
 
