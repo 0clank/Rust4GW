@@ -210,10 +210,15 @@ const OVERLOOKS_SKILLS: f32 = 0.34;
 /// Displacement were all missing attacked next 5% of 214 times at the beginning of a fight and 11% of 98 times after a skill in it, with
 /// two missing 20% of 741 times and with one 25% of 1,222 times. With one number for all it was 33, 37, 30 and 33%.
 const RITUALISTS_OVERLOOK: [f32; 3] = [0.26, 0.22, 0.07];
+/// From this part of its health on somebody counts as well.
+pub(super) const NOBODY_IS_HURT: f32 = 0.9;
 /// The same for a hero with a healing skill ready, by the lowest health in the party around it. In recordings of twenty maps their next
 /// act was an attack 15% of 84 times below half of the health, 20% of 2,228 times below 90%, and 43% of 5,685 times with nobody hurt.
 /// With one number for all it was 33, 28 and 36%.
-const HEALERS_OVERLOOK: [(f32, f32); 3] = [(0.5, 0.05), (0.9, 0.2), (f32::MAX, 0.45)];
+const HEALERS_OVERLOOK: [(f32, f32); 3] = [(0.5, 0.05), (NOBODY_IS_HURT, 0.2), (f32::MAX, 0.45)];
+/// The part of those times that is left while it could get energy. Recorded ritualists with Spirit Siphon ready and less than 82% of their
+/// energy attacked next after 29% of 863 skills with nobody hurt, and else after 17% of 517. Without this it was 46 and 27%.
+const OVERLOOKS_ENERGY: f32 = 0.45;
 /// The part of those times when it still thinks of what it uses all the time. Recorded mesmers attacked after 19% of their skills with
 /// Unnatural Signet ready, and ritualists with Armor of Unfeeling too. Without this it was 27 and 29%.
 const REMEMBERS_USUAL_SKILLS: f32 = 0.5;
@@ -905,6 +910,10 @@ impl World {
                     missing => RITUALISTS_OVERLOOK[missing.min(RITUALISTS_OVERLOOK.len()) - 1],
                 },
             };
+            let overlooks = match self.could_get_energy(index) {
+                true => overlooks * OVERLOOKS_ENERGY,
+                false => overlooks,
+            };
             let only = if goes_on {
                 Only::Interrupting
             } else if can_attack && self.comes_true(overlooks) {
@@ -1179,7 +1188,7 @@ impl World {
     }
 
     /// The part of its health that the most hurt member of the party in earshot has, also this one itself.
-    fn lowest_health_around(&self, index: usize) -> f32 {
+    pub(super) fn lowest_health_around(&self, index: usize) -> f32 {
         let own = &self.units[index];
         let members = self.units.party().filter(|it| it.is_up());
         let near = members.filter(|it| it.distance_to(own) <= range::EARSHOT);

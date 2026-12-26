@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_core::{AgentId, Profession, SkillId, range};
 
+use super::act::NOBODY_IS_HURT;
 use super::eager::liking;
 use super::units::Mark;
 use super::{THINK, World};
@@ -131,6 +132,8 @@ const NOT_FOR_MINIONS: [SkillId; 2] = [SPIRIT_LIGHT, SkillId(962)];
 /// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
 /// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
 const ENERGY_FIRST: f32 = 0.47;
+/// The same with nobody hurt. Spirit Siphon was then 75% of the skills that came next in 863 recorded cases.
+const ENERGY_FIRST_IN_HEALTH: f32 = 0.7;
 /// Without a foe near, heroes only think of that right after another skill, and not always. After 67% of 473 recorded uses of Life between
 /// fights Spirit Siphon came next, nearly all within half a second, and hardly ever later, although the energy was as low as with the
 /// others. Simulated heroes that thought of it all the time used it after 95%.
@@ -422,6 +425,11 @@ impl Unit {
         let is_attack = |slot: usize| self.skills[slot].skill.kind == SkillKind::Attack;
         last.is_none_or(is_attack) && self.attacked_at.is_some_and(|at| at + SAME_FIGHT > now)
     }
+
+    /// Whether it uses skills that only give energy.
+    fn has_little_energy(&self) -> bool {
+        self.energy / (self.max_energy.max(1) as f32) < LITTLE_ENERGY
+    }
 }
 
 fn interrupts(deed: &Deed) -> bool {
@@ -473,6 +481,20 @@ fn hurts_around_holder((when, deed): &(When, Deed)) -> bool {
 fn strengthens_attacks(stay: &Stay) -> bool {
     let mut gives = stay.gives.iter();
     gives.any(|it| matches!(it, Gives::StrikeHarder(points) if *points > 0))
+}
+
+/// The part of a spirit's energy that it takes.
+fn drains_spirit(skill: &SimSkill) -> Option<f32> {
+    skill.deeds.iter().find_map(|deed| match deed.what {
+        Does::DrainSpirit(percent) => Some(percent as f32 / 100.0),
+        _ => None,
+    })
+}
+
+fn gives_only_energy(skill: &SimSkill) -> bool {
+    let is_energy = |does: &Does| matches!(does, Does::GainEnergy(_) | Does::DrainSpirit(_));
+    let mut deeds = skill.deeds.iter();
+    !skill.deeds.is_empty() && deeds.all(|deed| deed.to == To::Own && is_energy(&deed.what))
 }
 
 fn is_usual(skill: &SimSkill, target: Option<&Unit>) -> bool {
@@ -1066,6 +1088,26 @@ impl World {
         slots.any(|(slot, it)| heals_somebody(&it.skill) && unit.is_ready(slot, self.now))
     }
 
+    /// Whether it has a skill ready that gives it nothing but energy, and could do with some.
+    pub(super) fn could_get_energy(&self, index: usize) -> bool {
+        let unit = &self.units[index];
+        let mut slots = unit.skills.iter().enumerate();
+        unit.has_little_energy()
+            && slots.any(|(slot, it)| {
+                let skill = &it.skill;
+                gives_only_energy(skill)
+                    && unit.is_ready(slot, self.now)
+                    && (drains_spirit(skill).is_none() || self.can_drain_enough(index, skill))
+            })
+    }
+
+    /// Whether the nearest spirit has enough energy for a skill that takes some from it.
+    fn can_drain_enough(&self, index: usize, skill: &SimSkill) -> bool {
+        let spirit = self.spirit_to_drain(index);
+        let part = drains_spirit(skill).unwrap_or(0.0);
+        spirit.is_some_and(|it| self.units[it].energy * part >= LEAST_DRAINED)
+    }
+
     /// Whether a foe has a skill ready that waits for somebody else's. Recorded foes began 50 of 55 such skills in the first 0.75 s of
     /// that of their target, also in the middle of an attack.
     fn can_interrupt(&self, index: usize) -> bool {
@@ -1404,32 +1446,24 @@ impl World {
         if may && heals_all_minions(skill) {
             return self.has_hurt_minions(index).then_some((5, index));
         }
-        let mut deeds = skill.deeds.iter();
-        let only_energy = deeds.all(|deed| {
-            deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_) | Does::DrainSpirit(_))
-        });
-        let drains = skill.deeds.iter().find_map(|deed| match deed.what {
-            Does::DrainSpirit(percent) => Some(percent as f32 / 100.0),
-            _ => None,
-        });
-        if let Some(part) = drains.filter(|_| may) {
-            let spirit = self.spirit_to_drain(index)?;
-            if self.units[spirit].energy * part < LEAST_DRAINED {
-                return None;
-            }
+        if may && drains_spirit(skill).is_some() && !self.can_drain_enough(index, skill) {
+            return None;
         }
-        if may && only_energy && !skill.deeds.is_empty() {
+        if may && gives_only_energy(skill) {
             let is_just_free = own.used_skill_last && self.now.saturating_sub(own.free_at) < THINK;
             let is_calm = own.is_party() && aim.is_none();
             if is_calm && (!is_just_free || self.dice.roll() >= ENERGY_AFTER_SKILL) {
                 return None;
             }
+            let often = match self.lowest_health_around(index) < NOBODY_IS_HURT {
+                true => ENERGY_FIRST,
+                false => ENERGY_FIRST_IN_HEALTH,
+            };
             let own = &self.units[index];
-            let part = own.energy / own.max_energy.max(1) as f32;
             let target = if skill.aim == Aim::Foe { aim? } else { index };
-            let is_first = own.is_party() && self.dice.roll() < ENERGY_FIRST;
+            let is_first = own.is_party() && self.dice.roll() < often;
             let urgency = if is_first { 1 } else { 5 };
-            return (part < LITTLE_ENERGY).then_some((urgency, target));
+            return own.has_little_energy().then_some((urgency, target));
         }
         // https://wiki.guildwars.com/wiki/%22Fall_Back!%22: heroes use it to be faster, and not if all have something else for that,
         // consumables too. It also heals those who walk. In recordings 96 of 148 were with somebody near below 80% of the health,

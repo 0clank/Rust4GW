@@ -1289,6 +1289,34 @@ fn a_healer_attacks_less_while_somebody_is_hurt() {
     );
 }
 
+/// With nobody hurt, recorded ritualists with Spirit Siphon ready and less than 82% of their energy attacked next after 29% of 863 skills.
+/// Those with a healing skill and any other one ready did so after 43%.
+#[test]
+fn a_hero_with_little_energy_gets_some_rather_than_attack() {
+    let attacks_after_spell = |ready: SimSkill| {
+        let next = (0..400).filter_map(|seed| {
+            let costly = hurts(1).energy(500).recharge(LONG);
+            let hero = member([heals(SPIRIT_LIGHT), costly, ready.clone()]);
+            let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+            let hero = all_of(&sim, Who::Party)[1].id;
+            wait(&sim, 5_000);
+            let deeds = sim.log().into_iter().filter_map(|it| match it.what {
+                Happened::Attacks { by, .. } if by == hero => Some(None),
+                Happened::SkillBegun { by, skill, .. } if by == hero => Some(Some(skill.0)),
+                _ => None,
+            });
+            let mut after = deeds.skip_while(|it| *it != Some(1)).skip(1);
+            after.next().map(|next| next.is_none())
+        });
+        let next: Vec<bool> = next.collect();
+        next.iter().filter(|it| **it).count() * 100 / next.len()
+    };
+    let gives = Deed::new(Does::GainEnergy(1), To::Own);
+    let energy = attacks_after_spell(skill(2, SkillKind::Spell, Aim::Own, [gives]));
+    let harm = attacks_after_spell(hurts(3));
+    assert!(energy < 32 && harm > 38, "{energy}% {harm}%");
+}
+
 /// Between fights Spirit Siphon followed 67% of 473 recorded uses of Life by heroes, nearly always at once, and hardly ever came later.
 #[test]
 fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
