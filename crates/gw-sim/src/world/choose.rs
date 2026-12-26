@@ -236,7 +236,7 @@ const OF_MINIONS: Liking = Liking {
     fights: 1.0,
     stays: 0.0,
     spirit: -0.75,
-    goes_on: 0.35,
+    goes_on: 0.45,
 };
 const MOST_COMPANY: usize = 3;
 /// How often a spirit or minion thinks the same of a foe as all others of its kind, and how long they do so. When two recorded minions
@@ -244,7 +244,7 @@ const MOST_COMPANY: usize = 3;
 /// 68% of 2,071.
 const THINKS_AS_OTHERS: f32 = 0.6;
 /// Two minions within 60 of each other took the same foe in 88% of 3,573 cases at the same time, and in 77% 3 s later.
-const THINK_SO_FOR: Duration = Duration::from_secs(3);
+pub(super) const THINK_SO_FOR: Duration = Duration::from_secs(3);
 
 /// Skills that are ready again this soon are what foes fall back on.
 const SOON_READY: Duration = ms(2_000);

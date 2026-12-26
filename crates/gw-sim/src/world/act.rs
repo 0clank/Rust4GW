@@ -9,6 +9,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 use super::bodies::{LOOKS, TOUCHING};
 use super::choose::{
     IS_AHEAD_OF_ROUND, LOOKS_AFTER_ATTACK_SKILL, Looked, NEAR, Only, ROUND_OF_FOES, SAME_FIGHT,
+    THINK_SO_FOR,
 };
 use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::units::{Due, Mark};
@@ -282,6 +283,20 @@ const MINIONS_GO_BACK: (Duration, Duration) = (ms(220), ms(670));
 /// How long each of them then takes at most to its next attack if the next foe is within reach. The attacks of a group began within
 /// 0.9 s of each other in the middle, whenever in the attack the foe died.
 const MINION_TURNS_WITHIN: Duration = ms(900);
+/// How often a minion looks around once more after an attack began, at some moment before its shot leaves. It then breaks the attack off if
+/// it likes another foe better: 5.8% of 30,154 recorded attacks of bone fiends ended like that after 0 to 0.93 s, all moments as often, and
+/// nearly none between that and the next attack after 1.86 s. The wiki has nothing about it.
+const LOOKS_BEFORE_SHOT: f32 = 0.55;
+/// Minions walk to a foe in legs of this length and look only after each whether it is in range. On twenty maps the ways of recorded bone
+/// fiends that stood before were 130, 275, 415, 490, 555, 635 or 780 long, with little between. At 288 a second, less 14 for the first
+/// steps, that is 0.5, 1, 1.5, 1.75, 2, 2.25 and 2.75 s. The wiki has nothing about it.
+const LEG_TO_FOE: Duration = ms(500);
+/// The leg to a foe that is far away.
+const LONG_LEG_TO_FOE: Duration = ms(1_750);
+/// From where a foe is that far for minions: at least, and so much more at most. A long leg came first in 10% of the ways to foes 880 away,
+/// 46% at 980, 70% at 1,100 and 90% at 1,320. Those who set out together agreed in 411 of 426 cases, and else the one with the longer way
+/// took the long leg in 172 of 182.
+const FAR_FOR_MINIONS: (f32, f32) = (860.0, 480.0);
 
 /// Minions walk in legs of this length and then look again where their master is. Recorded were 1.41 s on four maps.
 const LEG: Duration = ms(1_410);
@@ -314,10 +329,10 @@ impl World {
         }
         let place = if is_minion {
             let (part, least, more) = RESTS;
-            if self.dice.roll() < part {
+            // Not on its way to a foe, see `LEG_TO_FOE`
+            if self.units[index].leg.is_none() && self.dice.roll() < part {
                 self.units[index].rests_until = self.now + least + more.mul_f32(self.dice.roll());
             }
-            self.looks_for_another(index);
             self.units[index].agent.position
         } else {
             let far = self.units[0].distance_to(&self.units[index]);
@@ -333,23 +348,27 @@ impl World {
         self.units.quietly(index).led = Some((turn, place));
     }
 
-    /// A minion on its way to a foe chooses again.
-    fn looks_for_another(&mut self, index: usize) {
+    /// A minion on its way to a foe chooses again after each leg. Returns whether it goes for another one now.
+    fn looks_for_another(&mut self, index: usize) -> bool {
         let unit = &self.units[index];
         let is_pet = unit.minion.as_ref().is_some_and(|it| it.is_pet);
         let Doing::Attack(id) = unit.doing else {
-            return;
+            return false;
         };
         let foe = self.find(id);
         let is_there = foe.is_none_or(|it| self.units[it].distance_to(unit) <= range::NEARBY);
         if is_pet || is_there {
-            return;
+            return false;
         }
         // As if it had none yet
         self.units[index].aim = None;
-        if let Some(chosen) = self.whom_minions_attack(index) {
-            self.units[index].doing = Doing::Attack(self.units[chosen].id());
+        let chosen = self.whom_minions_attack(index);
+        let other = chosen.map(|it| self.units[it].id());
+        let other = other.filter(|other| *other != id);
+        if let Some(other) = other {
+            self.units[index].doing = Doing::Attack(other);
         }
+        other.is_some()
     }
 
     /// Heroes and foes decide what to do next.
@@ -675,6 +694,46 @@ impl World {
         other.is_some()
     }
 
+    /// Notes whether and when a minion looks around before its shot leaves, see [`LOOKS_BEFORE_SHOT`].
+    fn may_look_again(&mut self, index: usize) {
+        if self.units[index].minion.as_ref().is_none_or(|it| it.is_pet) {
+            return;
+        }
+        let left = self.units[index]
+            .swing
+            .map(|swing| swing.lands.saturating_sub(self.now));
+        let looks = left.filter(|_| self.comes_true(LOOKS_BEFORE_SHOT));
+        let at = looks.map(|left| self.now + left.mul_f32(self.dice.roll()));
+        if let Some(state) = &mut self.units[index].minion {
+            state.looks_at = at;
+        }
+    }
+
+    /// Breaks off an attack that has just begun, if it likes another foe better now.
+    fn looks_before_shot(&mut self, index: usize) {
+        let now = self.now;
+        let state = self.units[index].minion.as_mut();
+        if state
+            .and_then(|it| it.looks_at.take_if(|at| *at <= now))
+            .is_none()
+        {
+            return;
+        }
+        let Some(swing) = self.units[index].swing else {
+            return;
+        };
+        let chosen = self.whom_minions_attack(index);
+        let other = chosen.map(|it| self.units[it].id());
+        if let Some(other) = other.filter(|other| *other != swing.target) {
+            self.stop_attack(index);
+            let unit = &mut self.units[index];
+            (unit.doing, unit.next_hit) = (Doing::Attack(other), now);
+            if let Some(state) = &mut unit.minion {
+                state.has_chosen = true;
+            }
+        }
+    }
+
     /// Attacks foes near it, and else follows its master.
     // https://wiki.guildwars.com/wiki/Minion. While the party fought and stood still, minions without a target ran towards the nearest foe in nearly
     // all of 3,400 samples at 1,000 to 2,400 from it
@@ -691,6 +750,7 @@ impl World {
         if lost.is_some() {
             let unit = &mut self.units[index];
             (unit.aim, unit.swing, unit.doing) = (None, None, Doing::Nothing);
+            unit.leg = None;
             let (least, most) = match self.whom_minions_attack(index) {
                 Some(_) => MINIONS_LOOK_AROUND,
                 None => MINIONS_GO_BACK,
@@ -705,6 +765,7 @@ impl World {
             };
             self.units[index].next_hit = at;
         }
+        self.looks_before_shot(index);
         let unit = &self.units[index];
         if !is_pet && unit.doing == Doing::Nothing && unit.next_hit > self.now {
             return;
@@ -777,6 +838,9 @@ impl World {
             },
         };
         self.does(index, doing);
+        if target.is_none() {
+            self.units.quietly(index).leg = None;
+        }
     }
 
     fn foe_decision(&mut self, index: usize) {
@@ -1495,6 +1559,24 @@ impl World {
         self.units[index].leg = goes_on.then(|| self.now + self.time_of_leg(index));
     }
 
+    /// How long a minion walks to a foe before it looks again.
+    fn leg_to_foe(&mut self, index: usize, foe: usize) -> Duration {
+        let known = self.units[foe].far_from;
+        let from = match known.filter(|(until, _)| *until > self.now) {
+            Some((_, from)) => from,
+            None => {
+                let (least, more) = FAR_FOR_MINIONS;
+                let from = least + more * self.dice.roll().powf(1.5);
+                self.units[foe].far_from = Some((self.now + THINK_SO_FOR, from));
+                from
+            }
+        };
+        match self.units[index].distance_to(&self.units[foe]) > from {
+            true => LONG_LEG_TO_FOE,
+            false => LEG_TO_FOE,
+        }
+    }
+
     fn time_of_leg(&mut self, index: usize) -> Duration {
         let attacks = matches!(self.units[index].doing, Doing::Attack(_));
         match attacks && self.comes_true(LONG_LEG_FOR_ATTACK) {
@@ -1503,14 +1585,26 @@ impl World {
         }
     }
 
-    /// Heroes walk in legs, see [`LEG_OF_HERO`]. Returns whether the hero is there.
+    /// Heroes and minions walk in legs, see [`LEG_OF_HERO`] and [`LEG_TO_FOE`]. Returns whether somebody is there.
     fn walk_leg(&mut self, index: usize, target: usize, range: f32) -> bool {
-        let hero = &self.units[index];
-        if hero.leg.is_none() {
-            if hero.distance_to(&self.units[target]) <= range {
+        let is_minion = self.units[index].minion.is_some();
+        if is_minion && self.units[index].leg.is_some_and(|until| until <= self.now) {
+            self.units[index].leg = None;
+            if self.looks_for_another(index) {
+                return false;
+            }
+        }
+        let unit = &self.units[index];
+        if unit.leg.is_none() {
+            if unit.distance_to(&self.units[target]) <= range {
                 return true;
             }
-            self.units[index].leg = Some(self.now + self.time_of_leg(index));
+            let time = if is_minion {
+                self.leg_to_foe(index, target)
+            } else {
+                self.time_of_leg(index)
+            };
+            self.units[index].leg = Some(self.now + time);
         }
         let to = self.units[target].agent.position;
         let from = self.units[index].agent.position;
@@ -1536,11 +1630,10 @@ impl World {
         }
         if away > range && self.units[index].walks_on.is_none() {
             let unit = &self.units[index];
-            let most = match unit.minion {
-                _ if index == 0 && matches!(unit.doing, Doing::Attack(_)) => PLAYER_WALKS_ON.0,
+            let most = match unit.doing {
+                Doing::Attack(_) if index == 0 => PLAYER_WALKS_ON.0,
                 _ if index == 0 => PLAYER_WALKS_ON.1,
-                Some(_) => LEG,
-                None => WALKS_ON,
+                _ => WALKS_ON,
             };
             let time = most.mul_f32(self.dice.roll());
             self.units[index].walks_on = Some(time.as_secs_f32() * self.units[index].speed_now());
@@ -1574,7 +1667,8 @@ impl World {
     /// Walks to where it can do something to the target from, and returns whether it is there.
     fn walk_into_range(&mut self, index: usize, target: usize, range: f32) -> bool {
         let unit = &self.units[index];
-        let is_there = if unit.is_hero() && unit.fighter.is_some() && !unit.stands_still() {
+        let in_legs = unit.is_hero() || unit.minion.is_some();
+        let is_there = if in_legs && unit.fighter.is_some() && !unit.stands_still() {
             self.walk_leg(index, target, range)
         } else {
             let closer = self.comes_closer(index, target, range);
@@ -1899,6 +1993,7 @@ impl World {
                     }
                     if self.units[index].fighter.is_some() {
                         self.swing(index, target);
+                        self.may_look_again(index);
                         return;
                     }
                     self.units[index].next_hit = now + ATTACK_TIME;

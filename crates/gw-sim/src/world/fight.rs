@@ -4434,6 +4434,7 @@ impl World {
             hurts_for: minion.hurts_for,
             corpses: minion.corpses,
             has_chosen: true,
+            looks_at: None,
         };
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, side, state, minion, health);

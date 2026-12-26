@@ -123,6 +123,8 @@ pub(crate) struct Unit {
     pub attacked_at: Option<Duration>,
     /// What spirits think of it for now, and what minions do.
     pub favors: [Favor; 2],
+    /// From how far away minions take a long leg towards it, and until when. All that set out together agree.
+    pub far_from: Option<(Duration, f32)>,
     /// Since it died: when the minions that attacked it turn to somebody else.
     pub left_at: Option<Duration>,
     /// The last time that something kept its health from coming back by itself.
@@ -205,7 +207,7 @@ pub(crate) struct Unit {
     pub lost_foe: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
-    /// Until when a hero walks towards its target before it decides anew.
+    /// Until when a hero or minion walks towards its target before it decides anew.
     pub leg: Option<Duration>,
     pub staying: Noted<Vec<Staying>, StayNote>,
     pub struck: Vec<Struck>,
@@ -299,6 +301,8 @@ pub(crate) struct MinionState {
     pub hurts_for: Duration,
     /// Whether it has made up its mind about whom to attack next, since its last attack began.
     pub has_chosen: bool,
+    /// When it looks around once more, although its attack has begun already.
+    pub looks_at: Option<Duration>,
     /// How many corpses it leaves.
     pub corpses: u32,
 }
@@ -529,6 +533,7 @@ impl Unit {
             fought_at: None,
             attacked_at: None,
             favors: Default::default(),
+            far_from: None,
             left_at: None,
             stirred_at: None,
             raged_at: None,

@@ -1348,11 +1348,17 @@ fn walls_stop_the_attacks_of_spirits_too() {
     assert_eq!(hits(100.0), 0);
 }
 
-/// How often a hero uses this on a minion that suffers from something.
+/// How often a hero uses this on a minion that suffers from something, in several fights.
 fn uses_on_minion(
     helps: impl IntoIterator<Item = Does>,
     (kind, suffers): (SkillKind, Stay),
 ) -> usize {
+    let helps: Vec<_> = helps.into_iter().collect();
+    let uses = |seed| uses_in_a_fight(helps.clone(), kind, &suffers, seed);
+    (0..5).map(uses).sum()
+}
+
+fn uses_in_a_fight(helps: Vec<Does>, kind: SkillKind, suffers: &Stay, seed: u64) -> usize {
     let helps = helps.into_iter().map(|it| Deed::new(it, To::Target));
     let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
         SkillKind::Spell,
@@ -1375,6 +1381,7 @@ fn uses_on_minion(
     let sim = Scenario::new(map)
         .player(mage([raise]))
         .hero(HeroId(1), mage([help]))
+        .seed(seed)
         .start();
     // Only the minion comes into the reach of the foe
     let stay = Command::FlagParty(Some(Position::new(0.0, 0.0)));
@@ -1456,7 +1463,7 @@ fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() 
 }
 
 /// The foes that a minion attacks, in this order, with the time of each attack.
-fn attacks_of_a_minion(health: u32) -> Vec<(Duration, AgentId)> {
+fn attacks_of_a_minion(health: u32, seed: u64) -> Vec<(Duration, AgentId)> {
     let foe = |x, y| {
         let foe = Foe::at(x, y).health(health).notices(0.0);
         foe.fighter(unarmed().armor(60).speed(0.0))
@@ -1466,7 +1473,7 @@ fn attacks_of_a_minion(health: u32) -> Vec<(Duration, AgentId)> {
         foe(1_000.0, 100.0),
         foe(1_000.0, -100.0),
     ];
-    let sim = necromancer(minion(), foes);
+    let sim = necromancer_with(minion(), foes, seed);
     kill(&sim, 0..1);
     use_skill(&sim, 1);
     wait(&sim, 1_000);
@@ -1486,11 +1493,61 @@ fn attacks_of_a_minion(health: u32) -> Vec<(Duration, AgentId)> {
 /// In recordings 810 of 3,639 attacks of minions were on another foe than the one before, while that one still lived.
 #[test]
 fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
-    let attacks = attacks_of_a_minion(100_000);
+    let attacks = attacks_of_a_minion(100_000, 0);
     let turns = attacks.windows(2).filter(|it| it[0].1 != it[1].1).count();
     let part = turns as f32 / attacks.len() as f32;
     assert!(attacks.len() > 10, "{} attacks", attacks.len());
     assert!((0.05..0.45).contains(&part), "{part} of them");
+}
+
+/// How far a minion walks to its first attack on a foe that is this far from where it was raised. It reaches 600 far.
+fn way_of_a_minion(away: f32, seed: u64) -> f32 {
+    let foe = |at: f32| Foe::at(at, 0.0).fighter(unarmed().speed(0.0));
+    let foes = [target(unarmed()), foe(5_000.0).health(100_000).notices(0.0)];
+    let sim = necromancer_with(minion(), foes, seed);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    let own = minions(&sim)[0].clone();
+    sim.world(|world| {
+        let foe = world.foes()[1].id;
+        world.put(foe, Position::new(own.position.x + away, own.position.y));
+    });
+    wait(&sim, 9_000);
+    let attacks = |it: &Happened| matches!(it, Happened::Attacks { by, .. } if *by == own.id);
+    assert!(sim.log().iter().any(|it| attacks(&it.what)));
+    minions(&sim)[0].position.distance_to(own.position)
+}
+
+/// Recorded bone fiends walked 0.5, 1 or 1.5 s to a foe that stood still, or 1.75 s and more to one far away, and hardly ever for a time
+/// between those. At 288 in a second that is 144, 288, 432 and 504.
+#[test]
+fn minions_walk_to_a_foe_in_legs() {
+    let is_about = |way: f32, legs: f32| (way - legs * 288.0).abs() < 15.0;
+    for seed in 0..10 {
+        let ways = [650.0, 800.0].map(|away| way_of_a_minion(away, seed));
+        assert!(is_about(ways[0], 0.5) && is_about(ways[1], 1.0), "{ways:?}");
+    }
+    let ways: Vec<_> = (0..30).map(|seed| way_of_a_minion(990.0, seed)).collect();
+    let long = ways.iter().filter(|way| is_about(**way, 1.75)).count();
+    let short = ways.iter().filter(|way| is_about(**way, 1.5)).count();
+    assert!(long + short >= 29, "{ways:?}");
+    assert!((5..=25).contains(&long), "{long} of 30");
+}
+
+/// Recorded were 5.8% of the attacks, all of them in the first half of the time that an attack takes.
+#[test]
+fn a_minion_breaks_off_some_attacks_for_another_foe_before_it_has_hit() {
+    let attacks: Vec<_> = (0..12)
+        .map(|seed| attacks_of_a_minion(100_000, seed))
+        .collect();
+    let pairs = attacks.iter().flat_map(|it| it.windows(2));
+    let between = pairs.map(|it| (it[1].0 - it[0].0, it[0].1 != it[1].1));
+    let (early, others): (Vec<_>, Vec<_>) = between.partition(|(time, _)| *time < ms(1_900));
+    let is_right = |(time, is_other): &(Duration, bool)| *is_other && *time <= ms(1_100);
+    assert!(early.iter().all(is_right), "{early:?}");
+    let part = early.len() as f32 / (early.len() + others.len()) as f32;
+    assert!((0.02..0.12).contains(&part), "{part} of them");
 }
 
 /// How often a minion first attacks the one of two foes that has only this part of its health left, or this armor. Both are as near,
@@ -1871,7 +1928,7 @@ fn a_minion_goes_for_a_far_foe_that_is_near_its_master() {
 /// It takes 0.1 to 2.4 s before it attacks the next one, whenever the last one died.
 #[test]
 fn a_minion_looks_around_after_its_foe_died() {
-    let attacks = attacks_of_a_minion(1);
+    let attacks = attacks_of_a_minion(1, 0);
     let [(first, one), (second, other), ..] = attacks[..] else {
         panic!("{attacks:?}");
     };
