@@ -2507,6 +2507,28 @@ fn guards_who_run_without_a_fight_are_on_patrol() {
     assert_eq!(from_a_fight, (0, None));
 }
 
+/// "The priests tend to follow allies if any of them need to be healed": https://wiki.guildwars.com/wiki/Kurzick_Priest. In a
+/// recording of Ferndale one walked up to the party at 200, healed, and walked after it.
+#[test]
+fn a_priest_who_follows_the_party_to_heal_it_is_not_on_patrol() {
+    let home = Home::new("priest").with_our_database();
+    let mut text = with_npc((210, "Ferndale"), ("Kurzick Priest", 20, "monk"), &[]);
+    let mut x = 0;
+    for second in 0..30 {
+        let heals = (4..7).contains(&second);
+        let how = if heals { r#""f":true"# } else { r#""v":200"# };
+        x += if heals { 0 } else { 200 };
+        let t = second * 1_000;
+        text += &format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":0,"y":900,"hp":100}},{{"a":7,"x":{x},"y":0,"hp":100,{how}}}]}}
+"#
+        );
+    }
+    home.add(1, &text);
+    let priest = world::allies(&home.0, 210, true).unwrap().remove(0);
+    assert_eq!((priest.way.len(), priest.patrol_speed), (0, None));
+}
+
 /// The player passes a caravan, as in Pongmei Valley, and finds it again at its goal, so it is near in most looks.
 #[test]
 fn a_caravan_that_the_player_meets_does_not_go_along() {

@@ -128,8 +128,8 @@ struct Person {
     /// Where it walked since it was last out of sight, and how fast.
     walks: Vec<Point>,
     speeds: Vec<u32>,
-    /// When it began to run, and where it went since then. A fight can still come of it.
-    run: Option<(u64, Vec<(Point, u32)>)>,
+    /// When it began to move, and where it went since then. A fight can still come of it.
+    lately: Option<(u64, Vec<(Point, u32)>)>,
     has_fought: bool,
     /// The numbers of its wares, in their order.
     items: Vec<u32>,
@@ -139,44 +139,52 @@ impl Person {
     fn walks_to(&mut self, t: u64, place: &Place) {
         let here = (place.x, place.y);
         self.at = Some(here);
-        let run = self.run.iter().flat_map(|(_, looks)| looks).last();
-        let last = run.map(|(point, _)| point).or(self.walks.last());
-        // It was out of sight, and nobody knows how it got here
-        if last.is_some_and(|last| distance(*last, here) > 3.0 * STEP) {
-            self.run = None;
-            self.end_way();
+        // After a fight it runs back to its place, or follows whoever needs healing. The wiki says that of priests:
+        // https://wiki.guildwars.com/wiki/Kurzick_Priest
+        if self.has_fought {
+            return;
         }
-        let is_quick = place.v > WALKING;
-        // After a fight it runs back to its place
-        if place.f || place.hp < 100 || is_quick && self.has_fought {
+        if place.f || place.hp < 100 {
             self.has_fought = true;
-            self.run = None;
+            self.lately = None;
             self.end_way();
             return;
         }
-        if is_quick && self.run.is_none() {
-            self.run = Some((t, Vec::new()));
+        let lately = self.lately.iter().flat_map(|(_, looks)| looks).last();
+        let last = lately.map(|(point, _)| point).or(self.walks.last());
+        // It was out of sight, and nobody knows how it got here
+        if last.is_some_and(|last| distance(*last, here) > 3.0 * STEP) {
+            self.is_lost();
         }
-        match &mut self.run {
-            Some((_, looks)) if place.v > 0 => looks.push((here, place.v)),
-            None if place.v > 0 => self.goes(here, place.v),
-            _ => {}
+        if place.v > 0 {
+            let (_, looks) = self.lately.get_or_insert_with(|| (t, Vec::new()));
+            looks.push((here, place.v));
         }
-        // Some guards always run on their patrol
-        if let Some((_, looks)) = self.run.take_if(|(since, _)| t - *since >= QUIET_RUN) {
-            for (here, speed) in looks {
-                self.goes(here, speed);
-            }
+        // It did not go to a fight. Some guards always run on their patrol
+        if let Some((_, looks)) = self.lately.take_if(|(since, _)| t - *since >= QUIET_RUN) {
+            self.goes(looks);
         }
     }
 
-    fn goes(&mut self, here: Point, speed: u32) {
-        if self.walks.len() < MOST_POINTS {
-            let last = self.walks.last().copied();
-            if last.is_none_or(|last| distance(last, here) >= STEP) {
-                self.walks.push(here);
+    /// Out of sight, or the recording has ended. Whoever ran could have been on its way to a fight.
+    fn is_lost(&mut self) {
+        if let Some((_, looks)) = self.lately.take()
+            && looks.iter().all(|(_, speed)| *speed <= WALKING)
+        {
+            self.goes(looks);
+        }
+        self.end_way();
+    }
+
+    fn goes(&mut self, looks: Vec<(Point, u32)>) {
+        for (here, speed) in looks {
+            if self.walks.len() < MOST_POINTS {
+                let last = self.walks.last().copied();
+                if last.is_none_or(|last| distance(last, here) >= STEP) {
+                    self.walks.push(here);
+                }
+                self.speeds.push(speed);
             }
-            self.speeds.push(speed);
         }
     }
 
@@ -357,7 +365,7 @@ impl Met {
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.at.is_some());
         people.map(move |mut person| {
-            person.end_way();
+            person.is_lost();
             person.npc.goes_along = person.along >= ALONG;
             // It walks where the player walks
             if person.npc.goes_along {
