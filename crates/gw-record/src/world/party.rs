@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::Connection;
 
+use super::basics::{self, Basics};
 use super::db::{self, Sql, all, one, put};
 use super::{Point, SPIRIT_ATTACK, distance};
 use crate::entry::{Place, Playing, Side, What, Worn};
@@ -20,12 +21,6 @@ const LONGEST_USE: u64 = 10_000;
 const NO_END: u64 = 10_000_000;
 /// So many times less than the most usual maximum energy, and it still counts as often.
 const OFTEN: u32 = 3;
-
-/// Maximum health of level 20 without equipment, runes and effects: https://wiki.guildwars.com/wiki/Health
-const BASE_HEALTH: u32 = 480;
-/// The same for energy, and what each rank of Energy Storage adds to it: https://wiki.guildwars.com/wiki/Energy
-const BASE_ENERGY: u32 = 20;
-const ENERGY_BY_STORAGE: u32 = 3;
 
 /// What a member of the party plays: whether it is a hero, its professions, and its skills.
 type Bar = (bool, Option<String>, Option<String>, Vec<u32>);
@@ -81,9 +76,10 @@ struct Build {
     skills: BTreeMap<u32, (u32, u32)>,
     /// The lowest and the highest of each attribute.
     ranks: BTreeMap<String, (u32, u32)>,
-    /// Without morale, which whoever plays the build gets again.
-    max_health: BTreeMap<u32, u32>,
-    max_energy: BTreeMap<u32, u32>,
+    /// How often each was seen, by the most and the morale at that time.
+    max_health: BTreeMap<(u32, i32), u32>,
+    /// By the rank of Energy Storage in between.
+    max_energy: BTreeMap<(u32, u32, i32), u32>,
     energy: BTreeMap<u32, u32>,
     from_player: BTreeMap<u32, u32>,
 }
@@ -145,12 +141,11 @@ impl Party {
                 if let Some(bar) = bar.filter(|_| stats.max_health > 0) {
                     let build = self.builds.entry(bar).or_default();
                     let storage = build.ranks.get("Energy Storage");
-                    let storage = storage.map_or(0, |(_, rank)| *rank * ENERGY_BY_STORAGE);
-                    let health = without_morale(stats.max_health, BASE_HEALTH, morale);
+                    let storage = storage.map_or(0, |(_, rank)| *rank);
+                    let health = (stats.max_health, morale);
                     *build.max_health.entry(health).or_default() += 1;
                     if stats.max_energy > 0 {
-                        let energy =
-                            without_morale(stats.max_energy, BASE_ENERGY + storage, morale);
+                        let energy = (stats.max_energy, storage, morale);
                         *build.max_energy.entry(energy).or_default() += 1;
                     }
                 }
@@ -360,7 +355,7 @@ impl Party {
     }
 
     /// What everybody played last, the player first and the heroes in their order, and how many seconds they fought.
-    pub fn team(mut self) -> (f64, Vec<SeenBuild>) {
+    pub fn team(mut self, basics: &Basics) -> (f64, Vec<SeenBuild>) {
         self.count_uses(None);
         let mut longest: f64 = 0.0;
         let team = self.members.values().map(|member| {
@@ -369,11 +364,12 @@ impl Party {
             let build = self.builds.get(&member.bar).unwrap_or(&empty);
             longest = longest.max(seconds(build.fight));
             let ranks = build.ranks.iter();
-            let most = build.max_health.iter().max_by_key(|(_, count)| **count);
-            let mut energy: Vec<_> = build.max_energy.iter().collect();
-            energy.sort_by_key(|(_, count)| std::cmp::Reverse(**count));
+            let health = build.health_at_rest(basics).into_iter();
+            let most = health.max_by_key(|(_, count)| *count);
+            let mut energy: Vec<_> = build.energy_at_rest(basics).into_iter().collect();
+            energy.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
             let mut other = energy.iter().skip(1);
-            let other = other.find(|(_, count)| **count * OFTEN >= *energy[0].1);
+            let other = other.find(|(_, count)| count * OFTEN >= energy[0].1);
             SeenBuild {
                 is_hero,
                 profession,
@@ -383,9 +379,9 @@ impl Party {
                 ranks: ranks
                     .map(|(name, (_, highest))| (name.clone(), *highest))
                     .collect(),
-                max_health: most.map(|(health, _)| *health),
-                max_energy: energy.first().map(|(energy, _)| **energy),
-                other_energy: other.map(|(energy, _)| **energy),
+                max_health: most.map(|(health, _)| health),
+                max_energy: energy.first().map(|(energy, _)| *energy),
+                other_energy: other.map(|(energy, _)| *energy),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
                 worn: member.worn.clone(),
                 bow: None,
@@ -409,10 +405,11 @@ impl Party {
             let sql = "INSERT INTO game_skill VALUES (?, ?) ON CONFLICT (id) DO NOTHING";
             put(db, sql, (skill, name))?;
         }
+        let basics = basics::read(db)?;
         for (bar, build) in self.builds {
             // Without a fight it says nothing, as in towns
             if build.fight > 0 {
-                add_build(db, bar, build)?;
+                add_build(db, &basics, bar, build)?;
             }
         }
         self.effects
@@ -471,7 +468,31 @@ impl Member {
     }
 }
 
-fn add_build(db: &Connection, bar: Bar, build: Build) -> Sql<()> {
+impl Build {
+    /// Without morale, which whoever plays the build gets again.
+    fn health_at_rest(&self, basics: &Basics) -> BTreeMap<u32, u32> {
+        let mut counts = BTreeMap::new();
+        for ((most, morale), count) in &self.max_health {
+            let health = without_morale(*most, basics.health, *morale);
+            *counts.entry(health).or_default() += count;
+        }
+        counts
+    }
+
+    fn energy_at_rest(&self, basics: &Basics) -> BTreeMap<u32, u32> {
+        let mut counts = BTreeMap::new();
+        for ((most, storage, morale), count) in &self.max_energy {
+            let base = basics.energy + storage * basics.energy_of_energy_storage;
+            *counts
+                .entry(without_morale(*most, base, *morale))
+                .or_default() += count;
+        }
+        counts
+    }
+}
+
+fn add_build(db: &Connection, basics: &Basics, bar: Bar, build: Build) -> Sql<()> {
+    let max_health = build.health_at_rest(basics);
     let (is_hero, profession, secondary, skills) = bar;
     let skills: Vec<_> = skills.iter().map(u32::to_string).collect();
     let skills = skills.join(" ");
@@ -508,7 +529,7 @@ fn add_build(db: &Connection, bar: Bar, build: Build) -> Sql<()> {
         put(db, sql, (id, attribute, lowest, highest))?;
     }
     let values = [
-        ("max_health", build.max_health),
+        ("max_health", max_health),
         ("energy", build.energy),
         ("from_player", build.from_player),
     ];
@@ -606,6 +627,9 @@ pub struct WeaponNumbers {
     pub more_targets: u32,
     /// Percent for each rank.
     pub double_strike: u32,
+    /// Those that a weapon of this kind can need instead or, if it depends on the item, at all. With the kind of damage that it does
+    /// then, if it is not the usual one.
+    pub other_attributes: BTreeMap<String, Option<String>>,
 }
 
 /// Something that makes stronger for a while.
@@ -708,10 +732,23 @@ pub(super) fn weapons(db: &Connection) -> Sql<BTreeMap<String, WeaponNumbers>> {
             armor_penetration: row.get::<_, Option<u32>>(6)?.unwrap_or(0),
             more_targets: row.get::<_, Option<u32>>(7)?.unwrap_or(0),
             double_strike: row.get::<_, Option<u32>>(8)?.unwrap_or(0),
+            other_attributes: BTreeMap::new(),
         };
         Ok((row.get(0)?, numbers))
     })?;
-    Ok(found.into_iter().collect())
+    let mut found: BTreeMap<String, WeaponNumbers> = found.into_iter().collect();
+    let sql = "SELECT weapon, attribute, damage_type FROM weapon_attribute";
+    let attributes = all(db, sql, [], |row| {
+        Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
+    })?;
+    for (weapon, attribute, damage) in attributes {
+        if let Some(weapon) = found.get_mut(&weapon)
+            && weapon.attribute.as_ref() != Some(&attribute)
+        {
+            weapon.other_attributes.insert(attribute, damage);
+        }
+    }
+    Ok(found)
 }
 
 pub(super) fn consumables(db: &Connection) -> Sql<Vec<Consumable>> {
@@ -757,5 +794,18 @@ mod tests {
         let essence = found.iter().find(|it| it.effect == 2522).unwrap();
         assert!(essence.whole_party);
         assert_eq!(essence.gives["faster_move"], 20);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Wand and https://wiki.guildwars.com/wiki/Divine_Tribute
+    #[test]
+    fn weapons_come_with_what_they_can_need() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let weapons = weapons(&db::read(&home).unwrap()).unwrap();
+        let wand = &weapons["wand"].other_attributes;
+        assert_eq!(wand["Death Magic"].as_deref(), Some("cold"));
+        assert!(!wand.contains_key("Mysticism"));
+        let hammer = &weapons["hammer"];
+        assert_eq!(hammer.attribute.as_deref(), Some("Hammer Mastery"));
+        assert_eq!(hammer.other_attributes.len(), 1);
     }
 }

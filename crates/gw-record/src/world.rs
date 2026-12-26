@@ -24,6 +24,7 @@ mod allies;
 mod animals;
 mod areas;
 mod armor;
+mod basics;
 mod db;
 mod facts;
 mod foes;
@@ -41,6 +42,7 @@ mod wiki_npcs;
 
 pub use allies::{Ally, allies};
 pub use armor::{SeenArmor, armor};
+pub use basics::{Basics, Blessing};
 use db::Said;
 pub use facts::{Question, facts};
 pub use ground_effects::{GroundDoes, GroundEffect, GroundPlace};
@@ -728,10 +730,11 @@ pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
     party::builds(&db::read(home)?).said()
 }
 
-/// The party of a recording, with the player first, on the map where it fought longest. The database is not needed for it.
-pub fn team(recording: &Path) -> Answer<Vec<SeenBuild>> {
+/// The party of a recording, with the player first, on the map where it fought longest. The recording does not have to be in the database.
+pub fn team(home: &Path, recording: &Path) -> Answer<Vec<SeenBuild>> {
     let (_, met) = stays(recording)?;
-    let teams = met.into_iter().map(|met| met.party.team());
+    let basics = basics(home)?;
+    let teams = met.into_iter().map(|met| met.party.team(&basics));
     let longest = teams.max_by(|(a, _), (b, _)| a.total_cmp(b));
     let team = longest.filter(|(fought, _)| *fought > 0.0);
     let team = team.map(|(_, team)| team);
@@ -769,6 +772,11 @@ pub fn upgrades(home: &Path) -> Answer<BTreeMap<String, Upgrade>> {
 /// What is held to attack, by names such as `recurve bow`.
 pub fn weapons(home: &Path) -> Answer<BTreeMap<String, WeaponNumbers>> {
     party::weapons(&db::read(home)?).said()
+}
+
+/// What every character has by itself.
+pub fn basics(home: &Path) -> Answer<Basics> {
+    basics::read(&db::read(home)?).said()
 }
 
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {

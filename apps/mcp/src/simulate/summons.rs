@@ -501,8 +501,9 @@ impl Loader<'_> {
             _ => weapon.reach,
         };
         let energy = energy_of(profession);
+        let stored = self.basics.energy_of_energy_storage * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
-            .energy(energy.0 + 3 * rank(bonuses::ENERGY_STORAGE))
+            .energy(energy.0 + stored)
             .energy_pips(energy.1)
             .name(ally.kind());
         if !ally.creature.is_empty() {
@@ -511,7 +512,7 @@ impl Loader<'_> {
         for attribute in words::ATTRIBUTES {
             fighter = fighter.rank(attribute, rank(attribute));
         }
-        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank));
+        fighter = weapon.of_fighter(fighter, rank);
         fighter = bonuses::of_fighter(fighter, rank);
         fighter = armor_of_foe(
             fighter,
