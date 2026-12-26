@@ -181,6 +181,8 @@ pub(crate) struct Unit {
     pub lost_foe: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
+    /// Until when a hero walks towards its target before it decides anew.
+    pub leg: Option<Duration>,
     pub staying: Vec<Staying>,
     pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
@@ -501,6 +503,7 @@ impl Unit {
             too_far: None,
             lost_foe: false,
             walks_on: None,
+            leg: None,
             staying: Vec::new(),
             struck: Vec::new(),
             spirit: None,

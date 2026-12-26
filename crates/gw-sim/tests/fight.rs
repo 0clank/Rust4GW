@@ -1579,7 +1579,7 @@ fn spirits_have_armor_100_and_only_ones_own_are_protected() {
             .player(mage(own))
             .hero(HeroId(1), mage(of_hero))
             // With this luck the foe uses its skill in time
-            .seed(1)
+            .seed(3)
             .start();
         use_skill(&sim, 1);
         wait(&sim, 2_000);
