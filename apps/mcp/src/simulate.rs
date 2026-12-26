@@ -21,6 +21,7 @@ mod more_effects;
 mod patrols;
 mod pets;
 mod player_skills;
+mod portals;
 mod prepares;
 mod rare_effects;
 mod running;
@@ -391,7 +392,8 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         choices.allowed.summoning_stone = !stones.is_empty();
         choices.allowed.feast = !food.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
-        let mut scenario = Scenario::new(map.build()).player(party.0.clone());
+        let scenario = Scenario::new(map.build()).player(party.0.clone());
+        let mut scenario = portals::behind(&map.portals, scenario);
         for (hero, character) in &party.1 {
             scenario = scenario.hero(*hero, character.clone());
         }
@@ -688,6 +690,7 @@ struct Place {
     foes: Vec<Foe>,
     allies: Vec<MapAlly>,
     shrines: Vec<shrines::Shrine>,
+    portals: Vec<portals::Portal>,
     /// How close the party has to come to a shrine before it is active.
     shrines_wake: f32,
 }
@@ -695,6 +698,7 @@ struct Place {
 impl Place {
     fn build(&self) -> Map {
         let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
+        let map = portals::put(&self.portals, map);
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         let map = self.foes.iter().cloned().fold(map, Map::foe);
         let map = self.allies.iter().cloned().fold(map, Map::ally);
@@ -1025,12 +1029,17 @@ impl<'a> Loader<'a> {
             complete: true,
         };
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
-        let arrive = arrive.or(connections::exits(id).next().map(|exit| exit.at));
+        let portals = portals::of_map(id, &ground.exits);
+        let first = connections::exits(id).next();
+        let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.at, &walkable)));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
-        let exits: Vec<_> = connections::exits(id).map(|exit| exit.at).collect();
-        let shrines = shrines::of_map(known.collect(), &exits, start, &walkable);
+        let entrances = connections::exits(id).map(|exit| portals::comes_in(exit.at, &walkable));
+        let entrances: Vec<_> = entrances.collect();
+        // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
+        let doors = world::doors(self.home, id.0)?;
+        let shrines = shrines::of_map(known.collect(), &entrances, start, &walkable, &doors);
         let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
         if let Some(it) = world::heights(self.home, id.0)? {
@@ -1050,10 +1059,7 @@ impl<'a> Loader<'a> {
                 missing.insert(what);
             }
         }
-        // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
-        ground = world::doors(self.home, id.0)?
-            .into_iter()
-            .fold(ground, Ground::door);
+        ground = doors.into_iter().fold(ground, Ground::door);
         let mut foes = Vec::new();
         self.places = world::places_of(self.home, id.0)?;
 
@@ -1104,6 +1110,7 @@ impl<'a> Loader<'a> {
             foes,
             allies: self.allies(id)?,
             shrines,
+            portals,
             shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })
     }
@@ -1936,6 +1943,22 @@ mod tests {
         let sim = Scenario::new(place.build()).start();
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         assert_eq!(session.closed_planes().unwrap(), [23]);
+    }
+
+    /// Drazach Thicket has nine in the files of the game, and four of them are in connections.txt.
+    #[test]
+    fn a_simulated_map_has_all_its_exits_and_the_party_begins_outside_of_them() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let place = Loader::new(&home).unwrap().map(MapId(195), None).unwrap();
+        let scenario = Scenario::new(place.build());
+        let sim = portals::behind(&place.portals, scenario).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let exits = session.walkable().unwrap().exits.unwrap();
+        assert_eq!(exits.len(), 9);
+        let away = |at: Position| exits.iter().map(move |exit| exit.distance_to(at));
+        assert!(away(place.start).all(|away| away > 500.0));
+        let mut shrines = place.shrines.iter();
+        assert!(shrines.all(|(shrine, _)| away(*shrine).all(|away| away > 100.0)));
     }
 
     /// Recorded looks at Sickened Lynxes and most other kinds. Speeds below 250 are those of foes that walk or that something slows.

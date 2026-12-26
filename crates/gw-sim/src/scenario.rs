@@ -311,6 +311,7 @@ pub struct Map {
     pub(crate) instance: Instance,
     pub(crate) entry: Position,
     pub(crate) exits: Vec<Exit>,
+    pub(crate) closed_exits: Vec<Position>,
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
     pub(crate) allies: Vec<MapAlly>,
@@ -448,6 +449,7 @@ impl Map {
             instance,
             entry,
             exits: Vec::new(),
+            closed_exits: Vec::new(),
             foes: Vec::new(),
             npcs: Vec::new(),
             allies: Vec::new(),
@@ -471,6 +473,12 @@ impl Map {
     /// Walking to this point leads to a point on another map.
     pub fn exit(mut self, at: Position, to: MapId, arrive: Position) -> Self {
         self.exits.push(Exit { at, to, arrive });
+        self
+    }
+
+    /// An exit that takes nobody, as one that only a quest opens. The client tells of it all the same, so bots keep away.
+    pub fn closed_exit(mut self, at: Position) -> Self {
+        self.closed_exits.push(at);
         self
     }
 
