@@ -638,19 +638,28 @@ impl World {
         self.units[index].told.push(ToldOf { side, at, from });
     }
 
+    /// Any foe in earshot, and those that fight in reach of a long bow of it or of its master.
+    // https://wiki.guildwars.com/wiki/Minion: they follow their master "except if a foe enters their Danger Zone or their master attacks a foe".
+    // When the last foe of recorded minions had died, 71% of 1,004 set out for one that was 1,000 to 1,250 away. If all were further away,
+    // 71% of 451 did so when one was that near to their master and 16% of 766 when none was, whether the master attacked it or not
     fn whom_minions_attack(&mut self, index: usize) -> Option<usize> {
         let unit = &self.units[index];
         let (side, at) = (unit.side, unit.agent.position);
         let looks_further = side.is_hostile();
+        let master = unit.minion.as_ref().and_then(|it| self.find(it.master));
+        let master = master.map_or(at, |it| self.units[it].agent.position);
         let near = self.units.near(at, range::SPIRIT);
         let near: Vec<_> = near.map(|(it, _)| it).collect();
         self.whom_summons_attack(index, &near, |foe| {
             let away = foe.agent.position.distance_to(at);
+            let nearest = away.min(foe.agent.position.distance_to(master));
             foe.can_be_hurt()
                 && side.is_against(foe.side)
                 && (looks_further || foe.is_foe() || foe.is_made_by_foe())
-                && (away <= range::EARSHOT
-                    || (looks_further || foe.is_fought()) && away <= range::SPIRIT)
+                && away <= range::SPIRIT
+                && (looks_further
+                    || away <= range::EARSHOT
+                    || foe.is_fought() && nearest <= range::LONGBOW)
         })
     }
 

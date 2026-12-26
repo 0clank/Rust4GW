@@ -1727,6 +1727,41 @@ fn a_minion_goes_back_at_once_when_its_last_foe_died() {
     assert!(back >= 14, "{back} of 20");
 }
 
+/// Where a minion is 8 s after its foe at `last` died, with another foe in the fight at `next`. Its master stands at 0.
+fn minion_after(last: f32, next: f32, seed: u64) -> f32 {
+    let foe = |x| {
+        let foe = Foe::at(x, 0.0).health(1_000).notices(5_000.0);
+        foe.reach(5_000.0).fighter(unarmed().armor(60).speed(0.0))
+    };
+    let foes = [target(Fighter::new(20)), foe(last), foe(next)];
+    let sim = necromancer_with(minion(), foes, seed);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 10_000);
+    let before = minions(&sim)[0].position.x;
+    assert!((before - last).abs() < 200.0, "{before} with {seed}");
+    kill(&sim, 0..2);
+    wait(&sim, 8_000);
+    minions(&sim)[0].position.x
+}
+
+/// In the recordings 84% of 766 did not go for a foe that was more than 1,250 from them and from their master.
+#[test]
+fn a_minion_leaves_a_foe_alone_that_is_far_from_it_and_its_master() {
+    for seed in 0..10 {
+        let at = minion_after(1_000.0, 2_350.0, seed);
+        assert!(at < 600.0, "{at} with {seed}");
+    }
+}
+
+#[test]
+fn a_minion_goes_for_a_far_foe_that_is_near_its_master() {
+    for seed in 0..10 {
+        let at = minion_after(1_000.0, -1_100.0, seed);
+        assert!(at < -400.0, "{at} with {seed}");
+    }
+}
+
 /// It takes 0.1 to 2.4 s before it attacks the next one, whenever the last one died.
 #[test]
 fn a_minion_looks_around_after_its_foe_died() {
