@@ -594,8 +594,8 @@ fn train_in_underworld(scenario: Scenario, control: Control) -> (Run, Sim) {
 
 #[test]
 fn trainer_runs_from_the_chamber_to_the_plains_and_kills_there() {
-    // With 3 of the first 10 seeds, the foes that it pulls stand in its way back for longer than the 7 s it gives itself
-    let (run, sim) = train_in_underworld(plains().seed(6), Control::new());
+    // With seed 6 the last foe dies already while it pulls, so the spear is the last weapon. The other ones of the first 10 end alike
+    let (run, sim) = train_in_underworld(plains().seed(1), Control::new());
     assert_eq!(run.result, Ok(()), "after {:?}", now(&sim));
     assert_eq!(run.messages(Level::Warning), [""; 0]);
     assert_eq!(answers(&sim), [0x85, 0x86, take(CHAMBER)]);
