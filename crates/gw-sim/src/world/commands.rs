@@ -64,7 +64,7 @@ impl World {
                 }
                 let is_own = index == 0 || skill.aim == Aim::Own && !skill.deeds.is_empty();
                 if is_own && skill.is_instant() {
-                    self.use_at_once(slot.index());
+                    self.use_at_once(0, slot.index());
                 } else {
                     self.units[0].doing = Doing::Use(slot.index(), target);
                 }

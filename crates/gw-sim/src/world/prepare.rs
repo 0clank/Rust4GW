@@ -46,9 +46,16 @@ impl World {
         let is_there = if deeds.any(|deed| matches!(deed.what, Does::Summon(_))) {
             !own.renews(skill) && self.has_spirit_of(index, skill)
         } else {
-            own.has_from(skill.data.id, None)
+            self.has_long_enough(index, skill)
         };
         skill.is_kept_up && !is_there
+    }
+
+    /// Whether it has this skill in effect, and does not have to use it again yet.
+    pub(super) fn has_long_enough(&self, index: usize, skill: &SimSkill) -> bool {
+        let mut staying = self.units[index].staying.iter();
+        let until = self.now + skill.renewed_before_end;
+        staying.any(|it| it.skill == skill.data.id && it.until > until)
     }
 
     /// Whether a spirit of this skill is still near the one who made it. To a hero that of an ally is as good: with the player using

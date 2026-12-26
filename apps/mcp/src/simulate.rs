@@ -730,8 +730,10 @@ impl Bearer {
             true => made.recharge(NEVER),
             false => made,
         };
+        let (early, left) = prepares::RENEWED_EARLY;
         let made = match self.skill.name.as_str() {
             prepares::RENEWED => made.renewed(),
+            name if name == early => made.renewed_before_end(Duration::from_secs(left)),
             _ if prepares::is_kept_up(&self.skill) => made.kept_up(),
             _ => made,
         };

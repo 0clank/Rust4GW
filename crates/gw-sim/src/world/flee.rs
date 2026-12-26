@@ -1,6 +1,7 @@
 //! Heroes and foes run out of places that a skill damages again and again.
 // https://wiki.guildwars.com/wiki/Scatter
 
+use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
 use gw_core::{AgentId, Position, SkillId, range};
@@ -34,6 +35,10 @@ const STEPS_BACK: f32 = 300.0;
 const COMES_CLOSE: f32 = 250.0;
 /// How often in a second, while it uses no skill.
 const STEPS: f32 = 1.15;
+/// Which part of these steps goes straight away from the foe, and which at a right angle to that. The others go anywhere in between, to
+/// both sides. So did 750 steps on eleven maps. The wiki has nothing about it.
+const STEPS_STRAIGHT: f32 = 0.2;
+const STEPS_ASIDE: f32 = 0.22;
 /// Where they look for a way out, from straight away from the middle.
 const WAYS: [f32; 8] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0];
 
@@ -198,9 +203,18 @@ impl World {
         if away > COMES_CLOSE || self.dice.roll() >= STEPS * THINK.as_secs_f32() {
             return;
         }
+        let kind = self.dice.roll();
+        let aside = if kind < STEPS_STRAIGHT {
+            0.0
+        } else if kind < STEPS_STRAIGHT + STEPS_ASIDE {
+            FRAC_PI_2
+        } else {
+            self.dice.roll() * FRAC_PI_2
+        };
+        let side = if self.dice.roll() < 0.5 { -1.0 } else { 1.0 };
         let unit = &mut self.units[index];
         let at = unit.agent.position;
-        let way = (at.y - from.y).atan2(at.x - from.x);
+        let way = (at.y - from.y).atan2(at.x - from.x) + side * aside;
         unit.flight = Some(Flight {
             to: at.towards(way, STEPS_BACK),
             until: self.now + Duration::from_secs_f32(STEPS_BACK / unit.speed_now().max(1.0)),

@@ -249,9 +249,10 @@ fn a_foe_uses_its_skill_on_the_party_only_with_enough_energy() {
     assert_eq!(damage_with(5), (0, true));
 }
 
-/// In recordings, foes thought of a spell without a recharge in 22% of the cases after a skill, and of the others in 60%. With both
-/// in mind they used it 0.4 times for each time that they used the other one: 0.22 * (0.4 + 0.6 * 0.29) / (1 - 0.78 * 0.4) is 18%.
-/// Two that both have a recharge come equally often.
+/// In recordings, foes thought of a spell without a recharge in 30% of the cases after a skill and in 25% after an attack, and of the
+/// others in 60%. With both in mind they used it 0.8 times for each time that they used the other one. For the first choice that is
+/// (0.3 * 0.4 + 0.3 * 0.6 * 0.8 / 1.8) / (1 - 0.7 * 0.4), which is 28%, and a little less after an attack. Two that both have a
+/// recharge come equally often.
 #[test]
 fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
     let part_of_first = |recharge| {
@@ -269,7 +270,7 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
         first_ones.count() as f32 / 400.0
     };
     let without = part_of_first(Duration::ZERO);
-    assert!((0.12..0.24).contains(&without), "{without}");
+    assert!((0.2..0.34).contains(&without), "{without}");
     let with = part_of_first(ms(8_000));
     assert!((0.43..0.57).contains(&with), "{with}");
 }
@@ -1151,14 +1152,16 @@ fn uses_on_minion(
     .count()
 }
 
+/// Of 497 recorded uses of Mend Body and Soul on minions 494 were on one that had less than 70% of its health, whether it had a
+/// condition or not.
 #[test]
-fn heroes_take_conditions_off_minions_but_do_not_heal_them() {
+fn heroes_leave_conditions_on_minions() {
     let is_weak = || {
         let weakness = Stay::condition(Condition::Weakness, LONG);
         (SkillKind::Spell, weakness)
     };
-    assert!(uses_on_minion([Does::RemoveConditions], is_weak()) > 0);
-    assert_eq!(uses_on_minion([Does::Heal(50)], is_weak()), 0);
+    let mends = [Does::Heal(50), Does::RemoveConditions];
+    assert_eq!(uses_on_minion(mends, is_weak()), 0);
 }
 
 /// https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will only use this on party members, not other allies"
@@ -1313,34 +1316,37 @@ fn a_minion_does_nothing_right_after_it_was_raised() {
     assert!(waits >= ms(2_000) && waits < ms(3_500), "{waits:?}");
 }
 
-/// In recordings of four maps they did that 107 times while no foe was near.
+/// https://wiki.guildwars.com/wiki/Blood_of_the_Master#Hero_Usage: "when at least two allied minions are below 50% health". In
+/// recordings of four maps they did that 107 times while no foe was near.
 #[test]
-fn heroes_heal_minions_between_fights_too() {
-    let raise = Deed::new(Does::Raise(minion()), To::Own);
-    let raise = SimSkill::new(1, Effect::Nothing).does(SkillKind::Spell, Aim::Own, [raise]);
-    let heal = Deed::new(Does::HealUndead(10), To::Own);
-    let heal = SimSkill::new(2, Effect::Nothing).does(SkillKind::Spell, Aim::Own, [heal]);
-    let asleep = Foe::at(4_500.0, 0.0).notices(0.0);
-    let sim = Scenario::new(
-        field()
-            .foe(target(Fighter::new(20)).notices(0.0))
-            .foe(asleep),
-    )
-    .player(mage([raise.recharge(LONG)]))
-    .hero(HeroId(1), mage([heal.recharge(ms(2_000))]))
-    .start();
-    kill(&sim, 0..1);
-    use_skill(&sim, 1);
-    let heals = || {
+fn heroes_heal_minions_between_fights_when_two_are_below_half() {
+    let heals = |parts: [f32; 2]| {
+        let servant = Minion::new(unarmed(), 100_000, 144.0);
+        let raise = Deed::new(Does::Spawn(servant), To::Own);
+        let both = [raise.clone(), raise];
+        let raise = SimSkill::new(1, Effect::Nothing).does(SkillKind::Spell, Aim::Own, both);
+        let heal = Deed::new(Does::HealUndead(10), To::Own);
+        let heal = SimSkill::new(2, Effect::Nothing).does(SkillKind::Spell, Aim::Own, [heal]);
+        let asleep = Foe::at(4_500.0, 0.0).notices(0.0);
+        let sim = Scenario::new(field().foe(asleep))
+            .player(mage([raise.recharge(LONG)]))
+            .hero(HeroId(1), mage([heal.recharge(ms(2_000))]))
+            .start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let slot = SkillSlot::new(1).unwrap();
+        let raise = Command::UseSkill { slot, target: None };
+        session.send(raise).unwrap();
+        wait(&sim, 2_000);
+        let all = minions(&sim).into_iter().zip(parts);
+        assert_eq!(all.len(), 2);
+        all.for_each(|(minion, part)| sim.world(|world| world.set_health(minion.id, part)));
+        wait(&sim, 60_000);
         let log = sim.log().into_iter();
         log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
             .count()
     };
-    wait(&sim, 3_000);
-    assert_eq!(heals(), 0);
-    // It loses more health each second
-    wait(&sim, 20_000);
-    assert!(heals() > 0);
+    assert_eq!(heals([0.55, 0.2]), 0);
+    assert!(heals([0.45, 0.45]) > 0);
 }
 
 /// Recorded ritualists and monks took any skill that was ready, also with somebody of their group hurt.

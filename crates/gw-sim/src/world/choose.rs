@@ -27,16 +27,38 @@ const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
-/// The part of the health below which heroes heal somebody. In recordings of eight maps nine of ten uses of Spirit Light were on
-/// somebody with less than 87%, whatever its most health was.
+/// The part of the health below which heroes heal somebody.
 pub(super) const HURT: f32 = 0.87;
-/// The same for a skill that also takes health from a spirit: nine of ten uses of Spirit Transfer.
-const HURT_AT_A_COST: f32 = 0.81;
-/// The same for Mend Body and Soul in a fight. While the lowest of the party had 81 to 92% of its health, recorded heroes used it 2.8
-/// times in 10 min of fight, and simulated ones 14 times with a part of 90%.
-const HURT_FOR_MEND_IN_FIGHTS: (SkillId, f32) = (SkillId(1234), 0.805);
+/// Each healing skill has its own part, with the same number for everybody: of 3,600 recorded uses on somebody without a condition
+/// hardly any was above it, whatever the ranks of the hero and the most health of the ally were, and as many were right below it as
+/// further down. The wiki has no numbers for these.
+const HEALS_BELOW: [(SkillId, f32); 4] = [
+    // Mend Body and Soul
+    (SkillId(1234), 0.905),
+    // Spirit Light
+    (SPIRIT_LIGHT, 0.855),
+    // Spirit Transfer
+    (SkillId(962), 0.805),
+    // Rejuvenation. https://wiki.guildwars.com/wiki/Rejuvenation: only while somebody in earshot needs healing
+    (REJUVENATION, 0.905),
+];
+const REJUVENATION: SkillId = SkillId(2204);
+/// In a fight Mend Body and Soul waits for a bigger wound. While the lowest of the party had 81 to 92% of its health, recorded heroes used
+/// it 2.8 times in 10 min of fight, and simulated ones 14 times with the part above. Between fights that part fits.
+const HEALS_BELOW_IN_FIGHTS: (SkillId, f32) = (SkillId(1234), 0.805);
+/// Mend Body and Soul also takes conditions away, and in a fight heroes think of it for a wound only so often. With somebody hurt and
+/// both ready, recorded ritualists used it in 14 to 22% of 1,184 choices and Spirit Light in 37 to 43%. Between fights they used it 13
+/// to 15 times in a minute then, as often as simulated ones that always think of it.
+const FOR_WOUNDS_TOO: (SkillId, f32) = (SkillId(1234), 0.33);
+/// The same for a shout that heals those who walk.
+const HURT_ON_THE_WAY: f32 = 0.8;
+/// How often a hero that could use it thinks of that in a fight. Recorded ones used "Fall Back!" and "Incoming!" 22 to 33 times in a
+/// minute with somebody like that in reach, and simulated ones 50 to 65 times without this.
+const FOR_WALKERS_IN_FIGHTS: f32 = 0.1;
 /// Below this part of its health somebody is healed before others are cured.
 const DYING: f32 = 0.4;
+/// Of everybody without anything that makes faster or slower, in points per second. `Fighter::new` has the same
+const USUAL_SPEED: f32 = 288.0;
 /// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
 const HURT_FOE: f32 = 0.82;
 /// Some are for allies with less than this part of their health, and then for the one with the least of it. By their pages in the
@@ -52,9 +74,16 @@ const WAITS_FOR_WOUNDS: [(SkillId, f32); 3] = [
 const NOTICES_WOUNDS: f32 = 0.04;
 /// Foes only give half of their health for somebody with at least this part of it.
 const UNHURT: f32 = 0.95;
-/// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
-/// middle, and very often just below 75%.
-const HURT_MINIONS: f32 = 0.75;
+/// Minions are healed all at once when so many of the party's have less than this part of their health.
+// https://wiki.guildwars.com/wiki/Blood_of_the_Master#Hero_Usage and https://wiki.guildwars.com/wiki/Verata%27s_Sacrifice#Hero_Usage
+const HURT_MINIONS: (usize, f32) = (2, 0.5);
+/// Heroes heal a single minion with less than this part of its health while nobody in the party is hurt. Of 497 recorded uses of Mend
+/// Body and Soul on minions 494 were on one with less, 92% on the one with the least of it, and 483 while the whole party had more
+/// than 95%.
+const HURT_MINION: f32 = 0.7;
+/// Heroes do not heal minions with these. https://wiki.guildwars.com/wiki/Spirit_Light says so, and unlike other healing skills. Of
+/// 278 recorded uses of Spirit Transfer none was on a minion.
+const NOT_FOR_MINIONS: [SkillId; 2] = [SPIRIT_LIGHT, SkillId(962)];
 /// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
 /// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
 const ENERGY_FIRST: f32 = 0.47;
@@ -69,8 +98,9 @@ const HEROES_NOTICE_TARGET: f32 = 0.22;
 const SAW_BEFORE: Duration = ms(650);
 /// So often a hero goes by what it saw then.
 const GOES_BY_BEFORE: f32 = 0.32;
-/// The part of the energy below which it uses skills that only give energy.
-const LITTLE_ENERGY: f32 = 0.8;
+/// The part of the energy below which it uses skills that only give energy. Recorded ritualists used Spirit Siphon 324 times with 80
+/// to 82%, about 30 times in a minute, and 11 times with 84 to 90%.
+const LITTLE_ENERGY: f32 = 0.82;
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
 const LEAST_DRAINED: f32 = 6.0;
 /// The part of its energy below which others give somebody energy. https://wiki.guildwars.com/wiki/Hero_behavior
@@ -183,8 +213,46 @@ const ANCESTORS_RAGE: SkillId = SkillId(1246);
 /// How often heroes take the most urgent skill. Else they take any one that is of use. With somebody below 80% of the health and a
 /// healing spell ready, recorded healers of eighteen maps healed in 74% of 1,729 choices, and simulated ones without this in 95%.
 const URGENT_FIRST: f32 = 0.6;
+/// The chance for each of its skills that a hero thinks of it when it has just attacked. In recordings a mesmer with many skills went
+/// on attacking after 23% of its attacks, a ritualist with few after 54%, and one with Lamentation ready still after 49%. Simulated
+/// ones without this did so after 14, 28 and 10%.
+const THINKS_OF_SKILL: f32 = 0.47;
+/// The same for healing somebody who is hurt. Recorded healers attacked in 13 to 22% of 1,184 choices with somebody hurt and their
+/// healing skills ready, and with the chance above it was 26 to 36%.
+const THINKS_OF_HEALING: f32 = 0.56;
+/// What heroes use all the time: Unnatural Signet, if its target has a hex or an enchantment, and Armor of Unfeeling. The wiki says that
+/// they "do not take into account" what the target has: https://wiki.guildwars.com/wiki/Unnatural_Signet. But in recordings the signet was
+/// 37 to 61% of what 2,094 of their skills were followed by with a hex on the target, and 23 to 42% of 876 without one.
+const USUAL_SKILLS: [SkillId; 2] = [SkillId(934), SkillId(1232)];
+/// The chance of `THINKS_OF_SKILL` for these. Recorded heroes used them after 47 and 49% of their attacks with the skill ready.
+const THINKS_OF_USUAL_SKILL: f32 = 0.6;
+/// They choose these so many times as often as another skill of use. After 52% of their skills recorded mesmers used Unnatural Signet
+/// when it was ready, and without this it was 35%.
+const PREFERS_USUAL_SKILLS: f32 = 2.3;
+/// And shouts, which take no time. "Stand Your Ground!" was the first of 58% of 353 recorded fights and of 27% without this.
+const PREFERS_SHOUTS: f32 = 10.0;
+/// Others that they choose more often. A healer with somebody hurt used Spirit Transfer, which takes a quarter of a second, about as
+/// often as its two other healing skills together, and without this a third of that. Rejuvenation was used 5 to 7 times in a minute with
+/// somebody hurt and the last one gone, and 3 times without this. Shelter was the first skill of its hero in 40% of 353 fights, and the
+/// other three rituals in 7 to 15%. Spirit Light was used 15% less often with somebody to use it on than without this.
+const PREFERS: [(SkillId, f32); 4] = [
+    (SPIRIT_LIGHT, 0.65),
+    (SkillId(962), 2.0),
+    (REJUVENATION, 2.5),
+    (SkillId(982), 3.0),
+];
+/// Below half of the health it is the other way around: 44% of the first heals were Spirit Light and 16% Mend Body and Soul, 100 times in
+/// recordings of twenty maps, and 31 and 26% without this.
+const SPIRIT_LIGHT: SkillId = SkillId(915);
+const PREFERS_SPIRIT_LIGHT_BELOW: (f32, f32) = (0.5, 2.0);
+/// And two that they often do not think of although they are of use. With Lamentation ready and a foe in reach it was 15% of what they did
+/// next, 3,101 times, and 30% without this. https://wiki.guildwars.com/wiki/Lamentation only says that a spirit has to be near. Blood is
+/// Power was used 17.5 times in a minute with somebody below half of the energy, and 20 times without this.
+const THINKS_SELDOM_OF: [(SkillId, f32); 2] = [(SkillId(916), 0.38), (SkillId(119), 0.7)];
 /// Reviving and interrupting do not wait for that.
 const AT_ONCE: u8 = 1;
+/// Healing somebody comes next.
+const HEALING: u8 = 2;
 
 // Punishing Shot: "AI will use this for the damage and not the interrupt", https://wiki.guildwars.com/wiki/Punishing_Shot. Disrupting
 // Stab: "The AI will use this skill to start an attack chain, without regard to its interruption effect"
@@ -198,8 +266,14 @@ pub(super) enum Only {
     All,
     Healing,
     Interrupting,
-    /// Everything that is not used on a foe, and interrupts.
-    Helping,
+    /// Interrupts, and what heroes use all the time.
+    Usual,
+    /// Shouts and stances for whoever uses them.
+    AtOnce,
+    /// Skills for whoever uses them that need no time before they work.
+    WithoutCasting,
+    /// Everything but what is kept up.
+    WithoutRenewing,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
     /// skills.
     Some {
@@ -259,6 +333,19 @@ fn hurts_around_holder((when, deed): &(When, Deed)) -> bool {
 fn strengthens_attacks(stay: &Stay) -> bool {
     let mut gives = stay.gives.iter();
     gives.any(|it| matches!(it, Gives::StrikeHarder(points) if *points > 0))
+}
+
+fn is_usual(skill: &SimSkill, target: Option<&Unit>) -> bool {
+    let does_more = |unit: &Unit| {
+        let mut staying = unit.staying.iter();
+        staying.any(|it| is_hex(it) || it.kind == SkillKind::Enchantment)
+    };
+    USUAL_SKILLS.contains(&skill.data.id)
+        && (skill.aim != Aim::Foe || target.is_some_and(does_more))
+}
+
+fn is_hex(it: &Staying) -> bool {
+    it.kind == SkillKind::Hex && it.stay.condition.is_none()
 }
 
 fn removes_hexes(does: &Does) -> bool {
@@ -534,18 +621,24 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            let heals =
-                |deed: &Deed| deed.heals_target() && skill.aim.is_ally() && !skill.heals_aside;
             let waits = waits_for_wounds(&skill).is_some();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
                 Only::All => false,
-                Only::Healing => {
-                    !(waits || skill.deeds.iter().any(heals)) || !falls_back_on(&skill)
-                }
+                Only::Healing => !(waits || heals_somebody(&skill)) || !falls_back_on(&skill),
                 Only::Interrupting => !unit.waits_to_interrupt(&skill),
-                Only::Helping => skill.aim == Aim::Foe && !skill.deeds.iter().any(interrupts),
+                Only::Usual => {
+                    let target = aim.map(|it| &self.units[it]);
+                    !unit.waits_to_interrupt(&skill) && !is_usual(&skill, target)
+                }
+                Only::AtOnce => !skill.is_instant() || skill.aim != Aim::Own,
+                Only::WithoutCasting => {
+                    !skill.data.activation.is_zero()
+                        || skill.data.weapon != 0
+                        || skill.aim != Aim::Own
+                }
+                Only::WithoutRenewing => skill.is_kept_up,
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
@@ -584,17 +677,52 @@ impl World {
         }
         // Those that are as urgent as each other come in no fixed order. To foes nothing is more urgent than the rest: recorded
         // ritualists and monks took any skill that was ready, and Ancestors' Rage four times as often as if they healed first
+        let usual = wishes.iter().filter(|(_, slot, target)| {
+            let target = self.find(*target).map(|it| &self.units[it]);
+            is_usual(&self.units[index].skills[*slot].skill, target)
+        });
+        let usual: Vec<_> = usual.map(|(_, slot, _)| *slot).collect();
         if !self.units[index].is_foe() {
+            let unit = &self.units[index];
+            let is_attacking = !unit.used_skill_last && matches!(unit.doing, Doing::Attack(_));
+            if unit.is_party() {
+                wishes.retain(|(urgency, slot, _)| {
+                    let skill = &unit.skills[*slot].skill;
+                    let often = match *urgency {
+                        _ if !is_attacking => 1.0,
+                        _ if usual.contains(slot) => THINKS_OF_USUAL_SKILL,
+                        HEALING => THINKS_OF_HEALING,
+                        _ => THINKS_OF_SKILL,
+                    };
+                    let seldom = THINKS_SELDOM_OF.iter().find(|(id, _)| *id == skill.data.id);
+                    let often = often * seldom.map_or(1.0, |(_, part)| *part);
+                    *urgency <= AT_ONCE || self.dice.roll() < often
+                });
+            }
             let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
             if first <= AT_ONCE || self.dice.roll() < URGENT_FIRST {
                 wishes.retain(|(urgency, ..)| *urgency == first);
             }
         }
         let unit = &self.units[index];
+        let is_dying = |id: AgentId| {
+            let target = self.find(id).map(|it| &self.units[it]);
+            target.is_some_and(|it| it.health_part() < PREFERS_SPIRIT_LIGHT_BELOW.0)
+        };
         let often = |&(_, slot, target): &(u8, usize, AgentId)| {
             let skill = &unit.skills[slot].skill;
             let often = match () {
-                () if !unit.is_foe() => return 1.0,
+                () if unit.is_party() && usual.contains(&slot) => return PREFERS_USUAL_SKILLS,
+                () if unit.is_party() && skill.kind == SkillKind::Shout => return PREFERS_SHOUTS,
+                () if unit.is_party() && skill.data.id == SPIRIT_LIGHT && is_dying(target) => {
+                    return PREFERS_SPIRIT_LIGHT_BELOW.1;
+                }
+                () if !unit.is_foe() => {
+                    let its = PREFERS
+                        .iter()
+                        .find(|(id, _)| aim.is_some() && *id == skill.data.id);
+                    return its.map_or(1.0, |(_, times)| *times);
+                }
                 () if self.can_touch_somebody(index, skill) => HARMS_WHO_IS_THERE,
                 () if self.harms_around_itself(index, skill) == Some(true) => HARMS_WHO_IS_THERE,
                 () if falls_back_on(skill) => FALLS_BACK,
@@ -615,6 +743,13 @@ impl World {
         let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
+    }
+
+    /// Whether somebody could heal another one now.
+    pub(super) fn has_healing_ready(&self, index: usize) -> bool {
+        let unit = &self.units[index];
+        let mut slots = unit.skills.iter().enumerate();
+        slots.any(|(slot, it)| heals_somebody(&it.skill) && unit.is_ready(slot, self.now))
     }
 
     /// Whether a foe has a skill ready that waits for somebody else's. Recorded foes began 50 of 55 such skills in the first 0.75 s of
@@ -704,6 +839,7 @@ impl World {
         aim: Option<usize>,
     ) -> Option<(u8, usize)> {
         let does = |wanted: fn(&Does) -> bool| skill.deeds.iter().any(|deed| wanted(&deed.what));
+        let (any, luck) = (self.dice.roll(), self.dice.roll());
         let own = &self.units[index];
         let me = own.id();
         let is_ally = |unit: &Unit| {
@@ -718,12 +854,14 @@ impl World {
             is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
         };
         let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestAnySpirit);
+        let mut parts = HEALS_BELOW.iter().filter(|_| own.is_party());
+        let its = parts.find(|(id, _)| *id == skill.data.id);
         let is_fight = aim.is_some() || self.units.iter().any(Unit::fights_party);
-        let (mend, in_fights) = HURT_FOR_MEND_IN_FIGHTS;
-        let below = match own.heals_below() {
-            below if costs_spirit => below.min(HURT_AT_A_COST),
-            _ if own.is_party() && is_fight && skill.data.id == mend => in_fights,
-            below => below,
+        let (id, in_fights) = HEALS_BELOW_IN_FIGHTS;
+        let below = match its {
+            Some(_) if is_fight && skill.data.id == id => in_fights,
+            Some((_, below)) => *below,
+            None => own.heals_below(),
         };
         let hurt = |spirits: bool| {
             let those = self.units.iter().enumerate().filter(|(_, unit)| {
@@ -755,16 +893,27 @@ impl World {
             return most_hurt.map(|(target, _)| (2, target));
         }
 
-        // In recordings of eight maps heroes used Spirit Light 437 times, and never on a minion. But they did so 78 of 606 times
-        // with Mend Body and Soul, which removes conditions, and 29 of 98 times with Remove Hex
+        // The player gets it first: 167 of the 202 times that they had a condition and somebody else too, Mend Body and Soul was for
+        // them, and so was every Remove Hex. Then come those with the most of them, 30 of 31 times. Else it is anybody: of 272 the
+        // first of the party got 122, the nearest 98 and the one with the least health 101, where 100 are by chance
         let with_one = |wanted: fn(&Staying) -> bool| {
-            self.units.iter().position(|unit| {
-                let is_minion = unit.minion.is_some() && !unit.is_against(own);
-                let is_near = is_ally(unit) || is_minion && unit.distance_to(own) <= range::SPIRIT;
-                let can_be_own = skill.aim != Aim::OtherAlly || unit.id() != me;
-                unit.is_up() && is_near && can_be_own && unit.staying.iter().any(wanted)
-            })
+            let count = |unit: &Unit| unit.staying.iter().filter(|it| wanted(it)).count();
+            let all = self.units.iter().enumerate();
+            let all = all.filter(|(_, it)| can_get(it) && count(it) > 0);
+            let mut all: Vec<_> = all.map(|(target, it)| (target, count(it))).collect();
+            if own.is_party() && all.first().is_some_and(|(target, _)| *target != 0) {
+                let most = all.iter().map(|(_, count)| *count).max();
+                all.retain(|(_, count)| Some(*count) == most);
+            }
+            let all: Vec<_> = all.into_iter().map(|(target, _)| target).collect();
+            let chosen = match all.first() {
+                Some(0) => 0,
+                _ if !own.is_party() => 0,
+                _ => (any * all.len() as f32) as usize,
+            };
+            all.get(chosen).copied()
         };
+        let with_condition = || with_one(|it| it.stay.condition.is_some());
 
         if does(|does| matches!(does, Does::Revive { .. } | Does::ReviveByAllies { .. })) {
             // Those who can revive others come first
@@ -818,53 +967,75 @@ impl World {
         if skill.aim.is_ally() {
             // https://wiki.guildwars.com/wiki/Spirit_Transfer: heroes use it within casting range of a spirit, also of the other side
             let has_spirit = self.spirit_to_drain(index).is_some();
+            // Of 480 recorded uses of Spirit Transfer 2 were outside of a fight
+            if costs_spirit && own.is_party() && !is_fight {
+                return None;
+            }
+            if !skill.heals_aside && skill.deeds.iter().any(Deed::heals_target) {
+                let mut deeds = skill.deeds.iter();
+                let removes = deeds.find(|deed| removes_conditions(&deed.what));
+                let ill = removes
+                    .filter(|deed| has_spirit || !goes_by_spirits(deed))
+                    .and_then(|_| with_condition());
+                // Whoever has a condition comes first: with somebody else hurt recorded Mend Body and Soul was for them 78 of 81 times.
+                // Only of the three times with somebody close to death two were for that one
+                let mut all = self.units.iter();
+                let is_dying = all.any(|unit| can_get(unit) && unit.health_part() < DYING);
+                if ill.is_some() && own.is_party() && !is_dying {
+                    return ill.map(|target| (HEALING, target));
+                }
+                let (id, often) = FOR_WOUNDS_TOO;
+                let is_seldom = own.is_party() && is_fight && !is_dying && skill.data.id == id;
+                let thinks = !is_seldom || luck < often;
+                let hurt = hurt(false).filter(|_| thinks && (has_spirit || !costs_spirit));
+                if let Some(target) = hurt {
+                    return Some((HEALING, target));
+                }
+                if ill.is_some() {
+                    return ill.map(|target| (3, target));
+                }
+                return self.minion_to_heal(index, skill).map(|it| (3, it));
+            }
             let mut deeds = skill.deeds.iter();
             let removes = deeds.find(|deed| removes_conditions(&deed.what));
-            let ill = removes
-                .filter(|deed| has_spirit || !goes_by_spirits(deed))
-                .and_then(|_| with_one(|it| it.stay.condition.is_some()));
-            if !skill.heals_aside && skill.deeds.iter().any(Deed::heals_target) {
-                // Heroes cure before they heal: with somebody else hurt, recorded Mend Body and Soul was for the one with a condition 78 of
-                // 81 times. Only of the three times with somebody close to death two were for that one
-                let is_dying = |unit: &Unit| can_get(unit) && unit.health_part() < DYING;
-                if own.is_party() && !self.units.iter().any(is_dying) {
-                    let ill = ill.filter(|it| self.units[*it].minion.is_none());
-                    if let Some(target) = ill {
-                        return Some((2, target));
-                    }
-                }
-                let hurt = hurt(false).filter(|_| has_spirit || !costs_spirit);
-                if let Some(target) = hurt {
-                    return Some((2, target));
-                }
-                if !does(removes_conditions) {
-                    return None;
-                }
-            }
-            if removes.is_some() {
-                return ill.map(|target| (3, target));
+            if let Some(deed) = removes {
+                return with_condition()
+                    .filter(|_| has_spirit || !goes_by_spirits(deed))
+                    .map(|target| (3, target));
             }
             if does(removes_hexes) {
-                let is_hex =
-                    |it: &Staying| it.kind == SkillKind::Hex && it.stay.condition.is_none();
+                if own.is_party() && !own.noticed.hex {
+                    return None;
+                }
                 // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will prioritize targets with foes in range. The AI will only use
                 // this on party members, not other allies"
                 if does(|does| matches!(does, Does::Damage(..))) {
                     let units = self.units.iter().enumerate();
                     let hexed =
                         units.filter(|(_, unit)| can_get(unit) && unit.staying.iter().any(is_hex));
-                    let has_foes = |unit: &Unit| {
-                        let mut others = self.units.iter();
-                        others.any(|it| {
-                            it.can_be_hurt()
-                                && it.is_against(unit)
-                                && it.distance_to(unit) <= range::exact::NEARBY
-                        })
+                    // Of 85 recorded ones for one of several with foes near somebody 89% were on the one with the most of them, and
+                    // the player got 5 of 80 although it was hexed too
+                    let foes_beside = |unit: &Unit| {
+                        let foes = self.units.iter();
+                        let near = foes.filter(|it| it.can_be_hurt() && it.is_against(unit));
+                        near.filter(|it| it.distance_to(unit) <= range::exact::NEARBY)
+                            .count()
                     };
-                    let first = hexed.min_by_key(|(_, unit)| !has_foes(unit));
-                    return first.map(|(target, _)| (3, target));
+                    let chosen = hexed.min_by_key(|(target, unit)| {
+                        (std::cmp::Reverse(foes_beside(unit)), *target == 0)
+                    });
+                    return chosen.map(|(target, _)| (3, target));
                 }
-                return with_one(is_hex).map(|target| (3, target));
+                // 86 of 363 recorded ones were on minions
+                let on_minion = || {
+                    self.units.iter().position(|unit| {
+                        let is_ours = unit.minion.is_some() && !unit.is_against(own);
+                        let is_near = unit.is_up() && unit.distance_to(own) <= range::SPIRIT;
+                        is_ours && is_near && unit.staying.iter().any(is_hex)
+                    })
+                };
+                let hexed = with_one(is_hex).or_else(on_minion);
+                return hexed.map(|target| (3, target));
             }
             let gives_energy = does(|does| {
                 let gives = |it: &Gives| matches!(it, Gives::EnergyPips(pips) if *pips > 0.0);
@@ -876,7 +1047,10 @@ impl World {
                 let part = |unit: &Unit| unit.energy / unit.max_energy.max(1) as f32;
                 let units = self.units.iter().enumerate();
                 let tired = units.filter(|(_, unit)| {
-                    can_get(unit) && unit.max_energy > 0 && part(unit) < TIRED && !has_it(unit)
+                    // Not one of 1,104 recorded uses of Blood is Power was for an ally outside of the party
+                    let is_one_of_us = unit.is_party() || !own.is_party();
+                    let is_tired = unit.max_energy > 0 && part(unit) < TIRED;
+                    can_get(unit) && is_one_of_us && is_tired && !has_it(unit)
                 });
                 let most_tired = tired.min_by(|(_, a), (_, b)| part(a).total_cmp(&part(b)));
                 return most_tired.map(|(target, _)| (3, target));
@@ -911,15 +1085,9 @@ impl World {
         // Heroes also heal their minions and get energy between fights. In recordings of four maps they did so 107 times with Blood of
         // the Master and 135 times with Spirit Siphon while no foe was near
         let may = aim.is_some() || own.is_party();
-        let heals_all = does(|does| matches!(does, Does::HealUndead(_)));
-        if may && (heals_all || does(|does| matches!(does, Does::HealMinions(_)))) {
-            let minions = self.undead_beside(index).into_iter();
-            let minions = minions
-                .map(|it| &self.units[it])
-                .filter(|unit| heals_all || unit.minion.as_ref().is_some_and(|it| it.master == me));
-            let health: Vec<_> = minions.map(Unit::health_part).collect();
-            let usual = health.iter().sum::<f32>() / health.len().max(1) as f32;
-            return (!health.is_empty() && usual < HURT_MINIONS).then_some((5, index));
+        if may && does(|does| matches!(does, Does::HealUndead(_) | Does::HealMinions(_))) {
+            let sees = aim.is_some() || own.noticed.hurt_minions;
+            return (sees && self.has_hurt_minions(index)).then_some((5, index));
         }
         let mut deeds = skill.deeds.iter();
         let only_energy = deeds.all(|deed| {
@@ -942,6 +1110,38 @@ impl World {
             let urgency = if is_first { 1 } else { 5 };
             return (part < LITTLE_ENERGY).then_some((urgency, target));
         }
+        // https://wiki.guildwars.com/wiki/%22Fall_Back!%22: heroes use it to be faster, and not if all have something else for that,
+        // consumables too. It also heals those who walk. In recordings 96 of 148 were with somebody near below 80% of the health,
+        // about 3 in a minute, and there were 0.1 in a minute with more. Many of the others were with somebody crippled, or just
+        // after Essence of Celerity had ended
+        let speeds_up = skill
+            .deeds
+            .iter()
+            .find_map(|deed| match (&deed.what, deed.to) {
+                (Does::Leaves(stay), To::Party(range) | To::Allies(range))
+                    if stay.gives.iter().any(is_faster) =>
+                {
+                    Some(range)
+                }
+                _ => None,
+            });
+        if let Some(range) = speeds_up.filter(|_| own.is_party()) {
+            let those = self
+                .units
+                .iter()
+                .filter(|unit| unit.is_party() && unit.is_up() && unit.distance_to(own) <= range);
+            let heals = skill.deeds.iter().any(heals_each_second);
+            let (mut all, mut moving, mut slow, mut hurt) = (0, 0, false, false);
+            for unit in those {
+                all += 1;
+                moving += usize::from(unit.is_moving());
+                slow |= unit.speed_now() <= USUAL_SPEED;
+                hurt |= unit.is_moving() && unit.health_part() < HURT_ON_THE_WAY;
+            }
+            let thinks = aim.is_none() || luck < FOR_WALKERS_IN_FIGHTS;
+            let is_of_use = slow && 2 * moving >= all || heals && hurt && thinks;
+            return is_of_use.then_some((5, index));
+        }
         // Everything else only in a fight, except for what is always kept up
         let Some(aim) = aim else {
             return self.has_to_renew(index, skill).then_some((4, index));
@@ -954,8 +1154,17 @@ impl World {
             return (far || hurt(true).is_some()).then_some((3, index));
         }
         if does(|does| matches!(does, Does::Summon(_))) {
+            let waits = own.is_party() && skill.data.id == REJUVENATION;
+            let needs_healing = |unit: &Unit| {
+                can_get(unit)
+                    && unit.health_part() < below
+                    && unit.distance_to(own) <= range::exact::EARSHOT
+            };
+            let is_of_use = !waits || self.units.iter().any(needs_healing);
+            // Then it is a healing skill like others: with somebody hurt it was 10% of what recorded healers did, and 4% after them
+            let urgency = if waits { HEALING } else { 4 };
             let is_there = !own.renews(skill) && self.has_spirit_of(index, skill);
-            return (!is_there).then_some((4, index));
+            return (is_of_use && !is_there).then_some((urgency, index));
         }
         let eases_rituals = does(
             |does| matches!(does, Does::Leaves(stay) if stay.gives.contains(&Gives::EasyRituals)),
@@ -1000,31 +1209,10 @@ impl World {
         {
             return None;
         }
-        // https://wiki.guildwars.com/wiki/%22Fall_Back!%22: heroes use it to be faster, and not if all have something else for that
-        let speeds_up = skill
-            .deeds
-            .iter()
-            .find_map(|deed| match (&deed.what, deed.to) {
-                (Does::Leaves(stay), To::Party(range)) if stay.gives.iter().any(is_faster) => {
-                    Some(range)
-                }
-                _ => None,
-            });
-        if let Some(range) = speeds_up.filter(|_| own.is_party()) {
-            let those = self
-                .units
-                .iter()
-                .filter(|unit| unit.is_party() && unit.is_up() && unit.distance_to(own) <= range);
-            let (mut all, mut moving, mut slow) = (0, 0, false);
-            for unit in those {
-                all += 1;
-                moving += usize::from(unit.is_moving());
-                slow |= !unit.all_given().any(|it| is_faster(&it));
-            }
-            return (slow && 2 * moving >= all).then_some((5, index));
-        }
         match skill.aim {
-            Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
+            Aim::Own if skill.is_kept_up => {
+                (!self.has_long_enough(index, skill)).then_some((4, index))
+            }
             // Foes use these again as soon as they can. Of 83 recorded uses of Tranquil Was Tanasen, which is ready after 10 s and lasts
             // for 20, 36 were by somebody who had used it a while ago, mostly 11 to 15 s, and 14 of 56 of Grasping Was Kuurong after 20
             Aim::Own if own.is_foe() && skill.kind == SkillKind::Item => Some((5, index)),
@@ -1087,21 +1275,13 @@ impl World {
                 if skill.kind == SkillKind::Hex && has_it(target) {
                     return None;
                 }
-                // In recordings heroes used Empathy 248 times, and only on warriors, rangers and assassins, although Kappas and
-                // Mantid Drones, who are elementalists and necromancers, attack hand to hand too
-                let mut stays = skill.deeds.iter().filter_map(|deed| match &deed.what {
-                    Does::Leaves(stay) => Some(stay),
-                    _ => None,
-                });
-                let mut waits = stays.by_ref().flat_map(|stay| &stay.on);
-                // And Mistrust 301 times, and only on necromancers, elementalists and mesmers: none on monks or ritualists
-                let is_wrong = waits.any(|(when, _)| match when {
-                    When::Attacks => !is_fighter(target),
-                    When::SpellFailed => !is_attacking_caster(target),
-                    _ => false,
-                });
-                if is_wrong && self.units[index].is_party() {
+                if self.units[index].is_party() && !is_right_for(skill, target) {
                     return None;
+                }
+                // A hero does not let it wait for its other skills: with one ready and such a foe in reach, recorded ones used Signet
+                // of Lost Souls after one second, and simulated ones without this after three
+                if self.units[index].is_party() && only_below(skill).is_some() {
+                    return Some((AT_ONCE, aim));
                 }
                 Some((5, aim))
             }
@@ -1264,6 +1444,65 @@ impl World {
         })
     }
 
+    /// The minion near it with the least health, if a hero heals it with this skill.
+    fn minion_to_heal(&self, index: usize, skill: &SimSkill) -> Option<usize> {
+        let own = &self.units[index];
+        let can_be = own.noticed.hurt_minion && !NOT_FOR_MINIONS.contains(&skill.data.id);
+        let minion = self.hurt_minion(index).filter(|_| can_be)?;
+        (self.units[minion].distance_to(own) <= skill.range).then_some(minion)
+    }
+
+    /// Whether so many minions have little health that heroes heal all of them at once.
+    pub(super) fn has_hurt_minions(&self, index: usize) -> bool {
+        // By the page of Verata's Sacrifice, heroes also count the minions of others for it
+        let (least, below) = HURT_MINIONS;
+        let minions = self.undead_beside(index).into_iter();
+        let hurt = minions.filter(|it| self.units[*it].health_part() < below);
+        hurt.count() >= least
+    }
+
+    /// The one of the party's minions near it that needs healing most.
+    pub(super) fn hurt_minion(&self, index: usize) -> Option<usize> {
+        let own = &self.units[index];
+        let minions = self.undead_beside(index).into_iter().filter(|&it| {
+            let minion = &self.units[it];
+            minion.health_part() < HURT_MINION && minion.distance_to(own) <= range::exact::SPELL
+        });
+        let health = |it: &usize| self.units[*it].health_part();
+        minions.min_by(|a, b| health(a).total_cmp(&health(b)))
+    }
+
+    /// Whether somebody on its side, near enough to be helped, has a hex.
+    pub(super) fn is_somebody_hexed(&self, index: usize) -> bool {
+        let own = &self.units[index];
+        self.units.iter().any(|unit| {
+            let is_ours = (unit.is_somebody() || unit.minion.is_some()) && !unit.is_against(own);
+            is_ours
+                && unit.is_up()
+                && unit.distance_to(own) <= range::SPIRIT
+                && unit.staying.iter().any(is_hex)
+        })
+    }
+
+    /// It does something about what it noticed, and has to look again for the next time.
+    pub(super) fn forget_noticed(&mut self, index: usize, slot: usize, target: AgentId) {
+        let target = self.find(target).map(|it| &self.units[it]);
+        let is_minion = target.is_some_and(|it| it.minion.is_some());
+        let own = &mut self.units[index];
+        let skill = &own.skills[slot].skill;
+        let heals_all =
+            |deed: &Deed| matches!(deed.what, Does::HealUndead(_) | Does::HealMinions(_));
+        if skill.deeds.iter().any(heals_all) {
+            own.noticed.hurt_minions = false;
+        }
+        if skill.deeds.iter().any(|deed| removes_hexes(&deed.what)) {
+            own.noticed.hex = false;
+        }
+        if is_minion && skill.aim.is_ally() {
+            own.noticed.hurt_minion = false;
+        }
+    }
+
     /// A dead pet is brought back first, a hurt one is healed, and the rest is for fights.
     fn use_for_pet(
         &self,
@@ -1343,7 +1582,7 @@ impl World {
             (unit.is_fought() || own.is_foe() && own.fights(unit) && unit.can_be_hurt())
                 && unit.spirit.is_none()
                 && unit.distance_to(own) <= skill.range
-                && !(is_hex && unit.has_from(skill.data.id, None))
+                && !(is_hex && (unit.has_from(skill.data.id, None) || !is_right_for(skill, unit)))
                 && !(removes
                     && !unit
                         .staying
@@ -1483,6 +1722,12 @@ fn only_below(skill: &SimSkill) -> Option<u32> {
     all?.into_iter().max()
 }
 
+/// Whether it is for healing somebody, and does not only do that beside something else.
+fn heals_somebody(skill: &SimSkill) -> bool {
+    let heals = |deed: &Deed| deed.heals_target();
+    skill.aim.is_ally() && !skill.heals_aside && skill.deeds.iter().any(heals)
+}
+
 /// See [`WAITS_FOR_WOUNDS`].
 fn waits_for_wounds(skill: &SimSkill) -> Option<f32> {
     let mut those = WAITS_FOR_WOUNDS.iter();
@@ -1512,6 +1757,22 @@ pub(super) fn is_fighter(unit: &Unit) -> bool {
     }
 }
 
+/// Whether a hex that waits for attacks or failed spells is of use on this one. In recordings heroes used Empathy 248 times, and only
+/// on warriors, rangers and assassins, although Kappas and Mantid Drones, who are elementalists and necromancers, attack hand to hand
+/// too. And Mistrust 301 times, and only on necromancers, elementalists and mesmers: none on monks or ritualists.
+fn is_right_for(skill: &SimSkill, target: &Unit) -> bool {
+    let stays = skill.deeds.iter().filter_map(|deed| match &deed.what {
+        Does::Leaves(stay) => Some(stay),
+        _ => None,
+    });
+    let mut waits = stays.flat_map(|stay| &stay.on);
+    waits.all(|(when, _)| match when {
+        When::Attacks => is_fighter(target),
+        When::SpellFailed => is_attacking_caster(target),
+        _ => true,
+    })
+}
+
 /// Of a profession whose spells mostly harm others.
 fn is_attacking_caster(unit: &Unit) -> bool {
     use Profession::{Elementalist, Mesmer, Necromancer};
@@ -1531,6 +1792,15 @@ fn removes_conditions(does: &Does) -> bool {
 /// Whether it does nothing without a spirit.
 pub(super) fn goes_by_spirits(deed: &Deed) -> bool {
     deed.only_if == OnlyIf::SpiritNear || deed.count.is_some_and(|it| it.of == Per::SpiritNear)
+}
+
+/// As "Fall Back!" does with those who walk.
+fn heals_each_second(deed: &Deed) -> bool {
+    let Does::Leaves(stay) = &deed.what else {
+        return false;
+    };
+    let mut on = stay.on.iter();
+    on.any(|(when, deed)| *when == When::EachSecond && deed.what.gives_health())
 }
 
 fn is_faster(gives: &Gives) -> bool {
