@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use gw_core::*;
+use gw_sim::fight::*;
 use gw_sim::*;
 
 const HEALING_SIGNET: SkillId = SkillId(1);
@@ -54,4 +55,36 @@ fn a_real_skill_costs_and_lasts_what_it_does_in_the_game() {
 #[test]
 fn a_skill_that_does_not_exist_has_no_numbers() {
     assert!(SimSkill::real(SkillId(60_000), 12, Effect::Nothing).is_none());
+}
+
+/// The wurm of the Desolation gives the player fewer skills, also right after or in the middle of a skill from a place that the new bar
+/// does not have.
+#[test]
+fn another_skill_bar_forgets_the_last_skill_of_the_old_one() {
+    let spell = |id: u32| {
+        let heals = Deed::new(Does::Heal(10), To::Own);
+        SimSkill::new(id, Effect::Nothing)
+            .activation(ms(1_000))
+            .does(SkillKind::Spell, Aim::Own, [heals])
+    };
+    for (waits, casts) in [(300, vec![4]), (1_500, vec![3, 4])] {
+        let player = (1..=3).fold(Character::new(), |player, id| player.skill(spell(id)));
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(field).player(player).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let use_skill = |slot: u8| {
+            let slot = SkillSlot::new(slot).unwrap();
+            sim.send(&Command::UseSkill { slot, target: None }).unwrap();
+        };
+        use_skill(3);
+        session.sleep(ms(waits)).unwrap();
+        sim.world(|world| world.change_skills(&[spell(4)]));
+        use_skill(1);
+        session.sleep(ms(2_000)).unwrap();
+        let done = sim.log().into_iter().filter_map(|entry| match entry.what {
+            Happened::SkillUsed { skill, .. } => Some(skill.0),
+            _ => None,
+        });
+        assert_eq!(done.collect::<Vec<_>>(), casts, "after {waits} ms");
+    }
 }

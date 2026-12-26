@@ -617,7 +617,23 @@ impl Unit {
         Self::new(agent, Role::Companion { way }, 480)
     }
 
+    /// Another skill bar. A skill that is not in the same place any more is stopped and forgotten.
     pub fn set_skills(&mut self, skills: &[SimSkill]) {
+        let is_still_there = |slot: &usize| {
+            let ids = (self.skills.get(*slot), skills.get(*slot));
+            matches!(ids, (Some(old), Some(new)) if old.skill.data.id == new.data.id)
+        };
+        let last_used = self.last_used.filter(is_still_there);
+        let last_stopped = self.last_stopped.filter(is_still_there);
+        let form_slot = self.form_slot.filter(is_still_there);
+        let is_stopped = self
+            .cast
+            .as_ref()
+            .is_some_and(|cast| !is_still_there(&cast.slot));
+        if is_stopped {
+            self.stop_cast();
+        }
+        (self.last_used, self.last_stopped, self.form_slot) = (last_used, last_stopped, form_slot);
         self.skills = skills.iter().map(Slot::new).collect::<Vec<_>>().into();
         // They tell places in the bar before
         (self.last_used, self.last_stopped) = (None, None);
