@@ -484,6 +484,86 @@ fn a_foe_attacks_those_who_keep_it_from_its_target() {
     assert!(all.iter().all(|it| heroes.contains(&it.2)), "{all:?}");
 }
 
+/// In 3,600 recorded choices of foes who shoot it was the part of the health that somebody had lost that counted, and hardly how many points
+/// were left.
+#[test]
+fn foes_rather_shoot_at_somebody_wounded_than_at_somebody_with_fewer_points() {
+    let part_on_wounded = |seed| {
+        let hero = |health| {
+            let fighter = Fighter::new(20).armor(60);
+            Character::new().health(health).fighter(fighter)
+        };
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let weak = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(2_400));
+        let map = (0..6).fold(map, |map, _| map.foe(archer(1_000.0).fighter(weak.clone())));
+        let scenario = Scenario::new(map).player(hero(2_000)).seed(seed);
+        let sim = scenario
+            .hero(HeroId(1), hero(800))
+            .hero(HeroId(2), hero(400));
+        let sim = sim.start();
+        let heroes = sim.world(|world| world.heroes());
+        for _ in 0..100 {
+            // 600 points, and the other one has 400
+            sim.world(|world| world.set_health(heroes[0].id, 0.6));
+            wait(&sim, 200);
+        }
+        let all = attacks(&sim);
+        let on = |hero: usize| all.iter().filter(|it| it.2 == heroes[hero].id).count();
+        (on(0), on(1))
+    };
+    let all = (1..=10).map(part_on_wounded);
+    let (wounded, whole) = all.fold((0, 0), |sum, it| (sum.0 + it.0, sum.1 + it.1));
+    assert!(wounded > 3 * whole, "{wounded} and {whole}");
+}
+
+/// When one of the party went 200 to 300 away from recorded foes who fight hand to hand, the next attack was on somebody else in 52% of 149
+/// cases.
+#[test]
+fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
+    let turns = |seed: &u64| {
+        let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(600.0));
+        let sim = Scenario::new(map).player(hero.clone()).seed(*seed);
+        let sim = sim.hero(HeroId(1), hero.clone()).start();
+        let of_foe = |sim: &Sim| {
+            let foe = foes(sim)[0].id;
+            let all = attacks(sim).into_iter().filter(|it| it.1 == foe);
+            all.map(|it| it.2).collect::<Vec<_>>()
+        };
+        while of_foe(&sim).is_empty() {
+            wait(&sim, 50);
+        }
+        let first = of_foe(&sim)[0];
+        let at = foes(&sim)[0].position;
+        sim.world(|world| {
+            let player = world.player().unwrap().id;
+            let hero = world.heroes()[0].id;
+            for id in [player, hero] {
+                let place = if id == first {
+                    Position::new(at.x, at.y + 300.0)
+                } else {
+                    Position::new(at.x, at.y - 100.0)
+                };
+                if id == player {
+                    world.put_player(place);
+                } else {
+                    world.put(id, place);
+                }
+            }
+        });
+        let before = of_foe(&sim).len();
+        for _ in 0..100 {
+            wait(&sim, 50);
+            if let Some(next) = of_foe(&sim).get(before) {
+                return *next != first;
+            }
+        }
+        false
+    };
+    let part = (1..=100).filter(turns).count() as f32 / 100.0;
+    assert!((0.4..1.0).contains(&part), "{part}");
+}
+
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
 #[test]
 fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
