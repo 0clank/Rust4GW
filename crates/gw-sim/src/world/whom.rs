@@ -34,7 +34,7 @@ struct Worth {
 
 /// To those who fight hand to hand somebody is worth less for each foe beside it but the first one. In 2,800 recorded choices it was
 /// 0.8 less for an attack, 0.35 for an attack skill and 0.3 for a spell. The wiki does not say it.
-const OF_EACH_MORE_BESIDE_IT: f32 = -0.5;
+const OF_EACH_MORE_BESIDE_IT: f32 = -0.8;
 
 /// First targets in a fight, and all later ones, of attacks from afar.
 const TO_COMING_SHOOTERS: Worth = Worth {
@@ -49,36 +49,38 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     last: 0.0,
 };
 const TO_SHOOTERS: Worth = Worth {
-    way: -0.0028,
-    way_to_spirit: -0.0048,
-    way_to_minion: -0.0034,
-    health: -0.0105,
-    wounds: 0.7,
+    way: -0.0022,
+    way_to_spirit: -0.004,
+    way_to_minion: -0.0028,
+    health: -0.0085,
+    wounds: 0.4,
     spirit: -0.05,
     minion: 0.65,
-    company: 2.25,
+    company: 2.0,
     last: 0.0,
 };
-/// The same for those who have to stand next to their target. They run past somebody only on their way to the first one.
+/// The same for those who have to stand next to their target. At the blow it is always one of the nearest, whomever they went for. So the
+/// way counts here as it did two seconds before the first blow, in 930 recorded cases, and at the moment when their last target died, in
+/// 310: 42% went for the nearest one then.
 const TO_COMING_FIGHTERS: Worth = Worth {
-    way: -0.04,
-    way_to_spirit: -0.04,
-    way_to_minion: -0.04,
-    health: -0.017,
-    wounds: 4.1,
-    spirit: -3.7,
-    minion: -0.6,
-    company: 2.6,
+    way: -0.007,
+    way_to_spirit: -0.007,
+    way_to_minion: -0.007,
+    health: -0.014,
+    wounds: 1.2,
+    spirit: -3.2,
+    minion: -0.4,
+    company: 2.2,
     last: 0.0,
 };
 const TO_FIGHTERS: Worth = Worth {
-    way: -0.1,
-    way_to_spirit: -0.1,
-    way_to_minion: -0.1,
-    health: -0.019,
-    wounds: 4.5,
-    spirit: -4.0,
-    minion: -1.3,
+    way: -0.013,
+    way_to_spirit: -0.013,
+    way_to_minion: -0.013,
+    health: -0.012,
+    wounds: 1.2,
+    spirit: -2.4,
+    minion: 0.1,
     company: 2.15,
     last: 0.0,
 };
@@ -95,24 +97,24 @@ const TO_SHOTS: Worth = Worth {
     last: 1.7,
 };
 const TO_FIRST_BLOWS: Worth = Worth {
-    way: -0.021,
-    way_to_spirit: -0.021,
-    way_to_minion: -0.021,
-    health: -0.014,
+    way: -0.009,
+    way_to_spirit: -0.009,
+    way_to_minion: -0.009,
+    health: -0.012,
     wounds: 0.0,
-    spirit: -1.6,
+    spirit: -1.2,
     minion: 1.1,
-    company: 2.0,
+    company: 1.7,
     last: 1.7,
 };
 const TO_BLOWS: Worth = Worth {
-    way: -0.062,
-    way_to_spirit: -0.062,
-    way_to_minion: -0.062,
-    health: -0.02,
-    wounds: 1.2,
-    spirit: -3.9,
-    minion: -0.4,
+    way: -0.014,
+    way_to_spirit: -0.014,
+    way_to_minion: -0.014,
+    health: -0.012,
+    wounds: 0.0,
+    spirit: -2.3,
+    minion: 0.6,
     company: 1.2,
     last: 1.4,
 };

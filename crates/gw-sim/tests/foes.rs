@@ -400,7 +400,7 @@ fn foes_choose_those_with_less_armor() {
 }
 
 /// In 2,800 recorded choices of foes who fight hand to hand a target was worth less for each foe beside it but the first. If only the first
-/// one counted, all eight would choose the same one in 70% of the fights.
+/// one counted, all eight would choose the same one in 11% of the fights.
 #[test]
 fn foes_who_fight_hand_to_hand_do_not_all_choose_the_same_one() {
     let all_on_one = |seed: &u64| {
@@ -419,7 +419,36 @@ fn foes_who_fight_hand_to_hand_do_not_all_choose_the_same_one() {
         first.is_some() && firsts.all(|it| it == first)
     };
     let part = (1..=200).filter(all_on_one).count() as f32 / 200.0;
-    assert!((0.4..0.6).contains(&part), "{part}");
+    assert!(part < 0.08, "{part}");
+}
+
+/// Recorded foes who fight hand to hand went for the nearest one of us two seconds before their first blow in 32% of 930 cases, and simulated
+/// ones in 48%. So whoever was 100 in front of the others got the first blow of 93% of these foes.
+#[test]
+fn foes_run_past_whoever_is_a_little_in_front() {
+    let on_first = |seed| {
+        let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = (0..6).fold(map, |map, it| map.foe(foe(1_100.0 + 50.0 * it as f32)));
+        let sim = Scenario::new(map).player(hero.clone()).seed(seed);
+        let sim = sim.hero(HeroId(1), hero.clone()).hero(HeroId(2), hero);
+        let sim = sim.start();
+        let first = sim.world(|world| {
+            let heroes = world.heroes();
+            world.put(heroes[0].id, Position::new(100.0, 0.0));
+            world.put(heroes[1].id, Position::new(0.0, 100.0));
+            heroes[0].id
+        });
+        wait(&sim, 10_000);
+        let all = attacks(&sim);
+        let of = |foe: &Agent| all.iter().find(|it| it.1 == foe.id).map(|it| it.2);
+        foes(&sim)
+            .iter()
+            .filter(|foe| of(foe) == Some(first))
+            .count()
+    };
+    let part = (1..=60).map(on_first).sum::<usize>() as f32 / 360.0;
+    assert!((0.5..0.8).contains(&part), "{part}");
 }
 
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
@@ -527,7 +556,7 @@ fn a_foe_that_is_called_and_finds_nobody_gives_up() {
     assert!((900.0..1_100.0).contains(&at[15]), "{at:?}");
 }
 
-/// In recordings the first one that a foe walks to and attacks is near it then, and was not two seconds before.
+/// In recordings the first one that a foe walks to and attacks is near it then, and was often not two seconds before.
 #[test]
 fn foes_turn_to_somebody_nearer_on_their_way() {
     let touch = Deed::new(Does::Damage(10, None), To::Target);
@@ -561,7 +590,7 @@ fn foes_turn_to_somebody_nearer_on_their_way() {
             .filter(|it| it.1 != hero)
             .collect::<Vec<_>>();
         let on_hero = first.iter().filter(|it| it.2 == hero).count();
-        assert!(on_hero >= 5, "{on_hero} of {}", first.len());
+        assert!(on_hero >= 2, "{on_hero} of {}", first.len());
     }
 }
 
