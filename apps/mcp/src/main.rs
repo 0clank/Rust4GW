@@ -37,7 +37,7 @@ mcp facts --skill NAME
 mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--with NAME]
-             [--bot FILE] [--skills-in-order] [--stone NAME]
+             [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--json]
 mcp simulated [N]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
@@ -72,7 +72,9 @@ mcp simulated [N]
                or a mission does, such as \"Domain of Slow\". It can be there several times. --bot plays
                another JSON bot, and --skills-in-order uses the skills of the player from 1 to 8 and not by the rules in
                skills, as sweeps of Python bots do. --stone gives the player summoning stones of a kind, such as
-               LEGIONNAIRE_SUMMONING_CRYSTAL. MAP as for way
+               LEGIONNAIRE_SUMMONING_CRYSTAL. --party takes a party with everything it wears and has eaten from a JSON file,
+               as the build editor in tools/build-editor writes them. --json prints statistics of each run, one line each, for
+               a program. MAP as for way
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
   CLIENT       process ID of the game client, needed if several are running";

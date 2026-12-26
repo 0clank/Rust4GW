@@ -388,6 +388,7 @@ impl Party {
                 other_energy: other.map(|(energy, _)| **energy),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
                 worn: member.worn.clone(),
+                bow: None,
                 endless: member.endless.clone(),
             }
         });
@@ -553,6 +554,8 @@ pub struct SeenBuild {
     pub used: BTreeMap<u32, u32>,
     /// Armor and what is in its hands. Only from a recording, not from the database.
     pub worn: Vec<Worn>,
+    /// Which kind of bow it holds. The game does not tell, so no recording has it.
+    pub bow: Option<String>,
     /// Effects that it had without an end, such as Hard mode and the blessings of priests. Only from a recording, not from the
     /// database.
     pub endless: BTreeSet<u32>,

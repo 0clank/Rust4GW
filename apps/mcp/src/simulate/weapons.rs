@@ -6,7 +6,7 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
-use gw_record::world::{Held, Numbers, Skill, WeaponNumbers};
+use gw_record::world::{Held, Numbers, SeenBuild, Skill, WeaponNumbers};
 use gw_sim::Flight;
 use gw_sim::fight::{DamageKind, Fighter};
 
@@ -456,10 +456,13 @@ pub fn of_foe(
 }
 
 /// What a character holds in its first weapon set. `None` if it is not recorded.
-pub fn of_character(worn: &[Worn], ranks: &BTreeMap<String, u32>, all: &Weapons) -> Option<Weapon> {
+pub fn of_character(build: &SeenBuild, all: &Weapons) -> Option<Weapon> {
+    let (worn, ranks) = (&build.worn, &build.ranks);
+    let mut bows = ["flatbow", "hornbow", "longbow", "shortbow"].into_iter();
+    let bow = bows.find(|it| build.bow.as_deref() == Some(*it));
     let names = [
         ("TYPE_AXE", "axe"),
-        ("TYPE_BOW", "recurve bow"),
+        ("TYPE_BOW", bow.unwrap_or("recurve bow")),
         ("TYPE_DAGGER", "daggers"),
         ("TYPE_HAMMER", "hammer"),
         ("TYPE_SCYTHE", "scythe"),
@@ -804,11 +807,44 @@ mod tests {
         let worn = [item(36, 8, "08259827"), item(24, 9, "09269827")];
         let with = |spear, command| {
             let ranks = [("Spear Mastery", spear), ("Command", command)];
-            let ranks = ranks.map(|(name, rank)| (name.to_owned(), rank)).into();
-            let weapon = of_character(&worn, &ranks, &weapons()).unwrap();
-            (weapon.damage, shield(&worn, &ranks))
+            let build = SeenBuild {
+                ranks: ranks.map(|(name, rank)| (name.to_owned(), rank)).into(),
+                worn: worn.to_vec(),
+                ..SeenBuild::default()
+            };
+            let weapon = of_character(&build, &weapons()).unwrap();
+            (weapon.damage, shield(&worn, &build.ranks))
         };
         assert_eq!(with(8, 9), ((14, 25), 16));
         assert_eq!(with(7, 8), ((4, 8), 8));
+    }
+    /// https://wiki.guildwars.com/wiki/Bow
+    #[test]
+    fn a_bow_is_the_one_that_was_chosen() {
+        let held = |bow: Option<&str>| {
+            let build = SeenBuild {
+                worn: vec![Worn {
+                    model: 0,
+                    kind: 5,
+                    sets: 0,
+                    damage: Some((15, 28)),
+                    shield: None,
+                    needs: 0,
+                    customised: false,
+                    upgrades: Vec::new(),
+                    mods: String::new(),
+                }],
+                bow: bow.map(str::to_owned),
+                ..SeenBuild::default()
+            };
+            let weapon = of_character(&build, &weapons()).unwrap();
+            (weapon.name, weapon.time, weapon.reach)
+        };
+        assert_eq!(
+            held(Some("flatbow")),
+            ("flatbow", 2.0, range::exact::LONGBOW)
+        );
+        let recurve = ("recurve bow", 2.4, range::exact::RECURVE_BOW);
+        assert_eq!(held(None), recurve);
     }
 }
