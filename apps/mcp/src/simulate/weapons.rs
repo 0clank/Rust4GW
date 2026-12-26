@@ -71,6 +71,10 @@ pub struct Weapon {
     more_targets: usize,
     /// The chance of a double strike for each rank, and once more.
     strikes_twice: u32,
+    /// The usual attribute of its type, if it is made for another one. Double strikes still go by it.
+    usual: Option<String>,
+    /// What else it can need, with its kind of damage then.
+    others: BTreeMap<String, Option<String>>,
 }
 
 impl Weapon {
@@ -94,6 +98,8 @@ impl Weapon {
             pierces: numbers.armor_penetration,
             more_targets: numbers.more_targets as usize,
             strikes_twice: numbers.double_strike,
+            usual: None,
+            others: numbers.other_attributes.clone(),
         })
     }
 
@@ -122,16 +128,19 @@ impl Weapon {
         self
     }
 
-    /// Wands and staves do the kind of damage of the attribute that they are for.
+    /// Wands and staves do the kind of damage of the attribute that they are for. The rank in it decides how hard any other weapon
+    /// hits.
     pub fn with_attribute(mut self, attribute: &str) -> Self {
-        if self.attribute.is_none() {
-            self.kind = kind_of_wand(attribute).unwrap_or(self.kind);
+        if let Some(damage) = self.others.get(attribute) {
+            self.kind = damage.as_deref().map_or(self.kind, damage_kind);
+        }
+        if self.attribute.as_deref().is_some_and(|it| it != attribute) {
+            self.usual = self.attribute.replace(attribute.to_owned());
         }
         self
     }
 
-    /// `rank` is that of its attribute.
-    pub fn of_fighter(&self, fighter: Fighter, rank: Option<u32>) -> Fighter {
+    pub fn of_fighter(&self, fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
         let time = Duration::from_secs_f32(self.time);
         let fighter = fighter
             .weapon(self.damage, self.kind, time)
@@ -158,13 +167,13 @@ impl Weapon {
             "scythe" => fighter.critical_factor(1.09),
             _ => fighter,
         };
-        let Some(rank) = rank else {
+        let Some(attribute) = self.attribute.as_deref() else {
             return fighter;
         };
-        // https://wiki.guildwars.com/wiki/Double_strike: 2% without any rank
-        let fighter = fighter.strikes_twice(self.strikes_twice * (rank + 1));
-        let attribute = self.attribute.as_deref().unwrap_or(OWN_WEAPON);
-        fighter.weapon_rank(attribute, rank)
+        // https://wiki.guildwars.com/wiki/Double_strike: by Dagger Mastery, and 2% without any rank
+        let usual = rank(self.usual.as_deref().unwrap_or(attribute));
+        let fighter = fighter.strikes_twice(self.strikes_twice * (usual + 1));
+        fighter.weapon_rank(attribute, rank(attribute))
     }
 }
 
@@ -182,25 +191,6 @@ fn kind_of(name: &str) -> DamageKind {
         // Bows, daggers and spears
         _ => DamageKind::Piercing,
     }
-}
-
-/// https://wiki.guildwars.com/wiki/Holy_damage, https://wiki.guildwars.com/wiki/Dark_damage, https://wiki.guildwars.com/wiki/Chaos_damage
-/// and https://wiki.guildwars.com/wiki/Lightning_damage say it for each attribute. The others are elemental.
-fn kind_of_wand(attribute: &str) -> Option<DamageKind> {
-    Some(match attribute {
-        "Healing Prayers" | "Protection Prayers" | "Smiting Prayers" | "Divine Favor" => {
-            DamageKind::Holy
-        }
-        "Air Magic" | "Channeling Magic" | "Spawning Power" => DamageKind::Lightning,
-        "Fire Magic" => DamageKind::Fire,
-        "Water Magic" => DamageKind::Cold,
-        "Earth Magic" => DamageKind::Earth,
-        // Chaos and dark damage
-        "Fast Casting" | "Domination Magic" | "Illusion Magic" | "Inspiration Magic"
-        | "Energy Storage" | "Blood Magic" | "Soul Reaping" | "Curses" | "Death Magic"
-        | "Communing" | "Restoration Magic" => DamageKind::Other,
-        _ => return None,
-    })
 }
 
 pub fn by_name(name: &'static str, all: &Weapons) -> Option<Weapon> {
@@ -634,7 +624,7 @@ mod tests {
         assert_eq!(of("512", Profession::Warrior).reach, range::exact::TOUCH);
     }
 
-    /// https://wiki.guildwars.com/wiki/Holy_damage
+    /// https://wiki.guildwars.com/wiki/Wand and https://wiki.guildwars.com/wiki/Staff
     #[test]
     fn wands_do_the_damage_of_their_attribute() {
         let held = |name, attribute| {
@@ -642,8 +632,47 @@ mod tests {
             weapon.with_attribute(attribute).kind
         };
         assert_eq!(held("wand", "Healing Prayers"), DamageKind::Holy);
+        assert_eq!(held("wand", "Divine Favor"), DamageKind::Fire);
+        assert_eq!(held("wand", "Death Magic"), DamageKind::Cold);
         assert_eq!(held("wand", "Channeling Magic"), DamageKind::Lightning);
+        assert_eq!(held("staff", "Mysticism"), DamageKind::Holy);
         assert_eq!(held("axe", "Healing Prayers"), DamageKind::Slashing);
+    }
+
+    /// An anniversary scythe that needs 9 Soul Reaping, anniversary daggers that need 9 Leadership, and usual daggers.
+    /// https://wiki.guildwars.com/wiki/Anniversary_scythe and https://wiki.guildwars.com/wiki/Double_strike
+    #[test]
+    fn anniversary_weapons_go_by_the_attribute_that_they_need() {
+        let ranks = |name: &str| match name {
+            "Soul Reaping" => 16,
+            "Leadership" => 15,
+            "Dagger Mastery" => 12,
+            _ => 0,
+        };
+        let held = |name, attribute| {
+            let weapon = by_name(name, &weapons()).unwrap().with_attribute(attribute);
+            (
+                weapon.kind,
+                format!("{:?}", weapon.of_fighter(Fighter::new(20), ranks)),
+            )
+        };
+        let (kind, scythe) = held("scythe", "Soul Reaping");
+        assert_eq!(kind, DamageKind::Other);
+        assert!(
+            scythe.contains(r#"weapon_attribute: Some("Soul Reaping")"#),
+            "{scythe}"
+        );
+        assert!(scythe.contains(r#""Soul Reaping": 16"#), "{scythe}");
+        for (attribute, rank) in [("Leadership", 15), ("Dagger Mastery", 12)] {
+            let (kind, daggers) = held("daggers", attribute);
+            assert_eq!(kind, DamageKind::Piercing);
+            assert!(
+                daggers.contains(&format!("{attribute:?}: {rank}")),
+                "{daggers}"
+            );
+            // 2% for each of 12 ranks in Dagger Mastery, and 2% more
+            assert!(daggers.contains("strikes_twice: 26"), "{daggers}");
+        }
     }
 
     /// Codes that were recorded together with a wand for Smiting Prayers, an icy staff and a sword. The bits above only show how

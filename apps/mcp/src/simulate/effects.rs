@@ -1239,10 +1239,12 @@ mod tests {
     /// Summon Spirits gave 87 health in all recordings. Shielding Hands also helps against stolen health.
     #[test]
     fn spirits_and_stolen_health_go_by_the_wiki() {
-        let allegiance = super::super::rank_of_title("Allegiance rank");
-        assert_has(2100, allegiance, &["CallSpirits", "GainHealth(87)"]);
-        let sunspear = super::super::rank_of_title("Sunspear rank");
-        assert_has(2110, sunspear, &["StealHealth(15)", "heals_master: 20"]);
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let basics = world::basics(&home).unwrap();
+        let summons = &["CallSpirits", "GainHealth(87)"];
+        assert_has(2100, basics.rank_of_title("Allegiance rank"), summons);
+        let vampirism = &["StealHealth(15)", "heals_master: 20"];
+        assert_has(2110, basics.rank_of_title("Sunspear rank"), vampirism);
         assert_has(299, 12, &["LessPointsAndStolen(15)"]);
         assert_has(1152, 0, &["StrikeTwice(100)", "lasts: 30s"]);
     }

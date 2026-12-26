@@ -101,6 +101,10 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `door` | Levels of the ground that were closed at some time, from the `doors` lines of recordings. They can be open at another time |
 | `animal`, `area_animal` | From the wiki: the kinds of animals that can be tamed, and which of them an area has with their level. It does not say where they stand |
 | `seen_animal` | Recorded: each animal of a map once, with the place where it was first seen. They walk around, so one of the same kind within 1000 is the same. Pets of the party are not in here. The view `animal_on_map` tells which can be tamed |
+| `character_level`, `attribute_cost` | From the wiki: health, energy and attribute points that the player and heroes have at each level by themselves, and what each rank of an attribute costs. `rule` has how much energy Energy Storage gives, and the highest rank |
+| `title_rank` | The titles that PvE-only skills go by: the highest rank from the wiki, and the one that the simulation takes for the player if nobody says it |
+| `blessing` | From the wiki: what the blessings of the Kurzicks and Luxons give the player |
+| `weapon_attribute` | From the wiki: the attributes that each kind of weapon, shield and focus can need, also those of the anniversary weapons, and the kind of damage that goes with them |
 | `consumable`, `consumable_effect` | From the wiki: what conset, sweets and the like give, by the effect that a recording shows, in the words of `skill_effect` |
 | `seen_build`, `seen_build_skill`, `seen_build_rank`, `seen_build_value` | Recorded: each skill bar of the party, how long it was in fights, how often it used each skill in them, its ranks without and with consumables, its health and energy, and how far heroes stood from the player. All visits together, without names |
 | `seen_party_speed`, `seen_party_effect`, `seen_spirit` | Recorded: how fast the party walked with which effects, how long effects on it lasted, and how often its spirits attacked |

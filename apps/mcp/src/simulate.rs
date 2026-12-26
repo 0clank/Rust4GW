@@ -50,7 +50,8 @@ use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
+    self, Amount, Basics, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor,
+    SeenBuild, Skill,
 };
 use gw_sim::fight::{
     Attributes, DamageKind, Deed, Does, Fighter, Gives, SkillKind, Stay, To, Which,
@@ -99,11 +100,6 @@ const LEVEL_OF_PLAYER: u8 = 20;
 /// lives, and the bot gives them back with the next feast.
 // The numbers are in the table consumable
 const USED: [u32; 9] = [2520, 2521, 2522, 1934, 1945, 2604, 2605, 2649, 3174];
-/// Blessings of the Kurzicks and of the Luxons, which only the player gets and keeps when it dies. One of each side counts. The 25
-/// health that they give too are in the recorded health already.
-// https://wiki.guildwars.com/wiki/Blessing and Blessing_of_the_Luxons
-const BLESSINGS: [[u32; 2]; 2] = [[593, 912], [1946, 1947]];
-const HEALTH_PIPS_OF_BLESSING: i32 = 3;
 /// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
 const ENERGY_OF_PLAYER: u32 = 70;
 const ENERGY_OF_HERO: u32 = 52;
@@ -150,10 +146,6 @@ const SLOWEST_PATROL: f32 = 75.0;
 /// runs on its patrol. Fewer looks can be foes that only catch up with the others.
 const WALKING: f32 = 250.0;
 const RUNS_IN_LOOKS: u32 = 5;
-/// Rank of a title of the player, if it is not written down. In recordings, Sunspear is this.
-const RANK_OF_TITLE: u32 = 5;
-/// In all recordings Summon Spirits gave the 87 health of this rank.
-const RANK_OF_ALLEGIANCE: u32 = 4;
 
 /// The rank of a foe in hard mode that is not in the database.
 fn usual_rank(attribute: &str, profession: Option<Profession>, level: u8) -> u32 {
@@ -190,15 +182,6 @@ fn are_bosses_strong(map: MapId, places: &[String]) -> bool {
     !places.iter().any(|it| it == "Prophecies") && !MAPS_OF_USUAL_BOSSES.contains(&map.0)
 }
 
-/// The rank of the title that a skill goes by.
-fn rank_of_title(name: &str) -> u32 {
-    match name {
-        "Allegiance rank" => RANK_OF_ALLEGIANCE,
-        // 3,979 points in the recordings
-        "Norn rank" => 1,
-        _ => RANK_OF_TITLE,
-    }
-}
 /// In hard mode. Measured: the time between two attacks is mostly multiplied with 0.67, and foes used Pain, Wanderlust, Water
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
@@ -800,6 +783,7 @@ struct Loader<'a> {
     places: Vec<String>,
     kinds: BTreeMap<u32, Kind>,
     weapons: weapons::Weapons,
+    basics: Arc<Basics>,
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By model and level, in percent.
     strengths: BTreeMap<(u32, u8), u32>,
@@ -829,6 +813,7 @@ impl<'a> Loader<'a> {
             places: Vec::new(),
             kinds: kinds.collect(),
             weapons: world::weapons(home)?,
+            basics: Arc::new(world::basics(home)?),
             strengths: strengths
                 .map(|(model, level, it)| ((model, level), it))
                 .collect(),
@@ -896,13 +881,7 @@ impl<'a> Loader<'a> {
             let (true, Some(title)) = (is_here, title) else {
                 continue;
             };
-            let rank = |name: &str| {
-                if name.ends_with(" rank") {
-                    rank_of_title(name)
-                } else {
-                    0
-                }
-            };
+            let rank = |name: &str| self.basics.rank_of_title(name);
             let known = world::skills_by_id(self.home, &[skill])?;
             let read = known.first();
             let read = read.and_then(|it| effects::read(skill, it, rank, 0.0));
@@ -997,10 +976,8 @@ impl<'a> Loader<'a> {
             self.skills.insert(id, Arc::new(skill));
             id
         };
-        let rank = |name: &str| match name.ends_with(" rank") {
-            true => rank_of_title(name),
-            false => 0,
-        };
+        let basics = self.basics.clone();
+        let rank = |name: &str| basics.rank_of_title(name);
         let skill = self.skill(id, range::exact::ADJACENT, &Arc::default(), &rank);
         skill.ok_or_else(|| format!("{name} cannot be simulated"))
     }
@@ -1237,7 +1214,7 @@ impl<'a> Loader<'a> {
             known.unwrap_or_else(|| usual_rank(name, profession, level))
         };
         // https://wiki.guildwars.com/wiki/Primary_attribute
-        let stored = 3 * rank(bonuses::ENERGY_STORAGE);
+        let stored = self.basics.energy_of_energy_storage * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
             .speed(speed.unwrap_or(SPEED))
             .moves_faster(MOVES_FASTER_IN_HARD_MODE)
@@ -1260,8 +1237,8 @@ impl<'a> Loader<'a> {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
         // The rank of its weapon is that of its attack skills: the greatest hits of 13 recorded kinds on spirits fit 19 or 20
-        let rank_with_it = |name| if weapon.has_rank { rank(name) } else { 0 };
-        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank_with_it));
+        let rank_with_it = |name: &str| if weapon.has_rank { rank(name) } else { 0 };
+        fighter = weapon.of_fighter(fighter, rank_with_it);
         if weapon.is_held {
             fighter = fighter.ignores_armor(ARMOR_IGNORED_BY_FOES);
         }
@@ -1469,7 +1446,7 @@ impl<'a> Loader<'a> {
     /// The player and the heroes of a recording, or without one those with the builds that were seen most in all recordings.
     fn party(&mut self, team: Option<&Path>) -> Answer<(Character, Vec<(HeroId, Character)>)> {
         let (builds, heroes) = match team {
-            Some(recording) => (world::team(recording)?, usize::MAX),
+            Some(recording) => (world::team(self.home, recording)?, usize::MAX),
             None => (world::builds(self.home)?, HEROES),
         };
         let consumables = self.used()?;
@@ -1591,6 +1568,7 @@ impl<'a> Loader<'a> {
         let profession = build.profession.as_deref().and_then(profession_of);
         let secondary = build.secondary.as_deref().and_then(profession_of);
         let more_ranks = eaten("ranks");
+        let basics = self.basics.clone();
         let rank = |name: &str| match build.ranks.get(name) {
             // Recorded: a ritualist had 5 of Soul Reaping with and without food, because it is not of its professions
             Some(rank) if bonuses::can_have(profession, secondary, name) => {
@@ -1598,12 +1576,15 @@ impl<'a> Loader<'a> {
             }
             Some(rank) => *rank,
             None if name == effects::HALF_THE_LEVEL => 10,
-            None if name.ends_with(" rank") => rank_of_title(name),
-            None => 0,
+            None => basics.rank_of_title(name),
         };
-        let blessings = BLESSINGS.iter();
-        let blessings = blessings.filter(|of| of.iter().any(|id| build.endless.contains(id)));
-        let blessed = blessings.count() as i32 * HEALTH_PIPS_OF_BLESSING;
+        // One of each side counts. The health that they give too is in the health of the build already
+        let blessings = basics.blessings.iter();
+        let blessings = blessings.filter(|it| build.endless.contains(&it.effect));
+        let blessings: BTreeMap<_, _> = blessings
+            .map(|it| (&it.side, it.health_regeneration))
+            .collect();
+        let blessed: i32 = blessings.values().sum();
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         // Each multiplies: a player with Essence of Celerity, 20%, and a Birthday Cupcake, 25%, was recorded with 216 of 288 while
         // Crippled. The simulated game has the limit, because it is for skills too
@@ -1632,7 +1613,7 @@ impl<'a> Loader<'a> {
             .armor(armor)
             .avoids_criticals(most("immune").clamp(0, 100) as u32)
             .lent_armor(sum("armor"))
-            .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
+            .stored_energy(basics.energy_of_energy_storage * rank(bonuses::ENERGY_STORAGE))
             .energy_pips(energy_of(profession).1)
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips((sum("health_regeneration") + blessed) as f32)
@@ -1644,7 +1625,7 @@ impl<'a> Loader<'a> {
         let fighter = bonuses::of_fighter(fighter, rank);
         let held = weapons::of_character(build, &self.weapons);
         let mut fighter = match &held {
-            Some(held) => held.of_fighter(fighter, held.attribute.as_deref().map(rank)),
+            Some(held) => held.of_fighter(fighter, rank),
             None => fighter,
         };
         let reach = held.map_or(range::exact::SPELL, |it| it.reach);
@@ -1675,7 +1656,7 @@ impl<'a> Loader<'a> {
             .filter(|_| kinds.any(|it| it == SkillKind::Item));
         let other = other.unwrap_or(energy);
         fighter = fighter.energy_of_weapon(energy.abs_diff(other));
-        let health = build.max_health.unwrap_or(480);
+        let health = build.max_health.unwrap_or(basics.health);
         let mut character = Character::new()
             .health(health.saturating_sub(eaten("max_health")))
             .energy(energy.max(other).saturating_sub(eaten("max_energy")))
