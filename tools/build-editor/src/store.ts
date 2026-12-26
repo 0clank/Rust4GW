@@ -1,4 +1,4 @@
-// Teams that stay in this browser, and links that carry one.
+// Teams that stay in this browser.
 
 import type { Basics } from "./facts";
 import { readTeam, type Team } from "./team";
@@ -42,25 +42,4 @@ export function forgetTeam(basics: Basics, name: string): Team[] {
   const all = savedTeams(basics).filter((it) => it.name !== name);
   write(SAVED, all);
   return all;
-}
-
-async function through(bytes: Uint8Array<ArrayBuffer>, by: CompressionStream | DecompressionStream) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(by)).arrayBuffer());
-}
-
-/** The part of a link after `#team=`. */
-export async function packed(team: Team): Promise<string> {
-  const bytes = await through(new TextEncoder().encode(JSON.stringify(team)), new CompressionStream("deflate-raw"));
-  const letters = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
-  return btoa(letters).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
-export async function unpacked(basics: Basics, code: string): Promise<Team | null> {
-  try {
-    const letters = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
-    const bytes = await through(Uint8Array.from(letters, (it) => it.charCodeAt(0)), new DecompressionStream("deflate-raw"));
-    return readTeam(basics, JSON.parse(new TextDecoder().decode(bytes)));
-  } catch {
-    return null;
-  }
 }

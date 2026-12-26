@@ -24,6 +24,8 @@ npm run dev                    # then open http://localhost:5180
 
 The page stays on this computer: nobody else can open it. For a server there is a container: [docs/hosting.md](../../docs/hosting.md).
  Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
+  "Copy link to this simulation" also takes the map, the number of runs and the chance along. The link holds all of that and the server
+  stores nothing, so whoever opens it sees the same runs played again. After an update of the simulation they can end in another way.
 
 ## Where it has its facts from
 

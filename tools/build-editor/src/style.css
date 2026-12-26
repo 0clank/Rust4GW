@@ -904,10 +904,8 @@ ul.words {
 .simulation,
 .results {
   display: grid;
-  gap: 18px;
-}
-
-.results {
+  /* Wide tables are moved sideways, and not the whole page */
+  grid-template-columns: minmax(0, 1fr);
   gap: 34px;
 }
 
