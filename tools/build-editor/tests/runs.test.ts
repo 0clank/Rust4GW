@@ -68,7 +68,7 @@ test("says why a party died", () => {
     "The whole party died once. The first time was in the fight at 1:05, after it had killed 1 Yeti.",
     "2 foes are still alive: 2 Yeti.",
     "Yeti did 90% of the damage to the party, mostly with plain attacks.",
-    "The party lost 1,000 health in hits and was healed for only 100.",
+    "The party lost 1,000 health in hits, and was healed for only 100.",
     "Died most often: Gwen (4 times).",
     "Gwen had fewer than 5 energy for 45% of the time in fights.",
   ]);

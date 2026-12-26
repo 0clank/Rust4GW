@@ -193,7 +193,8 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
     add("bad", `${worst.name} did ${part}% of the damage to the party${with_}.`);
   }
   if (deaths.length > 0 && taken > 0 && healed < taken * LITTLE_HEALING) {
-    add("bad", `The party lost ${number(taken)} health in hits and was healed for only ${number(healed)}.`);
+    const how = healed < 1 ? "nobody healed it" : `was healed for only ${number(healed)}`;
+    add("bad", `The party lost ${number(taken)} health in hits, and ${how}.`);
   }
   const died = run.members
     .map((member, at) => ({ name: team.members[at]?.name ?? `Member ${at + 1}`, deaths: member.deaths }))
