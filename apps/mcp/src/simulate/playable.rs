@@ -97,11 +97,11 @@ mod tests {
         let id = |it: &Value| it["id"].as_u64().unwrap();
         let mut loader = super::super::Loader::new(&home).unwrap();
         loader.is_hard = false;
-        // Saoshang Trail, and Imperial Sanctum
-        for (map, is_mission) in [(313, false), (226, true)] {
+        // Saoshang Trail, only recorded in hard mode, and Imperial Sanctum, recorded in both
+        for (map, is_mission, seen_in_other_mode) in [(313, false, true), (226, true, false)] {
             let listed = all.iter().find(|it| id(it) == map).unwrap();
             assert_eq!(listed["is_mission"], is_mission);
-            assert_eq!(listed["normal"]["seen_in_other_mode"], true);
+            assert_eq!(listed["normal"]["seen_in_other_mode"], seen_in_other_mode);
             let place = loader.map(MapId(map as u32), None).unwrap();
             assert_eq!(place.mission.is_some(), is_mission);
         }
