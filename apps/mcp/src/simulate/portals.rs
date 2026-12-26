@@ -1,7 +1,7 @@
 //! The exits of a simulated map, and where a party stands that comes in through one.
 
 use gw_core::{MapId, Position, Trapezoid, Walkable};
-use gw_data::connections::{self, EarlyExit};
+use gw_data::connections;
 use gw_engine::pathing::WalkMap;
 use gw_sim::{Map, Scenario};
 
@@ -55,12 +55,9 @@ pub fn best_way_in(
     closed: &[u32],
 ) -> Option<Position> {
     let mut walkable = ground.clone();
-    walkable.exits = Some(portals.iter().map(|it| it.at).collect());
+    let exits = portals.iter().flat_map(|it| [it.at, it.begins]);
+    walkable.exits = Some(exits.collect());
     let mut map = WalkMap::new(&walkable);
-    map.close_early_exits(portals.iter().map(|it| EarlyExit {
-        at: it.at,
-        begins: it.begins,
-    }));
     map.set_closed_planes(closed);
     let gets_to = |way: &Position| {
         // Who comes in begins too close to the exit, and walks away from it first

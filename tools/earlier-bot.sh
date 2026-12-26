@@ -55,6 +55,12 @@ take_out() {
         fail "The bot has changed since then, and these changes do not fit to $version."
     fi
 }
+# Changes a file with a command of sed
+change() {
+    local blob
+    blob=$(git show ":$1" | sed "$2" | git hash-object -w --stdin)
+    git update-index --cacheinfo "100644,$blob,$1"
+}
 for commit in "${later[@]}"; do
     take_out "$commit^" "$commit"
 done
@@ -63,10 +69,13 @@ if [ "$version" = 0.1.0 ]; then
     for commit in "${faster[@]}"; do
         take_out "$commit^" "$commit"
     done
+    # Of what this changed in simulate.rs, only the lines that tell the bot where foes are belong to the bot. The others are about where
+    # a party comes in, so they are the simulated game
+    bot=(crates/gw-engine crates/gw-json skills)
     take_out "$from" "$to"
+    change apps/mcp/src/simulate.rs "/^ *let known_foes = /d; /^ *choices.known_foes = /d"
 fi
-manifest=$(git show :Cargo.toml | sed "s/^version = \".*\"$/version = \"$version\"/" | git hash-object -w --stdin)
-git update-index --cacheinfo "100644,$manifest,Cargo.toml"
+change Cargo.toml "s/^version = \".*\"$/version = \"$version\"/"
 tree=$(git write-tree)
 unset GIT_INDEX_FILE
 
