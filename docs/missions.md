@@ -22,11 +22,16 @@ cargo run -p mcp --release -- simulate "Zen Daijun" --normal
 It is played by the bot that the file of the mission names, or by the one of `--bot FILE`, such as a bot made from a recording. The result says when
 each goal was reached, when each step happened, whether the mission was won, and the reward for that time.
 
-| Mission | With the team of the recording | Recorded |
-|---|---|---|
-| Imperial Sanctum | won in 6 of 6 runs, after about 1:13 | 1:51 |
-| Zen Daijun | won in 23 of 24 runs, after about 8:42 | about 23:00, by hand and with every foe |
-| Unwaking Waters | won in 6 of 6 runs, after about 2:59 | 2:49 |
+| Mission | Mode | Simulated with the team of the recording | Recorded |
+|---|---|---|---|
+| Imperial Sanctum | hard | won in 60 of 60 runs, after about 2:18 | 1:51 |
+| Imperial Sanctum | normal | won in 60 of 60 runs, after about 1:33 | 1:21 |
+| Unwaking Waters | hard | won in 59 of 60 runs, after about 2:55 | 2:49 |
+| Unwaking Waters | normal | won in 60 of 60 runs, after about 2:52, and 5:04 to 5:24 if Kuunavang gets away | 5:45, where she got away |
+| Zen Daijun | hard | won in 135 of 150 runs, after about 7:52 | about 23:00, by hand and with every foe |
+| Zen Daijun | normal | won in 60 of 60 runs, after about 6:14 | not yet |
+
+The two recordings in normal mode are runs of the bot in the real game.
 
 ## The file of a mission
 
@@ -43,7 +48,7 @@ each goal was reached, when each step happened, whether the mission was won, and
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
 | `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `only_for_itself` are skills that it uses on nobody else. `fights` describes one whom the database does not know |
-| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode |
+| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one |
 | `bells` | Something to use that calls allies: `{"at": [x, y], "calls": "TEAM", "comes_to": [x, y]}`. It does nothing while one of them lives |
 | `steps` | What happens |
 
@@ -54,6 +59,7 @@ Places are `[x, y]`, or `[x, y, plane]` if the plane is not 0. An ally whose dea
 ### Steps
 
 A step happens once: when everything in `needs` has been true, and `later` seconds after that. A step without `needs` counts from the beginning.
+With `"unless": "NAME"` it does not happen any more once the step with that name has.
 
 | In `needs` | True when |
 |---|---|
@@ -114,10 +120,11 @@ lasting damage sooner, stand further apart and flee longer: https://wiki.guildwa
   the foes who do not notice it, and stays near Togo.
 - **Unwaking Waters**: the party and eight henchmen of the other faction follow the dragon Kuunavang down a spiral. Gates open when she has
   75, 50 and 25% of her health left. The guards of the next gate come again every two minutes until it opens. At 25% everybody is brought to the temple,
-  where she is fought once more.
+  where she is fought once more. If she is not killed in one go, she flies to the next gate six seconds after she has lost half of her health. The guards of
+  each gate stand there with one of two line-ups, and set out once the party comes near.
 
 ## What is still missing
 
 - The skill that Kuunavang gives, and the pet of the henchman Aurora.
-- Where Kuunavang is after the second and the third gate is a guess.
+- When Kuunavang flies to the second gate, if only the first is open, and where she is then, are guesses. No recording has shown it.
 - Recordings do not say when a cutscene runs.

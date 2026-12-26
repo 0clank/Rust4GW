@@ -4,8 +4,9 @@
 	"sources": [
 		"The pages of the henchmen: they have the skills of henchmen in Factions here, and only Aeson and Zho have a list for this mission. All that they used in the recording is on them. The saved page of Sister Tai does not have the names, so hers are those of the recording",
 		"https://wiki.guildwars.com/wiki/Unwaking_Waters: the goal, the gates at 75, 50 and 25%, the foes who come again every two minutes, the temple, and the times for the rewards",
-		"Recording of 2026-12-26, 21:05: where everybody is, when the first gate opens and the henchmen come, how Kuunavang flies up to the second gate, when foes run down the spiral, and that everybody was in the temple as soon as she had 25% left. The wiki says so too about teams that are fast enough, and otherwise that it happens near zero",
-		"Guesses, because neither tells it: that she flies on to the next gate 30 s after one has opened, and where she is then"
+		"Recording of 2026-12-26, 21:05, in hard mode: where everybody is, when the first gate opens and the henchmen come, and that everybody was in the temple as soon as Kuunavang had 25% left. The wiki says so too about teams that are fast enough, and otherwise that it happens near zero",
+		"Recording of 2026-12-26 of the bot, in normal mode, where she got away: the other line-ups of the groups, where the guards of each gate set out and which way they run, when she flies away once the second gate is open, her way, and how she meets the party before the third gate",
+		"Guesses, because neither tells it: when she flies away if only the first gate is open, and where she is then. She stayed for 14 s in the recordings, until they went on otherwise"
 	],
 	"start": [12095, -3983],
 	"leads_to": 277,
@@ -58,6 +59,16 @@
 			{"model": 3893, "level": 26, "at": [7691, -4015]},
 			{"model": 3886, "level": 26, "at": [7455, -4362]},
 			{"model": 3900, "level": 26, "at": [7751, -5211]}
+		], "or": [
+			[
+				{"model": 3914, "level": 26, "at": [8384, -5131]},
+				{"model": 3914, "level": 26, "at": [8325, -5072]},
+				{"model": 3914, "level": 26, "at": [8093, -5239]},
+				{"model": 3886, "level": 26, "at": [8181, -5252]},
+				{"model": 3879, "level": 26, "at": [8112, -5229]},
+				{"model": 3886, "level": 26, "at": [8148, -5036]},
+				{"model": 3900, "level": 26, "at": [8499, -5128]}
+			]
 		]},
 		{"name": "the one behind them", "foes": [
 			{"model": 3922, "level": 26, "at": [6129, -5292]}
@@ -72,6 +83,18 @@
 			{"model": 3881, "level": 26, "at": [-861, 1329]},
 			{"model": 3900, "level": 26, "at": [-589, 1726]},
 			{"model": 3922, "level": 26, "at": [-1090, 1491]}
+		], "or": [
+			[
+				{"model": 3888, "level": 26, "at": [-514, 1910]},
+				{"model": 3916, "level": 26, "at": [-634, 2040]},
+				{"model": 3909, "level": 26, "at": [-652, 2135]},
+				{"model": 3909, "level": 26, "at": [-839, 1992]},
+				{"model": 3881, "level": 26, "at": [-860, 1980]},
+				{"model": 3900, "level": 26, "at": [-798, 2012]},
+				{"model": 3881, "level": 26, "at": [-374, 2378]},
+				{"model": 3922, "level": 26, "at": [-435, 2287]},
+				{"model": 3888, "level": 26, "at": [-787, 2219]}
+			]
 		]},
 		{"name": "the guards of the second gate", "foes": [
 			{"model": 3916, "level": 26, "at": [1910, 6970]},
@@ -80,6 +103,15 @@
 			{"model": 3881, "level": 26, "at": [2164, 6718]},
 			{"model": 3888, "level": 26, "at": [2201, 7038]},
 			{"model": 3859, "level": 30, "at": [2406, 7275]}
+		], "or": [
+			[
+				{"model": 3895, "level": 26, "at": [2132, 6932]},
+				{"model": 3858, "level": 30, "at": [2293, 6901]},
+				{"model": 3881, "level": 26, "at": [2210, 7024]},
+				{"model": 3895, "level": 26, "at": [2226, 7038]},
+				{"model": 3888, "level": 26, "at": [2427, 6974]},
+				{"model": 3909, "level": 26, "at": [2475, 6935]}
+			]
 		]},
 		{"name": "the guards of the third gate", "foes": [
 			{"model": 3854, "level": 30, "at": [4844, 1067]},
@@ -90,6 +122,17 @@
 			{"model": 3916, "level": 26, "at": [5009, 1396]},
 			{"model": 3873, "level": 26, "at": [5058, 1531]},
 			{"model": 3881, "level": 26, "at": [5081, 1583]}
+		], "or": [
+			[
+				{"model": 3873, "level": 26, "at": [5085, 1030]},
+				{"model": 3873, "level": 26, "at": [5022, 1000]},
+				{"model": 3895, "level": 26, "at": [5209, 1052]},
+				{"model": 3873, "level": 26, "at": [5200, 1168]},
+				{"model": 3888, "level": 26, "at": [5082, 1213]},
+				{"model": 3909, "level": 26, "at": [5150, 1412]},
+				{"model": 3855, "level": 30, "at": [4944, 1519]},
+				{"model": 3857, "level": 30, "at": [5015, 1651]}
+			]
 		]},
 		{"name": "the dragon in the temple", "foes": [
 			{"model": 4016, "level": 32, "at": [3227, 2878, 17], "name": "Enraged Kuunavang"}
@@ -110,18 +153,29 @@
 			{"open": 19}, {"end_refill": "the guards of the first gate"},
 			{"refill": {"team": "the guards of the second gate", "every": 120, "most": 5}}
 		]},
-		{"name": "Kuunavang flies to the second gate", "needs": [{"step": "the first gate opens"}], "later": 30, "does": [
-			{"fly": {"who": "Kuunavang", "way": [[1500, 100, 12], [250, 2300, 12], [900, 5000, 12], [2900, 5950, 12]], "speed": 532}}
+		{"name": "Kuunavang flies to the second gate", "needs": [{"step": "the first gate opens"}], "unless": "the second gate opens", "later": 30, "does": [
+			{"fly": {"who": "Kuunavang", "way": [[1478, 655, 12], [198, 2354, 12], [1076, 4600, 12], [2900, 5950, 12]], "speed": 532}}
+		]},
+		{"name": "the guards of the first gate come", "needs": [{"near": {"at": [2216, -2046], "within": 250}}], "does": [
+			{"walk": {"who": "the guards of the first gate", "speed": 383, "way": [[-426, 1653], [-396, 1186], [-200, 761], [208, 319], [1070, -979], [4200, -2857]]}}
 		]},
 		{"name": "the second gate opens", "needs": [{"below": {"who": "Kuunavang", "health": 0.5}}], "later": 2, "does": [
 			{"open": 18}, {"end_refill": "the guards of the second gate"},
 			{"walk": {"who": "the guards of the third gate", "speed": 383, "way": [
 				[5557, 1797], [5985, 2742], [6172, 3602], [6077, 4365], [5943, 5126], [5848, 5660],
-				[3100, 7150], [1910, 6970], [16, 5557], [-586, 3521], [-366, 1640], [1070, -979], [4200, -2857]
+				[3100, 7150], [1910, 6970], [16, 5557], [-35, 4509], [-519, 3894], [-684, 3590], [-600, 2790], [-500, 1580], [1070, -979], [4200, -2857]
 			]}}
 		]},
-		{"name": "Kuunavang flies to the third gate", "needs": [{"step": "the second gate opens"}], "later": 30, "does": [
-			{"fly": {"who": "Kuunavang", "way": [[4600, 5500, 12], [5600, 3700, 12], [5150, 2350, 12]], "speed": 532}}
+		{"name": "Kuunavang flies to the third gate", "needs": [{"below": {"who": "Kuunavang", "health": 0.5}}], "unless": "the third gate opens", "later": 6, "does": [
+			{"fly": {"who": "Kuunavang", "way": [
+				[3367, -1038, 12], [2348, -183, 12], [1478, 655, 12], [640, 1522, 12], [198, 2354, 12], [621, 3484, 12], [1076, 4600, 12], [2900, 5950, 12], [5834, 3806, 12]
+			], "speed": 532}}
+		]},
+		{"name": "the guards of the second gate come", "needs": [{"near": {"at": [-637, 3863], "within": 450}}], "does": [
+			{"walk": {"who": "the guards of the second gate", "speed": 383, "way": [[1495, 6422], [669, 5764], [16, 5557], [-586, 3521], [-366, 1640], [1070, -979], [4200, -2857]]}}
+		]},
+		{"name": "Kuunavang meets the party", "needs": [{"step": "Kuunavang flies to the third gate"}, {"near": {"at": [3300, 7130], "within": 500}}], "unless": "the third gate opens", "does": [
+			{"fly": {"who": "Kuunavang", "way": [[5689, 3967, 12], [4937, 4909, 12], [4321, 5882, 12], [5469, 4690, 12], [5259, 5023, 12]], "speed": 532}}
 		]},
 		{"name": "the third gate opens", "needs": [{"below": {"who": "Kuunavang", "health": 0.25}}], "does": [
 			{"open": 16}, {"leave": "Kuunavang"}, {"come": "the dragon in the temple"}, {"cinematic": 0.6}, {"bring": [3241, 4035, 17]}, {"close": 16},
