@@ -136,11 +136,9 @@ const HELPS_THE_HURT: f32 = 0.6;
 /// The same for skills that need no time before they work, such as shouts. With somebody hurt who walks, "Fall Back!" came after 2 to 3 s
 /// at any distance, and Soul Twisting was used once in a minute at any distance.
 const SHOUTS_ON_ITS_WAY: f32 = 0.5;
-/// How often in a second it begins with Shelter when the player fights somebody and none of its rituals recharges. The wiki says that
-/// heroes use Shelter, Union and Displacement when they have entered combat or aggroed a foe themselves
-/// (<https://wiki.guildwars.com/wiki/Shelter>). In recordings of twelve maps that fits all but the first Shelter of a fight: every foe
-/// was more than 1,500 from 32% of these, and from 4% of the later rituals. Without this it was 14 and 6%.
-const BEGINS_ON_ITS_WAY: f32 = 0.15;
+/// The same once the player fights somebody, but no foe is in reach of the hero yet. In recordings of 21 maps "Stand Your Ground!" was used
+/// 0.35 times in a second while it was ready and every foe was 1,300 to 2,500 away, and without this 0.1 times. The wiki does not say when.
+const SHOUTS_BEFORE_IT_IS_THERE: f32 = 0.35;
 /// How often in a second a hero notices that somebody has a hex. In recordings Shatter Hex and Remove Hex were begun within 2.5 s
 /// for 29% of 348 hexes, within 4 s for 47% and later for 16%, with the skill ready. Without this it was 53, 59 and 6%.
 const NOTICES_HEX: f32 = 0.3;
@@ -869,6 +867,8 @@ impl World {
             return self.units[index].doing;
         } else if goes_back {
             return self.on_its_way(index, flag);
+        } else if let Some(skill) = self.begins_before_it_is_there(index, flag) {
+            return skill;
         } else {
             let aim = self.target_of_hero(index, flag);
             // It only thinks of attacking right after a skill, and not in the middle of an attack
@@ -945,6 +945,18 @@ impl World {
         plan.filter(still_can).unwrap_or(doing)
     }
 
+    /// What a hero begins without a foe in its own reach, once there is one to fight: see [`Only::OnItsWay`].
+    fn begins_before_it_is_there(&mut self, index: usize, flag: Option<Position>) -> Option<Doing> {
+        let aim = self.target_of_hero(index, flag)?;
+        if self.expects_foe(index) {
+            return None;
+        }
+        if self.comes_true(SHOUTS_BEFORE_IT_IS_THERE * THINK.as_secs_f32()) {
+            self.shouts(index, Some(aim), flag);
+        }
+        self.wish_of_hero(index, Some(aim), Only::OnItsWay, flag)
+    }
+
     /// What a hero does on its way to the player: without a foe it still heals, raises and renews.
     fn on_its_way(&mut self, index: usize, flag: Option<Position>) -> Doing {
         if self.comes_true(SHOUTS_ON_ITS_WAY * THINK.as_secs_f32()) {
@@ -953,17 +965,7 @@ impl World {
                 return skill;
             }
         }
-        // It does not wait with Shelter until it is there, once the player has chosen a foe
-        let of_player = [self.called, self.followed, self.units[0].aim];
-        let aim = self.target_of_hero(index, flag);
-        let mut rituals = self.units[index].skills.iter();
-        let is_first =
-            rituals.all(|it| it.skill.kind != SkillKind::Ritual || it.ready_at <= self.now);
-        if is_first
-            && aim.is_some_and(|foe| of_player.contains(&Some(self.units[foe].id())))
-            && self.comes_true(BEGINS_ON_ITS_WAY * THINK.as_secs_f32())
-            && let Some(skill) = self.wish_of_hero(index, aim, Only::Shelter, flag)
-        {
+        if let Some(skill) = self.begins_before_it_is_there(index, flag) {
             return skill;
         }
         let back = Doing::Walk(self.place_of_hero(index));

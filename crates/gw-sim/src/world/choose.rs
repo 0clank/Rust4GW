@@ -13,7 +13,7 @@ use crate::fight::{
 };
 use crate::ms;
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Favor, Role, Unit};
+use crate::unit::{Doing, Favor, Role, Slot, Unit};
 
 /// Whoever has fought within this time still does.
 pub(super) const SAME_FIGHT: Duration = Duration::from_secs(4);
@@ -319,6 +319,19 @@ const PREFERS: [(SkillId, f32); 5] = [
     (SHELTER, 3.0),
 ];
 const SHELTER: SkillId = SkillId(982);
+/// What a hero begins without a foe in its own reach while the player fights one, and how often in a second it thinks of that. By the
+/// wiki they use Recuperation "as soon as combat has been entered" and Armor of Unfeeling "indiscriminately in combat", but Shelter, Union
+/// and Displacement once they "have entered combat or aggroed an enemy" themselves (<https://wiki.guildwars.com/wiki/Recuperation> and
+/// the pages of the others). In recordings of 21 maps they began Recuperation 0.13 times in a second while it was ready and every foe was
+/// 1,300 to 2,500 away, Shelter 0.21 times in the first 6 s of a fight, Armor of Unfeeling 0.06 times, and Union and Displacement
+/// 0.03 times each. Without this it was 0.1 times for Shelter and never for the others.
+const BEGINS_ON_ITS_WAY: [(SkillId, f32); 5] = [
+    (SHELTER, 0.35),
+    (SkillId(981), 0.16),
+    (SkillId(1232), 0.08),
+    (SkillId(911), 0.04),
+    (SkillId(1249), 0.04),
+];
 /// Below half of the health it is the other way around: 44% of the first heals were Spirit Light and 16% Mend Body and Soul, 100 times in
 /// recordings of twenty maps, and 31 and 26% without this.
 const SPIRIT_LIGHT: SkillId = SkillId(915);
@@ -354,7 +367,8 @@ pub(super) enum Only {
     WithoutRenewing,
     /// Only that.
     Renewing,
-    Shelter,
+    /// See [`BEGINS_ON_ITS_WAY`].
+    OnItsWay,
     /// What a foe has not weighed yet as the first thing that it does in a fight.
     First,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
@@ -756,6 +770,18 @@ impl World {
         hurt_at.is_some_and(|at| at + lately > self.now)
     }
 
+    /// Whether a hero thinks now of this one: see [`BEGINS_ON_ITS_WAY`].
+    fn begins_on_its_way(&mut self, index: usize, slot: usize) -> bool {
+        let skills = &self.units[index].skills;
+        let id = skills[slot].skill.data.id;
+        let its = BEGINS_ON_ITS_WAY.iter().find(|it| it.0 == id);
+        // Only the first Shelter of a fight comes this early
+        let is_ready = |it: &Slot| it.skill.kind != SkillKind::Ritual || it.ready_at <= self.now;
+        let is_late = id == SHELTER && !skills.iter().all(is_ready);
+        let often = its.filter(|_| !is_late).map_or(0.0, |it| it.1);
+        self.comes_true(often * THINK.as_secs_f32())
+    }
+
     /// A skill that would be of use now, with those that cannot wait before all others.
     pub(super) fn wished_skill(
         &mut self,
@@ -772,6 +798,8 @@ impl World {
                 self.units[index].skills[slot].missing_since = None;
                 continue;
             }
+            let begins = matches!(only, Only::OnItsWay) && self.begins_on_its_way(index, slot);
+            let unit = &self.units[index];
             let skill = unit.skills[slot].skill.clone();
             let waits = waits_for_wounds(unit, &skill).is_some();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
@@ -792,7 +820,7 @@ impl World {
                 }
                 Only::WithoutRenewing => skill.is_kept_up || heals_all_minions(&skill),
                 Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
-                Only::Shelter => skill.data.id != SHELTER,
+                Only::OnItsWay => !begins,
                 Only::First => unit.opening.is_none_or(|it| it.weighed[slot]),
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
@@ -802,6 +830,10 @@ impl World {
             let is_foe = unit.is_foe();
             let is_calm = unit.is_hero() && !self.expects_foe(index);
             let comes_and_goes = skill.is_kept_up || heals_all_minions(&skill);
+            // See [`World::begins_before_it_is_there`]
+            let is_early = is_calm && aim.is_some() && skill.is_instant() && !comes_and_goes;
+            let is_early = is_early && skill.aim == Aim::Own && !matches!(only, Only::AtOnce);
+            let is_left_out = is_left_out || is_early;
             if !is_left_out && is_calm && comes_and_goes && !self.renews_now(index, slot, &skill) {
                 continue;
             }
@@ -829,11 +861,11 @@ impl World {
                     let last = aim.filter(|&it| self.can_be_target(index, &skill, it));
                     self.whom_foes_choose(index, reach, Some(&skill)).or(last)
                 }
-                // Without a foe near itself a hero does not begin what is only for fights, see [`Only::Shelter`]
+                // Without a foe near itself a hero seldom begins what is only for fights, see [`BEGINS_ON_ITS_WAY`]
                 _ if is_calm
                     && skill.aim == Aim::Own
                     && !skill.is_instant()
-                    && !matches!(only, Only::Shelter) =>
+                    && !matches!(only, Only::OnItsWay) =>
                 {
                     None
                 }
@@ -864,7 +896,7 @@ impl World {
         if !self.units[index].is_foe() {
             let unit = &self.units[index];
             let is_attacking = !unit.used_skill_last && matches!(unit.doing, Doing::Attack(_));
-            if unit.is_party() {
+            if unit.is_party() && !matches!(only, Only::OnItsWay) {
                 wishes.retain(|(urgency, slot, _)| {
                     let skill = &unit.skills[*slot].skill;
                     let often = match *urgency {
