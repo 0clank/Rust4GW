@@ -979,6 +979,30 @@ fn heroes_go_to_their_place_before_they_go_to_a_foe() {
     assert!(ahead <= 5, "{ahead}");
 }
 
+/// Half of 251 recorded heroes whose next foe was 1,200 to 1,300 from a standing player, and out of their own reach, walked 300 or more and
+/// rested 115 nearer to it than the player. They did not turn to their places on the way.
+#[test]
+fn heroes_in_a_fight_go_straight_to_the_next_foe() {
+    let ahead = |seed| {
+        let hero = || member([hurts(5).range(range::exact::SPELL)]).reach(range::exact::SPELL);
+        let foes = [asleep(-1_400.0), asleep(1_200.0)];
+        let sim = party(
+            foes,
+            member([]).reach(1_500.0),
+            (0..5).map(|_| hero()),
+            seed,
+        );
+        for foe in all_of(&sim, Who::Foe) {
+            sim.send(&Command::Attack(foe.id)).unwrap();
+            wait(&sim, 10_000);
+        }
+        let party = all_of(&sim, Who::Party).into_iter();
+        party.filter(|it| it.position.x > 60.0).count()
+    };
+    let ahead: usize = (0..10).map(ahead).sum();
+    assert!(ahead >= 30, "{ahead} of 50");
+}
+
 /// The way of recorded heroes behind a walking player: half of them were within 60 of another one, and most went left behind it. When
 /// they stand, they are 100 apart.
 #[test]

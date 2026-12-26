@@ -942,9 +942,12 @@ impl World {
         })
     }
 
-    /// Whoever walks goes to its place first if it reaches the foe from there, and follows the player while that one still walks towards the
-    /// foe. In recordings of twenty maps 7% of the heroes that began with a foe within 5 s after a stop of the player were more than 130
-    /// nearer to it than the player. When they went straight to the foe it was 16%.
+    /// Whoever follows the player goes to its place first if it reaches the foe from there, and goes on with it while the player still walks
+    /// towards the foe. In recordings of twenty maps 7% of the heroes that began with a foe within 5 s after a stop of the player were more
+    /// than 130 nearer to it than the player. When they went straight to the foe it was 16%.
+    ///
+    /// Whoever has set out for a foe goes straight there. In the same recordings half of 251 such heroes walked 300 or more, and rested 115
+    /// nearer to a foe that was 1,200 to 1,300 from a standing player.
     fn goes_to_its_place_first(&self, index: usize, flag: Option<Position>, doing: Doing) -> Doing {
         let (hero, player) = (&self.units[index], &self.units[0]);
         let walks = |unit: &Unit| unit.agent.velocity != (0.0, 0.0);
@@ -953,7 +956,8 @@ impl World {
             Doing::Use(slot, id) => (id, hero.skills[slot].skill.range),
             _ => return doing,
         };
-        if hero.fighter.is_none() || !walks(hero) || flag.is_some() || !player.is_up() {
+        let follows = walks(hero) && matches!(hero.doing, Doing::Walk(_));
+        if hero.fighter.is_none() || !follows || flag.is_some() || !player.is_up() {
             return doing;
         }
         let Some(target) = self.find(id).map(|it| &self.units[it]) else {
