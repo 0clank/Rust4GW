@@ -273,7 +273,8 @@ fn a_priest_goes_to_hurt_minions_too() {
     let player = Character::new()
         .health(5_000)
         .fighter(fighter(0).energy(50));
-    let map = field().foe(foe(300.0).notices(0.0)).ally(priest(1_500.0));
+    // The minion stands 50 behind the player
+    let map = field().foe(foe(300.0).notices(0.0)).ally(priest(1_400.0));
     let sim = Scenario::new(map).player(player.skill(raise)).start();
     let corpse = sim.world(|world| world.foes()[0].id);
     sim.world(|world| world.kill(corpse));

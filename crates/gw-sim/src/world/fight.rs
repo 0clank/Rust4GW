@@ -4344,7 +4344,7 @@ impl World {
         if let Some(state) = &mut taken.spirit {
             state.master = master;
         } else if let Some(state) = &mut taken.minion {
-            state.master = master;
+            (state.master, state.follows) = (master, None);
         } else {
             return;
         }
@@ -4438,6 +4438,7 @@ impl World {
             corpses: minion.corpses,
             has_chosen: true,
             looks_at: None,
+            follows: None,
         };
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, side, state, minion, health);

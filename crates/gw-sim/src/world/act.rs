@@ -20,7 +20,9 @@ use crate::ground::{Ground, Place};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
-use crate::unit::{ATTACK_TIME, Cast, Doing, GOAL_MOVED, Opening, Role, ToldOf, Unit, Way};
+use crate::unit::{
+    ATTACK_TIME, Cast, Doing, Follows, GOAL_MOVED, Opening, Role, ToldOf, Unit, Way,
+};
 
 /// From no health to the dead bit. In recordings the bit came 0.34 s after the last hit in the middle of 2,344 deaths, and 0.27 s in the
 /// first of them. They were looked at every 0.1 s.
@@ -269,11 +271,12 @@ const PLAYER_WALKS_ON: (Duration, Duration) = (ms(570), ms(640));
 const PIECE_OF_FOES: Duration = ms(500);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;
-/// How far minions stand from each other. On the way between the fights of seven recordings the nearest other one was 41 away in the
-/// middle, and 68% of all pairs of them were closer than 170.
-const BETWEEN_MINIONS: f32 = 42.0;
-/// A minion without a foe stays this close to its master. Made up.
-const MINION_FOLLOWS: f32 = 200.0;
+/// Minions without a foe stand in rows behind their master, turned to where it last walked: how far left of it they stand in each row, in
+/// the order in which the places are taken, and how far it is from one row to the next. Recorded minions on their way and those that stood
+/// were exactly there on nineteen maps, with nobody between: 11 of them on the first 11 places. The wiki only says that they cluster:
+/// https://wiki.guildwars.com/wiki/Minion
+const ROW_OF_MINIONS: [f32; 4] = [75.0, 25.0, -25.0, -75.0];
+const BETWEEN_ROWS: f32 = 50.0;
 /// When a foe dies, all minions that attacked it move on at the same moment, so long after its death at least and at most. In 504
 /// recorded cases on sixteen maps the first of them had begun to walk to the next foe after 1.0 s in the middle, 0.2 s in 5% and 1.7 s
 /// in 95%, and the others within 0.1 s of it. That includes 0.14 s for the first steps, but not [`FALL_TIME`].
@@ -298,10 +301,17 @@ const LONG_LEG_TO_FOE: Duration = ms(1_750);
 /// took the long leg in 172 of 182.
 const FAR_FOR_MINIONS: (f32, f32) = (860.0, 480.0);
 
-/// Minions walk in legs of this length and then look again where their master is. Recorded were 1.41 s on four maps.
+/// A minion that follows its master walks for so long and then looks again where that one is. In recordings of twenty maps 8,600 of 22,800
+/// straight ways of bone fiends behind a walking master took 1.3 to 1.6 s and hardly one took longer.
 const LEG: Duration = ms(1_410);
-/// The part of these legs after which they stand for a moment, and how long: at least, and so much more at most.
-const RESTS: (f32, Duration, Duration) = (0.67, ms(100), ms(200));
+/// It stands for so long after such a leg: 0.05 to 0.15 s after 88% of them.
+const RESTS: Duration = ms(100);
+/// And for up to so long when it was at its place sooner.
+const RESTS_AT_PLACE: Duration = ms(400);
+/// Once it has nothing to walk, it looks again after so long at least, and so much more at most. When the master of 374 of them walked off
+/// that had stood for more than a second, 74% followed later than after 0.4 s, 35% than after 1 s, 19% than after 1.4 s and 5% than after
+/// 2 s, each one at another moment.
+const LOOKS_FOR_MASTER: (Duration, Duration) = (ms(700), ms(1_600));
 /// Heroes look this often where the player is, all of them at the same moment. Between two turns of a recorded hero on its way were 1, 2 or 3 s
 /// in most of 12,000 cases, and in 60% of them another one turned within 0.1 s.
 const FOLLOWS_AGAIN: Duration = ms(1_000);
@@ -319,33 +329,72 @@ impl World {
         }
     }
 
-    /// Those who follow somebody do not see all the time where to go.
+    /// Heroes do not see all the time where to go.
     fn look_where_to_go(&mut self, index: usize) {
-        let is_minion = self.units[index].minion.is_some();
-        let every = if is_minion { LEG } else { FOLLOWS_AGAIN };
-        let turn = self.now.as_millis() / every.as_millis();
+        let turn = self.now.as_millis() / FOLLOWS_AGAIN.as_millis();
         if self.units[index].led.is_some_and(|(last, _)| last == turn) {
             return;
         }
-        let place = if is_minion {
-            let (part, least, more) = RESTS;
-            // Not on its way to a foe, see `LEG_TO_FOE`
-            if self.units[index].leg.is_none() && self.dice.roll() < part {
-                self.units[index].rests_until = self.now + least + more.mul_f32(self.dice.roll());
-            }
-            self.units[index].agent.position
+        let far = self.units[0].distance_to(&self.units[index]);
+        let was_left_behind = self.units[index].is_left_behind;
+        let is_left_behind = far > LEFT_BEHIND || was_left_behind && far > IS_BACK;
+        self.units.quietly(index).is_left_behind = is_left_behind;
+        let place = if is_left_behind {
+            self.units[0].agent.position
         } else {
-            let far = self.units[0].distance_to(&self.units[index]);
-            let was_left_behind = self.units[index].is_left_behind;
-            let is_left_behind = far > LEFT_BEHIND || was_left_behind && far > IS_BACK;
-            self.units.quietly(index).is_left_behind = is_left_behind;
-            if is_left_behind {
-                self.units[0].agent.position
-            } else {
-                self.beside_player(index)
-            }
+            self.beside_player(index)
         };
         self.units.quietly(index).led = Some((turn, place));
+    }
+
+    /// What a minion without a foe does. It sees only now and then where its master is.
+    fn follow_master(&mut self, index: usize, master: usize) -> Doing {
+        let now = self.now;
+        let here = self.units[index].agent.position;
+        let known = self.units[index].minion.as_ref().and_then(|it| it.follows);
+        let is_at = |place: Position| here.distance_to(place) <= 1.0;
+        let next = match known {
+            Some(known) if now < known.looks_at => {
+                if known.is_there || !is_at(known.to) {
+                    known
+                } else {
+                    let looks_at = now + RESTS_AT_PLACE.mul_f32(self.dice.roll());
+                    Follows {
+                        looks_at,
+                        is_there: true,
+                        ..known
+                    }
+                }
+            }
+            _ => {
+                let number = known.map(|it| it.number);
+                let number = number.unwrap_or_else(|| self.free_place_of_minions(master));
+                let to = self.place_of_minion(number, master);
+                let is_there = is_at(to);
+                let looks_at = if is_there {
+                    let (least, more) = LOOKS_FOR_MASTER;
+                    now + least + more.mul_f32(self.dice.roll())
+                } else if known.is_some_and(|known| !known.is_there) {
+                    self.units[index].rests_until = now + RESTS;
+                    now + RESTS + LEG
+                } else {
+                    now + LEG
+                };
+                Follows {
+                    number,
+                    to,
+                    looks_at,
+                    is_there,
+                }
+            }
+        };
+        if let Some(state) = &mut self.units.quietly(index).minion {
+            state.follows = Some(next);
+        }
+        match next.is_there {
+            true => Doing::Nothing,
+            false => Doing::Walk(next.to),
+        }
     }
 
     /// A minion on its way to a foe chooses again after each leg. Returns whether it goes for another one now.
@@ -396,9 +445,6 @@ impl World {
             let unit = &self.units[index];
             if !unit.is_up() {
                 continue;
-            }
-            if index > 0 && unit.minion.is_some() {
-                self.look_where_to_go(index);
             }
             if matches!(self.units[index].role, Role::Hero { .. }) {
                 self.look_around(index);
@@ -827,19 +873,19 @@ impl World {
                 chosen.map(|foe| self.units[foe].id())
             }
         };
-        let unit = &self.units[index];
-        let doing = match target {
-            Some(id) => Doing::Attack(id),
-            None => match master {
-                Some(master) if self.units[master].distance_to(unit) > MINION_FOLLOWS => {
-                    Doing::Walk(self.place_of_minion(index, master))
-                }
-                _ => Doing::Nothing,
-            },
+        let doing = match (target, master) {
+            (Some(id), _) => Doing::Attack(id),
+            (None, Some(master)) => self.follow_master(index, master),
+            (None, None) => Doing::Nothing,
         };
         self.does(index, doing);
+        let unit = self.units.quietly(index);
         if target.is_none() {
-            self.units.quietly(index).leg = None;
+            unit.leg = None;
+        } else {
+            if let Some(state) = &mut unit.minion {
+                state.follows = None;
+            }
         }
     }
 
@@ -1512,14 +1558,30 @@ impl World {
         last.unwrap_or(place)
     }
 
-    /// Where a minion without a foe stands: around its master, none on top of another.
-    fn place_of_minion(&self, index: usize, master: usize) -> Position {
+    /// The first place in the rows behind this master that none of its minions has. Each one keeps its place until it goes for a foe.
+    fn free_place_of_minions(&self, master: usize) -> usize {
         let id = self.units[master].id();
-        let is_of_same = |unit: &&Unit| unit.minion.as_ref().is_some_and(|it| it.master == id);
-        let number = self.units[..index].iter().filter(is_of_same).count() as f32;
-        // In a spiral they all are about as far from each other
-        let at = self.units[master].agent.position;
-        let place = at.towards(number * 2.4, BETWEEN_MINIONS * (number + 1.0).sqrt());
+        let all = self.units.iter().filter(|unit| unit.is_up());
+        let of_same = all.filter_map(|unit| unit.minion.as_ref().filter(|it| it.master == id));
+        let taken: Vec<_> = of_same
+            .filter_map(|it| it.follows.map(|it| it.number))
+            .collect();
+        (0..=taken.len())
+            .find(|number| !taken.contains(number))
+            .unwrap_or_default()
+    }
+
+    /// Where the place with this number is now.
+    fn place_of_minion(&self, number: usize, master: usize) -> Position {
+        let leader = &self.units[master];
+        let (at, ((cos, sin), _)) = (leader.agent.position, leader.heading());
+        let row = number / ROW_OF_MINIONS.len() + 1;
+        let left = ROW_OF_MINIONS[number % ROW_OF_MINIONS.len()];
+        let behind = row as f32 * BETWEEN_ROWS;
+        let place = Position::new(
+            at.x - behind * cos - left * sin,
+            at.y - behind * sin + left * cos,
+        );
         self.on_this_side(master, place)
     }
 

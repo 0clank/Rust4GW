@@ -305,8 +305,22 @@ pub(crate) struct MinionState {
     pub has_chosen: bool,
     /// When it looks around once more, although its attack has begun already.
     pub looks_at: Option<Duration>,
+    /// While it follows its master.
+    pub follows: Option<Follows>,
     /// How many corpses it leaves.
     pub corpses: u32,
+}
+
+/// How a minion follows its master.
+#[derive(Clone, Copy)]
+pub(crate) struct Follows {
+    /// Which place behind it the minion has.
+    pub number: usize,
+    /// Where that was when it last looked.
+    pub to: Position,
+    pub looks_at: Duration,
+    /// It has nothing to walk until then.
+    pub is_there: bool,
 }
 
 #[derive(Clone, Copy)]

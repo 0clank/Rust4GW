@@ -1462,7 +1462,7 @@ fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() 
     assert!(!used_on(When::SpellFailed, Fighter::new(20), monk));
 }
 
-/// The foes that a minion attacks, in this order, with the time of each attack.
+/// The foes that a minion attacks, in this order, with the time of each attack. It comes from 75 left of the player, so both are as near.
 fn attacks_of_a_minion(health: u32, seed: u64) -> Vec<(Duration, AgentId)> {
     let foe = |x, y| {
         let foe = Foe::at(x, y).health(health).notices(0.0);
@@ -1470,8 +1470,8 @@ fn attacks_of_a_minion(health: u32, seed: u64) -> Vec<(Duration, AgentId)> {
     };
     let foes = [
         target(Fighter::new(20)),
-        foe(1_000.0, 100.0),
-        foe(1_000.0, -100.0),
+        foe(1_000.0, 175.0),
+        foe(1_000.0, -25.0),
     ];
     let sim = necromancer_with(minion(), foes, seed);
     kill(&sim, 0..1);
@@ -1533,6 +1533,79 @@ fn minions_walk_to_a_foe_in_legs() {
     let short = ways.iter().filter(|way| is_about(**way, 1.5)).count();
     assert!(long + short >= 29, "{ways:?}");
     assert!((5..=25).contains(&long), "{long} of 30");
+}
+
+/// Five minions of the player.
+fn five_minions(seed: u64) -> Sim {
+    let corpses = (0..5).map(|_| target(unarmed()));
+    let sim = necromancer_with(minion().most(5), corpses, seed);
+    kill(&sim, 0..5);
+    for _ in 0..5 {
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+    }
+    sim
+}
+
+fn walk(sim: &Sim, x: f32, y: f32) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.send(Command::Move(Position::new(x, y))).unwrap();
+}
+
+/// On nineteen maps recorded minions stood in rows of four, 50 apart, behind the hero that had raised them, and went there again when it had
+/// walked only 30 to 60.
+#[test]
+fn minions_stand_in_rows_behind_their_master() {
+    let sim = five_minions(0);
+    let stand = |ahead: (f32, f32)| {
+        let player = sim.world(|world| world.player().unwrap().position);
+        let own = minions(&sim).into_iter().map(|it| {
+            let (x, y) = (it.position.x - player.x, it.position.y - player.y);
+            let behind = x * ahead.0 + y * ahead.1;
+            let left = y * ahead.0 - x * ahead.1;
+            // They stop up to 1 before it
+            let fives = |way: f32| (way / 5.0).round() as i32 * 5;
+            (fives(behind), fives(left))
+        });
+        let mut own: Vec<_> = own.collect();
+        own.sort();
+        own
+    };
+    let rows = [(-100, 75), (-50, -75), (-50, -25), (-50, 25), (-50, 75)];
+    walk(&sim, -600.0, 0.0);
+    wait(&sim, 9_000);
+    assert_eq!(stand((-1.0, 0.0)), rows);
+    walk(&sim, -600.0, 60.0);
+    wait(&sim, 9_000);
+    assert_eq!(stand((0.0, 1.0)), rows);
+}
+
+/// Of 374 recorded ones that had stood for more than a second, each followed at another moment: half within 0.8 s and all within 2.5 s.
+#[test]
+fn minions_follow_their_master_one_by_one() {
+    let mut after = Vec::new();
+    for seed in 0..12 {
+        let sim = five_minions(seed);
+        walk(&sim, -600.0, 0.0);
+        wait(&sim, 9_000);
+        let before = minions(&sim);
+        walk(&sim, -2_000.0, 0.0);
+        let has_left = |own: &Agent| {
+            let was = before.iter().find(|it| it.id == own.id).unwrap();
+            own.position != was.position
+        };
+        let left: Vec<_> = (0..26)
+            .map(|_| {
+                wait(&sim, 100);
+                minions(&sim).iter().filter(|it| has_left(it)).count()
+            })
+            .collect();
+        assert_eq!(left[25], 5, "{left:?}");
+        assert!(left.iter().any(|it| (1..5).contains(it)), "{left:?}");
+        after.extend((0..5).map(|own| left.iter().filter(|it| **it <= own).count()));
+    }
+    let early = after.iter().filter(|it| **it <= 8).count();
+    assert!((18..=42).contains(&early), "{after:?}");
 }
 
 /// Recorded were 5.8% of the attacks, all of them in the first half of the time that an attack takes.
@@ -1846,8 +1919,9 @@ fn minions_beside_each_other_choose_the_same_foe() {
         wait(&sim, 6_000);
         sim.world(|world| {
             let later: Vec<_> = world.foes()[3..].iter().map(|foe| foe.id).collect();
-            world.put(later[0], Position::new(1_300.0, 500.0));
-            world.put(later[1], Position::new(1_300.0, -500.0));
+            // Near enough, so that they do not think again on the way
+            world.put(later[0], Position::new(1_300.0, 400.0));
+            world.put(later[1], Position::new(1_300.0, -400.0));
         });
         kill(&sim, 0..3);
         let at = sim.world(|world| world.now());
@@ -1864,8 +1938,8 @@ fn minions_beside_each_other_choose_the_same_foe() {
         assert_eq!(next.len(), 2);
         next[0] == next[1]
     };
-    let same = (0..60).filter(|seed| chose_the_same(*seed)).count();
-    assert!((34..=47).contains(&same), "{same} of 60");
+    let same = (0..200).filter(|seed| chose_the_same(*seed)).count();
+    assert!((115..=155).contains(&same), "{same} of 200");
 }
 
 /// After 531 recorded deaths of the last foe, its minions went back to their master 0.4 s later in the middle.
