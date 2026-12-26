@@ -1093,9 +1093,9 @@ impl<'a> Loader<'a> {
             complete: true,
         };
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
+        let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let portals = portals::of_map(id, &ground.exits);
         let first = connections::exits(id).next();
-        let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.begins(), &walkable)));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();

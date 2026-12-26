@@ -18,6 +18,8 @@ from=55613079be0a
 to=579660fdc25b
 # Later commits that only made the bot of 0.2.0 faster, the newest first. They are taken out before
 faster=(96894428df65)
+# Later commits for what no earlier bot does and that change the same lines, the newest first. They are taken out before everything else
+later=(ff6063d40cda)
 folder=${1:-../Rust4GW-$version}
 # What the simulated bot consists of. The simulated game is not in here, so it stays as it is now
 bot=(crates/gw-engine crates/gw-json apps/mcp/src/simulate.rs skills)
@@ -36,7 +38,7 @@ if [ -e "$folder" ] && { [ ! -e "$folder/.git" ] || [ ! -e "$(note)" ]; }; then
     fail "$folder is something else, and is left as it is."
 fi
 
-for commit in "$newest" "$from" "$to" "${faster[@]}"; do
+for commit in "$newest" "$from" "$to" "${faster[@]}" "${later[@]}"; do
     git cat-file -e "$commit^{commit}" 2>/dev/null || fail "This clone has no commit $commit. Get it with: git fetch --unshallow origin main"
 done
 
@@ -53,6 +55,9 @@ take_out() {
         fail "The bot has changed since then, and these changes do not fit to $version."
     fi
 }
+for commit in "${later[@]}"; do
+    take_out "$commit^" "$commit"
+done
 take_out "$newest^" "$newest"
 if [ "$version" = 0.1.0 ]; then
     for commit in "${faster[@]}"; do

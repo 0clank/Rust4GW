@@ -33,4 +33,5 @@ The folder `skills` belongs to the bot too. Commits after 0.3.0 that change the 
 the number of the next version into the script like `newest`.
 
 If it says that changes do not fit, somebody has changed the same lines of the bot later. If that commit only made the bot of 0.2.0
-faster, add it to `faster` in the script. Otherwise `bot` in the script has to leave that file out.
+faster, add it to `faster` in the script. If it only added something that no earlier bot does, such as missions, add it to `later`.
+Otherwise `bot` in the script has to leave that file out.
