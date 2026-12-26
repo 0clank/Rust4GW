@@ -285,9 +285,9 @@ const MINIONS_GO_BACK: (Duration, Duration) = (ms(220), ms(670));
 /// 0.9 s of each other in the middle, whenever in the attack the foe died.
 const MINION_TURNS_WITHIN: Duration = ms(900);
 /// How often a minion looks around once more after an attack began, at some moment before its shot leaves. It then breaks the attack off if
-/// it likes another foe better: 5.8% of 30,154 recorded attacks of bone fiends ended like that after 0 to 0.93 s, all moments as often, and
-/// nearly none between that and the next attack after 1.86 s. The wiki has nothing about it.
-const LOOKS_BEFORE_SHOT: f32 = 0.55;
+/// it likes another foe better: 4.4% of the recorded attacks of bone fiends on 21 maps ended like that after 0 to 0.93 s, all moments as
+/// often, and nearly none between that and the next attack after 1.86 s. The wiki has nothing about it.
+const LOOKS_BEFORE_SHOT: f32 = 0.72;
 /// Minions walk to a foe in legs of this length and look only after each whether it is in range. On twenty maps the ways of recorded bone
 /// fiends that stood before were 130, 275, 415, 490, 555, 635 or 780 long, with little between. At 288 a second, less 14 for the first
 /// steps, that is 0.5, 1, 1.5, 1.75, 2, 2.25 and 2.75 s. The wiki has nothing about it.

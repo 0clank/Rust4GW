@@ -239,7 +239,7 @@ const OF_MINIONS: Liking = Liking {
     fights: 1.0,
     stays: 0.0,
     spirit: -0.75,
-    goes_on: 0.45,
+    goes_on: 0.57,
 };
 const MOST_COMPANY: usize = 3;
 /// How often a spirit or minion thinks the same of a foe as all others of its kind, and how long they do so. When two recorded minions
