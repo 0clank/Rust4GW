@@ -158,12 +158,14 @@ pub(crate) struct Unit {
     pub at_war: u32,
     /// Whom a foe has heard of from others and will fight.
     pub told: Vec<ToldOf>,
+    /// Where the fight is that a foe has heard of, until it is near somebody there.
+    pub called_to: Option<Position>,
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
     /// When one that follows somebody last looked where to go, counted in turns, and the place.
     pub led: Option<(u128, Position)>,
-    /// It stands until then: a minion for a moment on its way, or the player who has just picked something up.
+    /// It stands until then: a minion or a foe for a moment on its way, or the player who has just picked something up.
     pub rests_until: Duration,
     /// A hero that goes back to the player and does nothing else until it is there.
     pub comes_back: bool,
@@ -357,6 +359,7 @@ pub(crate) struct Copied {
 pub(crate) struct ToldOf {
     pub side: Side,
     pub at: Duration,
+    pub from: Position,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -471,6 +474,7 @@ impl Unit {
             side: Side::PARTY,
             at_war: 0,
             told: Vec::new(),
+            called_to: None,
             area_hits: Vec::new(),
             flight: None,
             led: None,

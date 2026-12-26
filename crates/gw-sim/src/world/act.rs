@@ -6,7 +6,7 @@ use std::time::Duration;
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::bodies::TOUCHING;
-use super::choose::Only;
+use super::choose::{NEAR, Only};
 use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
@@ -21,10 +21,11 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings others, and they bring more. So far away from one of those that fight the others still hear it:
 /// all up to the first number, and then fewer and fewer, half of them 0.7 times the second number further away.
-// https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In sixteen recordings
-// 86% of 146 foes at 500 to 750 from the nearest one that came did so within 5 s, 67% of 149 at 750 to 1,000, 36% of 250 at 1,000 to
-// 1,500 and 8% of 426 further away, no matter how far the first one of all was
-const ALERTS: (f32, f32) = (650.0, 450.0);
+// https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In twenty recordings 90% of
+// 182 foes at 375 to 500 from the nearest other one in the fight had done something to the party after 12 s, 80% of 257 at 500 to 750,
+// 66% of 223 at 750 to 1,000, 45% of 209 at 1,000 to 1,250, 24% of 371 at 1,250 to 1,750 and 7% of 526 at 1,750 to 2,500. With these
+// numbers it is as many in the simulation, where some are of the same group or hear it from more than one
+const ALERTS: (f32, f32) = (450.0, 500.0);
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
 // In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000
 const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
@@ -54,7 +55,12 @@ const STOPS_ATTACK_AFTER_OWN_SPELL: (f32, Duration) = (0.6, ms(20));
 const CORPSE_TIME: Duration = ms(45_000);
 /// The party recovers when nobody has hit it for this long.
 const CALM_TIME: Duration = ms(5_000);
-/// Foes give up, and stop fleeing, when the party is this far away.
+/// How often in a second a foe that fights hand to hand stops on its way to its target, for how long at least, and how much longer on
+/// average. 309 recorded ones that ran for at least 1.6 s stopped 256 times in 1,017 s, for 0.2 to 0.8 s, and then most ran on in the
+/// same direction. Those who attack from afar rarely did. The wiki does not know it.
+const STOPS: (f32, Duration, Duration) = (0.25, ms(150), ms(200));
+/// Foes give up, and stop fleeing, when the party is this far away. Those who are called to a fight come from further: in twenty
+/// recordings 42 of 326 did that stood 2,500 to 4,500 from the nearest of the party and up to 2,000 from a foe that fought already.
 const GIVE_UP_RANGE: f32 = range::SPIRIT;
 // Utils-Agents.au3: GetHasHex
 const EFFECT_HEX: u32 = 0x800;
@@ -333,6 +339,7 @@ impl World {
             let due: Vec<_> = unit.told.extract_if(.., |it| it.at <= now).collect();
             for told in due {
                 unit.begins_to_fight(told.side);
+                unit.called_to = Some(told.from);
             }
         }
         let party = self.units.iter().filter(|it| it.is_party());
@@ -454,12 +461,13 @@ impl World {
         let (most, less) = COMES_AT_ONCE;
         if self.dice.roll() < most - less * away {
             unit.begins_to_fight(side);
+            unit.called_to = Some(from);
             return;
         }
         let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
         let wait = Duration::from_secs_f32(-part.ln() * COMES_LATER);
         let at = self.now + wait;
-        self.units[index].told.push(ToldOf { side, at });
+        self.units[index].told.push(ToldOf { side, at, from });
     }
 
     fn whom_minions_attack(&mut self, index: usize) -> Option<usize> {
@@ -598,7 +606,14 @@ impl World {
             self.units[index].doing = Doing::Nothing;
             return;
         }
+        if let Some(place) = self.units[index].called_to {
+            if !self.units[index].is_busy(self.now) {
+                self.units[index].doing = Doing::Walk(place);
+            }
+            return;
+        }
         if self.units[index].fighter.is_some() {
+            self.stops_on_its_way(index);
             self.units[index].doing = match self.flight(index) {
                 Some(flight) => flight,
                 None => self.foe_by_rules(index),
@@ -620,8 +635,22 @@ impl World {
         };
     }
 
+    /// See [`STOPS`].
+    fn stops_on_its_way(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let is_on_its_way = unit.reach <= NEAR
+            && unit.agent.is_moving()
+            && unit.rests_until <= self.now
+            && matches!(unit.doing, Doing::Attack(_) | Doing::Use(..));
+        let (often, least, more) = STOPS;
+        if is_on_its_way && self.comes_true(often * THINK.as_secs_f32()) {
+            let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
+            self.units[index].rests_until = self.now + least + more.mul_f32(-part.ln());
+        }
+    }
+
     /// A foe forgets those camps of which nobody is near any more, and all of them out of sight of the party: nothing goes on there,
-    /// see [`Self::wake_foes`].
+    /// see [`Self::wake_foes`]. But one that has heard of a fight goes there first, from however far away it was called.
     fn give_up(&mut self, index: usize) {
         let own = &self.units[index];
         let mut party = self.units.iter().filter(|unit| unit.is_party());
@@ -633,7 +662,14 @@ impl World {
                 && own.distance_to(unit) <= GIVE_UP_RANGE
         });
         let left = near.fold(0, |all, unit| unit.side.and(all));
-        self.units[index].fights_only(left);
+        let at = own.agent.position;
+        let is_there = |place: Position| place.distance_to(at) <= range::ADJACENT;
+        let own = &mut self.units[index];
+        if left == 0 && is_in_sight && own.called_to.is_some_and(|it| !is_there(it)) {
+            return;
+        }
+        own.called_to = None;
+        own.fights_only(left);
     }
 
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
