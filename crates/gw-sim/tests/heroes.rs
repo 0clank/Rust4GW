@@ -526,6 +526,31 @@ fn a_skill_for_weak_foes_comes_before_the_others() {
     assert!((0..20).filter(is_soon).count() >= 18);
 }
 
+/// With a foe below half of its health and both ready, 339 recorded deeds of heroes were Signet of Lost Souls in 37% and Putrid Bile in
+/// 33% of the cases, and an attack in 17%.
+#[test]
+fn putrid_bile_on_a_weak_foe_comes_as_soon_as_what_is_only_for_weak_foes() {
+    let first = (0..200).map(|seed| {
+        let gains = Deed::new(Does::Heal(1), To::Own).against([Against::HealthBelow(50)]);
+        let signet = skill(5, SkillKind::Signet, Aim::Foe, [gains]);
+        let others = (6..9).map(hurts).chain([signet, hurts(2058)]);
+        let hero = member(others.map(|it| it.recharge(LONG)));
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+        sim.world(|world| world.set_health(world.foes()[0].id, 0.4));
+        wait(&sim, 5_000);
+        let mut log = sim.log().into_iter();
+        log.find_map(|it| match it.what {
+            Happened::SkillBegun { skill, .. } => Some(skill.0),
+            _ => None,
+        })
+    });
+    let first: Vec<_> = first.flatten().collect();
+    let part = |id| first.iter().filter(|it| **it == id).count() * 100 / first.len();
+    let (signet, bile) = (part(5), part(2058));
+    assert!((35..=65).contains(&signet), "{signet}% {bile}%");
+    assert!((20..=45).contains(&bile), "{signet}% {bile}%");
+}
+
 /// Of 480 recorded uses of Spirit Transfer 2 were outside of a fight.
 #[test]
 fn spirits_give_their_health_only_in_a_fight() {
@@ -1315,6 +1340,35 @@ fn a_hero_with_little_energy_gets_some_rather_than_attack() {
     let energy = attacks_after_spell(skill(2, SkillKind::Spell, Aim::Own, [gives]));
     let harm = attacks_after_spell(hurts(3));
     assert!(energy < 32 && harm > 38, "{energy}% {harm}%");
+}
+
+/// In recordings heroes began Power Drain for 30% of the skills that foes began near them while they had less than 70% of their energy, and
+/// for 17% while they had more than 82%. For interrupts that give no energy it did not matter.
+#[test]
+fn heroes_with_little_energy_interrupt_more_often_for_energy() {
+    let part_stopped = |gained: Option<u32>, spent: u32| {
+        let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let gains = gained.map(|points| Deed::new(Does::GainEnergy(points), To::Own));
+        let deeds = [Some(stop), gains].into_iter().flatten();
+        let stops = skill(2, SkillKind::Spell, Aim::Foe, deeds).recharge(ms(0));
+        let (mut stopped, mut begun) = (0, 0);
+        for seed in 0..10 {
+            let costly = hurts(3).energy(spent).recharge(LONG);
+            let slow = hurts(1).activation(ms(1_000)).recharge(ms(3_000));
+            let hero = member([costly, stops.clone()]);
+            let sim = party([foe(900.0, 0.0).skill(slow)], member([]), [hero], seed);
+            wait(&sim, 60_000);
+            let began =
+                |it: &Entry| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == 1);
+            begun += sim.log().iter().filter(|it| began(it)).count();
+            stopped += uses(&sim, 2).len();
+        }
+        stopped * 100 / begun
+    };
+    let (rested, tired) = (part_stopped(Some(1), 0), part_stopped(Some(1), 700));
+    assert!(rested < 60 && tired > 80, "{rested}% {tired}%");
+    let (rested, tired) = (part_stopped(None, 0), part_stopped(None, 700));
+    assert!(rested.abs_diff(tired) < 10, "{rested}% {tired}%");
 }
 
 /// Between fights Spirit Siphon followed 67% of 473 recorded uses of Life by heroes, nearly always at once, and hardly ever came later.

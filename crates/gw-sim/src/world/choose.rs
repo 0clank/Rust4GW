@@ -144,6 +144,11 @@ const ENERGY_AFTER_SKILL: f32 = 0.68;
 const HEROES_NOTICE: f32 = 0.09;
 /// The same for its own target, the only one for whom it has the interrupts that give no energy.
 const HEROES_NOTICE_TARGET: f32 = 0.22;
+/// So many times as often with an interrupt that gives energy, with all of its energy and for each part of it that is missing. While Power
+/// Drain was ready, recorded heroes began it for 17% of 1,253 skills that foes began near them with more than 82% of their energy, for 17%
+/// of 445 with 70 to 82% and for 30% of 300 with less, and simulated ones for 25, 14 and 14% without this. For Cry of Frustration and
+/// Power Spike the energy did not matter. The wiki has nothing about it.
+const NOTICES_FOR_ENERGY: (f32, f32) = (0.5, 3.5);
 /// The wiki also says that they are never late. But of 2,839 recorded interrupts 17% began after the skill was over, half of them because
 /// somebody else had stopped it, and all of these within so much time, as often early as late.
 const SAW_BEFORE: Duration = ms(650);
@@ -291,7 +296,7 @@ const FOES_NOTICE: f32 = 0.6;
 
 /// Heroes use these on the weakest foe in range, and not on the target of the player: with somebody weaker there than that one, 66% of
 /// 767 recorded Spiritual Pains and 72% of 160 Putrid Biles were on the weakest, and 14 to 18% of the other skills.
-const FOR_THE_WEAKEST: [SkillId; 2] = [SPIRITUAL_PAIN, SkillId(2058)];
+const FOR_THE_WEAKEST: [SkillId; 2] = [SPIRITUAL_PAIN, PUTRID_BILE];
 // https://wiki.guildwars.com/wiki/Spiritual_Pain: "Heroes [...] will prioritize summoned creatures if in range"
 const SPIRITUAL_PAIN: SkillId = SkillId(1336);
 const ACCUMULATED_PAIN: SkillId = SkillId(1052);
@@ -363,6 +368,12 @@ const PREFERS_SPIRIT_LIGHT_BELOW: (f32, f32) = (0.5, 2.0);
 const THINKS_SELDOM_OF: [(SkillId, f32); 2] = [(SkillId(916), 0.38), (SkillId(119), 0.7)];
 /// Reviving and interrupting do not wait for that.
 const AT_ONCE: u8 = 1;
+/// Nor do these that often on a foe below half of its health: Signet of Lost Souls, for which
+/// https://wiki.guildwars.com/wiki/Signet_of_Lost_Souls names that part, and Putrid Bile, which harms those around whoever dies with it. With
+/// both ready and such a foe near, 339 recorded deeds were the signet in 37% and Putrid Bile in 33% of the cases, and with only one of them
+/// ready it was that one in 53% of 1,317 and 54% of 351. Simulated it was 60 and 8%, and 59 and 32%, when only the signet did not wait, but always.
+const AT_ONCE_ON_WOUNDED: (f32, f32) = (0.65, 0.4);
+const PUTRID_BILE: SkillId = SkillId(2058);
 /// Healing somebody comes next.
 const HEALING: u8 = 2;
 
@@ -430,6 +441,11 @@ impl Unit {
     fn has_little_energy(&self) -> bool {
         self.energy / (self.max_energy.max(1) as f32) < LITTLE_ENERGY
     }
+}
+
+/// Not that of Power Return, which the target gets.
+fn gives_energy(deed: &Deed) -> bool {
+    deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_))
 }
 
 fn interrupts(deed: &Deed) -> bool {
@@ -1291,6 +1307,12 @@ impl World {
                     true => HEROES_NOTICE_TARGET,
                     false => HEROES_NOTICE,
                 };
+                let missing = 1.0 - own.energy / own.max_energy.max(1) as f32;
+                let often = match skill.deeds.iter().any(gives_energy) {
+                    true => NOTICES_FOR_ENERGY.0 + NOTICES_FOR_ENERGY.1 * missing.max(0.0),
+                    false => 1.0,
+                };
+                let notices = notices * often;
                 return (self.dice.roll() < notices).then_some((1, target));
             }
             // It sees what begins while it is busy with something else too, and then is quicker
@@ -1649,12 +1671,15 @@ impl World {
                 {
                     return None;
                 }
-                // A hero does not let it wait for its other skills: with one ready and such a foe in reach, recorded ones used Signet
-                // of Lost Souls after one second, and simulated ones without this after three
-                if self.units[index].is_party() && only_below(skill).is_some() {
-                    return Some((AT_ONCE, aim));
-                }
-                Some((5, aim))
+                let often = match only_below(skill) {
+                    _ if !self.units[index].is_party() => 0.0,
+                    Some(_) => AT_ONCE_ON_WOUNDED.0,
+                    None if skill.data.id == PUTRID_BILE && target.health_part() < 0.5 => {
+                        AT_ONCE_ON_WOUNDED.1
+                    }
+                    None => 0.0,
+                };
+                Some((if luck < often { AT_ONCE } else { 5 }, aim))
             }
         }
     }
@@ -2032,9 +2057,6 @@ impl World {
         aim: Option<usize>,
         late: Duration,
     ) -> Option<usize> {
-        // Not that of Power Return, which the target gets
-        let gives_energy =
-            |deed: &Deed| deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_));
         let takes_any = skill.deeds.iter().any(gives_energy);
         let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
