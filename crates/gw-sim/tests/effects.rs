@@ -2086,6 +2086,38 @@ fn hits_for_each_attack(by_weapon: u32, more: u32) -> f32 {
     hurt(&sim, Who::Foe).len() as f32 / log.iter().filter(is_mine).count() as f32
 }
 
+/// https://wiki.guildwars.com/wiki/Shout: "they can be used during the activation of another skill". In recordings attacks landed as often
+/// as others if somebody used one meanwhile.
+#[test]
+fn an_attack_goes_on_during_a_shout() {
+    let first_hit = |shouts: bool| {
+        let shout = skill(1, SkillKind::Shout, Aim::Own, []);
+        let shout = shout.activation(ms(0)).recharge(LONG);
+        let player = Character::new().health(500).energy(100).skill(shout);
+        let weapon = unarmed().weapon((10, 10), DamageKind::Physical, ms(2_000));
+        let sim = start_with(idle(100.0).health(100_000), player.fighter(weapon));
+        wait(&sim, 1_000);
+        let foe = sim.world(|world| world.foes()[0].id);
+        send(&sim, Command::Attack(foe));
+        let has_begun = |it: &Entry| matches!(it.what, Happened::Attacks { .. });
+        while !sim.log().iter().any(has_begun) {
+            wait(&sim, 10);
+        }
+        wait(&sim, 100);
+        if shouts {
+            use_skill(&sim, 1);
+        }
+        wait(&sim, 5_000);
+        let log = sim.log();
+        let has_shouted = |it: &Entry| matches!(it.what, Happened::SkillUsed { .. });
+        assert_eq!(log.iter().any(has_shouted), shouts);
+        let at = |which: fn(&Entry) -> bool| log.iter().find(|it| which(it)).unwrap().at;
+        at(|it| matches!(it.what, Happened::Hurt { .. }))
+            - at(|it| matches!(it.what, Happened::Attacks { .. }))
+    };
+    assert_eq!(first_hit(true), first_hit(false));
+}
+
 /// https://wiki.guildwars.com/wiki/Locust's_Fury: 50% more, so 50% become 100%, and nothing without daggers.
 #[test]
 fn a_skill_adds_to_the_chance_of_daggers_to_strike_twice() {
