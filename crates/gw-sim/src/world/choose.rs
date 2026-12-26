@@ -28,6 +28,12 @@ const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
 /// was the nearest two seconds before the first blow in 32% of 930 cases. The more often they look again, the more of them end up at
 /// whoever is in front, all at the same one: with 0.4 it was 48%.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.07;
+/// The same on the way to attack from afar, or to use a skill from there. Recorded foes began with somebody wounded much more often than
+/// simulated ones who had chosen long before.
+const LOOKS_AGAIN_TO_SHOOT: f32 = 0.4;
+/// The same for a foe whose target has gone out of its reach after an attack. When one of the party went 200 to 300 away from recorded
+/// foes who fight hand to hand, the next attack was on somebody else in 52% of 149 cases, and with the chance above in 22%.
+const LOOKS_AGAIN_WHEN_LEFT: f32 = 0.5;
 /// When the target of a foe dies, it does nothing for zero to two times this long, most often once, and then looks where to go. In 890
 /// recorded cases the next attack or skill came 0.8 to 1.4 s after the death in the middle half, and 1.0 s in the middle, for foes from
 /// afar and hand to hand. Each foe went on at its own moment. The wiki does not know it.
@@ -504,7 +510,11 @@ impl World {
         let unit = &self.units[index];
         let aim = unit.aim.and_then(|id| self.find(id));
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
-        let often = if is_on_its_way {
+        let often = if is_on_its_way && unit.attacked == unit.aim {
+            LOOKS_AGAIN_WHEN_LEFT
+        } else if is_on_its_way && unit.reach > NEAR {
+            LOOKS_AGAIN_TO_SHOOT
+        } else if is_on_its_way {
             LOOKS_AGAIN_ON_ITS_WAY
         } else if aim.is_some_and(|aim| self.units[aim].spirit.is_some()) {
             LOOKS_AGAIN_FROM_SPIRIT
@@ -635,7 +645,12 @@ impl World {
         }
         let skill = skill.clone();
         let is_stopped = self.is_stopped_by_bodies(index);
-        if self.dice.roll() >= LOOKS_AGAIN_ON_ITS_WAY && !is_stopped {
+        let often = if skill.range > NEAR {
+            LOOKS_AGAIN_TO_SHOOT
+        } else {
+            LOOKS_AGAIN_ON_ITS_WAY
+        };
+        if self.dice.roll() >= often && !is_stopped {
             return doing;
         }
         let near = match is_stopped {

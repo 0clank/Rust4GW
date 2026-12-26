@@ -192,6 +192,8 @@ pub(crate) struct Unit {
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
     pub aim: Option<AgentId>,
+    /// Whom its last attack was on, with the weapon or a skill.
+    pub attacked: Option<AgentId>,
     /// The way of all but the player.
     pub way: Option<Way>,
     pub around: Around,
@@ -505,6 +507,7 @@ impl Unit {
             is_fleshy: true,
             swing: None,
             aim: None,
+            attacked: None,
             way: None,
             around: Around::default(),
             caught: Vec::new(),

@@ -290,6 +290,7 @@ impl World {
         let unit = &self.units[index];
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
         let target = target.or(unit.cast.map(|cast| cast.target));
+        self.units[index].attacked = target;
         self.happened(Happened::Attacks { by, target });
         self.react_if(index, index, |on| matches!(on, When::Attacks | When::Acts));
     }

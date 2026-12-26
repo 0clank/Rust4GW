@@ -19,10 +19,13 @@ struct Worth {
     way: f32,
     way_to_spirit: f32,
     way_to_minion: f32,
-    /// For each point of health it has now.
+    /// For each point of health that somebody of the party has now, and a spirit or minion.
     health: f32,
-    /// Without any health. With half of it, it is half as much.
+    health_of_summoned: f32,
+    /// Without any health. With half of it, it is half as much. In 14,000 recorded choices foes went by the part that somebody of the
+    /// party had lost much more than by the points that were left, and for spirits it was the other way round.
     wounds: f32,
+    wounds_of_summoned: f32,
     /// A spirit or a minion instead of somebody of the party.
     spirit: f32,
     minion: f32,
@@ -41,10 +44,12 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     way: -0.0045,
     way_to_spirit: -0.0061,
     way_to_minion: -0.0062,
-    health: -0.003,
-    wounds: 6.5,
-    spirit: 1.26,
-    minion: 2.2,
+    health: 0.0,
+    health_of_summoned: -0.01,
+    wounds: 9.0,
+    wounds_of_summoned: 1.0,
+    spirit: 6.2,
+    minion: 7.5,
     company: 2.7,
     last: 0.0,
 };
@@ -52,10 +57,12 @@ const TO_SHOOTERS: Worth = Worth {
     way: -0.0022,
     way_to_spirit: -0.004,
     way_to_minion: -0.0028,
-    health: -0.0085,
-    wounds: 0.4,
-    spirit: -0.05,
-    minion: 0.65,
+    health: -0.005,
+    health_of_summoned: -0.011,
+    wounds: 2.5,
+    wounds_of_summoned: -0.3,
+    spirit: 2.95,
+    minion: 3.8,
     company: 2.0,
     last: 0.0,
 };
@@ -66,10 +73,12 @@ const TO_COMING_FIGHTERS: Worth = Worth {
     way: -0.007,
     way_to_spirit: -0.007,
     way_to_minion: -0.007,
-    health: -0.014,
-    wounds: 1.2,
-    spirit: -3.2,
-    minion: -0.4,
+    health: -0.0075,
+    health_of_summoned: -0.016,
+    wounds: 5.0,
+    wounds_of_summoned: 1.2,
+    spirit: 1.4,
+    minion: 4.2,
     company: 2.2,
     last: 0.0,
 };
@@ -77,10 +86,12 @@ const TO_FIGHTERS: Worth = Worth {
     way: -0.013,
     way_to_spirit: -0.013,
     way_to_minion: -0.013,
-    health: -0.012,
-    wounds: 1.2,
-    spirit: -2.4,
-    minion: 0.1,
+    health: -0.0075,
+    health_of_summoned: -0.011,
+    wounds: 3.5,
+    wounds_of_summoned: 1.0,
+    spirit: -0.2,
+    minion: 2.4,
     company: 2.15,
     last: 0.0,
 };
@@ -89,10 +100,12 @@ const TO_SHOTS: Worth = Worth {
     way: -0.0015,
     way_to_spirit: -0.0035,
     way_to_minion: -0.0029,
-    health: -0.012,
-    wounds: 1.4,
-    spirit: -0.1,
-    minion: 1.85,
+    health: -0.008,
+    health_of_summoned: -0.012,
+    wounds: 3.5,
+    wounds_of_summoned: 0.5,
+    spirit: 2.4,
+    minion: 4.4,
     company: 1.4,
     last: 1.7,
 };
@@ -100,10 +113,12 @@ const TO_FIRST_BLOWS: Worth = Worth {
     way: -0.009,
     way_to_spirit: -0.009,
     way_to_minion: -0.009,
-    health: -0.012,
-    wounds: 0.0,
-    spirit: -1.2,
-    minion: 1.1,
+    health: -0.007,
+    health_of_summoned: -0.014,
+    wounds: 4.0,
+    wounds_of_summoned: 0.0,
+    spirit: 2.55,
+    minion: 4.75,
     company: 1.7,
     last: 1.7,
 };
@@ -111,10 +126,12 @@ const TO_BLOWS: Worth = Worth {
     way: -0.014,
     way_to_spirit: -0.014,
     way_to_minion: -0.014,
-    health: -0.012,
-    wounds: 0.0,
-    spirit: -2.3,
-    minion: 0.6,
+    health: -0.007,
+    health_of_summoned: -0.012,
+    wounds: 3.0,
+    wounds_of_summoned: -0.5,
+    spirit: 0.65,
+    minion: 3.6,
     company: 1.2,
     last: 1.4,
 };
@@ -123,10 +140,12 @@ const TO_COMING_CASTERS: Worth = Worth {
     way: -0.0038,
     way_to_spirit: -0.0038,
     way_to_minion: -0.0038,
-    health: -0.0065,
-    wounds: 2.2,
-    spirit: -1.1,
-    minion: 0.1,
+    health: -0.004,
+    health_of_summoned: -0.008,
+    wounds: 5.0,
+    wounds_of_summoned: 2.5,
+    spirit: 1.0,
+    minion: 2.15,
     company: 0.9,
     last: 1.8,
 };
@@ -134,10 +153,12 @@ const TO_CASTERS: Worth = Worth {
     way: -0.0068,
     way_to_spirit: -0.0068,
     way_to_minion: -0.0068,
-    health: -0.0148,
-    wounds: 1.9,
-    spirit: -2.05,
-    minion: -0.1,
+    health: -0.01,
+    health_of_summoned: -0.012,
+    wounds: 6.5,
+    wounds_of_summoned: 2.5,
+    spirit: -0.2,
+    minion: 1.85,
     company: 1.05,
     last: 2.05,
 };
@@ -431,9 +452,14 @@ impl World {
                 () if unit.minion.is_some() => of.way_to_minion,
                 () => of.way,
             };
+            let is_summoned = unit.spirit.is_some() || unit.minion.is_some();
+            let (of_health, of_wounds) = match is_summoned {
+                true => (of.health_of_summoned, of.wounds_of_summoned),
+                false => (of.health, of.wounds),
+            };
             let mut worth = of_way * unit.distance_to(own)
-                + of.health * unit.health
-                + of.wounds * (1.0 - unit.health_part())
+                + of_health * unit.health
+                + of_wounds * (1.0 - unit.health_part())
                 + OF_ARMOR * armor as f32;
             if unit.spirit.is_some() {
                 worth += of_spirit;
