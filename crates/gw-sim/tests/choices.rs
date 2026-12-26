@@ -1250,10 +1250,13 @@ fn foes_use_one_skill_after_the_other_only_until_their_first_attack() {
 #[test]
 fn foes_are_more_eager_to_use_some_skills_than_others() {
     let uses = |often| {
-        let skill = hurts(5).recharge(ms(8_000)).eager(often);
-        let sim = start([foe([skill])], player([]), 1);
-        wait(&sim, 600_000);
-        used(&sim).len()
+        let used_with = |seed| {
+            let skill = hurts(5).recharge(ms(8_000)).eager(often);
+            let sim = start([foe([skill])], player([]), seed);
+            wait(&sim, 600_000);
+            used(&sim).len()
+        };
+        (1..=5).map(used_with).sum::<usize>()
     };
     let (seldom, usual, often) = (uses(0.1), uses(1.0), uses(5.0));
     assert!(seldom > 0 && 2 * seldom < usual, "{seldom} and {usual}");

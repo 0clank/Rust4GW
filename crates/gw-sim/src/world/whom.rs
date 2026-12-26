@@ -398,7 +398,7 @@ const FOR_SUMMONED: [(SkillId, f32, f32); 13] = [
     // Mind Burn: 30% of 192 on minions
     (SkillId(185), 0.0, -0.5),
     // Spirit Rift, which goes by how many stand near the target: 60% of 100 on spirits
-    (SPIRIT_RIFT, -1.6, 0.0),
+    (SPIRIT_RIFT, -2.4, 0.0),
 ];
 /// Accumulated Pain and Painful Bond: foes look for somebody who is as the skill needs it, see [`World::is_as_needed`]. After somebody of
 /// the party had got the second hex, 47 times in recordings of five maps, the next deed of a foe with Accumulated Pain ready was that one 12
@@ -810,7 +810,7 @@ impl World {
                 let near = range::exact::ADJACENT;
                 let others = self.others_beside(own, unit, near);
                 worth += OF_CROWD * others as f32;
-                let of_party = self.those_beside(own, unit, near, |it| !it.is_summoned());
+                let of_party = self.those_beside(own, unit, near, Unit::is_party);
                 worth += OF_PARTY_IN_CROWD * of_party as f32;
             }
             (index, worth)

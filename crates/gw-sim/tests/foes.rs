@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use gw_core::{
@@ -663,8 +664,8 @@ fn is_kept_from_the_player(seed: u64) -> bool {
     all.len() >= 2 && all.iter().all(|it| heroes.contains(&it.2))
 }
 
-/// In 3,600 recorded choices of foes who shoot it was the part of the health that somebody had lost that counted, and hardly how many points
-/// were left.
+/// In recorded choices of the first target from afar it was the part of the health that somebody had lost that counted, and hardly how many
+/// points were left. For later ones see `foes_who_turn_in_a_fight_go_for_whoever_has_less_health`.
 #[test]
 fn foes_rather_shoot_at_somebody_wounded_than_at_somebody_with_fewer_points() {
     let part_on_wounded = |seed| {
@@ -686,11 +687,14 @@ fn foes_rather_shoot_at_somebody_wounded_than_at_somebody_with_fewer_points() {
             sim.world(|world| world.set_health(heroes[0].id, 0.6));
             wait(&sim, 200);
         }
-        let all = attacks(&sim);
-        let on = |hero: usize| all.iter().filter(|it| it.2 == heroes[hero].id).count();
+        let mut first = HashMap::new();
+        for (_, by, target) in attacks(&sim) {
+            first.entry(by).or_insert(target);
+        }
+        let on = |hero: usize| first.values().filter(|it| **it == heroes[hero].id).count();
         (on(0), on(1))
     };
-    let all = (1..=10).map(part_on_wounded);
+    let all = (1..=40).map(part_on_wounded);
     let (wounded, whole) = all.fold((0, 0), |sum, it| (sum.0 + it.0, sum.1 + it.1));
     assert!(wounded > 3 * whole, "{wounded} and {whole}");
 }
