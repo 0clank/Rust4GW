@@ -95,6 +95,11 @@ const LEVEL_OF_PLAYER: u8 = 20;
 /// lives, and the bot gives them back with the next feast.
 // The numbers are in the table consumable
 const USED: [u32; 9] = [2520, 2521, 2522, 1934, 1945, 2604, 2605, 2649, 3174];
+/// Blessings of the Kurzicks and of the Luxons, which only the player gets and keeps when it dies. One of each side counts. The 25
+/// health that they give too are in the recorded health already.
+// https://wiki.guildwars.com/wiki/Blessing and Blessing_of_the_Luxons
+const BLESSINGS: [[u32; 2]; 2] = [[593, 912], [1946, 1947]];
+const HEALTH_PIPS_OF_BLESSING: i32 = 3;
 /// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
 const ENERGY_OF_PLAYER: u32 = 70;
 const ENERGY_OF_HERO: u32 = 52;
@@ -1529,6 +1534,9 @@ impl<'a> Loader<'a> {
             None if name.ends_with(" rank") => rank_of_title(name),
             None => 0,
         };
+        let blessings = BLESSINGS.iter();
+        let blessings = blessings.filter(|of| of.iter().any(|id| build.endless.contains(id)));
+        let blessed = blessings.count() as i32 * HEALTH_PIPS_OF_BLESSING;
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         // Each multiplies: a player with Essence of Celerity, 20%, and a Birthday Cupcake, 25%, was recorded with 216 of 288 while
         // Crippled. The simulated game has the limit, because it is for skills too
@@ -1560,7 +1568,7 @@ impl<'a> Loader<'a> {
             .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
             .energy_pips(energy_of(profession).1)
             .less_damage(sum("less_damage_taken").max(0) as u32)
-            .health_pips(sum("health_regeneration") as f32)
+            .health_pips((sum("health_regeneration") + blessed) as f32)
             .attacks_faster(attacks)
             .faster_casts(casts)
             .recharges_in(recharges)
@@ -1970,6 +1978,30 @@ mod tests {
             ("FasterCast(All, 15)", 1),
         ] {
             assert_eq!(food.matches(gives).count(), times, "{gives}: {food}");
+        }
+    }
+
+    /// https://wiki.guildwars.com/wiki/Blessing_of_the_Luxons: 3 of health, and both together give 6. Armor of Salvation gives 1.
+    #[test]
+    fn the_blessing_of_a_priest_heals_whoever_was_recorded_with_it() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let used = loader.used().unwrap();
+        // Hard mode, and then with the blessings
+        for (endless, pips) in [
+            (vec![1912], "1.0"),
+            (vec![1912, 1946], "4.0"),
+            (vec![1946, 1947], "4.0"),
+            (vec![1946, 912], "7.0"),
+        ] {
+            let build = SeenBuild {
+                profession: Some("ritualist".to_owned()),
+                endless: endless.iter().copied().collect(),
+                ..SeenBuild::default()
+            };
+            let made = format!("{:?}", loader.character(&build, &used).unwrap());
+            let part = format!(" health_pips: {pips},");
+            assert!(made.contains(&part), "{endless:?}: {part}: {made}");
         }
     }
 

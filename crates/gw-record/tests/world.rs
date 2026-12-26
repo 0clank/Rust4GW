@@ -1713,6 +1713,31 @@ fn the_health_of_the_team_is_that_without_morale() {
     assert!(values.ends_with("\nmax_health\t530\t6"), "{values}");
 }
 
+/// A blessing lasts until the party leaves the area. The game gives such effects 0 milliseconds.
+#[test]
+fn a_team_tells_which_effects_had_no_end() {
+    let home = Home::new("endless");
+    let effect = |member: u32, skill: u32, lasts: u64| {
+        format!(
+            r#"{{"t":0,"is":"effect","member":{member},"skill":{skill},"name":"","on":true,"lasts":{lasts}}}"#
+        ) + "\n"
+    };
+    let lines = PARTY.to_owned()
+        // Blessing of the Luxons, and Armor of Salvation for half an hour
+        + &effect(0, 1946, 0)
+        + &effect(0, 2520, 1_800_000)
+        + &effect(1, 2520, 1_800_000)
+        + &hit(2000, 9, 1, "damage", -0.1)
+        + &hit(7000, 9, 1, "damage", -0.1);
+    home.add(1, &lines);
+    let team = world::team(&home.path(1)).unwrap();
+    let endless: Vec<Vec<u32>> = team
+        .iter()
+        .map(|it| it.endless.iter().copied().collect())
+        .collect();
+    assert_eq!(endless, [vec![1946], vec![]]);
+}
+
 /// Recorded: a hero with Protective Was Kaolai had 40 energy while it held the ashes, and 50 with its weapon.
 #[test]
 fn a_team_tells_the_energy_with_and_without_ashes_in_the_hands() {
