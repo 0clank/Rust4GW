@@ -447,8 +447,29 @@ fn an_item_is_picked_up_by_its_model() {
     let session = session(&sim);
     let mut walker = Walker::start(&session).unwrap();
     let options = GoOptions::default();
-    let mut pick = |model| walker.pick_up_model(&session, model, ms(10_000), &options);
+    let mut pick =
+        |model| walker.pick_up_item(&session, &ItemFilter::of(model), ms(10_000), &options);
     assert_eq!(pick(KIT), Ok(Ended::Done));
     assert_eq!(sim.world(|world| world.carried(KIT)), 1);
     assert!(matches!(pick(KIT), Err(Error::Timeout { .. })));
+}
+
+#[test]
+fn an_item_is_picked_up_at_its_place_whatever_it_is() {
+    // The other one is nearer to the player
+    let map = room()
+        .item(at(500.0, 500.0), picks(1))
+        .item(at(2_500.0, 500.0), Stuff::new(KIT));
+    let sim = scenario(map).start();
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let there = ItemFilter {
+        at: Some(at(2_600.0, 600.0)),
+        model: None,
+    };
+    let mut pick = || walker.pick_up_item(&session, &there, ms(10_000), &GoOptions::default());
+    assert_eq!(pick(), Ok(Ended::Done));
+    assert_eq!(sim.world(|world| world.carried(KIT)), 1);
+    // What lies elsewhere is not meant
+    assert!(matches!(pick(), Err(Error::Timeout { .. })));
 }

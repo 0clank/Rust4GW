@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{Answer, DialogId, Gold, SkillId, range};
-use gw_engine::{MissionFoe, MissionGoal};
+use gw_engine::{ItemFilter, MissionFoe, MissionGoal};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -235,20 +235,33 @@ impl Reader<'_> {
                 }
             }
             // CampaignStoryAction
-            "loot" if is_bot && !fields.left.contains_key("model") => {
+            "loot"
+                if is_bot
+                    && !fields.left.contains_key("model")
+                    && !fields.left.contains_key("at") =>
+            {
                 if fields.left.contains_key("seconds") {
                     let place = format!("{}.seconds", fields.place);
-                    let reason = "is only for a `model`. To wait first, use the action \"wait\"";
+                    let reason =
+                        "is only for a `model` or a place. To wait first, use the action \"wait\"";
                     self.report(&place, reason);
                     fields.left.remove("seconds");
                 }
                 ActionKind::LootAll
             }
             "loot" => {
-                let model = self.need(fields, "model", Self::model);
+                let at = if is_bot {
+                    self.maybe(fields, "at", Self::point)
+                } else {
+                    None
+                };
+                let model = match at {
+                    Some(_) => self.maybe(fields, "model", Self::model),
+                    None => Some(self.need(fields, "model", Self::model)?),
+                };
                 let timeout = timeout(self, fields, 10);
                 ActionKind::Loot {
-                    model: model?,
+                    item: ItemFilter { model, at },
                     timeout,
                 }
             }
@@ -373,11 +386,17 @@ impl Reader<'_> {
             }
             "mission" => {
                 let goals = self.need(fields, "goals", |r, node| r.some(node, Self::mission_goal));
-                let map = self.need(fields, "map", Self::map);
+                let map = self.maybe(fields, "map", Self::map);
                 let timeout = timeout(self, fields, 3_600);
+                let goals = goals?;
+                if map.is_none() && goals.last().is_some_and(|goal| !goal.can_be_reached()) {
+                    let place = format!("{}.goals", fields.place);
+                    let reason = "the last goal needs `dead`, `below` or `reach`, or the action a `map`: otherwise nothing ends it";
+                    self.report(&place, reason);
+                }
                 ActionKind::Mission {
-                    goals: goals?,
-                    map: map?,
+                    goals,
+                    map,
                     timeout,
                 }
             }

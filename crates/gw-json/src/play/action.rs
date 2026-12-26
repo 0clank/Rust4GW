@@ -16,8 +16,8 @@ use gw_core::{
     Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet, range,
 };
 use gw_engine::{
-    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Purchase, Sweep,
-    Talked, buy_material, kill_foes, move_to, walk_and_fight,
+    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, ItemFilter, KegBoss, MoveOptions,
+    Purchase, Sweep, Talked, buy_material, is_defeated_alive, kill_foes, move_to, walk_and_fight,
 };
 
 use super::stage::Stage;
@@ -107,11 +107,11 @@ impl Stage<'_> {
                 let walker = self.walker_for(&action.fight)?;
                 return walker.use_object(session, *at, !*run);
             }
-            ActionKind::Loot { model, timeout } => {
+            ActionKind::Loot { item, timeout } => {
                 let limit = self.at_most(*timeout);
                 let options = GoOptions::default();
                 let walker = self.walker_for(&action.fight)?;
-                return walker.pick_up_model(session, *model, limit, &options);
+                return walker.pick_up_item(session, item, limit, &options);
             }
             ActionKind::LootAll => {
                 if let Some(looter) = self.looter() {
@@ -145,8 +145,12 @@ impl Stage<'_> {
                 enter_challenge(session, *map, self.at_most(*timeout))?;
                 self.forget_map();
             }
-            ActionKind::Mission { goals, timeout, .. } => {
-                return self.mission(goals, *timeout, &action.fight);
+            ActionKind::Mission {
+                goals,
+                map,
+                timeout,
+            } => {
+                return self.mission(goals, map.is_some(), *timeout, &action.fight);
             }
             ActionKind::Wait { time } if self.step.is_some() => {
                 return self.walker()?.wait(session, *time);
@@ -312,7 +316,8 @@ impl Stage<'_> {
                 }
             }
             if let Some(model) = loot {
-                match walker.pick_up_model(session, model, Duration::ZERO, &options) {
+                match walker.pick_up_item(session, &ItemFilter::of(model), Duration::ZERO, &options)
+                {
                     Ok(Ended::Done | Ended::TimeLimit) => {}
                     // It lies at one of the points only
                     Err(Error::Timeout { .. }) => {}
@@ -486,6 +491,11 @@ impl Stage<'_> {
                 }
             } else if self.is_dead()? {
                 return Err(Error::Failed("the player died while waiting".into()));
+            }
+            match is_defeated_alive(session) {
+                Ok(true) => return Err(Error::Defeated),
+                Err(error) if !error.is_passing() => return Err(error),
+                _ => {}
             }
             session.sleep(LOOK_AGAIN.min(left))?;
         }

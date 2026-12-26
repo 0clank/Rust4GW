@@ -216,7 +216,7 @@ impl Play {
             Core::NotLoaded => NotLoaded::new_err(text),
             Core::Unreadable(_) => Unreadable::new_err(text),
             Core::Interrupted => Interrupted::new_err(text),
-            Core::Failed(_) | Core::Refused(_) => Error::new_err(text),
+            Core::Defeated | Core::Failed(_) | Core::Refused(_) => Error::new_err(text),
         }
     }
 }

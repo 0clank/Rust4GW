@@ -7,7 +7,7 @@ use gw_core::{
     Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
 use gw_data::{Hero, TitleId};
-use gw_engine::MissionGoal;
+use gw_engine::{ItemFilter, MissionGoal};
 
 use crate::equipment::Equipment;
 use crate::template::Template;
@@ -188,6 +188,8 @@ pub struct PartySetup {
     pub size: Option<u8>,
     /// The user cannot choose another team.
     pub required: bool,
+    /// They have to be in the user's team. The game asks for them.
+    pub needs: Vec<&'static Hero>,
     /// In party order.
     pub heroes: Vec<HeroSetup>,
 }
@@ -327,7 +329,11 @@ pub enum ActionKind {
         run: bool,
     },
     /// Pick up an item, waiting for it to drop.
-    Loot { model: ModelId, timeout: Duration },
+    Loot {
+        /// By its model, its place, or both.
+        item: ItemFilter,
+        timeout: Duration,
+    },
     /// Pick up everything around that the user wants. Only in bots.
     LootAll,
     /// Drop what is carried.
@@ -403,11 +409,11 @@ pub enum ActionKind {
         map: MapId,
         timeout: Duration,
     },
-    /// Play a mission by its goals until it leads to another map.
+    /// Play a mission by its goals.
     Mission {
         goals: Vec<MissionGoal>,
-        /// Where the player is once it is won.
-        map: MapId,
+        /// Where the player is once it is won. `None`: other actions follow the last goal.
+        map: Option<MapId>,
         timeout: Duration,
     },
     /// Take the blessing of a shrine.
@@ -488,8 +494,8 @@ impl ActionKind {
             | Self::WaitMap { map, .. }
             | Self::WalkTo { map }
             | Self::EnterMission { map, .. }
-            | Self::Mission { map, .. }
             | Self::Travel { map } => Some(*map),
+            Self::Mission { map, .. } => *map,
             _ => None,
         }
     }

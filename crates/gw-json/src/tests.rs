@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gw_core::{Answer, DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
+use gw_engine::ItemFilter;
 
 use crate::format::*;
 use crate::{File, Mistake, read_file, read_text};
@@ -868,6 +869,38 @@ fn only_what_the_quest_log_shows_can_be_left_out() {
     assert_mistake(&bot_with_action(quest), "actions[0].quest", "no quest");
     let wait = r#"{"do": "loot", "seconds": 5}"#;
     assert_mistake(&bot_with_action(wait), "actions[0].seconds", "`model`");
+}
+
+#[test]
+fn an_item_is_meant_by_its_model_its_place_or_both() {
+    let item = |fields: &str| {
+        let text = bot_with_action(&format!(r#"{{"do": "loot", "seconds": 5, {fields}}}"#));
+        match read_action(&text).kind {
+            ActionKind::Loot { item, .. } => item,
+            other => panic!("{other:?}"),
+        }
+    };
+    let (at, model) = (Some(Position::new(1.0, 2.0)), Some(ModelId(7)));
+    let both = ItemFilter { model, at };
+    assert_eq!(item(r#""model": 7, "at": [1, 2]"#), both);
+    let place = ItemFilter { model: None, at };
+    assert_eq!(item(r#""at": [1, 2]"#), place);
+    // In a campaign step only the model
+    let step = step_with_action(r#"{"do": "loot", "at": [1, 2]}"#);
+    assert_eq!(mistakes(&step)[0].0, "actions[0].model");
+}
+
+#[test]
+fn only_the_team_of_the_user_can_need_a_hero() {
+    let bot = |party: &str| {
+        bot(&format!(
+            r#""party": {party}, "actions": [{{"do": "resign"}}]"#
+        ))
+    };
+    let needs = &read_bot(&bot(r#"{"needs": ["Koss"]}"#)).party.needs;
+    assert_eq!(needs[0].display_name, "Koss");
+    let alone = bot(r#"{"team": "none", "needs": ["Koss"]}"#);
+    assert_mistake(&alone, "party.needs", "team of the user");
 }
 
 /// Mantids, with a mistake or without.

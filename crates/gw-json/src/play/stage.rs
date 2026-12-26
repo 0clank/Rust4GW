@@ -147,10 +147,11 @@ impl<'a> Stage<'a> {
         Ok(ended)
     }
 
-    /// Plays a mission until it leads to another map, and uses consumables on the way.
+    /// Plays a mission until it leads to another map, or else until its last goal is reached, and uses consumables on the way.
     pub fn mission(
         &mut self,
         goals: &[MissionGoal],
+        until_it_ends: bool,
         limit: Duration,
         fight: &Fight,
     ) -> Result<Ended> {
@@ -161,7 +162,12 @@ impl<'a> Stage<'a> {
             return Err(Error::NotLoaded);
         };
         let consumables = &mut self.consumables;
-        let ended = walker.mission(session, goals, limit, &mut || keep_up(consumables, session))?;
+        let between = &mut || keep_up(consumables, session);
+        let ended = if until_it_ends {
+            walker.mission(session, goals, limit, between)?
+        } else {
+            walker.reach_goals(session, goals, limit, between)?
+        };
         if ended == Ended::MapChanged && walker.was_wiped() {
             return Err(Error::PartyWiped);
         }

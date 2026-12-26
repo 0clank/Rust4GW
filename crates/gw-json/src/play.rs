@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use gw_api::travel::travel_to;
 use gw_api::vanquish::{VanquishState, vanquish_state};
-use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
-use gw_engine::{Ended, RunLimit, is_party_wiped};
+use gw_core::{Difficulty, Error, Event, Instance, MapId, MapState, Result, Session};
+use gw_engine::{Ended, RunLimit, is_defeated_alive, is_party_wiped};
 
 use crate::format::{Action, ActionKind, Play};
 use crate::setup::{Choices, Setup, tell_skill_rules};
@@ -228,6 +228,10 @@ impl<'a> Run<'a> {
                 Err(error) => Some(error),
             };
 
+            // Also if that made something else fail first
+            if error.is_some() && self.is_lost()? {
+                return Err(lost_at(&place));
+            }
             // It goes through several maps, so the one where it failed counts
             if error.is_some() && matches!(action.kind, ActionKind::WalkTo { .. }) {
                 before = self.stage.loaded_map()?;
@@ -248,7 +252,7 @@ impl<'a> Run<'a> {
             let now = self.stage.loaded_map()?;
             if now != before {
                 self.stage.forget_map();
-                return self.go_on_in(now.id, index, action);
+                return self.go_on_in(&before, &now, index, action);
             }
             if is_revived {
                 // The original goes on with the next points, and leaves the foes here behind
@@ -271,7 +275,14 @@ impl<'a> Run<'a> {
 
     /// The next action after the map has changed. Fine if the bot goes there anyway: what was left to do before is over.
     // CampaignStory.au3: CampaignStoryPlay, CampaignStoryNextArrival
-    fn go_on_in(&mut self, map: MapId, index: usize, action: &Action) -> Result<usize> {
+    fn go_on_in(
+        &mut self,
+        before: &MapState,
+        now: &MapState,
+        index: usize,
+        action: &Action,
+    ) -> Result<usize> {
+        let map = now.id;
         let from = self.stage.outpost;
         self.stage.remember_outpost()?;
         let is_back = matches!(action.kind, ActionKind::Resign) && map == from;
@@ -285,12 +296,28 @@ impl<'a> Run<'a> {
             .next();
         match next {
             Some((next, to)) if to == map => Ok(next + 1),
+            // The user can take the way back too, to an outpost that mostly has the same ID
+            _ if map == before.id && now.instance == Instance::Outpost => {
+                let place = format!("action {} ({})", index + 1, step_name(action));
+                Err(match self.stage.was_wiped() {
+                    true => Error::Failed(format!("{place} failed: the party was wiped")),
+                    false => lost_at(&place),
+                })
+            }
             _ => Err(Error::Failed(format!(
                 "the player came to {} during action {} ({})",
                 map_name(map),
                 index + 1,
                 step_name(action)
             ))),
+        }
+    }
+
+    /// The game has given the party up although the player lives. No if it cannot be read, as on the way to another map.
+    fn is_lost(&self) -> Result<bool> {
+        match is_defeated_alive(self.session) {
+            Err(error) if error.is_passing() => Ok(false),
+            result => result,
         }
     }
 
@@ -368,6 +395,10 @@ fn read<T>(
         Ok(true)
     })?;
     found.ok_or_else(|| Error::Unreadable(what.into()))
+}
+
+fn lost_at(place: &str) -> Error {
+    Error::Failed(format!("{place} failed: {}", Error::Defeated))
 }
 
 /// Errors that no `optional` can leave out: the user or the game ended it.

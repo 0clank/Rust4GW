@@ -376,6 +376,13 @@ impl Reader<'_> {
         // The largest party of the game has 12
         let size = self.maybe(&mut fields, "size", |r, node| r.small(node, 1, 12));
         let required = self.maybe(&mut fields, "required", Self::flag);
+        let needs = self.maybe(&mut fields, "needs", |r, node| {
+            r.some(node, Self::hero_name)
+        });
+        if needs.is_some() && !matches!(team, None | Some(Team::User)) {
+            let place = field(&fields.place, "needs");
+            self.report(&place, "is only for the team of the user");
+        }
         let place = field(&fields.place, "heroes");
         if team == Some(Team::Bot) && !fields.left.contains_key("heroes") {
             self.report(&place, "is missing, but `team` is \"bot\"");
@@ -390,6 +397,7 @@ impl Reader<'_> {
             team: team.unwrap_or_default(),
             size,
             required: required.unwrap_or(false),
+            needs: needs.unwrap_or_default(),
             heroes: heroes.unwrap_or_default(),
         })
     }

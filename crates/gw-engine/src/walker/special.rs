@@ -9,7 +9,7 @@ use gw_core::{
 };
 use gw_data::SKILLS;
 
-use super::{GoOptions, Walker};
+use super::{GoOptions, ItemFilter, Walker};
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
 use crate::talk::{APPROACH, wait_for_bundle};
@@ -171,7 +171,12 @@ impl Walker {
                 }
                 if watch.me()?.weapon_type != 0 {
                     let limit = Duration::from_secs(5);
-                    match self.pick_up_here(&watch, bomb.item, limit, &without_fight) {
+                    match self.pick_up_here(
+                        &watch,
+                        &ItemFilter::of(bomb.item),
+                        limit,
+                        &without_fight,
+                    ) {
                         Err(Halt::Error(Error::Timeout { .. } | Error::PartyWiped)) => continue,
                         result => result?,
                     }

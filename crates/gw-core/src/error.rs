@@ -30,6 +30,10 @@ pub enum Error {
     /// The player is dead and nobody left can revive.
     #[error("the party was wiped")]
     PartyWiped,
+    /// The game has given the party up although the player lives, as when somebody died who had to live. It only offers the way
+    /// back to the outpost then.
+    #[error("the mission was lost, or the party has resigned")]
+    Defeated,
     /// The bot does not begin, for the reason given: the user has to do something first, and another try would end the same.
     #[error("{0}")]
     Refused(String),

@@ -1,5 +1,6 @@
 //! Reading and sending with what every loop needs: patience with values that cannot be read for a moment, and an eye on the map.
 
+use std::cell::Cell;
 use std::f32::consts::FRAC_PI_4;
 use std::time::Duration;
 
@@ -7,6 +8,7 @@ use gw_core::{Agent, Command, Error, Instance, MapId, Position, Session};
 
 use crate::Ended;
 use crate::cinematics::{Cinematics, LOADING_LIMIT};
+use crate::survival::is_defeated_alive;
 
 /// Longest time a value may be unreadable before the walk or fight ends with an error.
 const READ_LIMIT: Duration = Duration::from_secs(10);
@@ -14,6 +16,8 @@ const READ_AGAIN: Duration = Duration::from_millis(50);
 const LOAD_AGAIN: Duration = Duration::from_millis(250);
 /// After a map has loaded, not everything is there at once.
 const SETTLE: Duration = Duration::from_secs(2);
+/// So often it looks whether the party is defeated.
+const DEFEAT_PAUSE: Duration = Duration::from_secs(1);
 /// The clocks of the game and of this program can be so far apart after a lost connection.
 const CLOCK_ERROR: Duration = Duration::from_secs(10);
 
@@ -65,6 +69,8 @@ pub(crate) struct Watch<'a> {
     pub map: MapId,
     /// The time now and the time of the game on this map, at the start.
     began: Option<(Duration, Duration)>,
+    /// When it last looked whether the party is defeated.
+    defeat_looked_at: Cell<Option<Duration>>,
     pub cinematics: Cinematics,
     /// Once it says yes, a [`Walker`](crate::Walker) ends its way or search.
     pub until: Option<&'a dyn Fn() -> bool>,
@@ -87,6 +93,7 @@ impl<'a> Watch<'a> {
                 .instance_time()
                 .ok()
                 .map(|time| (session.now(), time)),
+            defeat_looked_at: Cell::new(None),
             cinematics,
             until: None,
         })
@@ -130,6 +137,21 @@ impl<'a> Watch<'a> {
         match self.session.map() {
             Ok(map) if map.id != self.map => Err(Halt::MapChanged),
             Ok(map) if map.instance == Instance::Loading => self.wait_for_return(),
+            Err(error) if !error.is_passing() => Err(error.into()),
+            _ => self.check_defeat(),
+        }
+    }
+
+    /// Fails once a mission is lost. A dead player waits to be revived as always.
+    fn check_defeat(&self) -> Result<()> {
+        let now = self.session.now();
+        let is_recent = |at| now.saturating_sub(at) < DEFEAT_PAUSE;
+        if self.defeat_looked_at.get().is_some_and(is_recent) {
+            return Ok(());
+        }
+        self.defeat_looked_at.set(Some(now));
+        match is_defeated_alive(self.session) {
+            Ok(true) => Err(Error::Defeated.into()),
             Err(error) if !error.is_passing() => Err(error.into()),
             _ => Ok(()),
         }

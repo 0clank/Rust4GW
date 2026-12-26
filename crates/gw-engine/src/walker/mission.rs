@@ -45,6 +45,11 @@ struct Progress {
 }
 
 impl MissionGoal {
+    /// Otherwise only the end of the mission ends it.
+    pub fn can_be_reached(&self) -> bool {
+        !self.dead.is_empty() || self.below.is_some() || self.reach.is_some()
+    }
+
     fn look(&self, progress: &mut Progress, me: Option<&Agent>, agents: &[Agent]) {
         if progress.is_reached {
             return;
@@ -88,6 +93,26 @@ impl Walker {
         limit: Duration,
         between: &mut dyn FnMut() -> Result<()>,
     ) -> Result<Ended> {
+        let began = session.now();
+        let ended = self.reach_goals(session, goals, limit, between)?;
+        if ended != Ended::Done {
+            return Ok(ended);
+        }
+        let rest = Sweep {
+            timeout: limit.saturating_sub(session.now().saturating_sub(began)),
+            ..Sweep::MISSION
+        };
+        self.sweep_until(session, &rest, &[], between, None)
+    }
+
+    /// The same, but it is done with the last goal, and something else follows.
+    pub fn reach_goals(
+        &mut self,
+        session: &Session,
+        goals: &[MissionGoal],
+        limit: Duration,
+        between: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<Ended> {
         let progress: Vec<_> = goals.iter().map(|_| Progress::default()).collect();
         let progress = RefCell::new(progress);
         let is_reached = |number: usize| {
@@ -121,6 +146,6 @@ impl Walker {
             session.info(format!("Reached: {}", goal.name));
         }
         self.turn_to(&[], Vec::new());
-        self.sweep_until(session, &left(), &[], between, None)
+        Ok(Ended::Done)
     }
 }

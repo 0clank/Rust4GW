@@ -47,13 +47,14 @@ pub use loot_rules::LootRules;
 pub use movement::{MoveOptions, move_to, walk_and_fight};
 pub use sorting::sort_bags;
 pub use stuck::RunLimit;
-pub use survival::{WipeTracker, is_party_wiped};
+pub use survival::{WipeTracker, is_defeated_alive, is_party_wiped};
 pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
 pub use together::{Following, follow, gather};
 pub use trade_town::TradeTown;
 pub use walker::{
-    Follow, GoOptions, GolemBomb, Hold, Journey, KegBoss, MissionFoe, MissionGoal, Sweep, Walker,
+    Follow, GoOptions, GolemBomb, Hold, ItemFilter, Journey, KegBoss, MissionFoe, MissionGoal,
+    Sweep, Walker,
 };
 
 /// How a walk or a fight ended without failing.

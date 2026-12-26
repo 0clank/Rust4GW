@@ -109,6 +109,7 @@ With no `player`, any profession and build will do. With a list that lacks the c
 | `size` | Party size needed. Left out: any size the outpost allows |
 | `required` | `true`: only works with these heroes. Otherwise your own team can play instead, also with `"keep"`: a switch on the page Build, for each bot. Orders to a hero then go to whoever has its place |
 | `heroes` | List, in party order |
+| `needs` | Names of heroes without whom the game lets nobody in, as for most missions of Nightfall: `["Koss"]`. Only with your own team: one who is not in it takes the last place. If one cannot join, the bot does not start |
 
 Each hero:
 
@@ -193,7 +194,7 @@ New:
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
 | `sweep` | Search the whole map without a list of points, see below | `hunt`, `whole_map` |
 | `enter_mission` | Press "Enter Mission" in the outpost of a mission, and wait until it begins | `map`, `timeout` |
-| `mission` | Play a mission by its goals until it is won, see below | `goals`, `map`, `timeout` |
+| `mission` | Play a mission by its goals, see below | `goals`, `map`, `timeout` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
 | `check_vanquished` | The run fails if foes are left | |
 | `weapon` | Change weapon set | `set` |
@@ -208,6 +209,7 @@ Changed for bots, but not in campaign steps:
 | `do` | New key | Meaning |
 |---|---|---|
 | `loot` | no `model` | Pick up now all that the user's loot settings want, as far as the compass shows. For the chest at the end. The chest needs a moment: put a `wait` before it |
+| `loot` | `at` | Pick up the nearest item at this place, whatever it is: what came out of a chest, or what somebody dropped. With `model` too, only one of that kind. Waits up to `seconds` for it, 10 if it is left out |
 | `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs an answer with `take` or `reward`, see below |
 | `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
@@ -302,6 +304,19 @@ any other map. It has an hour, or the `timeout` in seconds.
 - Foes named in `dead` and `below` are hunted, however far away the compass shows them, also those that fly and to which nobody can walk.
 - A goal that was reached before its turn is left out.
 - After the last goal the bot searches the rest of the map until the mission ends.
+- Without `map` the action is done with its last goal, which then needs one of the three, and other actions follow.
+
+Most missions want more than fights: talking to somebody, pulling a lever, carrying something. The normal actions do that, between `enter_mission`
+and the end: `route`, `talk`, `use`, `loot`, `drop`, `hold`, `flag`. The last action is then a `wait_map` for the map that the mission leads to.
+A mission that ends earlier is won too, if it leads there. Once a mission is lost, for example because somebody died who had to live,
+the run fails at once and the bot goes back to its outpost.
+
+```json
+{"do": "enter_mission", "map": "FORT_RANIK"},
+{"do": "route", "here": "FORT_RANIK", "note": "To Siegemaster Lormar", "points": [[-4509, -28034], [-893, -9440]]},
+{"do": "talk", "at": [-893, -9440]},
+{"do": "wait_map", "map": "FRONTIER_GATE"}
+```
 
 Whether a mission can be won like that is seen in the simulation, see `missions.md`. It is not for campaign steps.
 

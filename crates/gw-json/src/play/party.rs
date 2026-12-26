@@ -2,7 +2,7 @@
 
 use gw_api::builds::{fits, load_build};
 use gw_api::orders::{change_weapon_set, show_title};
-use gw_api::teams::{HeroPlan, Place, check_party_size, party_limit, set_up_heroes};
+use gw_api::teams::{HeroPlan, Place, add_hero, check_party_size, party_limit, set_up_heroes};
 use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Session, WeaponSet};
 use gw_engine::gather;
 
@@ -118,6 +118,15 @@ impl PartyPlan {
                 Places::default()
             }
         };
+        for hero in &self.party.needs {
+            // It is there already, except with followers or without a team of the user
+            if !add_hero(session, hero.id)? {
+                return Err(Error::Refused(format!(
+                    "the game only lets a party in here with {}, who did not join",
+                    hero.display_name
+                )));
+            }
+        }
         if let Some(size) = self.party.size {
             check_party_size(session, usize::from(size))?;
         }
@@ -234,6 +243,26 @@ impl PartyPlan {
         Ok(places)
     }
 
+    /// Cuts the team down to the room there is. The heroes without whom the game lets nobody in stay, or take the last places.
+    fn make_room_for_needed(&self, plans: &mut Vec<HeroPlan>, room: usize) {
+        let is_needed = |plan: &HeroPlan| {
+            let first = plan.heroes.first();
+            self.party.needs.iter().any(|hero| first == Some(&hero.id))
+        };
+        for hero in &self.party.needs {
+            if !plans
+                .iter()
+                .any(|plan| plan.heroes.first() == Some(&hero.id))
+            {
+                plans.push(HeroPlan::new(hero.id));
+            }
+        }
+        while plans.len() > room {
+            let last = plans.iter().rposition(|plan| !is_needed(plan));
+            plans.remove(last.unwrap_or(plans.len() - 1));
+        }
+    }
+
     /// The build that the user's team for a party of this size has for the player.
     fn load_build_of_user(&self, session: &Session, limit: usize) -> Result<()> {
         let Some(team) = self.teams.for_party(limit) else {
@@ -266,7 +295,7 @@ impl PartyPlan {
         for problem in problems {
             session.warn(format!("Your team for {}: {problem}", team.size()));
         }
-        plans.truncate(limit.saturating_sub(1));
+        self.make_room_for_needed(&mut plans, limit.saturating_sub(1));
         // What is missing was said already
         set_up_heroes(session, &plans).map(|_| ())
     }

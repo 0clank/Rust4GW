@@ -210,6 +210,31 @@ fn a_smaller_party_takes_only_the_first_heroes_and_no_team_leaves_all_as_it_is()
 }
 
 #[test]
+fn a_hero_that_the_game_asks_for_comes_along_in_the_team_of_the_user() {
+    let party =
+        |needs: &str, size: u8| format!(r#""party": {{"needs": ["{needs}"], "size": {size}}}"#);
+    let heroes_with = |needs, size, teams| {
+        let sim = scenario(Profession::Warrior).start();
+        let played = play(&bot(&party(needs, size), WAIT, teams), &sim);
+        (played.result, heroes(&sim))
+    };
+    // There is room for another one, or it takes the last place
+    let all = vec![MORGAHN, KOSS, HAYDA];
+    assert_eq!(heroes_with("Hayda", 4, teams("")), (Ok(()), all));
+    let two = vec![MORGAHN, HAYDA];
+    assert_eq!(heroes_with("Hayda", 3, teams("")), (Ok(()), two));
+    // One who would be left out in a smaller party stays instead of those before it
+    assert_eq!(heroes_with("Koss", 2, teams("")), (Ok(()), vec![KOSS]));
+    // The party stays as it is, and one more joins
+    let added = vec![NORGU, HAYDA];
+    assert_eq!(heroes_with("Hayda", 3, Teams::default()), (Ok(()), added));
+
+    let sim = scenario(Profession::Warrior).start();
+    let error = play(&bot(&party("Dunkoro", 3), WAIT, teams("")), &sim).error();
+    assert!(error.contains("Dunkoro"), "{error}");
+}
+
+#[test]
 fn a_party_of_the_wrong_size_ends_the_run() {
     let sim = scenario(Profession::Warrior).start();
     let three = r#""party": {"team": "keep", "size": 3}"#;

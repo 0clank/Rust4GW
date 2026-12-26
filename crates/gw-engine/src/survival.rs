@@ -50,6 +50,11 @@ pub(crate) fn is_wiped(session: &Session, view: &View) -> Result<bool> {
         && !can_a_hero_revive(session, view)?)
 }
 
+/// The game has given the party up, but the player lives: a mission was lost, or all have resigned.
+pub fn is_defeated_alive(session: &Session) -> Result<bool> {
+    Ok(session.party()?.defeated && !session.player()?.is_dead())
+}
+
 /// Their skills cannot be read. As long as one is alive, the party is not beaten.
 fn is_another_player_alive(session: &Session, view: &View) -> Result<bool> {
     if session.map()?.instance != Instance::Explorable {

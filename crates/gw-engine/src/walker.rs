@@ -8,6 +8,7 @@ mod stay;
 mod sweep;
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -31,6 +32,7 @@ use crate::pathing::{CellId, EXIT_RADIUS, Search, WalkMap, Waypoint};
 use crate::stuck::get_unstuck;
 use crate::survival::is_wiped;
 use crate::tactics::{Memory, RuleBook};
+use crate::talk::REACHED;
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -55,6 +57,37 @@ impl Default for GoOptions {
             failures: 6,
             timeout: Duration::from_secs(20 * 60),
             close_enough: CLOSE_ENOUGH,
+        }
+    }
+}
+
+/// Which item to pick up.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemFilter {
+    /// Only this kind.
+    pub model: Option<ModelId>,
+    /// The nearest one to this point, and none far away from it. `None`: the nearest one to the player.
+    pub at: Option<Position>,
+}
+
+impl ItemFilter {
+    pub fn of(model: ModelId) -> Self {
+        Self {
+            model: Some(model),
+            at: None,
+        }
+    }
+}
+
+impl fmt::Display for ItemFilter {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self.model {
+            Some(model) => write!(f, "an item of model {}", model.0)?,
+            None => f.write_str("an item")?,
+        }
+        match self.at {
+            Some(at) => write!(f, " near {}, {}", at.x, at.y),
+            None => Ok(()),
         }
     }
 }
@@ -1034,20 +1067,20 @@ impl Walker {
         looter.open_chest(watch, chest, &place).map(|_| ())
     }
 
-    /// Picks up an item of this kind, whether the user wants it or not. Waits for it, and goes there if it is far away.
+    /// Picks up the nearest item that fits, whether the user wants it or not. Waits for it, and goes there if it is far away.
     ///
     /// Fails with [`Error::Timeout`] if none was picked up in time.
     // CampaignStory.au3: CampaignStoryLoot and CampaignStoryFindItem
-    pub fn pick_up_model(
+    pub fn pick_up_item(
         &mut self,
         session: &Session,
-        model: ModelId,
+        wanted: &ItemFilter,
         limit: Duration,
         options: &GoOptions,
     ) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
-            self.pick_up_here(&watch, model, limit, options)?;
+            self.pick_up_here(&watch, wanted, limit, options)?;
             Ok(Ended::Done)
         })())
     }
@@ -1055,14 +1088,14 @@ impl Walker {
     fn pick_up_here(
         &mut self,
         watch: &Watch,
-        model: ModelId,
+        wanted: &ItemFilter,
         limit: Duration,
         options: &GoOptions,
     ) -> watch::Result<()> {
         let session = watch.session;
         let start = session.now();
         loop {
-            if let Some(item) = find_model(watch, model)? {
+            if let Some(item) = find_item(watch, wanted)? {
                 if watch.me()?.distance_to(&item) > ITEM_REACH {
                     match self.go(watch, item.position, options) {
                         // It is tried from here
@@ -1078,7 +1111,7 @@ impl Walker {
             session.sleep(Duration::from_millis(300))?;
             if session.now().saturating_sub(start) >= limit {
                 return Err(Error::Timeout {
-                    what: format!("picking up an item of model {}", model.0),
+                    what: format!("picking up {wanted}"),
                     limit,
                 }
                 .into());
@@ -1117,15 +1150,24 @@ impl Walker {
     }
 }
 
-/// An item of this kind that the player may pick up.
-fn find_model(watch: &Watch, model: ModelId) -> watch::Result<Option<Agent>> {
+/// The nearest item that fits and that the player may pick up.
+fn find_item(watch: &Watch, wanted: &ItemFilter) -> watch::Result<Option<Agent>> {
     let view = watch.look()?;
-    for agent in view.agents {
+    let from = wanted.at.unwrap_or(view.me.position);
+    let away = |agent: &Agent| agent.position.distance_to(from);
+    let mut items: Vec<_> = view.agents.into_iter().collect();
+    items.retain(|agent| {
         let is_free = agent.owner.is_none_or(|owner| owner == view.me.id);
-        if agent.kind == AgentKind::Item
-            && is_free
-            && item_of(watch, agent.id)?.is_some_and(|item| item.model == model)
-        {
+        let is_near = wanted.at.is_none() || away(agent) < REACHED;
+        agent.kind == AgentKind::Item && is_free && is_near
+    });
+    items.sort_by(|a, b| away(a).total_cmp(&away(b)));
+    for agent in items {
+        let is_right = match wanted.model {
+            Some(model) => item_of(watch, agent.id)?.is_some_and(|item| item.model == model),
+            None => true,
+        };
+        if is_right {
             return Ok(Some(agent));
         }
     }

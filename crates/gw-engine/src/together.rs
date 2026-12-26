@@ -126,7 +126,10 @@ pub fn follow(session: &Session, following: &Following) -> Result<()> {
                 if error.is_passing()
                     || matches!(
                         error,
-                        Error::PartyWiped | Error::Interrupted | Error::CommandLost(_)
+                        Error::PartyWiped
+                            | Error::Defeated
+                            | Error::Interrupted
+                            | Error::CommandLost(_)
                     ) =>
             {
                 session.debug(format!("Looking again: {error}"));
