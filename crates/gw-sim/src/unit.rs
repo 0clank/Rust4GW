@@ -100,7 +100,7 @@ pub(crate) struct Unit {
     /// End of the aftercast.
     pub free_at: Duration,
     pub next_hit: Duration,
-    /// Until then a foe attacks, and does not think about skills other than healing.
+    /// Until then a foe attacks, and does not look for a skill.
     pub attacks_until: Duration,
     /// How a foe begins its fight, `None` once it has done something in it.
     pub opening: Option<Opening>,

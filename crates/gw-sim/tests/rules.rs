@@ -341,13 +341,13 @@ fn heroes_choose_a_skill_at_any_time_in_an_attack() {
     assert!(part(900..2_000) > 0.25, "{times:?}");
 }
 
-/// In recordings of sixteen maps 984 of 1,008 attacks after a spell on somebody else were on the same target as before.
+/// In recordings of sixteen maps 984 of 1,008 attacks after a spell on somebody else were on the same target as before. That is all but 2%.
 #[test]
 fn a_foe_goes_on_with_its_target_after_a_skill() {
     let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(4_000));
     let foe = Foe::at(700.0, 0.0).health(1_000).reach(1_000.0);
     let foe = foe.fighter(unarmed().energy(1_000)).skill(spell);
-    let (mut after_skills, mut after_attacks) = (0, 0);
+    let (mut skills, mut after_skills, mut after_attacks) = (0, 0, 0);
     for seed in 0..20 {
         let one = || player([]).health(100_000);
         let scenario = Scenario::new(field([foe.clone()])).player(one());
@@ -364,6 +364,7 @@ fn a_foe_goes_on_with_its_target_after_a_skill() {
             match entry.what {
                 Happened::SkillBegun { target, .. } => used_on = Some(target),
                 Happened::Attacks { by, target } if Some(by) == user => {
+                    skills += usize::from(used_on.is_some());
                     if last.is_some() && last != target {
                         match used_on {
                             Some(_) => after_skills += 1,
@@ -376,7 +377,7 @@ fn a_foe_goes_on_with_its_target_after_a_skill() {
             }
         }
     }
-    assert_eq!(after_skills, 0);
+    assert!(after_skills * 20 < skills, "{after_skills} of {skills}");
     assert!(after_attacks > 10, "{after_attacks}");
 }
 

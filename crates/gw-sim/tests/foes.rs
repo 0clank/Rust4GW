@@ -8,7 +8,9 @@ use gw_core::{
     Agent, AgentId, Command, Game, HeroId, HeroIndex, MapId, Position, SkillId, SkillSlot,
 };
 use gw_sim::fight::*;
-use gw_sim::{Character, Effect, Foe, Ground, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
+use gw_sim::{
+    Character, Effect, Foe, Ground, Happened, Map, Moves, Scenario, Sim, SimSkill, Who, ms,
+};
 
 /// Does 40 to the armor of others here, every 1.75 s.
 fn foe(x: f32) -> Foe {
@@ -955,20 +957,24 @@ fn on_a_spirit(level: u32) -> (f32, f32) {
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
     let player = Character::new().health(480).energy(100).skill(summon);
     let player = player.fighter(Fighter::new(20).armor(60));
-    let sim = Scenario::new(foes_of_it.fold(map, Map::foe))
-        .player(player)
-        .start();
+    let harmless = || Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let hero = || Character::new().fighter(harmless().armor(60));
+    let sim = Scenario::new(foes_of_it.fold(map, Map::foe)).player(player);
+    let sim = sim.hero(HeroId(1), hero()).hero(HeroId(2), hero()).start();
     use_on_first(&sim);
     wait(&sim, 590_000);
-    let player = sim.world(|world| world.player().unwrap().id);
+    let spirit = sim.world(|world| {
+        let mut all = world.fighting().into_iter();
+        all.find(|(who, ..)| *who == Who::Spirit).unwrap().2.id
+    });
     let all = attacks(&sim);
     let (mut on_spirit, mut left, mut count) = (0, 0, 0);
     for foe in foes(&sim) {
         let own: Vec<_> = all.iter().filter(|it| it.1 == foe.id).collect();
         for two in own.windows(2) {
             count += 1;
-            on_spirit += usize::from(two[0].2 != player);
-            left += usize::from(two[0].2 != player && two[1].2 == player);
+            on_spirit += usize::from(two[0].2 == spirit);
+            left += usize::from(two[0].2 == spirit && two[1].2 != spirit);
         }
     }
     (
@@ -984,11 +990,11 @@ fn foes_of_low_level_attack_spirits_less_often() {
     assert!(low > 0.0 && low < 0.7 * high, "{low} and {high}");
 }
 
-/// After 9% of 2,052 recorded attacks on spirits the foe left a spirit that was still there.
+/// In recordings of 21 maps foes who shoot at a spirit 900 to 1,100 away went over to somebody else after 14% of 316 attacks.
 #[test]
 fn foes_stay_with_a_spirit_that_they_attack() {
     let left = on_a_spirit(26).1;
-    assert!((0.04..0.15).contains(&left), "{left}");
+    assert!((0.08..0.2).contains(&left), "{left}");
 }
 
 /// So it was in 4,694 recorded choices of foes who shoot.

@@ -319,11 +319,10 @@ fn foes_begin_with_what_strengthens_them_and_keep_what_needs_hexes() {
     assert!((0.07..0.18).contains(&part), "{part}");
 }
 
-/// In recordings of 21 maps 10% of the skills that foes with a wand, a staff or a bow used after an attack were followed by another skill
-/// at once, and foes thought of a spell that is always ready in 25% of their attacks, at any time of it. One second for the skill and
-/// three quarters after it leave 0.55 s of the first attack: 0.10 + 0.90 * 0.25 * 0.55 is 22%.
+/// In recordings of 21 maps foes used 1,034 spells of 1 s between attacks, and another skill within 4.5 s. That began 2.0 to 2.5 s after
+/// the spell in 71%, 4.0 to 4.5 s in 14%, and at any other time in 10%.
 #[test]
-fn foes_attack_between_their_skills_but_not_always() {
+fn foes_look_for_a_skill_every_two_seconds_and_attack_in_between() {
     let foe = Foe::at(900.0, 0.0)
         .fighter(
             Fighter::new(20)
@@ -338,29 +337,72 @@ fn foes_attack_between_their_skills_but_not_always() {
                 .recharge(Duration::ZERO),
         );
     let player = mage([]).health(100_000);
-    let (mut uses, mut at_once, mut attacks) = (0, 0, 0);
-    // One seed alone gave 12 to 23%
-    for seed in 0..6 {
-        let map = field().foe(foe.clone());
-        let sim = Scenario::new(map).player(player.clone()).seed(seed).start();
-        wait(&sim, 2_000_000);
-        let log = sim.log();
-        let used = log
-            .iter()
-            .filter(|it| matches!(it.what, Happened::SkillUsed { .. }));
-        let used: Vec<Duration> = used.map(|it| it.at).collect();
-        let between = used.windows(2).map(|two| two[1] - two[0]);
-        at_once += between.filter(|time| *time < ms(2_300)).count();
-        let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
-        attacks += log.iter().filter(is_attack).count();
-        uses += used.len();
+    let sim = Scenario::new(field().foe(foe)).player(player).start();
+    wait(&sim, 4_000_000);
+    let log = sim.log();
+    let uses: Vec<Duration> = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
+        .map(|it| it.at)
+        .collect();
+    let between: Vec<_> = uses.windows(2).map(|two| two[1] - two[0]).collect();
+    let part = |fits: &dyn Fn(u128) -> bool| {
+        let fitting = between.iter().filter(|it| fits(it.as_millis())).count();
+        fitting as f32 / between.len() as f32
+    };
+    let soon = part(&|time| time < 2_000);
+    assert!(soon < 0.05, "{soon}");
+    let (first, on_time) = (part(&|time| time < 2_500), part(&|time| time % 2_000 < 500));
+    assert!((0.25..0.45).contains(&first), "{first}");
+    // One in four looks is up to 0.45 s late, and all after that too
+    assert!((0.75..0.93).contains(&on_time), "{on_time}");
+    // It uses the spell at 0.35 of the looks, which makes 5.9 s with those that are late. The first attack begins after 1.75 s and one each
+    // second after that, or up to a fifth later
+    let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
+    let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
+    assert!((3.4..4.6).contains(&attacks), "{attacks}");
+}
+
+/// How far a foe was in its attack when it began an attack skill, 1.0 is its end.
+fn attack_skills_begin_at(activation: u64) -> Vec<f32> {
+    let weapon = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let strikes = Deed::new(Does::StrikeHarder(1), To::Target);
+    let skill = SimSkill::new(1, Effect::Nothing).activation(ms(activation));
+    let skill = skill.does(SkillKind::Attack, Aim::Foe, [strikes]);
+    let skill = skill.energy(0).recharge(ms(4_000)).range(1_000.0);
+    let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+    let foe = foe.fighter(weapon.energy(1_000)).skill(skill);
+    let sim = Scenario::new(field().foe(foe)).player(mage([]).health(100_000));
+    let sim = sim.start();
+    wait(&sim, 2_000_000);
+    let (mut attacked_at, mut begun) = (None, Vec::new());
+    for entry in sim.log() {
+        match entry.what {
+            Happened::Attacks { .. } => attacked_at = Some(entry.at),
+            Happened::SkillBegun { .. } => {
+                let since = attacked_at.take().map(|at| entry.at - at);
+                begun.extend(since.map(|it| it.as_secs_f32() / 1.75));
+            }
+            _ => {}
+        }
     }
-    let part = at_once as f32 / uses as f32;
-    // 10% right after a skill, and some more in the middle of the first attack
-    assert!((0.16..0.28).contains(&part), "{part}");
-    // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 90% of the skills
-    let attacks = attacks as f32 / uses as f32;
-    assert!((3.0..4.2).contains(&attacks), "{attacks}");
+    begun
+}
+
+/// https://wiki.guildwars.com/wiki/Attack_speed: an attack hits halfway through, and "the second half of that duration can be bypassed by
+/// activating an attack skill with an activation time".
+#[test]
+fn an_attack_skill_without_activation_time_waits_for_the_end_of_an_attack_that_has_landed() {
+    let part = |activation| {
+        let begun = attack_skills_begin_at(activation);
+        assert!(begun.len() > 100, "{}", begun.len());
+        let late = begun.iter().filter(|it| (0.55..0.99).contains(*it)).count();
+        let early = begun.iter().filter(|it| **it < 0.5).count();
+        (late as f32 / begun.len() as f32, early)
+    };
+    let (none, one) = (part(0), part(1_000));
+    assert!(none.0 < 0.01 && none.1 > 0, "{none:?}");
+    assert!(one.0 > 0.2, "{one:?}");
 }
 
 #[test]
@@ -1736,8 +1778,9 @@ fn a_minion_goes_back_at_once_when_its_last_foe_died() {
         wait(&sim, 800);
         from_master() < before - 40.0
     };
-    let back = (0..20).filter(|seed| goes_back(*seed)).count();
-    assert!(back >= 14, "{back} of 20");
+    // 0.4 s until it sets out, and 0.14 s for the way
+    let back = (0..200).filter(|seed| goes_back(*seed)).count();
+    assert!(back > 100, "{back} of 200");
 }
 
 /// Where a minion is 8 s after its foe at `last` died, with another foe in the fight at `next`. Its master stands at 0.

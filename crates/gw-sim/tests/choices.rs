@@ -956,7 +956,8 @@ fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
             });
             let begun: Vec<_> = begun.collect();
             let gaps = begun.windows(2).map(|two| two[1] - two[0]);
-            gaps.map(|gap| gap < ms(2_300)).collect::<Vec<_>>()
+            // They look 2 s after the beginning of the last one, and some up to 0.45 s later
+            gaps.map(|gap| gap < ms(2_500)).collect::<Vec<_>>()
         });
         let begun: Vec<bool> = begun.collect();
         begun.iter().filter(|it| **it).count() as f32 / begun.len() as f32

@@ -293,7 +293,7 @@ impl World {
         let unit = &mut self.units[index];
         let (time, skill) = unit.next_attack();
         unit.next_hit = now + time + late;
-        if unit.is_foe() && begins_to_attack(unit, now) {
+        if unit.is_foe() && begins_to_attack(unit, now) && !unit.used_skill_last {
             unit.attacks_until = now + time.mul_f32(part);
         }
         unit.used_skill_last = false;

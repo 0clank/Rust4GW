@@ -2048,7 +2048,8 @@ fn heroes_look_only_every_half_second_whether_they_are_near_enough() {
 #[test]
 fn heroes_end_their_ways_closer_to_a_foe_that_comes_towards_them() {
     let inside = |speed| {
-        let ways = (0..100).map(|seed| first_way(speed, seed));
+        // Few of the nearest have to walk at all
+        let ways = (0..240).map(|seed| first_way(speed, seed));
         let ways: Vec<_> = ways.filter(|it| it.0 > 100.0).map(|it| it.1).collect();
         ways.iter().sum::<f32>() / ways.len() as f32
     };

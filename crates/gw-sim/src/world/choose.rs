@@ -119,12 +119,25 @@ const SHIELD_OF_REGENERATION: SkillId = SkillId(261);
 /// and 9 on one at 21 to 26%. Without this 15% of the simulated ones were, and half of the targets died before the spell was done. None
 /// of 106 Shields of Regeneration was below 29%, simulated 20%. Other healing had no such limit. The wiki does not say anything about it.
 const TOO_LATE: [(SkillId, f32); 2] = [(DEATH_NOVA, 0.2), (SHIELD_OF_REGENERATION, 0.28)];
-/// Chance that a foe looks each 100 ms if somebody needs healing, in the middle of its attacks. Without it, recorded foes used
-/// Orison of Healing half as often as simulated ones.
-const NOTICES_WOUNDS: f32 = 0.04;
-/// The same for somebody who walks past a foe with "None Shall Pass!". Recorded foes shouted 33 times in the 48 s in which somebody moved
-/// within 240 and it was ready.
+/// Chance that a foe looks each 100 ms if somebody walks past it whom "None Shall Pass!" would stop. Recorded foes shouted 33 times in the
+/// 48 s in which somebody moved within 240 and it was ready.
 const NOTICES_WALKERS: f32 = 0.05;
+/// Foes look for a skill so long after the beginning of their last one, and then again and again after the same time. Whoever uses one
+/// skill after the other instead of attacking looks at the first half second at which it is free. The wiki has nothing about it. In
+/// recordings of 21 maps 21% of 5,839 gaps between two skills of a foe that attacked in between were 2.0 s long, 8% 4.0 s and 3% 6.0 s,
+/// and about 2% each tenth of a second beside them. A spell that leaves a foe free after 1.0 s was followed by the next one after 1.0 s
+/// in 35% of 540 cases if the foe had not attacked before, but in 8% of 331 if it had, and then after 2.0 s in 32%.
+pub(super) const ROUND_OF_FOES: Duration = ms(2_000);
+const HALF_SECOND: Duration = ms(500);
+/// Chance that such a look comes late, and by how much at most: 27% of 2,872 recorded skills at the first look, whatever the foe did in
+/// the meantime, and 44% of 745 at the second.
+const LOOKS_LATE: (f32, Duration) = (0.27, ms(450));
+/// A foe that uses one skill after the other does not wait for the half second so often: in 10 to 20% of 2,090 recorded cases.
+pub(super) const IS_AHEAD_OF_ROUND: f32 = 0.18;
+/// Chance that a foe that attacks between its skills looks at the next half second too: 5% of 2,892 recorded ones used a skill there.
+const IS_AHEAD_OF_ATTACKS: f32 = 0.06;
+/// Of 1,414 recorded foes that turned to somebody else and used a skill next, hardly one did so within this time.
+const AFTER_TURNING: Duration = ms(800);
 /// Foes only give half of their health for somebody with at least this part of it.
 const UNHURT: f32 = 0.95;
 /// Minions are healed all at once when so many of the party's have less than this part of their health.
@@ -268,30 +281,27 @@ const HITS_NOBODY: (f32, f32) = (0.02, 0.003);
 /// simulated ones.
 const LEAVES_IT_TO_OTHERS: (Duration, f32) = (ms(1_750), 0.25);
 
-/// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
+/// Chance that a foe thinks of a spell that is always ready, and of an attack skill, when it looks after a skill and after an attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
 /// after an attack. With an attack skill that recharges in up to 3 s it was 11% of 345, and 25% of 476.
 const AFTER_SKILL: (f32, f32) = (0.3, 0.35);
-const AFTER_ATTACK: (f32, f32) = (0.25, 0.6);
+const AFTER_ATTACK: (f32, f32) = (0.35, 0.8);
 /// The same for a touch such as Vampiric Bite while somebody stands beside the foe.
 const TOUCHES_AFTER_SKILL: f32 = 0.7;
 const TOUCHES_AFTER_ATTACK: f32 = 0.45;
 
-/// Chance that a foe goes on attacking after a skill, without a thought of another one, if it attacked before that skill: from afar and
-/// hand to hand. The wiki has nothing about it. In recordings of 21 maps the next deed was another skill in 10% of 5,108 such cases from
-/// afar and 27% of 242 by hand, but in 78% of 6,493 and 95% of 758 if the one before was a skill too, or the first deed in the fight. So
-/// they begin with one skill after the other until their first attack, and then use one at a time.
-const GOES_ON_ATTACKING: (f32, f32) = (0.86, 0.55);
 /// How much an attack counts against the skills that are ready, for a foe that did not attack before its last one: from afar and hand to
 /// hand. Each skill counts as much as the foe is eager to use it.
 const GOES_OVER_TO_ATTACKS: (f32, f32) = (0.3, 0.02);
-/// The same after an attack skill, if it attacked before that, and if not. Another skill came next in 8 and 17% of the recorded cases from
-/// afar and in 14 and 28% of those by hand.
-const ATTACKS_AFTER_ATTACK_SKILL: [(f32, f32); 2] = [(0.84, 0.68), (0.68, 0.5)];
+/// Chance that a foe looks for another skill as soon as an attack skill is over, before it attacks again: if it attacked before that one,
+/// and if not, from afar and hand to hand. Another skill came next in 8 and 17% of the recorded cases from afar and in 14 and 28% of those
+/// by hand.
+pub(super) const LOOKS_AFTER_ATTACK_SKILL: [(f32, f32); 2] = [(0.16, 0.32), (0.32, 0.5)];
 
-/// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes
-/// used most of those about a second later than they could, as Vapor Blade, Healing Burst, Arc Lightning and Spirit Burn.
-const OVERLOOKS_SPELLS: f32 = 0.4;
+/// Chance that a foe looks for a skill and attacks once more, although a spell that takes long to recharge is ready. Fitted to how many
+/// skills foes used a minute in recordings of 21 maps. That they use most of those about a second later than they could, as Vapor Blade
+/// and Healing Burst, comes from looking only every 2 s.
+const OVERLOOKS_SPELLS: f32 = 0.1;
 /// The same while its target is out of reach of its weapon. Then recorded foes who fight hand to hand had a skill ready and began an
 /// attack next in 5% of 865 cases, as Rockhide Dragons that stand far away and use one spell after the other.
 const OVERLOOKS_SPELLS_OUT_OF_REACH: f32 = 0.05;
@@ -408,7 +418,6 @@ const SAVAGE_SHOT: SkillId = SkillId(426);
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Only {
     All,
-    Healing,
     Interrupting,
     /// Shouts that harm only those near who move.
     Stopping,
@@ -445,6 +454,16 @@ impl Only {
     fn is_early(self) -> bool {
         matches!(self, Only::OnItsWay | Only::EntersCombat)
     }
+}
+
+/// The last skill of a foe.
+pub(super) struct Looked {
+    pub begun_at: Duration,
+    pub busy: Duration,
+    /// Whether it attacks after it, instead of using one skill after the other.
+    pub attacks: bool,
+    /// Chance that it looks for the next one as soon as it can.
+    pub looks_at_once: f32,
 }
 
 /// Has not attacked yet, or so long ago that it does not go back to that target.
@@ -758,8 +777,6 @@ impl World {
             }
         };
         let id = self.units[aim].id();
-        // It makes up its mind at any time in an attack, and does not finish it when it uses a skill then
-        let when = self.units[index].attack_time().mul_f32(self.dice.roll());
         let unit = &mut self.units[index];
         let has_turned = looks_again && unit.aim.is_some_and(|last| last != id);
         unit.aim = Some(id);
@@ -770,7 +787,7 @@ impl World {
         }
         // First it attacks whom it has turned to, unless that is only whom it will attack after its skills
         if has_turned && !begins {
-            unit.attacks_until = now.max(unit.next_hit) + when;
+            unit.attacks_until = unit.attacks_until.max(now + AFTER_TURNING);
         }
         let can_reach =
             |unit: &Unit, range| !stands || unit.agent.position.distance_to(at) <= range;
@@ -778,27 +795,21 @@ impl World {
             let first = self.wished_skill(index, Some(aim), Only::First, can_reach);
             return first.unwrap_or(Doing::Attack(id));
         }
-        // Healing that is ready again soon does not wait. About everything else it makes up its mind after each skill and after each attack
+        // It looks for a skill every 2 s, also for healing, and does not finish an attack if it uses one then
+        let next = ROUND_OF_FOES + self.looks_late();
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
         let last = unit.last_used.filter(|_| unit.used_skill_last);
         let was_attacking = unit.was_attacking;
         let used_attack = last.is_some_and(|it| unit.skills[it].skill.kind == SkillKind::Attack);
         let is_in_a_row = last.is_some() && !used_attack && !was_attacking;
-        let attacks_on = match last {
-            Some(_) if used_attack => {
-                by_reach(ATTACKS_AFTER_ATTACK_SKILL[usize::from(!was_attacking)])
-            }
-            Some(_) if was_attacking => by_reach(GOES_ON_ATTACKING),
-            _ => 0.0,
+        // Whoever uses one skill after the other does not begin an attack before it has looked for the next
+        let or_else = match is_in_a_row && !decides {
+            true => Doing::Nothing,
+            false => Doing::Attack(id),
         };
-        if decides && self.dice.roll() < attacks_on {
-            let unit = &mut self.units[index];
-            unit.attacks_until = now.max(unit.next_hit) + when;
-            return Doing::Attack(id);
-        }
         let unit = &self.units[index];
-        let after_attack = unit.attacks_until > unit.free_at;
+        let after_attack = last.is_none();
         let ((chance, attack_skills), touches) = match after_attack {
             true => (AFTER_ATTACK, TOUCHES_AFTER_ATTACK),
             false => (AFTER_SKILL, TOUCHES_AFTER_SKILL),
@@ -817,24 +828,44 @@ impl World {
                 touches: self.dice.roll() < touches,
                 attacks: self.dice.roll() < attack_skills,
             }
-        } else if self.dice.roll() < NOTICES_WOUNDS {
-            Only::Healing
         } else if self.can_interrupt(index) {
             Only::Interrupting
         } else if self.dice.roll() < NOTICES_WALKERS {
             Only::Stopping
         } else {
-            return Doing::Attack(id);
+            return or_else;
         };
         if let Some(skill) = self.wished_skill(index, Some(aim), only, can_reach) {
             return skill;
         }
         if decides {
-            // Not again before the next attack
             let unit = &mut self.units[index];
-            unit.attacks_until = now.max(unit.next_hit) + when;
+            unit.attacks_until = now + next;
+            unit.was_attacking = true;
         }
-        Doing::Attack(id)
+        or_else
+    }
+
+    /// When a foe looks for its next skill, after one that it began then and that keeps it busy for so long.
+    pub(super) fn looks_after(&mut self, last: &Looked) -> Duration {
+        if self.dice.roll() < last.looks_at_once {
+            return last.begun_at + last.busy;
+        }
+        let step = match last.attacks && self.dice.roll() >= IS_AHEAD_OF_ATTACKS {
+            true => ROUND_OF_FOES,
+            false => HALF_SECOND,
+        };
+        let steps = last.busy.as_millis().div_ceil(step.as_millis()).max(1);
+        let first = step.saturating_mul(u32::try_from(steps).unwrap_or(u32::MAX));
+        last.begun_at + first + self.looks_late()
+    }
+
+    fn looks_late(&mut self) -> Duration {
+        let (chance, most) = LOOKS_LATE;
+        match self.dice.roll() < chance {
+            true => most.mul_f32(self.dice.roll()),
+            false => Duration::ZERO,
+        }
     }
 
     /// Whether the one that it attacks has died.
@@ -862,6 +893,7 @@ impl World {
         };
         let skill = &unit.skills[slot].skill;
         let has_begun = unit.cast.is_some() || unit.free_at > self.now;
+        let has_begun = has_begun || self.waits_for_blow(index, slot);
         if has_begun || unit.stands_still() || skill.aim != Aim::Foe {
             return doing;
         }
@@ -928,7 +960,6 @@ impl World {
             let begins = only.is_early() && self.begins_on_its_way(index, slot, only);
             let unit = &self.units[index];
             let skill = unit.skills[slot].skill.clone();
-            let waits = waits_for_wounds(unit, &skill).is_some();
             let waits_after_shout = match aim {
                 Some(_) => BETWEEN_SHOUTS.0,
                 None => BETWEEN_SHOUTS.1,
@@ -944,7 +975,6 @@ impl World {
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
                 Only::All | Only::InARow => false,
-                Only::Healing => !(waits || heals_somebody(&skill)) || !falls_back_on(&skill),
                 Only::Interrupting => !unit.waits_to_interrupt(&skill),
                 Only::Stopping => !stops_walkers(&skill),
                 Only::Usual => {

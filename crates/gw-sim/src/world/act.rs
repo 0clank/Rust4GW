@@ -7,7 +7,9 @@ use std::time::Duration;
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::bodies::{LOOKS, TOUCHING};
-use super::choose::{NEAR, Only, SAME_FIGHT};
+use super::choose::{
+    IS_AHEAD_OF_ROUND, LOOKS_AFTER_ATTACK_SKILL, Looked, NEAR, Only, ROUND_OF_FOES, SAME_FIGHT,
+};
 use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::units::{Due, Mark};
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
@@ -35,10 +37,24 @@ const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
 /// Seconds that the others take on average, however far away they are. In eight recordings about as many of those 300 to 1,000 away
 /// walked to the party within 3 s of the first deed (63 to 67%), whatever the distance.
 const COMES_LATER: f32 = 2.0;
-/// Foes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe began at
+/// Foes without rules wait up to so long before they do something after a skill, and all foes after one that failed. In 957 cases of seven recordings the next skill of a foe began at
 /// once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes with another skill to use
 /// began it at once in three quarters of 1,975 cases.
 const PAUSE: Duration = ms(350);
+/// How long foes who go by the rules wait after a spell until they begin an attack, each as often as the others. The wiki has nothing
+/// about it. Of 1,308 recorded ones 56% did it within 0.1 s, 36% about 0.15 s later and 8% later than that.
+const GOES_BACK_LATE: [Duration; 10] = [
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    ms(150),
+    ms(150),
+    ms(150),
+    ms(330),
+];
 /// Foes do not use a skill again so soon that has failed. Of 410 recorded ones, whose target had died or which a hex had let fail, none
 /// came earlier, and many right then. Heroes and the player try again at once. The wiki does not know this.
 const FOES_TRY_AGAIN: Duration = Duration::from_secs(6);
@@ -1937,7 +1953,7 @@ impl World {
                     SkillKind::Attack => self.reach_to(index, target, skill.range),
                     _ => skill.range,
                 };
-                if self.walk_into_range(index, target, reach) {
+                if self.walk_into_range(index, target, reach) && !self.waits_for_blow(index, slot) {
                     self.begin_cast(index, slot, id);
                 }
             }
@@ -1987,6 +2003,21 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Whether an attack skill has to wait until the last attack is over, because that has landed already.
+    // https://wiki.guildwars.com/wiki/Attack_speed: attacks hit halfway through, and "the second half of that duration can be bypassed by
+    // activating an attack skill with an activation time". Of 2,005 attack skills that recorded foes used after an attack 34% began in the
+    // first 40% of its time, 17% in the next 40%, and 34% around its end
+    pub(super) fn waits_for_blow(&self, index: usize, slot: usize) -> bool {
+        let unit = &self.units[index];
+        let skill = &unit.skills[slot].skill;
+        skill.kind == SkillKind::Attack
+            && skill.data.activation.is_zero()
+            && unit.fighter.is_some()
+            && unit.swing.is_none()
+            && !unit.used_skill_last
+            && unit.next_hit > self.now
     }
 
     /// After a skill the player goes on attacking by itself, also when the next skill has been sent already. That one then stops the attack
@@ -2157,6 +2188,10 @@ impl World {
         if used_kind == SkillKind::Shout {
             unit.shouted_at = Some(self.now);
         }
+        if unit.is_foe() {
+            // Also after one that is stopped
+            unit.attacks_until = self.now + ROUND_OF_FOES;
+        }
         if unit.is_awake_foe() {
             unit.opening = None;
         }
@@ -2263,6 +2298,31 @@ impl World {
         true
     }
 
+    /// After a skill of a foe: when it looks for the next one, and when it attacks again.
+    fn goes_on_as_foe(&mut self, index: usize, cast: Cast, is_attack: bool) {
+        let unit = &self.units[index];
+        let is_first = usize::from(!unit.was_attacking);
+        let looks_at_once = match (is_attack, unit.was_attacking) {
+            (true, _) if unit.reach <= NEAR => LOOKS_AFTER_ATTACK_SKILL[is_first].1,
+            (true, _) => LOOKS_AFTER_ATTACK_SKILL[is_first].0,
+            (false, false) => IS_AHEAD_OF_ROUND,
+            (false, true) => 0.0,
+        };
+        let looks_at = self.looks_after(&Looked {
+            begun_at: cast.begun_at,
+            busy: unit.free_at.saturating_sub(cast.begun_at),
+            attacks: is_attack || self.units[index].was_attacking,
+            looks_at_once,
+        });
+        let place = (self.dice.roll() * GOES_BACK_LATE.len() as f32) as usize;
+        let late = GOES_BACK_LATE[place.min(GOES_BACK_LATE.len() - 1)];
+        let unit = &mut self.units[index];
+        unit.attacks_until = looks_at;
+        if !is_attack {
+            unit.next_hit = unit.next_hit.max(unit.free_at + late);
+        }
+    }
+
     fn finish_cast(&mut self, index: usize, cast: Cast) {
         if self.has_lost_target(index, cast) || self.makes_it_fail(index, cast) {
             self.fail(index, cast);
@@ -2278,6 +2338,7 @@ impl World {
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
         let waits = !matches!(unit.role, Role::Player);
         let is_foe = unit.is_foe();
+        let has_rules = unit.fighter.is_some();
         let skill = &unit.skills[cast.slot].skill;
         let is_attack = unit.fighter.is_some() && skill.kind == SkillKind::Attack;
         let rest = if is_attack {
@@ -2289,7 +2350,7 @@ impl World {
         // It can have been stolen or disabled in the meantime
         slot.ready_at = slot.ready_at.max(now + recharge);
         unit.free_at = now + rest;
-        if is_foe && slot.skill.data.aftercast > Duration::ZERO {
+        if is_foe && !has_rules && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
         let is_hero = matches!(unit.role, Role::Hero { .. }) && unit.fighter.is_some();
@@ -2308,7 +2369,9 @@ impl World {
             used.deeds = deeds;
         }
         let (skill, effect) = (used.data.id, used.effect);
-        let has_rules = self.units[index].fighter.is_some();
+        if is_foe && has_rules {
+            self.goes_on_as_foe(index, cast, is_attack);
+        }
         if index == 0 && has_rules {
             self.next_foe = self.foe_after_skill(cast, used.aim == Aim::Foe);
         }
