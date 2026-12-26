@@ -1295,6 +1295,7 @@ dialog::backdrop {
 
 .inside {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 22px 24px 26px;
 }
@@ -1316,6 +1317,7 @@ dialog::backdrop {
 
 .choices li > button:first-child {
   flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 2px 10px;
@@ -1346,11 +1348,23 @@ dialog::backdrop {
 }
 
 .library .choices .mini {
-  grid-template-columns: repeat(8, 40px);
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(8, minmax(0, 40px));
   margin-top: 4px;
 }
 
-.library .choices a {
+.library .free {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+
+.of-page {
+  display: grid;
+  gap: 6px;
+}
+
+.library .choices a,
+.of-page a {
   color: var(--jade);
   font-weight: 500;
 }

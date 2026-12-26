@@ -1,21 +1,7 @@
 // What a member of the team has with everything that it wears, holds and has eaten, and what the simulation is told about it.
 
-import type { Consumable, Facts, Given, Profession, Skill, Upgrade, Weapon } from "./facts";
-import { PIECES, type Held, type Member, type Piece, type Side, type Team } from "./team";
-
-/** Of a character of level 20: https://wiki.guildwars.com/wiki/Health and https://wiki.guildwars.com/wiki/Energy */
-const HEALTH = 480;
-const ENERGY = 20;
-const ENERGY_ARROWS = 2;
-/** For each rank: https://wiki.guildwars.com/wiki/Energy_Storage */
-const ENERGY_OF_STORAGE = 3;
-/** Runes, headgear, food and so on cannot bring an attribute any higher. */
-export const HIGHEST_RANK = 20;
-/** Of each blessing, only for the player: https://wiki.guildwars.com/wiki/Blessing_of_the_Luxons */
-const HEALTH_OF_BLESSING = 25;
-export const ARROWS_OF_BLESSING = 3;
-/** The effects of the blessings in the game: simulate.rs, `BLESSINGS`. */
-const EFFECT_OF_BLESSING: Record<Side, number> = { kurzick: 593, luxon: 1946 };
+import type { Basics, Consumable, Facts, Given, Profession, Side, Skill, Upgrade, Weapon } from "./facts";
+import { PIECES, type Held, type Member, type Piece, type Team } from "./team";
 
 /** Numbers of kinds of items in the game: gw-data, item_types.rs. */
 const KIND_OF_PIECE: Record<Piece, number> = { feet: 4, chest: 7, hands: 13, head: 16, legs: 19 };
@@ -32,10 +18,6 @@ const KIND_OF_WEAPON: Record<string, number> = {
   sword: 27,
   wand: 22,
 };
-
-/** https://wiki.guildwars.com/wiki/Shield */
-const SHIELD_ATTRIBUTES = ["Strength", "Tactics", "Command", "Motivation"];
-const CASTERS = ["elementalist", "mesmer", "monk", "necromancer", "ritualist"];
 
 /** A number and all that it is made of. */
 export interface Sum {
@@ -59,8 +41,10 @@ export class Game {
   readonly weapons: Map<string, Weapon>;
   readonly consumables: Map<number, Consumable>;
   readonly attributeIds: Map<string, number>;
+  readonly basics: Basics;
 
   constructor(readonly facts: Facts) {
+    this.basics = facts.basics;
     this.professions = new Map(facts.professions.map((it) => [it.name, it]));
     this.skills = new Map(facts.skills.map((it) => [it.id, it]));
     this.upgrades = new Map(facts.upgrades.map((it) => [it.mod, it]));
@@ -80,15 +64,28 @@ export class Game {
     return [...own, ...second.filter((it) => !it.isPrimary)].map((it) => it.name);
   }
 
+  /** What all ranks up to this one cost. */
+  costOf(rank: number): number {
+    const { costs } = this.basics;
+    return costs[Math.min(Math.max(rank, 0), costs.length - 1)]!;
+  }
+
+  pointsUsed({ points }: Pick<Member, "points">): number {
+    return Object.values(points).reduce((sum, rank) => sum + this.costOf(rank), 0);
+  }
+
   skillName(id: number): string {
     return this.skills.get(id)?.name ?? this.facts.skillNames[id] ?? `Skill ${id}`;
   }
 
   /** The attributes that a weapon of this kind can need. */
   attributesFor(weapon: Weapon): string[] {
-    if (weapon.attribute) return [weapon.attribute];
-    if (weapon.kind === "shield") return SHIELD_ATTRIBUTES;
-    return CASTERS.flatMap((name) => this.profession(name).attributes.map((it) => it.name));
+    return weapon.attributes.map((it) => it.name);
+  }
+
+  /** Without the anniversary weapons, which not everybody has. */
+  usualAttributesFor(weapon: Weapon): string[] {
+    return weapon.attributes.filter((it) => !it.isAnniversary).map((it) => it.name);
   }
 
   /** All upgrades of a kind that fit on this weapon. */
@@ -158,7 +155,7 @@ export class Game {
       if (best) parts.push(best);
       if (headgear === name) parts.push({ from: "Headgear", points: 1 });
       parts.push(...this.eaten(team, member, "ranks"));
-      ranks[name] = sum(parts, HIGHEST_RANK);
+      ranks[name] = sum(parts, this.basics.highestRank);
     }
     // "of the Necromancer" gives 5 ranks in Soul Reaping to whoever has fewer. Food adds nothing to them, as recordings show
     for (const { upgrade } of worn.filter((it) => it.upgrade.kind === "suffixes")) {
@@ -171,31 +168,32 @@ export class Game {
     }
 
     const armorName = "Armor of the profession";
-    const blessings = member.hero === null ? team.blessings : [];
+    const { basics } = this;
+    const blessings = member.hero === null ? basics.blessings.filter((it) => team.blessings.includes(it.side)) : [];
     const health = [
-      { from: "Level 20", points: HEALTH },
+      { from: "Level 20", points: basics.health },
       { from: armorName, points: profession.health },
       ...always("health"),
       ...this.eaten(team, member, "max_health"),
-      ...blessings.map((side) => ({ from: blessingName(side), points: HEALTH_OF_BLESSING })),
+      ...blessings.map((it) => ({ from: blessingName(it.side), points: it.health })),
     ];
     const energy = [
-      { from: "Everybody", points: ENERGY },
+      { from: "Everybody", points: basics.energy },
       { from: armorName, points: profession.energy },
-      { from: "Energy Storage", points: ENERGY_OF_STORAGE * (ranks["Energy Storage"]?.total ?? 0) },
+      { from: "Energy Storage", points: basics.energyOfStorage * (ranks["Energy Storage"]?.total ?? 0) },
       ...this.energyOfItems(member),
       ...always("energy"),
       ...this.eaten(team, member, "max_energy"),
     ];
     const energyArrows = [
-      { from: "Everybody", points: ENERGY_ARROWS },
+      { from: "Everybody", points: basics.energyArrows },
       { from: armorName, points: profession.energyArrows },
       ...always("energy_regeneration"),
     ];
     const shield = member.off && this.weapons.get(member.off.weapon);
     const armor = [
       { from: armorName, points: profession.armor },
-      ...(shield?.armor ? [{ from: "Shield", points: this.canUse(member.off!, ranks) ? shield.armor : 8 }] : []),
+      ...(shield?.armor ? [{ from: "Shield", points: this.canUse(member.off!, ranks) ? shield.armor : (shield.armorWithoutRank ?? 0) }] : []),
       ...always("armor"),
       ...this.eaten(team, member, "armor"),
     ];
@@ -224,7 +222,7 @@ export class Game {
   partyFile(team: Team): object {
     return {
       consumables: team.consumables,
-      endless: team.blessings.map((side) => EFFECT_OF_BLESSING[side]),
+      endless: this.basics.blessings.filter((it) => team.blessings.includes(it.side)).map((it) => it.effect),
       stones: team.stones,
       members: team.members.map((member) => {
         const numbers = this.numbers(team, member);

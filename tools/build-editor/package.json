@@ -6,7 +6,8 @@
     "dev": "vite",
     "types": "tsc --noEmit",
     "build": "vite build && vite build --ssr server/main.ts --outDir dist-server",
-    "test": "vitest run"
+    "test": "vitest run",
+    "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js"
   },
   "dependencies": {
     "@fontsource/zen-antique": "^6.0.0",

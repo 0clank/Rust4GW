@@ -3,7 +3,7 @@
 import type { Skill } from "./facts";
 import { readTemplate, writeTemplate } from "./template";
 import { capital, type Game } from "./numbers";
-import { ALL_POINTS, MOST_POINTS, noArmor, PIECES, pointsUsed, type Member, type Team } from "./team";
+import { noArmor, PIECES, type Member, type Team } from "./team";
 
 const MOST_PVE_ONLY = 3;
 
@@ -55,7 +55,7 @@ export function withTemplate(game: Game, member: Member, code: string): Member {
   const names = new Map([...game.attributeIds].map(([name, id]) => [id, name]));
   const points = attributes.flatMap(([id, rank]) => {
     const name = names.get(id);
-    return name && rank > 0 ? [[name, Math.min(rank, MOST_POINTS)] as const] : [];
+    return name && rank > 0 ? [[name, Math.min(rank, game.basics.costs.length - 1)] as const] : [];
   });
   const changed = withProfession(game, member, profession);
   return withSecondary(
@@ -103,8 +103,9 @@ export function mistakes(game: Game, team: Team, member: Member): string[] {
       found.push(`${skill.name} is a skill of the ${capital(profession)}.`);
     }
   }
-  const points = pointsUsed(member);
-  if (points > ALL_POINTS) found.push(`${points} attribute points are used, and there are only ${ALL_POINTS}.`);
+  const points = game.pointsUsed(member);
+  const all = game.basics.attributePoints;
+  if (points > all) found.push(`${points} attribute points are used, and there are only ${all}.`);
   for (const piece of PIECES) {
     const { insignia, rune } = member.armor[piece];
     for (const mod of [insignia, rune]) {

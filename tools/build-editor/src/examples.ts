@@ -19,7 +19,7 @@ const HEALTHY = ["Superior Vigor", "Vitae", "Vitae", "Attunement"];
 /** Throws if there is no such thing in the game, which a test finds out. */
 export function examples(game: Game): Example[] {
   const team = (name: string, notes: string, map: number, members: Wanted[], items: string[] = []): Team => ({
-    ...newTeam(),
+    ...newTeam(game.basics),
     name,
     notes,
     map,

@@ -8,7 +8,8 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
   why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
-- **Presets**: single builds to put on one member, and full teams. On the own computer there are also some that fail, to try the simulation.
+- **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
+  the own computer there are also some teams that fail, to try the simulation.
 - **Open** has the teams that were saved in this browser.
 
 ## Start it
@@ -26,7 +27,8 @@ The page stays on this computer: nobody else can open it. For a server there is 
 
 ## Where it has its facts from
 
-`server/facts.ts` reads skills, upgrades, weapons, consumables, maps and foes from `world/world.db`, and heroes and summoning stones from the
+`server/facts.ts` reads skills, upgrades, weapons, consumables, maps, foes and what every character has by itself, such as health, energy
+and attribute points, from `world/world.db`, and heroes and summoning stones from the
 tables of `gw-data`. Nothing about the game is written down here a second time.
 
 Pictures, costs and descriptions of skills are shown as the Guild Wars Wiki has them. The browser loads them from there (`src/wiki.ts`), and
@@ -35,6 +37,20 @@ and costs and effects as the database has them. Searching, sorting and the simul
 
 The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
 weapons and food in them. So the numbers on the page are those that are simulated.
+
+## Presets
+
+`src/presets.json` has what the working general builds of the PvX wiki play: skills, attributes, gear and the name of the page, but none of
+its texts. After changes there, export the
+[category](https://gwpvx.fandom.com/wiki/Category:All_working_general_builds) with
+[Special:Export](https://gwpvx.fandom.com/wiki/Special:Export) into a file outside of the repository, and run:
+
+```bash
+npm run presets -- FILE
+```
+
+It tells what it could not read, and what a page leaves open. Teams are described in words there, so `scripts/pvx/teams.ts` says who is in
+them, and `scripts/pvx/pages.ts` has what was read by hand. The tests check that the game would take every preset.
 
 ## What the game would not allow
 

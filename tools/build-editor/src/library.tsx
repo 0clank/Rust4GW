@@ -3,7 +3,19 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Example } from "./examples";
 import { capital, type Game } from "./numbers";
-import { addressOf, loadPresets, memberFrom, teamFrom, withBuild, type BuildPreset, type Presets, type TeamPreset } from "./presets";
+import {
+  addressOf,
+  freePlaces,
+  loadPresets,
+  memberFrom,
+  teamFrom,
+  teamOfPage,
+  withBuild,
+  type BuildPreset,
+  type Presets,
+  type TeamPreset,
+  type Wanted,
+} from "./presets";
 import type { Member, Team } from "./team";
 import { Choose, SkillPicture } from "./ui";
 
@@ -33,6 +45,21 @@ function Skills({ game, skills }: { game: Game; skills: number[] }) {
   );
 }
 
+function FreePlaces({ build }: { build: Wanted }) {
+  const free = freePlaces(build);
+  return free && <span class="free">{capital(free)}.</span>;
+}
+
+/** What the team is made of: each pair of professions once, with how many there are. */
+function membersOf({ player, heroes }: TeamPreset): string {
+  const all = heroes.map((it) => professionsOf(it));
+  const each = [...new Set(all)].map((it) => {
+    const many = all.filter((other) => other === it).length;
+    return many > 1 ? `${many} × ${it}` : it;
+  });
+  return `${player ? `You as ${professionsOf(player)}` : "Your own character stays"}. Heroes: ${each.join(", ")}`;
+}
+
 function Builds(props: {
   game: Game;
   team: Team;
@@ -53,8 +80,9 @@ function Builds(props: {
     () =>
       builds
         .filter(({ name, build }) => (!profession || build.profession === profession) && fits(search, name, ...build.skills))
-        .map((it) => ({ ...it, made: memberFrom(game, it.build) })),
-    [game, builds, profession, search],
+        .map((it) => ({ ...it, made: memberFrom(game, it.build) }))
+        .filter(({ made }) => member.hero === null || !made.skills.some((id) => game.skills.get(id)?.pveOnly)),
+    [game, builds, profession, search, member.hero],
   );
   return (
     <>
@@ -76,16 +104,21 @@ function Builds(props: {
       </div>
       <p class="quiet" aria-live="polite">
         {found.length === 1 ? "1 build" : `${found.length} builds`}
-        {fixed && ` for ${member.name}, who is always a ${capital(fixed)}`}. A click replaces {member.hero === null ? "your" : `${member.name}'s`} skills, attributes
+        {fixed && ` for ${member.name}, who is always a ${capital(fixed)}`}
+        {member.hero !== null && ", without those that need skills only you can use"}. A click replaces {member.hero === null ? "your" : `${member.name}'s`} skills, attributes
         and gear.
       </p>
       <ul class="choices">
         {found.slice(0, all ? undefined : SHOWN).map(({ name, page, build, made }) => (
-          <li key={`${page} ${name}`}>
+          <li key={`${page} ${name} ${build.skills.join()}`}>
             <button type="button" onClick={() => props.take(at, withBuild(game, member, build))}>
               <b>{name}</b>
-              <span class="quiet">{professionsOf(build)}</span>
+              <span class="quiet">
+                {professionsOf(build)}
+                {teamOfPage(page) && `, from ${teamOfPage(page)}`}
+              </span>
               <Skills game={game} skills={made.skills} />
+              <FreePlaces build={build} />
             </button>
             <Page name={name} page={page} />
           </li>
@@ -109,38 +142,44 @@ function Teams(props: {
   open: (team: Team) => void;
 }) {
   const { game, team, own, teams, search, open } = props;
-  const works = own.filter((it) => !it.fails);
-  const fails = own.filter((it) => it.fails);
+  const found = teams.filter((it) => fits(search, it.name, ...[...(it.player ? [it.player] : []), ...it.heroes].flatMap((own) => own.skills)));
+  const pages = [...new Set(found.map((it) => it.page))].map((page) => [page, found.filter((it) => it.page === page)] as const);
+  const examples = own.filter((it) => fits(search, it.team.name));
+  const works = examples.filter((it) => !it.fails);
+  const fails = examples.filter((it) => it.fails);
   const ours = (all: Example[]) =>
-    all
-      .filter((it) => fits(search, it.team.name))
-      .map((it) => (
-        <li key={it.team.name}>
-          <button type="button" onClick={() => open(it.team)}>
-            <b>{it.team.name}</b>
-            <span class={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
-            <span>{it.team.notes}</span>
-          </button>
-        </li>
-      ));
+    all.map((it) => (
+      <li key={it.team.name}>
+        <button type="button" onClick={() => open(it.team)}>
+          <b>{it.team.name}</b>
+          <span class={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
+          <span>{it.team.notes}</span>
+        </button>
+      </li>
+    ));
   return (
     <>
-      <p class="quiet">A team takes the place of the open one. Undo brings that back.</p>
-      <ul class="choices">
-        {ours(works)}
-        {teams
-          .filter((it) => fits(search, it.name, ...it.members.flatMap((own) => own.skills)))
-          .map((it) => (
-            <li key={`${it.page} ${it.name}`}>
-              <button type="button" onClick={() => open(teamFrom(game, it, team))}>
-                <b>{it.name}</b>
-                <span class="quiet">{it.members.length} members</span>
-                <span>{it.members.map((own) => professionsOf(own)).join(", ")}</span>
-              </button>
-              <Page name={it.name} page={it.page} />
-            </li>
-          ))}
-      </ul>
+      <p class="quiet">A team takes the place of the open one. Undo brings that back. Notes say which places the page leaves free.</p>
+      {works.length > 0 && <ul class="choices">{ours(works)}</ul>}
+      {pages.map(([page, variants]) => (
+        <section key={page} class="of-page">
+          <div class="line">
+            <h3>{variants[0]!.name}</h3>
+            <Page name={variants[0]!.name} page={page} />
+          </div>
+          <ul class="choices">
+            {variants.map((it) => (
+              <li key={it.variant ?? ""}>
+                <button type="button" onClick={() => open(teamFrom(game, it, team))}>
+                  <b>{it.variant ? capital(it.variant) : "The team"}</b>
+                  <span class="quiet">{it.heroes.length} heroes</span>
+                  <span>{membersOf(it)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {fails.length > 0 && (
         <>
           <h3>For trying the simulation</h3>

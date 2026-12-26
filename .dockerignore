@@ -6,6 +6,7 @@ target
 **/node_modules
 **/dist
 **/dist-server
+**/dist-scripts
 # Belongs to one computer, or shows who plays
 data
 logs

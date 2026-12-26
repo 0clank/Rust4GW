@@ -18,7 +18,7 @@ export const hero = (name: string, more: Partial<Member> = {}): Member => {
   const known = game.facts.heroes.find((it) => it.name === name)!;
   return { ...newMember(known.id, name, known.profession ?? "warrior"), ...more };
 };
-export const team = (members: Member[], more: Partial<Team> = {}): Team => ({ ...newTeam(), members, ...more });
+export const team = (members: Member[], more: Partial<Team> = {}): Team => ({ ...newTeam(game.basics), members, ...more });
 
 export function runes(...names: (string | null)[]): Member["armor"] {
   const worn = (at: number) => ({ insignia: null, rune: names[at] ? mod(names[at]) : null });

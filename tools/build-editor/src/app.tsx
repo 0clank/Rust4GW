@@ -35,7 +35,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
   const [view, setView] = useState<View>(0);
   const [slot, setSlot] = useState(0);
   const [said, setSaid] = useState(isBroken ? "The link does not hold a team that can be read." : "");
-  const [saved, setSaved] = useState(savedTeams);
+  const [saved, setSaved] = useState(() => savedTeams(game.basics));
   const dialog = useRef<HTMLDialogElement>(null);
   const library = useRef<HTMLDialogElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
@@ -105,7 +105,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
     if (!file) return;
     let read: Team | null = null;
     try {
-      read = readTeam(JSON.parse(await file.text()));
+      read = readTeam(game.basics, JSON.parse(await file.text()));
     } catch {
       // It is said below
     }
@@ -137,7 +137,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           <button
             type="button"
             onClick={() => {
-              setSaved(saveTeam(team));
+              setSaved(saveTeam(game.basics, team));
               setSaid(`${team.name} is saved in this browser.`);
             }}
           >
@@ -252,14 +252,14 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
                   <b>{it.name}</b>
                   <span>{it.members.map((own) => own.name).join(", ")}</span>
                 </button>
-                <button type="button" class="plain" aria-label={`Delete ${it.name}`} onClick={() => setSaved(forgetTeam(it.name))}>
+                <button type="button" class="plain" aria-label={`Delete ${it.name}`} onClick={() => setSaved(forgetTeam(game.basics, it.name))}>
                   Delete
                 </button>
               </li>
             ))}
           </ul>
           <div class="line">
-            <button type="button" onClick={() => open(newTeam())}>
+            <button type="button" onClick={() => open(newTeam(game.basics))}>
               Begin with an empty team
             </button>
             <label class="file">

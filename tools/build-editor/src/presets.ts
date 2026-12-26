@@ -19,10 +19,15 @@ export interface Wanted {
   hero?: string;
   profession: string;
   secondary?: string;
+  /** An empty name for a place that is free. */
   skills: string[];
+  /** Those of the skills that the page only suggests. */
+  chosen?: string[];
   points: Record<string, number>;
   headgear?: string;
   insignia?: string;
+  /** Another insignia for the feet. */
+  feet?: string;
   /** From the head down to the feet. */
   runes?: string[];
   main?: Hands;
@@ -39,9 +44,12 @@ export interface BuildPreset {
 
 export interface TeamPreset {
   name: string;
+  /** What is different from the other teams of the same page. */
+  variant?: string;
   page: string;
-  /** The player first. */
-  members: Wanted[];
+  /** Without one any character can play with these heroes. */
+  player?: Wanted;
+  heroes: Wanted[];
 }
 
 export interface Presets {
@@ -50,10 +58,26 @@ export interface Presets {
 }
 
 /** Only loaded when somebody looks for a preset. */
-export const loadPresets = async () => (await import("./presets.json")).default as Presets;
+export const loadPresets = async () => (await import("./presets.json")).default as unknown as Presets;
+
+/** The page of a team is named like it, and some builds are only on such a page. */
+export const teamOfPage = (page: string) => /^Build:Team - (.*)/.exec(page)?.[1];
+
+/** What was put into the places that the page leaves to the reader, and how many are free still. */
+export function freePlaces({ chosen = [], skills }: Wanted): string | null {
+  const free = skills.filter((it) => !it).length;
+  const all = [
+    ...(chosen.length > 0 ? [`the page leaves the choice, and this is only its first suggestion: ${chosen.join(", ")}`] : []),
+    ...(free > 0 ? [free === 1 ? "one place is free" : `${free} places are free`] : []),
+  ];
+  return all.length > 0 ? all.join("; ") : null;
+}
 
 const PVX = "https://gwpvx.fandom.com/wiki/";
 export const addressOf = (page: string) => PVX + encodeURIComponent(page.replaceAll(" ", "_")).replaceAll("%2F", "/").replaceAll("%3A", ":");
+
+/** Shields and focus items that need 8 are as good as those that need 9, and weapons are not: the table weapon_drop. */
+const LEAST_RANK = 8;
 
 /** Throws if there is no such thing in the game. */
 export function memberFrom(game: Game, wanted: Wanted): Member {
@@ -87,9 +111,10 @@ export function memberFrom(game: Game, wanted: Wanted): Member {
   if (hero === undefined) throw new Error(`There is no hero ${wanted.hero}`);
   const made = newMember(hero?.id ?? null, hero?.name ?? "You", wanted.profession);
   PIECES.forEach((piece, at) => {
-    made.armor[piece] = { insignia: mod("insignias", wanted.insignia), rune: mod("runes", wanted.runes?.[at]) };
+    const insignia = (piece === "feet" && wanted.feet) || wanted.insignia;
+    made.armor[piece] = { insignia: mod("insignias", insignia), rune: mod("runes", wanted.runes?.[at]) };
   });
-  return {
+  const member: Member = {
     ...made,
     secondary: wanted.secondary ?? null,
     skills: made.skills.map((_, at) => (wanted.skills[at] ? skill(wanted.skills[at]) : 0)),
@@ -98,6 +123,10 @@ export function memberFrom(game: Game, wanted: Wanted): Member {
     main: held(wanted.main),
     off: held(wanted.off),
   };
+  const { ranks } = game.numbers(newTeam(game.basics), member);
+  const { off } = member;
+  if (off?.attribute && ranks[off.attribute]?.total === LEAST_RANK) off.needs = LEAST_RANK;
+  return member;
 }
 
 /** The build on a member that is there already, who keeps the name. */
@@ -106,9 +135,28 @@ export function withBuild(game: Game, member: Member, build: Wanted): Member {
   return { ...memberFrom(game, build), hero, name };
 }
 
-/** The team plays where the one before it did. */
+/** The team plays where the one before it did. Without a build for the player that one stays. */
 export function teamFrom(game: Game, preset: TeamPreset, before: Team): Team {
   const { map, titles } = before;
-  const members = preset.members.map((it) => memberFrom(game, it));
-  return { ...newTeam(), name: preset.name, members, map, titles };
+  const taken = new Set(preset.heroes.flatMap((it) => it.hero ?? []));
+  const heroes = preset.heroes.map((it) => {
+    if (it.hero) return memberFrom(game, it);
+    // Whoever has nobody of the profession left needs a mercenary
+    const free = game.facts.heroes.filter((hero) => !taken.has(hero.name));
+    const hero = free.find((own) => own.profession === it.profession) ?? free.find((own) => own.profession === null);
+    if (!hero) throw new Error(`There is no hero left for the ${it.profession}`);
+    taken.add(hero.name);
+    return memberFrom(game, { ...it, hero: hero.name });
+  });
+  const name = preset.variant ? `${preset.name}, ${preset.variant}` : preset.name;
+  const notes = [
+    `From the PvX wiki: ${addressOf(preset.page)}`,
+    ...[preset.player, ...preset.heroes].flatMap((it, at) => {
+      const free = it && freePlaces(it);
+      return free ? [`${it === preset.player ? "You" : `Hero ${at}`}: ${free}.`] : [];
+    }),
+  ].join("\n");
+  const first = preset.player ? memberFrom(game, preset.player) : (before.members[0] ?? newTeam(game.basics).members[0]!);
+  const members = [first, ...heroes];
+  return { ...newTeam(game.basics), name, notes, members, map, titles };
 }
