@@ -1840,6 +1840,9 @@ mod tests {
         has("\"Fall Back!\"", &[steps, "counts: Some(Hits)"]);
         has("\"Incoming!\"", &[steps]);
         has("Focused Shot", &["Disable(OthersOf(Attack), 5s)"]);
+        // Dagger attacks can still be used after it
+        let collapse = r#"Disable(AttacksNotOf("Dagger Mastery"), 10s)"#;
+        has("Wastrel's Collapse", &[collapse]);
         has("Locust's Fury", &["DaggersStrikeTwice(50)"]);
         // What it does itself has a limit, and not what is done to it
         has("Shadow Form", &["DealsAtMost(21)"]);

@@ -314,6 +314,8 @@ pub fn which(text: &str) -> Option<Which> {
     }
     Some(match text {
         _ if has("non-attack skills") => Which::NotKind(SkillKind::Attack),
+        // https://wiki.guildwars.com/wiki/Wastrel's_Collapse
+        _ if has("non-dagger attack skills") => Which::AttacksNotOf("Dagger Mastery"),
         _ if has("bow attack") || has("non-spear") => return None,
         _ if has("other attack skills") => Which::OthersOf(SkillKind::Attack),
         _ if has("attack skills") => Which::Kind(SkillKind::Attack),
