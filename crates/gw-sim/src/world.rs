@@ -6,6 +6,7 @@ pub(crate) mod chain;
 mod choose;
 mod commands;
 mod contagion;
+mod eager;
 mod fight;
 mod fire;
 pub(crate) mod flee;
@@ -23,6 +24,7 @@ mod summoned;
 mod talk;
 mod team;
 mod trade;
+mod whom;
 pub(crate) mod world_map;
 
 use std::collections::VecDeque;

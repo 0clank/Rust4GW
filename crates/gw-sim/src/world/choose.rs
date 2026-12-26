@@ -4,78 +4,26 @@ use std::time::Duration;
 
 use gw_core::{AgentId, Profession, SkillId, range};
 
+use super::eager::liking;
 use super::{THINK, World};
 use crate::fight::{
-    AddedArmor, Against, Aim, Condition, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per,
-    SkillKind, Stay, Staying, To, When, ZoneFor,
+    Against, Aim, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay, Staying, To, When,
+    ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Favor, Role, Unit};
 
-/// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
-/// Fitted with 3,833 new targets of attacks and 4,075 of spells in recordings of 13 maps, without telling it the map.
-const WORTH_OF_SPIRIT: f32 = -1.2;
-/// More of it for the first target of foes, from afar and for those who have to stand next to it. Of 1,058 recorded first targets of
-/// the second kind 10% were spirits, and of 1,325 of the others 13%.
-const WORTH_OF_SPIRIT_COMING: (f32, f32) = (0.5, 0.3);
-/// More of it, and of minions, for the next targets of those who have to stand next to them. Of 1,244 recorded new targets with
-/// minions around 17% were spirits, 49% minions and 34% the party. Without this it was 23, 49 and 27%.
-const WORTH_OF_SPIRIT_TO_NEAR: f32 = -0.5;
-const WORTH_OF_MINION_TO_NEAR: f32 = -0.2;
-/// More of it for foes below this level who fight from afar. In recordings of ten maps those of level 22 and 23 chose spirits a third
-/// as often as those of 24 to 30, also those of one kind on different maps. The wiki says nothing about it.
-const LOW_LEVEL: u32 = 24;
-const WORTH_OF_SPIRIT_TO_LOW_LEVELS: f32 = -1.0;
-/// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
-const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
-/// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without,
-/// and they seldom were on minions.
-const WORTH_OF_SPIRIT_TO_AREAS: f32 = 0.6;
-const WORTH_OF_MINION_TO_AREAS: f32 = -1.8;
-/// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
-const WORTH_OF_SPIRIT_WHERE_IT_HELPS: f32 = 1.0;
-/// More of it for all spells of ritualists. Of 306 recorded ones 52% were on spirits, simulated 23%, with Spirit Rift, Channeled
-/// Strike and Spirit Burn alike, while their attacks went for spirits as often as those of others.
-const WORTH_OF_SPIRIT_TO_RITUALISTS: f32 = 1.5;
-const WORTH_OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
-const WORTH_OF_MINION: f32 = -0.15;
-const WORTH_OF_DISTANCE: f32 = -0.005;
-/// For attacks of those who have to stand next to their target. They seldom walk past somebody.
-const WORTH_OF_DISTANCE_FROM_NEAR: f32 = -0.055;
-/// The same for the first target. They run past somebody for it more often.
-const WORTH_OF_DISTANCE_COMING: f32 = -0.014;
+/// Whoever has fought within this time still does.
+pub(super) const SAME_FIGHT: Duration = Duration::from_secs(4);
 /// Whoever does not reach further than this has to stand next to its target.
-const NEAR: f32 = 300.0;
-/// For each point of health it has now. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor. With it the
-/// player, who has more health than heroes, needs no number of its own.
-const WORTH_OF_HEALTH: f32 = -0.0055;
-/// Without any health. With half of it, it is half as much.
-const WORTH_OF_WOUNDS: f32 = 4.1;
-/// The same for spells.
-const WORTH_OF_WOUNDS_TO_SPELLS: f32 = 2.7;
-/// For each point of armor more than [`USUAL_ARMOR`]. Everybody in the recorded parties had about the usual armor. This is by how much
-/// less they choose spirits, which have 100, than minions.
-const WORTH_OF_ARMOR: f32 = -0.03;
-const USUAL_ARMOR: i32 = 60;
-/// Another foe has attacked the same target within [`SAME_FIGHT`]. It counts more for attacks than for spells.
-const WORTH_OF_COMPANY: f32 = 2.0;
-const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.55;
-const SAME_FIGHT: Duration = Duration::from_secs(4);
-/// The one it attacks now, when it chooses a target for a spell or an attack skill. In recordings 25 to 70% of the skills after an
-/// attack were on somebody else.
-const WORTH_OF_LAST_TO_SPELLS: f32 = 1.8;
-const WORTH_OF_LAST_TO_ATTACK_SKILLS: f32 = 1.95;
-/// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
-const WORTH_OF_CROWD: f32 = 2.0;
-// https://wiki.guildwars.com/wiki/Spirit_Rift
-const SPIRIT_RIFT: SkillId = SkillId(910);
+pub(super) const NEAR: f32 = 300.0;
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
 /// many attacks after attacks are on another target than in recordings of eight maps, 14% from afar and 13% hand to hand.
 const LOOKS_AGAIN: f32 = 0.019;
 /// The same for one that attacks a spirit. In 2,052 recorded attacks on spirits foes left one that was still there 190 times, and with
 /// the usual chance it was twice as often.
-const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.008;
+const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
@@ -161,12 +109,14 @@ const SOON_READY: Duration = ms(2_000);
 /// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
 /// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
 const FALLS_BACK: f32 = 0.8;
-/// The same for preparations, enchantments and stances for itself. Of the first three skills of foes, in 1,656 choices among several
-/// on eight maps, such a skill came 4.8 times as often as another one: Kindle Arrows was the first in 95% of the cases.
-const STRENGTHENS_ITSELF: f32 = 4.8;
-/// The same for elite skills. When another skill was ready too, recorded foes took Mind Burn in 84% of 317 cases, Triple Chop in 67% of
-/// 238 and Wail of Doom in 65% of 444.
-const PREFERS_ELITES: f32 = 2.5;
+/// The same for preparations. Of the first three skills of foes, in 1,656 choices among several on eight maps, such a skill came 4.8
+/// times as often as another one: Kindle Arrows was the first in 95% of the cases.
+const PREPARES: f32 = 4.8;
+/// The same for enchantments and stances for itself. How often foes take each one is with the skills, and this is for those that
+/// nobody has recorded.
+const STRENGTHENS_ITSELF: f32 = 2.2;
+/// The same for elite skills, of 59 that were recorded.
+const PREFERS_ELITES: f32 = 1.6;
 /// The same for skills that do more to a target with hexes or one that is using a skill, while it is not so. Accumulated Pain was the
 /// first skill in 1 of 39 cases, and the third in 56%, when two hexes were there.
 const WAITS_FOR_MORE: f32 = 0.14;
@@ -227,6 +177,12 @@ const URGENT_FIRST: f32 = 0.6;
 /// Reviving and interrupting do not wait for that.
 const AT_ONCE: u8 = 1;
 
+// Punishing Shot: "AI will use this for the damage and not the interrupt", https://wiki.guildwars.com/wiki/Punishing_Shot. Disrupting
+// Stab: "The AI will use this skill to start an attack chain, without regard to its interruption effect"
+const NOT_TO_INTERRUPT: [SkillId; 2] = [SkillId(409), SkillId(1025)];
+// "Normal mode foe AI will only use this skill to interrupt spells", https://wiki.guildwars.com/wiki/Savage_Shot
+const SAVAGE_SHOT: SkillId = SkillId(426);
+
 /// Which skills somebody thinks about.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Only {
@@ -243,17 +199,6 @@ pub(super) enum Only {
         touches: bool,
         attacks: bool,
     },
-}
-
-/// https://wiki.guildwars.com/wiki/Spirit: hex and enchantment spells cannot target it.
-fn can_be_target(skill: &SimSkill, unit: &Unit) -> bool {
-    // None of 77 recorded Broad Head Arrows was on a spirit or a minion, which use no spells
-    let only_stops_spells = skill.deeds.iter().any(
-        |deed| matches!(&deed.what, Does::Leaves(stay) if stay.condition == Some(Condition::Dazed)),
-    );
-    let is_summoned = unit.spirit.is_some() || unit.minion.is_some();
-    !(only_stops_spells && is_summoned)
-        && (unit.spirit.is_none() || !matches!(skill.kind, SkillKind::Hex | SkillKind::Enchantment))
 }
 
 fn interrupts(deed: &Deed) -> bool {
@@ -276,8 +221,10 @@ impl Unit {
             Does::Leaves(stay) => stay.condition.is_some() && deed.only_if == OnlyIf::Always,
             _ => false,
         };
-        let is_for_all =
-            self.is_foe() && (skill.data.adrenaline > 0 || skill.deeds.iter().any(leaves));
+        let is_for_all = self.is_foe()
+            && (skill.data.adrenaline > 0
+                || skill.deeds.iter().any(leaves)
+                || NOT_TO_INTERRUPT.contains(&skill.data.id));
         !is_for_all && skill.deeds.iter().any(interrupts)
     }
 }
@@ -312,6 +259,19 @@ fn removes_hexes(does: &Does) -> bool {
     )
 }
 
+/// Whether it waits for somebody with an enchantment. Foes do not keep those for it that harm everybody: 22 of 62 recorded Chilblains were
+/// on spirits and minions, although <https://wiki.guildwars.com/wiki/Chilblains> says "AI will only use this skill on an enchanted foe".
+fn needs_enchantment(own: &Unit, skill: &SimSkill) -> bool {
+    let harms = |deed: &Deed| {
+        deed.only_if == OnlyIf::Always
+            && deed.against.is_empty()
+            && matches!(deed.what, Does::Damage(..))
+    };
+    let mut deeds = skill.deeds.iter();
+    deeds.any(|deed| removes_enchantments(skill, deed))
+        && !(own.is_foe() && skill.deeds.iter().any(harms))
+}
+
 /// From somebody else, and not as its price. An attack is of use all the same.
 fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
     match deed.what {
@@ -323,136 +283,7 @@ fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
     }
 }
 
-/// Whether it hurts others near the target too.
-fn hits_area(skill: &SimSkill) -> bool {
-    let is_around = |deed: &Deed| {
-        matches!(deed.to, To::FoesAround { .. }) || matches!(deed.what, Does::PassOn { .. })
-    };
-    skill.kind != SkillKind::Attack
-        && skill.deeds.iter().any(|deed| match &deed.what {
-            Does::Later(_, deeds) => deeds.iter().any(is_around),
-            _ => is_around(deed),
-        })
-}
-
 impl World {
-    /// Chooses among those in range, as foes did in recordings.
-    pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
-        self.whom_foes_choose(index, reach, None)
-    }
-
-    /// The target of a foe's attacks, or of this skill. Each skill has its own, and the attacks go on with theirs.
-    fn whom_foes_choose(
-        &mut self,
-        index: usize,
-        reach: f32,
-        skill: Option<&SimSkill>,
-    ) -> Option<usize> {
-        let own = &self.units[index];
-        let (of_last, of_company) = match skill.map(|it| it.kind) {
-            None => (0.0, WORTH_OF_COMPANY),
-            Some(SkillKind::Attack) => (WORTH_OF_LAST_TO_ATTACK_SKILLS, WORTH_OF_COMPANY),
-            Some(_) => (WORTH_OF_LAST_TO_SPELLS, WORTH_OF_COMPANY_TO_SPELLS),
-        };
-        let attacks = skill.is_none_or(|it| it.kind == SkillKind::Attack);
-        let is_near = own.reach <= NEAR;
-        // One that has not fought yet runs past others to its first target
-        let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
-        let of_distance = match attacks && is_near {
-            true if comes => WORTH_OF_DISTANCE_COMING,
-            true => WORTH_OF_DISTANCE_FROM_NEAR,
-            false => WORTH_OF_DISTANCE,
-        };
-        let is_low = own.level() < LOW_LEVEL && own.is_foe();
-        let of_spirit = WORTH_OF_SPIRIT
-            + match is_near {
-                false if is_low => WORTH_OF_SPIRIT_TO_LOW_LEVELS,
-                false if comes => WORTH_OF_SPIRIT_COMING.0,
-                true if comes => WORTH_OF_SPIRIT_COMING.1,
-                true if attacks => WORTH_OF_SPIRIT_TO_NEAR,
-                _ => 0.0,
-            };
-        let of_minion = match attacks && is_near {
-            true => WORTH_OF_MINION + WORTH_OF_MINION_TO_NEAR,
-            false => WORTH_OF_MINION,
-        };
-        let hits_area = skill.is_some_and(hits_area);
-        let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
-        let by_ritualist = skill.is_some_and(|it| it.kind.is_spell())
-            && own.agent.primary == Some(Profession::Ritualist);
-        let of_last = if likes_crowds { 0.0 } else { of_last };
-        let spirits_help = skill.is_some_and(|it| it.deeds.iter().any(goes_by_spirits));
-        let of_wounds = if attacks {
-            WORTH_OF_WOUNDS
-        } else {
-            WORTH_OF_WOUNDS_TO_SPELLS
-        };
-        let is_target = |unit: &Unit| {
-            own.fights(unit)
-                && (!own.is_summoned() || own.may_fight(unit))
-                && unit.can_be_hurt()
-                && unit.distance_to(own) <= reach
-                && skill.is_none_or(|skill| can_be_target(skill, unit))
-        };
-        let others = self.units.iter().enumerate();
-        let others = others.filter(|(other, unit)| {
-            let attacks = unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
-            *other != index && attacks && unit.is_awake_foe() && !unit.is_against(own)
-        });
-        let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
-        let worth = |(index, unit): (usize, &Unit)| {
-            let mut worth = of_distance * unit.distance_to(own)
-                + WORTH_OF_HEALTH * unit.health
-                + of_wounds * (1.0 - unit.health_part())
-                + WORTH_OF_ARMOR
-                    * (unit.armor(DamageKind::Physical, AddedArmor::default()) - USUAL_ARMOR)
-                        as f32;
-            if unit.spirit.is_some() {
-                worth += of_spirit;
-            } else if unit.minion.is_some() {
-                worth += of_minion;
-            }
-            if hits_area && unit.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT_TO_AREAS;
-            } else if hits_area && unit.minion.is_some() {
-                worth += WORTH_OF_MINION_TO_AREAS;
-            }
-            if by_ritualist && unit.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT_TO_RITUALISTS;
-            }
-            if spirits_help && unit.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT_WHERE_IT_HELPS;
-            } else if spirits_help && unit.minion.is_some() {
-                worth += WORTH_OF_MINION_WHERE_SPIRITS_HELP;
-            }
-            if unit.spirit.is_some() && own.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT_TO_SPIRITS;
-            }
-            if taken.contains(&unit.id()) {
-                worth += of_company;
-            }
-            if own.aim == Some(unit.id()) {
-                worth += of_last;
-            }
-            if likes_crowds {
-                let is_near = |it: &&Unit| {
-                    own.fights(it)
-                        && it.is_up()
-                        && it.id() != unit.id()
-                        && it.distance_to(unit) <= range::exact::ADJACENT
-                };
-                worth += WORTH_OF_CROWD * self.units.iter().filter(is_near).count() as f32;
-            }
-            (index, worth)
-        };
-        let units = self.units.iter().enumerate();
-        let targets: Vec<_> = units
-            .filter(|(_, unit)| is_target(unit))
-            .map(worth)
-            .collect();
-        self.one_of(&targets)
-    }
-
     /// Whom a spirit or minion of the party attacks next, of those that it can. It mostly stays with the last one.
     pub(super) fn whom_summons_attack(
         &mut self,
@@ -529,7 +360,7 @@ impl World {
     }
 
     /// One that is worth 1 more than another is chosen e times as often.
-    fn one_of(&mut self, targets: &[(usize, f32)]) -> Option<usize> {
+    pub(super) fn one_of(&mut self, targets: &[(usize, f32)]) -> Option<usize> {
         let most = targets
             .iter()
             .fold(f32::MIN, |most, (_, worth)| most.max(*worth));
@@ -712,7 +543,13 @@ impl World {
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
                 Only::Some { spells, .. } => !spells,
             };
+            let is_foe = unit.is_foe();
+            let is_left_out = is_left_out
+                && !(is_foe && matches!(only, Only::Some { .. }) && self.cannot_wait(&skill));
             if is_idle || is_left_out {
+                continue;
+            }
+            if is_foe && !self.thinks_of(&skill) {
                 continue;
             }
             let unit = &self.units[index];
@@ -720,7 +557,7 @@ impl World {
             let aim = match aim {
                 Some(_) if chooses && skill.aim == Aim::Foe => {
                     let reach = skill.range.max(range::NEARBY);
-                    let last = aim.filter(|&it| can_be_target(&skill, &self.units[it]));
+                    let last = aim.filter(|&it| self.can_be_target(index, &skill, it));
                     self.whom_foes_choose(index, reach, Some(&skill)).or(last)
                 }
                 _ => aim,
@@ -729,6 +566,7 @@ impl World {
                 && can_reach(&self.units[target], skill.range)
                 && !self.would_begin_by_running_up(index, &skill, target)
                 && !self.is_in_vain(index, &skill, target)
+                && (!is_foe || self.is_moment_for(index, &skill, target))
                 && (!self.units[index].is_foe()
                     || self.harms_around_itself(index, &skill) != Some(false)
                     || self.dice.roll() < HITS_NOBODY)
@@ -752,11 +590,13 @@ impl World {
                 () if self.can_touch_somebody(index, skill) => HARMS_WHO_IS_THERE,
                 () if self.harms_around_itself(index, skill) == Some(true) => HARMS_WHO_IS_THERE,
                 () if falls_back_on(skill) => FALLS_BACK,
+                () if skill.kind == SkillKind::Preparation => PREPARES,
                 () if strengthens_itself(skill) => STRENGTHENS_ITSELF,
                 () if self.could_do_more(unit, skill, target) => WAITS_FOR_MORE,
                 () => 1.0,
             };
-            often * if skill.is_elite { PREFERS_ELITES } else { 1.0 }
+            let of_elite = if skill.is_elite { PREFERS_ELITES } else { 1.0 };
+            often * of_elite * liking(skill)
         };
         let often: Vec<_> = wishes.iter().map(often).collect();
         let mut left = self.dice.roll() * often.iter().sum::<f32>();
@@ -791,16 +631,16 @@ impl World {
     /// Whether a touch reaches somebody without a step.
     fn can_touch_somebody(&self, index: usize, skill: &SimSkill) -> bool {
         let own = &self.units[index];
-        let is_there = |unit: &Unit| {
+        let is_there = |(it, unit): (usize, &Unit)| {
             unit.can_be_hurt()
                 && unit.is_against(own)
-                && can_be_target(skill, unit)
                 && unit.distance_to(own) <= skill.range
+                && self.can_be_target(index, skill, it)
         };
         skill.aim == Aim::Foe
             && skill.kind != SkillKind::Attack
             && skill.range <= NEAR
-            && self.units.iter().any(is_there)
+            && self.units.iter().enumerate().any(is_there)
     }
 
     /// Whether somebody is there whom a skill harms that is only for those around whoever uses it. Nothing for all other skills.
@@ -982,12 +822,22 @@ impl World {
             if does(removes_hexes) {
                 let is_hex =
                     |it: &Staying| it.kind == SkillKind::Hex && it.stay.condition.is_none();
-                // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will only use this on party members, not other allies"
+                // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will prioritize targets with foes in range. The AI will only use
+                // this on party members, not other allies"
                 if does(|does| matches!(does, Does::Damage(..))) {
-                    let mut units = self.units.iter();
+                    let units = self.units.iter().enumerate();
                     let hexed =
-                        units.position(|unit| can_get(unit) && unit.staying.iter().any(is_hex));
-                    return hexed.map(|target| (3, target));
+                        units.filter(|(_, unit)| can_get(unit) && unit.staying.iter().any(is_hex));
+                    let has_foes = |unit: &Unit| {
+                        let mut others = self.units.iter();
+                        others.any(|it| {
+                            it.can_be_hurt()
+                                && it.is_against(unit)
+                                && it.distance_to(unit) <= range::exact::NEARBY
+                        })
+                    };
+                    let first = hexed.min_by_key(|(_, unit)| !has_foes(unit));
+                    return first.map(|(target, _)| (3, target));
                 }
                 return with_one(is_hex).map(|target| (3, target));
             }
@@ -1199,11 +1049,7 @@ impl World {
                 if skill.kind == SkillKind::Hex && target.spirit.is_some() {
                     return None;
                 }
-                if skill
-                    .deeds
-                    .iter()
-                    .any(|deed| removes_enchantments(skill, deed))
-                {
+                if needs_enchantment(&self.units[index], skill) {
                     let mut staying = target.staying.iter();
                     let is_enchanted = staying.any(|it| it.kind == SkillKind::Enchantment);
                     return is_enchanted.then_some((5, aim));
@@ -1322,6 +1168,9 @@ impl World {
         let brings = |deed: &Deed| matches!(deed.what, Does::Duplicate);
         skill.deeds.iter().any(|deed| match (deed.to, &deed.what) {
             (_, Does::ChangeForm) => !self.has_another_form(index),
+            (To::Target, Does::GiveConditions(_)) => {
+                !own.staying.iter().any(|it| it.stay.condition.is_some())
+            }
             (_, Does::ThrowInto(ground)) => self.nearest_ground(target, ground).is_none(),
             (_, Does::Later(_, deeds))
                 if deeds.iter().any(|it| matches!(it.what, Does::ChangeForm)) =>
@@ -1425,10 +1274,7 @@ impl World {
         let waits = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if !stay.on.is_empty());
         let is_for_several = |deed: &Deed| waits(deed) && deed.to != To::Target;
         let is_hex = skill.kind == SkillKind::Hex && skill.deeds.iter().any(waits);
-        let removes = skill
-            .deeds
-            .iter()
-            .any(|deed| removes_enchantments(skill, deed));
+        let removes = needs_enchantment(own, skill);
         if own.is_foe() && skill.kind == SkillKind::Hex {
             let has_none = |unit: &Unit| {
                 (unit.is_somebody() || unit.minion.is_some())
@@ -1528,7 +1374,8 @@ impl World {
         let only_spells = skill
             .deeds
             .iter()
-            .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
+            .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }))
+            || own.is_foe() && !self.hard_mode && skill.data.id == SAVAGE_SHOT;
         self.units.iter().position(|unit| {
             let cast = if own.is_party() {
                 let seen = unit.last_cast.filter(|(cast, at)| {
@@ -1615,7 +1462,7 @@ fn waits_for_wounds(skill: &SimSkill) -> Option<f32> {
 
 impl Unit {
     /// The part of the health below which it heals itself or others.
-    fn heals_below(&self) -> f32 {
+    pub(super) fn heals_below(&self) -> f32 {
         if self.is_foe() { HURT_FOE } else { HURT }
     }
 }
@@ -1627,7 +1474,7 @@ fn strengthens_itself(skill: &SimSkill) -> bool {
 }
 
 /// By its profession, or by its weapon if it has none.
-fn is_fighter(unit: &Unit) -> bool {
+pub(super) fn is_fighter(unit: &Unit) -> bool {
     use Profession::{Assassin, Dervish, Paragon, Ranger, Warrior};
     match unit.agent.primary {
         Some(own) => matches!(own, Assassin | Dervish | Paragon | Ranger | Warrior),
@@ -1652,7 +1499,7 @@ fn removes_conditions(does: &Does) -> bool {
 }
 
 /// Whether it does nothing without a spirit.
-fn goes_by_spirits(deed: &Deed) -> bool {
+pub(super) fn goes_by_spirits(deed: &Deed) -> bool {
     deed.only_if == OnlyIf::SpiritNear || deed.count.is_some_and(|it| it.of == Per::SpiritNear)
 }
 

@@ -7,6 +7,7 @@ mod caster_skills;
 mod changed_skills;
 mod coverage;
 mod creature_skills;
+mod eagerness;
 mod effects;
 mod events;
 mod few_effects;
@@ -671,6 +672,7 @@ impl Bearer {
             _ if prepares::is_kept_up(&self.skill) => made.kept_up(),
             _ => made,
         };
+        let made = made.eager(eagerness::of(self.id));
         let bearer = self.clone();
         let made = made.at_ranks(move |rank| Some(bearer.skill(rank)?.0));
         Some((made, missing))

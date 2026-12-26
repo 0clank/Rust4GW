@@ -1,0 +1,216 @@
+//! When foes use a skill, by the rules that the wiki has on the pages of some, and how eagerly.
+
+use std::time::Duration;
+
+use gw_core::{SkillId, range};
+
+use super::World;
+use super::choose::SAME_FIGHT;
+use crate::fight::{Against, Aim, Deed, Does, Gives, OnlyIf, SkillKind, Stay, To, When};
+use crate::scenario::SimSkill;
+use crate::unit::Unit;
+
+/// Foes heal themselves with these below this part of their health, and with all other skills below the usual one. Three quarters of 21
+/// recorded Healing Signets were below 47%, 90% of 130 Shadow Refuges below 66% and of 27 Hearts of Shadow below 69%.
+const HEALS_ITSELF_BELOW: [(SkillId, f32); 3] = [
+    (SkillId(1), 0.55),
+    (SkillId(814), 0.68),
+    (SkillId(1032), 0.68),
+];
+// Heaven's Delight and Divine Healing: "AI will use [it] when 2 party members are below 75% health or as a self heal when below 50%
+// health", https://wiki.guildwars.com/wiki/Heaven%27s_Delight
+const HEALS_THE_PARTY: [SkillId; 2] = [SkillId(1117), SkillId(279)];
+/// It is for its own health: 90% of 43 recorded ones were below this part of it.
+const ETHER_FEAST: (SkillId, f32) = (SkillId(40), 0.7);
+/// Of 141 recorded ones 72% were used by somebody with less than half of the health or on such a one, and without this 27%.
+const VAMPIRIC_GAZE: SkillId = SkillId(153);
+/// So often it is used all the same.
+const WITHOUT_WOUNDS: f32 = 0.15;
+// "The AI will only use this skill if at least two foes are within range", https://wiki.guildwars.com/wiki/Signet_of_Agony
+const SIGNET_OF_AGONY: SkillId = SkillId(145);
+// "Monsters won't cast Migraine on you when at least five of your skills are recharging", https://wiki.guildwars.com/wiki/Migraine
+const MIGRAINE: SkillId = SkillId(53);
+// "AI seems to cast it on targets with at least one adrenaline skill", https://wiki.guildwars.com/wiki/Soothing_Images
+const SOOTHING_IMAGES: SkillId = SkillId(56);
+// "AI will have a very low priority in casting this spell when foes are within its range", https://wiki.guildwars.com/wiki/Heal_Area
+const HEAL_AREA: SkillId = SkillId(280);
+const SEVERAL: usize = 2;
+/// Chance to use an attack skill that does nothing more to the target as it is now. Recorded foes used Bull's Strike, Counter Blow and
+/// Axe Rake 5 times near the party, and without this 45 times.
+const WITHOUT_EFFECT: f32 = 0.1;
+// Shadow Form, which protects from spells: all of 34 recorded ones came right after a wound, and of 11 Spell Shields 6
+const SHADOW_FORM: SkillId = SkillId(826);
+
+impl World {
+    /// Whether a foe thinks that it is the moment for the skill.
+    pub(super) fn is_moment_for(&mut self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        let (own, unit) = (&self.units[index], &self.units[target]);
+        let id = skill.data.id;
+        let part = own.health_part();
+        let is_recent = |at: Option<Duration>| at.is_some_and(|at| at + SAME_FIGHT > self.now);
+        if !skill.is_kept_up && skill.aim == Aim::Own {
+            let is_hurt = is_recent(own.hurt_at);
+            if (id == SHADOW_FORM || protects_itself(skill)) && !is_hurt {
+                return false;
+            }
+            if helps_to_fight(skill) && !is_hurt && !is_recent(own.fought_at) {
+                return false;
+            }
+        }
+        if HEALS_THE_PARTY.contains(&id) {
+            let hurt = self.units.iter().filter(|it| {
+                it.is_somebody()
+                    && it.is_up()
+                    && !it.is_against(own)
+                    && it.distance_to(own) <= range::EARSHOT
+                    && it.health_part() < 0.75
+            });
+            return part < 0.5 || hurt.count() >= 2;
+        }
+        if heals_itself(skill) && !skill.is_kept_up {
+            let mut those = HEALS_ITSELF_BELOW.iter();
+            let its = those.find(|(of, _)| *of == id);
+            return part < its.map_or(own.heals_below(), |(_, below)| *below);
+        }
+        if id == ETHER_FEAST.0 {
+            return part < ETHER_FEAST.1;
+        }
+        let is_near = |it: &&Unit, far: f32| {
+            it.can_be_hurt() && it.is_against(own) && it.distance_to(own) <= far
+        };
+        if id == SIGNET_OF_AGONY {
+            let near = self.units.iter().filter(|it| is_near(it, range::NEARBY));
+            return near.count() >= SEVERAL;
+        }
+        if id == MIGRAINE {
+            let recharging = unit.skills.iter().filter(|it| it.ready_at > self.now);
+            return recharging.count() < 5;
+        }
+        if id == SOOTHING_IMAGES {
+            let mut slots = unit.skills.iter();
+            return slots.any(|slot| slot.skill.data.adrenaline > 0);
+        }
+        let is_unlikely = match () {
+            () if id == VAMPIRIC_GAZE => part >= 0.5 && unit.health_part() >= 0.5,
+            () if id == HEAL_AREA => self
+                .units
+                .iter()
+                .any(|it| is_near(&it, range::exact::ADJACENT)),
+            () => false,
+        };
+        if is_unlikely {
+            return self.dice.roll() < WITHOUT_WOUNDS;
+        }
+        let needs_more = skill.kind == SkillKind::Attack
+            && does_more(skill)
+            && !skill
+                .deeds
+                .iter()
+                .any(|deed| !is_plain(deed) && self.suits(index, target, deed));
+        !needs_more || self.dice.roll() < WITHOUT_EFFECT
+    }
+
+    /// Whether a foe thinks of the skill at all now.
+    pub(super) fn thinks_of(&mut self, skill: &SimSkill) -> bool {
+        let often = skill.eager;
+        often >= 1.0 || self.dice.roll() < often
+    }
+
+    /// Whether it thinks of the skill although it would only attack now. The more eager it is, the less often it waits: of 159 times that
+    /// Song of the Mists was ready, it was the next deed in 89.
+    pub(super) fn cannot_wait(&mut self, skill: &SimSkill) -> bool {
+        let often = skill.eager;
+        often > 1.0 && self.dice.roll() < 1.0 - 1.0 / often
+    }
+}
+
+/// How much more often than others foes take the skill when several are ready.
+pub(super) fn liking(skill: &SimSkill) -> f32 {
+    skill.eager.max(1.0)
+}
+
+/// An attack like any other.
+fn is_plain(deed: &Deed) -> bool {
+    matches!(deed.what, Does::StrikeHarder(0))
+}
+
+/// All that it does besides an attack is only for some targets.
+fn does_more(skill: &SimSkill) -> bool {
+    let mut more = skill.deeds.iter().filter(|deed| !is_plain(deed)).peekable();
+    let by_chance = |against: &Against| {
+        matches!(
+            against,
+            Against::Moving | Against::Attacking | Against::Condition(_) | Against::KnockedDown
+        )
+    };
+    more.peek().is_some()
+        && more.all(|deed| !deed.against.is_empty() && deed.against.iter().all(by_chance))
+}
+
+/// Whether it is of use only against attacks and wounds. Recorded foes had been hurt within 4 s before 104 of 105 uses of Endure Pain, all 87
+/// of Escape and 20 of 22 of Storm Chaser. The wiki does not say it.
+fn protects_itself(skill: &SimSkill) -> bool {
+    lasting(skill).any(|stay| {
+        let protects = |it: &Gives| match it {
+            Gives::Block(chance) => *chance > 0,
+            Gives::Health(points) => *points > 0,
+            Gives::NoAttacks | Gives::Survives(_) => true,
+            _ => false,
+        };
+        let mut whenever = stay.gives_while.iter().map(|(_, gives)| gives);
+        let answers = |when: &When| {
+            matches!(
+                when,
+                When::HitByAttack | When::HurtBy(_) | When::Targeted | When::Blocks
+            )
+        };
+        stay.gives.iter().any(protects)
+            || whenever.any(protects)
+            || stay.on.iter().any(|(when, _)| answers(when))
+    })
+}
+
+/// Whether it makes attacks better for a short time. Of 63 recorded Primal Rages 52 and of 106 Orders of Apostasy 101 were used by somebody
+/// who had fought or been hurt within 4 s.
+fn helps_to_fight(skill: &SimSkill) -> bool {
+    lasting(skill).any(|stay| {
+        let faster = |it: &Gives| matches!(it, Gives::FasterAttack(percent) if *percent > 0);
+        let hits = |(when, _): &(When, Deed)| matches!(when, When::HitsPhysically);
+        stay.gives.iter().any(faster) || stay.on.iter().any(hits)
+    })
+}
+
+fn lasting(skill: &SimSkill) -> impl Iterator<Item = &Stay> {
+    let of_own = skill
+        .deeds
+        .iter()
+        .filter(|deed| matches!(deed.to, To::Own | To::Party(_)) && deed.only_if == OnlyIf::Always);
+    of_own.filter_map(|deed| match &deed.what {
+        Does::Leaves(stay) => Some(stay),
+        _ => None,
+    })
+}
+
+/// Whether it is there to heal whoever uses it.
+fn heals_itself(skill: &SimSkill) -> bool {
+    let heals = |deed: &Deed| {
+        deed.to == To::Own
+            && match &deed.what {
+                Does::Heal(_) => true,
+                Does::Leaves(stay) => {
+                    let gives = |it: &Gives| matches!(it, Gives::HealthPips(pips) if *pips > 0.0);
+                    !stay.gives.is_empty() && stay.gives.iter().all(gives)
+                }
+                _ => false,
+            }
+    };
+    // Divine Favor comes with every enchantment of a monk
+    let is_all = skill.deeds.iter().all(|deed| {
+        heals(deed)
+            || matches!(
+                deed.what,
+                Does::Heal(_) | Does::StepAway(_) | Does::GainEnergy(_) | Does::RemoveKind(..)
+            )
+    });
+    skill.aim == Aim::Own && is_all && skill.deeds.iter().any(heals)
+}
