@@ -1,6 +1,7 @@
 //! The rules of the simulated game: its state, time and map changes.
 
 mod act;
+mod blame;
 pub(crate) mod bodies;
 pub(crate) mod chain;
 mod choose;
@@ -116,6 +117,8 @@ pub enum Happened {
         by_armor: bool,
         /// The game tells that this was a critical hit.
         critical: bool,
+        /// Where it comes from. 0 if it is not from a skill.
+        skill: SkillId,
     },
     /// Somebody got health, from healing, or as stolen or other health, also if it was more than it had room for. Not from arrows.
     Healed {
@@ -446,6 +449,9 @@ pub struct World {
     hidden: Vec<hidden::Hidden>,
     /// How many things that happen have made each other happen, one inside of the other.
     depth: u32,
+    /// The skill of what happens at this moment, 0 if there is none.
+    because: SkillId,
+    lost_to_arrows: blame::Worn,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -911,6 +917,8 @@ impl World {
             closed: false,
             unreadable: Vec::new(),
             late: Vec::new(),
+            because: SkillId(0),
+            lost_to_arrows: blame::Worn::new(),
             history: VecDeque::new(),
             log: Vec::new(),
         };

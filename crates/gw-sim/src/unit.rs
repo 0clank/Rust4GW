@@ -254,6 +254,8 @@ pub(crate) struct SpiritState {
 
 pub(crate) struct MinionState {
     pub master: AgentId,
+    /// It was raised with this one.
+    pub skill: SkillId,
     pub born: Duration,
     /// Its master can have only one like it.
     pub is_only_one: bool,

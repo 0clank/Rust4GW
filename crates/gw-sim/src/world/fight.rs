@@ -137,7 +137,8 @@ impl Done {
 /// An attack that arrives, and what is special about it.
 #[derive(Default)]
 struct Blow {
-    is_skill: bool,
+    /// `None` for the weapon alone.
+    skill: Option<gw_core::SkillId>,
     more: u32,
     percent: i32,
     pierces: u32,
@@ -460,10 +461,15 @@ impl World {
 
     /// An attack with the weapon arrives.
     fn strike(&mut self, index: usize, target: usize, blow: &Blow) -> Lands {
+        let skill = blow.skill.unwrap_or(NO_SKILL);
+        self.because_of(skill, |world| world.strike_with(index, target, blow))
+    }
+
+    fn strike_with(&mut self, index: usize, target: usize, blow: &Blow) -> Lands {
         let Some(fighter) = self.units[index].fighter.clone() else {
             return Lands::Misses;
         };
-        if !blow.is_skill && self.are_foes(index, target) {
+        if blow.skill.is_none() && self.are_foes(index, target) {
             self.react(target, index, When::Targeted);
             if !self.units[target].is_up() {
                 return Lands::Misses;
@@ -589,7 +595,7 @@ impl World {
         let strength = self.units[index].more_ranks("Strength");
         let strike = fighter.strength(rank) + fighter.ignores as f32;
         let by_strength = fighter.pierces.saturating_add_signed(strength);
-        let by_strength = if blow.is_skill { by_strength } else { 0 };
+        let by_strength = if blow.skill.is_some() { by_strength } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
         let bonus = fighter.weapon_pierces + if self.happens(chance) { by_weapon } else { 0 };
         let own = &self.units[index];
@@ -688,7 +694,7 @@ impl World {
         if kind.is_physical() {
             self.react(index, target, When::HitsPhysically);
         }
-        if blow.is_skill {
+        if blow.skill.is_some() {
             self.react(index, target, When::HitsWithSkill);
         }
         if is_critical {
@@ -1556,7 +1562,9 @@ impl World {
             holder: None,
         };
         for target in self.those(by, None, at, around) {
-            self.harm(target, index, points as f32, Way::Damage(None));
+            self.because_of(NO_SKILL, |world| {
+                world.harm(target, index, points as f32, Way::Damage(None));
+            });
         }
     }
 
@@ -1572,6 +1580,7 @@ impl World {
             dealt: points,
             by_armor,
             critical: by_armor && self.units[by].strikes_critically,
+            skill: self.because,
         };
         self.happened(what);
     }
@@ -1810,7 +1819,7 @@ impl World {
     /// The attack that a skill is.
     fn blow_of(&self, by: By, target: usize, skill: &SimSkill) -> Blow {
         let mut blow = Blow {
-            is_skill: true,
+            skill: Some(by.cause.0),
             ..Blow::default()
         };
         let more = self.units[by.index].sum(|gives| match gives {
@@ -2368,6 +2377,19 @@ impl World {
     }
 
     fn perform_with(
+        &mut self,
+        by: By,
+        target: Option<usize>,
+        at: Position,
+        deeds: &[Deed],
+        done: Done,
+    ) {
+        self.because_of(by.cause.0, |world| {
+            world.do_all(by, target, at, deeds, done);
+        });
+    }
+
+    fn do_all(
         &mut self,
         by: By,
         target: Option<usize>,
@@ -4194,6 +4216,7 @@ impl World {
         let side = own.side;
         let state = MinionState {
             master: own.id(),
+            skill: by.cause.0,
             born: self.now,
             is_only_one: minion.is_only_one,
             is_pet: minion.is_pet,
@@ -4623,7 +4646,9 @@ impl World {
             };
             self.tells(FightMessage::ARMOR_IGNORING, told);
             let master = self.find(master).unwrap_or(index);
-            self.log_hurt(index, master, points as f32, false);
+            self.because_of(skill, |world| {
+                world.log_hurt(index, master, points as f32, false);
+            });
             self.lose(index, points as f32);
         }
     }
@@ -4741,13 +4766,18 @@ impl World {
         }
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.arrows = (pips, energy);
+        let lost = (-2.0 * pips * seconds).min(unit.health);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
         let more = energy / 3.0 * seconds;
         let is_empty = kept > 0 && unit.energy + more <= 0.0;
         unit.change_energy(more);
         let is_drained = unit.energy <= 0.0 && unit.max_energy > 0;
         let has_any = !unit.staying.is_empty();
-        if unit.health <= 0.0 && pips < 0.0 && !self.stays_alive(index) {
+        let is_dead = unit.health <= 0.0 && pips < 0.0;
+        if lost > 0.0 {
+            self.note_arrows(index, lost);
+        }
+        if is_dead && !self.stays_alive(index) {
             self.fell(index);
         }
         if has_any && is_drained && self.units[index].is_up() {
