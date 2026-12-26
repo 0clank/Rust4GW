@@ -1,6 +1,7 @@
 //! What everyone on the map does: deciding, walking, fighting, dying.
 
 use std::collections::VecDeque;
+use std::f32::consts::TAU;
 use std::ops::Range;
 use std::time::Duration;
 
@@ -300,6 +301,10 @@ const LONG_LEG_TO_FOE: Duration = ms(1_750);
 /// 46% at 980, 70% at 1,100 and 90% at 1,320. Those who set out together agreed in 411 of 426 cases, and else the one with the longer way
 /// took the long leg in 172 of 182.
 const FAR_FOR_MINIONS: (f32, f32) = (860.0, 480.0);
+/// A long leg does not go straight to the foe but to some point this far from it, another one for each minion. 253 recorded ones passed a
+/// foe that stood still by 36, 91, 126, 179, 218, 245 and 283, by eighths of them, and points all around it would give 49, 96, 139, 177,
+/// 208, 231 and 245. Short legs went straight to it. The wiki has nothing about it.
+const LONG_LEG_GOES_PAST: f32 = 250.0;
 
 /// A minion that follows its master walks for so long and then looks again where that one is. In recordings of twenty maps 8,600 of 22,800
 /// straight ways of bone fiends behind a walking master took 1.3 to 1.6 s and hardly one took longer.
@@ -1621,8 +1626,8 @@ impl World {
         self.units[index].leg = goes_on.then(|| self.now + self.time_of_leg(index));
     }
 
-    /// How long a minion walks to a foe before it looks again.
-    fn leg_to_foe(&mut self, index: usize, foe: usize) -> Duration {
+    /// How long a minion walks to a foe before it looks again, and how far beside the foe it walks to.
+    fn leg_to_foe(&mut self, index: usize, foe: usize) -> (Duration, (f32, f32)) {
         let known = self.units[foe].far_from;
         let from = match known.filter(|(until, _)| *until > self.now) {
             Some((_, from)) => from,
@@ -1633,10 +1638,13 @@ impl World {
                 from
             }
         };
-        match self.units[index].distance_to(&self.units[foe]) > from {
-            true => LONG_LEG_TO_FOE,
-            false => LEG_TO_FOE,
+        if self.units[index].distance_to(&self.units[foe]) <= from {
+            return (LEG_TO_FOE, (0.0, 0.0));
         }
+        let at = self.units[foe].agent.position;
+        let there = at.towards(self.dice.roll() * TAU, LONG_LEG_GOES_PAST);
+        let there = self.on_this_side(foe, there);
+        (LONG_LEG_TO_FOE, (there.x - at.x, there.y - at.y))
     }
 
     fn time_of_leg(&mut self, index: usize) -> Duration {
@@ -1661,14 +1669,17 @@ impl World {
             if unit.distance_to(&self.units[target]) <= range {
                 return true;
             }
-            let time = if is_minion {
+            let (time, beside) = if is_minion {
                 self.leg_to_foe(index, target)
             } else {
-                self.time_of_leg(index)
+                (self.time_of_leg(index), (0.0, 0.0))
             };
-            self.units[index].leg = Some(self.now + time);
+            let unit = &mut self.units[index];
+            (unit.leg, unit.goes_beside) = (Some(self.now + time), beside);
         }
         let to = self.units[target].agent.position;
+        let (x, y) = self.units[index].goes_beside;
+        let to = Position::new(to.x + x, to.y + y);
         let from = self.units[index].agent.position;
         let is_beside = self.walk(index, to, range.min(HAND_TO_HAND));
         // Somebody can be in the way, but it is near enough

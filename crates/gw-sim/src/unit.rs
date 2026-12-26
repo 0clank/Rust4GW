@@ -209,6 +209,8 @@ pub(crate) struct Unit {
     pub walks_on: Option<f32>,
     /// Until when a hero or minion walks towards its target before it decides anew.
     pub leg: Option<Duration>,
+    /// How far beside its target it walks to on this leg.
+    pub goes_beside: (f32, f32),
     pub staying: Noted<Vec<Staying>, StayNote>,
     pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
@@ -598,6 +600,7 @@ impl Unit {
             lost_foe: false,
             walks_on: None,
             leg: None,
+            goes_beside: (0.0, 0.0),
             staying: Vec::new().into(),
             struck: Vec::new(),
             spirit: None,

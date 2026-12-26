@@ -1535,6 +1535,40 @@ fn minions_walk_to_a_foe_in_legs() {
     assert!((5..=25).contains(&long), "{long} of 30");
 }
 
+/// Recorded bone fiends that were far away did not walk towards the foe, but passed it by up to 250, each one by another distance: half of
+/// 253 by more than 179. Those that needed only a short leg went straight to it.
+#[test]
+fn a_minion_that_is_far_away_does_not_go_straight_to_the_foe() {
+    let misses = |away: f32, seed: u64| {
+        let foe = Foe::at(5_000.0, 0.0).health(100_000).notices(0.0);
+        let foes = [target(unarmed()), foe.fighter(unarmed().speed(0.0))];
+        let sim = necromancer_with(minion(), foes, seed);
+        kill(&sim, 0..1);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        let from = minions(&sim)[0].position;
+        sim.world(|world| {
+            let foe = world.foes()[1].id;
+            world.put(foe, Position::new(from.x + away, from.y));
+        });
+        let at = || minions(&sim)[0].position;
+        while at() == from {
+            wait(&sim, 100);
+        }
+        wait(&sim, 300);
+        let to = at();
+        ((to.y - from.y) / (to.x - from.x) * away).abs()
+    };
+    let all: Vec<_> = (0..60).map(|seed| misses(990.0, seed)).collect();
+    let by = |least: f32| all.iter().filter(|it| **it > least).count() as f32;
+    // The others took a short leg. All others are off by at least 5, except for one in 80
+    let part = by(177.0) / by(5.0);
+    assert!((0.35..0.65).contains(&part) && by(260.0) == 0.0, "{all:?}");
+    for seed in 0..5 {
+        assert!(misses(800.0, seed) < 5.0);
+    }
+}
+
 /// Five minions of the player.
 fn five_minions(seed: u64) -> Sim {
     let corpses = (0..5).map(|_| target(unarmed()));
