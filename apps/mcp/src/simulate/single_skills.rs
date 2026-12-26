@@ -332,6 +332,11 @@ impl Reader<'_> {
                 let deed = Deed::new(Does::Leaves(harmless), To::Target);
                 self.deeds.push(deed.against([foe("Skeleton of Dhuum")]));
             }
+            "Touch of Dhuum" => {
+                self.does_now(Does::StealHealth(points), To::Target);
+                self.does_now_if(Does::Destroy, To::Target, OnlyIf::WorstMorale);
+                self.does_now(Does::ChangeMorale(-15), To::Target);
+            }
             "Reversal of Death" => {
                 self.does_now(Does::ChangeMorale(5), To::Target);
             }
@@ -756,6 +761,10 @@ mod tests {
             (
                 "Ghostly Fury",
                 vec!["Damage(250,", "Named(\"Dhuum's Rest\")"],
+            ),
+            (
+                "Touch of Dhuum",
+                vec!["StealHealth(100)", "WorstMorale", "ChangeMorale(-15)"],
             ),
             ("Favorable Winds", vec!["ArrowsFaster(100)"]),
         ] {
