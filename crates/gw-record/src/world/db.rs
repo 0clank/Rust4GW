@@ -288,7 +288,8 @@ const OTHER_NAMES: [(&str, &str); 12] = [
 
 /// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate", and
 /// "Jade Flats Luxon" for "Jade Flats (Luxon)". Those of some outposts are further off, such as "Tahnakai Temple" for "Tahnnakai
-/// Temple", but [`gw_data::outposts`] has the title of their page.
+/// Temple", but [`gw_data::outposts`] has the title of their page. A mission such as "Unwaking Waters Mission" has the name of its
+/// area in the wiki.
 fn location_of_map(db: &Connection, map: u32, name: &str) -> Sql<i64> {
     let other = OTHER_NAMES.into_iter().find(|(game, _)| *game == name);
     let name = other.map_or(name, |(_, wiki)| wiki);
@@ -313,6 +314,13 @@ fn location_of_map(db: &Connection, map: u32, name: &str) -> Sql<i64> {
         && let Some(id) = one(db, known, [outpost.name])?
     {
         return Ok(id);
+    }
+    if let Some(name) = name.strip_suffix(" Mission") {
+        let same = "SELECT location.id FROM location JOIN area ON area.location = location.id \
+                    WHERE type = 'Mission' AND replace(replace(name, '''', ''), ',', '') = ?1 COLLATE NOCASE";
+        if let Some(id) = one(db, same, [name])? {
+            return Ok(id);
+        }
     }
     location(db, name)
 }

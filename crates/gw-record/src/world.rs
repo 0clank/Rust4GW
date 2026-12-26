@@ -436,12 +436,22 @@ fn was_used(kinds: &BTreeMap<u32, Kind>, skill: &str) -> bool {
     skills.any(|used| used.name.as_deref() == Some(skill))
 }
 
-/// Kinds that another foe raised from bodies, such as "Bone Minion" with "Animate Bone Minions".
+/// What foes create with skills of other names. https://wiki.guildwars.com/wiki/Corrupted_Dragon_Scales and
+/// https://wiki.guildwars.com/wiki/Corrupted_Dragon_Spores, both from Kuunavang in Unwaking Waters.
+const CREATED: [(&str, &str); 2] = [
+    ("Corrupted Scale", "Corrupted Dragon Scales"),
+    ("Corrupted Spore", "Corrupted Dragon Spores"),
+];
+
+/// Kinds that another foe raised from bodies, such as "Bone Minion" with "Animate Bone Minions", or created otherwise.
 fn minions_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
     let minions = kinds.iter().filter(|(_, kind)| {
         kind.name.as_deref().is_some_and(|name| {
             let skill = format!("Animate {name}");
-            was_used(kinds, &skill) || was_used(kinds, &format!("{skill}s"))
+            let created = CREATED.iter().find(|(creature, _)| *creature == name);
+            was_used(kinds, &skill)
+                || was_used(kinds, &format!("{skill}s"))
+                || created.is_some_and(|(_, skill)| was_used(kinds, skill))
         })
     });
     minions.map(|(model, _)| *model).collect()
@@ -1466,6 +1476,11 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
             since,
         } = what
         {
+            if open.is_some()
+                && let Some(met) = met.last_mut()
+            {
+                met.ends(t);
+            }
             done.extend(open.take());
             is_between = is_loading(clock_of_map, t, since);
             clock_of_map = since.map(|since| (t, since));
@@ -1476,7 +1491,7 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
             // Older recordings do not say it
             let since = since.unwrap_or_default();
             let visit = hash(&format!("{clock} {t}"));
-            met.push(Met::new(id, name.clone(), visit.clone()));
+            met.push(Met::new(id, name.clone(), visit.clone(), t));
             open = explorable.then(|| Stay::new(id, name, visit, t, since));
             continue;
         }

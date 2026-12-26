@@ -9,7 +9,10 @@ use rusqlite::{Connection, Params};
 use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::party::Party;
-use super::{MOST_POINTS, PATROL, Point, QUIET_RUN, STEP, WALKING, distance};
+use super::{
+    ARRIVING, EDGE_OF_SIGHT, JUMP, MOMENT, MOST_POINTS, PATROL, Point, QUIET_RUN, STEP, WALKING,
+    distance,
+};
 use crate::entry::{Place, Side, Ware as Seen, What};
 
 /// NPCs of one kind this close together, in different runs, are the same one.
@@ -19,6 +22,10 @@ const CLOSE: f32 = 1_500.0;
 /// And meanwhile gets at least this far. In 60 recordings the six who did, such as Master Togo in Zen Daijun, got 7,000 to 13,300 far,
 /// and all others at most 3,800, such as caravans and guards whom the player met on their way.
 const ALONG: f32 = 5_000.0;
+/// Whoever suddenly stands close to the player, instead of coming into sight at the edge of the compass, and then has at most so many
+/// milliseconds until its death or the next map, belongs to a scene of a mission. Those were Master Togo and Brother Mhenlo 1.5 s before
+/// the end of Unwaking Waters, and in Imperial Sanctum Master Togo, whom Shiro kills, and four envoys 2.4 s before the end.
+const SCENE: u64 = 5_000;
 
 /// Those of a map.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -102,6 +109,8 @@ pub(super) struct Met {
     pub map: u32,
     pub name: Option<String>,
     pub visit: String,
+    /// When the player got here.
+    began: u64,
     /// All levels of the ground that were closed at some time.
     pub doors: BTreeSet<u32>,
     pub animals: Animals,
@@ -121,6 +130,12 @@ struct Person {
     npc: Npc,
     /// Where it was last seen. `None`: nowhere yet.
     at: Option<Point>,
+    seen_at: u64,
+    /// The game put it next to the player, from far away. In Imperial Sanctum, Brother Mhenlo walks 4,000 behind the player until a
+    /// scene, and then fights along. https://wiki.guildwars.com/wiki/Imperial_Sanctum/Guide: he goes back and forth between groups
+    is_brought: bool,
+    /// When it suddenly stood close to the player. `None`: it came into sight as others do.
+    appeared: Option<u64>,
     /// Where it was when it came close to the player. `None`: it is not close.
     close_since: Option<Point>,
     /// How far it got from there at most, each time that it was close.
@@ -136,6 +151,12 @@ struct Person {
 }
 
 impl Person {
+    /// If it dies now, or the player gets to another map.
+    fn is_of_scene(&self, t: u64) -> bool {
+        self.appeared
+            .is_some_and(|appeared| t.saturating_sub(appeared) <= SCENE)
+    }
+
     fn walks_to(&mut self, t: u64, place: &Place) {
         let here = (place.x, place.y);
         self.at = Some(here);
@@ -218,11 +239,12 @@ impl Person {
 }
 
 impl Met {
-    pub fn new(map: u32, name: Option<String>, visit: String) -> Self {
+    pub fn new(map: u32, name: Option<String>, visit: String, began: u64) -> Self {
         Self {
             map,
             name,
             visit,
+            began,
             doors: BTreeSet::new(),
             animals: Animals::default(),
             party: Party::default(),
@@ -280,7 +302,18 @@ impl Met {
                         let npc = &mut person.npc;
                         (npc.x, npc.y) = (place.x, place.y);
                         (npc.plane, npc.looks) = (place.p, place.r);
+                        let me = self.me.and_then(|(_, at)| at);
+                        let is_close =
+                            me.is_some_and(|me| distance(me, (place.x, place.y)) < EDGE_OF_SIGHT);
+                        person.appeared = (is_close && t > self.began + ARRIVING).then_some(t);
                     }
+                    let here = (place.x, place.y);
+                    let has_jumped = person.at.is_some_and(|at| distance(at, here) > JUMP);
+                    let me = self.me.and_then(|(_, at)| at);
+                    person.is_brought |= has_jumped
+                        && t - person.seen_at <= MOMENT
+                        && me.is_some_and(|me| distance(me, here) <= CLOSE);
+                    person.seen_at = t;
                     person.walks_to(t, place);
                 }
                 if let Some((_, Some(me))) = self.me {
@@ -290,6 +323,11 @@ impl Met {
                 }
             }
             What::Doors { closed } => self.doors.extend(closed),
+            What::Died { agent } => {
+                if self.npcs.get(agent).is_some_and(|it| it.is_of_scene(t)) {
+                    self.npcs.remove(agent);
+                }
+            }
             What::Name { agent, name } => {
                 if let Some(person) = self.npcs.get_mut(agent) {
                     person.npc.name = Some(name.clone());
@@ -360,13 +398,18 @@ impl Met {
         }
     }
 
+    /// The player gets from an explorable area or a mission to another map.
+    pub fn ends(&mut self, t: u64) {
+        self.npcs.retain(|_, person| !person.is_of_scene(t));
+    }
+
     fn npcs(self) -> impl Iterator<Item = Npc> {
         let (prices, names) = (self.prices, self.names);
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.at.is_some());
         people.map(move |mut person| {
             person.is_lost();
-            person.npc.goes_along = person.along >= ALONG;
+            person.npc.goes_along = person.along >= ALONG || person.is_brought;
             // It walks where the player walks
             if person.npc.goes_along {
                 (person.npc.way, person.npc.patrol_speed) = (Vec::new(), None);

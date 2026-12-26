@@ -1392,6 +1392,23 @@ fn minions_of_foes_have_no_place_but_numbers() {
     assert_eq!(standing, [3946, 5000]);
 }
 
+/// From the mission Unwaking Waters: https://wiki.guildwars.com/wiki/Corrupted_Dragon_Scales
+#[test]
+fn creatures_that_a_foe_creates_have_no_place() {
+    let home = Home::new("created");
+    let lines = ARRIVED.to_owned()
+        + &foe(1000, 8, 4016, r#""x":1000,"y":0"#)
+        + r#"{"t":1500,"is":"casts","agent":8,"skill":1184,"name":"Corrupted Dragon Scales"}
+"# + &foe(2000, 9, 4017, r#""x":1100,"y":0"#)
+        + r#"{"t":2000,"is":"name","agent":9,"name":"Corrupted Scale"}
+"#;
+    home.add(1, &lines);
+    let groups = home.map().groups;
+    let standing = groups.iter().flat_map(|group| &group.foes);
+    let standing: Vec<_> = standing.map(|foe| foe.model).collect();
+    assert_eq!(standing, [4016]);
+}
+
 /// From the vanquish of Minister Cho's Estate: the game told this one as a foe. In Drazach Thicket it did so 31 times with those of
 /// Lacerate, which have another name than the skill.
 #[test]
@@ -2102,6 +2119,58 @@ fn an_npc_gets_its_place_when_it_is_on_the_map() {
     assert!(home.sql("SELECT COUNT(*) FROM npc").ends_with("\n0"));
 }
 
+/// From the end of the mission Unwaking Waters, where a scene with Master Togo was skipped. Whoever helps the player also appears close
+/// by, but earlier, and a guard at the exit comes into sight from far away. In Imperial Sanctum, Shiro kills Master Togo in a scene.
+#[test]
+fn those_of_the_scenes_of_a_mission_do_not_stand_on_the_map() {
+    let home = Home::new("last-scene");
+    let npc = |t: u64, agent: u32, model: u32, x: i32| {
+        format!(
+            r#"{{"t":{t},"is":"seen","agent":{agent},"side":"npc","model":{model},"level":20,"profession":"monk","boss":false}}
+{{"t":{t},"is":"places","all":[{{"a":{agent},"x":{x},"y":0,"hp":100}}]}}
+"#
+        )
+    };
+    let lines = ARRIVED.to_owned()
+        + &npc(1_000, 20, 3591, 200)
+        + &npc(30_700, 24, 3159, 800)
+        + r#"{"t":32300,"is":"died","agent":24}
+"# + &npc(49_000, 21, 3592, 900)
+        + r#"{"t":70000,"is":"died","agent":21}
+"# + &npc(160_500, 22, 3481, 4_800)
+        + &npc(161_000, 23, 3266, 1_300)
+        + r#"{"t":162500,"is":"map","id":277,"name":"Harvest Temple","explorable":false}
+"#;
+    home.add(1, &lines);
+    let found = home.sql("SELECT group_concat(model) FROM (SELECT model FROM npc ORDER BY model)");
+    assert!(found.ends_with("\n3481,3591,3592"), "{found}");
+}
+
+/// From the mission Imperial Sanctum: Brother Mhenlo stays far behind until a scene, which puts him next to the player.
+#[test]
+fn whom_the_game_puts_next_to_the_player_goes_along() {
+    let along = |name: &str, last: i32, t: u64| {
+        let home = Home::new(name);
+        let place = |t: u64, me: i32, npc: i32| {
+            format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":{me},"y":0,"hp":100}},{{"a":22,"x":{npc},"y":0,"hp":100}}]}}
+"#
+            )
+        };
+        let lines = ARRIVED.to_owned()
+            + r#"{"t":0,"is":"seen","agent":22,"side":"npc","model":3160,"level":20,"profession":"monk","boss":false}
+"# + &place(0, 0, 1_400)
+            + &place(28_000, 7_600, 3_500)
+            + &place(t, 9_050, last);
+        home.add(1, &lines);
+        home.sql("SELECT goes_along FROM npc").ends_with("\n1")
+    };
+    assert!(along("brought", 9_040, 28_500));
+    assert!(!along("still-behind", 3_600, 28_500));
+    // Nobody knows how it got there in that time
+    assert!(!along("seen-again", 9_040, 60_000));
+}
+
 fn shop(kind: &str, price: u32) -> String {
     format!(
         r#"{{"t":10,"is":"shop","agent":7,"kind":"{kind}","wares":[
@@ -2258,7 +2327,8 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     home.change(
         "INSERT INTO location (id, name) VALUES (901, 'Minister Cho''s Estate'), (902, 'Droknar''s Forge'),
          (903, 'Droknar''s Forge (explorable area)'), (904, 'Archipelagos'), (905, 'Jade Flats (Luxon)'),
-         (906, 'Melandru''s Hope');",
+         (906, 'Melandru''s Hope'), (907, 'Unwaking Waters'), (908, 'Monastery Overlook');
+         INSERT INTO area (location, type, source) VALUES (907, 'Mission', 'x'), (908, 'Explorable area', 'x');",
     );
     let maps = [
         (245, "Minister Chos Estate Explorable"),
@@ -2267,6 +2337,8 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
         (198, "Archipelago"),
         (391, "Jade Flats Luxon"),
         (201, "Melandus Hope"),
+        (204, "Unwaking Waters Mission"),
+        (416, "Monastery Overlook Mission"),
     ];
     for (clock, (id, name)) in (2..).zip(maps) {
         let town = town(100, NAME).replace("Ascalon City", name);
@@ -2282,6 +2354,9 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     assert!(of(198).ends_with("\nArchipelagos"), "{}", of(198));
     assert!(of(391).ends_with("\nJade Flats (Luxon)"), "{}", of(391));
     assert!(of(201).ends_with("\nMelandru's Hope"), "{}", of(201));
+    assert!(of(204).ends_with("\nUnwaking Waters"), "{}", of(204));
+    // The wiki has no mission of this name, only an area
+    assert!(of(416).ends_with(" Mission"), "{}", of(416));
     // The wiki has nothing with this name
     assert!(of(362).ends_with("\nJade Explorable"), "{}", of(362));
 }
