@@ -222,8 +222,6 @@ pub(crate) struct SpiritState {
     /// Which of those that came at once. Two with the same one are of the same type.
     pub number: u32,
     pub made: Duration,
-    /// From then on it blocks attacks, if it can.
-    pub blocks_from: Duration,
     pub until: Duration,
     /// It died because it protected somebody.
     pub wore_out: bool,
