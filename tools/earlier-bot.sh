@@ -8,6 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version=0.1.0
 next=0.2.0
+# The commits of both, see docs/versions.md
+from=55613079be0a
+to=579660fdc25b
 folder=${1:-../Rust4GW-$version}
 # What the simulated bot consists of. The simulated game is not in here, so it stays as it is now
 bot=(crates/gw-engine crates/gw-json apps/mcp/src/simulate.rs)
@@ -25,7 +28,9 @@ if [ -e "$folder" ] && { [ ! -e "$folder/.git" ] || [ ! -e "$(note)" ]; }; then
     fail "$folder is something else, and is left as it is."
 fi
 
-git fetch --quiet origin 'refs/tags/version/*:refs/tags/version/*'
+for commit in "$from" "$to"; do
+    git cat-file -e "$commit^{commit}" 2>/dev/null || fail "This clone has no commit $commit. Get it with: git fetch --unshallow origin main"
+done
 
 # Everything is put together in an index of its own. So nothing changes here, and in the folder only files that are different
 scratch=$(mktemp -d)
@@ -33,7 +38,7 @@ trap 'rm -rf "$scratch"' EXIT
 cp "$(git rev-parse --git-path index)" "$scratch/index"
 export GIT_INDEX_FILE=$scratch/index
 git add --all
-git diff --binary "version/$version" "version/$next" -- "${bot[@]}" >"$scratch/change"
+git diff --binary "$from" "$to" -- "${bot[@]}" >"$scratch/change"
 if ! git apply --cached --reverse --3way "$scratch/change" 2>"$scratch/said"; then
     grep -v "cleanly" "$scratch/said" >&2
     fail "The bot has changed since version $next, and these changes do not fit to $version."
