@@ -712,9 +712,14 @@ fn foes_mostly_attack_after_an_attack_skill() {
     assert!((0.8..0.97).contains(&part), "{part} of {}", after.1);
 }
 
-/// The skill of a hero that stands beside the player, with two foes that have so much health and lose 500 at the beginning. Tells on
-/// which of them it was used.
-fn hero_uses_on(health: [u32; 2], make: impl Fn() -> SimSkill, seed: u64) -> Vec<usize> {
+/// The skill of a hero that stands beside the player, with two foes that have so much health and lose 500 at the beginning. The player
+/// has called one of them. Tells on which of them the skill was used.
+fn hero_uses_on(
+    health: [u32; 2],
+    target: usize,
+    make: impl Fn() -> SimSkill,
+    seed: u64,
+) -> Vec<usize> {
     let hits = Deed::new(
         Does::Damage(500, None),
         To::FoesNear {
@@ -736,9 +741,10 @@ fn hero_uses_on(health: [u32; 2], make: impl Fn() -> SimSkill, seed: u64) -> Vec
         .hero(HeroId(1), hero)
         .seed(seed)
         .start();
+    let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
+    sim.send(&Command::CallTarget(ids[target])).unwrap();
     use_skill(&sim, 1);
     wait(&sim, 20_000);
-    let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
     let targets = targets(&sim, 5).into_iter();
     targets
         .filter_map(|target| ids.iter().position(|id| *id == target))
@@ -746,9 +752,10 @@ fn hero_uses_on(health: [u32; 2], make: impl Fn() -> SimSkill, seed: u64) -> Vec
 }
 
 /// https://wiki.guildwars.com/wiki/Signet_of_Lost_Souls: "Heroes use this skill against foes with less than 50% health, even when full
-/// on health and energy."
+/// on health and energy." https://wiki.guildwars.com/wiki/Hero_behavior: "heroes will refrain completely from using them on any other target
+/// than their locked target". So were 2,525 of 2,537 recorded ones.
 #[test]
-fn heroes_use_signet_of_lost_souls_only_on_a_foe_below_half_of_its_health() {
+fn heroes_use_signet_of_lost_souls_only_on_their_target_below_half_of_its_health() {
     let signet = || {
         let gains = [Does::Heal(80), Does::GainEnergy(8)];
         let below = |does| Deed::new(does, To::Own).against([Against::HealthBelow(50)]);
@@ -756,8 +763,9 @@ fn heroes_use_signet_of_lost_souls_only_on_a_foe_below_half_of_its_health() {
     };
     // Of 100,000 nearly all is left, and of 900 less than half
     for seed in 0..5 {
-        assert!(hero_uses_on([100_000, 100_000], signet, seed).is_empty());
-        let used = hero_uses_on([100_000, 900], signet, seed);
+        assert!(hero_uses_on([100_000, 100_000], 1, signet, seed).is_empty());
+        assert!(hero_uses_on([100_000, 900], 0, signet, seed).is_empty());
+        let used = hero_uses_on([100_000, 900], 1, signet, seed);
         assert!(
             !used.is_empty() && used.iter().all(|it| *it == 1),
             "{used:?}"
@@ -1194,7 +1202,7 @@ fn shatter_hex_is_for_an_ally_with_foes_beside_it() {
 
 /// How often a foe uses the skill in 200 s on a party that stands close together, with so many heroes beside the player.
 /// The player uses its own skill at the beginning.
-fn uses_on_group(skill: SimSkill, heroes: u8, own: Option<SimSkill>) -> usize {
+fn uses_on_group(skill: SimSkill, heroes: u8, own: Option<SimSkill>, seed: u64) -> usize {
     let has_skill = own.is_some();
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([skill]));
     let still = || {
@@ -1204,7 +1212,7 @@ fn uses_on_group(skill: SimSkill, heroes: u8, own: Option<SimSkill>) -> usize {
     };
     let scenario = Scenario::new(map).player(player(own));
     let scenario = (1..=heroes).fold(scenario, |all, id| all.hero(HeroId(id.into()), still()));
-    let sim = scenario.start();
+    let sim = scenario.seed(seed).start();
     let heroes = sim.world(|world| world.heroes());
     for (hero, away) in heroes.iter().zip(1..) {
         let at = Position::new(0.0, 20.0 * away as f32);
@@ -1234,7 +1242,7 @@ fn foes_use_dragons_stomp_only_on_three_who_stand_together() {
     let uses = |id, heroes| {
         let hurts = Deed::new(Does::Damage(1, None), around_target(252.0));
         let skill = skill(id, SkillKind::Spell, Aim::Foe, [hurts]);
-        uses_on_group(skill, heroes, None)
+        uses_on_group(skill, heroes, None, 1)
     };
     assert_eq!(uses(1086, 1), 0);
     assert!(uses(1086, 2) > 5);
@@ -1248,7 +1256,8 @@ fn foes_seldom_use_spirit_rift_where_few_stand_together() {
     let uses = |heroes| {
         let hurts = Deed::new(Does::Damage(1, None), around_target(166.0));
         let rift = skill(910, SkillKind::Spell, Aim::Foe, [hurts]).recharge(ms(0));
-        uses_on_group(rift, heroes, None)
+        let uses = (0..5).map(|seed| uses_on_group(rift.clone(), heroes, None, seed));
+        uses.sum::<usize>()
     };
     let (few, many) = (uses(4), uses(5));
     assert!(few > 0 && 3 * few < 2 * many, "{few} and {many}");
@@ -1265,7 +1274,7 @@ fn foes_use_what_removes_enchantments_around_only_near_an_enchantment() {
         let chilblains = skill(144, SkillKind::Spell, Aim::Foe, deeds);
         let lasts = Deed::new(Does::Leaves(Stay::new(LONG)), To::Party(2_500.0));
         let lasts = skill(1, kind, Aim::Own, [lasts]).recharge(LONG);
-        uses_on_group(chilblains, 3, Some(lasts))
+        uses_on_group(chilblains, 3, Some(lasts), 1)
     };
     assert_eq!(uses(SkillKind::Other), 0);
     assert!(uses(SkillKind::Enchantment) > 0);

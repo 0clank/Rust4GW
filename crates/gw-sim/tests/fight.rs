@@ -58,6 +58,12 @@ fn target(fighter: Fighter) -> Foe {
         .fighter(fighter)
 }
 
+/// Heroes begin with a foe that has done nothing yet only if the player calls it, attacks it or uses a skill on it.
+fn call(sim: &Sim) {
+    let foe = sim.world(|world| world.foes()[0].id);
+    sim.send(&Command::CallTarget(foe)).unwrap();
+}
+
 fn use_skill(sim: &Sim, slot: u8) {
     let session = Session::new(sim, Control::new(), 1, |_| {});
     let foe = sim.world(|world| world.foes()[0].id);
@@ -1327,6 +1333,7 @@ fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() 
             .player(mage([]))
             .hero(HeroId(1), mage([hex]))
             .start();
+        call(&sim);
         wait(&sim, 5_000);
         let log = sim.log();
         let mut all = log.iter();
@@ -1820,6 +1827,7 @@ fn heroes_go_back_to_a_player_who_is_too_far_away() {
         .player(mage([]))
         .hero(HeroId(1), mage([]).reach(100.0))
         .start();
+    call(&sim);
     let session = Session::new(&sim, Control::new(), 1, |_| {});
     let mut furthest = 0.0_f32;
     for _ in 0..200 {

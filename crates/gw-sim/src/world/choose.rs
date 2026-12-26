@@ -1994,12 +1994,12 @@ impl World {
             return others.get(place as usize).copied();
         }
         let is_hero = matches!(own.role, Role::Hero { .. });
-        // https://wiki.guildwars.com/wiki/Signet_of_Lost_Souls: heroes use it on foes below 50%, also with full health and energy. Of
-        // 2,574 recorded ones three quarters were on somebody with less than 48%
+        // https://wiki.guildwars.com/wiki/Hero_behavior: "For a multitude of skills that have a requirement, such as "Coward!", Signet of
+        // Lost Souls and Verata's Gaze, heroes will refrain completely from using them on any other target than their locked target". So
+        // were 2,525 of 2,537 recorded Signets of Lost Souls
         if let Some(percent) = only_below(skill).filter(|_| is_hero) {
-            let weakest = self.weakest(index, skill)?;
-            let is_below = self.units[weakest].health_part() * 100.0 < percent as f32;
-            return is_below.then_some(weakest);
+            let is_below = self.units[aim].health_part() * 100.0 < percent as f32;
+            return is_below.then_some(aim);
         }
         if is_hero && FOR_THE_WEAKEST.contains(&skill.data.id) {
             return Some(self.weakest(index, skill).unwrap_or(aim));
@@ -2008,8 +2008,11 @@ impl World {
         if !(is_hero && is_hex || (is_hero || own.is_foe()) && removes) {
             return Some(aim);
         }
+        let target = self.units[aim].id();
         let fits = |unit: &Unit| {
-            (unit.is_fought() || own.is_foe() && own.fights(unit) && unit.can_be_hurt())
+            (unit.has_joined_fight()
+                || is_hero && unit.id() == target
+                || own.is_foe() && own.fights(unit) && unit.can_be_hurt())
                 && unit.spirit.is_none()
                 && unit.distance_to(own) <= skill.range
                 && !(is_hex && (unit.has_from(skill.data.id, None) || !is_right_for(skill, unit)))
@@ -2048,13 +2051,13 @@ impl World {
         let summoned = units().filter(|(_, it)| is_there(it) && is_summoned(it));
         let summoned = summoned.min_by(by_health);
         let summoned = summoned.filter(|_| skill.data.id == SPIRITUAL_PAIN);
-        let fought = units().filter(|(_, it)| finds && is_there(it) && it.is_fought());
+        let fought = units().filter(|(_, it)| finds && is_there(it) && it.has_joined_fight());
         summoned.or(fought.min_by(by_health)).map(|(it, _)| it)
     }
 
     /// Heroes hardly ever interrupt others than their target: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 72 to 90%
-    /// were on it with skills that only interrupt, and 38 to 51% with Power Drain, which also gives energy. They leave attack skills
-    /// alone: 2 of 154 recorded uses of Cry of Frustration were on one.
+    /// were on it with skills that only interrupt, and 38 to 51% with Power Drain, which also gives energy. Leech Signet gives energy too,
+    /// but 138 of 139 were on the target. They leave attack skills alone: 2 of 154 recorded uses of Cry of Frustration were on one.
     fn whom_to_interrupt(
         &self,
         index: usize,
@@ -2062,7 +2065,7 @@ impl World {
         aim: Option<usize>,
         late: Duration,
     ) -> Option<usize> {
-        let takes_any = skill.deeds.iter().any(gives_energy);
+        let takes_any = skill.kind.is_spell() && skill.deeds.iter().any(gives_energy);
         let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
         let own = &self.units[index];

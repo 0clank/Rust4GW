@@ -58,6 +58,12 @@ fn start(foes: impl IntoIterator<Item = Foe>, skills: impl IntoIterator<Item = S
     Scenario::new(field(foes)).player(player(skills)).start()
 }
 
+/// Heroes begin with a foe that has done nothing yet only if the player calls it, attacks it or uses a skill on it.
+fn call(sim: &Sim) {
+    let foe = sim.world(|world| world.foes()[0].id);
+    sim.send(&Command::CallTarget(foe)).unwrap();
+}
+
 fn use_skill(sim: &Sim, slot: u8, foe: usize) {
     let slot = SkillSlot::new(slot).unwrap();
     let target = Some(sim.world(|world| world.foes()[foe].id));
@@ -306,6 +312,7 @@ fn heroes_choose_a_skill_at_any_time_in_an_attack() {
             .player(player([]).health(100_000))
             .hero(HeroId(1), hero)
             .start();
+        call(&sim);
         wait(&sim, 400_000);
         let log = sim.log();
         let hero = log.iter().find_map(|it| match it.what {
@@ -690,6 +697,7 @@ fn heroes_fight_on_after_they_have_come_back_to_the_player() {
         scenario = scenario.hero(HeroId(number), player([shout().range(1_200.0)]));
     }
     let sim = scenario.start();
+    call(&sim);
     for number in 0..20 {
         let x = if number % 2 == 0 { -250.0 } else { 0.0 };
         sim.world(|world| world.put_player(Position::new(x, 0.0)));
@@ -1059,11 +1067,11 @@ fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
     assert_eq!(uses(true, true), 0);
 }
 
-/// On whom a hero uses this skill. The player attacks the first of three foes, and the last one has the least health.
+/// On whom a hero uses this skill. The player attacks the first of three foes who fight, and the last one has the least health.
 fn targets_of_hero(skill: SimSkill) -> [usize; 3] {
     let foe = |y| {
         let foe = Foe::at(700.0, y).health(100_000).notices(5_000.0);
-        foe.fighter(unarmed().speed(0.0))
+        foe.reach(1_000.0).fighter(unarmed().speed(0.0))
     };
     let sim = Scenario::new(field([foe(0.0), foe(400.0), foe(-400.0)]))
         .player(player([]).health(100_000))

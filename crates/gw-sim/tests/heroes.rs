@@ -1289,6 +1289,72 @@ fn heroes_choose_a_foe_by_themselves_when_that_of_the_player_has_died() {
     );
 }
 
+/// With the foe of the player dead, 1,250 recorded attacks and skills of heroes were on foes that had fought already or were hurt, and 4 on
+/// others, also with both near them.
+#[test]
+fn heroes_leave_a_foe_alone_that_has_not_joined_the_fight() {
+    for seed in 0..10 {
+        // It has noticed them, but reaches nobody
+        let waits = foe(600.0, 0.0).reach(100.0);
+        let heroes = (0..3).map(|_| member([hurts(5)]));
+        let sim = party([waits, foe(900.0, 0.0)], member([]), heroes, seed);
+        wait(&sim, 10_000);
+        let foes: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+        let on = |foe| {
+            let log = sim.log().into_iter();
+            log.filter(|it| match it.what {
+                Happened::Attacks { target, .. } => target == Some(foe),
+                Happened::SkillBegun { target, .. } => target == foe,
+                _ => false,
+            })
+            .count()
+        };
+        assert_eq!(on(foes[0]), 0);
+        assert!(on(foes[1]) > 10);
+    }
+}
+
+/// Of 2,414 recorded heroes that began a fight with a skill, 100 did it with Mistrust. Then no foe has done anything yet, and the target of the
+/// player is the only one that they go for.
+#[test]
+fn heroes_begin_a_fight_with_a_hex_that_waits_for_spells() {
+    let waits = Stay::new(LONG).on(
+        When::Uses(Which::Spells),
+        Deed::new(Does::Damage(1, None), To::Holder),
+    );
+    let mistrust = Deed::new(Does::Leaves(waits), To::Target);
+    let mistrust = skill(5, SkillKind::Hex, Aim::Foe, [mistrust]);
+    let slow = hurts(1).activation(ms(1_000));
+    let sleeps = asleep(900.0).skill(slow);
+    let sim = party([sleeps], member([]), [member([mistrust])], 1);
+    call(&sim);
+    wait(&sim, 3_000);
+    assert_eq!(uses(&sim, 5).len(), 1);
+}
+
+/// Recorded mesmers and necromancers attacked after 37% of their skills, but only 16% of 2,487 began a fight with an attack.
+#[test]
+fn heroes_begin_a_fight_with_a_skill_more_often_than_they_go_on_with_one() {
+    let begins_with_attack = |seed: &u64| {
+        let hero = member([hurts(5), heals(1).recharge(LONG)]);
+        let sim = party([asleep(900.0)], member([]), [hero], *seed);
+        // Its last deed was a skill
+        let hurt = all_of(&sim, Who::Party)[0].id;
+        sim.world(|world| world.set_health(hurt, 0.4));
+        wait(&sim, 3_000);
+        assert_eq!(uses(&sim, 1).len(), 1);
+        call(&sim);
+        wait(&sim, 2_000);
+        let attacks =
+            |it: &Entry| matches!(it.what, Happened::Attacks { by, .. } if by != AgentId(1));
+        let attack = sim.log().iter().find(|it| attacks(it)).map(|it| it.at);
+        let skill = uses(&sim, 5).first().map(|it| it.0);
+        attack.is_some_and(|attack| skill.is_none_or(|skill| attack < skill))
+    };
+    let part = (0..1_000).filter(begins_with_attack).count() as f32 / 1_000.0;
+    assert!((0.1..0.3).contains(&part), "{part}");
+}
+
 /// Of 353 recorded attacks of heroes after the player had attacked somebody else 96% were on the new one, and 10 of 520 after it had used a
 /// skill on somebody else, as long as the last one was alive.
 #[test]
@@ -1428,6 +1494,25 @@ fn heroes_with_little_energy_interrupt_more_often_for_energy() {
     assert!(rested.abs_diff(tired) < 10, "{rested}% {tired}%");
 }
 
+/// With the called foe near the hero, 169 of 341 recorded Power Drains were on somebody else, and one of 139 Leech Signets. The wiki only
+/// says that heroes hardly ever interrupt others than their target: https://wiki.guildwars.com/wiki/Hero_behavior
+#[test]
+fn heroes_use_only_spells_to_get_energy_from_others_than_their_target() {
+    let on_another = |kind| {
+        let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let gains = Deed::new(Does::GainEnergy(1), To::Own);
+        let hero = member([skill(2, kind, Aim::Foe, [stop, gains])]);
+        let slow = hurts(1).activation(ms(2_000)).recharge(ms(3_000));
+        let foes = [foe(900.0, 0.0), foe(900.0, 100.0).skill(slow)];
+        let sim = party(foes, member([]), [hero], 1);
+        call(&sim);
+        wait(&sim, 120_000);
+        uses(&sim, 2).len()
+    };
+    assert!(on_another(SkillKind::Spell) > 5);
+    assert_eq!(on_another(SkillKind::Signet), 0);
+}
+
 /// Between fights Spirit Siphon followed 67% of 473 recorded uses of Life by heroes, nearly always at once, and hardly ever came later.
 #[test]
 fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
@@ -1446,6 +1531,12 @@ fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
     let once = used.iter().filter(|&&it| it == 1).count();
     assert!(used.iter().all(|&it| it <= 1), "{used:?}");
     assert!((28..=52).contains(&once), "{once}");
+}
+
+/// The player calls the first foe as its target.
+fn call(sim: &Sim) {
+    let foe = all_of(sim, Who::Foe)[0].id;
+    sim.send(&Command::CallTarget(foe)).unwrap();
 }
 
 /// Kills it, and waits for the sign of its death, from which the times in the recordings count.
@@ -1565,6 +1656,7 @@ fn heroes_far_behind_the_player_seldom_use_two_skills_in_a_row() {
 #[test]
 fn heroes_go_further_from_the_player_for_a_foe_than_for_an_ally() {
     let sim = party([foe(1_250.0, 0.0)], member([]), [member([])], 1);
+    call(&sim);
     wait(&sim, 10_000);
     let hero = all_of(&sim, Who::Party)[1].id;
     let log = sim.log().into_iter();
@@ -1863,6 +1955,7 @@ fn first_way(speed: f32, seed: u64) -> (f32, f32) {
         .notices(5_000.0);
     let foe = foe.fighter(unarmed().speed(speed));
     let sim = party([foe], member([]), [member([hurts(1)])], seed);
+    call(&sim);
     let begun = || {
         let mut log = sim.log().into_iter();
         log.any(|it| matches!(it.what, Happened::SkillBegun { .. }))
@@ -1925,6 +2018,7 @@ fn a_hurt_hero_does_not_always_heal_before_it_gives_energy() {
         let gift = skill(119, SkillKind::Enchantment, Aim::OtherAlly, [gift]);
         let hero = member([gift, heals(20), heals(21), heals(22)]);
         let sim = party([foe(900.0, 0.0)], member([]), [hero], *seed);
+        call(&sim);
         let hero = all_of(&sim, Who::Party)[1].id;
         sim.world(|world| {
             world.set_health(hero, 0.6);
