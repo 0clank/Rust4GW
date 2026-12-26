@@ -619,6 +619,8 @@ impl Unit {
 
     pub fn set_skills(&mut self, skills: &[SimSkill]) {
         self.skills = skills.iter().map(Slot::new).collect::<Vec<_>>().into();
+        // They tell places in the bar before
+        (self.last_used, self.last_stopped) = (None, None);
     }
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {

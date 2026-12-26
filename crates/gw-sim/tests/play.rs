@@ -246,6 +246,25 @@ fn a_skill_takes_its_time_and_recharges() -> Result<()> {
     Ok(())
 }
 
+/// A mission gives the player another skill bar in the middle of a fight, such as the wurm of the spirit slaves.
+#[test]
+fn a_skill_can_be_used_after_the_bar_has_become_shorter() -> Result<()> {
+    let hits = SimSkill::damage(7, 250).activation(ms(250));
+    let shorter = [hits.clone()];
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0).damage(0).health(1_000)))
+        .player(Character::new().damage(0).skill(hits.clone()).skill(hits))
+        .at(ms(1_000), move |world| world.change_skills(&shorter))
+        .start();
+    let session = play(&sim);
+    let foe = foes(&session)[0].id;
+    session.send(skill(2, Some(foe)))?;
+    session.sleep(ms(1_500))?;
+    session.send(skill(1, Some(foe)))?;
+    session.sleep(ms(500))?;
+    assert_eq!(session.agent(foe)?.unwrap().health, 0.5);
+    Ok(())
+}
+
 #[test]
 fn a_skill_out_of_range_is_used_after_walking_up_and_ended_by_moving() -> Result<()> {
     let shot = SimSkill::damage(7, 50).range(1_000.0);
