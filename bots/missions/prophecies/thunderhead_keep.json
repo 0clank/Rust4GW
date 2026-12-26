@@ -4,7 +4,35 @@
 	"name": "Thunderhead Keep",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 22},
-	"description": "Clear the city and the fort, kill Dagnar Stonepate, and hold the keep with King Jalis Ironhammer. Bonus: light the beacons that draw more Mursaat.",
+	"description": "Clear the city and the fort, kill Dagnar Stonepate, and hold the keep with King Jalis Ironhammer. Bonus: light the beacons that draw more Mursaat. The bot leaves the bonus out.",
 	"start": "THUNDERHEAD_KEEP",
-	"planned": true
+	"duration": 16,
+	"actions": [
+		{"do": "enter_mission", "map": "THUNDERHEAD_KEEP"},
+		{
+			"do": "talk",
+			"here": "THUNDERHEAD_KEEP",
+			"note": "King Jalis Ironhammer opens the gate",
+			"at": [-7940, -17877],
+			"dialogs": ["0x84"]
+		},
+		{
+			"do": "route",
+			"note": "Bring King Jalis to the keep",
+			"points": [
+				[-5502, -16415], [-4463, -11956], [-6991, -498], [-4130, 2071], [-515, 2644], [-4652, 5066], [-1182, 11111], [-1465, 11940]
+			]
+		},
+		{"do": "talk", "note": "King Jalis in his keep", "at": [-1465, 11940], "dialogs": ["0x84"], "model": 1613},
+		{"do": "hold", "note": "Hold the keep against the White Mantle and the Mursaat", "at": [-1465, 11940], "seconds": 600},
+		{
+			"do": "talk",
+			"note": "King Jalis, once the keep is safe",
+			"at": [-1465, 11940],
+			"dialogs": ["0x84"],
+			"optional": true,
+			"model": 1613
+		},
+		{"do": "wait_map", "map": "EMBER_LIGHT_CAMP", "timeout": 300}
+	]
 }

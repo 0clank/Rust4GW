@@ -6,5 +6,18 @@
 	"story": {"campaign": "Factions", "place": 1},
 	"description": "Bring Master Togo and Yijo Tahn to the minister's estate, both must live, and defeat the minister, who is afflicted. The faster, the better the reward.",
 	"start": "MINISTER_CHOS_ESTATE",
-	"planned": true
+	"duration": 9,
+	"actions": [
+		{"do": "enter_mission", "map": "MINISTER_CHOS_ESTATE"},
+		{"do": "route", "here": "MINISTER_CHOS_ESTATE", "note": "To the first door", "points": [[6358, -7348], [507, -8910]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "route", "note": "To the tree that Master Togo shows", "points": [[4889, -5043]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "route", "note": "To the bridge", "points": [[6216, -1108], [2617, 642], [0, 1137]]},
+		{"do": "hold", "note": "Master Togo lures foes here", "at": [0, 1137], "seconds": 60, "quiet": 20},
+		{"do": "route", "note": "Through the zoo", "points": [[-7454, -7384], [-9138, -4191], [-7109, -25], [-7443, 2243]]},
+		{"do": "route", "note": "To Minister Cho", "points": [[-16924, 2445]]},
+		{"do": "talk", "note": "Minister Cho", "at": [-17031, 2448], "optional": true},
+		{"do": "mission", "map": "RAN_MUSU_GARDENS", "goals": [{"name": "Win the last fight", "way": [[-16924, 2445]]}]}
+	]
 }

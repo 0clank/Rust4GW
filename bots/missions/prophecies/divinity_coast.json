@@ -6,5 +6,56 @@
 	"story": {"campaign": "Prophecies", "place": 9},
 	"description": "Get the Eye of Janthir from Justiciar Hablion, cleanse yourself in the Fountain of Truth, and bring the Eye to Loamhurst. Bonus: find all the chosen and take them there too.",
 	"start": "DIVINITY_COAST",
-	"planned": true
+	"duration": 28,
+	"actions": [
+		{"do": "enter_mission", "map": "DIVINITY_COAST"},
+		{
+			"do": "route",
+			"here": "DIVINITY_COAST",
+			"note": "To Justiciar Hablion",
+			"points": [
+				[16689, -6138], [16723, -3945], [20771, -3354], [21665, 2231], [18792, 2665], [17340, 3449], [14742, 7230], [16969, 11061],
+				[17002, 12752], [17734, 13559]
+			]
+		},
+		{"do": "talk", "note": "Justiciar Hablion", "at": [17734, 13559]},
+		{
+			"do": "route",
+			"note": "To the Fountain of Truth and back",
+			"points": [
+				[16965, 12672], [17207, 11014], [19123, 9635], [21625, 12481], [22779, 10649], [22377, 9321], [21526, 10244], [21012, 9190],
+				[20266, 10855], [19285, 9894], [16986, 11103], [17099, 13126], [17770, 13623]
+			]
+		},
+		{"do": "talk", "note": "Justiciar Hablion gives the Eye of Janthir", "at": [17770, 13623]},
+		{
+			"do": "route",
+			"note": "To Loamhurst",
+			"points": [
+				[16421, 13052], [12732, 12158], [8627, 12203], [7140, 11155], [7734, 8766], [9862, 6768], [8848, 1669], [7186, 1079],
+				[5427, 1429]
+			]
+		},
+		{"do": "flag", "note": "The heroes go ahead to the Chosen", "at": [-1790, 177]},
+		{"do": "wait", "seconds": 25},
+		{"do": "route", "note": "To the first Chosen", "points": [[2848, 975], [-1790, 177]]},
+		{"do": "unflag"},
+		{"do": "talk", "note": "The first Chosen", "at": [-1790, 177]},
+		{"do": "flag", "note": "The heroes go ahead to the next Chosen", "at": [495, -5784]},
+		{"do": "wait", "seconds": 25},
+		{"do": "route", "note": "To the other Chosen", "points": [[379, -3050], [706, -6549], [3, -6335], [495, -5784]]},
+		{"do": "unflag"},
+		{
+			"do": "route",
+			"note": "Bring the Chosen to Lionguard Minah",
+			"points": [
+				[33, -2445], [-2014, 434], [-4047, -2561], [-4940, -2807], [-7053, -7798], [-8353, -9308], [-10832, -9316], [-13725, -5054],
+				[-20789, -6035], [-19494, -4101], [-21877, -2145], [-21233, 1215], [-20360, 2920], [-18000, 3063], [-17508, 7583],
+				[-18000, 8094], [-16595, 11324], [-13161, 11730], [-11961, 9901], [-9014, 8537], [-7824, 10365]
+			]
+		},
+		{"do": "talk", "note": "Bonus: Lionguard Minah takes the Chosen", "at": [-7824, 10365], "optional": true},
+		{"do": "route", "note": "To the pedestal", "points": [[-8144, 10744], [-8618, 11888]]},
+		{"do": "wait_map", "map": "DRUIDS_OVERLOOK"}
+	]
 }

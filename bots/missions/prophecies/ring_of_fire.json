@@ -4,7 +4,32 @@
 	"name": "Ring of Fire",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 23},
-	"description": "Open the main gate of the Citadel Guardhouse and kill the Mursaat inside. Bonus: defeat the eidolon.",
+	"description": "Open the main gate of the Citadel Guardhouse and kill the Mursaat inside. Bonus: defeat the eidolon. The bot leaves the bonus out.",
 	"start": "RING_OF_FIRE",
-	"planned": true
+	"duration": 8,
+	"actions": [
+		{"do": "enter_mission", "map": "RING_OF_FIRE"},
+		{
+			"do": "route",
+			"here": "RING_OF_FIRE",
+			"note": "Destroy the ether seals",
+			"points": [[18118, -2086], [17515, 4197], [11605, 11759], [11498, 7711], [1679, 7158], [0, 7766]]
+		},
+		{"do": "flag", "note": "The heroes go to the first seal at the gate", "at": [-2382, 6756]},
+		{"do": "wait", "seconds": 5},
+		{"do": "flag", "note": "The heroes go to the second seal at the gate", "at": [-2335, 8972]},
+		{"do": "wait", "seconds": 5},
+		{"do": "unflag"},
+		{"do": "route", "note": "To the lever of the gate", "points": [[-3441, 6381], [-3551, 7891]]},
+		{"do": "use", "note": "Open the gate", "at": [-3441, 6381]},
+		{"do": "route", "note": "To the next lever", "points": [[-6238, 4257], [-8638, 1750]]},
+		{"do": "use", "note": "Open the next gate", "at": [-8554, 2252]},
+		{
+			"do": "mission",
+			"map": "ABADDONS_MOUTH",
+			"goals": [
+				{"name": "Kill the last boss of the Mursaat", "way": [[-10158, 1905], [-10834, 2981]]}
+			]
+		}
+	]
 }

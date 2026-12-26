@@ -6,5 +6,31 @@
 	"story": {"campaign": "Nightfall", "place": 9},
 	"description": "Needs Dunkoro in the party. Go through the caverns to Vabbi, and defeat Bayel and the Hunger at the end. Bonus: follow Dunkoro's four suggestions.",
 	"start": "MODDOK_CREVICE",
-	"planned": true
+	"party": {"needs": ["Dunkoro"]},
+	"duration": 12,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Unlucky Simon", "at": [-13781, -12741], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "MODDOK_CREVICE", "mission": true},
+		{"do": "route", "here": "MODDOK_CREVICE", "note": "To Captain Bohseda", "points": [[-9348, -7283]]},
+		{"do": "hold", "note": "Wait for Captain Bohseda", "at": [-9348, -7283], "seconds": 63},
+		{"do": "talk", "note": "Captain Bohseda", "at": [-9348, -7283], "dialogs": ["0x85"]},
+		{
+			"do": "route",
+			"note": "Through the caverns",
+			"points": [[-7623, -6494], [-7658, -1379], [-9414, -1777], [-8084, -610], [-7361, 1049], [-8134, -925], [-9470, -1767]]
+		},
+		{"do": "hold", "note": "Hold the place", "at": [-9470, -1767], "seconds": 75},
+		{"do": "route", "note": "To the next cavern", "points": [[-7387, 1161], [-12409, -140], [-10183, 4382]]},
+		{"do": "hold", "note": "Hold the place", "at": [-10183, 4382], "seconds": 15},
+		{
+			"do": "route",
+			"note": "To the exit to Vabbi",
+			"points": [[-9887, 4356], [-6836, 5123], [-5530, 9781], [-7930, 13807], [-11567, 10159], [-11007, 12443]]
+		},
+		{"do": "flag", "at": [-12653, 15023]},
+		{"do": "route", "note": "To the last fight", "points": [[-12653, 15023]]},
+		{"do": "unflag"},
+		{"do": "hold", "note": "Bayel and the Hunger come", "at": [-12653, 15023], "seconds": 33},
+		{"do": "mission", "map": "WEHHAN_TERRACES", "goals": [{"name": "Defeat Bayel and the Hunger", "way": [[-12653, 15023]]}]}
+	]
 }

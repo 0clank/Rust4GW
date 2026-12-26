@@ -6,5 +6,82 @@
 	"story": {"campaign": "Prophecies", "place": 5},
 	"description": "Light the beacons through the storm, get into Maladar's Fort, and end the siege of Krok's Hollow by destroying its ballistae. Bonus: kill the ice drake.",
 	"start": "BORLIS_PASS",
-	"planned": true
+	"duration": 28,
+	"actions": [
+		{"do": "enter_mission", "map": "BORLIS_PASS"},
+		{"do": "talk", "here": "BORLIS_PASS", "note": "Ascalon Guard Hayden gives a torch", "at": [19916, 1622]},
+		{"do": "route", "note": "To the storm beacon 1", "points": [[19591, 1503]]},
+		{"do": "use", "note": "Light the storm beacon 1", "at": [19591, 1503]},
+		{"do": "talk", "note": "Ascalon Guard Hayden", "at": [19916, 1622]},
+		{"do": "route", "note": "To the storm beacon 2", "points": [[19842, 1489], [19051, 6385], [19135, 5382]]},
+		{"do": "use", "note": "Light the storm beacon 2", "at": [19135, 5382]},
+		{"do": "route", "note": "To the storm beacon 3", "points": [[17512, 6514], [17858, 7535]]},
+		{"do": "use", "note": "Light the storm beacon 3", "at": [17858, 7535]},
+		{"do": "route", "note": "To the storm beacon 4", "points": [[16844, 4739], [16503, 3120], [16220, 4263]]},
+		{"do": "use", "note": "Light the storm beacon 4", "at": [16220, 4263]},
+		{"do": "route", "note": "To the storm beacon 5", "points": [[16019, 2215], [13745, 1408], [13381, 292], [13751, 1841]]},
+		{"do": "use", "note": "Light the storm beacon 5", "at": [13751, 1841]},
+		{"do": "route", "note": "To the storm beacon 6", "points": [[13313, 296], [13795, -3143], [12363, -1954]]},
+		{"do": "use", "note": "Light the storm beacon 6", "at": [12363, -1954]},
+		{"do": "route", "note": "To the storm beacon 7", "points": [[14730, -3356], [12974, -4103], [14054, -3809]]},
+		{"do": "use", "note": "Light the storm beacon 7", "at": [14054, -3809]},
+		{"do": "talk", "note": "Guard Tolis opens the gate", "at": [11763, -4671]},
+		{"do": "route", "note": "To the powder kegs", "points": [[9669, -4305], [7918, -1634], [8236, 1326]]},
+		{"do": "use", "note": "Take a powder keg", "at": [8236, 1326]},
+		{"do": "route", "note": "To the first gate", "points": [[6803, 1438], [5296, 2781], [3043, 2752]]},
+		{"do": "drop", "note": "Blow the gate up"},
+		{"do": "wait", "seconds": 5},
+		{
+			"do": "route",
+			"note": "To the next powder kegs",
+			"points": [[2143, 2869], [508, 2609], [-1339, 3485], [63, -3779], [1846, -4346], [2211, -3299]]
+		},
+		{"do": "use", "note": "Bonus: take a powder keg", "at": [2224, -3289], "optional": true},
+		{"do": "route", "note": "Bonus: to the gate of Rornak Stonesledge", "points": [[2029, -4688], [931, -7135]], "optional": true},
+		{"do": "drop", "note": "Bonus: blow the gate up", "optional": true},
+		{"do": "wait", "seconds": 5, "optional": true},
+		{"do": "talk", "note": "Bonus: Rornak Stonesledge", "at": [992, -7544], "optional": true},
+		{"do": "route", "note": "Bonus: back to the powder kegs", "points": [[1024, -6698], [2224, -3289]], "optional": true},
+		{"do": "use", "note": "Bonus: take a powder keg", "at": [2224, -3289], "optional": true},
+		{"do": "route", "note": "Bonus: to the snow", "points": [[1798, -5971], [2059, -6771]], "optional": true},
+		{"do": "drop", "note": "Bonus: blow the snow away", "optional": true},
+		{"do": "wait", "seconds": 5, "optional": true},
+		{"do": "route", "note": "Bonus: back to the powder kegs", "points": [[1804, -5832], [2224, -3289]], "optional": true},
+		{"do": "use", "note": "Bonus: take a powder keg", "at": [2224, -3289], "optional": true},
+		{"do": "route", "note": "Bonus: to the last snow", "points": [[1844, -6066], [957, -7113], [1376, -8041]], "optional": true},
+		{"do": "drop", "note": "Bonus: blow the snow away", "optional": true},
+		{"do": "wait", "seconds": 5, "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: kill the ice drake",
+			"points": [
+				[2153, -9157], [16665, -8868], [14088, -8314], [9424, -9293], [5233, -8761], [2264, -9161], [931, -6777], [2219, -3305]
+			],
+			"optional": true
+		},
+		{"do": "use", "note": "Take a powder keg", "at": [2224, -3289]},
+		{"do": "route", "note": "To the gate of Maladar's Fort", "points": [[-243, -4082], [-304, -4348]]},
+		{"do": "drop", "note": "Blow the gate up"},
+		{"do": "wait", "seconds": 5},
+		{
+			"do": "route",
+			"note": "Through Maladar's Fort to Prince Rurik",
+			"points": [[-878, -5419], [-6123, -4629], [-9086, -5156], [-9632, -3483], [-8921, -2098], [-10321, -1970], [-8285, 4479]]
+		},
+		{"do": "talk", "note": "Prince Rurik", "at": [-8285, 4479]},
+		{
+			"do": "route",
+			"note": "To the last three beacons",
+			"points": [
+				[-14170, 6066], [-18092, 4544], [-17622, 1374], [-12931, -5663], [-13886, -7909], [-13857, -10528], [-13113, -10941],
+				[-13161, -10022], [-12800, -10082]
+			]
+		},
+		{"do": "use", "note": "Light a beacon", "at": [-12800, -10082]},
+		{"do": "route", "note": "To the next beacon", "points": [[-13230, -10043], [-13019, -11045], [-11922, -11160], [-12072, -10726]]},
+		{"do": "use", "note": "Light a beacon", "at": [-12072, -10726]},
+		{"do": "route", "note": "To the last beacon", "points": [[-11798, -11222], [-11400, -9351], [-11888, -9762]]},
+		{"do": "use", "note": "Light the last beacon", "at": [-11888, -9762]},
+		{"do": "wait_map", "map": "THE_FROST_GATE"}
+	]
 }

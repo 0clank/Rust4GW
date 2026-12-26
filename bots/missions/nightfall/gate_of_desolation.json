@@ -6,5 +6,34 @@
 	"story": {"campaign": "Nightfall", "place": 16},
 	"description": "Needs Zhed Shadowhoof in the party. Defeat Queen Aijundu, call a junundu, and ride it through the sulfur to the Remains of Sahlahja. Bonus: save the three junundu young.",
 	"start": "GATE_OF_DESOLATION",
-	"planned": true
+	"party": {"needs": ["Zhed Shadowhoof"]},
+	"duration": 25,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Laph Longmane", "at": [2274, -354], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "GATE_OF_DESOLATION", "mission": true},
+		{"do": "route", "here": "GATE_OF_DESOLATION", "note": "Behind Palawa Joko to the wurm spoor", "points": [[15966, -9078]]},
+		{"do": "hold", "note": "Defeat Queen Aijundu and the undead who come between her attacks", "at": [15966, -9078], "seconds": 510},
+		{"do": "use", "note": "Call a junundu", "at": [15933, -9103]},
+		{"do": "wait", "seconds": 10},
+		{"do": "use", "note": "Mount the junundu", "at": [15933, -9103]},
+		{
+			"do": "route",
+			"note": "Through the sulfur",
+			"points": [[11107, -12526], [3940, -12402], [-3588, -13121], [-7339, -9230], [-4446, -3363], [-4830, -3305]]
+		},
+		{"do": "wait", "seconds": 2},
+		{"do": "use", "note": "Bonus: the first young junundu", "at": [-4897, -3359], "optional": true},
+		{"do": "route", "note": "Through the sulfur", "points": [[-4567, -2022], [-4503, 1807], [-3694, 3284], [-539, 5811], [409, 3014]]},
+		{"do": "use", "note": "Bonus: the next young junundu", "at": [484, 2790], "optional": true},
+		{
+			"do": "route",
+			"note": "Through the sulfur",
+			"points": [
+				[2459, -1749], [4288, -404], [7856, -231], [10668, 4207], [8295, 9233], [6829, 7778], [9116, 10453], [9167, 13253],
+				[4645, 14440], [1879, 12608], [-87, 12656], [-1468, 15466]
+			]
+		},
+		{"do": "route", "note": "To the Remains of Sahlahja", "points": [[-2371, 16370], [-2346, 16889]]},
+		{"do": "wait_map", "map": "REMAINS_OF_SAHLAHJA"}
+	]
 }

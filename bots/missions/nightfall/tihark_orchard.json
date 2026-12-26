@@ -4,7 +4,27 @@
 	"name": "Tihark Orchard",
 	"category": "Missions",
 	"story": {"campaign": "Nightfall", "place": 10},
-	"description": "Win the three princes over by talking to them, and defend the garden against the harpies. Bonus: join the five festivities.",
+	"description": "Win the three princes over by talking to them, and defend the garden against the harpies. Bonus: join the five festivities. The bot leaves the bonus out.",
 	"start": "TIHARK_ORCHARD",
-	"planned": true
+	"party": {"team": "none"},
+	"duration": 9,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Event Planner Kazsha", "at": [-1305, 13960], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "TIHARK_ORCHARD", "mission": true},
+		{"do": "talk", "here": "TIHARK_ORCHARD", "note": "The master of ceremonies", "at": [-10646, -4565], "optional": true},
+		{"do": "route", "note": "To Tahlkora", "points": [[-5243, -5885], [-36, -3086], [-10959, 1536], [-11145, 2400]]},
+		{"do": "talk", "note": "Tahlkora", "at": [-11145, 2400], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "The guard of the princes", "at": [-10799, 2478], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Prince Mehtu the Wise", "at": [-11148, 2704], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Prince Bokka the Magnificent", "at": [-11403, 1257], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Prince Ahmtur the Mighty", "at": [-10880, 145], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Prince Ahmtur, once more", "at": [-10880, 145], "optional": true},
+		{
+			"do": "mission",
+			"map": "THE_KODASH_BAZAAR",
+			"goals": [
+				{"name": "Defend the garden against the harpies", "way": [[-7808, 2278], [-5930, 3589], [-7982, 380], [-6094, -3302]]}
+			]
+		}
+	]
 }

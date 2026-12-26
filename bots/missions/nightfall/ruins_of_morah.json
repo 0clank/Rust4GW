@@ -6,5 +6,17 @@
 	"story": {"campaign": "Nightfall", "place": 17},
 	"description": "Needs General Morgahn in the party. Kill Varesh, and once more when she comes back with creatures of torment. The faster, the better the reward.",
 	"start": "RUINS_OF_MORAH",
-	"planned": true
+	"party": {"needs": ["General Morgahn"]},
+	"duration": 5,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Captain Mehhan", "at": [-4758, 12996], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "RUINS_OF_MORAH", "mission": true},
+		{"do": "route", "here": "RUINS_OF_MORAH", "note": "To Varesh", "points": [[-4414, -6307]]},
+		{"do": "flag", "at": [-4414, -6307]},
+		{"do": "route", "note": "Kill the clerics of Varesh", "points": [[-2494, -5438], [-4429, -6308]]},
+		{"do": "wait", "seconds": 8},
+		{"do": "route", "note": "Kill Varesh", "points": [[-2827, -5532], [-4615, -6219]]},
+		{"do": "unflag"},
+		{"do": "mission", "map": "GATE_OF_TORMENT", "goals": [{"name": "Kill Varesh once more", "way": [[-4414, -6307]]}]}
+	]
 }

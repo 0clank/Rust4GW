@@ -6,5 +6,40 @@
 	"story": {"campaign": "Prophecies", "place": 13},
 	"description": "Get to the temple without being seen, take the scepter from Dinas, and escape to the bridge in the northeast. Bonus: kill the watchman at each tower.",
 	"start": "RIVERSIDE_PROVINCE",
-	"planned": true
+	"duration": 21,
+	"actions": [
+		{"do": "enter_mission", "map": "RIVERSIDE_PROVINCE"},
+		{
+			"do": "route",
+			"here": "RIVERSIDE_PROVINCE",
+			"note": "To the first tower",
+			"points": [[-25907, 2415], [-22571, -1381], [-22459, -3697], [-24632, -4757]]
+		},
+		{"do": "route", "note": "To Saidra", "points": [[-26290, -5613], [-28578, -6824]]},
+		{"do": "talk", "note": "Bonus: Saidra", "at": [-28578, -6824], "optional": true},
+		{"do": "route", "note": "Bonus: the tower in the southwest", "points": [[-31466, -9199], [-31765, -10996]], "optional": true},
+		{"do": "route", "note": "To the next tower", "points": [[-29608, -6932], [-26769, -7918], [-20339, -8094], [-14066, -10608]]},
+		{
+			"do": "route",
+			"note": "To the next tower",
+			"points": [[-13248, -11399], [-11014, -11875], [-9221, -8887], [-9366, -6279], [-7806, -4554]]
+		},
+		{"do": "route", "note": "To the next tower", "points": [[-6234, -5782], [-2752, -7721], [-123, -6903]]},
+		{"do": "route", "note": "To the next tower", "points": [[-323, -4649], [-3996, 1109], [-2021, 3098]]},
+		{"do": "route", "note": "To Dinas", "points": [[-690, 3135], [1735, 6981], [1843, 5775], [3973, 7842], [5417, 8346]]},
+		{"do": "talk", "note": "Dinas gives the Scepter of Orr", "at": [5417, 8346]},
+		{"do": "route", "note": "To the lever", "points": [[5610, 7184]]},
+		{"do": "use", "note": "Open the gate", "at": [5610, 7184]},
+		{
+			"do": "route",
+			"note": "To the next tower",
+			"points": [
+				[7039, 4923], [8039, 1188], [6048, -2469], [9513, -3484], [12655, -3199], [14073, -5774], [14700, -2793], [16760, -2441]
+			]
+		},
+		{"do": "route", "note": "To the next tower", "points": [[17510, -687], [18922, 4248], [16555, 5222], [20248, 7856], [22626, 7198]]},
+		{"do": "route", "note": "To the last tower", "points": [[20805, 8207], [20068, 10579]]},
+		{"do": "route", "note": "Escape over the bridge", "points": [[22736, 11450]]},
+		{"do": "wait_map", "map": "SANCTUM_CAY"}
+	]
 }

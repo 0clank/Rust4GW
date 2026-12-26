@@ -6,5 +6,59 @@
 	"story": {"campaign": "Prophecies", "place": 8},
 	"description": "Clear the village of Hakewood, protect Confessor Dorian from the undead, and find Dinas and the Scepter of Orr. Bonus: bring the village's offering to the statue of Melandru.",
 	"start": "DALESSIO_SEABOARD",
-	"planned": true
+	"duration": 28,
+	"actions": [
+		{"do": "enter_mission", "map": "DALESSIO_SEABOARD"},
+		{
+			"do": "route",
+			"here": "DALESSIO_SEABOARD",
+			"note": "Free Hakewood",
+			"points": [
+				[20076, 6497], [21070, 4409], [20377, 2544], [17922, 1885], [19012, -652], [16880, -3384], [15260, -3817], [13516, -3152],
+				[9635, 953], [11365, -686], [8919, -2025], [9573, -3534], [7542, -400], [7955, -2269]
+			]
+		},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Benji, who opens the gate in the north", "at": [7963, -2304]},
+		{"do": "route", "note": "To the gate", "points": [[7695, -583], [8928, 1582], [8860, 3190], [10109, 3501], [9571, 5072]]},
+		{"do": "talk", "note": "Let the gate be opened", "at": [9571, 5072]},
+		{
+			"do": "route",
+			"note": "To the offering",
+			"points": [
+				[10287, 6829], [9242, 8149], [11227, 8273], [8764, 11561], [8006, 14164], [5996, 14544], [3564, 13113], [1882, 13100],
+				[2301, 14791], [-1208, 12964], [-4630, 12177], [-6241, 13935], [-10537, 13322], [-11626, 12510]
+			]
+		},
+		{"do": "use", "note": "Bonus: the first offering", "at": [-11626, 12510], "optional": true},
+		{"do": "route", "note": "Bonus: to the statue", "points": [[-10221, 13260], [-9482, 12302]], "optional": true},
+		{"do": "use", "note": "Bonus: bring the offering", "at": [-9482, 12302], "optional": true},
+		{
+			"do": "route",
+			"note": "To Confessor Dorian",
+			"points": [[-9671, 11209], [-9740, 8390], [-8995, 5916], [-5817, 4232], [-6421, 3043], [-10889, 2573]]
+		},
+		{"do": "talk", "note": "Confessor Dorian, who must live", "at": [-10889, 2573]},
+		{"do": "hold", "note": "Protect Confessor Dorian from the undead", "at": [-10844, 2671], "seconds": 300},
+		{"do": "talk", "note": "Confessor Dorian", "at": [-10844, 2671]},
+		{
+			"do": "route",
+			"note": "To the statue of Melandru",
+			"points": [
+				[-12358, 4289], [-14967, 1859], [-16700, 4012], [-16675, 5184], [-18361, 6664], [-20379, 6354], [-20760, 7156],
+				[-20382, 8588], [-20802, 11120], [-19839, 12080], [-20139, 13459], [-19235, 14031], [-16127, 14383], [-14777, 13577]
+			]
+		},
+		{"do": "use", "note": "Bonus: the statue of Melandru", "at": [-14777, 13577], "optional": true},
+		{
+			"do": "route",
+			"note": "To Dinas",
+			"points": [
+				[-16806, 13253], [-17844, 13968], [-19695, 13918], [-21069, 10842], [-20294, 8241], [-20850, 6699], [-19666, 5965],
+				[-19939, 1515], [-19296, 594], [-23864, -2795]
+			]
+		},
+		{"do": "talk", "note": "Dinas", "at": [-23864, -2795]},
+		{"do": "wait_map", "map": "DIVINITY_COAST"}
+	]
 }

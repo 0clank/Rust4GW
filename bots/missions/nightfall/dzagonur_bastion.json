@@ -6,5 +6,34 @@
 	"story": {"campaign": "Nightfall", "place": 12},
 	"description": "Needs Master of Whispers in the party. Defend the gates and bombards of the bastion, and kill the four generals. Bonus: keep its six defenses intact.",
 	"start": "DZAGONUR_BASTION",
-	"planned": true
+	"party": {"needs": ["Master of Whispers"]},
+	"duration": 11,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Lieutenant Murunda", "at": [1642, 2505], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "DZAGONUR_BASTION", "mission": true},
+		{"do": "talk", "here": "DZAGONUR_BASTION", "note": "Prince Ahmtur the Mighty, who must live", "at": [-13020, 8639]},
+		{"do": "run", "note": "Through the teleporter", "points": [[-12691, 8656]], "optional": true},
+		{"do": "wait", "seconds": 3},
+		{"do": "talk", "note": "A disciple of secrets", "at": [-11505, 1702], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "A disciple of secrets", "at": [-11703, 897], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "To the gate", "points": [[-11876, 1013], [-9433, 54]]},
+		{"do": "wait", "seconds": 12},
+		{"do": "route", "note": "To the next gate", "points": [[-11173, -836], [-12360, -548]]},
+		{"do": "hold", "note": "Defend the bastion", "at": [-12360, -548], "seconds": 24},
+		{"do": "route", "note": "To the next gate", "points": [[-12344, -2810], [-12025, 145]]},
+		{"do": "wait", "seconds": 8},
+		{
+			"do": "mission",
+			"map": "THE_KODASH_BAZAAR",
+			"goals": [
+				{
+					"name": "Kill the four generals",
+					"way": [
+						[-10668, -943], [-11982, -703], [-12768, -3473], [-11024, -2307], [-12354, 13], [-9161, 2182], [-5932, 3116],
+						[-13086, -622], [-9720, 116], [-9496, -2766], [-6629, -107]
+					]
+				}
+			]
+		}
+	]
 }

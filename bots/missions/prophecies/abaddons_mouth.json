@@ -4,7 +4,28 @@
 	"name": "Abaddon's Mouth",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 24},
-	"description": "Break the seals of the Onyx Gate, climb up into Abaddon's Mouth, and break the seals of the Door of Komalie. Bonus: bring the spirit of Leah Stone to her resting place.",
+	"description": "Break the seals of the Onyx Gate, climb up into Abaddon's Mouth, and break the seals of the Door of Komalie. Bonus: bring the spirit of Leah Stone to her resting place. The bot leaves the bonus out.",
 	"start": "ABADDONS_MOUTH",
-	"planned": true
+	"duration": 8,
+	"actions": [
+		{"do": "enter_mission", "map": "ABADDONS_MOUTH"},
+		{
+			"do": "route",
+			"here": "ABADDONS_MOUTH",
+			"note": "Destroy the ether seals in the valley",
+			"points": [[16815, 10580], [11738, 5359], [6022, 947], [1999, 2820], [-4335, 627], [-1520, -2907]]
+		},
+		{
+			"do": "route",
+			"note": "Up to the Door of Komalie",
+			"points": [[595, -5122], [2944, -7636], [7932, -6690], [11398, -7418], [19215, -5354]]
+		},
+		{
+			"do": "mission",
+			"map": "HELLS_PRECIPICE",
+			"goals": [
+				{"name": "Destroy the six seals of the door, and kill the Burning Titan", "way": [[19992, -4981], [20807, -5803]]}
+			]
+		}
+	]
 }

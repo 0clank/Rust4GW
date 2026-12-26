@@ -4,6 +4,8 @@
 
 mod bots;
 mod builds;
+#[cfg(test)]
+mod mission_ways;
 mod runs;
 mod server;
 mod simulate;

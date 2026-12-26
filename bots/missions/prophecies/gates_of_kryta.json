@@ -6,5 +6,64 @@
 	"story": {"campaign": "Prophecies", "place": 7},
 	"description": "Find Justiciar Hablion south of the beach and clear the swamp of undead with him. Bonus: find the Orrian text and have it translated.",
 	"start": "GATES_OF_KRYTA",
-	"planned": true
+	"duration": 34,
+	"actions": [
+		{"do": "enter_mission", "map": "GATES_OF_KRYTA"},
+		{"do": "route", "here": "GATES_OF_KRYTA", "note": "To Oink", "points": [[2650, 22275], [4908, 17459]]},
+		{"do": "talk", "note": "Bonus: take the pig Oink along", "at": [4908, 17459], "optional": true},
+		{
+			"do": "route",
+			"note": "To the village",
+			"points": [
+				[2900, 18428], [885, 15728], [-784, 17210], [-1560, 20907], [-2380, 22282], [-3630, 21823], [-4540, 17267], [-7976, 13057],
+				[-8365, 9465], [-6344, 8576], [-8333, 4189], [-8280, 1138], [-6495, -2275]
+			]
+		},
+		{"do": "talk", "note": "Bonus: Cheswick gets his pig", "at": [-6613, -2446], "optional": true},
+		{"do": "talk", "note": "Bonus: Historian McClain", "at": [-6352, -2156], "optional": true},
+		{"do": "route", "note": "To Justiciar Toriimo", "points": [[-7659, -1678], [-9032, -260]]},
+		{"do": "talk", "note": "Justiciar Toriimo opens the exit in the south", "at": [-9032, -260]},
+		{
+			"do": "route",
+			"note": "Bonus: to the chest with the Orrian text",
+			"points": [
+				[-7794, -1604], [-8508, -4074], [-7545, -7102], [-6824, -8185], [-2839, -10834], [-424, -14420], [1106, -13337],
+				[2895, -9493], [1463, -6259], [-1163, -3790], [-2817, -659], [-1068, 1818], [2072, 3513], [769, 4981], [-3592, 7218],
+				[-3593, 8574], [-3062, 8768]
+			],
+			"optional": true
+		},
+		{"do": "use", "note": "Bonus: open the chest", "at": [-3062, 8768], "optional": true},
+		{"do": "loot", "note": "Bonus: the Orrian text", "at": [-3062, 8768], "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: back to the village",
+			"points": [
+				[-3756, 8355], [-3154, 6633], [1224, 4814], [1711, 2861], [-1224, 1570], [-2918, -916], [-1086, -4015], [1500, -6418],
+				[2918, -9605], [806, -13619], [-862, -14250], [-1887, -11777], [-7256, -7651], [-8466, -3590], [-6613, -2446]
+			],
+			"optional": true
+		},
+		{"do": "talk", "note": "Bonus: Historian McClain gets the text", "at": [-6352, -2156], "optional": true},
+		{"do": "talk", "note": "Bonus: Cheswick", "at": [-6613, -2446], "optional": true},
+		{
+			"do": "route",
+			"note": "To Justiciar Hablion at the shore",
+			"points": [[-8483, -3477], [-7441, -7498], [258, -12823], [4761, -14157], [7464, -14286], [9776, -13692]]
+		},
+		{"do": "talk", "note": "Justiciar Hablion, who must live from now on", "at": [9776, -13692]},
+		{
+			"do": "mission",
+			"map": "LIONS_ARCH",
+			"goals": [
+				{
+					"name": "Kill all undead with Justiciar Hablion",
+					"way": [
+						[10787, -11322], [11704, -9324], [12872, -8430], [12878, -4664], [9238, 2055], [10374, 4343], [13713, 6858],
+						[13901, 8362], [9874, 9194], [13073, 11739], [14302, 14361], [11474, 6271]
+					]
+				}
+			]
+		}
+	]
 }

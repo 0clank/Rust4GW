@@ -6,5 +6,43 @@
 	"story": {"campaign": "Prophecies", "place": 14},
 	"description": "Find the Vizier, meet him at the docks on the other side of the island, defend him while he calls a ship, and get on board. Bonus: help the Restless Spirit to his resting place.",
 	"start": "SANCTUM_CAY",
-	"planned": true
+	"duration": 27,
+	"actions": [
+		{"do": "enter_mission", "map": "SANCTUM_CAY"},
+		{"do": "route", "here": "SANCTUM_CAY", "note": "To Evennia", "points": [[-11577, -7000]]},
+		{"do": "talk", "note": "Evennia", "at": [-11577, -7000]},
+		{"do": "route", "note": "To the restless spirit", "points": [[-10375, -10319], [-6200, -14021], [-3201, -13135], [1809, -15249]]},
+		{"do": "talk", "note": "Bonus: the restless spirit", "at": [1809, -15249], "optional": true},
+		{"do": "talk", "note": "Bonus: Evennia", "at": [1682, -15904], "optional": true},
+		{"do": "talk", "note": "Bonus: the restless spirit", "at": [1648, -14981], "optional": true},
+		{"do": "talk", "note": "Bonus: Evennia", "at": [1666, -15915], "optional": true},
+		{
+			"do": "route",
+			"note": "To the lever of the gate",
+			"points": [
+				[1868, -14606], [-4424, -9371], [-3348, -5439], [-6668, -3615], [-5576, -759], [-11355, 5126], [-7729, 7816], [-3157, 7916],
+				[-3284, 4904], [-164, 3198], [519, 1412], [2237, 1082], [1670, -4487]
+			]
+		},
+		{"do": "use", "note": "Open the gate", "at": [1670, -4487]},
+		{"do": "route", "note": "To Vizier Khilbron", "points": [[3437, -9554], [5154, -12934]]},
+		{"do": "wait", "note": "The others come after the party", "seconds": 60},
+		{"do": "talk", "note": "Vizier Khilbron", "at": [5154, -12934]},
+		{"do": "talk", "note": "Bonus: the restless spirit", "at": [5118, -12706], "optional": true},
+		{"do": "wait", "seconds": 10, "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: with the restless spirit",
+			"points": [
+				[4241, -9642], [3737, -4261], [8245, -3893], [9070, -672], [8052, 3507], [12377, 4627], [14266, -1713], [14299, -3770],
+				[12273, -6827], [12500, -11337], [6515, -12432]
+			],
+			"optional": true
+		},
+		{"do": "wait", "seconds": 60, "optional": true},
+		{"do": "route", "note": "To the docks", "points": [[8905, -11415], [13105, -6665], [14978, -6733]]},
+		{"do": "hold", "note": "Protect Vizier Khilbron until the boat comes", "at": [14757, -6184], "seconds": 160},
+		{"do": "route", "note": "To the boat", "points": [[15110, -6905], [15580, -9433]]},
+		{"do": "wait_map", "map": "THE_AMNOON_OASIS"}
+	]
 }

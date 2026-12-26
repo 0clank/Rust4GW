@@ -125,12 +125,26 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 
 | Campaign | Missions | Can be played | A bot in [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) |
 |---|---|---|---|
-| Prophecies | 25 | none yet | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
-| Factions | 13 | 3: Zen Daijun, Unwaking Waters and Imperial Sanctum. Won in the simulation, not yet tried in the game | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
-| Nightfall | 20 | none yet | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
+| Prophecies | 25 | 20, not yet tried | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
+| Factions | 13 | 5: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, won in the simulation, and Minister Cho's Estate and Vizunah Square, not yet tried | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
+| Nightfall | 20 | 17, not yet tried | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
 | Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
 
-As of 26 December 2026, commit `1f39957`. That repository has no licence, so its code cannot be copied (decision 14).
+As of 26 December 2026, commit `1f39957`. That repository has no licence, so its code cannot be copied (decision 14). Of the 39 bots that are
+"not yet tried", the places and the numbers of the answers are from there, with the user's permission. The steps and the goals follow the
+[Guild Wars Wiki](https://wiki.guildwars.com), and points that do not decide where the party walks are left out.
+
+What is known about these 39:
+
+- They cannot be simulated, because nobody has recorded their foes. A test checks that the party finds a way to each place, on the ground from
+  the files of the game (`apps/mcp/src/mission_ways.rs`). For Gate of Pain, Gate of Madness, Ruins of Morah and Grand Court of Sebelkeh that
+  ground is not known.
+- Most missions of Nightfall let the party in only with a certain hero. The bot brings it (`party.needs`), if the character has it.
+- The bonus is part of most bots, as `optional` steps. Ice Caves of Sorrow, Iron Mines of Moladune, Thunderhead Keep, Ring of Fire, Abaddon's
+  Mouth, Hell's Precipice and Tihark Orchard leave it out.
+- Guesses: where the first powder keg stands in the Ice Caves of Sorrow, which is where the way there turns back, and how long the party has to
+  hold a place, where the wiki does not say it.
+- In Nundu Bay the player needs the skill Vial of Purified Water in the bar. Without it nobody can harm the harbingers, and heroes cannot use it.
 
 ### Which mission to record next
 
@@ -143,10 +157,8 @@ wiki, these missions of Factions can do with the action `mission`, because nothi
 | Sunjiang District | Kill the spirits at four rifts, then four of Shiro's Constructs. Togo and Mhenlo must live | A cutscene moves the party after the fourth rift |
 | Raisu Palace | Choose two allies, then kill the bosses of the Shiro'ken. Togo and Mhenlo must live | The choice is a `talk` before the `mission`. The allies change the way |
 | Nahpui Quarter | Kill four celestials, in any order | Orbs bring the party to them. Whether the bot can go through is not known. The database has the places of the four, but not of the orbs |
-| Vizunah Square | Kill the boss at each choke point, and Shiro's Construct. Togo and Mhenlo must live | Henchmen stand in for the second party |
 
-Not yet: Arborstone and Boreas Seabed, where the urn and the spear are carried, and Minister Cho's Estate, where somebody has to click on the
-compass.
+Arborstone and Boreas Seabed, where the urn and the spear are carried, need normal actions too, see `mission` in [bot-format.md](bot-format.md).
 
 ## Runs (11 files)
 

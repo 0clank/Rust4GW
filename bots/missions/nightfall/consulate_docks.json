@@ -6,5 +6,26 @@
 	"story": {"campaign": "Nightfall", "place": 4},
 	"description": "Needs Dunkoro in the party. Join the two fronts, capture the wall and the bombard, and rally the army in front of the Plaza of the Five Gods. Bonus: kill the three groups of field marshals.",
 	"start": "CONSULATE_DOCKS",
-	"planned": true
+	"party": {"needs": ["Dunkoro"]},
+	"duration": 8,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Raidmarshal Mehdara", "at": [-1664, 16760], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "CONSULATE_DOCKS", "mission": true},
+		{
+			"do": "route",
+			"here": "CONSULATE_DOCKS",
+			"note": "Join the two fronts",
+			"points": [[-15366, -6597], [-12826, -4983], [-9033, -3993], [-7996, -2981], [-9111, -2954], [-9039, -4130], [-8078, -4147]]
+		},
+		{"do": "talk", "note": "Nerashi", "at": [-8078, -4147]},
+		{
+			"do": "route",
+			"note": "To the wall and the bombard",
+			"points": [[-8194, -3511], [-3867, -4301], [-1001, -5759], [-480, -7011], [1090, -7631], [236, -9489]]
+		},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "Capture the wall", "points": [[1509, -11013]]},
+		{"do": "route", "note": "To the Plaza of the Five Gods", "points": [[1321, -8309], [5094, -3933]]},
+		{"do": "mission", "map": "YOHLON_HAVEN", "goals": [{"name": "Defeat the last Kournans", "way": [[2778, -4544], [2552, -4062]]}]}
+	]
 }

@@ -6,5 +6,32 @@
 	"story": {"campaign": "Nightfall", "place": 18},
 	"description": "Needs Dunkoro in the party. Kill the dryders that hold the souls, and destroy the Emissary of Dhuum. Bonus: kill the three elite emissaries.",
 	"start": "GATE_OF_PAIN",
-	"planned": true
+	"party": {"needs": ["Dunkoro"]},
+	"duration": 16,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Jarindok", "at": [-15068, 3333], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "GATE_OF_PAIN", "mission": true},
+		{
+			"do": "route",
+			"here": "GATE_OF_PAIN",
+			"note": "Into the domain of pain",
+			"points": [[26156, -7688], [23130, -9431], [15266, -12130], [10988, -11961], [7709, -9382]]
+		},
+		{"do": "route", "note": "Kill the tortureweb dryder 1", "points": [[8435, -3406]]},
+		{"do": "route", "note": "Kill an emissary of Dhuum", "points": [[8058, -355]]},
+		{"do": "route", "note": "Kill the tortureweb dryder 2", "points": [[3696, -3782]]},
+		{"do": "route", "note": "Kill the tortureweb dryder 3", "points": [[1095, -6310]]},
+		{"do": "route", "note": "Kill an emissary of Dhuum", "points": [[3156, -9160]]},
+		{"do": "route", "note": "Kill an emissary of Dhuum", "points": [[1528, -5447], [7867, 753], [89, 476]]},
+		{"do": "route", "note": "Kill the tortureweb dryder 4", "points": [[7867, 753], [4902, 5615], [7310, 7092]]},
+		{"do": "route", "note": "Kill the tortureweb dryder 5", "points": [[1858, 5150]]},
+		{"do": "route", "note": "Kill an emissary of Dhuum", "points": [[-1917, 7772]]},
+		{
+			"do": "mission",
+			"map": "GATE_OF_FEAR",
+			"goals": [
+				{"name": "Kill the last dryder and the Emissary of Dhuum", "way": [[-2198, 4307]]}
+			]
+		}
+	]
 }

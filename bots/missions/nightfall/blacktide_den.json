@@ -6,5 +6,35 @@
 	"story": {"campaign": "Nightfall", "place": 3},
 	"description": "Needs Tahlkora in the party. Take the clothes of the corsairs, pass the check point in them, follow Captain Besuz, and kill Kahyet. Bonus: kill the five rinkhal monitors.",
 	"start": "BLACKTIDE_DEN",
-	"planned": true
+	"party": {"needs": ["Tahlkora"]},
+	"duration": 23,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Savage Nunbe", "at": [2095, 769], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "BLACKTIDE_DEN", "mission": true},
+		{"do": "route", "here": "BLACKTIDE_DEN", "note": "To the clothes of the corsairs", "points": [[-2506, 13286]]},
+		{"do": "loot", "note": "The clothes of a corsair", "at": [-2506, 13286], "model": 17054},
+		{"do": "route", "note": "To Captain Besuz", "points": [[-2567, 12200], [4574, 5564]]},
+		{"do": "talk", "note": "Captain Besuz", "at": [4574, 5564]},
+		{"do": "route", "note": "Behind Captain Besuz", "points": [[4513, 5306], [8006, 2624], [9371, 6765], [15005, 11670]]},
+		{
+			"do": "route",
+			"note": "To the rinkhal monitors",
+			"points": [
+				[4631, 5145], [8128, 2900], [9270, -10216], [7148, -10282], [1276, -12037], [-5910, 763], [-14392, 5888], [-15155, 9201]
+			]
+		},
+		{
+			"do": "route",
+			"note": "To General Kahyet",
+			"points": [[-13662, 4155], [-6743, 463], [-2655, -4752], [1334, -12936], [-3064, -16205], [-5779, -12178], [-4451, -13742]]
+		},
+		{"do": "wait", "seconds": 5},
+		{
+			"do": "mission",
+			"map": "SUNSPEAR_GREAT_HALL",
+			"goals": [
+				{"name": "Kill General Kahyet", "way": [[-5559, -12310], [-8723, -12092]]}
+			]
+		}
+	]
 }

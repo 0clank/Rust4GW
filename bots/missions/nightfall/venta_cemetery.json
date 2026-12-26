@@ -6,5 +6,42 @@
 	"story": {"campaign": "Nightfall", "place": 5},
 	"description": "Needs Koss in the party. Kill the guards before they sound the alarm, disarm the traps, and negotiate with Margrid the Sly. Bonus: take all 12 guard posts.",
 	"start": "VENTA_CEMETERY",
-	"planned": true
+	"party": {"needs": ["Koss"]},
+	"duration": 23,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Rojis", "at": [25351, 14922], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "VENTA_CEMETERY", "mission": true},
+		{"do": "route", "here": "VENTA_CEMETERY", "note": "To Rojis", "points": [[21776, 13123]]},
+		{"do": "talk", "note": "Rojis", "at": [21776, 13123], "dialogs": ["0x84"]},
+		{
+			"do": "route",
+			"note": "Take the first guard posts",
+			"points": [
+				[21167, 12587], [17402, -2474], [17523, 514], [13107, 4879], [7600, 4950], [6248, 8055], [7053, 11647], [5526, 11607]
+			]
+		},
+		{
+			"do": "route",
+			"note": "Take the guard posts in the north",
+			"points": [
+				[3087, 14262], [70, 13740], [-1435, 12151], [-4956, 12396], [-10078, 9400], [-8936, 8168], [-14375, 8009], [-8985, 7473],
+				[-5935, 7968], [-4058, 6947], [-6641, 8067], [-7720, 5809], [-7353, 3132]
+			]
+		},
+		{
+			"do": "route",
+			"note": "Take the guard posts in the west",
+			"points": [[-9455, 6759], [-12164, 6240], [-12292, -404], [-10580, -6933], [-7616, -5386]]
+		},
+		{
+			"do": "route",
+			"note": "Take the guard posts in the south",
+			"points": [[-6123, -7131], [-3420, -9428], [1343, -11903], [3617, -10774], [-1021, -10991], [-4580, -8381], [-10190, -7394]]
+		},
+		{"do": "wait", "seconds": 10},
+		{"do": "route", "note": "To Margrid the Sly", "points": [[-15439, -7585], [-17060, -8484], [-22540, -8289]]},
+		{"do": "wait", "seconds": 12},
+		{"do": "talk", "note": "Margrid the Sly", "at": [-22540, -8289]},
+		{"do": "wait_map", "map": "KAMADAN_JEWEL_OF_ISTAN"}
+	]
 }

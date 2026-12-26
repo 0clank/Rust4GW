@@ -6,5 +6,22 @@
 	"story": {"campaign": "Nightfall", "place": 8},
 	"description": "Needs Master of Whispers in the party. Protect Dehjah, reach the central reservoir, and defeat the Drought, which the five water pumps make strong. Bonus: leave the pumps running.",
 	"start": "RILOHN_REFUGE",
-	"planned": true
+	"party": {"needs": ["Master of Whispers"]},
+	"duration": 9,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Dehjah", "at": [-15846, 11178], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "RILOHN_REFUGE", "mission": true},
+		{
+			"do": "route",
+			"here": "RILOHN_REFUGE",
+			"note": "With Dehjah, who must live",
+			"points": [[-14090, 4570], [-15456, 496], [-13489, -3934], [-11266, -6473], [-8278, -4390], [-7576, 777]]
+		},
+		{"do": "hold", "note": "Wait for Dehjah", "at": [-7576, 777], "seconds": 26},
+		{"do": "route", "note": "With Dehjah", "points": [[-5150, 330], [-1800, -585], [-531, 1193]]},
+		{"do": "hold", "note": "Wait for Dehjah", "at": [-531, 1193], "seconds": 25},
+		{"do": "route", "note": "With Dehjah", "points": [[2464, 366], [2652, 4477], [5670, 3369], [6799, 4647]]},
+		{"do": "hold", "note": "Wait for Dehjah", "at": [6799, 4647], "seconds": 33},
+		{"do": "mission", "map": "MODDOK_CREVICE", "goals": [{"name": "Defeat the Drought", "way": [[8341, 6225]]}]}
+	]
 }

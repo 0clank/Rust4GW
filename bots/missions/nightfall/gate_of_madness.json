@@ -6,5 +6,39 @@
 	"story": {"campaign": "Nightfall", "place": 19},
 	"description": "Go to the Temple of the Six Gods, close the five rifts by killing the portal wraiths, use the shrines of the gods, and defeat the Undead Lich and Shiro Tagachi. Bonus: rally the five avatars.",
 	"start": "GATE_OF_MADNESS",
-	"planned": true
+	"duration": 25,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with the Runic Oracle", "at": [-11265, -9912], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "GATE_OF_MADNESS", "mission": true},
+		{
+			"do": "route",
+			"here": "GATE_OF_MADNESS",
+			"note": "Through the fortress",
+			"points": [[5149, 14955], [9919, 7402], [10562, -1123], [13301, -761], [13292, 342], [17699, -2046], [17176, -4602]]
+		},
+		{"do": "wait", "seconds": 22},
+		{
+			"do": "route",
+			"note": "To the Temple of the Six Gods",
+			"points": [[12692, -5092], [13314, -8726], [12309, -5112], [8256, -4721], [8643, -11623], [8910, -8122], [7738, -10554]]
+		},
+		{"do": "route", "note": "To the rifts", "points": [[5255, -10677]]},
+		{"do": "flag", "note": "The heroes go to the first rift", "at": [4476, -7780]},
+		{"do": "route", "note": "To a place out of the fights", "points": [[15837, -6917]]},
+		{"do": "flag", "at": [4476, -7780]},
+		{"do": "wait", "seconds": 60},
+		{"do": "flag", "note": "The heroes go to the next rift", "at": [1885, -6792]},
+		{"do": "wait", "seconds": 60},
+		{"do": "flag", "note": "The heroes go to the next rift", "at": [-1888, -12953]},
+		{"do": "wait", "seconds": 60},
+		{"do": "flag", "note": "The heroes go to the next rift", "at": [1576, -14819]},
+		{"do": "wait", "seconds": 60},
+		{"do": "flag", "note": "The heroes go to the last rift", "at": [4222, -13762]},
+		{"do": "wait", "seconds": 60},
+		{"do": "flag", "note": "The heroes come back", "at": [6871, -10371]},
+		{"do": "wait", "seconds": 20},
+		{"do": "route", "note": "To the heroes", "points": [[6871, -10371]]},
+		{"do": "unflag"},
+		{"do": "mission", "map": "ABADDONS_GATE", "goals": [{"name": "Defeat the Undead Lich and Shiro Tagachi", "way": [[1634, -11180]]}]}
+	]
 }

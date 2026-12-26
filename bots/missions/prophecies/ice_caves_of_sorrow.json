@@ -4,7 +4,42 @@
 	"name": "Ice Caves of Sorrow",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 20},
-	"description": "Find the way to the prison, free Evennia from her cell, and escape with her to the ice ship. Bonus: bring Hamdor Grandaxe the news of Rornak Stonesledge.",
+	"description": "Find the way to the prison, free Evennia from her cell, and escape with her to the ice ship. Bonus: bring Hamdor Grandaxe the news of Rornak Stonesledge. The bot leaves the bonus out.",
 	"start": "ICE_CAVES_OF_SORROW",
-	"planned": true
+	"duration": 18,
+	"actions": [
+		{"do": "enter_mission", "map": "ICE_CAVES_OF_SORROW"},
+		{
+			"do": "route",
+			"here": "ICE_CAVES_OF_SORROW",
+			"note": "To the lever",
+			"points": [[-11206, -8611], [-8752, -4005], [-12297, -2421], [-11471, 1089]]
+		},
+		{"do": "use", "note": "Let the dolyaks loose", "at": [-11527, 1631]},
+		{"do": "route", "note": "To the powder keg", "points": [[-9401, 1142], [-5630, 8011], [-8301, 9318], [-9963, 9414]]},
+		{"do": "use", "note": "Take the powder keg", "at": [-9963, 9414]},
+		{"do": "route", "note": "To the first gate", "points": [[-4846, 8791]]},
+		{"do": "drop", "note": "Blow the gate up"},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "To the prison", "points": [[-1935, 6265], [1210, 2060], [6206, -2207], [3992, -8299], [672, -8850]]},
+		{"do": "use", "note": "Take a powder keg", "at": [672, -8850]},
+		{"do": "drop", "note": "Free Evennia and Saidra"},
+		{"do": "wait", "note": "The freed ones set out", "seconds": 120},
+		{
+			"do": "route",
+			"note": "Free the way for Evennia, who must live",
+			"points": [[12584, -5498], [14557, -1083], [16183, 730], [16426, 5994], [16027, 7754], [17709, 9102]]
+		},
+		{"do": "wait", "seconds": 30},
+		{
+			"do": "mission",
+			"map": "IRON_MINES_OF_MOLADUNE",
+			"goals": [
+				{
+					"name": "To the ice ship, and kill the boss",
+					"way": [[20754, 7642], [22400, 5225], [21841, -180], [22766, -2330], [23120, -5150]]
+				}
+			]
+		}
+	]
 }

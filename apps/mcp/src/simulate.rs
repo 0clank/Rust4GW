@@ -884,6 +884,26 @@ struct Loader<'a> {
     is_chosen: bool,
 }
 
+/// The ground without its exits, as [`portals`] adds them.
+pub(crate) fn walkable(ground: &gw_record::Ground) -> Walkable {
+    let edge = |[y, left, right]: [i32; 3]| Edge {
+        y: y as f32,
+        left: left as f32,
+        right: right as f32,
+    };
+    let trapezoids = ground.pieces.iter().map(|(plane, top, bottom)| Trapezoid {
+        plane: *plane,
+        top: edge(*top),
+        bottom: edge(*bottom),
+    });
+    Walkable {
+        trapezoids: trapezoids.collect(),
+        links: ground.links.clone(),
+        exits: Some(Vec::new()),
+        complete: true,
+    }
+}
+
 impl<'a> Loader<'a> {
     fn new(home: &'a Path) -> Answer<Self> {
         let kinds = world::kinds(home)?.into_iter().map(|it| (it.model, it));
@@ -1079,22 +1099,7 @@ impl<'a> Loader<'a> {
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
         let ground = world::ground(self.home, id.0)?;
         let ground = ground.ok_or_else(|| format!("the ground of map {} is not known", id.0))?;
-        let edge = |[y, left, right]: [i32; 3]| Edge {
-            y: y as f32,
-            left: left as f32,
-            right: right as f32,
-        };
-        let trapezoids = ground.pieces.iter().map(|(plane, top, bottom)| Trapezoid {
-            plane: *plane,
-            top: edge(*top),
-            bottom: edge(*bottom),
-        });
-        let walkable = Walkable {
-            trapezoids: trapezoids.collect(),
-            links: ground.links.clone(),
-            exits: Some(Vec::new()),
-            complete: true,
-        };
+        let walkable = walkable(&ground);
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
         let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let portals = portals::of_map(id, &ground.exits);

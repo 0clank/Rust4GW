@@ -4,7 +4,24 @@
 	"name": "Hell's Precipice",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 25},
-	"description": "Close the portals of the titans, defeat Undead Rurik, and destroy the Lich. Bonus: kill all three Armageddon Lords.",
+	"description": "Close the portals of the titans, defeat Undead Rurik, and destroy the Lich. Bonus: kill all three Armageddon Lords. The bot leaves the bonus out.",
 	"start": "HELLS_PRECIPICE",
-	"planned": true
+	"duration": 12,
+	"actions": [
+		{"do": "enter_mission", "map": "HELLS_PRECIPICE"},
+		{
+			"do": "route",
+			"here": "HELLS_PRECIPICE",
+			"note": "Kill the portal wraiths",
+			"points": [[5500, 1067], [3558, -3826], [8963, -9388], [5413, -15683], [-4059, -19718], [-9061, -16683]]
+		},
+		{
+			"do": "mission",
+			"map": "DROKNARS_FORGE_EXPLORABLE",
+			"goals": [
+				{"name": "Kill the undead Prince Rurik and the Lich", "way": [[-2519, 2104], [-4608, 5911], [966, 9247], [4567, 9409]]}
+			]
+		},
+		{"do": "talk", "note": "Take the Deldrimor talisman", "at": [-8679, 5086], "dialogs": ["0x85"], "optional": true}
+	]
 }

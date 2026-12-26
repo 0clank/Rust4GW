@@ -6,5 +6,27 @@
 	"story": {"campaign": "Nightfall", "place": 13},
 	"description": "Needs Tahlkora in the party. Capture the three rifts that the Margonites guard by standing next to them. The faster, the better the reward.",
 	"start": "GRAND_COURT_OF_SEBELKEH",
-	"planned": true
+	"party": {"needs": ["Tahlkora"]},
+	"duration": 6,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Head Priest Vahmani", "at": [1436, 6906], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "GRAND_COURT_OF_SEBELKEH", "mission": true},
+		{"do": "flag", "at": [1456, 2767]},
+		{"do": "route", "here": "GRAND_COURT_OF_SEBELKEH", "note": "To the middle of the court", "points": [[1456, 2767]]},
+		{"do": "unflag"},
+		{"do": "route", "note": "To the first rift", "points": [[1430, -441]]},
+		{"do": "route", "note": "Secure the middle", "points": [[1446, 2837]]},
+		{"do": "route", "note": "To the first rift", "points": [[1430, -441]]},
+		{"do": "wait", "note": "Capture the first rift", "seconds": 9},
+		{"do": "route", "note": "Secure the middle", "points": [[1446, 2837]]},
+		{"do": "route", "note": "To the second rift", "points": [[3560, 4874]]},
+		{"do": "wait", "note": "Capture the second rift", "seconds": 7},
+		{"do": "route", "note": "Secure the middle", "points": [[1446, 2837]]},
+		{"do": "route", "note": "To the second rift", "points": [[3560, 4874]]},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "Secure the middle", "points": [[1446, 2837]]},
+		{"do": "route", "note": "To the last rift", "points": [[-844, 4870]]},
+		{"do": "wait", "note": "Capture the last rift", "seconds": 9},
+		{"do": "mission", "map": "THE_KODASH_BAZAAR", "goals": [{"name": "Kill all that is left", "way": [[-844, 4870], [1446, 2837]]}]}
+	]
 }

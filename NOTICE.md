@@ -32,6 +32,7 @@ the same, that is for what BotsHub and Rust4GW changed. If one of them is yours 
 | `bots/titles/lightbringer` | Unknown, from a bot called OmniTitle |
 | `bots/vanquishes/ferndale`, `mount_qinkai`, `silent_surf`, and the way in `crates/gw-sim/src/demo.rs` | The same |
 | `bots/campaign`: ways, dialogs and order | Sky, Apo and others of Py4GW Reforged |
+| `bots/missions/prophecies`, `bots/missions/nightfall`, and in `bots/missions/factions` the bots `minister_chos_estate` and `vizunah_square`: places and dialogs | The same |
 
 ## Guild Wars Wiki
 

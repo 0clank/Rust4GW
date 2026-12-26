@@ -6,5 +6,31 @@
 	"story": {"campaign": "Nightfall", "place": 1},
 	"description": "Needs Koss in the party. Kill the corsairs in the village and sink their two ships. Bonus: keep the Sunspear recruits alive.",
 	"start": "CHAHBEK_VILLAGE",
-	"planned": true
+	"party": {"needs": ["Koss"]},
+	"duration": 6,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with First Spear Jahdugar", "at": [3485, -5246], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "CHAHBEK_VILLAGE", "mission": true},
+		{
+			"do": "route",
+			"here": "CHAHBEK_VILLAGE",
+			"note": "Kill the corsairs in the village",
+			"points": [[2240, -3535], [227, -5658], [-2058, -3494]]
+		},
+		{"do": "use", "note": "Take a barrel of oil", "at": [-4725, -1830]},
+		{"do": "use", "note": "Load the first catapult", "at": [-1725, -2550]},
+		{"do": "wait", "seconds": 2},
+		{"do": "use", "note": "Sink the first ship", "at": [-1725, -2550]},
+		{"do": "use", "note": "Take a barrel of oil", "at": [-4725, -1830]},
+		{"do": "use", "note": "Load the second catapult", "at": [-1731, -4138]},
+		{"do": "wait", "seconds": 2},
+		{"do": "use", "note": "Sink the second ship", "at": [-1731, -4138]},
+		{
+			"do": "mission",
+			"map": "CHUURHIR_FIELDS",
+			"goals": [
+				{"name": "Kill the last corsairs", "way": [[-2331, -419], [-1685, 1459], [-2895, -6247], [-3938, -6315]]}
+			]
+		}
+	]
 }

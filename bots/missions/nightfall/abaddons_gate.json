@@ -6,5 +6,33 @@
 	"story": {"campaign": "Nightfall", "place": 20},
 	"description": "Destroy the monoliths to chain Abaddon, and attack him while he is vulnerable. The faster, the better the reward.",
 	"start": "ABADDONS_GATE",
-	"planned": true
+	"duration": 9,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Keeper Sharissh", "at": [15403, -3885], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "ABADDONS_GATE", "mission": true},
+		{
+			"do": "route",
+			"here": "ABADDONS_GATE",
+			"note": "Destroy the monoliths, and attack Abaddon, round 1",
+			"points": [[-138, 4798], [-388, 3011], [-1493, 3553]]
+		},
+		{"do": "route", "note": "Destroy the monoliths, and attack Abaddon, round 2", "points": [[-138, 4798], [-388, 3011], [-1493, 3553]]},
+		{"do": "route", "note": "Destroy the monoliths, and attack Abaddon, round 3", "points": [[-138, 4798], [-388, 3011], [-1493, 3553]]},
+		{"do": "route", "note": "Destroy the monoliths, and attack Abaddon, round 4", "points": [[-138, 4798], [-388, 3011], [-1493, 3553]]},
+		{"do": "route", "note": "Destroy the monoliths, and attack Abaddon, round 5", "points": [[-138, 4798], [-388, 3011], [-1493, 3553]]},
+		{"do": "route", "note": "Destroy the monoliths, and attack Abaddon, round 6", "points": [[-138, 4798], [-388, 3011], [-1493, 3553]]},
+		{
+			"do": "mission",
+			"map": "THRONE_OF_SECRETS",
+			"goals": [
+				{
+					"name": "Defeat Abaddon",
+					"way": [
+						[-138, 4798], [-388, 3011], [-1493, 3553], [-138, 4798], [-388, 3011], [-1493, 3553], [-138, 4798], [-388, 3011],
+						[-1493, 3553]
+					]
+				}
+			]
+		}
+	]
 }

@@ -4,7 +4,29 @@
 	"name": "Iron Mines of Moladune",
 	"category": "Missions",
 	"story": {"campaign": "Prophecies", "place": 21},
-	"description": "Find the Seer, kill the eidolon, and bring its spectral essence back to have your armor infused. Bonus: kill the Inquisitor before he leaves.",
+	"description": "Find the Seer, kill the eidolon, and bring its spectral essence back to have your armor infused. Bonus: kill the Inquisitor before he leaves. The bot leaves the bonus out.",
 	"start": "IRON_MINES_OF_MOLADUNE",
-	"planned": true
+	"duration": 17,
+	"actions": [
+		{"do": "enter_mission", "map": "IRON_MINES_OF_MOLADUNE"},
+		{
+			"do": "route",
+			"here": "IRON_MINES_OF_MOLADUNE",
+			"note": "Through the mines",
+			"points": [
+				[3457, -30117], [5596, -28039], [4582, -27888], [-8715, -18607], [-9044, -6374], [-1560, 5933], [-4658, 11518],
+				[-9052, 24796]
+			]
+		},
+		{"do": "route", "note": "To the eidolon", "points": [[-6484, 26674], [-1437, 26395], [168, 20440], [-1194, 19916], [-4743, 25671]]},
+		{"do": "loot", "note": "The spectral essence of the eidolon", "model": 2569},
+		{"do": "talk", "note": "The seer makes armor of it", "at": [-9232, 26062], "dialogs": ["0x84"]},
+		{
+			"do": "mission",
+			"map": "THUNDERHEAD_KEEP",
+			"goals": [
+				{"name": "Kill Markis", "way": [[-6826, 26617], [-3135, 31560], [297, 33766], [2346, 30930], [6493, 31897]]}
+			]
+		}
+	]
 }

@@ -6,5 +6,46 @@
 	"story": {"campaign": "Nightfall", "place": 6},
 	"description": "Needs Zhed Shadowhoof in the party. Take the keys from the taskmasters, free the centaurs from six cells, and kill the two overseers. Bonus: kill the three cruel taskmasters.",
 	"start": "KODONUR_CROSSROADS",
-	"planned": true
+	"party": {"needs": ["Zhed Shadowhoof"]},
+	"duration": 25,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Estate Guard Rikesh", "at": [-873, 2639], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "KODONUR_CROSSROADS", "mission": true},
+		{"do": "wait", "here": "KODONUR_CROSSROADS", "note": "The others tell their plan", "seconds": 80},
+		{"do": "route", "note": "To the first taskmasters", "points": [[-14413, -2183]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-14413, -2183], "model": 15565},
+		{"do": "route", "note": "To the next taskmasters", "points": [[-14002, 4376], [-12771, 5943], [-12140, 7992]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-12140, 7992], "model": 15565},
+		{"do": "route", "note": "To the first two cells", "points": [[-14020, 4491]]},
+		{"do": "use", "note": "Open the cell", "at": [-14282, 4269]},
+		{"do": "use", "note": "Open the cell", "at": [-14521, 4928]},
+		{"do": "route", "note": "To the next taskmasters", "points": [[-12382, 10589], [-11678, 11911]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-11678, 11911], "model": 15565},
+		{"do": "route", "note": "To the next taskmasters", "points": [[-8992, 14803], [-8314, 16370]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-8314, 16370], "model": 15565},
+		{"do": "route", "note": "To the third cell", "points": [[-14049, 13440]]},
+		{"do": "use", "note": "Open the cell", "at": [-14667, 13701]},
+		{"do": "route", "note": "To the next taskmasters", "points": [[-8308, 15648], [-4176, 16628]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-4176, 16628], "model": 15565},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-4176, 16628], "model": 15565, "optional": true},
+		{"do": "route", "note": "To the next taskmasters", "points": [[-4172, 16305], [-1250, 10408]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-1250, 10408], "model": 15565},
+		{"do": "route", "note": "To the first overseer", "points": [[-1722, 7317], [1958, 7730], [313, -1975], [4791, -1569]]},
+		{"do": "route", "note": "To the fourth cell", "points": [[-2714, 6739]]},
+		{"do": "use", "note": "Open the cell", "at": [-2558, 6562]},
+		{"do": "route", "note": "To the fifth cell", "points": [[-5777, 7581], [-5896, 9824], [-7105, 8832], [-6112, 10014]]},
+		{"do": "use", "note": "Open the cell", "at": [-6102, 10345]},
+		{"do": "route", "note": "To the last taskmasters", "points": [[-1469, 2632], [-5163, 7302], [-6694, 3685]]},
+		{"do": "loot", "note": "A key of the taskmasters", "at": [-6694, 3685], "model": 15565, "optional": true},
+		{"do": "route", "note": "To the last cell", "points": [[-9904, 3443], [-10308, 1339]]},
+		{"do": "use", "note": "Open the cell", "at": [-10040, 964]},
+		{"do": "route", "note": "To the second overseer", "points": [[-11745, 2603], [-9608, -1336], [-9696, -3720], [-6159, -7421]]},
+		{
+			"do": "mission",
+			"map": "SUNSPEAR_SANCTUARY",
+			"goals": [
+				{"name": "Kill the overseers who are left", "way": [[-7791, 374], [-6106, -799]]}
+			]
+		}
+	]
 }

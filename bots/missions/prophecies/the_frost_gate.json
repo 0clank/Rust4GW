@@ -6,5 +6,71 @@
 	"story": {"campaign": "Prophecies", "place": 6},
 	"description": "Destroy the ballistae, take the gear lever from the dwarven fort, and use the three levers of the gate before Prince Rurik is overrun. Bonus: steal the plans of the Stone Summit.",
 	"start": "THE_FROST_GATE",
-	"planned": true
+	"duration": 29,
+	"actions": [
+		{"do": "enter_mission", "map": "THE_FROST_GATE"},
+		{
+			"do": "route",
+			"here": "THE_FROST_GATE",
+			"note": "Kill the engineers of the ballistas",
+			"points": [
+				[1720, 28972], [-1465, 27585], [-1951, 28577], [-1909, 25013], [1194, 23147], [242, 21414], [-71, 17464], [-1630, 16762],
+				[703, 17318], [1820, 16166], [6232, 15248], [5210, 14187], [5451, 10523], [4816, 7274], [2317, 7151], [-1998, 5142],
+				[2583, 7239], [5613, 6794], [8484, 4713], [8257, 2209], [5747, 1227], [5675, 550], [7356, -653], [6945, -3393],
+				[9304, -3891]
+			]
+		},
+		{"do": "talk", "note": "Bonus: Rornak Stonesledge", "at": [9304, -3891], "optional": true},
+		{"do": "wait", "seconds": 30, "optional": true},
+		{
+			"do": "route",
+			"note": "To the last ballista",
+			"points": [
+				[7209, -3653], [7653, -932], [4971, 761], [1751, -413], [2511, -2755], [-780, -3301], [-3421, -2827], [-4321, -6118],
+				[-6091, -8170], [-3667, -8449]
+			]
+		},
+		{"do": "wait", "note": "Bonus: Rornak repairs the ballista", "seconds": 20, "optional": true},
+		{"do": "use", "note": "Bonus: fire the ballista", "at": [-3715, -8443], "optional": true},
+		{"do": "wait", "seconds": 5, "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: to the chest with the plans",
+			"points": [[-5957, -7875], [-3194, -2666], [386, -6575], [5283, -6559], [7172, -7936]],
+			"optional": true
+		},
+		{"do": "use", "note": "Bonus: open the chest", "at": [7172, -7936], "optional": true},
+		{"do": "wait", "seconds": 4, "optional": true},
+		{"do": "loot", "note": "Bonus: the plans", "at": [7172, -7936], "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: back to Rornak",
+			"points": [[5058, -6409], [423, -6364], [-2423, -3094], [-3549, -2917], [-5994, -8280], [-3733, -8425]],
+			"optional": true
+		},
+		{"do": "talk", "note": "Bonus: Rornak gets the plans", "at": [-3733, -8425], "optional": true},
+		{"do": "wait", "seconds": 5, "optional": true},
+		{"do": "route", "note": "To the Frost Gate", "points": [[-5959, -7940], [-3211, -2798], [-2144, -3333], [609, -7518]]},
+		{"do": "route", "note": "To the gear lever", "points": [[4612, -11827], [5586, -15381], [5010, -14724]]},
+		{"do": "loot", "note": "The gear lever", "at": [5010, -14724]},
+		{"do": "use", "note": "Open the gate with the lever", "at": [5010, -14724]},
+		{"do": "wait", "seconds": 15},
+		{"do": "loot", "note": "The gear lever", "at": [5010, -14724], "optional": true},
+		{"do": "use", "note": "Hold the gate open with the lever", "at": [5010, -14724], "optional": true},
+		{"do": "wait", "seconds": 15, "optional": true},
+		{"do": "loot", "note": "The gear lever", "at": [5010, -14724], "optional": true},
+		{"do": "route", "note": "Through the gate", "points": [[5391, -15153], [5255, -15812], [2952, -16918]]},
+		{"do": "wait", "seconds": 20},
+		{"do": "route", "note": "To the first lever mechanism", "points": [[686, -19303], [-75, -19842]]},
+		{"do": "use", "note": "Open the gate with the lever", "at": [-75, -19842]},
+		{"do": "wait", "seconds": 15},
+		{"do": "loot", "note": "The gear lever", "at": [-75, -19842], "optional": true},
+		{"do": "route", "note": "To the second lever mechanism", "points": [[492, -19859], [867, -21573], [400, -21817]]},
+		{"do": "use", "note": "Open the gate with the lever", "at": [400, -21817]},
+		{"do": "wait", "seconds": 15},
+		{"do": "loot", "note": "The gear lever", "at": [400, -21817], "optional": true},
+		{"do": "route", "note": "To the third lever mechanism", "points": [[854, -21383], [-2181, -20154]]},
+		{"do": "use", "note": "Open the last gate with the lever", "at": [-2181, -20154]},
+		{"do": "wait_map", "map": "BEACONS_PERCH"}
+	]
 }

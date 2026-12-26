@@ -6,5 +6,99 @@
 	"story": {"campaign": "Prophecies", "place": 11},
 	"description": "Cross the jungle on the vine bridges to the Bloodstone, and kill Justiciar Hablion and his guards. Bonus: wake the druids while their guardians live.",
 	"start": "BLOODSTONE_FEN",
-	"planned": true
+	"duration": 35,
+	"actions": [
+		{"do": "enter_mission", "map": "BLOODSTONE_FEN"},
+		{"do": "route", "here": "BLOODSTONE_FEN", "note": "To Saidra", "points": [[21176, -1496], [17252, -143], [11358, -947]]},
+		{"do": "talk", "note": "Saidra gives a vine seed", "at": [11358, -947]},
+		{"do": "route", "note": "To the glowing circle", "points": [[10697, -1351]]},
+		{"do": "drop", "note": "Plant the vine seed"},
+		{"do": "wait", "seconds": 5},
+		{
+			"do": "route",
+			"note": "To the next vine seed",
+			"points": [
+				[7955, -2819], [3628, -3174], [-86, -7222], [-6488, -8442], [-4865, -4283], [-10737, -9632], [-13375, -9700],
+				[-16366, -4728], [-12876, -2558], [-9453, -2217], [-9516, -1678]
+			]
+		},
+		{"do": "use", "note": "Bonus: a vine seed", "at": [-9516, -1678], "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: to the first druid",
+			"points": [
+				[-10339, -2049], [-12024, -2875], [-13961, -2475], [-15293, -3743], [-17654, -6821], [-16972, -8621], [-17630, -10098]
+			],
+			"optional": true
+		},
+		{"do": "drop", "note": "Bonus: wake the first druid", "optional": true},
+		{
+			"do": "route",
+			"note": "To the vine seeds in the west",
+			"points": [[-19059, -8913], [-20748, -2759], [-24164, -526], [-23420, 2180], [-24716, 1784]]
+		},
+		{"do": "use", "note": "Bonus: a vine seed", "at": [-24716, 1784], "optional": true},
+		{"do": "route", "note": "Bonus: to the second druid", "points": [[-24345, 2778], [-25636, 5234]], "optional": true},
+		{"do": "drop", "note": "Bonus: wake the second druid", "optional": true},
+		{"do": "route", "note": "Bonus: back to the vine seeds", "points": [[-24841, 4399], [-24716, 1784]], "optional": true},
+		{"do": "use", "note": "Bonus: a vine seed", "at": [-24716, 1784], "optional": true},
+		{"do": "route", "note": "Bonus: to the third druid", "points": [[-24258, 2849], [-24719, 5082], [-22483, 10074]], "optional": true},
+		{"do": "drop", "note": "Bonus: wake the third druid", "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: back to the vine seeds",
+			"points": [[-23060, 8303], [-24674, 4434], [-24716, 1784]],
+			"optional": true
+		},
+		{"do": "use", "note": "Bonus: a vine seed", "at": [-24716, 1784], "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: to the fourth druid",
+			"points": [[-24409, 3111], [-24424, 5533], [-21787, 6288], [-19861, 2646]],
+			"optional": true
+		},
+		{"do": "drop", "note": "Bonus: wake the fourth druid", "optional": true},
+		{
+			"do": "route",
+			"note": "Bonus: to the elder druid",
+			"points": [[-20151, 2865], [-20755, 4817], [-22322, 6470], [-23149, 4796]],
+			"optional": true
+		},
+		{"do": "wait", "seconds": 30, "optional": true},
+		{"do": "talk", "note": "Bonus: the elder druid", "at": [-23149, 4796], "optional": true},
+		{"do": "route", "note": "Bonus: back to the vine seeds", "points": [[-23947, 2529], [-24716, 1784]], "optional": true},
+		{"do": "use", "note": "A vine seed", "at": [-24716, 1784]},
+		{
+			"do": "route",
+			"note": "To the bridge",
+			"points": [
+				[-23924, 2481], [-22749, 5395], [-19454, 6282], [-17910, 7353], [-16921, 7349], [-14961, 3403], [-10258, 5291],
+				[-9698, 3589], [-8964, 4601]
+			]
+		},
+		{"do": "drop", "note": "Plant the vine seed"},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "To the next vine seed", "points": [[-9674, 3835], [-10872, 5776]]},
+		{"do": "use", "note": "A vine seed", "at": [-10872, 5776]},
+		{"do": "route", "note": "To the next bridge", "points": [[-9900, 3575], [-8649, 6290], [-7054, 7868], [-4063, 7808], [-533, 9371]]},
+		{"do": "drop", "note": "Plant the vine seed"},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "To the last vine seed", "points": [[-1107, 9166], [-4167, 7758], [-6441, 3393]]},
+		{"do": "use", "note": "A vine seed", "at": [-6441, 3393]},
+		{"do": "route", "note": "To the last bridge", "points": [[-5869, 4917], [-4071, 7803], [-726, 9393], [3139, 7455]]},
+		{"do": "drop", "note": "Plant the vine seed"},
+		{"do": "wait", "seconds": 5},
+		{
+			"do": "route",
+			"note": "To the bloodstone",
+			"points": [[4538, 8874], [9521, 9992], [8020, 5566], [5941, 4925], [4788, 2637], [4467, -563]]
+		},
+		{
+			"do": "mission",
+			"map": "QUARREL_FALLS",
+			"goals": [
+				{"name": "Kill the Abbots and Justiciar Hablion", "way": [[5498, -297], [7159, 794], [8445, 2874]]}
+			]
+		}
+	]
 }

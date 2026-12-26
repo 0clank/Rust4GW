@@ -4,7 +4,27 @@
 	"name": "Nundu Bay",
 	"category": "Missions",
 	"story": {"campaign": "Nightfall", "place": 15},
-	"description": "Needs Melonni in the party. Defend Elder Jonah, who must live. Only the water from the vials makes the harbingers vulnerable. Bonus: kill two more harbingers.",
+	"description": "Needs Melonni in the party. Defend Elder Jonah, who must live. Only the water from the vials makes the harbingers vulnerable. Bonus: kill two more harbingers. Put the skill Vial of Purified Water of Elder Jonah into your own bar first: heroes cannot use it.",
 	"start": "NUNDU_BAY",
-	"planned": true
+	"party": {"needs": ["Melonni"]},
+	"duration": 7,
+	"actions": [
+		{"do": "talk", "note": "Enter the mission with Dreamer Raja", "at": [-15809, -7668], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "NUNDU_BAY", "mission": true},
+		{"do": "route", "here": "NUNDU_BAY", "note": "To Elder Jonah", "points": [[8356, 12851]]},
+		{"do": "wait", "seconds": 60},
+		{"do": "talk", "note": "Elder Jonah, who must live", "at": [8356, 12851], "dialogs": ["0x1"]},
+		{
+			"do": "mission",
+			"map": "SUNSPEAR_SANCTUARY",
+			"goals": [
+				{
+					"name": "Kill the harbingers and all others who attack the village",
+					"way": [
+						[4623, 12080], [2368, 10290], [3400, 8547], [1477, 6492], [-443, 5369], [-943, 1143], [-2299, -527], [-2199, 1292]
+					]
+				}
+			]
+		}
+	]
 }

@@ -6,5 +6,47 @@
 	"story": {"campaign": "Prophecies", "place": 10},
 	"description": "Follow the Shining Blade through the jungle and rescue the chosen. Bonus: kill the two centaur chieftains.",
 	"start": "THE_WILDS",
-	"planned": true
+	"duration": 30,
+	"actions": [
+		{"do": "enter_mission", "map": "THE_WILDS"},
+		{
+			"do": "route",
+			"here": "THE_WILDS",
+			"note": "To the centaurs with the vine seed",
+			"points": [[15697, -9078], [16228, -4981], [14238, -5132], [11794, -8248], [10117, -12495], [8546, -12935], [58, -12561]]
+		},
+		{"do": "hold", "note": "Bonus: wait for the centaurs", "at": [58, -12561], "seconds": 90, "optional": true},
+		{"do": "route", "note": "Bonus: to the vine seed", "points": [[-1228, -12699], [-1858, -12620]], "optional": true},
+		{"do": "wait", "seconds": 10, "optional": true},
+		{"do": "loot", "note": "Bonus: the vine seed", "at": [-1858, -12620], "optional": true},
+		{
+			"do": "route",
+			"note": "Through the ivy gates",
+			"points": [
+				[20, -12495], [9614, -12965], [11784, -8232], [12155, -5416], [9623, -6161], [8933, -7661], [5673, -6493], [5133, -3941],
+				[3649, -1840], [3722, 44], [1526, 166], [2321, 2003]
+			]
+		},
+		{
+			"do": "route",
+			"note": "To the circle in the ground",
+			"points": [
+				[4200, 2852], [5667, 3875], [7624, 6976], [9377, 7617], [10097, 9780], [9921, 11564], [11291, 11787], [12270, 13293]
+			]
+		},
+		{"do": "drop", "note": "Bonus: plant the vine seed", "optional": true},
+		{
+			"do": "route",
+			"note": "To the camp of the White Mantle",
+			"points": [
+				[13834, 12693], [14179, 10825], [13709, 7733], [14523, 6434], [13347, 4631], [13789, 3300], [13411, 1093], [14270, 11335],
+				[13738, 12805], [12026, 13269], [10959, 11668], [6560, 10769], [2668, 8143], [1457, 6142], [-2628, 3535], [-5337, 3295],
+				[-8625, 5577], [-10788, 4665], [-10460, 3012], [-12964, 4912], [-15917, 6233], [-15701, 7492], [-8705, 12396],
+				[-2264, 12824], [-1134, 11940], [-2200, 9604], [-2256, 7008], [-514, 1335], [-3343, -1071], [-3697, -2558], [-5187, -3569],
+				[-7957, -2677], [-8495, -3159]
+			]
+		},
+		{"do": "route", "note": "To the end of the Wilds", "points": [[-10063, -4381], [-9653, -5695], [-10485, -6260]]},
+		{"do": "mission", "map": "BLOODSTONE_FEN", "goals": [{"name": "Kill all foes who are left", "way": [[-9653, -5695]]}]}
+	]
 }
