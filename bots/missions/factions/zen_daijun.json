@@ -9,17 +9,45 @@
 	"duration": 20,
 	"actions": [
 		{"do": "enter_mission", "map": "ZEN_DAIJUN"},
+		{"do": "route", "here": "ZEN_DAIJUN", "note": "To the first Miasma", "points": [[13850, 10150]]},
+		{
+			"do": "hold",
+			"note": "Wait for Master Togo. He only goes on once the party is with him",
+			"at": [13850, 10150],
+			"radius": 1200,
+			"until": {"model": 3129, "at": [13741, 10164]},
+			"seconds": 40
+		},
+		{"do": "route", "note": "To the first shrine of Zunraa", "points": [[11800, 11250]]},
+		{"do": "use", "note": "Ring the bell for Zunraa, who cures of the Miasma", "at": [11664, 11386], "times": 2, "optional": true},
+		{
+			"do": "hold",
+			"note": "Wait for Master Togo. He follows the party from here on",
+			"at": [11800, 11250],
+			"radius": 1200,
+			"until": {"model": 3129, "at": [11896, 11292]},
+			"seconds": 40
+		},
 		{
 			"do": "mission",
-			"here": "ZEN_DAIJUN",
 			"map": "SEITUNG_HARBOR",
 			"goals": [
 				{
 					"name": "Kill Afflicted Yijo and Afflicted Farmer Xeng Jo",
-					"way": [[13741, 10164], [11896, 11292], [-11194, 877]],
-					"dead": [{"model": 3831}, {"model": 3834, "at": [-11279, 726]}]
+					"way": [
+						[3511, 2725], [2120, 1691], [928, 2783], [745, 4187], [242, 6558], [-4566, 8327], [-9100, 7500], [-11306, 802]
+					],
+					"dead": [{"model": 3831}, {"model": 3834, "at": [-11279, 726]}],
+					"pass_others": true,
+					"guard": {"model": 3129}
 				},
-				{"name": "Kill Afflicted Kana", "way": [[-6901, -1288]], "dead": [{"model": 3832}]}
+				{
+					"name": "Kill Afflicted Kana",
+					"way": [[-6901, -1288]],
+					"dead": [{"model": 3832}],
+					"pass_others": true,
+					"guard": {"model": 3129}
+				}
 			]
 		}
 	]

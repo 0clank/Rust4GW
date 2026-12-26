@@ -42,8 +42,9 @@ each goal was reached, when each step happened, whether the mission was won, and
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`. `fights` describes one whom the database does not know |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `only_for_itself` are skills that it uses on nobody else. `fights` describes one whom the database does not know |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode |
+| `bells` | Something to use that calls allies: `{"at": [x, y], "calls": "TEAM", "comes_to": [x, y]}`. It does nothing while one of them lives |
 | `steps` | What happens |
 
 Speeds in steps are those of hard mode too. In normal mode everybody is slower, see below.
@@ -61,6 +62,7 @@ A step happens once: when everything in `needs` has been true, and `later` secon
 | `{"dead": "WHO"}` | all with this name, or of this team, have come and are dead |
 | `{"below": {"who": "WHO", "health": 0.5}}` | one of them has less than this part of its health |
 | `{"near": {"at": [x, y], "within": 1250}}` | somebody of the party is there |
+| `{"there": {"who": "WHO", "at": [x, y], "within": 200}}` | one of them is there |
 
 | In `does` | What it does |
 |---|---|
@@ -107,14 +109,15 @@ lasting damage sooner, stand further apart and flee longer: https://wiki.guildwa
 ## How the three play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
-- **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo and Headmaster Vhang lead at first and then follow. The mission is lost if Togo dies.
+- **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
+  follows. The mission is lost if he dies. A bell at the first shrine calls Zunraa, who comes along and cures of the Miasma. The bot rings it, walks past
+  the foes who do not notice it, and stays near Togo.
 - **Unwaking Waters**: the party and eight henchmen of the other faction follow the dragon Kuunavang down a spiral. Gates open when she has
   75, 50 and 25% of her health left. The guards of the next gate come again every two minutes until it opens. At 25% everybody is brought to the temple,
   where she is fought once more.
 
 ## What is still missing
 
-- The bells of Zunraa in Zen Daijun: recordings do not have the places of such things.
 - The skill that Kuunavang gives, and the pet of the henchman Aurora.
-- Where Kuunavang is after the second and the third gate, and when Togo begins to follow, are guesses.
+- Where Kuunavang is after the second and the third gate is a guess.
 - Recordings do not say when a cutscene runs.
