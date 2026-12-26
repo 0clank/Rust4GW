@@ -31,6 +31,7 @@ pub struct Fighter {
     pub(crate) attacks_faster: u32,
     pub(crate) moves_faster: u32,
     pub(crate) casts_in: f32,
+    pub(crate) faster_casts: f32,
     pub(crate) recharges_in: f32,
     pub(crate) deals: f32,
     pub(crate) spirits_stronger: u32,
@@ -256,6 +257,7 @@ impl Fighter {
             attacks_faster: 0,
             moves_faster: 0,
             casts_in: 1.0,
+            faster_casts: 1.0,
             recharges_in: 1.0,
             deals: 1.0,
             spirits_stronger: 0,
@@ -374,7 +376,7 @@ impl Fighter {
         self
     }
 
-    /// Takes so much less from all damage that armor protects from.
+    /// Takes so much less from all damage, but not from what is stolen or lost.
     pub fn less_damage(mut self, points: u32) -> Self {
         self.less_damage = points;
         self
@@ -440,7 +442,14 @@ impl Fighter {
         self
     }
 
-    /// The part of the usual time that casting takes.
+    /// The part of the usual time that casting takes for what it wears and has eaten. Together with its skills that is not less than
+    /// 75%: https://wiki.guildwars.com/wiki/Activation_time
+    pub fn faster_casts(mut self, part: f32) -> Self {
+        self.faster_casts = part;
+        self
+    }
+
+    /// The part of the usual time that casting takes, which has no limit.
     pub fn casts_in(mut self, part: f32) -> Self {
         self.casts_in = part;
         self
@@ -678,6 +687,7 @@ pub enum SkillKind {
     Ritual,
     Stance,
     Preparation,
+    Glyph,
     /// Or an echo or a chant.
     Shout,
     Trap,
@@ -686,6 +696,20 @@ pub enum SkillKind {
 }
 
 impl SkillKind {
+    /// Nobody has two of them at the same time.
+    // https://wiki.guildwars.com/wiki/Effect_stacking
+    pub fn is_only_one(self) -> bool {
+        matches!(
+            self,
+            Self::Weapon
+                | Self::Item
+                | Self::Stance
+                | Self::Preparation
+                | Self::PetAttack
+                | Self::Glyph
+        )
+    }
+
     /// Hexes, enchantments and weapon spells are spells too.
     pub fn is_spell(self) -> bool {
         matches!(
@@ -810,6 +834,8 @@ pub struct Deed {
     pub count: Option<Count>,
     /// In percent.
     pub chance: u32,
+    /// Its points and those of the deed before it are one hit or one heal.
+    pub joins: bool,
 }
 
 /// So many points for each of something, but not more than `most`.
@@ -902,6 +928,42 @@ pub enum Per {
 }
 
 impl Does {
+    /// Both together, if one hit or heal can be both.
+    pub(crate) fn and(&self, other: &Self) -> Self {
+        match (self, other) {
+            (Self::Damage(own, kind), Self::Damage(more, _)) => Self::Damage(own + more, *kind),
+            (Self::Heal(own), Self::Heal(more)) => Self::Heal(own + more),
+            _ => self.clone(),
+        }
+    }
+
+    /// The same, but whatever would heal gives health that is no healing.
+    // https://wiki.guildwars.com/wiki/Health_gain
+    pub fn without_healing(self) -> Self {
+        let all = |deeds: Vec<Deed>| deeds.into_iter().map(Deed::without_healing).collect();
+        let of_stay = |mut stay: Stay| {
+            let on = stay.on.into_iter();
+            stay.on = on
+                .map(|(when, deed)| (when, deed.without_healing()))
+                .collect();
+            stay
+        };
+        match self {
+            Self::Heal(points) => Self::GainHealth(points),
+            Self::Leaves(stay) => Self::Leaves(of_stay(stay)),
+            Self::LeavesFor(stay) => Self::LeavesFor(of_stay(stay)),
+            Self::OneOf(deeds) => Self::OneOf(all(deeds)),
+            Self::All(deeds) => Self::All(all(deeds)),
+            Self::Later(time, deeds) => Self::Later(time, all(deeds)),
+            other => other,
+        }
+    }
+
+    /// Whether it gives health at once, as healing or not.
+    pub(crate) fn gives_health(&self) -> bool {
+        matches!(self, Self::Heal(_) | Self::GainHealth(_))
+    }
+
     /// The same with so many points instead of its own.
     pub(crate) fn with_points(&self, points: u32) -> Self {
         match self {
@@ -946,6 +1008,27 @@ impl Deed {
             against: Vec::new(),
             count: None,
             chance: 100,
+            joins: false,
+        }
+    }
+
+    pub fn joins(mut self) -> Self {
+        self.joins = true;
+        self
+    }
+
+    /// See [`Does::without_healing`].
+    pub fn without_healing(mut self) -> Self {
+        self.what = self.what.without_healing();
+        self
+    }
+
+    /// Whether whoever it is used on gets health at once.
+    pub(crate) fn heals_target(&self) -> bool {
+        match self.what {
+            Does::Heal(_) => true,
+            Does::GainHealth(_) => self.to == To::Target,
+            _ => false,
         }
     }
 
@@ -1049,7 +1132,7 @@ pub enum Does {
     LoseHealth(u32),
     Heal(u32),
     /// Health that is no healing: nothing makes it more or less, and spirits get it too.
-    // https://wiki.guildwars.com/wiki/Heal
+    // https://wiki.guildwars.com/wiki/Health_gain
     GainHealth(u32),
     GainEnergy(u32),
     LoseEnergy(u32),
@@ -1323,8 +1406,16 @@ pub enum To {
     },
     /// Those on the own side who are this close to the target, without it and without spirits.
     AlliesAround(f32),
-    /// The player and the heroes, or the foes among foes, this close to whoever does it, itself too.
+    /// The same, but at most so many of them.
+    SomeAlliesAround {
+        range: f32,
+        most: usize,
+    },
+    /// The player and the heroes, or the group of a foe, this close to whoever does it, itself too.
     Party(f32),
+    /// Everybody on the own side but spirits who is this close to whoever does it, itself too.
+    // https://wiki.guildwars.com/wiki/Shout: "affect allies, animal companions, party members"
+    Allies(f32),
     /// The spirits of whoever does it, this close to it.
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
@@ -1347,8 +1438,10 @@ pub enum To {
     OthersNear(f32),
     /// Whoever has the thing on that made this happen.
     Holder,
-    /// The others on the side of whoever has made the thing who are this close to the one that has it on.
+    /// The others on the side of whoever has made the thing who are this close to the one that has it on, spirits too.
     AlliesAroundHolder(f32),
+    /// The others who have the same thing on and are of the same kind of creature as the one that has it on, on whatever side.
+    LikeHolder,
     /// Those on the other side of whoever has made the thing who are this close to the one that has it on.
     FoesAroundHolder {
         range: f32,
@@ -1435,6 +1528,8 @@ pub enum OnlyIf {
     NoFewerEnchantments,
     /// The target is dead now.
     Killed,
+    /// The target attacks.
+    TargetAttacks,
     /// Whoever has the thing on that made this happen has more health than the target.
     HolderHealthier,
     /// The target is not whoever does it.
@@ -1490,6 +1585,8 @@ pub struct Stay {
     pub(crate) only_while: Option<While>,
     /// See [`Stay::never_anew`].
     pub(crate) never_anew: bool,
+    /// How long it would last without what makes such things longer. It tells which of two has the higher rank.
+    pub(crate) unchanged: Duration,
 }
 
 /// A place where something stays on all that are in it.
@@ -1530,6 +1627,7 @@ impl Stay {
             spreads: false,
             only_while: None,
             never_anew: false,
+            unchanged: lasts,
         }
     }
 
@@ -1956,7 +2054,11 @@ pub enum When {
     Lessened,
     HitByAttack,
     KnockedDown,
+    /// It gets a condition that it did not have. The same one once more is none.
+    // https://wiki.guildwars.com/wiki/Fragility and https://wiki.guildwars.com/wiki/Fevered_Dreams
     GetsCondition,
+    /// One of its conditions is over or was taken from it.
+    LosesCondition,
     LosesEnchantment,
     GetsHexOrEnchantment,
     /// It is immune to a hex that somebody has just used on it.
@@ -1995,7 +2097,7 @@ pub enum When {
     /// It begins an attack or has used a skill.
     Acts,
     Sacrifices,
-    /// Each second while this is on it.
+    /// Each second while this is on it, counted from its begin.
     EachSecond,
     /// A skill heals it.
     Healed,
@@ -2035,7 +2137,7 @@ pub enum When {
     Earns,
     /// It takes a step.
     Moves,
-    /// So many seconds have passed once more.
+    /// So many seconds have passed once more since it began.
     Every(u32),
 }
 
@@ -2302,8 +2404,16 @@ pub(crate) struct Laid {
 
 #[derive(Clone, Debug)]
 pub(crate) enum LaidWhat {
-    Trap(Vec<Deed>),
+    Trap(Trap),
     Zone(Zone),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Trap {
+    pub deeds: Vec<Deed>,
+    /// Those near enough to set it off, a moment ago.
+    pub near: Vec<gw_core::AgentId>,
+    pub goes_off: Option<Duration>,
 }
 
 /// A deed that happens later at a place.

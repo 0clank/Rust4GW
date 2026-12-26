@@ -861,6 +861,9 @@ pub struct SimSkill {
     pub(crate) exposed: i32,
     /// It takes so many percent less time while something is so with its user.
     pub(crate) faster_while: Option<(While, u32)>,
+    pub(crate) worn_faster: u32,
+    /// It is for the place of its target, and goes on there if that dies.
+    pub(crate) is_for_place: bool,
 }
 
 impl SimSkill {
@@ -914,6 +917,8 @@ impl SimSkill {
             eager: 1.0,
             exposed: 0,
             faster_while: None,
+            worn_faster: 0,
+            is_for_place: false,
         }
     }
 
@@ -1090,6 +1095,13 @@ impl SimSkill {
         self
     }
 
+    /// Its user goes on when the target dies, and what it does happens where that was.
+    // https://wiki.guildwars.com/wiki/Fail
+    pub fn for_place(mut self) -> Self {
+        self.is_for_place = true;
+        self
+    }
+
     /// It works only with a corpse near, and uses that up. What it does to a place happens there.
     pub fn needs_corpse(mut self) -> Self {
         self.needs_corpse = true;
@@ -1237,9 +1249,9 @@ impl SimSkill {
         self
     }
 
-    /// Casting it takes so many times as long.
-    pub fn slower_by(mut self, times: f32) -> Self {
-        self.data.activation = self.data.activation.mul_f32(times);
+    /// What whoever uses it wears makes casting it so many percent faster, within the limit for all such things.
+    pub fn worn_faster(mut self, percent: u32) -> Self {
+        self.worn_faster = percent;
         self
     }
 

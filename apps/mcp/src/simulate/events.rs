@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gw_core::AgentId;
-use gw_sim::{Entry, Happened, Sim, World};
+use gw_sim::{Entry, Happened, Sim, Who, World};
 
 use super::{Answer, skill_name};
 
@@ -35,8 +35,9 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
             if known.insert(agent.id) {
                 let made_with = world.made_with(agent.id).map_or(0, |skill| skill.0);
                 let most = world.most_health(agent.id).unwrap_or(0);
+                let master = world.master_of_spirit(agent.id).map_or(0, |it| it.0);
                 let line = format!(
-                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{most},"made_with":{made_with}"#,
+                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{most},"made_with":{made_with},"master":{master}"#,
                     agent.id.0, agent.model.0, agent.level, agent.primary
                 );
                 lines.push((now, line));
@@ -44,9 +45,15 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
             let at = agent.position;
             if at.distance_to(player.position) <= NEAR {
                 let comma = if all.is_empty() { "" } else { "," };
+                let on = match who {
+                    Who::Party => world.staying_on(agent.id),
+                    _ => Vec::new(),
+                };
+                let on: Vec<_> = on.iter().map(|skill| skill.0.to_string()).collect();
+                let on = on.join(",");
                 let _ = write!(
                     all,
-                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"en":{:.2},"m":{},"f":{is_awake}}}"#,
+                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"en":{:.2},"m":{},"f":{is_awake},"on":[{on}]}}"#,
                     agent.id.0,
                     at.x,
                     at.y,
@@ -75,6 +82,13 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
             ),
             Happened::SkillUsed { by, skill, target } => format!(
                 r#""is":"skill","by":{},"skill":{},"name":{:?},"target":{}"#,
+                by.0,
+                skill.0,
+                skill_name(*skill),
+                target.0
+            ),
+            Happened::SkillFailed { by, skill, target } => format!(
+                r#""is":"failed","by":{},"skill":{},"name":{:?},"target":{}"#,
                 by.0,
                 skill.0,
                 skill_name(*skill),
@@ -114,6 +128,39 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
             Happened::ShotLost { by, target, why } => format!(
                 r#""is":"shot_ends","by":{},"target":{},"how":"{why:?}""#,
                 by.0, target.0
+            ),
+            Happened::Healed { target, by, points } => format!(
+                r#""is":"healed","target":{},"by":{},"points":{points:.1}"#,
+                target.0, by.0
+            ),
+            Happened::EffectBegun {
+                on,
+                by,
+                skill,
+                condition,
+                lasts,
+            } => {
+                let name = match condition {
+                    // As the game writes them, such as Deep Wound
+                    Some(gw_sim::fight::Condition::DeepWound) => "Deep Wound".to_owned(),
+                    Some(gw_sim::fight::Condition::CrackedArmor) => "Cracked Armor".to_owned(),
+                    Some(condition) => format!("{condition:?}"),
+                    None => skill_name(*skill).to_string(),
+                };
+                format!(
+                    r#""is":"effect","agent":{},"by":{},"skill":{},"name":{name:?},"lasts":{}"#,
+                    on.0,
+                    by.0,
+                    skill.0,
+                    lasts.as_millis()
+                )
+            }
+            Happened::Interrupted(id) => format!(r#""is":"interrupted","agent":{}"#, id.0),
+            Happened::KnockedDown { target, by, lasts } => format!(
+                r#""is":"knocked_down","agent":{},"by":{},"lasts":{}"#,
+                target.0,
+                by.0,
+                lasts.as_millis()
             ),
             Happened::Died(id) => format!(r#""is":"died","agent":{}"#, id.0),
             _ => return None,

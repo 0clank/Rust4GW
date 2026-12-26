@@ -181,10 +181,9 @@ fn helps_to_fight(skill: &SimSkill) -> bool {
 }
 
 fn lasting(skill: &SimSkill) -> impl Iterator<Item = &Stay> {
-    let of_own = skill
-        .deeds
-        .iter()
-        .filter(|deed| matches!(deed.to, To::Own | To::Party(_)) && deed.only_if == OnlyIf::Always);
+    let of_own = skill.deeds.iter().filter(|deed| {
+        matches!(deed.to, To::Own | To::Party(_) | To::Allies(_)) && deed.only_if == OnlyIf::Always
+    });
     of_own.filter_map(|deed| match &deed.what {
         Does::Leaves(stay) => Some(stay),
         _ => None,

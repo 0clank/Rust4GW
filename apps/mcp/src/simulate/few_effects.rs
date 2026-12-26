@@ -5,8 +5,8 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_record::world::Effect;
 use gw_sim::fight::{
-    Against, Condition, DamageKind, Deed, Does, Each, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
-    To, When, Which, While,
+    Against, Aim, Condition, DamageKind, Deed, Does, Each, Gives, Immune, OnlyIf, Per, SkillKind,
+    Stay, To, When, Which, While,
 };
 
 use super::effects::{Reader, UNTIL_REMOVED};
@@ -47,6 +47,40 @@ impl Reader<'_> {
     pub fn does_when(&mut self, holder: To, lasts: Duration, when: When, deed: Deed) {
         let stay = self.stay(holder, lasts);
         *stay = stay.clone().on(when, deed);
+    }
+
+    /// Something happens again each time so many seconds are over. What a hex, an enchantment or a stance does stops when it is
+    /// removed, and is about whoever has it on. Everything else is for the place where it began.
+    // https://wiki.guildwars.com/wiki/Duration
+    pub fn does_each(&mut self, effect: &Effect, step: u64, lasts: Duration, deed: Deed) {
+        use SkillKind::{Enchantment, Hex, Stance};
+        let is_on_somebody = matches!(self.kind, Hex | Enchantment | Stance);
+        let one = match self.aim {
+            Aim::Own => To::Own,
+            _ => To::Target,
+        };
+        let (holder, to) = match deed.to {
+            To::Target | To::Own => (one, To::Holder),
+            // All of them have it on
+            to @ To::FoesAround { .. } if effect.to.is_none() => (to, To::Holder),
+            To::FoesAround {
+                range,
+                with_target: with_holder,
+                most: None,
+            } => (one, To::FoesAroundHolder { range, with_holder }),
+            to => (one, to),
+        };
+        if is_on_somebody {
+            let when = match step {
+                1 => When::EachSecond,
+                step => When::Every(step as u32),
+            };
+            self.does_when(holder, lasts, when, Deed { to, ..deed });
+            return;
+        }
+        for second in (step..=lasts.as_secs()).step_by(step as usize) {
+            self.deeds.push(after(second, deed.clone()));
+        }
     }
 
     pub fn gives_to(&mut self, holder: To, lasts: Duration, gives: Gives) {
@@ -210,11 +244,6 @@ impl Reader<'_> {
                 self.does_when(To::Target, lasts, When::EachSecond, deed);
             }
             ("Wastrel's Demise", "other") => {}
-            ("Signet of Clumsiness", "knock_down") => {
-                let to = self.more_to(effect)?;
-                let does = self.more_does(effect)?;
-                self.does_now_if(does, to, OnlyIf::InterruptedAttack);
-            }
             ("Sympathetic Visage" | "Ancestor's Visage", _)
                 if on == Some("ally hit by melee attack") =>
             {
@@ -295,13 +324,6 @@ impl Reader<'_> {
             ("Plague Signet", "other") => {
                 self.does_now(Does::GiveConditionsFor(points?), To::Target);
             }
-            ("Convert Hexes", "armor") => {
-                let stay = Stay::new(self.lasts(effect)?).gives(Gives::Armor(1));
-                let deed = Deed::new(Does::Leaves(stay), To::Target);
-                let of = Per::RemovedOf(Profession::Necromancer);
-                self.deeds
-                    .push(deed.for_each(Each::Points(points?), of, None));
-            }
             ("Rend Enchantments", "cost") => {
                 let deed = Deed::new(Does::LoseHealth(0), To::Own);
                 let of = Per::RemovedOf(Profession::Monk);
@@ -326,12 +348,6 @@ impl Reader<'_> {
                 let deed = Deed::new(self.more_does(effect)?, To::Own);
                 self.deeds
                     .push(deed.for_each(Each::Points(points?), Per::Removed, None));
-            }
-            ("Tainted Flesh", "condition") => {
-                let deed = Deed::new(self.more_does(effect)?, To::Target);
-                let range = range::exact::AREA;
-                let lasts = self.own_time();
-                self.does_when(To::Party(range), lasts, When::StruckInMelee, deed);
             }
             ("Soul Taker", "cost") => {
                 let deed = Deed::new(Does::LoseHealth(points?), To::Own);
@@ -379,14 +395,6 @@ impl Reader<'_> {
                 let stay = Stay::new(self.lasts(effect)?).gives(Gives::LessPoints(points?));
                 let does = Does::Leaves(stay.counted(1, When::Lessened));
                 self.does_now_if(does, To::Target, OnlyIf::Removed);
-            }
-            ("Shield Guardian", "heal") => {
-                let deed = Deed::new(Does::Heal(points?), To::Party(range::exact::EARSHOT));
-                let lasts = self.lasts(effect)?;
-                let holders = To::Party(range::exact::EARSHOT);
-                self.does_when(holders, lasts, When::Blocks, deed);
-                let stay = self.stay(holders, lasts);
-                *stay = stay.clone().counted(1, When::Blocks);
             }
             ("Shield Guardian", "ends") => {}
             ("Martyr", "remove_condition") => {

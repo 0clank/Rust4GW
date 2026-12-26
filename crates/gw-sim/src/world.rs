@@ -37,7 +37,7 @@ use gw_core::{
     Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
-use crate::fight::{Dice, Laid, Pending, SecondStrike};
+use crate::fight::{Condition, Dice, Laid, Pending, SecondStrike};
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
@@ -98,6 +98,12 @@ pub enum Happened {
         skill: SkillId,
         target: AgentId,
     },
+    /// The skill did nothing, because a hex let it fail or its target died.
+    SkillFailed {
+        by: AgentId,
+        skill: SkillId,
+        target: AgentId,
+    },
     /// Somebody lost health in a fight by the rules of the game.
     Hurt {
         target: AgentId,
@@ -110,6 +116,27 @@ pub enum Happened {
         by_armor: bool,
         /// The game tells that this was a critical hit.
         critical: bool,
+    },
+    /// Somebody got health from a skill or an attack, also if it was more than it had room for.
+    Healed {
+        target: AgentId,
+        by: AgentId,
+        points: f32,
+    },
+    /// What a skill leaves on somebody begins, or begins anew. A condition has no kind of its own.
+    EffectBegun {
+        on: AgentId,
+        by: AgentId,
+        skill: SkillId,
+        condition: Option<Condition>,
+        lasts: Duration,
+    },
+    /// The skill or the attack of this one came to nothing.
+    Interrupted(AgentId),
+    KnockedDown {
+        target: AgentId,
+        by: AgentId,
+        lasts: Duration,
     },
     /// Somebody begins to attack, with the weapon or a skill.
     Attacks {
@@ -443,6 +470,26 @@ impl World {
     pub fn most_health(&self, id: AgentId) -> Option<u32> {
         let unit = self.units.iter().find(|unit| unit.id() == id)?;
         Some(unit.max_health)
+    }
+
+    /// Everything that it has on without conditions, also from spirits, wards and wells around it, of which the game tells the player.
+    pub fn staying_on(&self, id: AgentId) -> Vec<SkillId> {
+        let Some(index) = self.find(id) else {
+            return Vec::new();
+        };
+        let staying = self.units[index].staying.iter();
+        let staying = staying.filter(|it| it.stay.condition.is_none());
+        let mut all: Vec<_> = staying.map(|it| it.skill).collect();
+        all.extend(self.guarded_by(index));
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Who made this spirit. The game tells what it does as something that this one does.
+    pub fn master_of_spirit(&self, id: AgentId) -> Option<AgentId> {
+        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        unit.spirit.as_ref().map(|it| it.master)
     }
 
     pub fn log(&self) -> &[Entry] {
@@ -888,6 +935,7 @@ impl World {
             self.tend_laid();
             self.tend_ground();
             self.spread();
+            self.work_each_second();
             self.end_staying();
         }
         self.bury();

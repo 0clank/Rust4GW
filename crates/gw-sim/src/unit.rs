@@ -28,6 +28,9 @@ pub(crate) const WALKING_SPEED: f32 = 290.0;
 /// Time between two attacks, and for attack skills.
 // Utils.au3: GetWeaponAttackTime, that of a sword
 pub(crate) const ATTACK_TIME: Duration = ms(1_330);
+/// They have energy without using it, but nobody wrote down how much. This is what every character has without armor.
+// https://wiki.guildwars.com/wiki/Minion and https://wiki.guildwars.com/wiki/Energy
+const ENERGY_OF_MINION: u32 = 20;
 
 pub(crate) struct Unit {
     /// Without health and energy: see [`Unit::shown`].
@@ -359,6 +362,8 @@ pub(crate) enum Doing {
 pub(crate) struct Cast {
     pub slot: usize,
     pub target: AgentId,
+    /// Where the target was last.
+    pub at: Position,
     pub begun_at: Duration,
     pub done_at: Duration,
 }
@@ -633,6 +638,7 @@ impl Unit {
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.speed, unit.reach) = (speed_of(&fighter, unit.speed), minion.reach);
         (unit.fighter, unit.minion) = (fighter, Some(state));
+        (unit.energy, unit.max_energy) = (ENERGY_OF_MINION as f32, ENERGY_OF_MINION);
         unit
     }
 

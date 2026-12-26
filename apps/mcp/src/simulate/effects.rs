@@ -67,6 +67,102 @@ const PROJECTILES: [&str; 23] = [
     "Water Trident",
 ];
 
+/// Their user goes on when the target dies, because they are for the place where it is. All but Panic are from
+/// https://wiki.guildwars.com/wiki/Fail. Recorded foes finished 56 Panics whose target had died.
+const FOR_PLACE: [&str; 32] = [
+    "Breath of Fire",
+    "Celestial Storm",
+    "Chaos Storm",
+    "Churning Earth",
+    "Deep Freeze",
+    "Defile Enchantments",
+    "Desecrate Enchantments",
+    "Dragon's Stomp",
+    "Earthquake",
+    "Eruption",
+    "Feast of Corruption",
+    "Fire Storm",
+    "Fireball",
+    "Ice Spikes",
+    "Icicles",
+    "Maelstrom",
+    "Meteor",
+    "Meteor Shower",
+    "Panic",
+    "Phoenix",
+    "Plague Sending",
+    "Ray of Judgment",
+    "Rodgort's Invocation",
+    "Rust",
+    "Sandstorm",
+    "Savannah Heat",
+    "Searing Flames",
+    "Searing Heat",
+    "Shadow of Fear",
+    "Snow Storm",
+    "Spirit Rift",
+    "Unsteady Ground",
+];
+/// What they do more under some condition comes in one hit or heal with the rest. In recordings each use of the first three did so, but
+/// Mind Burn, Mind Freeze, Aftershock and Wielder's Boon came twice. The wiki tells it only of the last one. Banish deals double damage.
+const IN_ONE: [&str; 4] = [
+    "Channeled Strike",
+    "Signet of Rejuvenation",
+    "Word of Healing",
+    "Banish",
+];
+
+/// They give health without healing: nothing makes it more or less, and spirits get it too. From the texts of the skills and
+/// https://wiki.guildwars.com/wiki/Health_gain, without those that heal by their text (Adoration, Healing Hands and Vital Boon). The
+/// pages of Taste of Pain and Way of Perfection say that they give health "contrary to the concise description". Of Blood Bond only the health for hits is like that. Recorded spirits got theirs each time.
+const GIVES_HEALTH: [&str; 45] = [
+    "\"Fall Back!\"",
+    "\"Help!\"",
+    "\"I'll Be Back!\"",
+    "\"Incoming!\"",
+    "\"Victory Is Mine!\"",
+    "Abaddon's Favor",
+    "Animate Vampiric Horror",
+    "Aria of Restoration",
+    "Ballad of Restoration",
+    "Caretaker's Charge",
+    "Chomp",
+    "Consume Corpse",
+    "Consume Torment",
+    "Death's Retreat",
+    "Divert Hexes",
+    "Drain Enchantment",
+    "Drain Minion",
+    "Generous Was Tsungrai",
+    "Healing Seed",
+    "Hunger of the Lich",
+    "Inner Fire",
+    "Junundu Wail",
+    "Live Vicariously",
+    "Mystic Vigor",
+    "Nibble",
+    "Pious Renewal",
+    "Pious Restoration",
+    "Predator's Pounce",
+    "Predatory Season",
+    "Renewing Escape",
+    "Sacrifice Pawn",
+    "Sadist's Signet",
+    "Second Wind",
+    "Siege Devourer Feast",
+    "Signet of Lost Souls",
+    "Song of Restoration",
+    "Soul Feast",
+    "Spirit Light Weapon",
+    "Spirit World Retreat",
+    "Star Servant",
+    "Stout-Hearted",
+    "Taste of Pain",
+    "Twin Moon Sweep",
+    "Victorious Sweep",
+    "Way of Perfection",
+];
+
 /// The kind of a skill that is a disguise.
 pub const FORM: &str = "form";
 
@@ -202,7 +298,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     };
     let is_alone = reader.alone().is_some();
     for effect in skill.does.iter().filter(|_| !is_alone) {
-        let is_done = reader.of_weapon_fighters(effect).is_some()
+        let is_done = reader.of_compared(effect).is_some()
+            || reader.of_weapon_fighters(effect).is_some()
             || reader.of_healers(effect).is_some()
             || reader.pays_back(effect).is_some()
             || reader.changed(effect).is_some()
@@ -213,9 +310,20 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         }
     }
     let favor = reader.favor;
+    let is_in_one = IN_ONE.contains(&skill.name.as_str());
+    let gives_health = GIVES_HEALTH.contains(&skill.name.as_str());
     let mut exposes = skill.does.iter().filter(|effect| is_while_used(effect));
     let exposed = exposes.find_map(|effect| Some(reader.number(&effect.amount)? as i32));
     let (mut deeds, missing) = reader.end();
+    if is_in_one {
+        let is_it = |deed: &&mut Deed| matches!(deed.what, Does::Damage(..) | Does::Heal(_));
+        for deed in deeds.iter_mut().filter(is_it).skip(1) {
+            deed.joins = true;
+        }
+    }
+    if gives_health {
+        deeds = deeds.into_iter().map(Deed::without_healing).collect();
+    }
     let mut heals_aside = false;
     let is_of_monk = skill.list == "monk";
     // Those without a target heal whoever uses them, see https://wiki.guildwars.com/wiki/Healing_Ring
@@ -274,9 +382,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     {
         skill_of_game = skill_of_game.without_corpse(percent as u32);
     }
-    let (name, percent) = caster_skills::PAYS_WITHOUT_CORPSE;
-    if skill.name == name {
-        skill_of_game = skill_of_game.without_corpse(percent);
+    if kind == SkillKind::Well {
+        skill_of_game = skill_of_game.without_corpse(caster_skills::WELL_WITHOUT_CORPSE);
     }
     let takes_corpse = |effect: &Effect| {
         let text = effect.text.as_deref();
@@ -311,6 +418,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     }
     if PROJECTILES.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.flies();
+    }
+    if FOR_PLACE.contains(&skill.name.as_str()) {
+        skill_of_game = skill_of_game.for_place();
     }
     let mut texts = skill.does.iter().filter_map(|it| it.text.as_deref());
     if texts.any(|text| EASY_TO_INTERRUPT.contains(&text)) {
@@ -386,6 +496,7 @@ pub fn kind_of(skill_type: &str) -> SkillKind {
         () if is("attack") => SkillKind::Attack,
         () if is("stance") => SkillKind::Stance,
         () if is("preparation") => SkillKind::Preparation,
+        () if is("glyph") => SkillKind::Glyph,
         () if is("shout") || is("echo") || is("chant") => SkillKind::Shout,
         () => SkillKind::Other,
     }
@@ -464,7 +575,8 @@ impl Reader<'_> {
             let is_always = other.only_if.is_none() && other.against.is_empty();
             // Those of one kind get something else, and the target may be one of them
             let is_always = is_always && effect.against.is_empty();
-            is_for_target && is_same && is_always && other.on == effect.on
+            let is_same_case = other.only_if == effect.only_if && other.against == effect.against;
+            is_for_target && is_same && (is_always || is_same_case) && other.on == effect.on
         })
     }
 
@@ -671,7 +783,8 @@ impl Reader<'_> {
         }
         let against: Option<Vec<_>> = effect.against.iter().map(|it| against(it)).collect();
         let against = against?;
-        if !against.is_empty() && !matches!(effect.on.as_deref(), None | Some("hit")) {
+        let can_be_against = matches!(effect.on.as_deref(), None | Some("hit" | "each second"));
+        if !against.is_empty() && !can_be_against {
             return None;
         }
         let does = self.does(effect)?;
@@ -757,12 +870,8 @@ impl Reader<'_> {
             }
             Some("end") => self.when(effect, To::Target, When::Ends, does, to)?,
             Some("each second") => {
-                for second in 1..=self.lasts(effect)?.as_secs() {
-                    let deed = Deed::new(does.clone(), to).only_if(only_if);
-                    let after = Duration::from_secs(second);
-                    self.deeds
-                        .push(Deed::new(Does::Later(after, vec![deed]), To::Target));
-                }
+                let deed = Deed::new(does, to).only_if(only_if).against(against);
+                self.does_each(effect, 1, self.lasts(effect)?, deed);
             }
             Some(text) => {
                 let seconds = text.strip_prefix("after ")?.strip_suffix(" seconds")?;
@@ -899,7 +1008,8 @@ impl Reader<'_> {
             },
             "remove_hex" | "remove_enchantment" => {
                 let is_hex = effect.what == "remove_hex";
-                match self.points(effect) {
+                let count = self.points(effect);
+                match count.or(self.number(&effect.times).map(|it| it as u32)) {
                     None | Some(1) if is_hex => Does::RemoveHex,
                     None | Some(1) => Does::RemoveEnchantment,
                     Some(count) if is_hex => Does::RemoveKind(SkillKind::Hex, count),
@@ -1121,6 +1231,27 @@ mod tests {
         assert_has(1152, 0, &["StrikeTwice(100)", "lasts: 30s"]);
     }
 
+    /// Word of Healing and Final Thrust do more to somebody below 50% health, Wielder's Boon and Mending Grip with a weapon spell on the
+    /// target. It does not matter how whoever uses them is.
+    #[test]
+    fn a_condition_about_the_target_goes_by_the_target() {
+        let below = "only_if: Always, against: [HealthBelow(50)]";
+        assert_has(282, 12, &[below]);
+        assert_has(385, 12, &[below]);
+        let with_weapon = "only_if: Always, against: [Has(Weapon)]";
+        assert_has(1265, 12, &[with_weapon]);
+        assert_has(2202, 12, &[with_weapon]);
+    }
+
+    /// Recorded: one heal of Word of Healing, but two of Wielder's Boon, which the wiki tells too.
+    #[test]
+    fn only_some_skills_do_in_one_what_they_do_more() {
+        let joins = |id| deeds(id, 12).matches("joins: true").count();
+        assert_eq!(joins(282), 1);
+        assert_eq!(joins(1225), 1);
+        assert_eq!(joins(1265), 0);
+    }
+
     /// The numbers are those of the wiki for these ranks.
     #[test]
     fn skills_do_what_the_database_says() {
@@ -1315,7 +1446,7 @@ mod tests {
         // "Stand Your Ground!", Blood Bond, Boon of Creation and Spirit's Gift
         assert_has(1589, 15, &["ArmorStanding(24)", "Party(1012.0)"]);
         let hex = "FoesAround { range: 166.0, with_target: true";
-        assert_has(835, 15, &["Struck, Deed { what: Heal(20)", hex]);
+        assert_has(835, 15, &["Struck, Deed { what: GainHealth(20)", hex]);
         assert_has(1230, 15, &["Creates, Deed { what: GainEnergy(6)"]);
         let gift = "Creates, Deed { what: GainHealth(50), to: AlliesAround(252.0)";
         assert_has(1480, 15, &[gift]);
@@ -1494,8 +1625,9 @@ mod tests {
     fn traps_wells_and_wards_wait_for_those_in_their_place() {
         let (spike_trap, well_of_suffering, against_elements) = (461, 93, 175);
         let trap = [
-            // Each second, two times
-            "Lay([Deed { what: Later(1s, [Deed { what: Damage(34, ",
+            // Two times: when it goes off and a second later
+            "Lay([Deed { what: Damage(34, ",
+            "Deed { what: Later(1s, [Deed { what: Damage(34, ",
             "Crippled",
             "KnockDown(2s)",
             "Trap",
@@ -1674,7 +1806,8 @@ mod tests {
         assert!(to.starts_with("Target"), "{glass}");
         assert_eq!(glass.matches("lasts: 30s").count(), 2, "{glass}");
         // Everybody by the own steps
-        let steps = "(EachSecond, Deed { what: Heal(13), to: Holder, only_if: HolderIs(Moving)";
+        let steps =
+            "(EachSecond, Deed { what: GainHealth(13), to: Holder, only_if: HolderIs(Moving)";
         has("\"Fall Back!\"", &[steps, "counts: Some(Hits)"]);
         has("\"Incoming!\"", &[steps]);
         has("Focused Shot", &["Disable(OthersOf(Attack), 5s)"]);

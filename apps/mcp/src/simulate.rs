@@ -5,6 +5,7 @@ mod builds;
 mod camps;
 mod caster_skills;
 mod changed_skills;
+mod compared_skills;
 mod coverage;
 mod creature_skills;
 mod eagerness;
@@ -89,15 +90,23 @@ const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
 /// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
 const ENERGY_OF_PLAYER: u32 = 70;
 const ENERGY_OF_HERO: u32 = 52;
-/// Everything but Fast Casting together: https://wiki.guildwars.com/wiki/Activation_time
-const FASTEST_CASTS: f32 = 0.75;
 /// Rank of an attribute of a foe in hard mode that nobody knows: https://guildwars.fandom.com/wiki/Hard_mode says 19 or 20, and most
 /// of those that the other wiki lists are 20. The Divine Favor of one recorded monk fits 12 better.
 const RANK_OF_FOE: u32 = 20;
 /// The same below this level. The damage of skills of 17 recorded kinds at the levels 22 to 24 fits 18 to 20, and in the middle 19.
 /// That of 27 kinds at level 26 mostly fits 20.
-const LOWER_RANK_OF_FOE: u32 = 19;
+const RANK_OF_LOW_FOE: u32 = 19;
 const HIGHER_RANK_FROM: u8 = 25;
+/// These are 16 for most foes in hard mode: 41 of 57 ranks that the wiki has for them are, and only seven 20. All recorded heals of
+/// monks and with Healing Signet fit it too.
+const LOWER_RANK_OF_FOE: u32 = 16;
+const LOWER_RANKS: [&str; 5] = [
+    bonuses::DIVINE_FAVOR,
+    bonuses::EXPERTISE,
+    "Healing Prayers",
+    "Protection Prayers",
+    "Tactics",
+];
 /// So many of a kind have to die in the recordings before a skill that none of them used counts as one they do not use. Of
 /// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
 /// skill to use. The others keep some to themselves, such as Frenzy.
@@ -127,6 +136,26 @@ const RANK_OF_TITLE: u32 = 5;
 /// In all recordings Summon Spirits gave the 87 health of this rank.
 const RANK_OF_ALLEGIANCE: u32 = 4;
 
+/// The rank of a foe in hard mode that is not in the database.
+fn usual_rank(attribute: &str, profession: Option<Profession>, level: u8) -> u32 {
+    let is_own = profession.is_some_and(|it| bonuses::primary_of(it) == attribute);
+    match attribute {
+        _ if bonuses::is_primary(attribute) && !is_own => 0,
+        _ if LOWER_RANKS.contains(&attribute) => LOWER_RANK_OF_FOE,
+        _ if level < HIGHER_RANK_FROM => RANK_OF_LOW_FOE,
+        _ => RANK_OF_FOE,
+    }
+}
+
+/// How fast a foe casts in hard mode.
+fn casting(fighter: Fighter, is_strong_boss: bool) -> Fighter {
+    if is_strong_boss {
+        fighter.casts_in(CASTS_OF_BOSSES)
+    } else {
+        fighter.long_casts_in(LONG_CAST, LONG_CASTS_IN_HARD_MODE)
+    }
+}
+
 /// Whether this one of a kind has a skill that others of it used in the recordings. See [`HARDLY_USED`].
 fn uses_it(stats: &[&Numbers], id: u32, number: usize) -> bool {
     let died: u32 = stats.iter().map(|it| it.died).sum();
@@ -138,8 +167,8 @@ fn uses_it(stats: &[&Numbers], id: u32, number: usize) -> bool {
 
 /// Whether bosses hit twice as hard and are faster with their skills.
 // https://wiki.guildwars.com/wiki/Boss: not in Prophecies
-fn are_bosses_strong(places: &[String]) -> bool {
-    !places.iter().any(|it| it == "Prophecies")
+fn are_bosses_strong(map: MapId, places: &[String]) -> bool {
+    !places.iter().any(|it| it == "Prophecies") && !MAPS_OF_USUAL_BOSSES.contains(&map.0)
 }
 
 /// The rank of the title that a skill goes by.
@@ -158,14 +187,17 @@ const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 /// of 100 on patrol.
 const MOVES_FASTER_IN_HARD_MODE: u32 = 33;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
-/// Skills of 2 seconds or more take less time in hard mode by https://wiki.guildwars.com/wiki/Hard_mode, 33 to 50% less by
-/// https://guildwars.fandom.com/wiki/Hard_mode. But foes took the full time for all of about 540 recorded ones, as Kindle Arrows,
-/// Deathly Swarm, Spirit Rift and Blood Drinker, so this has no effect.
-const LONG_CASTS_IN_HARD_MODE: f32 = 1.0;
-const LONG_CAST: Duration = Duration::from_secs(2);
-/// Bosses need half the time to cast: https://wiki-en.guildwars.com/wiki/Boss. Six of twelve recorded ones did, those of Jaya
-/// Bluffs, Haiju Lagoon and Zen Daijun. Those of Sunqua Vale, Kinya Province and Panjiang Peninsula did not, and nobody knows why.
+/// Long skills take less time in hard mode: https://wiki.guildwars.com/wiki/Hard_mode. That says 2 seconds or more, but foes took the
+/// full time for all of about 540 recorded ones of 2 seconds, as Kindle Arrows, Deathly Swarm, Spirit Rift and Blood Drinker. Those of
+/// 3, 4 and 8 seconds took 2.01, 2.68 and 5.36.
+const LONG_CASTS_IN_HARD_MODE: f32 = 0.67;
+const LONG_CAST: Duration = Duration::from_secs(3);
+/// Bosses need half the time to cast: https://wiki-en.guildwars.com/wiki/Boss. All of about 60 recorded ones did, but for those of
+/// three maps.
 const CASTS_OF_BOSSES: f32 = 0.5;
+/// Panjiang Peninsula, Kinya Province and Sunqua Vale. Their ten recorded bosses took the full time for their skills and hit as hard as
+/// other foes, such as with Oppressive Gaze for 37 instead of 74. Nobody knows why. It does not go by their level.
+const MAPS_OF_USUAL_BOSSES: [u32; 3] = [235, 236, 238];
 /// Also from that page, for bosses of Factions, Nightfall and Eye of the North. It does not say if this comes on top of
 /// [`RECHARGES_IN_HARD_MODE`], so it replaces it. Recorded bosses took as long as other foes.
 const RECHARGES_OF_BOSSES: f32 = 0.5;
@@ -1077,18 +1109,12 @@ impl<'a> Loader<'a> {
                     .map(|((_, _, name), rank)| (name.clone(), *rank)),
             )
             .collect();
-        let primary = profession.map(bonuses::primary_of);
         let rank = |name: &str| {
             if name == effects::HALF_THE_LEVEL {
                 return u32::from(level) / 2;
             }
-            let usual = match level {
-                HIGHER_RANK_FROM.. => RANK_OF_FOE,
-                _ => LOWER_RANK_OF_FOE,
-            };
-            let is_of_others = primary != Some(name) && bonuses::is_primary(name);
-            let unknown = if is_of_others { 0 } else { usual };
-            ranks.get(name).copied().unwrap_or(unknown)
+            let known = ranks.get(name).copied();
+            known.unwrap_or_else(|| usual_rank(name, profession, level))
         };
         let energy = energy_of(profession);
         // https://wiki.guildwars.com/wiki/Primary_attribute
@@ -1103,14 +1129,11 @@ impl<'a> Loader<'a> {
         if is_boss {
             fighter = fighter.health_pips(3.0);
         }
-        fighter = if is_boss && are_bosses_strong(&self.places) {
-            fighter
-                .deals(2.0)
-                .casts_in(CASTS_OF_BOSSES)
-                .recharges_in(RECHARGES_OF_BOSSES)
-        } else {
-            fighter.long_casts_in(LONG_CAST, LONG_CASTS_IN_HARD_MODE)
-        };
+        let is_strong = is_boss && are_bosses_strong(map, &self.places);
+        if is_strong {
+            fighter = fighter.deals(2.0).recharges_in(RECHARGES_OF_BOSSES);
+        }
+        fighter = casting(fighter, is_strong);
         for attribute in words::ATTRIBUTES {
             fighter = fighter.rank(attribute, rank(attribute));
         }
@@ -1448,7 +1471,6 @@ impl<'a> Loader<'a> {
             None => 0,
         };
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
-        let casts = casts.max(FASTEST_CASTS);
         // Each multiplies: a player with Essence of Celerity, 20%, and a Birthday Cupcake, 25%, was recorded with 216 of 288 while
         // Crippled. The simulated game has the limit, because it is for skills too
         let faster = own("faster_move").into_iter();
@@ -1481,7 +1503,7 @@ impl<'a> Loader<'a> {
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             .attacks_faster(attacks)
-            .casts_in(casts)
+            .faster_casts(casts)
             .recharges_in(recharges)
             .speed(SPEED)
             .moves_faster((faster * 100.0 - 100.0).round() as u32);
@@ -1907,10 +1929,15 @@ mod tests {
     #[test]
     fn bosses_of_prophecies_are_not_twice_as_strong() {
         // The campaign is one of the places of a map
-        let is_strong =
-            |campaign: &str| are_bosses_strong(&["The Northlands".to_owned(), campaign.to_owned()]);
-        assert!(is_strong("Factions"));
-        assert!(!is_strong("Prophecies"));
+        let is_strong = |map: u32, campaign: &str| {
+            let places = ["The Northlands".to_owned(), campaign.to_owned()];
+            are_bosses_strong(MapId(map), &places)
+        };
+        let (haiju, sunqua) = (237, 238);
+        assert!(is_strong(haiju, "Factions"));
+        assert!(!is_strong(haiju, "Prophecies"));
+        // Yingko the Skull Claw did 37 to spirits with Oppressive Gaze in Sunqua Vale, as others with 20 in Channeling Magic
+        assert!(!is_strong(sunqua, "Factions"));
     }
 
     /// https://wiki.guildwars.com/wiki/Aloe_Husk
@@ -1924,6 +1951,27 @@ mod tests {
         let fighter = armor_of_foe(fighter, (level, false), None, Some(&husk), seen, 0);
         assert_eq!(fighter.armor_of(DamageKind::Blunt), 3);
         assert_eq!(fighter.armor_of(DamageKind::Slashing), -37);
+    }
+
+    /// Healing Burst heals for 51 with 16 in Divine Favor, as recorded, and for 64 with 20.
+    #[test]
+    fn foes_have_a_lower_rank_in_what_protects_and_heals() {
+        let monk = Some(Profession::Monk);
+        assert_eq!(usual_rank("Healing Prayers", monk, 26), 16);
+        assert_eq!(usual_rank("Divine Favor", monk, 24), 16);
+        assert_eq!(usual_rank("Smiting Prayers", monk, 26), 20);
+        assert_eq!(usual_rank("Smiting Prayers", monk, 24), 19);
+        assert_eq!(usual_rank("Divine Favor", Some(Profession::Mesmer), 26), 0);
+    }
+
+    /// Recorded skills of 2 s took 2 s and those of 4 s took 2.68. Most bosses of Factions took half the time for all.
+    #[test]
+    fn long_skills_and_strong_bosses_are_faster_in_hard_mode() {
+        let casts = |is_strong_boss| format!("{:?}", casting(Fighter::new(28), is_strong_boss));
+        assert!(casts(true).contains(" casts_in: 0.5,"));
+        let foe = casts(false);
+        assert!(foe.contains(" casts_in: 1.0,"), "{foe}");
+        assert!(foe.contains("long_casts_in: Some((3s, 0.67))"), "{foe}");
     }
 
     #[test]

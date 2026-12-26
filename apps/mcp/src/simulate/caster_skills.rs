@@ -24,8 +24,10 @@ const SURGE_OF_OTHERS: u32 = 7 * 75;
 const SWARM_FLIES: Duration = Duration::from_secs(1);
 /// Those that it strikes after the first one.
 const SWARM_MORE: usize = 2;
-/// The database has only words for it: "Exploit nearest corpse or sacrifice 66% health".
-pub const PAYS_WITHOUT_CORPSE: (&str, u32) = ("Well of Power", 66);
+/// "If no corpse is available, the well will be created at the caster's location at the additional price of 66% of their health".
+/// Recorded foes paid it for a Well of Blood and a Well of Weariness.
+// https://wiki.guildwars.com/wiki/Well_spell
+pub const WELL_WITHOUT_CORPSE: u32 = 66;
 
 impl Reader<'_> {
     /// `None` leaves it to the rest, which may know it.
@@ -229,7 +231,7 @@ impl Reader<'_> {
             // "spirits will gain health when attacking foes hexed with this spell"
             ("Blood Bond", "heal") if effect.area.is_none() => {
                 for when in [When::Struck, When::HitBySpirit] {
-                    let heals = Deed::new(Does::Heal(points?), To::Target);
+                    let heals = Deed::new(Does::GainHealth(points?), To::Target);
                     self.does_when(foes_around(ADJACENT, true), lasts?, when, heals);
                 }
             }
@@ -333,7 +335,8 @@ mod tests {
             (
                 "Stolen Speed",
                 vec![
-                    "SlowerCast(Spells, 100), FasterSpellsOnIt(50)",
+                    "SlowerCast(Spells, 100)",
+                    "FasterSpellsOnIt(50)",
                     "FoesAround { range: 166.0, with_target: true",
                 ],
             ),
@@ -408,8 +411,8 @@ mod tests {
             (
                 "Blood Bond",
                 vec![
-                    "(Struck, Deed { what: Heal(17), to: Target",
-                    "(HitBySpirit, Deed { what: Heal(17), to: Target",
+                    "(Struck, Deed { what: GainHealth(17), to: Target",
+                    "(HitBySpirit, Deed { what: GainHealth(17), to: Target",
                     "(Dies, Deed { what: Heal(84), to: AlliesAroundHolder(166.0)",
                 ],
             ),

@@ -36,6 +36,9 @@ const COMES_LATER: f32 = 2.0;
 /// once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes with another skill to use
 /// began it at once in three quarters of 1,975 cases.
 const PAUSE: Duration = ms(350);
+/// Foes do not use a skill again so soon that has failed. Of 410 recorded ones, whose target had died or which a hex had let fail, none
+/// came earlier, and many right then. Heroes and the player try again at once. The wiki does not know this.
+const FOES_TRY_AGAIN: Duration = Duration::from_secs(6);
 /// Some heroes wait too, this often and up to so long. Of 37,326 recorded skills of heroes in fights of eighteen maps the next deed
 /// began within 0.1 s of the usual pause after 52%, 0.1 to 0.55 s later after 30%, and simulated ones did so after 84 and 4%.
 const HEROES_WAIT: f32 = 0.36;
@@ -889,9 +892,14 @@ impl World {
         }
         if let Some(cast) = unit.cast {
             if self.has_lost_target(index, cast) {
-                self.units[index].stop_cast();
-                self.units[index].doing = Doing::Nothing;
-            } else if cast.done_at <= now {
+                self.fail(index, cast);
+                return;
+            }
+            let at = self.find(cast.target).filter(|&it| self.units[it].is_up());
+            let at = at.map_or(cast.at, |it| self.units[it].agent.position);
+            let cast = Cast { at, ..cast };
+            self.units[index].cast = Some(cast);
+            if cast.done_at <= now {
                 self.finish_cast(index, cast);
             }
             return;
@@ -999,22 +1007,63 @@ impl World {
         }
     }
 
-    /// Whether the foe that a skill is for has died, which stops the skill. In recordings 616 of 8,704 skills on foes ended like
-    /// that, and none of them had to recharge. https://wiki.guildwars.com/wiki/Cancel
+    /// Whether the one that a skill is for has died, which stops the skill. In recordings 616 of 8,704 skills on foes ended like
+    /// that, and none of them had to recharge. No recorded skill on an ally was finished after its death either.
+    /// https://wiki.guildwars.com/wiki/Fail
     fn has_lost_target(&self, index: usize, cast: Cast) -> bool {
         let unit = &self.units[index];
         let skill = unit.skills.get(cast.slot).map(|slot| &slot.skill);
+        let needs_it = |skill: &SimSkill| {
+            matches!(skill.aim, Aim::Foe | Aim::Ally | Aim::OtherAlly)
+                && !skill.deeds.is_empty()
+                && !skill.is_for_place
+        };
         unit.fighter.is_some()
-            && skill.is_some_and(|skill| skill.aim == Aim::Foe && !skill.deeds.is_empty())
+            && skill.is_some_and(needs_it)
             && self
                 .find(cast.target)
                 .is_none_or(|it| !self.units[it].is_up())
+    }
+
+    /// The skill does nothing. What it cost is lost, but it does not have to recharge, and nobody has to wait after it.
+    // https://wiki.guildwars.com/wiki/Fail
+    fn fail(&mut self, index: usize, cast: Cast) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        unit.stop_cast();
+        if unit.doing == Doing::Use(cast.slot, cast.target) {
+            unit.doing = Doing::Nothing;
+        }
+        let is_foe = unit.is_foe();
+        let by = unit.id();
+        let Some(slot) = unit.skills.get_mut(cast.slot) else {
+            return;
+        };
+        let skill = slot.skill.data.id;
+        if is_foe {
+            slot.ready_at = slot.ready_at.max(now + FOES_TRY_AGAIN);
+            unit.free_at = now + PAUSE.mul_f32(self.dice.roll());
+        }
+        self.happened(Happened::SkillFailed {
+            by,
+            skill,
+            target: cast.target,
+        });
+    }
+
+    /// Whether something on it lets the skill fail that it uses now.
+    fn makes_it_fail(&mut self, index: usize, cast: Cast) -> bool {
+        let slot = self.units[index].skills.get(cast.slot);
+        let is_spell = slot.is_some_and(|slot| slot.skill.kind.is_spell());
+        let target = self.find(cast.target).filter(|_| is_spell);
+        target.is_some_and(|target| self.fails_spell(index, target))
     }
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let halves = self.units[index].skills[slot].skill.halves.0;
         let is_half = self.happens(halves);
         let on = self.find(target).map(|it| &self.units[it]);
+        let on_place = on.map(|it| it.agent.position);
         let usual = self.units[index].activation_on(&self.units[index].skills[slot].skill, on);
         let unit = &mut self.units[index];
         let cost = unit.cost_of(slot);
@@ -1032,9 +1081,12 @@ impl World {
         } else {
             usual
         };
+        // Recorded times are the exact ones, such as 0.6 s
+        let time = ms((time.as_secs_f64() * 1_000.0).round() as u64);
         let cast = Cast {
             slot,
             target,
+            at: on_place.unwrap_or(unit.agent.position),
             begun_at: self.now,
             done_at: self.now + time,
         };
@@ -1065,6 +1117,11 @@ impl World {
             skill: id,
             target,
         });
+        // Of 913 recorded failures of spells, 617 came at once. In the others the hex came during the spell
+        if self.makes_it_fail(index, cast) {
+            self.fail(index, cast);
+            return;
+        }
         if exposed != 0 {
             self.expose(index, id, exposed, time);
         }
@@ -1093,6 +1150,10 @@ impl World {
     }
 
     fn finish_cast(&mut self, index: usize, cast: Cast) {
+        if self.makes_it_fail(index, cast) {
+            self.fail(index, cast);
+            return;
+        }
         let now = self.now;
         let halves = self.units[index].skills[cast.slot].skill.halves.1;
         let by_skills = self.units[index].halves_recharge(cast.slot);
@@ -1128,10 +1189,6 @@ impl World {
             used.deeds = deeds;
         }
         let (skill, effect) = (used.data.id, used.effect);
-        let fails = used.kind.is_spell()
-            && self
-                .find(cast.target)
-                .is_some_and(|target| self.fails_spell(index, target));
         let has_rules = self.units[index].fighter.is_some();
         let breaks_chain = has_rules
             && self
@@ -1162,7 +1219,7 @@ impl World {
             // It costs energy, but does not have to recharge
             self.units[index].skills[cast.slot].ready_at = now;
         }
-        if fails || breaks_chain || !self.units[index].is_up() {
+        if breaks_chain || !self.units[index].is_up() {
             return;
         }
         let target = self.find(cast.target);
@@ -1178,6 +1235,10 @@ impl World {
             self.units.push(Unit::spirit(id, at));
         }
         let target = self.find(cast.target);
+        if used.is_for_place && !target.is_some_and(|it| self.units[it].is_up()) {
+            self.perform_at(index, cast.at, &used);
+            return;
+        }
         let Some(target) = target.filter(|&target| self.works(index, &used, target)) else {
             return;
         };

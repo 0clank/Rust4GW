@@ -247,7 +247,9 @@ A recording is only to be compared with the bot that made it. `--bot FILE` plays
 `--skills-in-order` uses the skills of the player from 1 to 8, as sweeps of bots in Python do, such as Vanquish and Visit NPCs.
 
 With `--events FOLDER` each run also writes `SEED.jsonl` into that folder, one JSON object for each line like a recording: `seen`,
-`places` twice in a second, `attack`, `skill`, `hurt` and `died`. So a run can be compared with a recording hit by hit.
+`places` twice in a second, `attack`, `skill`, `hurt` and `died`. `failed` and `interrupted` tell which skills did not work, `healed`,
+`effect` and `knocked_down` what others did, `seen` has the `master` of a spirit or minion, and `places` has under `on` the skills that
+each of the party has on. So a run can be compared with a recording hit by hit.
 
 With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
 recording does not have to be in the database, but it has to be unpacked.

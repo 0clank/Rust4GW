@@ -731,7 +731,7 @@ mod tests {
                 "Annihilator Strike",
                 vec!["StealHealth(75)", "Creature(\"Sarah\")"],
             ),
-            ("Siege Devourer Feast", vec!["Heal(200)"]),
+            ("Siege Devourer Feast", vec!["GainHealth(200)"]),
             (
                 "HYAHHHHH!",
                 vec!["FasterMove(11)", "FasterMove(22)", "FasterMove(33)"],

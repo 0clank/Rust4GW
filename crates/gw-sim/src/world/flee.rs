@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use gw_core::{AgentId, Position, SkillId, range};
 
+use super::fight::full_seconds;
 use super::{THINK, World};
 use crate::fight::{Deed, Does, To, When};
 use crate::ms;
@@ -82,7 +83,10 @@ impl World {
     /// Something that `holder` has on does what it does every second.
     pub(super) fn feel_each_second(&mut self, holder: usize) {
         let unit = &self.units[holder];
-        let felt = unit.staying.iter().filter_map(|it| {
+        let now = self.now;
+        let due = unit.staying.iter();
+        let due = due.filter(|it| full_seconds(it, now).is_some());
+        let felt = due.filter_map(|it| {
             let deeds = it.stay.on.iter();
             let deeds = deeds.filter(|(when, _)| *when == When::EachSecond);
             let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();

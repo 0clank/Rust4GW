@@ -134,6 +134,12 @@ impl Unit {
         }
     }
 
+    /// The party of a foe is only its own group. In recordings Healing Burst and Heaven's Delight healed nearly all of that in reach,
+    /// and none of about 270 others who stood there too. The wiki does not say what a party of foes is.
+    pub fn is_in_party_of(&self, other: &Self) -> bool {
+        !(self.is_foe() && other.is_foe()) || self.group() == other.group()
+    }
+
     /// A foe that has noticed the party.
     pub fn fights_party(&self) -> bool {
         self.is_awake_foe() && self.at_war & Side::PARTY.camp != 0
