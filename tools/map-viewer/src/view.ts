@@ -8,9 +8,14 @@ import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
-import type { Animal, Boss, Foe, GameMap, Group, Npc, Point } from "./world";
+import type { OutpostKind } from "./outposts";
+import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./world";
 
-export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond";
+/** Each kind can be hidden by itself. */
+export const OUTPOST_LAYERS = { town: "towns", outpost: "outposts", mission: "missionOutposts" } as const satisfies Record<OutpostKind, string>;
+type OutpostLayer = (typeof OUTPOST_LAYERS)[OutpostKind];
+
+export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond" | OutpostLayer;
 
 export const COLORS = {
   exits: "#d99a00",
@@ -21,6 +26,7 @@ export const COLORS = {
   bosses: "#8a1c2b",
   animals: "#2458a6",
   shrines: "#0b7fab",
+  outposts: "#14532d",
   beyond: "#7d2b2f",
 };
 
@@ -36,7 +42,15 @@ export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
 
 export const LAYERS: Layer[] = [
   ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond",
+  ...Object.values(OUTPOST_LAYERS),
 ];
+
+/** Drawn in white, 24 wide and high: a castle, a house and a banner with a sword. */
+export const OUTPOST_ICONS: Record<OutpostKind, string> = {
+  town: "M3 21V7h2V4h3v3h2V4h4v3h2V4h3v3h2v14h-6v-5a3 3 0 0 0-6 0v5z",
+  outpost: "M12 3l10 9h-3v9h-5v-6h-4v6H5v-9H2z",
+  mission: "M11 2h2l1 2v10h5v2h-5.500v2.500a2 2 0 1 1-3 0V16H5v-2h5V4z",
+};
 
 /** What can be pointed at or chosen. `at` is where it stands on the map. */
 export type Place =
@@ -48,6 +62,7 @@ export type Place =
   | { kind: "boss"; at: Boss }
   | { kind: "shrine"; at: GameMap["shrines"][number] }
   | { kind: "animal"; at: Animal }
+  | { kind: "outpost"; at: Outpost }
   | { kind: "group"; at: Group }
   | { kind: "area"; at: Area }
   | { kind: "point"; at: Point };
@@ -66,6 +81,8 @@ export function groupName({ number, kinds, foes }: Group): string {
   const same = differs < 0 ? first : first.slice(0, differs);
   return `Group ${number}: ${same.length > 0 ? same.join(" ") : names.join(", ")}`;
 }
+
+export const exitName = ({ number, to }: GameMap["exits"][number]) => `Exit ${number}${to ? ` to ${to.name}` : ""}`;
 
 /** From this zoom on, the marks of a continent have names. */
 const CLOSE = 0.012;
@@ -111,7 +128,7 @@ export class View {
   /** Whether the whole map is in view, and should stay so when the window changes its size */
   private whole = true;
   private readonly pictures = new Pictures();
-  private readonly icons = new Map<Kind, Path2D>();
+  private readonly icons = new Map<string, Path2D>();
   private seen = new WeakMap<Npc, { marks: Marks; of: string | null }>();
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
@@ -374,6 +391,11 @@ export class View {
     return npc.kind === "others" || isFar ? Math.max(5.5, this.size()) : Math.max(9, this.size() * 1.1);
   }
 
+  /** Half the width of the mark. Towns are larger, as on the map of the game. */
+  private outpostSize({ kind }: Outpost) {
+    return Math.max(kind === "town" ? 11 : 8, this.size() * (kind === "town" ? 1.4 : 1.15));
+  }
+
   /** Where the signs of an NPC are: their middles and how far each reaches. */
   private signSpots(npc: Npc, count: number) {
     const reach = this.size() < 6 ? 5 : 7;
@@ -395,6 +417,7 @@ export class View {
       ...map.npcs.filter((npc) => this.shown.has(npc.kind) || this.signs(npc).length > 0).map((at) => ({ kind: "npc", at }) as const),
       ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
+      ...map.outposts.filter(({ kind }) => this.shown.has(OUTPOST_LAYERS[kind])).map((at) => ({ kind: "outpost", at }) as const),
     ];
   }
 
@@ -443,8 +466,11 @@ export class View {
     for (const group of together) this.outline(group);
     if (this.shown.has("patrols")) this.patrols(together);
     const marks = this.marks();
-    for (const place of marks) this.mark(place);
+    const [outposts, others] = [marks.filter(({ kind }) => kind === "outpost"), marks.filter(({ kind }) => kind !== "outpost")];
+    for (const place of others) this.mark(place);
     for (const group of together) this.drawAmbushes(group);
+    // There are few of them, and many foes around them
+    for (const place of outposts) this.mark(place);
     if (this.chosen) this.ring(this.chosen);
     if (this.chosen?.kind === "foe" || this.chosen?.kind === "group") this.cameFrom(this.chosen);
     this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
@@ -566,6 +592,14 @@ export class View {
       pen.fillStyle = "#fff";
       pen.fillRect(-half * 0.18, -half * 0.62, half * 0.36, half * 1.24);
       pen.fillRect(-half * 0.62, -half * 0.18, half * 1.24, half * 0.36);
+    } else if (place.kind === "outpost") {
+      const half = this.outpostSize(place.at);
+      pen.fillStyle = COLORS.outposts;
+      for (let i = 0; i < 6; i++) pen.lineTo(half * 1.12 * Math.sin((i * Math.PI) / 3), half * 1.12 * Math.cos((i * Math.PI) / 3));
+      pen.closePath();
+      pen.fill();
+      pen.stroke();
+      this.icon(OUTPOST_ICONS[place.at.kind], half);
     } else if (place.kind === "animal") {
       const half = Math.max(7, size * 1.1);
       pen.fillStyle = COLORS.animals;
@@ -582,6 +616,7 @@ export class View {
     } else if (place.kind === "npc" || place.kind === "foe") {
       const { looks, profession } = place.at;
       const kind = place.kind === "npc" ? place.at.kind : undefined;
+      const icon = kind && lookOf(kind).icon;
       const half = place.kind === "npc" ? this.npcSize(place.at) : place.at.boss ? size * 1.4 : size;
       const isAmbush = place.kind === "foe" && ambushOf(place.at) !== null;
       pen.fillStyle = kind ? lookOf(kind).color : isAmbush ? COLORS.ambush : COLORS.foes;
@@ -605,8 +640,8 @@ export class View {
         pen.beginPath();
         pen.arc(0, 0, half * 0.5, 0, 2 * Math.PI);
         pen.fill();
-      } else if (kind && lookOf(kind).icon) {
-        if (half >= 8) this.icon(kind, half);
+      } else if (icon) {
+        if (half >= 8) this.icon(icon, half);
       } else if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, "#fff");
       if (place.kind === "npc") this.drawSigns(place.at);
     }
@@ -637,10 +672,10 @@ export class View {
     }
   }
 
-  private icon(kind: Kind, half: number) {
+  private icon(drawn: string, half: number) {
     const { pen } = this;
-    let path = this.icons.get(kind);
-    if (!path) this.icons.set(kind, path = new Path2D(lookOf(kind).icon));
+    let path = this.icons.get(drawn);
+    if (!path) this.icons.set(drawn, path = new Path2D(drawn));
     pen.save();
     const scale = (half * 1.3) / 24;
     pen.scale(scale, scale);
@@ -719,8 +754,10 @@ export class View {
     const add = (text: string, at: Point) => wanted.push({ text, at, gap, of: [at], owner: at });
     const areas = this.map?.areas ?? [];
     // On a whole continent the names of the maps matter, and those of the marks only from closer
+    const settled = marks.flatMap((place) => (place.kind === "outpost" ? [place.at] : []));
     if (areas.length > 0 && this.zoom < CLOSE) [marks, together] = [[], []];
-    for (const place of marks) if (place.kind === "exit") add(`Exit ${place.at.number}`, place.at);
+    for (const kind of ["town", "mission", "outpost"]) for (const at of settled) if (at.kind === kind) add(at.name, at);
+    for (const place of marks) if (place.kind === "exit") add(exitName(place.at), place.at);
     for (const place of marks) if (place.kind === "door") add("Door", place.at);
     for (const group of together) {
       const of = group.foes.length > 0 ? group.foes : [group];
@@ -745,21 +782,7 @@ export class View {
       return first === undefined || last === undefined ? [] : [[x + first - reach, y + high - reach, x + last + reach, y + high + reach]];
     });
     for (const { half, x, y } of triangles) taken.push([x - half, y - half, x + half, y + half]);
-    pen.textAlign = "center";
-    pen.lineWidth = 4;
-    pen.strokeStyle = "rgba(28, 40, 46, 0.85)";
-    for (const area of areas) {
-      const [x, y] = this.toScreen(area);
-      const text = areaName(area);
-      const half = pen.measureText(text).width / 2 + 3;
-      if (taken.some(([l, t, r, b]) => x - half < r && x + half > l && y - 9 < b && y + 9 > t)) continue;
-      taken.push([x - half, y - 9, x + half, y + 9]);
-      pen.strokeText(text, x, y);
-      pen.fillStyle = "#fff";
-      pen.fillText(text, x, y);
-    }
-    pen.textAlign = "left";
-    for (const { text, at, gap, owner } of wanted) {
+    const write = ({ text, at, gap, owner }: (typeof wanted)[number]) => {
       const [x, y] = this.toScreen(at);
       const width = pen.measureText(text).width + 10;
       const away = (left: number, top: number, [px, py]: [number, number]) =>
@@ -778,7 +801,7 @@ export class View {
         left >= 4 && top >= 4 && left + width <= this.width - 4 && top + height <= this.height - 4 &&
         taken.every(([l, t, r, b]) => left >= r || left + width <= l || top >= b || top + height <= t) &&
         marked.every((other) => other.owner === owner || other.of.every((mark) => away(left, top, mark) > away(left, top, [x, y]))));
-      if (!free) continue;
+      if (!free) return;
       const [left, top] = free;
       taken.push([left, top, left + width, top + height]);
       pen.fillStyle = "rgba(255, 255, 255, 0.92)";
@@ -787,7 +810,35 @@ export class View {
       pen.fill();
       pen.fillStyle = EDGE;
       pen.fillText(text, left + 5, top + height / 2 + 0.5);
+    };
+    // Those of a continent in their order: its towns, the maps and all others
+    const towns = new Set<Point>(areas.length > 0 ? settled.filter(({ kind }) => kind === "town") : []);
+    for (const one of wanted) if (towns.has(one.owner)) write(one);
+    if (areas.length > 0) {
+      for (const outpost of settled) {
+        const [x, y] = this.toScreen(outpost);
+        const half = this.outpostSize(outpost);
+        taken.push([x - half, y - half, x + half, y + half]);
+      }
     }
+    pen.textAlign = "center";
+    pen.lineWidth = 4;
+    pen.strokeStyle = "rgba(28, 40, 46, 0.85)";
+    // Where there is nothing but a town, its own name is enough
+    const named = new Set(settled.map(({ map }) => map));
+    for (const area of areas.filter(({ maps }) => !maps.every(({ id }) => named.has(id)))) {
+      const [x, middle] = this.toScreen(area);
+      const text = areaName(area);
+      const half = pen.measureText(text).width / 2 + 3;
+      const y = [middle, middle - 18, middle + 18].find((y) => taken.every(([l, t, r, b]) => x - half >= r || x + half <= l || y - 9 >= b || y + 9 <= t));
+      if (y === undefined) continue;
+      taken.push([x - half, y - 9, x + half, y + 9]);
+      pen.strokeText(text, x, y);
+      pen.fillStyle = "#fff";
+      pen.fillText(text, x, y);
+    }
+    pen.textAlign = "left";
+    for (const one of wanted) if (!towns.has(one.owner)) write(one);
     pen.restore();
   }
 }

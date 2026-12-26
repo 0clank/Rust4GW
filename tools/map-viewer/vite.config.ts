@@ -7,4 +7,6 @@ export default defineConfig({
   appType: "mpa",
   // The built page works from any folder
   base: "./",
+  // The lists of outposts and exits belong to the bots
+  server: { fs: { allow: [".", "../../crates/gw-data/src"] } },
 });

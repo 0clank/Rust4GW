@@ -7,10 +7,12 @@ import { middle, type Piece } from "./ground";
 import { heightsOf, unpack, type Landscape } from "./landscape";
 import { allLinks, splitAt, splitHeights, type Ground } from "./portal";
 import { isKind, type Kind as NpcKind } from "./kinds";
+import { OUTPOSTS, placesOf, type About as AboutOutpost } from "./outposts";
 import portals from "./portals.json";
 import { inOrder, shortName, whatOf, type MapEntry, type What } from "./names";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
+import { WAYS } from "./ways";
 
 export interface Point {
   x: number;
@@ -21,6 +23,23 @@ export interface Exit extends Point {
   number: number;
   /** It stands in ground that cannot be reached */
   beyond: boolean;
+  /** The map behind it, if it is known */
+  to: Behind | null;
+}
+
+export interface Behind {
+  id: number;
+  name: string;
+  /** Null if it is no town or outpost */
+  outpost: AboutOutpost | null;
+}
+
+/** A town or an outpost, seen from outside. */
+export interface Outpost extends Point, AboutOutpost {
+  /** The number of its map */
+  map: number;
+  /** Its own ground is known. Otherwise it is drawn at its exit, or in the middle of its map */
+  isSure: boolean;
 }
 
 /** A level of the ground that was closed at some time. */
@@ -212,6 +231,8 @@ export interface GameMap {
   bosses: Boss[];
   /** Only those of Factions and Nightfall are known */
   shrines: Shrine[];
+  /** All of a continent, or the others on the ground of a map */
+  outposts: Outpost[];
   animals: Animal[];
   /** Kinds that can be tamed here, with their level. By the wiki, which does not say where they stand */
   tameable: string[];
@@ -223,6 +244,11 @@ export interface GameMap {
 
 /** The exits of each map by its number, as [x, y]. From GWToolboxpp, see NOTICE.md. */
 const PORTALS: Partial<Record<string, number[][]>> = portals;
+
+const portalsOf = (map: number): Point[] => (PORTALS[String(map)] ?? []).map(([x = 0, y = 0]) => ({ x, y }));
+
+/** An exit in the list of the ways and one of the ground are the same if they are not further apart. */
+const SAME_EXIT = 300;
 
 /** A shrine stands beside the ground: 87 to 106 away from it on all maps that were recorded. */
 const BESIDE_SHRINE = 200;
@@ -340,9 +366,13 @@ export class World {
     const notes: Note[] = [];
     const animals: Animal[] = [];
     const shrines: Shrine[] = [];
+    const outposts: Outpost[] = [];
     for (const area of areas) {
       const move = <T extends Point>(at: T): T => ({ ...at, x: at.x + area.east, y: at.y + area.north });
       shrines.push(...this.shrines(area.landscape).map((at) => ({ ...move(at), beyond: false })));
+      // Until the ground is there, they are at their exits
+      const middle = inMap(area, area);
+      outposts.push(...this.outposts(area.landscape, undefined, middle).map(move));
       for (const { id } of area.maps) {
         const standing = this.npcs(id);
         npcs.push(...standing.map(move));
@@ -357,13 +387,13 @@ export class World {
     }
     return {
       id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
-      doors: [], npcs, groups, notes, shrines, animals, tameable: [], areas, recorded: false,
+      doors: [], npcs, groups, notes, shrines, outposts, animals, tameable: [], areas, recorded: false,
       bosses: this.bosses("p.continent = ?", bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
     };
   }
 
   /** Unpacks the ground of a continent, one landscape after the other. Stops when `wanted` says no. */
-  async unpackAreas({ areas }: GameMap, wanted: () => boolean) {
+  async unpackAreas({ areas, outposts }: GameMap, wanted: () => boolean) {
     for (const area of areas) {
       const land = await this.landscape(area.landscape);
       if (!wanted()) return;
@@ -372,6 +402,10 @@ export class World {
       const [first = new Set(), ...others] = this.beyond(area.landscape, land).values();
       area.beyond = new Set([...first].filter((place) => others.every((beyond) => beyond.has(place))));
       area.land = land;
+      for (const { map, x, y, isSure } of this.outposts(area.landscape, land)) {
+        const outpost = outposts.find((one) => one.map === map);
+        if (outpost) Object.assign(outpost, { x: x + area.east, y: y + area.north, isSure });
+      }
       // Lets the page draw it and answer the mouse
       await new Promise((resolve) => setTimeout(resolve));
     }
@@ -384,11 +418,69 @@ export class World {
       file,
     ).map((r): Owner => ({
       id: Number(r.map),
-      portals: (PORTALS[String(r.map)] ?? []).map(([x = 0, y = 0]) => ({ x, y })),
+      portals: portalsOf(Number(r.map)),
       known: this.bossesOf(Number(r.map)),
       kind: r.kind as Kind,
     }));
     return beyondOf(maps, land.ground, land.exits);
+  }
+
+  /**
+   * The towns and outposts on this ground, with the X and Y of its maps. Without the ground, or without a known exit in `land`, they
+   * are at the exits or at `middle`.
+   */
+  private outposts(file: number, land: SplitLand | undefined, middle: Point = { x: 0, y: 0 }): Outpost[] {
+    const maps = this.rows("SELECT map FROM map_place WHERE landscape = ? ORDER BY map", file).map((r) => Number(r.map));
+    const settled = maps.filter((map) => OUTPOSTS.has(map)).map((id) => ({
+      id,
+      portals: portalsOf(id),
+      gates: (WAYS.get(id) ?? []).filter((way) => way.isGate && maps.includes(way.to)),
+    }));
+    const found = land && settled.length > 0 ? placesOf(settled, land.ground, land.exits) : undefined;
+    return settled.flatMap(({ id, portals }) => {
+      const about = OUTPOSTS.get(id);
+      const { x, y, isSure } = found?.get(id) ?? { ...(portals[0] ?? middle), isSure: false };
+      return about ? [{ ...about, map: id, x, y, isSure }] : [];
+    });
+  }
+
+  /** The map behind an exit. The list of the ways can name another map on the same ground, so what the wiki says counts more. */
+  private behind(map: number, exit: Point): Behind | null {
+    const ways = (WAYS.get(map) ?? []).map((way) => ({ way, far: Math.hypot(way.x - exit.x, way.y - exit.y) }));
+    const [nearest] = ways.filter(({ far }) => far < SAME_EXIT).sort((a, b) => a.far - b.far);
+    if (!nearest) return null;
+    const { to } = nearest.way;
+    const isNextTo = (id: number) => this.rows(
+      `SELECT 1 FROM area_exit e JOIN area a ON a.id = e.area JOIN map one ON one.location = a.location JOIN map other ON other.location = e.leads_to
+       WHERE (one.id = ?1 AND other.id = ?2) OR (one.id = ?2 AND other.id = ?1) LIMIT 1`,
+      map, id,
+    ).length > 0;
+    const alike = this.placed
+      ? this.rows("SELECT o.map FROM map_place p JOIN map_place o ON o.landscape = p.landscape WHERE p.map = ? AND o.map <> ? ORDER BY o.map", to, map).map((r) => Number(r.map))
+      : [];
+    const linked = [to, ...alike].find(isNextTo);
+    // The wiki knows all exits of both, and this one is not among them
+    if (linked === undefined && this.hasKnownExits(map) && this.hasKnownExits(to)) return null;
+    const id = linked ?? to;
+    const [about] = this.rows("SELECT m.id, l.name FROM map m LEFT JOIN location l ON l.id = m.location WHERE m.id = ?", id);
+    return about ? { id, name: shortName(mapName(about)), outpost: OUTPOSTS.get(id) ?? null } : null;
+  }
+
+  private hasKnownExits(map: number): boolean {
+    return this.rows("SELECT 1 FROM map m JOIN area a ON a.location = m.location JOIN area_exit e ON e.area = a.id WHERE m.id = ? LIMIT 1", map).length > 0;
+  }
+
+  /** Which kinds of NPCs are in a town or an outpost, by the wiki. */
+  npcKindsAt({ page }: AboutOutpost): NpcKind[] {
+    // A database from before it had them
+    if (has(this.db, "wiki_npc_location", "npc_kind") < 2) return [];
+    return this.rows(
+      `SELECT k.name FROM npc_kind k WHERE k.name <> 'others' AND k.name IN (
+         SELECT w.kind FROM wiki_npc_location n JOIN location l ON l.id = n.location JOIN wiki_npc_is w ON w.wiki_npc = n.npc
+         WHERE l.name = ? AND n.only_if IS NULL
+       ) ORDER BY k.place`,
+      page,
+    ).flatMap((r) => (isKind(String(r.name)) ? [String(r.name) as NpcKind] : []));
   }
 
   /** `which` picks the places. Their X and Y are those of the continent. */
@@ -443,7 +535,7 @@ export class World {
       id,
     );
     if (!about) throw new Error(`Map ${id} is not in this database.`);
-    const map: Omit<GameMap, "beyond" | "exits" | "shrines"> & { exits: Omit<Exit, "beyond">[] } = {
+    const map: Omit<GameMap, "beyond" | "exits" | "shrines"> & { exits: (Point & { number: number })[] } = {
       id,
       name: mapName(about),
       region: text(about.region),
@@ -476,6 +568,7 @@ export class World {
       groups: this.groups(id),
       notes: this.notes(id),
       doors: [],
+      outposts: [],
       bosses: this.bossesOf(id),
       animals: this.animals(id),
       tameable: this.tameable(id),
@@ -508,8 +601,10 @@ export class World {
     const near = [...map.pieces].filter(([place]) => !out.has(place)).map(([, piece]) => piece);
     const doors = this.doors(id, map.pieces, out);
     const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
+    const land = place && (await this.landscape(Number(place.landscape)));
+    if (land) map.outposts = this.outposts(Number(place.landscape), land).filter((outpost) => outpost.map !== id);
     const shrines = (place ? this.shrines(Number(place.landscape)) : []).map((at) => ({ ...at, beyond: out.size > 0 && !isNear(near, at, BESIDE_SHRINE) }));
-    return { ...map, beyond: out, doors, shrines, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit) })) };
+    return { ...map, beyond: out, doors, shrines, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit), to: this.behind(id, exit) })) };
   }
 
   private doors(map: number, pieces: Map<number, Piece>, beyond: Set<number>): Door[] {
@@ -679,7 +774,7 @@ function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
 /** Brings the places of the maps into the copy of world.db in the browser, with the maps that it does not know. */
 function addPlaces(db: Database, ground: Database) {
   db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north, kind, what)");
-  // The program has the names without the signs in them: "Beacons Perch" is "Beacon's Perch" there
+  // The program has the names without the signs in them: "Beacons Perch" is "Beacon's Perch" in the wiki
   const plain = (name: SqlValue | undefined) => String(name).replace(/ Default$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const known = Map.groupBy(
     rowsOf(db, "SELECT l.id, l.name, a.type FROM location l LEFT JOIN area a ON a.location = l.id ORDER BY a.type IS NULL"),
@@ -687,15 +782,23 @@ function addPlaces(db: Database, ground: Database) {
   );
   const places = rowsOf(ground, "SELECT * FROM map_place");
   const alike = Map.groupBy(places, (r) => plain(shortName(String(r.name))));
+  const lands = Map.groupBy(places.filter((r) => !OUTPOSTS.has(Number(r.map))), (r) => r.landscape);
   for (const r of places) {
-    const same = known.get(plain(r.name)) ?? [];
-    if (same.length === 0) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [r.name!]);
-    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, same[0]?.name ?? r.name!]);
+    const outpost = OUTPOSTS.get(Number(r.map));
+    // Some names of the program have mistakes, such as "Amtz Basin"
+    const name = outpost?.name ?? String(r.name);
+    const same = known.get(plain(name)) ?? [];
+    if (same.length === 0) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [name]);
+    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, same[0]?.name ?? name]);
     const types = new Set(same.map((of) => String(of.type)));
     const others = (alike.get(plain(shortName(String(r.name)))) ?? []).filter((other) => other !== r).map((other) => String(other.name));
+    const isSettled = outpost !== undefined && outpost.kind !== "mission";
+    const kind = isSettled ? "town" : kindOf(name, types);
+    // The only map of a landscape that is no outpost is its land, even if the wiki writes its name differently
+    const isLand = !outpost && kind === "town" && lands.get(r.landscape!)?.length === 1;
     db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
-      kindOf(String(r.name), types), whatOf(String(r.name), others, types),
+      isLand ? "land" : kind, isSettled ? outpost.kind : whatOf(name, others, types) ?? (outpost ? "outpost" : "area"),
     ]);
   }
   db.run("COMMIT");

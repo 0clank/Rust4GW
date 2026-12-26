@@ -23,6 +23,11 @@ test("of maps with the same name the one with foes comes first", () => {
   expect([map(246, "Zen Daijun", "area", 0), map(213, "Zen Daijun", "mission", 5)].sort(inOrder)[0]!.id).toBe(213);
 });
 
+test("an area comes before the town with its name", () => {
+  const all = [map(303, "Cavalon", "outpost", 0), map(193, "Cavalon", "town", 0), map(1, "Cavalon", "area", 0)];
+  expect(all.sort(inOrder).map(titleOfMap)).toEqual(["Cavalon (1), area", "Cavalon (193), town", "Cavalon (303), outpost"]);
+});
+
 test("a map without foes points to those on the same ground", () => {
   const all = [map(216, "Nahpui Quarter", "mission", 0), map(265, "Nahpui Quarter", "area", 111), map(9, "Far", "area", 3, 2), map(8, "Unplaced", null, 0, null), map(7, "Too", null, 4, null)];
   expect(foesElsewhere(216, all).map(({ id }) => id)).toEqual([265]);
