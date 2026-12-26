@@ -103,8 +103,8 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `consumable`, `consumable_effect` | From the wiki: what conset, sweets and the like give, by the effect that a recording shows, in the words of `skill_effect` |
 | `seen_build`, `seen_build_skill`, `seen_build_rank`, `seen_build_value` | Recorded: each skill bar of the party, how long it was in fights, how often it used each skill in them, its ranks without and with consumables, its health and energy, and how far heroes stood from the player. All visits together, without names |
 | `seen_party_speed`, `seen_party_effect`, `seen_spirit` | Recorded: how fast the party walked with which effects, how long effects on it lasted, and how often its spirits attacked |
-| `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted, and why. A guess |
-| `foe_weapon` | By hand: how much stronger or weaker the weapon of a foe is than usual for its level and profession, in percent, worked out from the points of its hits, and why |
+| `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted or from their damage to spirits, and why. A guess |
+| `foe_weapon` | By hand: how much stronger or weaker the weapon of a foe is than usual for its level and profession, in percent, if nobody has looked at its item, worked out from the points of its hits, and why |
 | `foe_reach` | By hand: from how far foes attack that do so from less far than what they hold should reach, worked out from their attacks, and why |
 | `foe_equipment`, `weapon_code` | A view of what each recorded kind of foe holds and wears in hard mode: weapon, its kind of damage, its damage, reach, the other hand and armor, and for each whether it was recorded or is an estimate. For the exact items see `foe_item` |
 | `partly_seen` | By hand: maps of which no recording shows everything yet, and which part was seen. `facts` tells it. Take the row out when a recording shows the whole map |
