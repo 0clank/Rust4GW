@@ -103,7 +103,7 @@ mod tests {
     use super::*;
 
     fn world() -> Connection {
-        db::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+        db::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
     }
 
     /// As two recordings have it: only for those who stand, each 2 s for 5 s, on the lake in the middle of Jaya Bluffs.

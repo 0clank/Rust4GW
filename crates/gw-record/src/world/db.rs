@@ -1,13 +1,19 @@
 //! `world/world.db`, one SQLite file with everything that is known about the game. The tables are in `schema.sql`.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::fs;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Duration;
 
 use gw_core::MapId;
 use gw_data::outposts;
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, ToSql};
 
+use super::skills::{self, Skill};
 use super::{Answer, FOLDER};
 
 const FILE: &str = "world.db";
@@ -69,8 +75,91 @@ fn path(home: &Path) -> PathBuf {
     home.join(FOLDER).join(FILE)
 }
 
+thread_local! {
+    /// The database that [`keep_open`] has opened, and the folder that it is for.
+    static OPEN: RefCell<Option<(PathBuf, Rc<Kept>)>> = const { RefCell::new(None) };
+}
+
+/// The database for one question, or the one that is kept open.
+pub(super) enum Reading {
+    Own(Connection),
+    Kept(Rc<Kept>),
+}
+
+pub(super) struct Kept {
+    db: Connection,
+    /// The skills that somebody has asked for, by the question. There are many foes of the same kind on a map.
+    skills: RefCell<BTreeMap<(String, String), Vec<Skill>>>,
+}
+
+impl Deref for Reading {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        match self {
+            Self::Own(db) => db,
+            Self::Kept(kept) => &kept.db,
+        }
+    }
+}
+
+impl Reading {
+    /// The skills for which `which` is true with this value.
+    pub fn skills(&self, which: &str, value: impl Display + ToSql) -> Answer<Vec<Skill>> {
+        let ask = || skills::read(self, which, [&value]).said();
+        let Self::Kept(kept) = self else {
+            return ask();
+        };
+        let question = (which.to_owned(), value.to_string());
+        if let Some(known) = kept.skills.borrow().get(&question) {
+            return Ok(known.clone());
+        }
+        let found = ask()?;
+        kept.skills.borrow_mut().insert(question, found.clone());
+        Ok(found)
+    }
+}
+
+/// While somebody has this, all questions of this thread go to the same open database. See [`keep_open`].
+#[must_use = "the database is closed when this is dropped"]
+pub struct KeptOpen {
+    /// It belongs to the thread that made it.
+    _thread: std::marker::PhantomData<Rc<()>>,
+}
+
+impl Drop for KeptOpen {
+    fn drop(&mut self) {
+        OPEN.with_borrow_mut(Option::take);
+    }
+}
+
+/// Opening the database takes longer than most questions, because SQLite reads all tables and views first. So whoever has many
+/// questions keeps it open, but not for longer than that: on Windows nobody can replace the file meanwhile, as `git pull` does.
+pub fn keep_open(home: &Path) -> Answer<KeptOpen> {
+    let kept = Rc::new(Kept {
+        db: open(home)?,
+        skills: RefCell::default(),
+    });
+    OPEN.with_borrow_mut(|it| *it = Some((home.to_owned(), kept)));
+    Ok(KeptOpen {
+        _thread: std::marker::PhantomData,
+    })
+}
+
 /// Only for questions. Without a file, all tables are empty.
-pub(super) fn read(home: &Path) -> Answer<Connection> {
+pub(super) fn read(home: &Path) -> Answer<Reading> {
+    let kept = OPEN.with_borrow(|it| {
+        let (of, db) = it.as_ref()?;
+        (of == home).then(|| db.clone())
+    });
+    match kept {
+        Some(db) => Ok(Reading::Kept(db)),
+        None => open(home).map(Reading::Own),
+    }
+}
+
+/// As [`read`], but always a new one, for those who change how it works.
+pub(super) fn open(home: &Path) -> Answer<Connection> {
     let path = path(home);
     let db = if path.exists() {
         // Not read only: after a crash the first one who opens it has to put it in order

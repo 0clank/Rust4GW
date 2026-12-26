@@ -79,7 +79,7 @@ struct Here {
 
 /// Only those with skills for this map, because nobody knows what the others do.
 pub fn allies(home: &Path, map: u32, is_hard: bool) -> Answer<Vec<Ally>> {
-    read(&db::read(home)?, map, is_hard).said()
+    read(&*db::read(home)?, map, is_hard).said()
 }
 
 fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
