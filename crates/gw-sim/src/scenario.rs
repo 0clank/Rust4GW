@@ -41,7 +41,10 @@ pub struct Scenario {
     pub(crate) ghost: Option<SimSkill>,
     pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
-    pub(crate) commands_take: Option<Duration>,
+    pub(crate) ping_varies: Duration,
+    pub(crate) commands_take: Option<(Duration, Duration)>,
+    pub(crate) sleeps_longer: Duration,
+    pub(crate) shows_ready_after: Duration,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
     pub(crate) gold: Gold,
@@ -77,7 +80,10 @@ impl Scenario {
             ghost: None,
             deeds: Deeds::default(),
             ping: ms(50),
+            ping_varies: Duration::ZERO,
             commands_take: None,
+            sleeps_longer: Duration::ZERO,
+            shows_ready_after: Duration::ZERO,
             loading: ms(3_000),
             plans: Vec::new(),
             gold: Gold::default(),
@@ -288,9 +294,27 @@ impl Scenario {
         self
     }
 
-    /// Commands take this long to have an effect, instead of the whole ping.
-    pub fn commands_take(mut self, time: Duration) -> Self {
-        self.commands_take = Some(time);
+    /// The ping is up to this much shorter or longer, and another one every few seconds.
+    pub fn ping_varies(mut self, by: Duration) -> Self {
+        self.ping_varies = by;
+        self
+    }
+
+    /// Each command takes a time between these two to have an effect, instead of the ping.
+    pub fn commands_take(mut self, least: Duration, most: Duration) -> Self {
+        self.commands_take = Some((least, most.max(least)));
+        self
+    }
+
+    /// A bot reads so long after the end of its recharge that a skill is ready. At once if not set.
+    pub fn shows_ready_after(mut self, time: Duration) -> Self {
+        self.shows_ready_after = time;
+        self
+    }
+
+    /// Every sleep of a bot lasts up to this much longer than asked, as those of a real computer do. Exactly as long if not set.
+    pub fn sleeps_longer(mut self, most: Duration) -> Self {
+        self.sleeps_longer = most;
         self
     }
 

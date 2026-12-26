@@ -69,7 +69,7 @@ impl Game for Sim {
             std::thread::sleep(time);
         } else {
             let mut world = self.lock();
-            let end = world.now() + time;
+            let end = world.now() + world.length_of_sleep(time);
             world.pass_time_to(end);
         }
     }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
-use super::choose::{Looked, begins_to_attack};
+use super::choose::{Looked, SAME_FIGHT, begins_to_attack};
 use super::contagion::is_of_same_kind;
 use super::shots::lands_after;
 use super::units::{Due, Mark, shown_of};
@@ -280,6 +280,10 @@ const BEGINS_LATE: [Duration; 10] = [
     ms(330),
     ms(380),
 ];
+/// A hero that had done nothing for 4 s and begins with an attack thinks of a skill so long after it, this often, and else at any time in the
+/// attack. Of 677 recorded skills after such attacks 21% began within 0.75 s, 57% from there to 1.2 s, and 22% in the 0.8 s after that. After
+/// other attacks each time is as likely as the next. The wiki has nothing about it.
+const FIRST_ATTACK_GOES_ON: (f32, Duration, Duration) = (0.45, ms(750), ms(400));
 /// So long after it was made does a spirit begin to block attacks.
 // https://wiki.guildwars.com/wiki/Displacement says 2 to 3 s. In 22 recordings the party got its effect 2.0 s after the spirit in 96%
 // of 955 cases, all members at once. Until then 72% of the attacks by hand hit, and then 25%
@@ -311,7 +315,12 @@ impl World {
         let part = part + f32::from(u8::from(thinks_late));
         let unit = &mut self.units[index];
         let (time, skill) = unit.next_attack();
-        unit.next_hit = now + time + late;
+        // The player begins each attack exactly at the end of the last one, which can be between two steps of time
+        let begins = match index == 0 && unit.next_hit + TICK > now {
+            true => unit.next_hit.min(now),
+            false => now,
+        };
+        unit.next_hit = begins + time + late;
         if unit.is_foe() && begins_to_attack(unit, now) && !unit.used_skill_last {
             unit.attacks_until = now + time.mul_f32(part);
         }
@@ -332,6 +341,9 @@ impl World {
     pub(super) fn begins_attack(&mut self, index: usize) {
         let now = self.now;
         self.drop_item(index);
+        if self.units[index].is_hero() {
+            self.goes_on_with_first_attack(index);
+        }
         self.units[index].fought_at = Some(now);
         self.units[index].attacked_at = Some(now);
         self.units[index].opening = None;
@@ -349,6 +361,26 @@ impl World {
         }
         self.happened(Happened::Attacks { by, target });
         self.react_if(index, index, |on| matches!(on, When::Attacks | When::Acts));
+    }
+
+    /// See [`FIRST_ATTACK_GOES_ON`].
+    fn goes_on_with_first_attack(&mut self, index: usize) {
+        let now = self.now;
+        let hero = &self.units[index];
+        let is_long_ago = |at: Duration| at + SAME_FIGHT < now;
+        let has_rested = hero.fought_at.is_none_or(is_long_ago) && is_long_ago(hero.free_at);
+        if hero.fighter.is_none() || hero.swing.is_none() || !has_rested {
+            return;
+        }
+        let (often, least, more) = FIRST_ATTACK_GOES_ON;
+        let time = match self.comes_true(often) {
+            true => least + more.mul_f32(self.dice.roll()),
+            false => {
+                let time = self.units[index].attack_time();
+                time.mul_f32(self.dice.roll())
+            }
+        };
+        self.units[index].attacks_until = now + time;
     }
 
     /// Attacks that land now, spirits, what ends, and what was to happen later.

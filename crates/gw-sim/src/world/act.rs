@@ -240,9 +240,10 @@ const HEALERS_OVERLOOK: [(f32, f32); 3] = [(0.5, 0.05), (NOBODY_IS_HURT, 0.2), (
 /// The part of those times that is left while it could get energy. Recorded ritualists with Spirit Siphon ready and less than 82% of their
 /// energy attacked next after 29% of 863 skills with nobody hurt, and else after 17% of 517. Without this it was 46 and 27%.
 const OVERLOOKS_ENERGY: f32 = 0.45;
-/// The part of those times that is left for its first deed in a fight. In recordings of twenty maps 16% of 2,487 mesmers and necromancers
-/// began a fight with an attack, no matter how long ago their last skill was. Without this it was 22%.
-const OVERLOOKS_AT_FIRST: f32 = 0.75;
+/// The part of those times that is left for the first deed of the first hero in a fight, and for that of the others. In recordings of twenty
+/// maps 16% of 2,487 mesmers and necromancers began a fight with an attack, no matter how long ago their last skill was. Without this it was
+/// 22%. Of 490 heroes that were the first one, on their way to the foes, 13% did, and with 0.75 for all of them 23%.
+const OVERLOOKS_AT_FIRST: (f32, f32) = (0.45, 0.75);
 /// The part of those times when it still thinks of what it uses all the time. Recorded mesmers attacked after 19% of their skills with
 /// Unnatural Signet ready, and ritualists with Armor of Unfeeling too. Without this it was 27 and 29%.
 const REMEMBERS_USUAL_SKILLS: f32 = 0.5;
@@ -1043,7 +1044,8 @@ impl World {
             };
             let last = self.units[index].fought_at;
             let overlooks = match last.is_none_or(|at| at + COMBAT_ENDS_AFTER < self.now) {
-                true => overlooks * OVERLOOKS_AT_FIRST,
+                true if self.is_in_combat() => overlooks * OVERLOOKS_AT_FIRST.1,
+                true => overlooks * OVERLOOKS_AT_FIRST.0,
                 false => overlooks,
             };
             let only = if goes_on {

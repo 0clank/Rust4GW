@@ -59,6 +59,8 @@ const THINK: Duration = ms(100);
 
 /// From the last death, or from resigning, to the defeat.
 const DEFEAT_TIME: Duration = ms(1_000);
+/// So long is the ping the same, see [`Scenario::ping_varies`]. An assumption.
+const PING_STAYS: Duration = ms(5_000);
 /// From the wipe to the revival at a shrine. The wiki only says that a timer runs, and in a recording it was 10.7 s.
 const SHRINE_TIME: Duration = ms(10_000);
 /// Between the end of loading and the agents being there.
@@ -466,7 +468,12 @@ pub struct World {
     arrived_at: Duration,
 
     ping: Duration,
-    commands_take: Option<Duration>,
+    ping_varies: Duration,
+    /// What the ping is at the moment, from 0 for the shortest to 1 for the longest.
+    ping_now: f32,
+    commands_take: Option<(Duration, Duration)>,
+    sleeps_longer: Duration,
+    shows_ready_after: Duration,
     /// Commands on their way, with the time they take effect.
     commands: VecDeque<(Duration, Command)>,
     plans: Vec<Plan>,
@@ -992,7 +999,11 @@ impl World {
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
+            ping_varies: scenario.ping_varies,
+            ping_now: 0.5,
             commands_take: scenario.commands_take,
+            sleeps_longer: scenario.sleeps_longer,
+            shows_ready_after: scenario.shows_ready_after,
             commands: VecDeque::new(),
             plans: scenario.plans,
             losses: Vec::new(),
@@ -1017,6 +1028,14 @@ impl World {
         world
     }
 
+    /// As long as a sleep of this time really lasts.
+    pub(crate) fn length_of_sleep(&mut self, time: Duration) -> Duration {
+        match self.sleeps_longer.is_zero() {
+            true => time,
+            false => time + self.sleeps_longer.mul_f32(self.dice.roll()),
+        }
+    }
+
     pub(crate) fn pass_time_to(&mut self, time: Duration) {
         while self.next_tick <= time {
             self.now = self.next_tick;
@@ -1032,6 +1051,10 @@ impl World {
             return;
         }
         self.run_plans();
+        let is_measured = self.now.as_millis().is_multiple_of(PING_STAYS.as_millis());
+        if is_measured && !self.ping_varies.is_zero() {
+            self.ping_now = self.dice.roll();
+        }
         if self.is_cut_off() {
             self.commands.retain(|(at, _)| *at > self.now);
             self.remember();

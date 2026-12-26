@@ -1396,7 +1396,9 @@ fn the_player_walks_for_half_a_second_before_it_looks_again_whether_a_foe_is_in_
 #[test]
 fn commands_can_take_less_than_the_ping() {
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
-    let sim = Scenario::new(map).ping(ms(50)).commands_take(ms(20));
+    let sim = Scenario::new(map)
+        .ping(ms(50))
+        .commands_take(ms(20), ms(20));
     let sim = sim.start();
     assert_eq!(sim.ping(), Ok(ms(50)));
     sim.send(&Command::Move(Position::new(500.0, 0.0))).unwrap();
@@ -1405,6 +1407,102 @@ fn commands_can_take_less_than_the_ping() {
     assert!(!is_moving());
     wait(&sim, 20);
     assert!(is_moving());
+}
+
+/// From an attack of the player to a skill that the bot sent one pause later it was 0.13 to 0.19 s in recordings, so commands do not all take
+/// equally long.
+#[test]
+fn each_command_can_take_another_time() {
+    let takes = |seed: u64| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(map).seed(seed);
+        let sim = sim.commands_take(ms(0), ms(50)).start();
+        sim.send(&Command::Move(Position::new(500.0, 0.0))).unwrap();
+        while !sim.world(|world| world.player().unwrap().is_moving()) {
+            wait(&sim, 10);
+        }
+        sim.now()
+    };
+    let all: Vec<_> = (0..100).map(takes).collect();
+    // A step of the simulation is 10 ms
+    assert!(all.iter().all(|it| *it <= ms(60)), "{all:?}");
+    for (from, to) in [(0, 20), (20, 40), (40, 60)] {
+        let within = |it: &&Duration| ms(from) < **it && **it <= ms(to);
+        let part = all.iter().filter(within).count();
+        assert!((20..=60).contains(&part), "{from}: {part}");
+    }
+}
+
+/// The recorded player used the same skill again 0.02 to 0.04 s later than a bot does that sees at once when it is ready.
+#[test]
+fn a_skill_can_show_as_ready_a_little_late() {
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let player = member([hurts(5).recharge(ms(2_000))]);
+    let sim = Scenario::new(map.foe(asleep(500.0))).player(player);
+    let sim = sim.shows_ready_after(ms(30)).start();
+    let is_ready = || sim.skillbar(Member::Player).unwrap().slots[0].recharged;
+    assert!(is_ready());
+    use_on_foe(&sim, 1);
+    while is_ready() {
+        wait(&sim, 10);
+    }
+    while uses(&sim, 5).is_empty() {
+        wait(&sim, 10);
+    }
+    let (used, _) = uses(&sim, 5)[0];
+    while !is_ready() {
+        wait(&sim, 10);
+    }
+    assert_eq!(sim.now() - used, ms(2_030));
+}
+
+/// With 33% faster attacks a staff takes 1.1725 s, recorded 1.175 s. Rounded up to a step of 0.01 s each time it would be 1.18 s.
+#[test]
+fn attacks_of_the_player_do_not_get_later_with_each_one() {
+    let staff = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_173));
+    let player = Character::new().health(MUCH).reach(1_000.0).fighter(staff);
+    let sim = party([asleep(500.0)], player, [], 1);
+    let foe = all_of(&sim, Who::Foe)[0].id;
+    sim.send(&Command::Attack(foe)).unwrap();
+    wait(&sim, 50_000);
+    let attacks = sim.log().into_iter().filter_map(|it| match it.what {
+        Happened::Attacks { by: AgentId(1), .. } => Some(it.at),
+        _ => None,
+    });
+    let attacks: Vec<_> = attacks.collect();
+    let time = attacks[40] - attacks[0];
+    assert!((ms(46_910)..=ms(46_930)).contains(&time), "{time:?}");
+}
+
+/// Recorded skills of the bot after 30 of its pauses did not all begin at the same time, but spread over a whole pause.
+#[test]
+fn the_ping_changes_every_few_seconds() {
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let sim = Scenario::new(map).ping(ms(50)).ping_varies(ms(5)).start();
+    let mut seen = Vec::new();
+    for _ in 0..50 {
+        wait(&sim, 5_000);
+        seen.push(sim.ping().unwrap());
+    }
+    let (least, most) = (seen.iter().min().unwrap(), seen.iter().max().unwrap());
+    assert!((ms(45)..ms(48)).contains(least), "{least:?}");
+    assert!((ms(52)..=ms(55)).contains(most), "{most:?}");
+}
+
+/// 30 pauses of the bot, each 0.1 s and a ping of 0.05 s, took 4.63 s in recordings instead of 4.5 s.
+#[test]
+fn a_sleep_can_last_a_little_longer_than_asked() {
+    let after_1000 = |longer: u64| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(map).sleeps_longer(ms(longer)).start();
+        for _ in 0..1_000 {
+            wait(&sim, 50);
+        }
+        sim.now()
+    };
+    assert_eq!(after_1000(0), ms(50_000));
+    let longer = after_1000(3);
+    assert!((ms(51_400)..=ms(51_600)).contains(&longer), "{longer:?}");
 }
 
 /// Of 210 recorded attacks right after a skill on another foe than the last attacked one, 209 went to the old one while it lived. If it had
@@ -1594,6 +1692,41 @@ fn heroes_begin_a_fight_with_a_skill_more_often_than_they_go_on_with_one() {
     };
     let part = (0..1_000).filter(begins_with_attack).count() as f32 / 1_000.0;
     assert!((0.1..0.3).contains(&part), "{part}");
+}
+
+/// After 677 recorded attacks with nothing in the 4 s before it, the first skill came within 0.75 s in 21% and within 1.2 s in 78%. It does not
+/// matter how far the hero had to walk for the attack.
+#[test]
+fn a_hero_that_begins_with_an_attack_thinks_of_a_skill_about_a_second_later() {
+    let first_skill = |seed: u64| {
+        let away = [900.0, 1_100.0, 1_300.0][seed as usize % 3];
+        // It has used a skill before, and does not think of an attack else
+        let hero = member([hurts(5), heals(1).recharge(LONG)]);
+        let sim = party([asleep(away)], member([]), [hero], seed);
+        let hurt = all_of(&sim, Who::Party)[0].id;
+        sim.world(|world| world.set_health(hurt, 0.4));
+        wait(&sim, 8_000);
+        call(&sim);
+        wait(&sim, 4_000);
+        let begins = sim.log().into_iter().filter(|it| match it.what {
+            Happened::Attacks { by, .. } => by != AgentId(1),
+            Happened::SkillBegun { by, skill, .. } => by != AgentId(1) && skill.0 == 5,
+            _ => false,
+        });
+        let mut begins = begins.map(|it| (it.at, matches!(it.what, Happened::Attacks { .. })));
+        let (attack, is_attack) = begins.next()?;
+        let (next, is_other_attack) = begins.next()?;
+        (is_attack && !is_other_attack).then(|| next - attack)
+    };
+    let all: Vec<_> = (0..2_000).filter_map(first_skill).collect();
+    let part =
+        |most: u64| all.iter().filter(|it| **it < ms(most)).count() as f32 / all.len() as f32;
+    let (soon, second) = (part(750), part(1_250));
+    assert!(all.len() > 60, "{}", all.len());
+    assert!(
+        (0.1..=0.4).contains(&soon) && (0.68..=0.95).contains(&second),
+        "{soon} {second}"
+    );
 }
 
 /// Of 353 recorded attacks of heroes after the player had attacked somebody else 96% were on the new one, and 10 of 520 after it had used a

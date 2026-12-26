@@ -16,7 +16,12 @@ use crate::{Ground, ms};
 impl World {
     pub(crate) fn read_ping(&self) -> Result<Duration> {
         self.check(Value::Ping)?;
-        Ok(self.ping.max(ms(10)))
+        Ok(self.current_ping().max(ms(10)))
+    }
+
+    fn current_ping(&self) -> Duration {
+        let more = (2 * self.ping_varies).mul_f32(self.ping_now);
+        (self.ping + more).saturating_sub(self.ping_varies)
     }
 
     pub(crate) fn read_weapon_set(&self) -> Result<Option<WeaponSet>> {
@@ -108,13 +113,17 @@ impl World {
     }
 
     /// `index` is 0 for the player.
+    fn shown_skillbar(&self, unit: &Unit) -> Skillbar {
+        unit.skillbar(self.now.saturating_sub(self.shows_ready_after))
+    }
+
     pub(crate) fn read_skillbar(&self, index: usize) -> Result<Skillbar> {
         let late = self.late(Value::Skillbar)?;
         self.check_loaded(late)?;
         let missing = || Error::Unreadable(format!("the skill bar of hero {index}"));
         match late {
             Some(view) => view.skillbars.get(index).cloned().ok_or_else(missing),
-            None if index < self.party_size() => Ok(self.units[index].skillbar(self.now)),
+            None if index < self.party_size() => Ok(self.shown_skillbar(&self.units[index])),
             None => Err(missing()),
         }
     }
@@ -211,7 +220,10 @@ impl World {
         if let Some(loss) = loss {
             loss.left -= 1;
         } else {
-            let takes = self.commands_take.unwrap_or(self.ping);
+            let takes = match self.commands_take {
+                Some((least, most)) => least + (most - least).mul_f32(self.dice.roll()),
+                None => self.current_ping(),
+            };
             self.commands.push_back((self.now + takes, command.clone()));
         }
         self.happened(Happened::Received {
@@ -299,7 +311,7 @@ impl World {
             agents: self.shown(|unit| self.is_in_sight(unit)),
             target: self.target,
             party: self.party(),
-            skillbars: party.iter().map(|unit| unit.skillbar(self.now)).collect(),
+            skillbars: party.iter().map(|unit| self.shown_skillbar(unit)).collect(),
             builds: self.builds().collect(),
             vanquish: self.vanquish(),
             factions: self.factions,

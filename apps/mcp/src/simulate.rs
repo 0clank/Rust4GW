@@ -98,8 +98,18 @@ const FASTEST: f32 = 1_000.0;
 /// Of simulated time.
 const LONGEST: Duration = Duration::from_secs(4 * 3_600);
 /// Until a command of the bot takes effect. In recordings its first skill in front of new foes came without an attack before it in 57% of
-/// 140 cases, because the attack that it had sent 0.15 s earlier still found the foe out of range. With 0.05 s it was 25%.
-const COMMANDS_TAKE: Duration = Duration::from_millis(20);
+/// 140 cases, because the attack that it had sent 0.15 s earlier still found the foe out of range. With 0.05 s it was 25%. The time from an
+/// attack to the skill that the bot sent one pause later had a spread of 0.022 s, no matter whether it was one pause or two.
+const COMMANDS_TAKE: (Duration, Duration) = (Duration::from_millis(0), Duration::from_millis(50));
+/// The bot sleeps in steps of 0.05 s, and each lasts up to this much longer. Its shortest pause, 0.1 s and the ping, took 0.153 s in the middle
+/// of 1,900 recorded ones, and 30 of them on end 4.63 s instead of 4.5 s.
+const SLEEPS_LONGER: Duration = Duration::from_millis(3);
+/// The game shows a little late that a skill is ready. At each length from 1.9 to 4.6 s the next Channeled Strike of the player began 0.02 to
+/// 0.04 s later in 1,100 recordings of two on end than without this.
+const SHOWS_READY_AFTER: Duration = Duration::from_millis(30);
+/// The ping is not always the same. After 4.5 s of pauses of the bot its next skill began anywhere within 0.15 s, 720 times recorded. With a
+/// ping that never changes most of them began within 0.05 s.
+const PING_VARIES: Duration = Duration::from_millis(5);
 const HEROES: usize = 3;
 /// More than anybody can use on a map: one every 10 minutes.
 const STONES: u32 = 25;
@@ -423,7 +433,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         choices.allowed.feast = !food.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let scenario = Scenario::new(map.build()).player(party.0.clone());
-        let scenario = scenario.commands_take(COMMANDS_TAKE);
+        let scenario = scenario
+            .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
+            .sleeps_longer(SLEEPS_LONGER)
+            .ping_varies(PING_VARIES)
+            .shows_ready_after(SHOWS_READY_AFTER);
         let mut scenario = portals::behind(&map.portals, scenario);
         if let Some((told, _)) = &map.mission {
             scenario = scenario.map(Map::outpost(told.leads_to, Position::default()));
