@@ -8,7 +8,7 @@ CREATE TABLE foe_armor_level (
 
 CREATE TABLE seen_armor (
     -- Recorded in hard mode: the armor against lightning, from hits of Channeled Strike. With 18 ranks it does 119 to 60 armor. Only
-    -- kinds with three such hits or more, and most of them the same
+    -- kinds with three such hits or more, and most of them the same. Turtle Shell took as much as the level from those on Kappas
     model INTEGER PRIMARY KEY, -- as in seen_foe
     armor INTEGER NOT NULL,
     hits INTEGER NOT NULL -- with this number
@@ -127,6 +127,9 @@ INSERT INTO foe_armor_level (foe, level) SELECT id, 20 FROM foe WHERE id = 2704;
 INSERT INTO foe_armor_level (foe, level) SELECT id, 17 FROM foe WHERE id = 2717;
 INSERT INTO foe_armor_level (foe, level) SELECT id, 28 FROM foe WHERE id = 2742;
 INSERT INTO seen_armor (model, armor, hits) VALUES (3816, 71, 8);
+INSERT INTO seen_armor (model, armor, hits) VALUES (3819, 71, 3);
+INSERT INTO seen_armor (model, armor, hits) VALUES (3820, 71, 7);
+INSERT INTO seen_armor (model, armor, hits) VALUES (3822, 96, 5);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3823, 60, 8);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3824, 60, 12);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3827, 100, 18);
@@ -158,6 +161,7 @@ INSERT INTO seen_armor (model, armor, hits) VALUES (3963, 70, 10);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3965, 60, 36);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3968, 60, 6);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3971, 60, 7);
+INSERT INTO seen_armor (model, armor, hits) VALUES (3975, 60, 15);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3982, 60, 3);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3985, 95, 5);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3990, 60, 9);
@@ -167,9 +171,16 @@ INSERT INTO seen_armor (model, armor, hits) VALUES (3993, 60, 12);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3995, 70, 31);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3997, 60, 24);
 INSERT INTO seen_armor (model, armor, hits) VALUES (3999, 96, 52);
-INSERT INTO seen_armor (model, armor, hits) VALUES (4000, 72, 47);
-INSERT INTO seen_armor (model, armor, hits) VALUES (4001, 73, 13);
-INSERT INTO seen_armor (model, armor, hits) VALUES (4002, 72, 85);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4000, 60, 27);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4001, 60, 13);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4002, 60, 75);
 INSERT INTO seen_armor (model, armor, hits) VALUES (4005, 79, 26);
 INSERT INTO seen_armor (model, armor, hits) VALUES (4006, 60, 21);
 INSERT INTO seen_armor (model, armor, hits) VALUES (4007, 60, 19);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4072, 92, 28);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4074, 94, 6);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4076, 98, 85);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4079, 94, 17);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4219, 85, 7);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4220, 85, 8);
+INSERT INTO seen_armor (model, armor, hits) VALUES (4248, 96, 31);
