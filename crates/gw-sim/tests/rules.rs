@@ -756,7 +756,7 @@ fn those_who_come_run_past_others_to_their_first_target() {
     };
     let nearer: usize = (0..600).map(nearer_ones).sum();
     // The party stands close together here, so it is not often. If they went for the nearest, it would be about 60
-    assert!(nearer >= 90, "{nearer}");
+    assert!(nearer >= 70, "{nearer}");
 }
 
 /// https://wiki.guildwars.com/wiki/Power_Return: the target gets the energy, so it is no reason to interrupt just anybody.

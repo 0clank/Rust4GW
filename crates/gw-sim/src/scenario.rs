@@ -853,6 +853,9 @@ pub struct SimSkill {
     pub(crate) heals_aside: bool,
     pub(crate) is_kept_up: bool,
     pub(crate) is_renewed: bool,
+    /// Of foes: below 1 the part of the times that they think of it when it is ready, and above how much more often than another one
+    /// they take it.
+    pub(crate) eager: f32,
     /// Armor while it is being used.
     pub(crate) exposed: i32,
     /// It takes so many percent less time while something is so with its user.
@@ -907,6 +910,7 @@ impl SimSkill {
             heals_aside: false,
             is_kept_up: false,
             is_renewed: false,
+            eager: 1.0,
             exposed: 0,
             faster_while: None,
         }
@@ -1126,6 +1130,12 @@ impl SimSkill {
     pub fn renewed(mut self) -> Self {
         self.is_renewed = true;
         self.kept_up()
+    }
+
+    /// Foes take it so much more often than others that are ready, or if it is less than 1, think of it at only this part of their chances.
+    pub fn eager(mut self, often: f32) -> Self {
+        self.eager = often.max(0.0);
+        self
     }
 
     /// It heals only by the way, with Divine Favor. Nobody uses it for that.

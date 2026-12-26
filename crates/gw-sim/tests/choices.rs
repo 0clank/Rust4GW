@@ -592,3 +592,218 @@ fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
     assert!(far > 0.85, "{far}");
     assert!((0.3..0.65).contains(&near), "{near}");
 }
+
+/// How often a foe uses a skill on a player who holds a sword or no such weapon, in a minute.
+fn uses_on_weapon(make: &SimSkill, has_sword: bool, is_hard: bool, health: f32) -> usize {
+    let fighter = match has_sword {
+        true => unarmed().weapon_rank("Swordsmanship", 12),
+        false => unarmed(),
+    };
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([make.clone()]));
+    let scenario = Scenario::new(map).player(player([]).fighter(fighter));
+    let scenario = match is_hard {
+        true => scenario.hard_mode(),
+        false => scenario,
+    };
+    let sim = scenario.start();
+    sim.world(|world| world.set_health(world.player().unwrap().id, health));
+    wait(&sim, 60_000);
+    used(&sim).len()
+}
+
+/// "The AI will only use this skill on a foe wielding a martial weapon", <https://wiki.guildwars.com/wiki/Throw_Dirt>, and Backfire on one
+/// with a staff or wand, <https://wiki.guildwars.com/wiki/Backfire>. Chaos Storm is so only in normal mode, and Illusion of Pain is for
+/// those below two thirds of their health.
+#[test]
+fn foes_use_some_skills_only_on_whom_the_wiki_says() {
+    let (throw_dirt, backfire, chaos_storm) = (hurts(424), hurts(28), hurts(77));
+    let uses = |skill, has_sword, is_hard| uses_on_weapon(skill, has_sword, is_hard, 1.0) > 0;
+    for is_hard in [false, true] {
+        assert!(uses(&throw_dirt, true, is_hard));
+        assert!(!uses(&throw_dirt, false, is_hard));
+        assert!(!uses(&backfire, true, is_hard));
+        assert!(uses(&backfire, false, is_hard));
+        assert!(uses(&chaos_storm, false, is_hard));
+        assert_eq!(uses(&chaos_storm, true, is_hard), is_hard);
+    }
+    let illusion_of_pain = hurts(879);
+    assert_eq!(uses_on_weapon(&illusion_of_pain, false, true, 0.8), 0);
+    assert!(uses_on_weapon(&illusion_of_pain, false, true, 0.5) > 0);
+}
+
+/// Two foes with these parts of their health, of whom the first has the skill, and how often it uses it in 20 s.
+fn uses_with_health(make: SimSkill, health: [f32; 2]) -> usize {
+    let sim = start([foe([make]), foe([])], player([]), 1);
+    sim.world(|world| {
+        let foes: Vec<_> = world.foes().iter().map(|it| it.id).collect();
+        for (id, part) in foes.into_iter().zip(health) {
+            world.set_health(id, part);
+        }
+    });
+    wait(&sim, 20_000);
+    used(&sim).len()
+}
+
+/// Three quarters of 21 recorded Healing Signets were used below 47% of the health, and 90% of 43 Ether Feasts below 70%. "AI will use
+/// Heaven's Delight when 2 party members are below 75% health or as a self heal when below 50% health",
+/// <https://wiki.guildwars.com/wiki/Heaven%27s_Delight>.
+#[test]
+fn foes_keep_some_skills_until_they_are_hurt_enough() {
+    let own = |id| {
+        let heals = Deed::new(Does::Heal(1), To::Own);
+        skill(id, SkillKind::Spell, Aim::Own, [heals])
+    };
+    let signet = || own(1);
+    assert_eq!(uses_with_health(signet(), [0.7, 1.0]), 0);
+    assert!(uses_with_health(signet(), [0.4, 1.0]) > 0);
+    // Any other one is used below 82%
+    assert!(uses_with_health(own(5), [0.7, 1.0]) > 0);
+
+    let feast = || at_foe(40, Does::Damage(1, None));
+    assert_eq!(uses_with_health(feast(), [0.8, 1.0]), 0);
+    assert!(uses_with_health(feast(), [0.5, 1.0]) > 0);
+
+    let delight = || {
+        let heals = Deed::new(Does::Heal(1), To::Party(1_012.0));
+        skill(1117, SkillKind::Spell, Aim::Own, [heals])
+    };
+    assert_eq!(uses_with_health(delight(), [0.7, 1.0]), 0);
+    assert!(uses_with_health(delight(), [0.7, 0.7]) > 0);
+    assert!(uses_with_health(delight(), [0.4, 1.0]) > 0);
+}
+
+/// Of 105 recorded uses of Endure Pain 104 came within 4 s after a wound, and all 87 of Escape. Simulated foes used them on their way.
+#[test]
+fn foes_protect_themselves_only_after_they_were_hurt() {
+    let uses = |gives, is_hurt: bool| {
+        let protects = Deed::new(Does::Leaves(Stay::new(ms(5_000)).gives(gives)), To::Own);
+        let protects = skill(5, SkillKind::Stance, Aim::Own, [protects]).recharge(ms(0));
+        let hits = at_foe(1, Does::Damage(1, None)).recharge(ms(0));
+        let sim = start([foe([protects])], player([hits]), 1);
+        for _ in 0..10 {
+            if is_hurt {
+                use_skill(&sim, 1);
+            }
+            wait(&sim, 2_000);
+        }
+        used(&sim).iter().filter(|id| **id == 5).count()
+    };
+    for gives in [Gives::Block(75), Gives::Health(300)] {
+        assert_eq!(uses(gives, false), 0);
+        assert!(uses(gives, true) > 0);
+    }
+    // Anything else is used at any time
+    assert!(uses(Gives::FasterMove(33), false) > 0);
+}
+
+/// Simulated foes used Plague Touch three times as often as recorded ones, also while they had nothing to pass on.
+#[test]
+fn conditions_are_only_passed_on_by_somebody_who_has_one() {
+    let uses = |is_ill: bool| {
+        let passes_on = at_foe(5, Does::GiveConditions(3));
+        let leaves = Does::Leaves(Stay::condition(Condition::Weakness, LONG));
+        let sim = start([foe([passes_on])], player([at_foe(1, leaves)]), 1);
+        if is_ill {
+            use_skill(&sim, 1);
+        }
+        wait(&sim, 20_000);
+        used(&sim).iter().filter(|id| **id == 5).count()
+    };
+    assert_eq!(uses(false), 0);
+    assert!(uses(true) > 0);
+}
+
+/// Recorded foes used Bull's Strike, Counter Blow and Axe Rake 5 times near the party, and simulated ones 45 times, on anybody.
+#[test]
+fn foes_seldom_use_an_attack_that_does_nothing_more_to_its_target() {
+    let uses = |against: Option<Against>| {
+        let strikes = Deed::new(Does::StrikeHarder(9), To::Target).against(against);
+        let attack = skill(5, SkillKind::Attack, Aim::Foe, [strikes]).recharge(ms(0));
+        let sim = start([foe([attack])], player([]), 1);
+        wait(&sim, 300_000);
+        used(&sim).len()
+    };
+    // The player stands still
+    let (moving, all) = (uses(Some(Against::Moving)), uses(None));
+    assert!(moving * 4 < all, "{moving} and {all}");
+}
+
+/// Recorded rangers used Escape at one of twelve chances, and foes with Song of the Mists at more than half.
+#[test]
+fn foes_are_more_eager_to_use_some_skills_than_others() {
+    let uses = |often| {
+        let skill = hurts(5).recharge(ms(8_000)).eager(often);
+        let sim = start([foe([skill])], player([]), 1);
+        wait(&sim, 600_000);
+        used(&sim).len()
+    };
+    let (seldom, usual, often) = (uses(0.1), uses(1.0), uses(5.0));
+    assert!(seldom > 0 && 2 * seldom < usual, "{seldom} and {usual}");
+    assert!(often > usual, "{often} and {usual}");
+}
+
+/// "AI will use this for the damage and not the interrupt", <https://wiki.guildwars.com/wiki/Punishing_Shot>, and "Normal mode foe AI will
+/// only use this skill to interrupt spells", <https://wiki.guildwars.com/wiki/Savage_Shot>.
+#[test]
+fn foes_do_not_keep_punishing_shot_and_use_savage_shot_only_on_spells_in_normal_mode() {
+    let uses = |id, kind: Option<SkillKind>, is_hard| {
+        let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let shot = skill(id, SkillKind::Attack, Aim::Foe, [stops]).recharge(ms(0));
+        let own = kind.map(|kind| {
+            let hurts = Deed::new(Does::Damage(1, None), To::Target);
+            let slow = skill(6, kind, Aim::Foe, [hurts]);
+            slow.activation(ms(3_000)).recharge(ms(0))
+        });
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([shot]));
+        let scenario = Scenario::new(map).player(player(own.clone()));
+        let sim = match is_hard {
+            true => scenario.hard_mode().start(),
+            false => scenario.start(),
+        };
+        for _ in 0..20 {
+            if own.is_some() {
+                use_skill(&sim, 1);
+            }
+            wait(&sim, 4_000);
+        }
+        targets(&sim, id).len()
+    };
+    assert!(uses(409, None, false) > 5);
+    assert_eq!(uses(426, None, false), 0);
+    assert!(uses(426, Some(SkillKind::Spell), false) > 5);
+    assert_eq!(uses(426, Some(SkillKind::Signet), false), 0);
+    assert!(uses(426, Some(SkillKind::Signet), true) > 5);
+}
+
+/// "The AI will prioritize targets with foes in range", <https://wiki.guildwars.com/wiki/Shatter_Hex>.
+#[test]
+fn shatter_hex_is_for_an_ally_with_foes_beside_it() {
+    let hexes = Deed::new(
+        Does::Leaves(Stay::new(LONG)),
+        To::FoesNear {
+            range: 1_500.0,
+            most: None,
+        },
+    );
+    let hexes = skill(1, SkillKind::Hex, Aim::Own, [hexes]).recharge(LONG);
+    let shatter = skill(
+        67,
+        SkillKind::Spell,
+        Aim::Ally,
+        [
+            Deed::new(Does::RemoveHex, To::Target),
+            Deed::new(Does::Damage(1, None), around(252.0)),
+        ],
+    );
+    let still = |x: f32| {
+        let foe = Foe::at(x, 0.0).health(100_000).reach(1_000.0);
+        foe.fighter(unarmed().speed(0.0))
+    };
+    let mesmer = still(900.0).skill(shatter);
+    // The one in the middle comes last
+    let sim = start([mesmer, still(950.0), still(100.0)], player([hexes]), 1);
+    let beside = sim.world(|world| world.foes()[2].id);
+    use_skill(&sim, 1);
+    wait(&sim, 20_000);
+    assert_eq!(targets(&sim, 67).first(), Some(&beside));
+}
