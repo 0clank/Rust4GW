@@ -25,9 +25,12 @@ pub(super) const NEAR: f32 = 300.0;
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
 /// many attacks after attacks are on another target than in recordings of eight maps, 14% from afar and 13% hand to hand.
 const LOOKS_AGAIN: f32 = 0.019;
-/// The same for one that attacks a spirit. In 2,052 recorded attacks on spirits foes left one that was still there 190 times, and with
-/// the usual chance it was twice as often.
-const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.007;
+/// The same for one that attacks a spirit, from afar and hand to hand. Recorded foes left one that was still in reach after 14% of 830
+/// attacks from afar and 5% of 425 by hand, and one of the party after 19 and 10%.
+const LOOKS_AGAIN_FROM_SPIRIT: (f32, f32) = (0.0105, 0.007);
+/// The same for one that fights hand to hand and attacks a minion. Recorded ones left one that was still beside them after 3% of 986
+/// attacks, and with the usual chance it was 9%.
+const LOOKS_AGAIN_FROM_MINION: f32 = 0.006;
 /// The same for a foe that is still too far away from its target to attack it. Recorded foes who fight hand to hand went for the one that
 /// was the nearest two seconds before the first blow in 32% of 930 cases. The more often they look again, the more of them end up at
 /// whoever is in front, all at the same one: with 0.4 it was 48%.
@@ -35,9 +38,17 @@ const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.07;
 /// The same on the way to attack from afar, or to use a skill from there. Recorded foes began with somebody wounded much more often than
 /// simulated ones who had chosen long before.
 const LOOKS_AGAIN_TO_SHOOT: f32 = 0.4;
-/// The same for a foe whose target has gone out of its reach after an attack. When one of the party went 200 to 300 away from recorded
-/// foes who fight hand to hand, the next attack was on somebody else in 52% of 149 cases, and with the chance above in 22%.
-const LOOKS_AGAIN_WHEN_LEFT: f32 = 0.5;
+/// The same for a foe that shoots, and whose target has gone out of its reach after an attack. The next one was on somebody else in 32% of
+/// 340 recorded cases where the target had gone further than 1,400, and in 19% nearer than that.
+const LOOKS_AGAIN_WHEN_LEFT: f32 = 0.06;
+/// Chance that a foe who fights hand to hand looks again once when its target has gone out of its reach. After that it follows, and looks
+/// as seldom as beside it. When one of the party was 160 to 300 away from recorded ones, 0.9 s after an attack, the next one was on
+/// somebody else in 51% of 132 cases, and in 17% of 1,142 attacks on the party at any distance.
+const LETS_GO: f32 = 0.35;
+/// Right after a skill a foe goes on with its last target, by hand only if that is not further away than this. Of 296 recorded ones with it
+/// nearer than 200 one attacked somebody else, except the target of an attack skill, and 11 of 23 with it further away. From afar 4%
+/// of 3,990 did within 5.5 s of their last attack, whether or not it had gone out of their reach.
+const STILL_BESIDE: f32 = 200.0;
 /// When the target of a foe dies, it does nothing for zero to two times this long, most often once, and then looks where to go. In 890
 /// recorded cases the next attack or skill came 0.8 to 1.4 s after the death in the middle half, and 1.0 s in the middle, for foes from
 /// afar and hand to hand. Each foe went on at its own moment. The wiki does not know it.
@@ -249,15 +260,21 @@ const AFTER_ATTACK: (f32, f32) = (0.25, 0.6);
 const TOUCHES_AFTER_SKILL: f32 = 0.7;
 const TOUCHES_AFTER_ATTACK: f32 = 0.45;
 
-/// Chance that a foe attacks after an attack skill without a thought of another skill. In recordings of nineteen maps the next deed was a
-/// plain attack after 71 to 84% of 3,295 attack skills of warriors, assassins and rangers, and without this after 53 to 63%.
-const ATTACKS_AFTER_ATTACK_SKILL: f32 = 0.42;
+/// Chance that a foe goes on attacking after a skill, without a thought of another one, if it attacked before that skill: from afar and
+/// hand to hand. The wiki has nothing about it. In recordings of 21 maps the next deed was another skill in 10% of 5,108 such cases from
+/// afar and 27% of 242 by hand, but in 78% of 6,493 and 95% of 758 if the one before was a skill too, or the first deed in the fight. So
+/// they begin with one skill after the other until their first attack, and then use one at a time.
+const GOES_ON_ATTACKING: (f32, f32) = (0.86, 0.55);
+/// How much an attack counts against the skills that are ready, for a foe that did not attack before its last one: from afar and hand to
+/// hand. Each skill counts as much as the foe is eager to use it.
+const GOES_OVER_TO_ATTACKS: (f32, f32) = (0.3, 0.02);
+/// The same after an attack skill, if it attacked before that, and if not. Another skill came next in 8 and 17% of the recorded cases from
+/// afar and in 14 and 28% of those by hand.
+const ATTACKS_AFTER_ATTACK_SKILL: [(f32, f32); 2] = [(0.84, 0.68), (0.68, 0.5)];
 
 /// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes
 /// used most of those about a second later than they could, as Vapor Blade, Healing Burst, Arc Lightning and Spirit Burn.
 const OVERLOOKS_SPELLS: f32 = 0.4;
-/// The same right after a skill. Recorded foes with a wand, a staff or a bow used a spell next in 30% of 2,611 such cases on twenty maps.
-const OVERLOOKS_SPELLS_AFTER_SKILL: f32 = 0.52;
 /// The same while its target is out of reach of its weapon. Then recorded foes who fight hand to hand had a skill ready and began an
 /// attack next in 5% of 865 cases, as Rockhide Dragons that stand far away and use one spell after the other.
 const OVERLOOKS_SPELLS_OUT_OF_REACH: f32 = 0.05;
@@ -371,6 +388,8 @@ pub(super) enum Only {
     OnItsWay,
     /// What a foe has not weighed yet as the first thing that it does in a fight.
     First,
+    /// All of them, for a foe that uses one skill after the other, see [`GOES_OVER_TO_ATTACKS`].
+    InARow,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
     /// skills.
     Some {
@@ -384,6 +403,15 @@ pub(super) enum Only {
 /// Has not attacked yet, or so long ago that it does not go back to that target.
 pub(super) fn begins_to_attack(unit: &Unit, now: Duration) -> bool {
     unit.attacked_at.is_none_or(|at| at + GOES_BACK < now)
+}
+
+impl Unit {
+    /// Whether the last thing it did in this fight was an attack, with the weapon or a skill.
+    pub(super) fn is_attacking_again(&self, now: Duration) -> bool {
+        let last = self.last_used.filter(|_| self.used_skill_last);
+        let is_attack = |slot: usize| self.skills[slot].skill.kind == SkillKind::Attack;
+        last.is_none_or(is_attack) && self.attacked_at.is_some_and(|at| at + SAME_FIGHT > now)
+    }
 }
 
 fn interrupts(deed: &Deed) -> bool {
@@ -601,19 +629,28 @@ impl World {
         let unit = &self.units[index];
         let aim = unit.aim.and_then(|id| self.find(id));
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
-        let often = if is_on_its_way && unit.attacked == unit.aim {
+        let is_near = unit.reach <= NEAR;
+        let by_reach = |(afar, near)| if is_near { near } else { afar };
+        let is_left = is_on_its_way && unit.attacked == unit.aim;
+        let often = if is_left && !is_near {
             LOOKS_AGAIN_WHEN_LEFT
+        } else if is_left && unit.follows {
+            LOOKS_AGAIN
+        } else if is_left {
+            LETS_GO
         } else if is_on_its_way && unit.reach > NEAR {
             LOOKS_AGAIN_TO_SHOOT
         } else if is_on_its_way {
             LOOKS_AGAIN_ON_ITS_WAY
         } else if aim.is_some_and(|aim| self.units[aim].spirit.is_some()) {
-            LOOKS_AGAIN_FROM_SPIRIT
+            by_reach(LOOKS_AGAIN_FROM_SPIRIT)
+        } else if is_near && aim.is_some_and(|aim| self.units[aim].minion.is_some()) {
+            LOOKS_AGAIN_FROM_MINION
         } else {
             LOOKS_AGAIN
         };
-        // None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill
-        let goes_on = self.units[index].used_skill_last && !is_on_its_way;
+        let follows = |aim: usize| !is_near || self.units[aim].distance_to(unit) <= STILL_BESIDE;
+        let goes_on = unit.used_skill_last && (!is_on_its_way || aim.is_some_and(follows));
         // https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them
         let is_stopped = is_on_its_way && self.is_stopped_by_bodies(index);
         let unit = &self.units[index];
@@ -621,6 +658,9 @@ impl World {
         let is_just_free = unit.used_skill_last && now.saturating_sub(unit.free_at) < THINK;
         let begins = is_just_free && begins_to_attack(unit, now);
         let looks_again = self.dice.roll() < often && !goes_on || is_stopped || begins;
+        if is_left && !goes_on {
+            self.units[index].follows = true;
+        }
         let unit = &self.units[index];
         let (at, stands) = (unit.agent.position, unit.stands_still());
         let reach = if stands {
@@ -657,8 +697,8 @@ impl World {
             unit.swing = None;
             unit.next_hit = now;
         }
-        // First it attacks whom it has turned to
-        if has_turned {
+        // First it attacks whom it has turned to, unless that is only whom it will attack after its skills
+        if has_turned && !begins {
             unit.attacks_until = now.max(unit.next_hit) + when;
         }
         let can_reach =
@@ -671,8 +711,17 @@ impl World {
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
         let last = unit.last_used.filter(|_| unit.used_skill_last);
-        let was_attack = last.is_some_and(|it| unit.skills[it].skill.kind == SkillKind::Attack);
-        if decides && was_attack && self.dice.roll() < ATTACKS_AFTER_ATTACK_SKILL {
+        let was_attacking = unit.was_attacking;
+        let used_attack = last.is_some_and(|it| unit.skills[it].skill.kind == SkillKind::Attack);
+        let is_in_a_row = last.is_some() && !used_attack && !was_attacking;
+        let attacks_on = match last {
+            Some(_) if used_attack => {
+                by_reach(ATTACKS_AFTER_ATTACK_SKILL[usize::from(!was_attacking)])
+            }
+            Some(_) if was_attacking => by_reach(GOES_ON_ATTACKING),
+            _ => 0.0,
+        };
+        if decides && self.dice.roll() < attacks_on {
             let unit = &mut self.units[index];
             unit.attacks_until = now.max(unit.next_hit) + when;
             return Doing::Attack(id);
@@ -686,10 +735,11 @@ impl World {
         let is_out_of_reach = self.units[aim].distance_to(unit) > unit.reach;
         let (overlooks, chance) = match (is_out_of_reach, after_attack) {
             (true, _) => (OVERLOOKS_SPELLS_OUT_OF_REACH, FALLS_BACK_OUT_OF_REACH),
-            (false, false) if unit.used_skill_last => (OVERLOOKS_SPELLS_AFTER_SKILL, chance),
             (false, _) => (OVERLOOKS_SPELLS, chance),
         };
-        let only = if decides {
+        let only = if decides && is_in_a_row && !after_attack {
+            Only::InARow
+        } else if decides {
             Only::Some {
                 spells: self.dice.roll() >= overlooks,
                 falls_back: self.dice.roll() < chance,
@@ -805,7 +855,7 @@ impl World {
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
-                Only::All => false,
+                Only::All | Only::InARow => false,
                 Only::Healing => !(waits || heals_somebody(&skill)) || !falls_back_on(&skill),
                 Only::Interrupting => !unit.waits_to_interrupt(&skill),
                 Only::Usual => {
@@ -844,7 +894,7 @@ impl World {
             if is_idle || is_left_out {
                 continue;
             }
-            if is_foe && only != Only::First && !self.thinks_of(&skill) {
+            if is_foe && ![Only::First, Only::InARow].contains(&only) && !self.thinks_of(&skill) {
                 continue;
             }
             if is_foe && skill.kind == SkillKind::Trap && self.was_hurt_lately(index) {
@@ -947,6 +997,7 @@ impl World {
             let of_elite = if skill.is_elite { PREFERS_ELITES } else { 1.0 };
             let liking = match only {
                 Only::First => skill.first,
+                Only::InARow => skill.eager,
                 _ => liking(skill),
             };
             often * of_elite * liking
@@ -955,11 +1006,19 @@ impl World {
         if only == Only::First {
             return self.first_of(index, &wishes, &often);
         }
-        let mut left = self.dice.roll() * often.iter().sum::<f32>();
+        let or_attack = match only {
+            Only::InARow if self.units[index].reach <= NEAR => GOES_OVER_TO_ATTACKS.1,
+            Only::InARow => GOES_OVER_TO_ATTACKS.0,
+            _ => 0.0,
+        };
+        let mut left = self.dice.roll() * (often.iter().sum::<f32>() + or_attack);
         let chosen = wishes.iter().zip(&often).find(|(_, often)| {
             left -= **often;
             left < 0.0
         });
+        if left >= 0.0 && or_attack > 0.0 {
+            return None;
+        }
         let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))

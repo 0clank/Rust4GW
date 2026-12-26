@@ -313,9 +313,9 @@ fn foes_begin_with_what_strengthens_them_and_keep_what_needs_hexes() {
     assert!((0.07..0.18).contains(&part), "{part}");
 }
 
-/// In recordings, foes thought of a spell that is always ready in 22% of all cases right after a skill, and in 25% in each attack, at
-/// any time of it. One second for the skill and three quarters after it leave 0.55 s of the first attack: 0.22 + 0.78 * 0.25 * 0.55
-/// is 33%.
+/// In recordings of 21 maps 10% of the skills that foes with a wand, a staff or a bow used after an attack were followed by another skill
+/// at once, and foes thought of a spell that is always ready in 25% of their attacks, at any time of it. One second for the skill and
+/// three quarters after it leave 0.55 s of the first attack: 0.10 + 0.90 * 0.25 * 0.55 is 22%.
 #[test]
 fn foes_attack_between_their_skills_but_not_always() {
     let foe = Foe::at(900.0, 0.0)
@@ -343,12 +343,12 @@ fn foes_attack_between_their_skills_but_not_always() {
     let between = uses.windows(2).map(|two| two[1] - two[0]);
     let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
     let part = at_once / uses.len() as f32;
-    // 22% right after a skill, and some more in the middle of the first attack
-    assert!((0.28..0.40).contains(&part), "{part}");
-    // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 78% of the skills
+    // 10% right after a skill, and some more in the middle of the first attack
+    assert!((0.16..0.28).contains(&part), "{part}");
+    // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 90% of the skills
     let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
     let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
-    assert!((2.6..3.6).contains(&attacks), "{attacks}");
+    assert!((3.0..4.2).contains(&attacks), "{attacks}");
 }
 
 #[test]
@@ -642,8 +642,8 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         let is_shot = |it: &Entry| matches!(it.what, Happened::Attacks { target: Some(at), .. } if at == near);
         sim.log().iter().any(is_shot).then_some(sim)
     };
-    let sims: Vec<_> = (0..20).filter_map(begins_with_the_near_one).collect();
-    assert!(sims.len() > 5, "{} of 20", sims.len());
+    let sims: Vec<_> = (0..40).filter_map(begins_with_the_near_one).collect();
+    assert!(sims.len() > 5, "{} of 40", sims.len());
     for sim in sims {
         kill(&sim, 0..1);
         wait(&sim, 900);

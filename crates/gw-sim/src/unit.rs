@@ -102,6 +102,10 @@ pub(crate) struct Unit {
     pub opening: Option<Opening>,
     /// Has used a skill since it began an attack.
     pub used_skill_last: bool,
+    /// Its target has gone away since its last attack, and it goes after it.
+    pub follows: bool,
+    /// It was attacking when it began the last skill, and not in the middle of using skills.
+    pub was_attacking: bool,
     /// What a hero has noticed while it did something else.
     pub noticed: Noticed,
     /// The last skill that it was busy with, and when it still was.
@@ -493,6 +497,8 @@ impl Unit {
             attacks_until: Duration::ZERO,
             opening: Some(Opening::default()),
             used_skill_last: false,
+            follows: false,
+            was_attacking: false,
             noticed: Noticed::default(),
             last_cast: None,
             hurt_at: None,

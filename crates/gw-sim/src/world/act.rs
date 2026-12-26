@@ -1942,6 +1942,7 @@ impl World {
         };
         let id = skill.id;
         unit.energy -= cost as f32;
+        unit.was_attacking = unit.is_attacking_again(self.now);
         (unit.last_cost, unit.last_used) = (cost, Some(slot));
         unit.overcast += unit.overcast_of(slot) as f32;
         unit.skills[slot].adrenaline = 0;

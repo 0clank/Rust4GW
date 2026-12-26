@@ -485,12 +485,12 @@ fn foes_who_shoot_choose_the_target_of_others_more_often_if_these_are_near() {
             let both = all.windows(2).filter(|two| two[0].1 != two[1].1);
             both.map(|two| two[0].2 == two[1].2).collect::<Vec<_>>()
         };
-        let all: Vec<_> = (1..=20).flat_map(same).collect();
+        let all: Vec<_> = (1..=60).flat_map(same).collect();
         all.iter().filter(|it| **it).count() as f32 / all.len() as f32
     };
     let near = choose_the_same(Position::new(1_000.0, 50.0));
     let far = choose_the_same(Position::new(-1_000.0, 0.0));
-    assert!(near > far + 0.06, "{near} and {far}");
+    assert!(near > far + 0.05, "{near} and {far}");
 }
 
 /// In 2,141 recorded choices from afar somebody counted for more if another foe had attacked it or used a skill on it within 8 s, also if
@@ -684,8 +684,8 @@ fn foes_prefer_somebody_who_is_hurt_a_little() {
     assert!(hurt * 10 > whole * 14, "{hurt} and {whole}");
 }
 
-/// When one of the party went 200 to 300 away from recorded foes who fight hand to hand, the next attack was on somebody else in 52% of 149
-/// cases.
+/// When one of the party was 160 to 300 away from recorded foes who fight hand to hand, 0.9 s after an attack, the next one was on
+/// somebody else in 51% of 132 cases. The others followed.
 #[test]
 fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
     let turns = |seed: &u64| {
@@ -729,7 +729,7 @@ fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
         false
     };
     let part = (1..=100).filter(turns).count() as f32 / 100.0;
-    assert!((0.4..1.0).contains(&part), "{part}");
+    assert!((0.3..0.85).contains(&part), "{part}");
 }
 
 /// Of 99 recorded ways of foes who shoot, to somebody who stood up to 100 too far away, 82% took half a second. So they look only then
