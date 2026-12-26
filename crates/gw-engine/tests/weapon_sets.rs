@@ -197,16 +197,18 @@ fn set_health(world: &mut World, part: f32) {
     world.set_health(id, part);
 }
 
-/// A spear for a warrior who is crippled: the foe is hurt from where the player stands, and the attack skill waits.
+/// A spear for a warrior who is crippled: the foe is hurt from afar, and the attack skill waits.
 #[test]
 fn a_foe_out_of_reach_is_attacked_with_the_set_for_that() {
     let sword = || Character::new().skill(skill("Jagged Strike", 0, 600));
     let fights = |swaps: Vec<Swap>| {
-        let sim = start(sword(), [sword().reach(1_000.0)], dummy(900.0));
+        let foe = dummy(900.0).speed(0.0);
+        let sim = start(sword(), [sword().reach(1_000.0)], foe);
         sim.world(|world| world.give_effect(CRIPPLED, ms(60_000)));
-        fight(&sim, swaps, 4);
-        let is_hurt = sim.world(|world| world.foes()[0].health) < 1.0;
-        (player(&sim).position.x > 0.0, is_hurt, used(&sim).len())
+        fight(&sim, swaps, 8);
+        let foe = sim.world(|world| world.foes()[0].clone());
+        let is_near = foe.distance_to(&player(&sim)) < range::exact::NEARBY;
+        (is_near, foe.health < 1.0, used(&sim).len())
     };
     assert_eq!(fights(vec![]), (true, true, 1));
     let spear = vec![swap(2, &[Use::OutOfReach], &[])];
