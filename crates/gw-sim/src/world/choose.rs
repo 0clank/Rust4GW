@@ -29,12 +29,12 @@ const LOOKS_AGAIN: f32 = 0.019;
 /// The same for one that attacks somebody of the party from afar. Recorded foes left them after 24% of 4,241 attacks, and minions after 14%
 /// of 3,049. With the usual chance it was 21 and 15%.
 const LOOKS_AGAIN_FROM_PARTY: f32 = 0.0235;
-/// The same for one that attacks a spirit, from afar and hand to hand. Recorded foes left one that was still in reach after 14% of 830
-/// attacks from afar and 5% of 425 by hand, and one of the party after 19 and 10%.
-const LOOKS_AGAIN_FROM_SPIRIT: (f32, f32) = (0.0105, 0.007);
-/// The same for one that fights hand to hand and attacks a minion. Recorded ones left one that was still beside them after 3% of 986
-/// attacks, and with the usual chance it was 9%.
-const LOOKS_AGAIN_FROM_MINION: f32 = 0.006;
+/// The same for one that attacks a spirit, from afar and hand to hand. In recordings of 21 maps foes left one that was still there after 15%
+/// of 1,490 attacks from afar, and one of the party after 20% of 5,170. By hand it was 5% of 425 and 10%.
+const LOOKS_AGAIN_FROM_SPIRIT: (f32, f32) = (0.0125, 0.007);
+/// The same for one that attacks a minion. From afar recorded foes left one that was still there after 13% of 4,040 attacks. By hand they
+/// left one that was still beside them after 3% of 986, and with the usual chance it was 9%.
+const LOOKS_AGAIN_FROM_MINION: (f32, f32) = (0.0165, 0.006);
 /// The same for a foe that is still too far away from its target to attack it. Recorded foes who fight hand to hand went for the one that
 /// was the nearest two seconds before the first blow in 32% of 930 cases. The more often they look again, the more of them end up at
 /// whoever is in front, all at the same one: with 0.4 it was 48%.
@@ -777,9 +777,9 @@ impl World {
             LOOKS_AGAIN_ON_ITS_WAY
         } else if aim.is_some_and(|aim| self.units[aim].spirit.is_some()) {
             by_reach(LOOKS_AGAIN_FROM_SPIRIT)
-        } else if is_near && aim.is_some_and(|aim| self.units[aim].minion.is_some()) {
-            LOOKS_AGAIN_FROM_MINION
-        } else if !is_near && aim.is_some_and(|aim| self.units[aim].minion.is_none()) {
+        } else if aim.is_some_and(|aim| self.units[aim].minion.is_some()) {
+            by_reach(LOOKS_AGAIN_FROM_MINION)
+        } else if !is_near && aim.is_some() {
             LOOKS_AGAIN_FROM_PARTY
         } else {
             LOOKS_AGAIN
