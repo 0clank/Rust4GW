@@ -1120,14 +1120,19 @@ fn heroes_renew_boon_of_creation_at_once() {
     assert!(all.len() > 14, "{}", all.len());
 }
 
-/// Half of 142 recorded Shelters, Unions and Displacements with every foe more than 1,500 from the hero came within 1.0 s after the player had
-/// done something to one.
+/// "they use Shelter when the hero itself has entered combat or aggroed an enemy", https://wiki.guildwars.com/wiki/Shelter, and the same for
+/// other spirits. But every foe was more than 1,500 from the hero in 32% of the first Shelters of recorded fights, and in 4% of the rituals
+/// after it.
 #[test]
-fn heroes_far_behind_the_player_begin_with_their_spirits() {
-    let began = (0..20).filter(|&seed| {
-        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
-        let spirit = skill(5, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG);
-        let heroes = [member([spirit])];
+fn heroes_far_behind_the_player_begin_only_with_shelter() {
+    let shelter = 982;
+    let made = |first: u32, second: u32, seed: u64| {
+        let ritual = |id| {
+            let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+            let ritual = skill(id, SkillKind::Ritual, Aim::Own, [spirit]);
+            ritual.recharge(LONG)
+        };
+        let heroes = [member([ritual(first), ritual(second)])];
         let sim = party([asleep(2_600.0)], member([]), heroes, seed);
         let send = |command| sim.send(&command).unwrap();
         let hero = HeroIndex::new(1).unwrap();
@@ -1137,11 +1142,13 @@ fn heroes_far_behind_the_player_begin_with_their_spirits() {
         wait(&sim, 7_000);
         send(Command::FlagHero { hero, at: None });
         wait(&sim, 700);
-        assert!(uses(&sim, 5).is_empty());
+        assert!(uses(&sim, first).is_empty() && uses(&sim, second).is_empty());
         send(Command::Attack(sim.world(|world| world.foes()[0].id)));
         wait(&sim, 2_500);
-        !uses(&sim, 5).is_empty()
-    });
-    let began = began.count();
-    assert!(began >= 8, "{began}");
+        [first, second].map(|id| uses(&sim, id).len())
+    };
+    let all: Vec<_> = (0..40).map(|seed| made(shelter, 5, seed)).collect();
+    let began = all.iter().filter(|it| it[0] > 0).count();
+    assert!((4..=24).contains(&began), "{began}");
+    assert!(all.iter().all(|it| it[1] == 0), "{all:?}");
 }

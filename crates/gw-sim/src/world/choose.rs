@@ -253,8 +253,9 @@ const PREFERS: [(SkillId, f32); 4] = [
     (SPIRIT_LIGHT, 0.65),
     (SkillId(962), 2.0),
     (REJUVENATION, 2.5),
-    (SkillId(982), 3.0),
+    (SHELTER, 3.0),
 ];
+const SHELTER: SkillId = SkillId(982);
 /// Below half of the health it is the other way around: 44% of the first heals were Spirit Light and 16% Mend Body and Soul, 100 times in
 /// recordings of twenty maps, and 31 and 26% without this.
 const SPIRIT_LIGHT: SkillId = SkillId(915);
@@ -290,7 +291,7 @@ pub(super) enum Only {
     WithoutRenewing,
     /// Only that.
     Renewing,
-    Rituals,
+    Shelter,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
     /// skills.
     Some {
@@ -685,7 +686,7 @@ impl World {
                 }
                 Only::WithoutRenewing => skill.is_kept_up,
                 Only::Renewing => !skill.is_kept_up,
-                Only::Rituals => skill.kind != SkillKind::Ritual || skill.aim != Aim::Own,
+                Only::Shelter => skill.data.id != SHELTER,
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,

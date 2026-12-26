@@ -129,10 +129,11 @@ const HELPS_THE_HURT: f32 = 0.6;
 /// The same for skills that need no time before they work, such as shouts. With somebody hurt who walks, "Fall Back!" came after 2 to 3 s
 /// at any distance, and Soul Twisting was used once in a minute at any distance.
 const SHOUTS_ON_ITS_WAY: f32 = 0.5;
-/// How often in a second it begins with its spirits when the player fights somebody. A tenth of 1,450 recorded Shelters, Unions and
-/// Displacements were made with every foe more than 1,500 from the hero, half of these within 1.0 s after the player had done something to
-/// one. Without this it was 3.4 s.
-const BEGINS_ON_ITS_WAY: f32 = 0.3;
+/// How often in a second it begins with Shelter when the player fights somebody and none of its rituals recharges. The wiki says that
+/// heroes use Shelter, Union and Displacement when they have entered combat or aggroed a foe themselves
+/// (<https://wiki.guildwars.com/wiki/Shelter>). In recordings of twelve maps that fits all but the first Shelter of a fight: every foe
+/// was more than 1,500 from 32% of these, and from 4% of the later rituals. Without this it was 14 and 6%.
+const BEGINS_ON_ITS_WAY: f32 = 0.15;
 /// How often in a second a hero notices that somebody has a hex. In recordings Shatter Hex and Remove Hex were begun within 2.5 s
 /// for 29% of 348 hexes, within 4 s for 47% and later for 16%, with the skill ready. Without this it was 53, 59 and 6%.
 const NOTICES_HEX: f32 = 0.3;
@@ -779,12 +780,16 @@ impl World {
                 return skill;
             }
         }
-        // It does not wait with its spirits until it is there, once the player has chosen a foe
+        // It does not wait with Shelter until it is there, once the player has chosen a foe
         let of_player = [self.called, self.followed, self.units[0].aim];
         let aim = self.target_of_hero(index, flag);
-        if aim.is_some_and(|foe| of_player.contains(&Some(self.units[foe].id())))
+        let mut rituals = self.units[index].skills.iter();
+        let is_first =
+            rituals.all(|it| it.skill.kind != SkillKind::Ritual || it.ready_at <= self.now);
+        if is_first
+            && aim.is_some_and(|foe| of_player.contains(&Some(self.units[foe].id())))
             && self.comes_true(BEGINS_ON_ITS_WAY * THINK.as_secs_f32())
-            && let Some(skill) = self.wish_of_hero(index, aim, Only::Rituals, flag)
+            && let Some(skill) = self.wish_of_hero(index, aim, Only::Shelter, flag)
         {
             return skill;
         }
