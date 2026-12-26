@@ -68,12 +68,11 @@ fn what_was_played_becomes_a_bot_in_a_category_of_its_own() {
         .iter()
         .map(|step| step.words())
         .collect();
-    assert_eq!(words[0], "Go to 700, 900 over 3 points");
-    assert!(
-        words[1].starts_with("Wait for Mount Qinkai. MISSING"),
-        "{words:?}"
+    // There was no exit, so it was the button of the outpost. That works from everywhere, so the bot does not walk before it
+    assert_eq!(
+        words,
+        ["Enter the mission Mount Qinkai", "Go to 2000, 0, fighting"]
     );
-    assert_eq!(words[2], "Go to 2000, 0, fighting");
 
     window.hub.save_recording("  ", false);
     assert!(window.hub.said_about_recording().unwrap().0);
@@ -193,7 +192,7 @@ fn a_game_that_is_closed_ends_the_recording_and_leaves_what_was_played() {
     window.hear_until(|hub| hub.stage() == Stage::Unsaved);
     let (is_problem, text) = window.hub.said_about_recording().unwrap();
     assert!(is_problem && text.contains("game was closed"), "{text}");
-    assert_eq!(window.hub.recorded_steps().len(), 3);
+    assert_eq!(window.hub.recorded_steps().len(), 2);
     window.hub.discard_recording();
     assert_eq!(window.hub.question(), Some(Question::Discard));
     window.hub.discard_recording();
