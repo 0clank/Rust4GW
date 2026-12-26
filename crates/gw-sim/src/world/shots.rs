@@ -72,11 +72,7 @@ impl World {
             _ => None,
         };
         let time = own.distance_to(other) / own.shot_speed(skill);
-        let (from, at, (x, y)) = (
-            own.agent.position,
-            other.agent.position,
-            other.agent.velocity,
-        );
+        let (from, at, (x, y)) = (own.agent.position, other.agent.position, other.heading().1);
         let (time, to) = match stops {
             Some(part) => {
                 let to = Position::new(

@@ -1,5 +1,6 @@
 //! Attributes that change during a fight, and skills that become other skills for a while.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{SkillId, range};
@@ -9,7 +10,7 @@ use super::fight::is_one_of;
 use crate::fight::{Aim, Condition, Gives};
 use crate::scenario::SimSkill;
 use crate::skills;
-use crate::unit::{Copied, Slot, Unit};
+use crate::unit::{Copied, OtherRanks, Slot, Unit};
 
 /// https://wiki.guildwars.com/wiki/Seven_Weapons_Stance: "Attributes are still capped at rank 20"
 const HIGHEST: u32 = 20;
@@ -29,6 +30,16 @@ impl Unit {
 
     /// Some things only raise the rank for the skills of the attribute, and not what it does besides that.
     fn rank_in(&self, attribute: &str, is_of_skill: bool) -> u32 {
+        self.rank_with(attribute, is_of_skill, self.all_given())
+    }
+
+    /// The same if this is all that is given to it.
+    fn rank_with(
+        &self,
+        attribute: &str,
+        is_of_skill: bool,
+        given: impl Iterator<Item = Gives>,
+    ) -> u32 {
         let Some(fighter) = &self.fighter else {
             return 0;
         };
@@ -36,7 +47,7 @@ impl Unit {
             return fighter.fixed_ranks.get(attribute).copied().unwrap_or(0);
         };
         let (mut set, mut more) = (own, 0);
-        for gives in self.all_given() {
+        for gives in given {
             match gives {
                 Gives::SetRanks(of, 0) if of.has(attribute) => return 0,
                 Gives::SetRanks(of, rank) if of.has(attribute) => set = rank,
@@ -115,36 +126,54 @@ impl Unit {
         if let Some(own) = self.skills.get(slot)
             && let Some(skill) = self.skill_now(own)
         {
-            self.skills[slot].skill = skill;
+            self.skills[slot].skill = Arc::new(skill);
         }
     }
 
     /// Its skills do what they do at the ranks of this moment.
     pub fn change_ranks(&mut self) {
+        if let Some(ranks) = self.new_ranks() {
+            self.other_ranks = ranks;
+            for slot in 0..self.skills.len() {
+                self.set_skill_now(slot);
+            }
+        }
+    }
+
+    /// The ranks of this moment, see [`Self::other_ranks`]. `None` if they are what they were.
+    pub(super) fn new_ranks(&self) -> Option<Option<OtherRanks>> {
         let changes = self.has_other_ranks();
         if !changes && self.other_ranks.is_none() {
-            return;
+            return None;
         }
         let ranks = changes.then(|| {
+            let is_about_ranks = |gives: &Gives| {
+                matches!(
+                    gives,
+                    Gives::SetRanks(..) | Gives::MoreRanks(..) | Gives::MoreRanksOfSkills(..)
+                )
+            };
+            let given: Vec<_> = self.all_given().filter(is_about_ranks).collect();
+            let rank = |name, is_of_skill| self.rank_with(name, is_of_skill, given.iter().copied());
             let names = self.fighter.iter().flat_map(|it| it.ranks.keys());
-            let ranks = names.map(|name| (self.rank(name), self.rank_in(name, true)));
+            let ranks = names.map(|name| (rank(name, false), rank(name, true)));
             let by = self.all_given().filter_map(|gives| match gives {
                 Gives::GoesBy(which, other) => Some((which, other)),
                 _ => None,
             });
             (ranks.collect(), by.last())
         });
-        if ranks == self.other_ranks {
-            return;
-        }
-        self.other_ranks = ranks;
-        for slot in 0..self.skills.len() {
-            self.set_skill_now(slot);
-        }
+        (ranks != self.other_ranks).then_some(ranks)
     }
 
     /// This slot has another skill for so long, and it can be used at once.
-    pub(super) fn becomes(&mut self, slot: usize, skill: SimSkill, until: Duration, now: Duration) {
+    pub(super) fn becomes(
+        &mut self,
+        slot: usize,
+        skill: Arc<SimSkill>,
+        until: Duration,
+        now: Duration,
+    ) {
         let Some(own) = self.skills.get_mut(slot) else {
             return;
         };
@@ -162,6 +191,9 @@ impl Unit {
     /// Copied skills whose time is over become what they were, which has to recharge then.
     // https://wiki.guildwars.com/wiki/Arcane_Echo
     pub fn end_copies(&mut self, now: Duration) {
+        if self.skills.iter().all(|slot| slot.copied.is_none()) {
+            return;
+        }
         let used = self.cast.map(|cast| cast.slot);
         for slot in 0..self.skills.len() {
             let own = &mut self.skills[slot];
@@ -320,7 +352,8 @@ impl World {
                 continue;
             }
             let heard = Slot::new(skill);
-            let repeated = own.skill_now(&heard).unwrap_or(heard.skill);
+            let now = own.skill_now(&heard);
+            let repeated = now.unwrap_or_else(|| SimSkill::clone(&heard.skill));
             let target = match repeated.aim {
                 Aim::Foe => own.aim.and_then(|id| self.find(id)),
                 _ => Some(index),

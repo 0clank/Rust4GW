@@ -7,6 +7,7 @@ use gw_core::{
     HeroItems, Instance, Item, ItemId, Maintained, Member, ModelId, Position, SkillId, range,
 };
 
+use super::units::Due;
 use super::{Happened, TALK_RANGE, Value, World};
 use crate::Stuff;
 use crate::unit::{Doing, Role, Unit};
@@ -411,7 +412,7 @@ impl World {
         }
         if let Some(morale) = used.morale {
             let members = if morale.for_party { party } else { 1 };
-            for unit in &mut self.units[..members] {
+            for unit in self.units.iter_mut().take(members) {
                 unit.set_morale(unit.toll.morale + morale.percent);
             }
         }
@@ -454,7 +455,8 @@ impl World {
     /// Ends the enchantments chosen by who maintains them and by what they are. False if there was none.
     pub(super) fn end_maintained(&mut self, which: impl Fn(AgentId, &Maintained) -> bool) -> bool {
         let mut ended = Vec::new();
-        for unit in &mut self.units {
+        for index in 0..self.units.len() {
+            let unit = self.units.quietly(index);
             let by = unit.id();
             ended.extend(unit.maintained.extract_if(.., |buff| which(by, buff)));
         }
@@ -594,11 +596,17 @@ impl World {
     /// Effects whose time is over are gone.
     pub(super) fn end_old_effects(&mut self) {
         let time = self.now - self.arrived_at;
-        for unit in &mut self.units {
-            unit.effects.retain(|effect| {
-                let end = effect.duration.map(|duration| effect.began + duration);
-                end.is_none_or(|end| end > time)
-            });
+        let goes_on = |effect: &ActiveEffect| {
+            let end = effect.duration.map(|duration| effect.began + duration);
+            end.is_none_or(|end| end > time)
+        };
+        let end = self.units.len();
+        let mut from = 0;
+        while let Some(index) = self.units.next(Due::Fade, from, end, time) {
+            from = index + 1;
+            if !self.units[index].effects.iter().all(goes_on) {
+                self.units[index].effects.retain(goes_on);
+            }
         }
     }
 }

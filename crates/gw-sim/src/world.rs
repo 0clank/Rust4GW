@@ -23,10 +23,12 @@ mod ranks;
 mod read;
 mod renew;
 mod shots;
+mod straight;
 mod summoned;
 mod talk;
 mod team;
 mod trade;
+pub(crate) mod units;
 mod whom;
 pub(crate) mod world_map;
 
@@ -45,6 +47,7 @@ use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
 pub use places::{GroundEffect, GroundFor};
+use units::Mark;
 
 /// Time passes in steps of this length.
 pub const TICK: Duration = ms(10);
@@ -223,6 +226,10 @@ pub enum Who {
     MinionOfFoe,
 }
 
+fn can_fight(unit: &Unit) -> bool {
+    unit.is_up() && (unit.is_somebody() || unit.spirit.is_some() || unit.minion.is_some())
+}
+
 /// On which side somebody fights.
 fn who(unit: &Unit) -> Who {
     match (unit.is_hostile(), unit.spirit.is_some()) {
@@ -359,7 +366,7 @@ pub struct World {
     /// The last one, by its place in the list of maps.
     outpost: Option<usize>,
     /// While a map is loaded: the player, the heroes, then all others.
-    units: Vec<Unit>,
+    units: units::Units,
     next_id: u32,
     next_buff: u32,
     /// The next of the things that spread.
@@ -482,29 +489,39 @@ impl World {
 
     /// Everybody who can fight, with the health that is left.
     pub fn fighting(&self) -> Vec<(Who, bool, Agent, f32)> {
-        let those = self.units.iter().filter(|unit| {
-            unit.is_up() && (unit.is_somebody() || unit.spirit.is_some() || unit.minion.is_some())
-        });
-        let those = those.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
-        those.collect()
+        self.fighting_near(Position::default(), f32::INFINITY)
+    }
+
+    /// Only those who are not further away from a place than this.
+    pub fn fighting_near(&self, place: Position, within: f32) -> Vec<(Who, bool, Agent, f32)> {
+        let those = self.units.iter().filter(|unit| can_fight(unit));
+        let near = those.filter(|unit| unit.agent.position.distance_to(place) <= within);
+        let near = near.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
+        near.collect()
+    }
+
+    /// The sides and numbers of all those, in the same order.
+    pub fn who_fights(&self) -> impl Iterator<Item = (Who, AgentId)> {
+        let those = self.units.iter().filter(|unit| can_fight(unit));
+        those.map(|unit| (who(unit), unit.id()))
     }
 
     /// Its arrows of health and of energy at the moment, and its conditions.
     pub fn arrows(&self, id: AgentId) -> Option<(f32, f32, Vec<Condition>)> {
-        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        let unit = &self.units[self.find(id)?];
         let conditions = unit.staying.iter().filter_map(|it| it.stay.condition);
         Some((unit.arrows.0, unit.arrows.1, conditions.collect()))
     }
 
     /// The skill that made this spirit.
     pub fn made_with(&self, id: AgentId) -> Option<SkillId> {
-        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        let unit = &self.units[self.find(id)?];
         unit.spirit.as_ref().map(|it| it.skill)
     }
 
     /// Also of those whose health the game does not tell.
     pub fn most_health(&self, id: AgentId) -> Option<u32> {
-        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        let unit = &self.units[self.find(id)?];
         Some(unit.max_health)
     }
 
@@ -524,12 +541,18 @@ impl World {
 
     /// Who made this spirit. The game tells what it does as something that this one does.
     pub fn master_of_spirit(&self, id: AgentId) -> Option<AgentId> {
-        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        let unit = &self.units[self.find(id)?];
         unit.spirit.as_ref().map(|it| it.master)
     }
 
     pub fn log(&self) -> &[Entry] {
         &self.log
+    }
+
+    /// Looks at everybody in every step from now on, also at those to whom nothing can happen. For tests: it takes much longer, and
+    /// everything has to happen as it does without it.
+    pub fn leave_nobody_out(&mut self) {
+        self.units.leave_nobody_out();
     }
 
     /// Does something this long from now.
@@ -579,7 +602,7 @@ impl World {
             return;
         };
         let from = player.agent.position;
-        let (cos, sin) = player.agent.rotation;
+        let ((cos, sin), _) = player.heading();
         let radius = range::ADJACENT;
         let center = Position::new(from.x + radius * cos, from.y + radius * sin);
         self.block = Some((Obstacle { center, radius }, from));
@@ -852,7 +875,7 @@ impl World {
             loading: None,
             outage: None,
             outpost: None,
-            units: Vec::new(),
+            units: units::Units::new(),
             next_id: 1,
             next_buff: 1,
             next_outbreak: 1,
@@ -971,9 +994,7 @@ impl World {
                 self.show_hidden();
                 self.think();
             }
-            for index in 0..self.units.len() {
-                self.act(index);
-            }
+            self.act_all();
             self.fight_on();
             self.tend_laid();
             self.tend_ground();
@@ -992,6 +1013,9 @@ impl World {
 
     fn run_plans(&mut self) {
         let now = self.now;
+        if self.plans.iter().all(|plan| plan.at > now) {
+            return;
+        }
         let mut due: Vec<Plan> = self.plans.extract_if(.., |plan| plan.at <= now).collect();
         // Stable: plans for the same time stay in the order they were made
         due.sort_by_key(|plan| plan.at);
@@ -1239,7 +1263,7 @@ impl World {
             return;
         }
         self.wake_shrines();
-        if self.units.iter().any(Unit::fails_mission) {
+        if self.units.is_there(Mark::Failed) {
             self.defeat_at = Some(self.now);
         }
         if !self.is_wiped() {
@@ -1294,7 +1318,7 @@ impl World {
     }
 
     fn find(&self, id: AgentId) -> Option<usize> {
-        self.units.iter().position(|unit| unit.id() == id)
+        self.units.find(id)
     }
 
     /// The current map, or the last one while the next loads.

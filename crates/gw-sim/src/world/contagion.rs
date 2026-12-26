@@ -11,6 +11,7 @@
 use gw_core::{AgentId, range};
 
 use super::fight::By;
+use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{Condition, Stay, Staying};
 use crate::unit::{Role, Unit};
@@ -48,7 +49,7 @@ pub(super) fn is_of_same_kind(one: &Unit, other: &Unit) -> bool {
     kind(one).is_some_and(|it| kind(other).as_ref() == Some(&it))
 }
 
-fn spreads(stay: &Stay) -> bool {
+pub(super) fn spreads(stay: &Stay) -> bool {
     stay.spreads || stay.condition == Some(Condition::Disease)
 }
 
@@ -64,6 +65,9 @@ struct Passed {
 impl World {
     pub(super) fn spread(&mut self) {
         if !self.now.as_millis().is_multiple_of(THINK.as_millis()) {
+            return;
+        }
+        if !self.units.is_there(Mark::Spreads) {
             return;
         }
         let mut passed = Vec::new();

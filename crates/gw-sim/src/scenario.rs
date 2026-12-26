@@ -324,7 +324,7 @@ pub struct Map {
     pub(crate) obstacles: Vec<Obstacle>,
     pub(crate) shrines: Vec<Shrine>,
     pub(crate) ground: Option<Ground>,
-    pub(crate) ground_effects: Vec<GroundEffect>,
+    pub(crate) ground_effects: Vec<Arc<GroundEffect>>,
     pub(crate) party_limit: u32,
     pub(crate) challenge: Option<MapId>,
     pub(crate) area: AreaInfo,
@@ -636,15 +636,15 @@ impl Map {
     }
 
     /// Something that the ground does in some places, such as ice that makes slower.
-    pub fn ground_effect(mut self, effect: GroundEffect) -> Self {
-        self.ground_effects.push(effect);
-        self.find_lakes();
+    pub fn ground_effect(mut self, mut effect: GroundEffect) -> Self {
+        effect.find_lakes(self.ground.as_ref());
+        self.ground_effects.push(Arc::new(effect));
         self
     }
 
     pub(crate) fn find_lakes(&mut self) {
         for effect in &mut self.ground_effects {
-            effect.find_lakes(self.ground.as_ref());
+            Arc::make_mut(effect).find_lakes(self.ground.as_ref());
         }
     }
 

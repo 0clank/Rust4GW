@@ -7,6 +7,7 @@ use std::time::Duration;
 use gw_core::{AgentId, Position, SkillId, range};
 
 use super::fight::full_seconds;
+use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{Deed, Does, To, When};
 use crate::ms;
@@ -193,10 +194,8 @@ impl World {
         if !own.is_hero() || own.fighter.is_none() || own.reach <= range::NEARBY || own.flees() {
             return;
         }
-        let foes = self
-            .units
-            .iter()
-            .filter(|it| it.is_awake_foe() && it.fights(own));
+        let foes = self.units.with(Mark::AwakeFoe).map(|(_, it)| it);
+        let foes = foes.filter(|it| it.is_awake_foe() && it.fights(own));
         let nearest = foes
             .map(|it| (it.distance_to(own), it.agent.position))
             .min_by(|a, b| a.0.total_cmp(&b.0));

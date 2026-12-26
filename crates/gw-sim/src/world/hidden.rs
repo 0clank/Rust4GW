@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
-use gw_core::range;
+use gw_core::{Position, range};
 
 use super::World;
+use super::units::Mark;
 use crate::ms;
 use crate::scenario::Foe;
 use crate::unit::{Role, Unit};
@@ -40,8 +41,8 @@ impl World {
             return;
         }
         let now = self.now;
-        let due: Vec<bool> = self.hidden.iter().map(|it| self.is_due(it)).collect();
-        for (hidden, is_due) in self.hidden.iter_mut().zip(due) {
+        for (hidden, is_due) in self.those_due().into_iter().enumerate() {
+            let hidden = &mut self.hidden[hidden];
             if is_due && hidden.at.is_none() {
                 let waits = if hidden.foe.wave > 0 {
                     NEXT_WAVE
@@ -66,28 +67,48 @@ impl World {
         }
     }
 
-    fn is_due(&self, hidden: &Hidden) -> bool {
-        let foe = &hidden.foe;
-        let is_mate = |other: &Foe| other.group.is_some() && other.group == foe.group;
-        if foe.wave > 0 {
-            let is_before = |other: &Foe| is_mate(other) && other.wave < foe.wave;
-            let mut units = self.units.iter();
-            return !self.hidden.iter().any(|it| is_before(&it.foe))
-                && !units.any(|unit| {
-                    unit.is_up() && matches!(&unit.role, Role::Foe { kind, .. } if is_before(kind))
-                });
-        }
+    /// Of each foe that hides, whether it comes now or soon.
+    fn those_due(&self) -> Vec<bool> {
+        let party = self.units.party().filter(|it| it.is_up());
+        let party: Vec<Position> = party.map(|it| it.agent.position).collect();
+        let is_met = |at: Position| party.iter().any(|it| it.distance_to(at) <= COMES_OUT);
+        // All of them are this close to the first one
+        let first = party.first().copied().unwrap_or_default();
+        let spread = party.iter().map(|it| it.distance_to(first));
+        let far = spread.fold(0.0, f32::max) + COMES_OUT;
         // Some hide around one that everybody sees
-        let mates = self.hidden.iter().map(|it| &it.foe);
-        let mates = mates.filter(|it| it.wave == 0 && is_mate(it));
-        let hidden = mates.chain([foe]).map(|it| it.position);
-        let seen = self.units.iter().filter(|unit| {
-            unit.is_up() && matches!(&unit.role, Role::Foe { kind, .. } if is_mate(kind))
-        });
-        let mut places = hidden.chain(seen.map(|unit| unit.agent.position));
-        places.any(|at| {
-            let mut party = self.units.iter().filter(|unit| unit.is_party());
-            party.any(|unit| unit.is_up() && unit.agent.position.distance_to(at) <= COMES_OUT)
-        })
+        let mut met = Vec::new();
+        let hiding = self.hidden.iter().map(|it| &it.foe);
+        let hiding = hiding.filter(|it| it.wave == 0);
+        met.extend(hiding.filter(|it| is_met(it.position)).map(|it| it.group));
+        let hiding = self.hidden.iter().map(|it| &it.foe);
+        let hiding = hiding.filter(|it| it.wave == 0);
+        let groups: Vec<_> = hiding.filter_map(|it| it.group).collect();
+        let near = self.units.near(first, far).map(|(_, unit)| unit);
+        for unit in near.filter(|it| it.is_up()) {
+            if let Some(group) = unit.group()
+                && groups.contains(&group)
+                && is_met(unit.agent.position)
+            {
+                met.push(Some(group));
+            }
+        }
+        let is_due = |foe: &Foe| match foe.wave {
+            0 => is_met(foe.position) || foe.group.is_some() && met.contains(&foe.group),
+            _ => !self.has_foe_before(foe),
+        };
+        self.hidden.iter().map(|it| is_due(&it.foe)).collect()
+    }
+
+    /// Whether somebody of an earlier wave of its group is still alive or has not come yet.
+    fn has_foe_before(&self, foe: &Foe) -> bool {
+        let is_before = |other: &Foe| {
+            other.group.is_some() && other.group == foe.group && other.wave < foe.wave
+        };
+        let mut foes = self.units.with(Mark::LivingFoe);
+        self.hidden.iter().any(|it| is_before(&it.foe))
+            || foes.any(|(_, unit)| {
+                unit.is_up() && matches!(&unit.role, Role::Foe { kind, .. } if is_before(kind))
+            })
     }
 }

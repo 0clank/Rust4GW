@@ -59,7 +59,7 @@ impl World {
         let now = self.now;
         let unit = &mut self.units[index];
         let new = std::mem::take(&mut unit.forms[chosen].slots);
-        let old = std::mem::replace(&mut unit.skills, new);
+        let old = std::mem::replace(&mut *unit.skills, new);
         if let Some(form) = unit.form {
             unit.forms[form].slots = old;
         }
@@ -100,7 +100,7 @@ impl World {
             }
             slot
         });
-        let old = std::mem::replace(&mut unit.skills, new.collect());
+        let old = std::mem::replace(&mut *unit.skills, new.collect());
         if unit.own_skills.is_none() {
             unit.own_skills = Some(old);
             unit.form_slot = unit.last_used;
@@ -150,14 +150,15 @@ impl World {
     // https://wiki.guildwars.com/wiki/Volfen_Blessing
     pub(super) fn end_form(&mut self, index: usize) {
         let now = self.now;
-        let unit = &mut self.units[index];
+        let unit = &self.units[index];
         if unit.own_skills.is_none() || unit.staying.iter().any(gives_form) {
             return;
         }
+        let unit = &mut self.units[index];
         // A skill of the form that is still on its way is lost with it
         unit.stop_cast();
         if let Some(own) = unit.own_skills.take() {
-            unit.skills = own;
+            unit.skills = own.into();
         }
         if let (Some((reach, time)), Some(fighter)) = (unit.own_arms.take(), &mut unit.fighter) {
             (unit.reach, fighter.attack_time) = (reach, time);

@@ -1,12 +1,17 @@
 //! Walkable ground with walls, bridges and gaps.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use gw_core::{Edge, Position, Trapezoid, Walkable};
 
+use blocks::Blocks;
+use index::Index;
 pub(crate) use lake::Lake;
 pub(crate) use way::Place;
 
+mod blocks;
+mod index;
 mod lake;
 mod way;
 
@@ -35,13 +40,17 @@ const ROUNDING: f32 = 0.01;
 /// // Its lower end is open to the street, the upper end is not joined yet
 /// .joined((0, Position::new(500.0, 100.0)), (1, Position::new(500.0, 210.0)));
 /// ```
+///
+/// Copies are made for each run, so they have all that is large in common.
 #[derive(Clone, Debug)]
 pub struct Ground {
-    terrain: Option<Terrain>,
-    props: Vec<Vec<[f32; 4]>>,
-    walkable: Walkable,
+    terrain: Option<Arc<Terrain>>,
+    props: Arc<Blocks>,
+    walkable: Arc<Walkable>,
     /// The pieces linked to each piece.
-    near: Vec<Vec<usize>>,
+    near: Arc<Vec<Vec<usize>>>,
+    /// Which pieces are where.
+    index: Arc<Index>,
     planes: u32,
     closed: BTreeSet<u32>,
     /// The game client finds no way around the walls for the player.
@@ -149,12 +158,13 @@ impl Ground {
     pub fn drawn(lines: &[&str]) -> Self {
         let empty = Self {
             terrain: None,
-            props: Vec::new(),
-            walkable: Walkable {
+            props: Arc::default(),
+            walkable: Arc::new(Walkable {
                 complete: true,
                 ..Walkable::default()
-            },
-            near: Vec::new(),
+            }),
+            near: Arc::default(),
+            index: Arc::default(),
             planes: 0,
             closed: BTreeSet::new(),
             hides_ways: false,
@@ -174,9 +184,10 @@ impl Ground {
         }
         Self {
             terrain: None,
-            props: Vec::new(),
-            walkable,
-            near,
+            props: Arc::default(),
+            index: Arc::new(Index::of(&walkable.trapezoids)),
+            walkable: Arc::new(walkable),
+            near: Arc::new(near),
             planes: planes.unwrap_or(0),
             closed: BTreeSet::new(),
             hides_ways: false,
@@ -185,14 +196,14 @@ impl Ground {
 
     /// Projectiles stop at hills of it. Nobody walks up or down.
     pub fn terrain(mut self, terrain: Terrain) -> Self {
-        self.terrain = Some(terrain);
+        self.terrain = Some(Arc::new(terrain));
         self
     }
 
     /// What stands on the land: blocks, each with its sides. A side is x, y and height of its normal and a distance `d`, and inside of
     /// the block `x * a + y * b + height * c + d` is below 0 for all of them. They only count together with a terrain.
     pub fn props(mut self, blocks: Vec<Vec<[f32; 4]>>) -> Self {
-        self.props = blocks;
+        self.props = Arc::new(Blocks::new(blocks));
         self
     }
 
@@ -206,12 +217,12 @@ impl Ground {
 
     /// How high somebody stands, if that is known, and the blocks below the feet. The game does not tell how high a bridge is, but
     /// mostly it is one of the blocks. Then it is the top of the highest one there.
-    fn stands(&self, terrain: &Terrain, (at, plane): (Position, u32)) -> (Option<f32>, Vec<usize>) {
+    fn stands(&self, terrain: &Terrain, (at, plane): (Position, u32)) -> (Option<f32>, Vec<u32>) {
         let land = terrain.height(at);
         if plane == 0 {
             return (Some(land), Vec::new());
         }
-        let tops = self.props.iter().enumerate();
+        let tops = self.props.at(at);
         let tops = tops.filter_map(|(number, block)| Some((number, top(block, at)?)));
         let tops: Vec<_> = tops.filter(|(_, top)| *top > land - IN_THE_LAND).collect();
         let highest = tops.iter().map(|(_, top)| *top).reduce(f32::max);
@@ -233,7 +244,7 @@ impl Ground {
             [at.x, at.y, height + EYES]
         };
         let (first, last) = (eyes(from.0, from_height), eyes(to.0, to_height));
-        let blocks = self.props.iter().enumerate();
+        let blocks = self.props.between(from.0, to.0);
         let blocks = blocks.filter(|(number, _)| !below.contains(number));
         let blocks = blocks.filter_map(|(_, block)| enters(block, first, last));
         // Hills below a bridge of unknown height would mostly be wrong
@@ -284,8 +295,9 @@ impl Ground {
                 found.push(other);
             }
         }
-        self.walkable.trapezoids.push(new);
-        self.near.push(Vec::new());
+        Arc::make_mut(&mut self.walkable).trapezoids.push(new);
+        self.index = Arc::new(Index::of(&self.walkable.trapezoids));
+        Arc::make_mut(&mut self.near).push(Vec::new());
         for other in found {
             self.link(other, place);
         }
@@ -303,9 +315,10 @@ impl Ground {
     }
 
     fn link(&mut self, one: usize, other: usize) {
-        self.walkable.links.push((one, other));
-        self.near[one].push(other);
-        self.near[other].push(one);
+        Arc::make_mut(&mut self.walkable).links.push((one, other));
+        let near = Arc::make_mut(&mut self.near);
+        near[one].push(other);
+        near[other].push(one);
     }
 
     /// Nobody can step on this plane until [`crate::World::open_door`]: it is a closed door.
@@ -339,7 +352,7 @@ impl Ground {
 
     /// A part of it cannot be read, as while a map loads.
     pub fn incomplete(mut self) -> Self {
-        self.walkable.complete = false;
+        Arc::make_mut(&mut self.walkable).complete = false;
         self
     }
 
@@ -347,13 +360,14 @@ impl Ground {
     pub fn walkable(&self) -> Walkable {
         Walkable {
             exits: Some(Vec::new()),
-            ..self.walkable.clone()
+            ..Walkable::clone(&self.walkable)
         }
     }
 
     pub(crate) fn find(&self, at: Position, which: impl Fn(&Trapezoid) -> bool) -> Option<usize> {
-        let mut all = self.walkable.trapezoids.iter();
-        all.position(|trapezoid| which(trapezoid) && holds(trapezoid, at))
+        let all = &self.walkable.trapezoids;
+        let mut there = self.index.at(at).iter().map(|piece| *piece as usize);
+        there.find(|&piece| which(&all[piece]) && holds(&all[piece], at))
     }
 
     /// Whether a point is on this piece.
@@ -366,6 +380,47 @@ impl Ground {
         self.walkable.trapezoids[place].plane
     }
 
+    /// How far somebody can go from one point towards another, and surely stays on this piece all the time.
+    pub(crate) fn room(&self, piece: usize, from: Position, to: Position) -> f32 {
+        /// Away from all sides, much more than rounding makes out.
+        const INSIDE: f64 = 0.5;
+        let Some(Trapezoid { top, bottom, .. }) = self.walkable.trapezoids.get(piece) else {
+            return 0.0;
+        };
+        let height = f64::from(top.y) - f64::from(bottom.y);
+        let (x, y) = (f64::from(from.x), f64::from(from.y));
+        let (east, north) = (f64::from(to.x) - x, f64::from(to.y) - y);
+        let far = (east * east + north * north).sqrt();
+        if height <= 2.0 * INSIDE || far <= 0.0 {
+            return 0.0;
+        }
+        let (east, north) = (east / far, north / far);
+        // How far from a side it is, and how much nearer it gets with each step. A side leans by so much
+        let side = |low: f32, high: f32| {
+            let lean = (f64::from(high) - f64::from(low)) / height;
+            let away = x - f64::from(low) - lean * (y - f64::from(bottom.y));
+            (away, east - lean * north, INSIDE * (1.0 + lean.abs()))
+        };
+        let (left, from_left, off_left) = side(bottom.left, top.left);
+        let (right, from_right, off_right) = side(bottom.right, top.right);
+        let sides = [
+            (y - f64::from(bottom.y) - INSIDE, north),
+            (f64::from(top.y) - y - INSIDE, -north),
+            (left - off_left, from_left),
+            (-right - off_right, -from_right),
+        ];
+        let room = sides.into_iter().fold(far, |room, (away, grows)| {
+            if away < 0.0 {
+                0.0
+            } else if grows < 0.0 {
+                room.min(away / -grows)
+            } else {
+                room
+            }
+        });
+        room as f32
+    }
+
     /// The piece on which a small step from another one ends. `None` if there is a wall.
     pub(crate) fn step(&self, from: usize, start: Position, to: Position) -> Option<usize> {
         let is_there = |place: usize| holds(&self.walkable.trapezoids[place], to);
@@ -373,10 +428,9 @@ impl Ground {
             return Some(from);
         }
         // Over a corner, the step goes through a second piece
-        let near: Vec<usize> = self.linked(from).collect();
-        let mut near_first = near.iter().copied();
-        let found = near_first.find(|&place| is_there(place)).or_else(|| {
-            let mut further = near.iter().flat_map(|&place| self.linked(place));
+        let found = self.linked(from).find(|&place| is_there(place));
+        let found = found.or_else(|| {
+            let mut further = self.linked(from).flat_map(|place| self.linked(place));
             further.find(|&place| is_there(place))
         });
         found.or_else(|| self.step_over_thin_ones(from, start, to))

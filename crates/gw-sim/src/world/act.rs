@@ -1,13 +1,15 @@
 //! What everyone on the map does: deciding, walking, fighting, dying.
 
 use std::collections::VecDeque;
+use std::ops::Range;
 use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
-use super::bodies::TOUCHING;
+use super::bodies::{LOOKS, TOUCHING};
 use super::choose::{NEAR, Only};
 use super::items::{PICK_UP_RANGE, PICKS_UP};
+use super::units::{Due, Mark};
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
 use crate::fight::{Aim, Immune, SkillKind};
@@ -15,7 +17,7 @@ use crate::ground::{Ground, Place};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
-use crate::unit::{ATTACK_TIME, Cast, Doing, Opening, Role, ToldOf, Unit, Way};
+use crate::unit::{ATTACK_TIME, Cast, Doing, GOAL_MOVED, Opening, Role, ToldOf, Unit, Way};
 
 /// From no health to the dead bit. In recordings the bit came 0.34 s after the last hit in the middle of 2,344 deaths, and 0.27 s in the
 /// first of them. They were looked at every 0.1 s.
@@ -53,7 +55,7 @@ const STOPS_ATTACK_AFTER: [Duration; 3] = [ms(150), ms(370), ms(370)];
 const STOPS_ATTACK_AFTER_OWN_SPELL: (f32, Duration) = (0.6, ms(20));
 /// Dead foes are gone after this time, except for bosses.
 // https://wiki.guildwars.com/wiki/Corpse
-const CORPSE_TIME: Duration = ms(45_000);
+pub(super) const CORPSE_TIME: Duration = ms(45_000);
 /// The party recovers when nobody has hit it for this long.
 const CALM_TIME: Duration = ms(5_000);
 /// How often in a second a foe that fights hand to hand stops on its way to its target, for how long at least, and how much longer on
@@ -69,8 +71,7 @@ const EFFECT_HEX: u32 = 0x800;
 const BLIND: SkillId = SkillId(479);
 /// This close behind another player. Made up.
 const FOLLOW_RANGE: f32 = 100.0;
-/// Somebody looks for a new way when the goal is this far from where it was, and not more often than after this time.
-const GOAL_MOVED: f32 = 50.0;
+/// Somebody looks for a new way when the old one does not lead to the goal any more, and not more often than after this time.
 const LOOK_AGAIN: Duration = ms(500);
 /// The player goes no longer way than this around walls by itself. The wiki names no limit, so this is assumed. Without one, a point
 /// below a bridge made it walk 14,000 away from its party.
@@ -257,6 +258,13 @@ fn nearest_thought(at: Duration) -> Duration {
 }
 
 impl World {
+    /// It does something else from now on, or goes on.
+    pub(super) fn does(&mut self, index: usize, doing: Doing) {
+        if self.units[index].doing != doing {
+            self.units[index].doing = doing;
+        }
+    }
+
     /// Those who follow somebody do not see all the time where to go.
     fn look_where_to_go(&mut self, index: usize) {
         let is_minion = self.units[index].minion.is_some();
@@ -276,14 +284,14 @@ impl World {
             let far = self.units[0].distance_to(&self.units[index]);
             let was_left_behind = self.units[index].is_left_behind;
             let is_left_behind = far > LEFT_BEHIND || was_left_behind && far > IS_BACK;
-            self.units[index].is_left_behind = is_left_behind;
+            self.units.quietly(index).is_left_behind = is_left_behind;
             if is_left_behind {
                 self.units[0].agent.position
             } else {
                 self.beside_player(index)
             }
         };
-        self.units[index].led = Some((turn, place));
+        self.units.quietly(index).led = Some((turn, place));
     }
 
     /// A minion on its way to a foe chooses again.
@@ -319,10 +327,15 @@ impl World {
                 self.look_where_to_go(index);
             }
         }
-        for index in 0..self.units.len() {
-            let unit = &mut self.units[index];
-            // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds, "whether dead or alive"
-            unit.overcast = (unit.overcast - THINK.as_secs_f32() / 3.0).max(0.0);
+        let (end, turn) = (self.units.len(), self.turn());
+        let mut from = 0;
+        loop {
+            let next = self.units.next_mind(from, end, turn, self.now);
+            self.lose_overcast(from..next.map_or(end, |index| index + 1));
+            let Some(index) = next else {
+                break;
+            };
+            from = index + 1;
             let unit = &self.units[index];
             if !unit.is_up() {
                 continue;
@@ -349,12 +362,11 @@ impl World {
                     let is_kept = self.stays_out(index, doing);
                     let doing = if is_kept { Doing::Nothing } else { doing };
                     let doing = self.waits_for_beat(index, doing);
-                    let is_on_leg = self.is_on_leg(index);
-                    let last = std::mem::replace(&mut self.units[index].doing, doing);
-                    if is_on_leg && last != doing
-                        || !matches!(doing, Doing::Attack(_) | Doing::Use(..))
-                    {
-                        self.units[index].leg = None;
+                    let ends_leg = self.is_on_leg(index) && self.units[index].doing != doing
+                        || !matches!(doing, Doing::Attack(_) | Doing::Use(..));
+                    self.does(index, doing);
+                    if ends_leg {
+                        self.units.quietly(index).leg = None;
                     }
                     self.begins_leg(index);
                 }
@@ -377,7 +389,20 @@ impl World {
                 _ if self.units[index].minion.is_some() => self.minion_decision(index),
                 _ => {}
             }
-            self.recover(index);
+            if !self.units.brief(index).is_well {
+                self.recover(index);
+            }
+        }
+    }
+
+    /// Overcast goes for all of these, whether they have something to decide or not.
+    // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds, "whether dead or alive"
+    fn lose_overcast(&mut self, those: Range<usize>) {
+        let all = self.units.with(Mark::Overcast);
+        let has_any = all.filter(|(index, it)| those.contains(index) && it.overcast > 0.0);
+        for index in has_any.map(|(index, _)| index).collect::<Vec<_>>() {
+            let unit = &mut self.units[index];
+            unit.overcast = (unit.overcast - THINK.as_secs_f32() / 3.0).max(0.0);
         }
     }
 
@@ -401,7 +426,7 @@ impl World {
         }
         let attacks = matches!(player.doing, Doing::Attack(_)) && !player.is_busy(self.now)
             || player.fighter.is_none();
-        self.units[0].aim = Some(id);
+        self.units.quietly(0).aim = Some(id);
         if attacks {
             self.followed = Some(id);
             self.attacked = Some(id);
@@ -415,17 +440,24 @@ impl World {
     /// and the bot only goes on for those that it does not take for spirits.
     fn show_fight(&mut self) {
         // Nobody is there while a map loads
-        let Some(player) = self.units.first() else {
+        if self.units.is_empty() || !self.units.is_there(Mark::Spirit) {
             return;
-        };
+        }
+        let fought = self.units.fought();
+        let player = &self.units[0];
         let is_near = |it: &Unit| it.distance_to(player) <= range::exact::SPIRIT;
         let fights = |it: &Unit| it.fights_party() || it.is_made_by_foe() && is_near(it);
-        let is_fight = self.units.iter().any(fights);
-        for unit in self.units.iter_mut().filter(|it| it.spirit.is_some()) {
-            unit.agent.type_map = match is_fight || unit.is_hostile() {
-                true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
-                false => Agent::TYPES_SPIRIT[0],
-            };
+        let is_fight = fought.iter().any(|&index| fights(&self.units[index]));
+        let shown = |it: &Unit| match is_fight || it.is_hostile() {
+            true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
+            false => Agent::TYPES_SPIRIT[0],
+        };
+        let spirits = self.units.with(Mark::Spirit);
+        let others =
+            spirits.filter(|(_, it)| it.spirit.is_some() && it.agent.type_map != shown(it));
+        let others: Vec<_> = others.map(|(index, it)| (index, shown(it))).collect();
+        for (index, shown) in others {
+            self.units[index].agent.type_map = shown;
         }
     }
 
@@ -433,39 +465,53 @@ impl World {
     /// the same distance at which they notice the party, but only with the party in sight. Of 228 foes that came into sight there,
     /// also next to rivals, just one was hurt, and that one much closer.
     fn wake_foes(&mut self) {
-        for unit in &mut self.units {
-            if let Some(cast) = unit.cast {
-                unit.last_cast = Some((cast, self.now));
+        let now = self.now;
+        let end = self.units.len();
+        let mut from = 0;
+        while let Some(index) = self.units.next(Due::Hear, from, end, now) {
+            from = index + 1;
+            let unit = &self.units[index];
+            if unit.cast.is_none() && unit.told.iter().all(|it| it.at > now) {
+                continue;
             }
-            let now = self.now;
+            let unit = &mut self.units[index];
+            if let Some(cast) = unit.cast {
+                unit.last_cast = Some((cast, now));
+            }
             let due: Vec<_> = unit.told.extract_if(.., |it| it.at <= now).collect();
             for told in due {
                 unit.begins_to_fight(told.side);
                 unit.called_to = Some(told.from);
             }
         }
-        let party = self.units.iter().filter(|it| it.is_party());
+        let party = self.units.party();
         let party: Vec<_> = party.map(|it| it.agent.position).collect();
         let is_in_sight = |unit: &Unit| {
             let at = unit.agent.position;
             party.iter().any(|it| it.distance_to(at) <= range::COMPASS)
         };
-        for index in 0..self.units.len() {
+        self.units.gather();
+        for index in self.units.not_calm() {
+            if !self.units.may_notice(index) {
+                continue;
+            }
             let unit = &self.units[index];
             let Role::Foe { kind, .. } = &unit.role else {
                 continue;
             };
-            if !unit.is_up() || kind.is_passive || !is_in_sight(unit) {
+            if !is_in_sight(unit) {
                 continue;
             }
+            let notices = kind.notices;
             let is_near = |other: &Unit| {
                 other.is_noticed()
                     && unit.is_against(other)
                     && !unit.has_noticed(other)
-                    && other.distance_to(unit) <= kind.notices
+                    && other.distance_to(unit) <= notices
             };
-            let others = 0..self.units.len();
-            let near: Vec<_> = others.filter(|&it| is_near(&self.units[it])).collect();
+            let others = self.units.near(unit.agent.position, notices);
+            let near = others.filter(|(_, it)| is_near(it));
+            let near: Vec<_> = near.map(|(other, _)| other).collect();
             for other in near {
                 self.wake(index, other);
             }
@@ -576,7 +622,9 @@ impl World {
         let unit = &self.units[index];
         let (side, at) = (unit.side, unit.agent.position);
         let looks_further = side.is_hostile();
-        self.whom_summons_attack(index, |foe| {
+        let near = self.units.near(at, range::SPIRIT);
+        let near: Vec<_> = near.map(|(it, _)| it).collect();
+        self.whom_summons_attack(index, &near, |foe| {
             let away = foe.agent.position.distance_to(at);
             foe.can_be_hurt()
                 && side.is_against(foe.side)
@@ -705,7 +753,7 @@ impl World {
                 _ => Doing::Nothing,
             },
         };
-        self.units[index].doing = doing;
+        self.does(index, doing);
     }
 
     fn foe_decision(&mut self, index: usize) {
@@ -723,12 +771,13 @@ impl World {
         }
         if self.units[index].fighter.is_some() {
             self.stops_on_its_way(index);
-            self.units[index].doing = match self.flight(index) {
+            let doing = match self.flight(index) {
                 Some(flight) => flight,
                 None => self.foe_by_rules(index),
             };
-            if !matches!(self.units[index].doing, Doing::Attack(_) | Doing::Use(..)) {
-                self.units[index].walks_on = None;
+            self.does(index, doing);
+            if !matches!(doing, Doing::Attack(_) | Doing::Use(..)) {
+                self.units.quietly(index).walks_on = None;
             }
             return;
         }
@@ -765,23 +814,33 @@ impl World {
     /// see [`Self::wake_foes`]. But one that has heard of a fight goes there first, from however far away it was called.
     fn give_up(&mut self, index: usize) {
         let own = &self.units[index];
-        let mut party = self.units.iter().filter(|unit| unit.is_party());
-        let is_in_sight = party.any(|unit| own.distance_to(unit) <= range::COMPASS);
-        let near = self.units.iter().filter(|unit| {
-            is_in_sight
-                && is_followed(unit)
-                && own.fights(unit)
-                && own.distance_to(unit) <= GIVE_UP_RANGE
-        });
-        let left = near.fold(0, |all, unit| unit.side.and(all));
-        let at = own.agent.position;
-        let is_there = |place: Position| place.distance_to(at) <= range::ADJACENT;
-        let own = &mut self.units[index];
-        if left == 0 && is_in_sight && own.called_to.is_some_and(|it| !is_there(it)) {
-            return;
+        let is_near = |unit: &Unit| {
+            is_followed(unit) && own.fights(unit) && own.distance_to(unit) <= GIVE_UP_RANGE
+        };
+        let is_in_sight = self.is_in_sight_of_party(own);
+        let left = match is_in_sight {
+            true => {
+                let near = self.units.near(own.agent.position, GIVE_UP_RANGE);
+                let near = near.map(|(_, unit)| unit).filter(|unit| is_near(unit));
+                near.fold(0, |all, unit| unit.side.and(all))
+            }
+            false => 0,
+        };
+        if let Some(place) = own.called_to {
+            let is_there = place.distance_to(own.agent.position) <= range::ADJACENT;
+            if left == 0 && is_in_sight && !is_there {
+                return;
+            }
+            self.units[index].called_to = None;
         }
-        own.called_to = None;
-        own.fights_only(left);
+        if !self.units[index].fights_already(left) {
+            self.units[index].fights_only(left);
+        }
+    }
+
+    pub(super) fn is_in_sight_of_party(&self, unit: &Unit) -> bool {
+        let mut party = self.units.party();
+        party.any(|it| it.distance_to(unit) <= range::COMPASS)
     }
 
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
@@ -869,19 +928,19 @@ impl World {
             _ => false,
         };
         if hero.fighter.is_none() || !was_free || is_just_free || interrupts {
-            self.units[index].plan = None;
+            self.units.quietly(index).plan = None;
             return doing;
         }
         if !self.now.as_millis().is_multiple_of(BEAT.as_millis()) {
             if !begins {
                 return doing;
             }
-            let hero = &mut self.units[index];
+            let hero = self.units.quietly(index);
             hero.plan.get_or_insert(doing);
             return hero.doing;
         }
         // Whether it attacks does not go by chance, so what it decides now counts
-        let plan = self.units[index].plan.take().filter(|_| !begins);
+        let plan = self.units.quietly(index).plan.take().filter(|_| !begins);
         let still_can = |plan: &Doing| matches!(plan, Doing::Use(_, id) if self.find(*id).is_some_and(|it| self.units[it].is_up()));
         plan.filter(still_can).unwrap_or(doing)
     }
@@ -940,14 +999,13 @@ impl World {
         if self.has_foe_in_reach(index) {
             let (least, most) = SEES_CALM_AFTER;
             let after = least + (most - least).mul_f32(self.dice.roll());
-            self.units[index].last_foe = Some((self.now, self.now + after));
+            self.units.quietly(index).last_foe = Some((self.now, self.now + after));
         }
         let second = THINK.as_secs_f32();
         if self.comes_true(NOTICES_HEX * second) {
             self.units[index].noticed.hex = self.is_somebody_hexed(index);
         }
-        let is_fight = self.units.iter().any(Unit::fights_party);
-        let often = match is_fight {
+        let often = match self.is_party_in_fight() {
             true => NOTICES_HURT_MINION,
             false => {
                 let far = self.units[0].distance_to(&self.units[index]);
@@ -958,6 +1016,12 @@ impl World {
         if self.comes_true(often * second) {
             self.units[index].noticed.hurt_minion = self.hurt_minion(index).is_some();
         }
+    }
+
+    /// Whether a foe fights the party.
+    pub(super) fn is_party_in_fight(&self) -> bool {
+        let mut foes = self.units.with(Mark::AwakeFoe);
+        foes.any(|(_, unit)| unit.fights_party())
     }
 
     /// The skill that a hero uses next, on itself or on somebody whom it reaches without going far from the player or from its flag.
@@ -1002,7 +1066,7 @@ impl World {
     /// The part of its health that the most hurt member of the party in earshot has, also this one itself.
     fn lowest_health_around(&self, index: usize) -> f32 {
         let own = &self.units[index];
-        let members = self.units.iter().filter(|it| it.is_party() && it.is_up());
+        let members = self.units.party().filter(|it| it.is_up());
         let near = members.filter(|it| it.distance_to(own) <= range::EARSHOT);
         near.map(Unit::health_part).fold(1.0, f32::min)
     }
@@ -1046,8 +1110,9 @@ impl World {
         let still_walks =
             walks && !(is_foe_there && player_stands && self.comes_true(STOPS_FOR_FOE * part));
         let begins = !walks && self.comes_true(chance * part);
-        let hero = &mut self.units[index];
-        if hero.is_busy(self.now) {
+        let now = self.now;
+        let hero = self.units.quietly(index);
+        if hero.is_busy(now) {
             hero.wants_back |= begins;
             return false;
         }
@@ -1066,8 +1131,9 @@ impl World {
     /// Whether a living foe is as close as spells reach.
     fn has_foe_in_reach(&self, index: usize) -> bool {
         let hero = &self.units[index];
-        let mut foes = self.units.iter();
-        foes.any(|it| it.is_foe() && it.is_up() && it.distance_to(hero) <= range::exact::SPELL)
+        let foes = self.units.with(Mark::LivingFoe).map(|(_, it)| it);
+        let mut foes = foes.filter(|it| it.is_foe() && it.is_up());
+        foes.any(|it| it.distance_to(hero) <= range::exact::SPELL)
     }
 
     fn simple_decision(&self, index: usize, flag: Option<Position>) -> Doing {
@@ -1155,6 +1221,7 @@ impl World {
     /// Where a hero stands beside the player, or walks to while the player walks. If a wall is between, it goes to the place of the player:
     /// in recordings up to five heroes stood there at once, and the places of all of them were behind a wall.
     fn beside_player(&self, index: usize) -> Position {
+        let ((cos, sin), _) = self.units[0].heading();
         let player = &self.units[0].agent;
         let walked = self.player_walks.map(|(since, last)| last - since);
         let (ahead, left) = if walked.is_some_and(|walked| walked >= LEAVE_FORMATION_AFTER) {
@@ -1162,7 +1229,6 @@ impl World {
         } else {
             PLACES[self.turn_in_formation(index) % PLACES.len()]
         };
-        let (cos, sin) = player.rotation;
         let place = Position::new(
             player.position.x + ahead * cos - left * sin,
             player.position.y + ahead * sin + left * cos,
@@ -1355,7 +1421,7 @@ impl World {
             }
         };
         if is_there {
-            self.units[index].walks_on = None;
+            self.units.quietly(index).walks_on = None;
         } else if self.leaves_player(index, target, range) {
             let unit = &self.units[target];
             self.units[index].too_far = Some((unit.id(), self.now + LEAVES_ALONE));
@@ -1437,7 +1503,7 @@ impl World {
             .into_iter()
             .flatten();
         if of_player.any(is_up) {
-            self.units[index].own_foe = None;
+            self.units.quietly(index).own_foe = None;
             return;
         }
         let hero = &self.units[index];
@@ -1452,14 +1518,13 @@ impl World {
         if has_one.is_some_and(|it| can_be(&self.units[it])) {
             return;
         }
-        let of_others = self
-            .units
-            .iter()
-            .filter(|it| it.is_hero() && it.id() != hero.id());
+        let heroes = self.units.party().filter(|it| it.is_hero());
+        let of_others = heroes.filter(|it| it.id() != hero.id());
         let of_others: Vec<_> = of_others.filter_map(|it| it.own_foe).collect();
-        let foes = self.units.iter().filter(|it| can_be(it));
+        let foes = self.units.with(Mark::LivingFoe).map(|(_, foe)| foe);
+        let foes: Vec<_> = foes.filter(|it| can_be(it)).collect();
         let nearest = foes
-            .clone()
+            .iter()
             .map(|it| it.distance_to(player))
             .fold(f32::MAX, f32::min);
         let worth = |foe: &Unit| {
@@ -1482,13 +1547,14 @@ impl World {
             };
             of_nearest * of_other * of_fighting * OWN_FOE_IS_HURT.powf(1.0 - foe.health_part())
         };
-        let foes: Vec<_> = foes.map(|foe| (foe.id(), worth(foe))).collect();
+        let foes = foes.into_iter().map(|foe| (foe.id(), worth(foe)));
+        let foes: Vec<_> = foes.collect();
         let mut left = self.dice.roll() * foes.iter().map(|it| it.1).sum::<f32>();
         let chosen = foes.iter().find(|(_, worth)| {
             left -= worth;
             left < 0.0
         });
-        self.units[index].own_foe = chosen.or(foes.last()).map(|it| it.0);
+        self.units.quietly(index).own_foe = chosen.or(foes.last()).map(|it| it.0);
     }
 
     /// An attack whose target dies before it is let go is over, and the next one can begin at once. In 362 recorded cases the player did so in
@@ -1532,7 +1598,7 @@ impl World {
             return None;
         }
         let id = self.units[target].id();
-        self.units[index].doing = Doing::Attack(id);
+        self.does(index, Doing::Attack(id));
         Some(id)
     }
 
@@ -1570,13 +1636,34 @@ impl World {
         unit.energy = (unit.max_energy as f32).min(unit.energy + 4.0 / 3.0 * seconds);
     }
 
-    pub(super) fn act(&mut self, index: usize) {
+    /// Everybody goes on with what they are doing.
+    pub(super) fn act_all(&mut self) {
         let now = self.now;
-        // One fewer once the player has picked something up
-        let Some(unit) = self.units.get_mut(index) else {
-            return;
-        };
-        unit.agent.velocity = (0.0, 0.0);
+        self.units.prepare_strides();
+        let end = self.units.len();
+        let mut from = 0;
+        while let Some(index) = self.units.next_act(from, end, now, LOOKS) {
+            from = index + 1;
+            self.act(index);
+        }
+    }
+
+    fn act(&mut self, index: usize) {
+        let was_moving = self.units.halts(index);
+        self.go_on(index);
+        self.units.has_acted(index, was_moving);
+        if index > 0
+            && let Some(unit) = self.units.get(index)
+            && let Doing::Walk(to) = unit.doing
+            && unit.is_moving()
+        {
+            self.may_go_straight_on(index, to);
+        }
+    }
+
+    fn go_on(&mut self, index: usize) {
+        let now = self.now;
+        let unit = &self.units[index];
         if !unit.is_up() {
             return;
         }
@@ -1584,7 +1671,7 @@ impl World {
             let at = self.find(cast.target).filter(|&it| self.units[it].is_up());
             let at = at.map_or(cast.at, |it| self.units[it].agent.position);
             let cast = Cast { at, ..cast };
-            self.units[index].cast = Some(cast);
+            self.units.quietly(index).cast = Some(cast);
             if cast.done_at <= now {
                 self.finish_cast(index, cast);
             }
@@ -1759,7 +1846,7 @@ impl World {
     /// https://wiki.guildwars.com/wiki/Fail
     fn has_lost_target(&self, index: usize, cast: Cast) -> bool {
         let unit = &self.units[index];
-        let skill = unit.skills.get(cast.slot).map(|slot| &slot.skill);
+        let skill = unit.skills.get(cast.slot).map(|slot| &*slot.skill);
         let needs_it = |skill: &SimSkill| {
             matches!(skill.aim, Aim::Foe | Aim::Ally | Aim::OtherAlly)
                 && !skill.deeds.is_empty()
@@ -2004,7 +2091,7 @@ impl World {
             // one after it they rested 0.05 s longer than recorded
             unit.free_at = nearest_thought(unit.free_at);
         }
-        let mut used = slot.skill.clone();
+        let mut used = SimSkill::clone(&slot.skill);
         if let Some((percent, deeds)) = used.sometimes.take()
             && self.happens(percent)
         {
@@ -2170,7 +2257,7 @@ impl World {
         let step = (speed * TICK.as_secs_f32()).min(left);
         let mut next = Position::new(from.x + step * cos, from.y + step * sin);
         let mut velocity = (speed * cos, speed * sin);
-        self.units[index].agent.rotation = (cos, sin);
+        self.units.quietly(index).agent.rotation = (cos, sin);
         let is_free = |world: &Self, at| {
             index > 0 || world.next_footing(at).is_ok() && !world.is_in_the_way(from, at)
         };
@@ -2210,13 +2297,14 @@ impl World {
             self.player_is_blocked();
             return false;
         }
-        let agent = &mut self.units[index].agent;
+        let agent = &mut self.units.quietly(index).agent;
         agent.position = next;
         agent.velocity = velocity;
         if let Ok(Some((footing, plane))) = footing {
             agent.plane = plane;
             self.footing = Some(footing);
         }
+        self.units.has_moved(index);
         if index == 0
             && let Some((_, place)) = &self.block
             && place.distance_to(next) >= range::NEARBY
@@ -2287,16 +2375,16 @@ impl World {
     fn walk_around(&mut self, index: usize, to: Position) -> bool {
         let now = self.now;
         let from = self.units[index].agent.position;
-        let old = self.units[index].way.take();
+        let old = self.units.quietly(index).way.take();
         let old = old.filter(|way| {
             let is_late = now >= way.looked_at + LOOK_AGAIN;
-            !is_late
-                || (!way.is_left && way.to.distance_to(to) <= GOAL_MOVED && !way.points.is_empty())
+            !is_late || way.leads_on_to(to)
         });
         let Some(mut way) = old.or_else(|| self.look_for_way(index, to)) else {
             return false;
         };
         let speed = self.units[index].speed_now();
+        way.speed = speed;
         let mut left = speed * TICK.as_secs_f32();
         let mut at = from;
         let piece = way.piece;
@@ -2338,7 +2426,7 @@ impl World {
         }
         let ground = self.here().and_then(|map| map.ground.as_ref());
         let plane = ground.map(|ground| ground.plane_of(way.piece));
-        let agent = &mut self.units[index].agent;
+        let agent = &mut self.units.quietly(index).agent;
         agent.plane = plane.unwrap_or(agent.plane);
         agent.position = at;
         let gone = from.distance_to(at);
@@ -2347,7 +2435,8 @@ impl World {
             agent.rotation = (cos, sin);
             agent.velocity = (speed * cos, speed * sin);
         }
-        self.units[index].way = Some(way);
+        self.units.quietly(index).way = Some(way);
+        self.units.has_moved(index);
         true
     }
 
@@ -2378,7 +2467,7 @@ impl World {
             return None;
         }
         // Planes lie over each other: whoever stands there says which one it is
-        let mut others = self.units.iter().map(|unit| &unit.agent);
+        let mut others = self.units.near(to, 0.0).map(|(_, unit)| &unit.agent);
         let plane = others.find(|other| other.position == to).map(|it| it.plane);
         let end = plane
             .and_then(|plane| ground.nearest(to, Some(plane)))
@@ -2395,6 +2484,7 @@ impl World {
             piece: start.piece,
             looked_at: self.now,
             is_left: false,
+            speed: 0.0,
         })
     }
 
@@ -2515,13 +2605,23 @@ impl World {
 
     /// Sets the dead bit, and takes away foes that have been dead for long.
     pub(super) fn bury(&mut self) {
+        if self.units.is_time(Due::Go, self.now) {
+            self.bury_fallen();
+        }
+        if self.target.is_some_and(|id| self.find(id).is_none()) {
+            self.target = None;
+        }
+    }
+
+    fn bury_fallen(&mut self) {
         let now = self.now;
         let members = self.units.iter().filter(|unit| unit.is_party()).count();
         for index in 0..self.units.len() {
-            let unit = &mut self.units[index];
+            let unit = &self.units[index];
             if unit.fell_at.is_none_or(|at| now - at < FALL_TIME) || unit.agent.is_dead() {
                 continue;
             }
+            let unit = &mut self.units[index];
             unit.agent.effects |= Agent::EFFECT_DEAD;
             let id = unit.id();
             let is_first_death = unit.toll.revived_at.is_none();
@@ -2575,9 +2675,6 @@ impl World {
         self.units.retain(|unit| {
             unit.stays_dead() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME)
         });
-        if self.target.is_some_and(|id| self.find(id).is_none()) {
-            self.target = None;
-        }
     }
 }
 
