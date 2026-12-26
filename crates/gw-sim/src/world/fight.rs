@@ -1,5 +1,7 @@
 //! Fighting by the rules of the game, for those who have a [`crate::fight::Fighter`].
 
+use std::f32::consts::TAU;
+use std::ops::Range;
 use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
@@ -226,8 +228,14 @@ const AFTER_INTERRUPT: Duration = ms(600);
 /// 41, and https://wiki.guildwars.com/wiki/Spirit_Siphon 30 for full energy. Recorded: that spell took 20 with 68% and 19 with 64%, in
 /// 90% of 1,600 uses. That fits 30.
 const ENERGY_OF_SPIRITS: (u32, u32) = (30, 41);
-/// How far several spirits of one skill stand from who made them. In recordings those of Signet of Spirits were seldom nearer.
-const AROUND_MAKER: f32 = 70.0;
+/// How far several spirits of one skill stand from who made them, each anywhere around. Of 1,764 recorded spirits of Signet of Spirits
+/// 80% stood 51 to 97 away, as many at each distance and on each side.
+const AROUND_MAKER: Range<f32> = 45.0..105.0;
+/// Called spirits stand so far away, each this angle further on around the caller than the one before. Where the first one stands was
+/// different each time. From 139 recorded calls of five spirits and 25 of two: 72 away and 31.4 degrees from one to the next, three
+/// quarters of them within a degree of that.
+const CALLED_AROUND: f32 = 72.0;
+const CALLED_APART: f32 = 0.548;
 /// How late foes, heroes and minions begin their next attack, each as often as the others. In recordings of eight maps the time
 /// between 5,660 attacks of foes, 4,557 of heroes and 2,273 of bone fiends was what the wiki says and one of these more. That of
 /// 1,353 attacks of the player was always the same.
@@ -4063,8 +4071,9 @@ impl World {
             let place = if spirit.count == 1 {
                 at
             } else {
-                let part = number as f32 / spirit.count as f32;
-                at.towards(part * std::f32::consts::TAU, AROUND_MAKER)
+                let away = AROUND_MAKER.end - AROUND_MAKER.start;
+                let away = AROUND_MAKER.start + self.dice.roll() * away;
+                at.towards(self.dice.roll() * TAU, away)
             };
             let state = SpiritState {
                 is: spirit.clone(),
@@ -4112,13 +4121,15 @@ impl World {
         // Of several of one type only the nearest comes, and the others are destroyed
         // https://wiki.guildwars.com/wiki/Summon_Spirits
         let mut came = Vec::new();
+        let first = self.dice.roll() * TAU;
         for (index, _, of_type) in own {
             if came.contains(&of_type) {
                 self.fell(index);
                 continue;
             }
             let unit = &mut self.units[index];
-            unit.agent.position = at.towards(came.len() as f32, 80.0);
+            unit.agent.position =
+                at.towards(first + came.len() as f32 * CALLED_APART, CALLED_AROUND);
             unit.agent.plane = plane;
             came.push(of_type);
         }
