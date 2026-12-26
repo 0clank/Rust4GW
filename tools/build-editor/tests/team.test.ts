@@ -31,3 +31,15 @@ test("what is wrong in a file does not reach the page", () => {
   expect(read.titles).not.toHaveProperty("Nonsense");
   expect(read.map).toBe(196);
 });
+
+test("weapon sets and pets that cannot be are left out", () => {
+  const set = { main: { weapon: "wand" }, uses: ["dinner", "danger"], skills: [1, "2", 1] };
+  const read = (more: object) => readTeam(basics, { members: [{ hero: null, profession: "monk", ...more }] })!.members[0]!;
+  const [first, ...others] = read({ otherSets: [set, "set", null, set, set, set] }).otherSets;
+  expect(others).toHaveLength(2);
+  expect(first).toMatchObject({ main: { weapon: "wand" }, off: null, uses: ["danger"], skills: [1] });
+  expect(read({})).toMatchObject({ otherSets: [], pet: { kind: "Wolf", evolution: "Elder" } });
+  expect(read({ pet: { kind: "Raven", evolution: 3 } }).pet).toEqual({ kind: "Raven", evolution: "Elder" });
+  const gwen = { hero: 24, profession: "mesmer", otherSets: [set] };
+  expect(readTeam(basics, { members: [newMember(null, "You", "monk"), gwen] })!.members[1]!.otherSets).toEqual([]);
+});

@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { findings, listOf, simulate, type Line, type OfMember, type Run } from "../src/runs";
-import { game, hero, player, skill, team } from "./facts";
+import type { Use } from "../src/team";
+import { game, held, hero, player, skill, team } from "./facts";
 
 const attack = { used: 0, failed: 0, hits: 10, damage: 500, worn_down: 0, healing: 0, energy_paid: 0, energy_got: 0 };
 const member = (more: Partial<OfMember> = {}): OfMember => ({
@@ -14,6 +15,7 @@ const member = (more: Partial<OfMember> = {}): OfMember => ({
   without_energy: 0,
   skills: { 0: attack },
   effects: {},
+  sets: {},
   ...more,
 });
 const fight = (from: number) => ({
@@ -102,4 +104,14 @@ test("lines of the simulation can arrive in pieces", async () => {
   const heard: Line[] = [];
   await simulate(game, team([player("monk")]), { runs: 1, seed: 1 }, (it) => heard.push(it), new AbortController().signal);
   expect(heard.map((it) => it.is)).toEqual(["progress", "end"]);
+});
+
+test("a weapon set that is never taken stands out", () => {
+  const set = (weapon: string, ...uses: Use[]) => ({ main: held(weapon, "Healing Prayers"), off: null, uses, skills: [] });
+  const own = team([player("monk", { otherSets: [set("wand", "spells"), set("staff", "enchantments"), set("spear", "danger")] })]);
+  const fights = [fight(0), fight(20_000), fight(40_000)];
+  const said = (more: Partial<Run>) => findings(game, own, run({ fights, ...more })).filter((it) => it.text.includes("weapon set"));
+  const sets = { 1: { taken: 2, worn: 70 }, 2: { taken: 2, worn: 30 } };
+  expect(said({ members: [member({ sets })] }).map((it) => it.text)).toEqual(["You never took weapon set 3, staff."]);
+  expect(said({ members: [member({ sets })], fights: fights.slice(1) })).toEqual([]);
 });

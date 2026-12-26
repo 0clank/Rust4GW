@@ -2,6 +2,7 @@
 
 import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
+import { wordsOfSet } from "./words";
 
 /** As many as the server plays for one press of the button: MOST_RUNS in server/simulate.ts. */
 export const MOST_RUNS = 20;
@@ -33,6 +34,14 @@ export interface OfMember {
   skills: Record<string, OfSkill>;
   /** Percent of the time in fights. */
   effects: Record<string, number>;
+  /** By their numbers, and only of somebody with more than one weapon set. */
+  sets: Record<string, OfSet>;
+}
+
+export interface OfSet {
+  taken: number;
+  /** Percent of the time in fights. */
+  worn: number;
 }
 
 export interface Death {
@@ -166,6 +175,8 @@ const OFTEN_STOPPED = 10;
 const OFTEN_DEAD = 3;
 /** A skill with a use in fewer fights than this is hardly worth its place. */
 const HARDLY_USED = 0.1;
+/** After fewer than these nobody can say what is useless. */
+const ENOUGH_FIGHTS = 3;
 
 export function findings(game: Game, team: Team, run: Run): Finding[] {
   const found: Finding[] = [];
@@ -223,6 +234,15 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
       add("fair", `${member.name} hardly used ${names}.`);
     }
   }
+  const [you] = team.members;
+  const isLong = run.fights.length >= ENOUGH_FIGHTS;
+  you?.otherSets.forEach((set, at) => {
+    const number = at + 2;
+    const isTaken = (run.members[0]?.sets[number]?.taken ?? 0) > 0;
+    // It is good if the moment for one against danger never comes
+    const isForMoments = set.uses.some((it) => it === "low_energy" || it === "danger" || it === "out_of_reach");
+    if (isLong && !isTaken && !isForMoments) add("fair", `${you.name} never took weapon set ${number}, ${wordsOfSet(set)}.`);
+  });
   if (deaths.length === 0 && run.left === 0) add("good", "Nobody died.");
   else if (wipes === 0) add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
   if (healed >= taken && taken > 0) {
@@ -242,7 +262,7 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
 /** Skills that were used in fewer than a tenth of the fights. Those that bring back the dead only count if somebody else died. */
 function unused(game: Game, member: Member, run: Run, at: number): number[] {
   const own = run.members[at];
-  if (!own || run.fights.length < 3) return [];
+  if (!own || run.fights.length < ENOUGH_FIGHTS) return [];
   const isRevival = (id: number) => game.skills.get(id)?.effects.some((it) => it.text.startsWith("resurrect")) ?? false;
   const isUnused = (id: number) => (own.skills[id]?.used ?? 0) < run.fights.length * HARDLY_USED;
   const isNeeded = (id: number) => !isRevival(id) || deathsIn(run) > own.deaths;

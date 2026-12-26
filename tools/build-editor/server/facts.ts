@@ -125,7 +125,12 @@ function readEffects(db: Database): Map<number, Effect[]> {
   return effects;
 }
 
+/** The same skills as in apps/mcp/src/simulate/pets.rs: needs_pet. */
+const NEEDS_PET = `SELECT id FROM skill
+  WHERE type LIKE '%pet attack%' OR name IN ('Charm Animal', 'Charm Drake') OR id IN (SELECT skill FROM skill_effect WHERE target = 'pet')`;
+
 function readSkills(db: Database, names: Map<number, string>): Skill[] {
+  const forPets = new Set(rows(db, NEEDS_PET).map((row) => Number(row.id)));
   const ids = new Map<number, number[]>();
   for (const row of rows(db, "SELECT game_skill, skill FROM skill_game_id ORDER BY sure DESC, game_skill")) {
     const skill = Number(row.skill);
@@ -157,6 +162,7 @@ function readSkills(db: Database, names: Map<number, string>): Skill[] {
       activation: number(row.activation),
       recharge: number(row.recharge),
       effects: effects.get(Number(row.id)) ?? [],
+      ...(forPets.has(Number(row.id)) ? { needsPet: true } : {}),
     });
     if (ofAllegiance.length === 2) {
       const [luxon, kurzick] = ofAllegiance as [number, number];
@@ -250,6 +256,26 @@ function readConsumables(db: Database): Facts["consumables"] {
     gives: gives
       .filter((it) => it.game_skill === row.game_skill)
       .map((it) => ({ what: text(it.what), amount: Number(it.amount), of: (it.of as string | null) ?? null })),
+  }));
+}
+
+function readAnimals(db: Database): Facts["animals"] {
+  const sql = "SELECT a.*, s.name AS own_skill FROM animal a LEFT JOIN skill s ON s.id = a.each_fourth_attack ORDER BY a.name";
+  return rows(db, sql).map((row) => ({
+    name: text(row.name),
+    damageType: text(row.damage_type),
+    damageTypeIfDire: row.damage_type_if_dire as string | null,
+    attackTime: Number(row.attack_time),
+    fasterMove: Number(row.faster_move),
+    eachFourthAttack: row.own_skill as string | null,
+  }));
+}
+
+function readEvolutions(db: Database): Facts["evolutions"] {
+  return rows(db, "SELECT * FROM evolution ORDER BY health DESC").map((row) => ({
+    name: text(row.name),
+    health: Number(row.health),
+    damage: [Number(row.least_damage), Number(row.most_damage)],
   }));
 }
 
@@ -350,6 +376,8 @@ export async function readFacts(home: string): Promise<Facts> {
       consumables: readConsumables(db),
       heroes: readHeroes(heroes),
       stones: readStones(summons),
+      animals: readAnimals(db),
+      evolutions: readEvolutions(db),
       maps: readMaps(db),
     };
   } finally {

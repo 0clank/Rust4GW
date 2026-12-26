@@ -4,7 +4,7 @@
 import type { Game } from "./numbers";
 import { templateOf } from "./rules";
 import { HIGHEST_SEED, MOST_RUNS } from "./runs";
-import { PIECES, readTeam, type Held, type Member, type Team } from "./team";
+import { PIECES, readTeam, USES, USUAL_PET, type Held, type Member, type Team } from "./team";
 import { readTemplate } from "./template";
 
 export interface Shared {
@@ -13,7 +13,7 @@ export interface Shared {
   simulation: { runs: number; seed: number } | null;
 }
 
-/** The first number of what is packed. It gets higher when the order below changes. */
+/** The first number of what is packed. It gets higher when the order below changes, but not when something new comes last. */
 const VERSION = 2;
 
 /** Whoever makes a link decides how much comes out of it. A full team has less than a hundredth of it. */
@@ -90,7 +90,17 @@ function shortMember(game: Game, member: Member): unknown[] {
   const armor = PIECES.flatMap((piece) => [member.armor[piece].insignia ?? 0, member.armor[piece].rune ?? 0]);
   const held = (it: Held | null) =>
     it && [it.weapon, it.attribute, it.needs, it.prefix, it.suffix, it.inscription, it.inherent, it.customised].map((own) => own ?? 0);
-  return [member.hero, member.name, templateOf(game, member), member.headgear, armor, held(member.main), held(member.off)];
+  const { skills, pet, otherSets } = member;
+  const sets = otherSets.map((it) => [
+    held(it.main),
+    held(it.off),
+    it.uses.map((use) => USES.indexOf(use)),
+    it.skills.map((id) => skills.indexOf(id)).filter((slot) => slot >= 0),
+  ]);
+  const isUsual = pet.kind === USUAL_PET.kind && pet.evolution === USUAL_PET.evolution;
+  // Most members have none of it
+  const more = isUsual ? (sets.length > 0 ? [sets] : []) : [sets, pet.kind, pet.evolution];
+  return [member.hero, member.name, templateOf(game, member), member.headgear, armor, held(member.main), held(member.off), ...more];
 }
 
 /** What [`readTeam`] understands, which also looks whether all of it can be. */
@@ -100,7 +110,7 @@ function lengthened(game: Game, value: unknown[]): unknown {
   return { name, notes, map, consumables, blessings, stones, titles, members: members.map((it) => longMember(game, it as unknown[])) };
 }
 
-function longMember(game: Game, [hero, name, code, headgear, armor, main, off]: unknown[]): unknown {
+function longMember(game: Game, [hero, name, code, headgear, armor, main, off, sets, kind, evolution]: unknown[]): unknown {
   const { primary, secondary, attributes, skills } = readTemplate(String(code));
   const nameOf = (id: number) => game.facts.professions.find((it) => it.id === id)?.name;
   const attributeNames = new Map([...game.attributeIds].map(([own, id]) => [id, own]));
@@ -110,6 +120,12 @@ function longMember(game: Game, [hero, name, code, headgear, armor, main, off]: 
     const [weapon, attribute, needs, prefix, suffix, inscription, inherent, customised] = it as unknown[];
     return { weapon, attribute, needs, prefix, suffix, inscription, inherent, customised };
   };
+  const longSet = ([main, off, uses, slots]: unknown[]) => ({
+    main: held(main),
+    off: held(off),
+    uses: (uses as number[]).map((at) => USES[at]),
+    skills: (slots as number[]).map((slot) => skills[slot]),
+  });
   return {
     hero,
     name,
@@ -121,5 +137,7 @@ function longMember(game: Game, [hero, name, code, headgear, armor, main, off]: 
     armor: Object.fromEntries(PIECES.map((piece, at) => [piece, { insignia: worn[2 * at], rune: worn[2 * at + 1] }])),
     main: held(main),
     off: held(off),
+    otherSets: Array.isArray(sets) ? sets.map((it) => longSet(it as unknown[])) : [],
+    pet: { kind, evolution },
   };
 }

@@ -5,6 +5,8 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Skills**: all 1,330 that one can put on a bar outside of PvP, with search, filters, drag and drop, and template codes of the game.
 - **Attributes and gear**: insignias, runes, headgear, weapons with prefix, suffix and inscription. The page adds up ranks, health, energy
   and armor, and shows where each point comes from.
+- **Weapon sets**: up to four for the player, as in the game, and for each one what it is for. See [below](#weapon-sets-and-pets).
+- **Pets**: which animal and which evolution, for the player and every hero with a skill that needs one.
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
   why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
@@ -23,9 +25,9 @@ npm run dev                    # then open http://localhost:5180
 ```
 
 The page stays on this computer: nobody else can open it. For a server there is a container: [docs/hosting.md](../../docs/hosting.md).
- Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
-  "Copy link to this simulation" also takes the map, the number of runs and the chance along. The link holds all of that and the server
-  stores nothing, so whoever opens it sees the same runs played again. After an update of the simulation they can end in another way.
+Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
+"Copy link to this simulation" also takes the map, the number of runs and the chance along. The link holds all of that and the server
+stores nothing, so whoever opens it sees the same runs played again. After an update of the simulation they can end in another way.
 
 ## Where it has its facts from
 
@@ -40,6 +42,18 @@ and costs and effects as the database has them. Searching, sorting and the simul
 The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
 weapons and food in them. So the numbers on the page are those that are simulated.
 
+## Weapon sets and pets
+
+The first set is for everything that no other set is for. The others are taken for chosen skills, enchantments, all spells, when the energy
+is not enough for a skill, in danger (from 50% health down until 75% is reached again), or when a foe is out of reach. Enchantments count as
+spells unless another set is for them. Each use and each skill belongs to one set only. "Attributes and gear" shows the numbers with the set
+that is chosen, and the results of a simulation show how often and how long each one was in the hands.
+
+Heroes have one set, because nothing in the wiki says that they change it. The real bot does not swap yet either, only the simulated player.
+
+The kind of pet decides how often it attacks and with which damage. The damage grows with Beast Mastery, and the evolution changes health and
+damage. `docs/decisions.md` (798 and 799) has the rules and where they are from.
+
 ## Presets
 
 `src/presets.json` has what the working general builds of the PvX wiki play: skills, attributes, gear and the name of the page, but none of
@@ -52,7 +66,8 @@ npm run presets -- FILE
 ```
 
 It tells what it could not read, and what a page leaves open. Teams are described in words there, so `scripts/pvx/teams.ts` says who is in
-them, and `scripts/pvx/pages.ts` has what was read by hand. The tests check that the game would take every preset.
+them, `scripts/pvx/sets.ts` which other weapon sets and pets the pages name, and `scripts/pvx/pages.ts` what else was read by hand. The tests
+check that the game would take every preset.
 
 ## What the game would not allow
 

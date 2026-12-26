@@ -1,5 +1,5 @@
-// Reads the gear from what a page of the PvX wiki says about it in its own words. Of several sets it takes the first one that is not
-// only for defence, because a member of the editor has one.
+// Reads the gear from what a page of the PvX wiki says about it in its own words. Of several weapon sets it takes the first one that is
+// not only for defence. The others are in sets.ts.
 
 import type { Weapon } from "../../src/facts";
 import type { Game } from "../../src/numbers";
@@ -31,9 +31,9 @@ const FOR_ONE_PIECE = ["Bloodstained", "Stonefist"];
 const MARTIAL = ["daggers", "scythe", "hammer", "axe", "sword", "spear", "shortbow", "flatbow", "longbow", "recurve bow", "hornbow", "bow"];
 
 // https://wiki.guildwars.com/wiki/Caster_weapon, and each one by its page
-const wandOf = (attribute: string, suffix = "of Memory", inscription = "Aptitude not Attitude"): Hands => ({ weapon: "wand", attribute, suffix, inscription });
-const focusOf = (attribute: string, suffix = "of Aptitude", inscription = "Forget Me Not"): Hands => ({ weapon: "focus", attribute, suffix, inscription });
-const staffOf = (attribute: string, suffix: string): Hands => ({ weapon: "staff", attribute, prefix: "Adept", suffix, inscription: "Aptitude not Attitude" });
+export const wandOf = (attribute: string, suffix = "of Memory", inscription = "Aptitude not Attitude"): Hands => ({ weapon: "wand", attribute, suffix, inscription });
+export const focusOf = (attribute: string, suffix = "of Aptitude", inscription = "Forget Me Not"): Hands => ({ weapon: "focus", attribute, suffix, inscription });
+export const staffOf = (attribute: string, suffix: string): Hands => ({ weapon: "staff", attribute, prefix: "Adept", suffix, inscription: "Aptitude not Attitude" });
 
 export function gearFrom(game: Game, text: string, own: Character): { gear: Gear; missing: string[] } {
   const missing: string[] = [];

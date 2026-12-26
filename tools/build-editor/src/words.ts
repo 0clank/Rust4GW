@@ -1,6 +1,7 @@
 // What upgrades and consumables give, in short words.
 
 import type { Consumable, Given, Upgrade } from "./facts";
+import type { Held, Use } from "./team";
 
 const signed = (points: number) => (points > 0 ? `+${points}` : `−${Math.abs(points)}`);
 
@@ -59,6 +60,21 @@ function wordsOf(given: Given): string {
   ];
   return [words, ...more].filter(Boolean).join(" ");
 }
+
+/** "wand and focus" */
+export function wordsOfSet({ main, off }: { main: Held | null; off: Held | null }): string {
+  const names = [main, off].flatMap((it) => (it ? it.weapon : []));
+  return names.join(" and ") || "nothing";
+}
+
+/** When the player of the simulation takes another weapon set: gw-engine, tactics/swaps.rs. */
+export const WORDS_OF_USE: Record<Use, string> = {
+  spells: "Casting spells",
+  enchantments: "Casting enchantments",
+  low_energy: "A skill that costs more energy than there is",
+  danger: "Less than half of the health, until it is back at three quarters",
+  out_of_reach: "A foe that is hard to reach, because it keeps moving or you are crippled",
+};
 
 /** Without repeating a name that says it already. */
 export function wordsOfUpgrade(upgrade: Upgrade): string {

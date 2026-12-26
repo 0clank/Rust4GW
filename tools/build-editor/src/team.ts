@@ -22,6 +22,31 @@ export interface Held {
   customised: boolean;
 }
 
+/** By the names of the animal and of what it has become. */
+export interface Pet {
+  kind: string;
+  evolution: string;
+}
+
+/** Most kinds are like a wolf, and elder ones are in the middle. The simulation gives such a one to whoever has none chosen. */
+export const USUAL_PET: Pet = { kind: "Wolf", evolution: "Elder" };
+
+/** What the player can take another weapon set for: gw-engine, tactics/swaps.rs. Links go by the order. */
+export const USES = ["spells", "enchantments", "low_energy", "danger", "out_of_reach"] as const;
+export type Use = (typeof USES)[number];
+
+/** A weapon set besides the first one. */
+export interface OtherSet {
+  main: Held | null;
+  off: Held | null;
+  uses: Use[];
+  /** Those of the bar that it is for as well. */
+  skills: number[];
+}
+
+/** The game has four: https://wiki.guildwars.com/wiki/Weapon_set */
+export const MOST_SETS = 4;
+
 export interface Member {
   /** `null` for the player. */
   hero: number | null;
@@ -37,6 +62,16 @@ export interface Member {
   armor: Record<Piece, { insignia: string | null; rune: string | null }>;
   main: Held | null;
   off: Held | null;
+  /** From the second set on. Only of the player. */
+  otherSets: OtherSet[];
+  /** It only counts with a skill for pets on the bar. */
+  pet: Pet;
+}
+
+/** The member with this weapon set in the hands, 0 for the first one. */
+export function withSet(member: Member, at: number): Member {
+  const set = member.otherSets[at - 1];
+  return set ? { ...member, main: set.main, off: set.off } : member;
 }
 
 export interface Team {
@@ -72,6 +107,8 @@ export function newMember(hero: number | null, name: string, profession: string)
     armor: noArmor(),
     main: null,
     off: null,
+    otherSets: [],
+    pet: USUAL_PET,
   };
 }
 
@@ -122,6 +159,18 @@ function readHeld(value: unknown): Held | null {
   };
 }
 
+function readSet(value: unknown): OtherSet | null {
+  if (!isObject(value)) return null;
+  const uses = list(value.uses);
+  const skills = list(value.skills).filter((it) => Number.isInteger(it)) as number[];
+  return {
+    main: readHeld(value.main),
+    off: readHeld(value.off),
+    uses: USES.filter((it) => uses.includes(it)),
+    skills: [...new Set(skills)].slice(0, SLOTS),
+  };
+}
+
 function readMember(basics: Basics, value: unknown): Member | null {
   if (!isObject(value) || typeof value.profession !== "string") return null;
   const hero = Number.isInteger(value.hero) ? (value.hero as number) : null;
@@ -132,6 +181,8 @@ function readMember(basics: Basics, value: unknown): Member | null {
     if (isObject(own)) armor[piece] = { insignia: name(own.insignia), rune: name(own.rune) };
   }
   const skills = list(value.skills);
+  const others = hero === null ? list(value.otherSets) : [];
+  const pet = isObject(value.pet) ? value.pet : {};
   return {
     hero,
     name: text(value.name, hero === null ? "You" : "Hero"),
@@ -143,6 +194,8 @@ function readMember(basics: Basics, value: unknown): Member | null {
     armor,
     main: readHeld(value.main),
     off: readHeld(value.off),
+    otherSets: others.flatMap((it) => readSet(it) ?? []).slice(0, MOST_SETS - 1),
+    pet: { kind: name(pet.kind) ?? USUAL_PET.kind, evolution: name(pet.evolution) ?? USUAL_PET.evolution },
   };
 }
 
