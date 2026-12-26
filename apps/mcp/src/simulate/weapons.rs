@@ -14,15 +14,14 @@ use super::effects::damage_kind;
 use super::gear::attribute_of;
 
 /// So much more damage do the weapons of foes in hard mode: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage and
-/// https://guildwars.fandom.com/wiki/Hard_mode. In the recordings, wands and staves of 12 kinds of foes did it to spirits too: most
-/// hits were what 16 to 27 do against 100 armor. What creatures do without a weapon does not have it, unless they fight like
-/// warriors do.
+/// https://guildwars.fandom.com/wiki/Hard_mode, but critical hits do not have it: those of recorded swords, axes and bows on minions
+/// did the most of the normal damage. Wands and staves of 12 kinds of foes had it too, and creatures without a weapon.
 const HARDER_IN_HARD_MODE: u32 = 5;
-/// Rank of a foe in hard mode with its weapon, if nobody knows it. Of 10,050 recorded attacks so many were critical that warriors,
-/// rangers and other fighters have 13 to 15 by the formula of the game. The wiki has 19 or 20 for other attributes.
-pub const RANK_OF_FOE: u32 = 14;
+/// Foes do not hold the best weapons. The wiki has nothing about it. In percent of the damage of the best one of its type: 19 weapons
+/// of foes in recordings had 88 to 97, and the greatest hits of others fit 79 to 100 with the ranks that the wiki lists for them.
+const DAMAGE_OF_HELD: (u32, u32) = (82, 98);
 /// Creatures that fight without a weapon can have a rank with it or not. Those that have one hit critically in 6 to 40% of their
-/// recorded attacks, and the others in 0 to 3%.
+/// recorded attacks, and the others in 0 to 3%, with 1 to 5 points on spirits.
 const CRITICALS_OF_FIGHTERS: f32 = 0.045;
 /// So many hits have to be recorded to tell that.
 const ENOUGH_HITS: u32 = 20;
@@ -44,6 +43,12 @@ pub type Weapons = BTreeMap<String, WeaponNumbers>;
 pub struct Weapon {
     pub name: &'static str,
     pub damage: (u32, u32),
+    /// What the best weapon of its type does.
+    best: (u32, u32),
+    /// Instead of weak hits: [`Fighter::weapon_harder`].
+    harder: Option<(u32, u32)>,
+    /// [`Fighter::criticals_vary`].
+    criticals_vary: bool,
     pub kind: DamageKind,
     /// Seconds.
     pub time: f32,
@@ -51,7 +56,9 @@ pub struct Weapon {
     /// Nothing for wands and staves.
     pub attribute: Option<String>,
     /// Not claws, teeth and the like.
-    is_held: bool,
+    pub is_held: bool,
+    /// Some creatures have none for their claws, and are weak with them.
+    pub has_rank: bool,
     /// Way per second of what it shoots.
     shot_speed: Option<f32>,
     pierces: u32,
@@ -66,11 +73,15 @@ impl Weapon {
         Some(Self {
             name,
             damage: numbers.damage,
-            kind: DamageKind::Physical,
+            best: numbers.damage,
+            harder: None,
+            criticals_vary: false,
+            kind: kind_of(name),
             time: numbers.attack_time,
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
             is_held: true,
+            has_rank: true,
             shot_speed: shot_speed(name),
             pierces: numbers.armor_penetration,
             more_targets: numbers.more_targets as usize,
@@ -79,17 +90,17 @@ impl Weapon {
     }
 
     pub fn in_hard_mode(mut self) -> Self {
-        if self.attribute.is_some() || self.is_held {
-            self.damage.0 += HARDER_IN_HARD_MODE;
-            self.damage.1 += HARDER_IN_HARD_MODE;
+        if self.has_rank {
+            let (least, most) = self.best;
+            self.harder = Some((least + HARDER_IN_HARD_MODE, most + HARDER_IN_HARD_MODE));
         }
         self
     }
 
     /// `percent` of the damage.
     pub fn stronger(mut self, percent: u32) -> Self {
-        let part = |it: u32| (it * percent + 50) / 100;
-        self.damage = (part(self.damage.0), part(self.damage.1));
+        self.damage = part_of(self.damage, percent);
+        self.harder = self.harder.map(|it| part_of(it, percent));
         self
     }
 
@@ -108,6 +119,14 @@ impl Weapon {
             .weapon(self.damage, self.kind, time)
             .weapon_pierces(self.pierces)
             .strikes_more(self.more_targets);
+        let fighter = match self.harder {
+            Some((least, most)) => fighter.weapon_harder(least, most),
+            None => fighter,
+        };
+        let fighter = match self.criticals_vary {
+            true => fighter.criticals_vary(),
+            false => fighter,
+        };
         let fighter = match self.shot_speed {
             Some(speed) => fighter.shot_speed(speed),
             None => fighter,
@@ -124,6 +143,22 @@ impl Weapon {
         let fighter = fighter.strikes_twice(self.strikes_twice * (rank + 1));
         let attribute = self.attribute.as_deref().unwrap_or(OWN_WEAPON);
         fighter.weapon_rank(attribute, rank)
+    }
+}
+
+fn part_of((least, most): (u32, u32), percent: u32) -> (u32, u32) {
+    let part = |it: u32| (it * percent + 50) / 100;
+    (part(least), part(most))
+}
+
+/// https://wiki.guildwars.com/wiki/Weapon. Wands and staves have it from their attribute.
+fn kind_of(name: &str) -> DamageKind {
+    match name {
+        "hammer" => DamageKind::Blunt,
+        "axe" | "scythe" | "sword" => DamageKind::Slashing,
+        "wand" | "staff" => DamageKind::Physical,
+        // Bows, daggers and spears
+        _ => DamageKind::Piercing,
     }
 }
 
@@ -292,14 +327,32 @@ pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32) -> i32 {
     }
 }
 
+/// If creatures have a rank with their own weapon, as critical hits show it. `None` if there are too few hits to tell.
+pub fn is_fighter(stats: &[&Numbers]) -> Option<bool> {
+    let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
+    let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
+    let all = hits + criticals;
+    (all >= ENOUGH_HITS).then(|| criticals as f32 / all as f32 > CRITICALS_OF_FIGHTERS)
+}
+
+/// What claws, teeth and the like do: numbers as those of [`Held::own_damage`], and what the best weapon of the type does. `is_item`:
+/// the game has an item for it. The first is that of seven kinds of foes, and the other fits the hits of those without an item.
+fn own_damage(is_item: bool) -> (((u8, u8), u8), (u32, u32)) {
+    match is_item {
+        true => (((4, 17), 30), (4, 17)),
+        false => (((5, 20), 25), (15, 28)),
+    }
+}
+
 /// As recordings show it, or else what its profession mostly holds. Foes of the same kind hold different weapons and bows, such as
-/// Sickened Guards with an axe or a sword: `number` decides between them. `items` are those that this one has.
+/// Sickened Guards with an axe or a sword: `number` decides between them. `items` are those that this one has. `level` is that of
+/// normal mode.
 pub fn of_foe(
     stats: &[&Numbers],
     own: Option<&Numbers>,
     profession: Option<Profession>,
     items: &[Held],
-    number: usize,
+    (level, number): (u8, usize),
     all: &Weapons,
 ) -> Option<Weapon> {
     let usual = |counts: &BTreeMap<String, u32>| {
@@ -334,21 +387,42 @@ pub fn of_foe(
     let damage = damage.or(recorded(own, number).map(|(_, damage)| damage));
     weapon.kind = damage.map_or(weapon.kind, damage_kind);
     // They have the rank for it: none of the recorded ones needs more than 12
+    let mut own_numbers = item.and_then(Held::own_damage);
+    // Whoever attacked in a recording without a weapon has none. The others hold what their profession does
+    let has_attacked = own.is_some_and(|it| !it.attack_time.is_empty());
+    let is_armed = held.is_some() || !has_attacked;
+    if !is_armed {
+        let is_item = own.is_some_and(|it| !it.weapon.is_empty());
+        let (usual, best) = own_damage(is_item);
+        weapon.best = best;
+        own_numbers = own_numbers.or(Some(usual));
+    }
     if let Some((least, most)) = item.and_then(|it| it.damage) {
         weapon.damage = (least.into(), most.into());
+    } else if let Some(((least, most), grows)) = own_numbers {
+        // The numbers of the hits fit the level of normal mode
+        let more = (u32::from(grows) * u32::from(level) + 50) / 100;
+        weapon.damage = (least.into(), u32::from(most) + more);
+        // Those of ten kinds with such a weapon were all different, and those of others the same for each foe, also of Mantid
+        // Monitors and Leviathan Mouths, whose claws nobody has looked at
+        let is_known = is_armed || item.is_some_and(|it| it.own_damage().is_some());
+        let has_item = own.is_some_and(|it| !it.weapon.is_empty());
+        weapon.criticals_vary = grows > 0 && (is_known || !has_item);
+    } else if is_armed {
+        let (worst, best) = DAMAGE_OF_HELD;
+        let percent = worst + (number / 13) as u32 % (best - worst + 1);
+        weapon.damage = part_of(weapon.damage, percent);
     }
-    if held.is_none() {
+    if !is_armed {
         weapon.is_held = false;
-        let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
-        let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
-        if hits + criticals >= ENOUGH_HITS {
-            let is_fighter = criticals as f32 / (hits + criticals) as f32 > CRITICALS_OF_FIGHTERS;
-            let attribute = weapon.attribute.take();
-            let attribute = attribute.unwrap_or_else(|| OWN_WEAPON.to_owned());
-            weapon.attribute = is_fighter.then_some(attribute);
+        let is_fighter = is_fighter(stats);
+        weapon.has_rank = is_fighter.unwrap_or(true);
+        let attribute = weapon.attribute.take();
+        weapon.attribute = attribute.or_else(|| Some(OWN_WEAPON.to_owned()));
+        if is_fighter.is_some() {
             // So it was with nearly all of 470 recorded shots of such fighters, and the others were as fast as those of wands
-            weapon.shot_speed = is_fighter.then_some(SHOTS_OF_CREATURES);
-            if is_fighter && profession == Some(Profession::Necromancer) {
+            weapon.shot_speed = weapon.has_rank.then_some(SHOTS_OF_CREATURES);
+            if weapon.has_rank && profession == Some(Profession::Necromancer) {
                 weapon.reach = REACH_OF_OWN_WEAPON_OF_NECROMANCERS;
             }
         }
@@ -437,30 +511,37 @@ mod tests {
             Some(numbers),
             Some(profession),
             &[],
-            50,
+            (20, 50),
             &weapons(),
         )
         .unwrap()
     }
 
-    /// Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
+    /// https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
     #[test]
     fn weapons_do_more_damage_in_hard_mode_but_not_what_creatures_shoot_without_one() {
-        let damage = |weapon: Weapon| weapon.in_hard_mode().damage;
-        assert_eq!(
-            damage(foe(&seen("7", "1.33", (0, 0)), Profession::Warrior)),
-            (20, 27)
-        );
+        let harder = |weapon: Weapon| weapon.in_hard_mode().harder;
+        let sword = foe(&seen("7", "1.33", (0, 0)), Profession::Warrior);
+        // Of 15 to 22
+        assert_eq!(harder(sword), Some((20, 27)));
         let caster = |kind| foe(&seen(kind, "1.75", (60, 1)), Profession::Elementalist);
-        assert_eq!(damage(caster("13")), (16, 27));
-        assert_eq!(damage(caster("0")), (11, 22));
+        assert_eq!(harder(caster("13")), Some((16, 27)));
+        assert_eq!(harder(caster("0")), None);
     }
 
     #[test]
     fn a_stronger_weapon_does_more_of_both_ends_of_its_damage() {
-        let sword = of_foe(&[], None, Some(Profession::Warrior), &[], 0, &weapons()).unwrap();
-        // 1.5 times 15 to 22
-        assert_eq!(sword.stronger(150).damage, (23, 33));
+        let sword = of_foe(
+            &[],
+            None,
+            Some(Profession::Warrior),
+            &[],
+            (20, 0),
+            &weapons(),
+        )
+        .unwrap();
+        // 1.5 times 12 to 18, which is 82% of 15 to 22
+        assert_eq!(sword.stronger(150).damage, (18, 27));
     }
 
     #[test]
@@ -469,7 +550,7 @@ mod tests {
         both.attack_time.insert("2.7".to_owned(), 15);
         let ranger = Some(Profession::Ranger);
         let bows = (0..2_000).map(|number| {
-            let weapon = of_foe(&[&both], Some(&both), ranger, &[], number, &weapons());
+            let weapon = of_foe(&[&both], Some(&both), ranger, &[], (20, number), &weapons());
             weapon.unwrap().name
         });
         let mut count = BTreeMap::new();
@@ -487,7 +568,14 @@ mod tests {
         guards.weapon = [("7".to_owned(), 44), ("2".to_owned(), 36)].into();
         let warrior = Some(Profession::Warrior);
         let is_sword = |number: &usize| {
-            let weapon = of_foe(&[&guards], Some(&guards), warrior, &[], *number, &weapons());
+            let weapon = of_foe(
+                &[&guards],
+                Some(&guards),
+                warrior,
+                &[],
+                (20, *number),
+                &weapons(),
+            );
             weapon.unwrap().name == "sword"
         };
         assert_eq!((0..8_000).filter(is_sword).count(), 4_400);
@@ -515,7 +603,7 @@ mod tests {
         };
         assert_eq!(held("wand", "Healing Prayers"), DamageKind::Holy);
         assert_eq!(held("wand", "Channeling Magic"), DamageKind::Lightning);
-        assert_eq!(held("axe", "Healing Prayers"), DamageKind::Physical);
+        assert_eq!(held("axe", "Healing Prayers"), DamageKind::Slashing);
     }
 
     /// Codes that were recorded together with a wand for Smiting Prayers, an icy staff and a sword. The bits above only show how
@@ -526,7 +614,7 @@ mod tests {
         assert_eq!(kind("14"), DamageKind::Holy);
         assert_eq!(kind("9"), DamageKind::Cold);
         assert_eq!(kind("4105"), DamageKind::Cold);
-        assert_eq!(kind("7"), DamageKind::Physical);
+        assert_eq!(kind("7"), DamageKind::Slashing);
         // Without a weapon
         assert_eq!(kind("512"), DamageKind::Physical);
     }
@@ -560,7 +648,7 @@ mod tests {
             let (stats, own) = ([&afflicted], Some(&afflicted));
             let items = items_of_foe(&stats, own, number);
             let elementalist = Some(Profession::Elementalist);
-            let held = of_foe(&stats, own, elementalist, items, number, &weapons()).unwrap();
+            let held = of_foe(&stats, own, elementalist, items, (20, number), &weapons()).unwrap();
             let is_staff = held.kind == DamageKind::Fire;
             assert_eq!(items, if is_staff { &staff } else { &wand });
             assert_eq!(held.damage, if is_staff { (10, 20) } else { (11, 20) });
@@ -577,10 +665,44 @@ mod tests {
         fish.holds = [(vec![own], 4)].into();
         let items = items_of_foe(&[&fish], Some(&fish), 3);
         let monk = Some(Profession::Monk);
-        let weapon = of_foe(&[&fish], Some(&fish), monk, items, 3, &weapons()).unwrap();
+        let weapon = of_foe(&[&fish], Some(&fish), monk, items, (20, 3), &weapons()).unwrap();
         assert_eq!(weapon.kind, DamageKind::Holy);
         // Without the 5 more of what is held
-        assert_eq!(weapon.in_hard_mode().damage, (11, 22));
+        assert_eq!(weapon.in_hard_mode().harder, None);
+    }
+
+    /// The axe of Outcast Warriors, which are level 22 in normal mode: 4 to 14, and half a point more for each level. The staff of an
+    /// Afflicted Mesmer is like those of players.
+    #[test]
+    fn weapons_that_only_foes_have_grow_with_the_level_and_their_critical_hits_vary() {
+        let holding = |code, items: &[Held]| {
+            let numbers = seen(code, "1.33", (0, 0));
+            let stats = [&numbers];
+            of_foe(&stats, Some(&numbers), None, items, (22, 0), &weapons()).unwrap()
+        };
+        let axe = holding("2", &[item(2, None, "0002B824040EA8A40032C8A4000000C0")]);
+        assert_eq!((axe.damage, axe.criticals_vary), ((4, 25), true));
+        // The best axe does 6 to 28
+        assert_eq!(axe.in_hard_mode().harder, Some((11, 33)));
+        let sword = holding("7", &[item(27, None, "0002B8240E1688A4000000C0")]);
+        assert_eq!((sword.damage, sword.criticals_vary), ((14, 22), false));
+        let staff = [item(26, Some((10, 20)), "0111A823090198270006B8240A14A8A7")];
+        let staff = holding("8", &staff);
+        assert_eq!((staff.damage, staff.criticals_vary), ((10, 20), false));
+    }
+
+    /// Leviathan Mouths have an item that nobody has looked at. Critical hits of theirs on spirits of level 14 took 40 each time, and
+    /// those of Mountain Yetis, which have none, took 40 to 56.
+    #[test]
+    fn claws_that_nobody_has_looked_at_still_grow_with_the_level() {
+        let mouth = foe(&seen("512", "1.75", (21, 14)), Profession::Ranger);
+        assert_eq!((mouth.damage, mouth.criticals_vary), ((4, 23), false));
+        assert_eq!(mouth.in_hard_mode().harder, Some((9, 22)));
+        let mut yeti = seen("0", "1.25", (145, 58));
+        yeti.weapon.clear();
+        let yeti = foe(&yeti, Profession::Warrior);
+        assert_eq!((yeti.damage, yeti.criticals_vary), ((5, 25), true));
+        assert_eq!(yeti.in_hard_mode().harder, Some((20, 33)));
     }
 
     /// The shield of an Outcast Deathhand, which needs 10 ranks of Tactics.
@@ -595,7 +717,8 @@ mod tests {
     #[test]
     fn a_foe_has_the_weapon_of_the_recordings_and_not_that_of_its_profession() {
         let hammer = foe(&seen("3", "1.75", (0, 0)), Profession::Warrior);
-        assert_eq!((hammer.name, hammer.damage), ("hammer", (19, 35)));
+        // 85% of 19 to 35: foes do not have the best ones
+        assert_eq!((hammer.name, hammer.damage), ("hammer", (16, 30)));
         let bow = |time| foe(&seen("513", time, (0, 0)), Profession::Ranger).name;
         assert_eq!(
             [bow("2.025"), bow("2.475"), bow("2.7")],
@@ -607,9 +730,9 @@ mod tests {
     #[test]
     fn critical_hits_tell_which_creatures_have_a_rank_with_their_own_weapon() {
         let kappa = foe(&seen("512", "1.75", (406, 43)), Profession::Elementalist);
-        assert!(kappa.attribute.is_some());
+        assert!(kappa.has_rank);
         let monitor = foe(&seen("512", "1.75", (278, 1)), Profession::Monk);
-        assert!(monitor.attribute.is_none());
+        assert!(!monitor.has_rank);
     }
 
     /// A shield that needs 9 Tactics, and a spear that needs 8 Spear Mastery. The end of the first mod has the attribute.

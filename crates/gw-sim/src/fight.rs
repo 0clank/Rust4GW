@@ -17,6 +17,8 @@ pub struct Fighter {
     pub(crate) armor: i32,
     pub(crate) armor_against: Vec<(DamageKind, i32)>,
     pub(crate) weapon: (u32, u32),
+    pub(crate) weapon_harder: Option<(u32, u32)>,
+    pub(crate) criticals_vary: bool,
     pub(crate) weapon_kind: DamageKind,
     pub(crate) attack_time: Duration,
     pub(crate) speed: f32,
@@ -101,6 +103,18 @@ pub struct MoreArmor {
     /// Only for hits that strike this one. `None`: for all.
     pub piece: Option<Piece>,
     pub points: i32,
+    /// It counts together with what skills and consumables give, and all of that has a limit.
+    pub is_bonus: bool,
+}
+
+/// What is added to somebody's own armor.
+// https://wiki.guildwars.com/wiki/Armor_calculation
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct AddedArmor {
+    pub core: i32,
+    /// All together, and the most that one of them gives.
+    pub bonus: i32,
+    pub most: i32,
 }
 
 /// Takes something off each hit, as runes of absorption do.
@@ -186,10 +200,14 @@ pub enum While {
     HasKilled(u32),
 }
 
-/// `Physical` is blunt, piercing or slashing.
+// https://wiki.guildwars.com/wiki/Damage_type
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DamageKind {
+    /// Of an attack: nobody knows which of the next three. Of what is for a kind of damage: for all three.
     Physical,
+    Blunt,
+    Piercing,
+    Slashing,
     Cold,
     Earth,
     Fire,
@@ -199,6 +217,22 @@ pub enum DamageKind {
     Other,
 }
 
+impl DamageKind {
+    pub const ELEMENTS: [Self; 4] = [Self::Cold, Self::Earth, Self::Fire, Self::Lightning];
+
+    pub fn is_physical(self) -> bool {
+        matches!(
+            self,
+            Self::Physical | Self::Blunt | Self::Piercing | Self::Slashing
+        )
+    }
+
+    /// Whether what is for this kind is for the other too.
+    pub fn covers(self, other: Self) -> bool {
+        self == other || (self == Self::Physical && other.is_physical())
+    }
+}
+
 impl Fighter {
     pub fn new(level: u32) -> Self {
         Self {
@@ -206,6 +240,8 @@ impl Fighter {
             armor: 3 * level as i32,
             armor_against: Vec::new(),
             weapon: (11, 22),
+            weapon_harder: None,
+            criticals_vary: false,
             weapon_kind: DamageKind::Physical,
             attack_time: ms(1_750),
             speed: 288.0,
@@ -282,6 +318,32 @@ impl Fighter {
     pub fn weapon(mut self, damage: (u32, u32), kind: DamageKind, time: Duration) -> Self {
         (self.weapon, self.weapon_kind, self.attack_time) = (damage, kind, time);
         self
+    }
+
+    /// Weapons of foes in hard mode: whatever is less than `least` becomes any whole number from `least` to `most`. Critical hits stay
+    /// as they are. Both are 5 more than the best weapon of the type does, even if this one does less.
+    // https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
+    pub fn weapon_harder(mut self, least: u32, most: u32) -> Self {
+        self.weapon_harder = Some((least, most));
+        self
+    }
+
+    /// Critical hits do more than any other hit with the same luck would, instead of more than the highest damage.
+    pub fn criticals_vary(mut self) -> Self {
+        self.criticals_vary = true;
+        self
+    }
+
+    /// Base damage of a hit, before a critical one is made stronger.
+    pub(crate) fn rolls(&self, dice: &mut Dice) -> f32 {
+        let first = dice.between(self.weapon);
+        match self.weapon_harder {
+            // Both ends are as likely as the numbers between them
+            Some((least, most)) if first < least as f32 => {
+                dice.between((least, most + 1)).floor().min(most as f32)
+            }
+            _ => first,
+        }
     }
 
     /// Way per second.
@@ -544,12 +606,15 @@ impl Fighter {
     /// 5 for each rank up to a limit, and 2 for each above. The limit is half of the level and 2, so 12 at level 20. Wands, staves
     /// and skills have 3 for each level.
     // https://wiki.guildwars.com/wiki/Damage_calculation
-    pub(crate) fn strength(&self, rank: Option<u32>) -> u32 {
-        let by_rank = rank.map(|rank| {
-            let limit = self.level / 2 + 2;
-            5 * rank.min(limit) + 2 * rank.saturating_sub(limit)
-        });
-        self.strike_level.or(by_rank).unwrap_or(3 * self.level)
+    pub(crate) fn strength(&self, rank: Option<u32>) -> f32 {
+        if let Some(strength) = self.strike_level {
+            return strength as f32;
+        }
+        let Some(rank) = rank.map(|rank| rank as f32) else {
+            return 3.0 * self.level as f32;
+        };
+        let limit = (self.level as f32 + 4.0) / 2.0;
+        5.0 * rank.min(limit) + 2.0 * (rank - limit).max(0.0)
     }
 
     /// The part of its attacks on somebody of this level that are critical, without what skills add. `more` is that of Critical
@@ -572,7 +637,9 @@ impl Fighter {
 
     /// Its own armor against this kind of damage, without skills.
     pub fn armor_of(&self, kind: DamageKind) -> i32 {
-        let against = self.armor_against.iter().find(|(it, _)| *it == kind);
+        let all = &self.armor_against;
+        let against = all.iter().find(|(it, _)| *it == kind);
+        let against = against.or(all.iter().find(|(it, _)| it.covers(kind)));
         against.map_or(self.armor, |(_, points)| *points)
     }
 }
@@ -2271,11 +2338,28 @@ mod tests {
     /// The example of the wiki: 64 with 14 Hammer Mastery.
     #[test]
     fn ranks_above_12_make_attacks_less_stronger() {
-        assert_eq!(Fighter::new(20).strength(Some(14)), 64);
-        assert_eq!(Fighter::new(20).strength(Some(12)), 60);
+        assert_eq!(Fighter::new(20).strength(Some(14)), 64.0);
+        assert_eq!(Fighter::new(20).strength(Some(12)), 60.0);
         // 14 ranks count fully at level 24: 5 x 14 + 2 x 4
-        assert_eq!(Fighter::new(24).strength(Some(18)), 78);
-        assert_eq!(Fighter::new(24).strength(None), 72);
+        assert_eq!(Fighter::new(24).strength(Some(18)), 78.0);
+        assert_eq!(Fighter::new(24).strength(None), 72.0);
+        // And 13.5 at level 23
+        assert_eq!(Fighter::new(23).strength(Some(14)), 68.5);
+    }
+
+    /// Of a sword with 15 to 22, 2 of 7 hits are 20 or more by themselves. The others become one of the eight numbers from 20 to 27,
+    /// of which five are above 22: 5 / 7 x 5 / 8 = 45%.
+    #[test]
+    fn weak_hits_of_weapons_in_hard_mode_are_thrown_again() {
+        let sword = Fighter::new(24).weapon((15, 22), DamageKind::Slashing, ms(1_330));
+        let sword = sword.weapon_harder(20, 27);
+        let mut dice = Dice(1);
+        let all: Vec<_> = (0..4_000).map(|_| sword.rolls(&mut dice)).collect();
+        assert!(all.iter().all(|it| (20.0..=27.0).contains(it)));
+        let above: Vec<_> = all.iter().filter(|it| **it > 22.0).collect();
+        assert!(above.iter().all(|it| it.fract() == 0.0));
+        let part = above.len() as f32 / 4_000.0;
+        assert!((part - 0.446).abs() < 0.03, "{part}");
     }
 
     /// In percent. Measured by players and in recordings: about the rank between two of level 20, nearly always against level 1,

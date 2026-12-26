@@ -176,6 +176,8 @@ const OF_VAMPIRIC_HORRORS: [(u32, u32); 23] = [
 /// Of 4,350 recorded hits of bone fiends, 572 were critical. That is as with 12 ranks against foes of their level or a little more.
 /// The wiki has no number.
 const RANK: u32 = 12;
+/// Armor against the elements.
+const LEAST_OF_FIENDS: i32 = 90;
 /// How long the wounds of a jagged horror bleed. The wiki has no number, and this is made up. It hits again before that.
 const BLEEDS_FOR: Duration = Duration::from_secs(5);
 /// Of 2,435 recorded ones.
@@ -222,31 +224,27 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         Kind::BoneFiend | Kind::BoneMinion => 2.84 * at + 3.1,
         _ => 3.75 * at + 5.0,
     };
-    // The wiki calls the bone fiend a ranger, and those have this. The same spells took as much from one in recordings as from spirits
-    // with 100 armor, as Mind Burn 42 in 177 hits, and arrows more
-    let more_against_elements = match kind {
-        Kind::BoneFiend => 30,
-        _ => 0,
+    // The wiki has only one number. In recordings with Armor of Salvation, which gives 10, the same spells took exactly as much from bone
+    // fiends of the levels 19, 20 and 21 as from spirits with 100 armor, and arrows more
+    let against_elements = match kind {
+        Kind::BoneFiend => (armor.round() as i32).max(LEAST_OF_FIENDS),
+        _ => armor.round() as i32,
     };
-    let (every, reach) = match kind {
-        Kind::BoneFiend => (FIEND_HITS_EVERY, 715.0),
-        _ => (HITS_EVERY, range::exact::TOUCH),
+    // https://wiki.guildwars.com/wiki/Bone_Fiend
+    let (every, reach, damage) = match kind {
+        Kind::BoneFiend => (FIEND_HITS_EVERY, 715.0, DamageKind::Piercing),
+        _ => (HITS_EVERY, range::exact::TOUCH, DamageKind::Physical),
     };
     let fighter = Fighter::new(level)
         .armor(armor.round() as i32)
-        .weapon((least, most.max(least)), DamageKind::Physical, every)
+        .weapon((least, most.max(least)), damage, every)
         // As strong as the armor that the damage was measured against, so its level is not counted twice
         .strike_level(60)
         .weapon_rank(OWN_WEAPON, RANK)
         .shot_speed(SHOTS_OF_FIENDS);
-    let elements = [
-        DamageKind::Fire,
-        DamageKind::Cold,
-        DamageKind::Earth,
-        DamageKind::Lightning,
-    ];
-    let fighter = elements.into_iter().fold(fighter, |fighter, kind| {
-        fighter.armor_against(kind, armor.round() as i32 + more_against_elements)
+    let elements = DamageKind::ELEMENTS.into_iter();
+    let fighter = elements.fold(fighter, |fighter, kind| {
+        fighter.armor_against(kind, against_elements)
     });
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
     let minion = Minion::new(fighter, 20 * level + 80, reach).most(2 + death_magic as usize / 2);

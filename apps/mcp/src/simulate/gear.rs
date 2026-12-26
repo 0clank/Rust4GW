@@ -95,8 +95,13 @@ impl Gear {
                 for given in &upgrade.gives {
                     let is_less = given.what == "less_physical_damage" && given.once;
                     if given.what == "armor" {
-                        match more_armor(given, piece, wearer) {
-                            Some(more) => gear.more_armor.push(more),
+                        // https://wiki.guildwars.com/wiki/Armor_calculation: of what is held, only inscriptions belong to the core
+                        let is_bonus = piece.is_none() && !name.starts_with("INSCRIPTION");
+                        let count = times(&item.mods, &upgrade.digits);
+                        match more_armor(given, piece, is_bonus, wearer) {
+                            Some(more) => {
+                                gear.more_armor.extend(std::iter::repeat_n(more, count));
+                            }
                             None => gear.misses(name, given),
                         }
                     } else if is_less && name.contains("ABSORPTION") {
@@ -324,7 +329,12 @@ fn creatures(of: &str) -> Vec<String> {
 }
 
 /// `None` if it never counts here, as with items that are held, which are not simulated.
-fn more_armor(given: &GivenByUpgrade, piece: Option<Piece>, wearer: &Wearer) -> Option<MoreArmor> {
+fn more_armor(
+    given: &GivenByUpgrade,
+    piece: Option<Piece>,
+    is_bonus: bool,
+    wearer: &Wearer,
+) -> Option<MoreArmor> {
     let elemental = [
         DamageKind::Cold,
         DamageKind::Earth,
@@ -336,9 +346,9 @@ fn more_armor(given: &GivenByUpgrade, piece: Option<Piece>, wearer: &Wearer) -> 
         None => Vec::new(),
         Some("elemental") => elemental.to_vec(),
         Some("physical") => vec![DamageKind::Physical],
-        Some(kind @ ("cold" | "earth" | "fire" | "lightning")) => vec![damage_kind(kind)],
-        // These are all the same in the simulation
-        Some("blunt" | "piercing" | "slashing") => return None,
+        Some(
+            kind @ ("cold" | "earth" | "fire" | "lightning" | "blunt" | "piercing" | "slashing"),
+        ) => vec![damage_kind(kind)],
         Some(creature) => {
             from = creatures(creature);
             Vec::new()
@@ -357,6 +367,7 @@ fn more_armor(given: &GivenByUpgrade, piece: Option<Piece>, wearer: &Wearer) -> 
         from,
         piece,
         points,
+        is_bonus,
     })
 }
 
@@ -470,6 +481,44 @@ mod tests {
         assert_eq!(armor(4), (Some(Piece::Feet), 16));
         // A shield or staff protects everywhere
         assert_eq!(armor(24), (None, 16));
+    }
+
+    /// https://wiki.guildwars.com/wiki/Armor_calculation. A staff can have both "Defensive" and "of Defense", which are the same mod.
+    #[test]
+    fn parts_of_weapons_count_with_the_skills_and_inscriptions_do_not() {
+        let named = |name: &str, kind, mods: &str| {
+            let digits = mods.get(..8).unwrap_or_default().to_owned();
+            let gives = armor(5, "");
+            let upgrades = BTreeMap::from([(name.to_owned(), Upgrade { digits, gives })]);
+            let worn = Worn {
+                model: 0,
+                kind,
+                sets: 0,
+                damage: None,
+                shield: None,
+                needs: 0,
+                customised: false,
+                upgrades: vec![name.to_owned()],
+                mods: mods.to_owned(),
+            };
+            let wearer = Wearer {
+                ranks: &BTreeMap::new(),
+                signets: 0,
+            };
+            let gear = Gear::read(&[worn], &upgrades, &wearer);
+            let all = gear.more_armor.iter();
+            all.map(|it| it.is_bonus).collect::<Vec<_>>()
+        };
+        assert_eq!(named("MOD_OF_DEFENSE", 26, "05000821"), [true]);
+        assert_eq!(
+            named("MOD_OF_DEFENSE", 26, "0500082105000821"),
+            [true, true]
+        );
+        assert_eq!(
+            named("INSCRIPTION_FAITH_IS_MY_SHIELD", 24, "05009821"),
+            [false]
+        );
+        assert_eq!(named("INSIGNIA_SURVIVOR", 7, "05000821"), [false]);
     }
 
     #[test]
@@ -620,9 +669,6 @@ mod tests {
             }
         }
         let wanted = [
-            "armor, blunt",
-            "armor, piercing",
-            "armor, slashing",
             "armor, while holding an item",
             "foes stay knocked down 1 second longer, up to 3 seconds, other",
         ];

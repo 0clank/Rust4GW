@@ -1035,7 +1035,9 @@ pub fn damage_kind(name: &str) -> DamageKind {
         "fire" => DamageKind::Fire,
         "holy" => DamageKind::Holy,
         "lightning" => DamageKind::Lightning,
-        "blunt" | "piercing" | "slashing" => DamageKind::Physical,
+        "blunt" => DamageKind::Blunt,
+        "piercing" => DamageKind::Piercing,
+        "slashing" => DamageKind::Slashing,
         _ => DamageKind::Other,
     }
 }
@@ -1629,10 +1631,7 @@ mod tests {
             &["SlowerCast(Kind(Hex), 100)", "DoubleUpkeep"],
         );
         // At level 24 the wiki has 90 and 71
-        has(
-            "Unbalancing Soul Explosion",
-            &["Damage(90, Some(Physical))"],
-        );
+        has("Unbalancing Soul Explosion", &["Damage(90, Some(Blunt))"]);
         has("Plague Spring", &["Damage(71, None)"]);
         has("Order of Apostasy", &["RemovedOf(Monk)", "Percent(4)"]);
         has("Complicate", &["Disable(LikeInterrupted, 11s)"]);

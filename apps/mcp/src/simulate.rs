@@ -92,6 +92,10 @@ const FASTEST_CASTS: f32 = 0.75;
 /// Rank of an attribute of a foe in hard mode that nobody knows: https://guildwars.fandom.com/wiki/Hard_mode says 19 or 20, and most
 /// of those that the other wiki lists are 20. The Divine Favor of one recorded monk fits 12 better.
 const RANK_OF_FOE: u32 = 20;
+/// The same below this level. The damage of skills of 17 recorded kinds at the levels 22 to 24 fits 18 to 20, and in the middle 19.
+/// That of 27 kinds at level 26 mostly fits 20.
+const LOWER_RANK_OF_FOE: u32 = 19;
+const HIGHER_RANK_FROM: u8 = 25;
 /// So many of a kind have to die in the recordings before a skill that none of them used counts as one they do not use. Of
 /// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
 /// skill to use. The others keep some to themselves, such as Frenzy.
@@ -126,6 +130,12 @@ fn uses_it(stats: &[&Numbers], id: u32, number: usize) -> bool {
     died < WELL_KNOWN || part >= HARDLY_USED || ((number % 1_000) as f32) < part * 1_000.0
 }
 
+/// Whether bosses hit twice as hard and are faster with their skills.
+// https://wiki.guildwars.com/wiki/Boss: not in Prophecies
+fn are_bosses_strong(places: &[String]) -> bool {
+    !places.iter().any(|it| it == "Prophecies")
+}
+
 /// The rank of the title that a skill goes by.
 fn rank_of_title(name: &str) -> u32 {
     match name {
@@ -154,7 +164,8 @@ const RECHARGES_OF_BOSSES: f32 = 0.5;
 const MORE_ENERGY_OF_FOES: f32 = 1.0;
 /// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
 /// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
-/// is 10 to 14, and without it 7 to 10. See also [`weapons`].
+/// is 10 to 14, and without it 7 to 10. It is not so for claws, teeth and the like: each critical hit of Leviathan Mouths took 40 from
+/// spirits of level 14 and 36 from those of level 15, as 28 damage at rank 20 does without it. See also [`weapons`].
 const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// How often a foe drops something for the party that the bot picks up, and something that it leaves.
 // https://wiki.guildwars.com/wiki/Loot_scaling has no number. In ten recordings 29.6% of 812 foes dropped something for the player of
@@ -992,8 +1003,32 @@ impl<'a> Loader<'a> {
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
         let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
-        let items = weapons::items_of_foe(&stats, own, number);
-        let weapon = weapons::of_foe(&stats, own, profession, items, number, &self.weapons);
+        let mut items = weapons::items_of_foe(&stats, own, number);
+        // The same kind has another number on other levels, and nobody looked at what each of them holds
+        if items.is_empty() {
+            let own_kind = kind.as_ref().filter(|it| it.name.is_some());
+            let others = self.kinds.values().filter(|it| {
+                own_kind.is_some_and(|own| own.name == it.name && own.profession == it.profession)
+            });
+            for other in others {
+                let theirs: Vec<_> = other.stats.iter().filter(|it| it.hard).collect();
+                // Mantid Monitors of level 1 have weak claws and no rank with them, and those of level 17 have one
+                let is_alike = weapons::is_fighter(&theirs) == weapons::is_fighter(&stats);
+                let found = weapons::items_of_foe(&theirs, own, number);
+                if !found.is_empty() && (is_alike || found.iter().all(|it| it.kind().is_some())) {
+                    items = found;
+                    break;
+                }
+            }
+        }
+        let levels = known.iter().flat_map(|it| &it.levels);
+        let mut levels = levels.filter(|(_, hard)| *hard == Some(level));
+        let normal_level = match levels.next_back() {
+            Some((normal, _)) => *normal,
+            None => world::normal_level(self.home, level)?.unwrap_or(level),
+        };
+        let choice = (normal_level, number);
+        let weapon = weapons::of_foe(&stats, own, profession, items, choice, &self.weapons);
         let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
         let weapon = weapon.ok_or("the database has no wands")?;
         let mut weapon = weapon.in_hard_mode().stronger(strength);
@@ -1021,11 +1056,12 @@ impl<'a> Loader<'a> {
             if name == effects::HALF_THE_LEVEL {
                 return u32::from(level) / 2;
             }
-            let unknown = match name {
-                name if primary == Some(name) => RANK_OF_FOE,
-                name if bonuses::is_primary(name) => 0,
-                _ => RANK_OF_FOE,
+            let usual = match level {
+                HIGHER_RANK_FROM.. => RANK_OF_FOE,
+                _ => LOWER_RANK_OF_FOE,
             };
+            let is_of_others = primary != Some(name) && bonuses::is_primary(name);
+            let unknown = if is_of_others { 0 } else { usual };
             ranks.get(name).copied().unwrap_or(unknown)
         };
         let energy = energy_of(profession);
@@ -1035,13 +1071,14 @@ impl<'a> Loader<'a> {
             .speed(speed.unwrap_or(380.0))
             .energy(energy.0 + stored)
             .energy_pips(energy.1 + MORE_ENERGY_OF_FOES)
-            .ignores_armor(ARMOR_IGNORED_BY_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
-        fighter = if is_boss {
+        if is_boss {
+            fighter = fighter.health_pips(3.0);
+        }
+        fighter = if is_boss && are_bosses_strong(&self.places) {
             fighter
                 .deals(2.0)
-                .health_pips(3.0)
                 .casts_in(CASTS_OF_BOSSES)
                 .recharges_in(RECHARGES_OF_BOSSES)
         } else {
@@ -1053,13 +1090,12 @@ impl<'a> Loader<'a> {
         for fixed in FIXED_RANKS {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
-        // Its skills have the higher rank: 109 to 114 with Triple Chop and 74 to 79 with Cyclone Axe on spirits of level 15 differ by
-        // as much as the numbers of these two at rank 20, but plain attacks are as seldom critical as with 13 to 15
-        let of_weapon = |name: &str| {
-            let known = ranks.get(name).copied();
-            known.unwrap_or(weapons::RANK_OF_FOE)
-        };
-        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(of_weapon));
+        // The rank of its weapon is that of its attack skills: the greatest hits of 13 recorded kinds on spirits fit 19 or 20
+        let rank_with_it = |name| if weapon.has_rank { rank(name) } else { 0 };
+        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank_with_it));
+        if weapon.is_held {
+            fighter = fighter.ignores_armor(ARMOR_IGNORED_BY_FOES);
+        }
         fighter = bonuses::of_fighter(fighter, rank);
         let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
         let shield = weapons::shield_of_foe(items, rank);
@@ -1525,7 +1561,7 @@ fn armor_of_character(profession: Option<Profession>) -> i32 {
 /// What the armor of a profession has more against a kind of damage. https://wiki.guildwars.com/wiki/Armor_rating
 fn more_against(profession: Option<Profession>, kind: DamageKind) -> i32 {
     match (profession, kind) {
-        (Some(Profession::Warrior), DamageKind::Physical) => 20,
+        (Some(Profession::Warrior), kind) if kind.is_physical() => 20,
         (
             Some(Profession::Ranger),
             DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning,
@@ -1541,6 +1577,35 @@ const ARMOR_OF_SHIELD: i32 = 16;
 /// Ten kinds of bosses of level 27 and 28, of five professions, had exactly this much more than other foes in recordings. The wiki
 /// has nothing about it.
 const MORE_ARMOR_OF_BOSSES: i32 = 12;
+
+/// What a foe has against a kind of damage that the wiki does not list, such as chaos: the most frequent of the listed ones without what
+/// its profession has more. Warriors took 6.8 to 8.2 from wands with chaos damage in recordings, and 9.8 to 11.8 without their shields.
+fn usual_armor(
+    armor: &BTreeMap<String, i32>,
+    more_against: impl Fn(DamageKind) -> i32,
+) -> Option<i32> {
+    let listed = armor.iter().filter_map(|(name, points)| {
+        let (_, kind) = KINDS_OF_ARMOR.iter().find(|(other, _)| other == name)?;
+        Some(points - more_against(*kind))
+    });
+    let mut counts = BTreeMap::new();
+    for points in listed {
+        *counts.entry(points).or_insert(0) += 1;
+    }
+    let most = counts.iter().rev().max_by_key(|(_, count)| **count);
+    most.map(|(points, _)| *points)
+}
+
+/// Against which kinds of damage the wiki lists the armor of foes.
+const KINDS_OF_ARMOR: [(&str, DamageKind); 7] = [
+    ("cold", DamageKind::Cold),
+    ("earth", DamageKind::Earth),
+    ("fire", DamageKind::Fire),
+    ("lightning", DamageKind::Lightning),
+    ("blunt", DamageKind::Blunt),
+    ("piercing", DamageKind::Piercing),
+    ("slashing", DamageKind::Slashing),
+];
 
 /// From the wiki if it has it, or else what a foe of its level and profession has. `shield` is the armor of the one that it holds,
 /// which counts if the armor was not recorded, and the wiki does not have it in its number yet.
@@ -1575,20 +1640,18 @@ fn armor_of_foe(
         .or(levels.first())
         .map_or(level, |(normal, _)| *normal);
     let normal = seen.level.unwrap_or(normal);
-    let kinds = [
-        ("cold", DamageKind::Cold),
-        ("earth", DamageKind::Earth),
-        ("fire", DamageKind::Fire),
-        ("lightning", DamageKind::Lightning),
-        ("blunt", DamageKind::Physical),
-    ];
+    // Not known which physical kind. Most foes have the same armor against all three
+    let kinds = KINDS_OF_ARMOR
+        .into_iter()
+        .chain([("blunt", DamageKind::Physical)]);
     let points = |(name, kind): (&str, DamageKind)| {
         let Some(armor) = given else {
             let of_boss = if is_boss { MORE_ARMOR_OF_BOSSES } else { 0 };
             return of_levels(level) + more + more_against(kind) + of_boss + shield;
         };
-        let own = armor.get(name).or(armor.get("all"));
-        let own = own.copied().unwrap_or(of_levels(normal) + more);
+        let own = armor.get(name).or(armor.get("all")).copied();
+        let own = own.or(usual_armor(armor, more_against));
+        let own = own.unwrap_or(of_levels(normal) + more);
         // A fighter with a shield gets a better one with its levels
         let usual = of_levels(normal) + more + more_against(kind);
         let has_shield = is_fighter && own > usual + 3;
@@ -1602,7 +1665,7 @@ fn armor_of_foe(
         seen - points(("lightning", DamageKind::Lightning))
     });
     let fighter = fighter.armor(points(("all", DamageKind::Other)) + other);
-    kinds.into_iter().fold(fighter, |fighter, (name, kind)| {
+    kinds.fold(fighter, |fighter, (name, kind)| {
         fighter.armor_against(kind, points((name, kind)) + other)
     })
 }
@@ -1640,6 +1703,26 @@ mod tests {
             );
             assert!((x - 1_000).abs() >= 120, "{way:?}");
         }
+    }
+
+    /// The wiki lists the armor of a Jade Brotherhood Knight and of an Am Fah Marksman against seven kinds of damage, without chaos. The
+    /// shield of the knight counts against it, and what armor of rangers has more against the elements does not.
+    #[test]
+    fn a_foe_has_its_armor_against_kinds_of_damage_that_the_wiki_does_not_list() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let armored = |name, profession| {
+            let known = world::known_foes(&home, name).unwrap();
+            let known = known.iter().find(|it| it.levels.contains(&(20, Some(26))));
+            let fighter = Fighter::new(26);
+            let unseen = SeenArmor::default();
+            armor_of_foe(fighter, (26, false), Some(profession), known, unseen, 0)
+        };
+        let knight = armored("Jade Brotherhood Knight", Profession::Warrior);
+        assert_eq!(knight.armor_of(DamageKind::Other), 95);
+        assert_eq!(knight.armor_of(DamageKind::Slashing), 115);
+        let marksman = armored("Am Fah Marksman", Profession::Ranger);
+        assert_eq!(marksman.armor_of(DamageKind::Other), 70);
+        assert_eq!(marksman.armor_of(DamageKind::Fire), 100);
     }
 
     /// https://wiki.guildwars.com/wiki/Volfen_Blessing: the attacks of the wolf, and the totem that ends the form.
@@ -1727,6 +1810,29 @@ mod tests {
         let seen = BTreeSet::from([unseen[0]]);
         let left = loader.unseen_skills(&claw, &own, &seen).unwrap();
         assert_eq!(left, unseen[1..]);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Boss
+    #[test]
+    fn bosses_of_prophecies_are_not_twice_as_strong() {
+        // The campaign is one of the places of a map
+        let is_strong =
+            |campaign: &str| are_bosses_strong(&["The Northlands".to_owned(), campaign.to_owned()]);
+        assert!(is_strong("Factions"));
+        assert!(!is_strong("Prophecies"));
+    }
+
+    /// https://wiki.guildwars.com/wiki/Aloe_Husk
+    #[test]
+    fn plants_are_weak_to_slashing_but_not_to_blunt_damage() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let husk = world::known_foes(&home, "Aloe Husk").unwrap().remove(0);
+        let level = husk.levels[0].0;
+        let fighter = Fighter::new(level.into());
+        let seen = SeenArmor::default();
+        let fighter = armor_of_foe(fighter, (level, false), None, Some(&husk), seen, 0);
+        assert_eq!(fighter.armor_of(DamageKind::Blunt), 3);
+        assert_eq!(fighter.armor_of(DamageKind::Slashing), -37);
     }
 
     #[test]
