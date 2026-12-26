@@ -88,6 +88,10 @@ fn whole(at: gw_core::Position) -> (i32, i32) {
 }
 
 fn look(world: &mut World, watched: Shared) {
+    // On the next map there is nothing to see
+    if world.left_behind().is_some() {
+        return;
+    }
     if let (Some(player), Ok(mut watched)) = (world.player(), watched.lock()) {
         let mut members = vec![State::default(); watched.members as usize];
         // All foes from the start, and also those that nobody ever meets

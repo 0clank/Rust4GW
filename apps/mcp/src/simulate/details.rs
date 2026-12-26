@@ -121,6 +121,9 @@ pub fn watch(sim: &Sim, members: u32) -> Shared {
 
 fn look(world: &mut World, watched: Shared) {
     if let Ok(mut watched) = watched.lock() {
+        if world.left_behind().is_some() {
+            return watched.end(world);
+        }
         watched.look(world);
     }
     world.after(EVERY, |world| look(world, watched));

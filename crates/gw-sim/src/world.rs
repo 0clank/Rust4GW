@@ -332,6 +332,15 @@ struct Loss {
     which: Box<dyn Fn(&Command) -> bool + Send>,
 }
 
+/// Who was still on a map when the party left it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LeftBehind {
+    pub map: MapId,
+    pub living_foes: usize,
+    /// See [`World::hidden_foes`].
+    pub hidden_foes: usize,
+}
+
 struct Loading {
     /// Its place in the list of maps.
     to: usize,
@@ -390,6 +399,7 @@ pub struct World {
 
     map: MapState,
     loading: Option<Loading>,
+    left_behind: Option<LeftBehind>,
     outage: Option<Outage>,
     /// The last one, by its place in the list of maps.
     outpost: Option<usize>,
@@ -518,6 +528,11 @@ impl World {
     /// All foes of the map, also those out of sight and the bodies of dead ones.
     pub fn foes(&self) -> Vec<Agent> {
         self.shown(Unit::is_foe)
+    }
+
+    /// The last map that the party left, for any other or for the same one again.
+    pub fn left_behind(&self) -> Option<LeftBehind> {
+        self.left_behind
     }
 
     /// Everybody who can fight, with the health that is left.
@@ -910,6 +925,7 @@ impl World {
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
+            left_behind: None,
             outage: None,
             outpost: None,
             units: units::Units::new(),
@@ -1079,6 +1095,11 @@ impl World {
             return;
         }
         self.happened(Happened::Left(self.map.id));
+        self.left_behind = Some(LeftBehind {
+            map: self.map.id,
+            living_foes: self.foes().iter().filter(|foe| !foe.is_dead()).count(),
+            hidden_foes: self.hidden_foes(),
+        });
         self.map.instance = Instance::Loading;
         self.map.loaded = false;
         self.tolls = self.units[..self.party_size()]

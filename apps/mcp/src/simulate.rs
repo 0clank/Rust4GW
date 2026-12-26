@@ -466,9 +466,15 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         if let (Some(folder), Some(seen)) = (&options.events, seen) {
             events::write(&folder.join(format!("{seed}.jsonl")), &seen, &sim.log())?;
         }
-        let left = sim.world(|world| world.foes());
-        run.hidden = sim.world(|world| world.hidden_foes()) as u32;
-        run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
+        let (living, hidden) = sim.world(|world| match world.left_behind() {
+            Some(left) => (left.living_foes, left.hidden_foes),
+            None => {
+                let foes = world.foes();
+                let living = foes.iter().filter(|foe| !foe.is_dead());
+                (living.count(), world.hidden_foes())
+            }
+        });
+        (run.left, run.hidden) = (living as u32, hidden as u32);
         let error = ended.err().map(|error| error.to_string());
         if let Some((sums, all)) = watched {
             let all = details::read(&sim, &all, &map.effects)?;
@@ -561,8 +567,11 @@ fn all_at_once<T: Sync, R: Send>(all: &[T], each: impl Fn(&T) -> R + Sync) -> Ve
     results
 }
 
-/// Notes where the player is, again and again.
+/// Notes where the player is, again and again, until the party leaves the map.
 fn follow(world: &mut World, places: Arc<Mutex<Vec<(Duration, Position)>>>) {
+    if world.left_behind().is_some() {
+        return;
+    }
     if let Some(player) = world.player()
         && let Ok(mut places) = places.lock()
     {
@@ -1139,7 +1148,7 @@ impl<'a> Loader<'a> {
     }
 
     /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
-    /// it, the party comes in by the first way that is known.
+    /// it, the party comes in where it gets to most of the foes.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
         let mission = missions::of_map(self.home, id, self.is_hard)?;
         self.is_mission = mission.is_some();
@@ -1148,12 +1157,7 @@ impl<'a> Loader<'a> {
         let ground = world::ground(self.home, id.0)?;
         let ground = ground.ok_or_else(|| format!("the ground of map {} is not known", id.0))?;
         let walkable = walkable(&ground);
-        let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
-        let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let portals = portals::of_map(id, &ground.exits);
-        let first = connections::exits(id).next();
-        let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.begins(), &walkable)));
-        let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
         let entrances = connections::exits(id);
@@ -1165,6 +1169,16 @@ impl<'a> Loader<'a> {
             Some(mission) => mission.closed(doors),
             None => doors,
         };
+        let mode = modes::to_play(&seen, self.is_hard);
+        let groups = seen.groups.iter().filter(|group| group.hard == mode);
+        let foes = groups.flat_map(|it| &it.foes);
+        let foes = foes.map(|it| Position::new(it.x as f32, it.y as f32));
+        let foes: Vec<_> = foes.collect();
+        let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
+        let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
+        let arrive =
+            arrive.or_else(|| portals::best_way_in(&entrances, &foes, &walkable, &portals, &doors));
+        let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let shrines = shrines::of_map(known.collect(), &entrances, start, &walkable, &doors);
         let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
@@ -1189,7 +1203,6 @@ impl<'a> Loader<'a> {
         let mut foes = Vec::new();
         self.places = world::places_of(self.home, id.0)?;
 
-        let mode = modes::to_play(&seen, self.is_hard);
         let known = || seen.groups.iter().filter(|group| group.hard == mode);
         if known().next().is_none() {
             return Err(format!("no foes of map {} are known", id.0));

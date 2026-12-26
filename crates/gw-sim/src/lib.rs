@@ -127,7 +127,8 @@ pub use sim::Sim;
 pub use stuff::Stuff;
 pub use summons::{CalledAlly, Summoned, Summons};
 pub use world::{
-    ByArrows, Entry, GroundEffect, GroundFor, Happened, HasOn, Lost, OnBar, TICK, Value, Who, World,
+    ByArrows, Entry, GroundEffect, GroundFor, Happened, HasOn, LeftBehind, Lost, OnBar, TICK,
+    Value, Who, World,
 };
 
 use std::time::Duration;

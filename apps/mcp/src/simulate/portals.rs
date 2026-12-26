@@ -1,7 +1,8 @@
 //! The exits of a simulated map, and where a party stands that comes in through one.
 
 use gw_core::{MapId, Position, Trapezoid, Walkable};
-use gw_data::connections;
+use gw_data::connections::{self, EarlyExit};
+use gw_engine::pathing::WalkMap;
 use gw_sim::{Map, Scenario};
 
 use super::shrines::{distance, reached};
@@ -12,6 +13,8 @@ const COMES_IN: f32 = 700.0;
 const SAME: f32 = 100.0;
 /// So many directions are tried from an exit.
 const DIRECTIONS: usize = 32;
+/// So many squares around a foe the ground is looked for that one walks on to get to it.
+const BESIDE_FOE: u32 = 2;
 
 /// An exit, and the map behind it with the place there. Without one nobody knows where it leads.
 pub struct Portal {
@@ -40,6 +43,38 @@ pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
         }
     }
     portals
+}
+
+/// The way in from which the bot gets to most of the foes, and the first of those that are equally good. Behind some there is only a
+/// small part of the map: the ground can go on behind an exit, up to one of the map next to it, and the bot stays away from exits.
+pub fn best_way_in(
+    ways: &[Position],
+    foes: &[Position],
+    ground: &Walkable,
+    portals: &[Portal],
+    closed: &[u32],
+) -> Option<Position> {
+    let mut walkable = ground.clone();
+    walkable.exits = Some(portals.iter().map(|it| it.at).collect());
+    let mut map = WalkMap::new(&walkable);
+    map.close_early_exits(portals.iter().map(|it| EarlyExit {
+        at: it.at,
+        begins: it.begins,
+    }));
+    map.set_closed_planes(closed);
+    let gets_to = |way: &Position| {
+        // Who comes in begins too close to the exit, and walks away from it first
+        let around = (COMES_IN / map.square_size()) as u32;
+        let Some(start) = map.nearest_walkable(*way, None, around) else {
+            return 0;
+        };
+        let search = map.search_from(start);
+        let foes = foes.iter();
+        let cells = foes.filter_map(|at| map.nearest_walkable(*at, None, BESIDE_FOE));
+        cells.filter(|cell| search.is_reached(*cell)).count()
+    };
+    let ways = ways.iter().rev().map(|way| (gets_to(way), *way));
+    ways.max_by_key(|(foes, _)| *foes).map(|(_, way)| way)
 }
 
 pub fn put(portals: &[Portal], map: Map) -> Map {
@@ -154,6 +189,31 @@ mod tests {
         small.trapezoids[0].top.y = 200.0;
         small.trapezoids[0].bottom.y = -200.0;
         assert_eq!(comes_in(exit, &small), exit);
+    }
+
+    /// On Silent Surf the ground goes on behind the exit to Seafarer's Rest, up to an exit of Seafarer's Rest. A simulated party that
+    /// came in there met nobody.
+    #[test]
+    fn a_party_comes_in_where_it_gets_to_most_of_the_foes() {
+        let ground = field(0.0, 10_000.0);
+        // Two beside each other close the whole width
+        let exits = [(500, 0), (4_000, 500), (4_000, -500), (9_500, 0)];
+        let portals = of_map(MapId(0), &exits);
+        let [behind, west, east] = [1_200.0, 4_700.0, 8_800.0].map(|x| Position::new(x, 0.0));
+        let foes = [1_800.0, 6_000.0, 7_000.0].map(|x| Position::new(x, 0.0));
+        let best = |ways: &[Position]| best_way_in(ways, &foes, &ground, &portals, &[]);
+        assert_eq!(best(&[behind, east, west]), Some(east));
+        assert_eq!(best(&[behind, west, east]), Some(west));
+        assert_eq!(best(&[]), None);
+        // A door closes the way as well
+        let mut ground = field(0.0, 7_800.0);
+        let mut door = field(7_800.0, 8_000.0).trapezoids.remove(0);
+        door.plane = 3;
+        let right = field(8_000.0, 10_000.0).trapezoids.remove(0);
+        ground.trapezoids.extend([door, right]);
+        ground.links = vec![(0, 1), (1, 2)];
+        let best = |closed: &[u32]| best_way_in(&[east, west], &foes, &ground, &portals, closed);
+        assert_eq!([best(&[]), best(&[3])], [Some(east), Some(west)]);
     }
 
     #[test]

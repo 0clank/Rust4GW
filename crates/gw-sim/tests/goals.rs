@@ -98,7 +98,13 @@ fn a_mission_is_won_by_killing_its_boss_and_leads_to_the_next_map() {
         .does(Do::Win)
         .does(Do::Cinematic(ms(5_000)));
     let mission = Mission::new().step(begins).step(dies);
-    let sim = start(field(mission).foe(foe(3_000.0).named("Shiro")));
+    let shiro = foe(3_000.0).named("Shiro");
+    let sim = start(
+        field(mission)
+            .foe(shiro)
+            .foe(foe(4_000.0))
+            .foe(foe(4_100.0)),
+    );
     wait(&sim, 5.0);
     assert_eq!(sim.world(|world| world.goals().to_vec()), [(goal, false)]);
     assert!(when(&sim, &Happened::Won).is_none());
@@ -110,9 +116,16 @@ fn a_mission_is_won_by_killing_its_boss_and_leads_to_the_next_map() {
     assert!((7.27..=7.45).contains(&won), "{won}");
     // The cinematic still plays
     assert_eq!(sim.map().unwrap().id, HERE);
+    assert_eq!(sim.world(|world| world.left_behind()), None);
     wait(&sim, 10.0);
     assert_eq!(sim.map().unwrap().id, AFTER);
     assert!(when(&sim, &Happened::Defeated).is_none());
+    let left = LeftBehind {
+        map: HERE,
+        living_foes: 2,
+        hidden_foes: 0,
+    };
+    assert_eq!(sim.world(|world| world.left_behind()), Some(left));
 }
 
 #[test]
