@@ -1,0 +1,193 @@
+# Towns and outposts, from the lists of the Guild Wars Wiki as of 2026-12-26 (https://wiki.guildwars.com/wiki/Town and /Outpost).
+# Between tabs: the number of the map in the game, town, outpost or mission (the outpost of a mission), campaign, region, and the
+# title of its page in the wiki. Core belongs to no campaign.
+# The numbers were found by the names in generated/maps.rs. Where those are written differently, such as "Amtz Basin", or are missing,
+# as for map 779, by hand.
+# Left out: those that have no place on the map of a continent (The Deep, Urgoz's Warren, and arenas that are closed or only open
+# during events).
+148	outpost	Prophecies	Ascalon (pre-Searing)	Ascalon City (pre-Searing)
+163	outpost	Prophecies	Ascalon (pre-Searing)	The Barradin Estate
+164	outpost	Prophecies	Ascalon (pre-Searing)	Ashford Abbey
+165	outpost	Prophecies	Ascalon (pre-Searing)	Foible's Fair
+166	outpost	Prophecies	Ascalon (pre-Searing)	Fort Ranik (pre-Searing)
+779	outpost	Prophecies	Ascalon (pre-Searing)	Piken Square (pre-Searing)
+28	mission	Prophecies	Ascalon	The Great Northern Wall (outpost)
+29	mission	Prophecies	Ascalon	Fort Ranik (outpost)
+30	mission	Prophecies	Ascalon	Ruins of Surmia (outpost)
+32	mission	Prophecies	Ascalon	Nolani Academy (outpost)
+36	outpost	Prophecies	Ascalon	Grendich Courthouse
+39	outpost	Prophecies	Ascalon	Sardelac Sanitarium
+40	outpost	Prophecies	Ascalon	Piken Square
+81	town	Prophecies	Ascalon	Ascalon City
+85	outpost	Prophecies	Ascalon	Ascalon Arena (outpost)
+131	outpost	Prophecies	Ascalon	Serenity Temple
+135	outpost	Prophecies	Ascalon	Frontier Gate
+21	mission	Prophecies	Northern Shiverpeaks	The Frost Gate (outpost)
+25	mission	Prophecies	Northern Shiverpeaks	Borlis Pass (outpost)
+132	outpost	Prophecies	Northern Shiverpeaks	Ice Tooth Cave
+133	outpost	Prophecies	Northern Shiverpeaks	Beacon's Perch
+134	outpost	Prophecies	Northern Shiverpeaks	Yak's Bend
+181	outpost	Prophecies	Northern Shiverpeaks	Shiverpeak Arena (outpost)
+14	mission	Prophecies	Kryta	Gates of Kryta (outpost)
+15	mission	Prophecies	Kryta	D'Alessio Seaboard (outpost)
+16	mission	Prophecies	Kryta	Divinity Coast (outpost)
+19	mission	Prophecies	Kryta	Sanctum Cay (outpost)
+55	town	Prophecies	Kryta	Lion's Arch
+57	outpost	Prophecies	Kryta	Bergen Hot Springs
+73	mission	Prophecies	Kryta	Riverside Province (outpost)
+136	outpost	Prophecies	Kryta	Beetletun
+137	outpost	Prophecies	Kryta	Fishermen's Haven
+138	outpost	Prophecies	Kryta	Temple of the Ages
+10	mission	Prophecies	Maguuma Jungle	Bloodstone Fen (outpost)
+11	mission	Prophecies	Maguuma Jungle	The Wilds (outpost)
+12	mission	Prophecies	Maguuma Jungle	Aurora Glade (outpost)
+49	town	Prophecies	Maguuma Jungle	Henge of Denravi
+139	outpost	Prophecies	Maguuma Jungle	Ventari's Refuge
+140	outpost	Prophecies	Maguuma Jungle	Druid's Overlook
+141	outpost	Prophecies	Maguuma Jungle	Maguuma Stade
+142	outpost	Prophecies	Maguuma Jungle	Quarrel Falls
+38	mission	Prophecies	Crystal Desert	Augury Rock (outpost)
+82	outpost	Prophecies	Crystal Desert	Tomb of the Primeval Kings
+109	town	Prophecies	Crystal Desert	The Amnoon Oasis
+116	mission	Prophecies	Crystal Desert	Dunes of Despair (outpost)
+117	mission	Prophecies	Crystal Desert	Thirsty River (outpost)
+118	mission	Prophecies	Crystal Desert	Elona Reach (outpost)
+120	mission	Prophecies	Crystal Desert	The Dragon's Lair (outpost)
+152	outpost	Prophecies	Crystal Desert	Heroes' Audience
+153	outpost	Prophecies	Crystal Desert	Seeker's Passage
+154	outpost	Prophecies	Crystal Desert	Destiny's Gorge
+20	town	Prophecies	Southern Shiverpeaks	Droknar's Forge
+22	mission	Prophecies	Southern Shiverpeaks	Ice Caves of Sorrow (outpost)
+23	mission	Prophecies	Southern Shiverpeaks	Thunderhead Keep (outpost)
+24	mission	Prophecies	Southern Shiverpeaks	Iron Mines of Moladune (outpost)
+155	outpost	Prophecies	Southern Shiverpeaks	Camp Rankor
+156	outpost	Prophecies	Southern Shiverpeaks	The Granite Citadel
+157	outpost	Prophecies	Southern Shiverpeaks	Marhan's Grotto
+158	outpost	Prophecies	Southern Shiverpeaks	Port Sledge
+159	outpost	Prophecies	Southern Shiverpeaks	Copperhammer Mines
+206	outpost	Prophecies	Southern Shiverpeaks	Deldrimor War Camp
+35	outpost	Prophecies	Ring of Fire Islands	Ember Light Camp
+122	mission	Prophecies	Ring of Fire Islands	Ring of Fire (outpost)
+123	mission	Prophecies	Ring of Fire Islands	Abaddon's Mouth (outpost)
+124	mission	Prophecies	Ring of Fire Islands	Hell's Precipice (outpost)
+213	mission	Factions	Shing Jea Island	Zen Daijun (outpost)
+214	mission	Factions	Shing Jea Island	Minister Cho's Estate (outpost)
+242	town	Factions	Shing Jea Island	Shing Jea Monastery
+243	outpost	Factions	Shing Jea Island	Shing Jea Arena (outpost)
+249	outpost	Factions	Shing Jea Island	Tsumei Village
+250	outpost	Factions	Shing Jea Island	Seitung Harbor
+251	outpost	Factions	Shing Jea Island	Ran Musu Gardens
+51	outpost	Factions	Kaineng City	Senji's Corner
+194	town	Factions	Kaineng City	Kaineng Center
+216	mission	Factions	Kaineng City	Nahpui Quarter (outpost)
+217	mission	Factions	Kaineng City	Tahnnakai Temple (outpost)
+220	mission	Factions	Kaineng City	Sunjiang District (outpost)
+225	mission	Factions	Kaineng City	Raisu Palace (outpost)
+226	mission	Factions	Kaineng City	Imperial Sanctum (outpost)
+274	mission	Factions	Kaineng City	Dragon's Throat (outpost)
+283	outpost	Factions	Kaineng City	Maatu Keep
+284	outpost	Factions	Kaineng City	Zin Ku Corridor
+291	mission	Factions	Kaineng City	Vizunah Square (Local Quarter)
+292	mission	Factions	Kaineng City	Vizunah Square (Foreign Quarter)
+303	outpost	Factions	Kaineng City	The Marketplace
+77	town	Factions	Echovald Forest	House zu Heltzer
+129	outpost	Factions	Echovald Forest	Lutgardis Conservatory
+130	outpost	Factions	Echovald Forest	Vasburg Armory
+218	mission	Factions	Echovald Forest	Arborstone (outpost)
+222	mission	Factions	Echovald Forest	The Eternal Grove (outpost)
+230	mission	Factions	Echovald Forest	Amatz Basin (outpost)
+272	mission	Factions	Echovald Forest	Altrumm Ruins (outpost)
+286	outpost	Factions	Echovald Forest	Brauer Academy
+287	outpost	Factions	Echovald Forest	Durheim Archives
+294	mission	Factions	Echovald Forest	Fort Aspenwood (Kurzick)
+296	mission	Factions	Echovald Forest	The Jade Quarry (Kurzick)
+298	mission	Factions	Echovald Forest	Unwaking Waters (Kurzick)
+348	outpost	Factions	Echovald Forest	Tanglewood Copse
+349	outpost	Factions	Echovald Forest	Saint Anjeka's Shrine
+388	outpost	Factions	Echovald Forest	Aspenwood Gate (Kurzick)
+390	outpost	Factions	Echovald Forest	Jade Flats (Kurzick)
+193	town	Factions	The Jade Sea	Cavalon
+219	mission	Factions	The Jade Sea	Boreas Seabed (outpost)
+224	mission	Factions	The Jade Sea	Gyala Hatchery (outpost)
+234	mission	Factions	The Jade Sea	The Aurios Mines (outpost)
+273	mission	Factions	The Jade Sea	Zos Shivros Channel (outpost)
+277	outpost	Factions	The Jade Sea	Harvest Temple
+278	outpost	Factions	The Jade Sea	Breaker Hollow
+279	outpost	Factions	The Jade Sea	Leviathan Pits
+288	outpost	Factions	The Jade Sea	Bai Paasu Reach
+289	outpost	Factions	The Jade Sea	Seafarer's Rest
+293	mission	Factions	The Jade Sea	Fort Aspenwood (Luxon)
+295	mission	Factions	The Jade Sea	The Jade Quarry (Luxon)
+297	mission	Factions	The Jade Sea	Unwaking Waters (Luxon)
+350	outpost	Factions	The Jade Sea	Eredon Terrace
+389	outpost	Factions	The Jade Sea	Aspenwood Gate (Luxon)
+391	outpost	Factions	The Jade Sea	Jade Flats (Luxon)
+431	outpost	Nightfall	Istan	Sunspear Great Hall
+449	town	Nightfall	Istan	Kamadan, Jewel of Istan
+479	outpost	Nightfall	Istan	Champion's Dawn
+487	outpost	Nightfall	Istan	Beknur Harbor
+489	outpost	Nightfall	Istan	Kodlonu Hamlet
+491	mission	Nightfall	Istan	Jokanur Diggings (outpost)
+492	mission	Nightfall	Istan	Blacktide Den (outpost)
+493	mission	Nightfall	Istan	Consulate Docks (outpost)
+497	outpost	Nightfall	Istan	Sunspear Arena (outpost)
+502	outpost	Nightfall	Istan	The Astralarium
+544	mission	Nightfall	Istan	Chahbek Village (outpost)
+376	outpost	Nightfall	Kourna	Camp Hojanu
+378	outpost	Nightfall	Kourna	Wehhan Terraces
+381	outpost	Nightfall	Kourna	Yohlon Haven
+387	town	Nightfall	Kourna	Sunspear Sanctuary
+421	mission	Nightfall	Kourna	Venta Cemetery (outpost)
+424	mission	Nightfall	Kourna	Kodonur Crossroads (outpost)
+425	mission	Nightfall	Kourna	Rilohn Refuge (outpost)
+426	mission	Nightfall	Kourna	Pogahn Passage (outpost)
+427	mission	Nightfall	Kourna	Moddok Crevice (outpost)
+477	mission	Nightfall	Kourna	Nundu Bay (outpost)
+554	mission	Nightfall	Kourna	Dajkah Inlet (outpost)
+393	outpost	Nightfall	Vabbi	Chantry of Secrets
+396	outpost	Nightfall	Vabbi	Mihanu Township
+398	outpost	Nightfall	Vabbi	Basalt Grotto
+403	outpost	Nightfall	Vabbi	Honur Hill
+407	outpost	Nightfall	Vabbi	Yahnur Market
+414	town	Nightfall	Vabbi	The Kodash Bazaar
+428	mission	Nightfall	Vabbi	Tihark Orchard (outpost)
+433	mission	Nightfall	Vabbi	Dzagonur Bastion (outpost)
+434	mission	Nightfall	Vabbi	Dasha Vestibule (outpost)
+435	mission	Nightfall	Vabbi	Grand Court of Sebelkeh (outpost)
+476	mission	Nightfall	Vabbi	Jennur's Horde (outpost)
+438	outpost	Nightfall	The Desolation	Bone Palace
+440	outpost	Nightfall	The Desolation	The Mouth of Torment
+442	outpost	Nightfall	The Desolation	Lair of the Forgotten
+478	mission	Nightfall	The Desolation	Gate of Desolation (outpost)
+480	mission	Nightfall	The Desolation	Ruins of Morah (outpost)
+545	mission	Nightfall	The Desolation	Remains of Sahlahja (outpost)
+450	town	Nightfall	Realm of Torment	Gate of Torment
+469	outpost	Nightfall	Realm of Torment	Gate of Fear
+473	outpost	Nightfall	Realm of Torment	Gate of Secrets
+474	mission	Nightfall	Realm of Torment	Gate of Anguish
+494	mission	Nightfall	Realm of Torment	Gate of Pain (outpost)
+495	mission	Nightfall	Realm of Torment	Gate of Madness (outpost)
+496	mission	Nightfall	Realm of Torment	Abaddon's Gate (outpost)
+555	mission	Nightfall	Realm of Torment	The Shadow Nexus (outpost)
+559	outpost	Nightfall	Realm of Torment	Gate of the Nightfallen Lands
+642	outpost	Eye of the North	Far Shiverpeaks	Eye of the North (outpost)
+643	outpost	Eye of the North	Far Shiverpeaks	Sifhalla
+644	town	Eye of the North	Far Shiverpeaks	Gunnar's Hold
+645	outpost	Eye of the North	Far Shiverpeaks	Olafstead
+650	outpost	Eye of the North	Far Shiverpeaks	Longeye's Ledge
+675	outpost	Eye of the North	Far Shiverpeaks	Boreal Station
+624	outpost	Eye of the North	Tarnished Coast	Vlox's Falls
+638	outpost	Eye of the North	Tarnished Coast	Gadd's Encampment
+639	outpost	Eye of the North	Tarnished Coast	Umbral Grotto
+640	town	Eye of the North	Tarnished Coast	Rata Sum
+641	outpost	Eye of the North	Tarnished Coast	Tarnished Haven
+648	town	Eye of the North	Charr Homelands	Doomlore Shrine
+652	outpost	Eye of the North	Depths of Tyria	Central Transfer Chamber
+188	outpost	Core	The Battle Isles	Random Arenas (outpost)
+248	town	Core	The Battle Isles	Great Temple of Balthazar
+281	outpost	Core	The Battle Isles	Zaishen Challenge (outpost)
+282	outpost	Core	The Battle Isles	Zaishen Elite (outpost)
+330	outpost	Core	The Battle Isles	Heroes' Ascent (outpost)
+795	outpost	Core	The Battle Isles	Zaishen Menagerie (outpost)
+796	outpost	Core	The Battle Isles	Codex Arena (outpost)
+857	outpost	Core	The Battle Isles	Embark Beach
