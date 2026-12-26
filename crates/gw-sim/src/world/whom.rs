@@ -256,6 +256,8 @@ const TO_CASTERS_BESIDE_THEM: Worth = Worth {
 };
 /// More of the one that a foe attacks if it is a spirit, for its skills. The wiki says nothing about it.
 const OF_ATTACKED_SPIRIT: f32 = 1.2;
+/// The same for skills that hurt everybody near the target. In 1,222 recorded choices it counted half as much for them as for others.
+const OF_ATTACKED_SPIRIT_TO_AREAS: f32 = 0.2;
 /// So long a foe has the target of its last skill in mind for the next one. In 3,843 recorded skills from afar that counted for more than
 /// whom it attacked between them.
 const SAME_AIM: Duration = Duration::from_secs(8);
@@ -284,6 +286,8 @@ const OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
 const OF_SPIRIT_TO_RITUALISTS: f32 = 2.3;
 /// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
 const OF_CROWD: f32 = 2.0;
+/// So much more if that is one of the party.
+const OF_PARTY_IN_CROWD: f32 = 1.8;
 // https://wiki.guildwars.com/wiki/Spirit_Rift
 pub(super) const SPIRIT_RIFT: SkillId = SkillId(910);
 /// "Heroes only use this spell against attacking foes and only if at least three of them are in the spells area of effect range",
@@ -294,7 +298,7 @@ const OTHERS_FOR_STOMP: usize = 2;
 
 /// Skills that foes use more or less often on spirits and minions than others of their kind. The wiki does not say why. Those with 20
 /// recorded uses or more that clearly differ.
-const FOR_SUMMONED: [(SkillId, f32, f32); 9] = [
+const FOR_SUMMONED: [(SkillId, f32, f32); 13] = [
     // Binding Chains and Teinai's Prison: 84% of 98 on minions
     (SkillId(1236), 0.0, 2.5),
     (SkillId(1097), 0.0, 2.5),
@@ -302,8 +306,8 @@ const FOR_SUMMONED: [(SkillId, f32, f32); 9] = [
     (SkillId(40), 1.5, 2.3),
     // Spear of Light: 67% of 79 on minions
     (SkillId(1130), -0.7, 2.3),
-    // Channeled Strike: 58% of 84 on spirits
-    (SkillId(1225), 1.1, -0.6),
+    // Channeled Strike: 60% of 118 on spirits, and 19% on minions
+    (SkillId(1225), 1.6, -1.2),
     // Blood Drinker: 84% of 71 on the party
     (SkillId(1076), -1.6, -1.5),
     // Consume Soul, which hurts everybody summoned near the target: none of 21 on the party
@@ -312,6 +316,14 @@ const FOR_SUMMONED: [(SkillId, f32, f32); 9] = [
     (SkillId(1052), -1.8, -0.4),
     // Vampiric Bite: 62% of 224 on minions, and 8% on spirits
     (SkillId(1077), -1.4, 0.9),
+    // Vapor Blade: 87% of 349 on the party
+    (SkillId(866), -1.2, -2.0),
+    // Dragon's Stomp: 15% of 217 on spirits
+    (DRAGONS_STOMP, -0.4, 0.0),
+    // Mind Burn: 30% of 192 on minions
+    (SkillId(185), 0.0, -0.5),
+    // Spirit Rift, which goes by how many stand near the target: 60% of 100 on spirits
+    (SPIRIT_RIFT, -1.6, 0.0),
 ];
 /// Accumulated Pain and Painful Bond: foes look for somebody who is as the skill needs it, see [`World::is_as_needed`]. After somebody of
 /// the party had got the second hex, 47 times in recordings of five maps, the next deed of a foe with Accumulated Pain ready was that one 12
@@ -481,11 +493,22 @@ impl World {
 
     /// How many others that the one would hurt too stand within this range of the target.
     pub(super) fn others_beside(&self, own: &Unit, target: &Unit, range: f32) -> usize {
+        self.those_beside(own, target, range, |_| true)
+    }
+
+    fn those_beside(
+        &self,
+        own: &Unit,
+        target: &Unit,
+        range: f32,
+        counts: impl Fn(&Unit) -> bool,
+    ) -> usize {
         let is_there = |it: &Unit| {
             own.fights(it)
                 && it.is_up()
                 && it.id() != target.id()
                 && it.distance_to(target) <= range
+                && counts(it)
         };
         let near = self.units.near(target.agent.position, range);
         near.filter(|(_, it)| is_there(it)).count()
@@ -580,12 +603,14 @@ impl World {
             of_minion += OF_MINION_TO_SPIRITS;
         }
         let mut likes_crowds = false;
+        let mut of_attacked_spirit = OF_ATTACKED_SPIRIT;
         let likes_health = skill.is_some_and(|it| it.data.id == GRENTHS_BALANCE);
         if let Some(skill) = skill {
             likes_crowds = skill.data.id == SPIRIT_RIFT;
             if hits_area(skill) {
                 of_spirit += OF_SPIRIT_TO_AREAS;
                 of_minion += OF_MINION_TO_AREAS;
+                of_attacked_spirit = OF_ATTACKED_SPIRIT_TO_AREAS;
             }
             if skill.kind.is_spell() && own.agent.primary == Some(Profession::Ritualist) {
                 of_spirit += OF_SPIRIT_TO_RITUALISTS;
@@ -689,7 +714,7 @@ impl World {
             if own.aim == Some(unit.id()) {
                 worth += of_last;
                 if is_no_attack && unit.spirit.is_some() {
-                    worth += OF_ATTACKED_SPIRIT;
+                    worth += of_attacked_spirit;
                 }
             }
             if last_of_skill == Some(unit.id()) {
@@ -699,8 +724,11 @@ impl World {
                 worth += OF_HEALTH_TO_BALANCE * unit.health;
             }
             if likes_crowds {
-                let others = self.others_beside(own, unit, range::exact::ADJACENT);
+                let near = range::exact::ADJACENT;
+                let others = self.others_beside(own, unit, near);
                 worth += OF_CROWD * others as f32;
+                let of_party = self.those_beside(own, unit, near, |it| !it.is_summoned());
+                worth += OF_PARTY_IN_CROWD * of_party as f32;
             }
             (index, worth)
         };

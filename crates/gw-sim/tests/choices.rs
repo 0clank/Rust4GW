@@ -435,6 +435,50 @@ fn what_hits_an_area_is_used_less_on_minions() {
     assert!(area > 0.2 && area < 0.93 * single, "{area} and {single}");
 }
 
+/// In 1,222 recorded choices for skills that hurt others near the target too, a spirit that the foe attacked at that time counted half as
+/// much as in 4,947 for other skills.
+#[test]
+fn foes_leave_a_spirit_that_they_attack_for_what_hits_an_area() {
+    let goes_on = |to: To| {
+        let (mut on_spirit, mut all) = (0, 0);
+        for seed in 1..=12 {
+            let spirit = Deed::new(Does::Summon(Spirit::new(15, ms(600_000))), To::Own);
+            let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]);
+            let hurts = Deed::new(Does::Damage(1, None), to);
+            let hurts = skill(5, SkillKind::Spell, Aim::Foe, [hurts]);
+            // They use their spells on spirits more often than others
+            let foe = || foe([hurts.clone()]).profession(Profession::Ritualist);
+            let foes = (0..8).map(|_| foe());
+            let sim = start(foes, player([ritual]).health(570), seed);
+            use_skill(&sim, 1);
+            wait(&sim, 2_000);
+            attack(&sim);
+            wait(&sim, 118_000);
+            let player = sim.world(|world| world.player().unwrap().id);
+            let mut attacked = std::collections::HashMap::new();
+            for entry in sim.log() {
+                match entry.what {
+                    Happened::Attacks { by, target } => {
+                        attacked.insert(by, target);
+                    }
+                    Happened::SkillBegun { by, target, .. } if by != player => {
+                        let last = attacked.get(&by).copied().flatten();
+                        if last.is_some_and(|it| it != player) {
+                            all += 1;
+                            on_spirit += usize::from(target != player);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(all > 100, "{all}");
+        on_spirit as f32 / all as f32
+    };
+    let (single, area) = (goes_on(To::Target), goes_on(around_target(252.0)));
+    assert!(area > 0.1 && area < 0.8 * single, "{area} and {single}");
+}
+
 /// A spirit uses no spells. None of 77 recorded Broad Head Arrows was on a spirit or a minion.
 #[test]
 fn what_only_makes_spells_harder_is_not_used_on_spirits() {
@@ -1289,6 +1333,51 @@ fn foes_seldom_use_spirit_rift_where_few_stand_together() {
     };
     let (few, many) = (uses(4), uses(5));
     assert!(few > 0 && 3 * few < 2 * many, "{few} and {many}");
+}
+
+/// In 98 recorded choices each other member of the party beside the target counted twice as much as a spirit or a minion there.
+#[test]
+fn spirit_rift_goes_where_many_of_the_party_stand_rather_than_many_spirits() {
+    let (mut on_party, mut all) = (0, 0);
+    for seed in 0..10 {
+        let long = ms(600_000);
+        let spirit = Deed::new(Does::Summon(Spirit::new(15, long)), To::Own);
+        let rituals = (1..=5).map(|id| skill(id, SkillKind::Ritual, Aim::Own, [spirit.clone()]));
+        let hurts = Deed::new(Does::Damage(1, None), around_target(166.0));
+        let rift = skill(910, SkillKind::Spell, Aim::Foe, [hurts]).recharge(ms(0));
+        // As much health as in recordings: foes go by it
+        let still = || player([]).health(570).fighter(unarmed().speed(0.0));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([rift]));
+        let scenario = Scenario::new(map).player(player(rituals).health(570));
+        let scenario = (1..=4).fold(scenario, |all, id| all.hero(HeroId(id), still()));
+        let sim = scenario.seed(seed).start();
+        for slot in 1..=5 {
+            use_skill(&sim, slot);
+            wait(&sim, 2_000);
+        }
+        let before = targets(&sim, 910).len();
+        // Five of each side close together, all about as far from the foe
+        let spirits: Vec<_> = sim.world(|world| {
+            let all = world.fighting().into_iter();
+            let spirits = all.filter(|(who, ..)| *who == Who::Spirit);
+            spirits.map(|(_, _, agent, _)| agent.id).collect()
+        });
+        assert_eq!(spirits.len(), 5);
+        let heroes = sim.world(|world| world.heroes());
+        sim.world(|world| {
+            for (hero, place) in heroes.iter().zip(1..) {
+                world.put(hero.id, Position::new(0.0, 20.0 * place as f32));
+            }
+            for (spirit, place) in spirits.iter().zip(0..) {
+                world.put(*spirit, Position::new(900.0 + 20.0 * place as f32, 900.0));
+            }
+        });
+        wait(&sim, 200_000);
+        let on = targets(&sim, 910).split_off(before);
+        all += on.len();
+        on_party += on.iter().filter(|it| !spirits.contains(it)).count();
+    }
+    assert!(all > 50 && on_party * 2 > all, "{on_party} of {all}");
 }
 
 /// https://wiki.guildwars.com/wiki/Chilblains: "AI will only use this skill on an enchanted foe". Recorded foes used it only with somebody

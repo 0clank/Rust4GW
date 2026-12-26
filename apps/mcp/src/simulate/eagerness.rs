@@ -7,7 +7,7 @@
 /// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
 const EAGERNESS: [(u32, f32); 262] = [
-    (348, 4.1),   // "Watch Yourself!"
+    (348, 4.8),   // "Watch Yourself!"
     (1052, 1.12), // Accumulated Pain
     (257, 3.6),   // Aegis
     (174, 0.32),  // Aftershock
@@ -19,7 +19,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1085, 0.99), // Ash Blast
     (180, 0.03),  // Aura of Restoration
     (905, 1.24),  // Auspicious Blow
-    (334, 0.48),  // Axe Rake
+    (334, 0.7),   // Axe Rake
     (28, 2.35),   // Backfire
     (272, 0.86),  // Balthazar's Aura
     (131, 0.21),  // Barbed Signet
@@ -35,7 +35,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1198, 0.33), // Broad Head Arrow
     (1258, 0.14), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
-    (403, 4.3),   // Called Shot
+    (403, 4.8),   // Called Shot
     (1225, 0.44), // Channeled Strike
     (144, 0.29),  // Chilblains
     (844, 1.1),   // Churning Earth
@@ -52,13 +52,13 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1018, 0.24), // Critical Eye
     (57, 0.62),   // Cry of Frustration
     (806, 3.0),   // Cultist's Fervor
-    (330, 1.43),  // Cyclone Axe
+    (330, 1.7),   // Cyclone Axe
     (1029, 0.09), // Dark Apostasy
     (1043, 0.27), // Dash
     (775, 1.69),  // Death Blossom
     (104, 1.37),  // Death Nova
     (952, 1.26),  // Death's Charge
-    (105, 1.62),  // Deathly Swarm
+    (105, 2.05),  // Deathly Swarm
     (812, 0.22),  // Defiant Was Xinrae
     (129, 0.23),  // Defile Flesh
     (1152, 1.24), // Demonic Agility
@@ -74,7 +74,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (246, 0.38),  // Divine Intervention
     (1091, 0.9),  // Double Dragon
     (907, 0.31),  // Dragon Slash
-    (1086, 0.67), // Dragon's Stomp
+    (1086, 0.76), // Dragon's Stomp
     (68, 0.77),   // Drain Enchantment
     (311, 0.52),  // Draw Conditions
     (1224, 0.47), // Draw Spirit
@@ -95,12 +95,12 @@ const EAGERNESS: [(u32, f32); 262] = [
     (135, 0.56),  // Faintheartedness
     (841, 1.81),  // Fetid Ground
     (194, 1.84),  // Flare
-    (1042, 0.99), // Flashing Blades
+    (1042, 0.8),  // Flashing Blades
     (791, 0.76),  // Flesh of My Flesh
     (909, 1.9),   // Focused Shot
-    (780, 0.9),   // Fox Fangs
+    (780, 1.13),  // Fox Fangs
     (19, 0.31),   // Fragility
-    (904, 0.97),  // Furious Axe
+    (904, 1.15),  // Furious Axe
     (162, 0.69),  // Gale
     (766, 8.0),   // Gaze of Contempt
     (200, 1.69),  // Glyph of Lesser Energy
@@ -117,7 +117,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (391, 1.33),  // Hunter's Shot
     (214, 1.15),  // Ice Spear
     (211, 0.42),  // Ice Spikes
-    (903, 5.0),   // Icy Prism
+    (903, 7.1),   // Icy Prism
     (899, 0.58),  // Images of Remorse
     (76, 0.53),   // Imagined Burden
     (191, 8.0),   // Immolate
@@ -125,14 +125,14 @@ const EAGERNESS: [(u32, f32); 262] = [
     (292, 6.5),   // Infuse Health
     (786, 0.27),  // Iron Palm
     (782, 1.06),  // Jagged Strike
-    (1135, 3.8),  // Jaizhenju Strike
-    (763, 0.22),  // Jaundiced Gaze
+    (1135, 4.8),  // Jaizhenju Strike
+    (763, 0.14),  // Jaundiced Gaze
     (1021, 2.35), // Jungle Strike
     (1119, 1.48), // Karei's Healing Circle
     (433, 1.37),  // Kindle Arrows
     (1056, 0.28), // Kitah's Burden
     (961, 0.04),  // Lacerate
-    (849, 4.9),   // Lacerating Chop
+    (849, 7.5),   // Lacerating Chop
     (824, 1.39),  // Lava Arrows
     (1251, 1.62), // Life
     (562, 0.56),  // Lightning Orb
@@ -150,7 +150,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (219, 4.4),   // Obsidian Flame
     (864, 0.47),  // Oppressive Gaze
     (863, 0.49),  // Order of Apostasy
-    (281, 2.56),  // Orison of Healing
+    (281, 2.95),  // Orison of Healing
     (898, 0.61),  // Overload
     (1247, 0.23), // Pain
     (1237, 8.0),  // Painful Bond
@@ -158,7 +158,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (154, 0.75),  // Plague Touch
     (25, 0.2),    // Power Drain
     (803, 2.23),  // Power Leech
-    (931, 0.62),  // Power Return
+    (931, 0.37),  // Power Return
     (394, 0.59),  // Power Shot
     (400, 0.67),  // Precision Shot
     (831, 0.31),  // Primal Rage
@@ -185,7 +185,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (386, 0.88),  // Seeking Blade
     (826, 0.72),  // Shadow Form
     (814, 2.45),  // Shadow Refuge
-    (928, 0.36),  // Shadow Shroud
+    (928, 0.49),  // Shadow Shroud
     (871, 0.46),  // Shadowsong
     (900, 0.02),  // Shared Burden
     (69, 2.04),   // Shatter Enchantment
@@ -203,7 +203,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (887, 2.17),  // Signet of Rejuvenation
     (944, 0.13),  // Signet of Strength
     (951, 0.42),  // Siphon Speed
-    (827, 1.95),  // Siphon Strength
+    (827, 2.53),  // Siphon Strength
     (1084, 2.18), // Sliver Armor
     (1151, 6.1),  // Song of the Mists
     (1266, 0.48), // Soothing
@@ -241,7 +241,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (110, 0.82),  // Unholy Feast
     (911, 0.55),  // Union
     (934, 1.4),   // Unnatural Signet
-    (783, 1.17),  // Unsuspecting Strike
+    (783, 1.38),  // Unsuspecting Strike
     (1077, 1.14), // Vampiric Bite
     (153, 1.84),  // Vampiric Gaze
     (1075, 1.34), // Vampiric Swarm
@@ -250,7 +250,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (964, 1.6),   // Vengeful Weapon
     (828, 0.68),  // Vile Miasma
     (155, 0.1),   // Vile Touch
-    (1211, 0.87), // Viper's Nest
+    (1211, 0.73), // Viper's Nest
     (764, 8.0),   // Wail of Doom
     (794, 8.0),   // Wailing Weapon
     (1255, 0.14), // Wanderlust
