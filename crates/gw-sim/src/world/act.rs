@@ -520,7 +520,7 @@ impl World {
     /// The player goes on having a foe while it uses a skill on itself or on an ally. Heroes fight the one that it attacks
     /// (<https://wiki.guildwars.com/wiki/Verata%27s_Gaze>), and no other one because of a skill: in the second after the player had used
     /// a skill on somebody else 10 of 520 recorded attacks of heroes went there while the last one was alive, and of 353 after an attack
-    /// on somebody else 96%.
+    /// on somebody else 96%. While it was on its way to a new foe they stayed with the last one too, see [`Self::begins_attack`].
     fn note_aim_of_player(&mut self) {
         let Some(player) = self.units.first() else {
             return;
@@ -535,12 +535,14 @@ impl World {
         if !is_foe(id) {
             return;
         }
-        let attacks = matches!(player.doing, Doing::Attack(_)) && !player.is_busy(self.now)
-            || player.fighter.is_none();
+        let has_no_rules = player.fighter.is_none();
+        let attacks = matches!(player.doing, Doing::Attack(_)) && !player.is_busy(self.now);
         self.units.quietly(0).aim = Some(id);
-        if attacks {
-            self.followed = Some(id);
+        if attacks || has_no_rules {
             self.attacked = Some(id);
+        }
+        if has_no_rules {
+            self.followed = Some(id);
         }
     }
 
@@ -1839,8 +1841,7 @@ impl World {
                 && can_reach(unit, hero.reach.max(range::exact::SPELL))
         };
         // After 1,483 recorded skills of the player on itself or an ally heroes still attacked its last foe in 97% of the cases
-        let of_player = [self.called, self.followed, player.aim];
-        let known = of_player.into_iter().flatten().chain(hero.own_foe);
+        let known = self.foes_of_player().chain(hero.own_foe);
         let target = known
             .filter_map(|id| self.find(id))
             .find(|&foe| is_near(&self.units[foe]));
@@ -1852,14 +1853,25 @@ impl World {
         })
     }
 
+    /// Whom heroes take for the target of the player, the first of these that lives: the one that it attacked last, that of the last skill
+    /// that it began, the called one, and whom it is about to attack.
+    ///
+    /// <https://wiki.guildwars.com/wiki/Priority_target> says that they "switch targets if a new priority target is called if already
+    /// engaged". Recorded ones did not: bots call each new target before they do anything to it. But after a skill of the player on another
+    /// foe than it had attacked 24 of 1,418 attacks of heroes were on that one, as long as the attacked one lived. After its death 604 of
+    /// 728 were on the foe of the last skill, and 64 on the next foe of the player, with which it had not begun yet.
+    fn foes_of_player(&self) -> impl Iterator<Item = AgentId> {
+        let player = &self.units[0];
+        let of_skill = player.skill_aim.map(|(id, _)| id);
+        let all = [self.followed, of_skill, self.called, player.aim];
+        all.into_iter().flatten()
+    }
+
     /// While the player has no living foe, heroes choose one of those that fight, and keep it until the player has a new one.
     fn chooses_own_foe(&mut self, index: usize) {
         let player = &self.units[0];
         let is_up = |id: AgentId| self.find(id).is_some_and(|it| self.units[it].is_up());
-        let mut of_player = [self.called, self.followed, player.aim]
-            .into_iter()
-            .flatten();
-        if of_player.any(is_up) {
+        if self.foes_of_player().any(is_up) {
             self.units.quietly(index).own_foe = None;
             return;
         }
@@ -2186,8 +2198,7 @@ impl World {
             return false;
         }
         self.swing(index, target);
-        self.followed = Some(self.units[target].id());
-        self.attacked = self.followed;
+        self.attacked = Some(self.units[target].id());
         let place = (self.dice.roll() * STOPS_ATTACK_AFTER.len() as f32) as usize;
         let delay = match is_for_foe {
             true => STOPS_ATTACK_AFTER[place.min(STOPS_ATTACK_AFTER.len() - 1)],

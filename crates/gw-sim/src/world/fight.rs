@@ -327,7 +327,8 @@ impl World {
         self.begins_attack(index);
     }
 
-    /// With the weapon or a skill.
+    /// With the weapon or a skill. Heroes turn to a new foe of the player only now, and not as soon as it is on its way there: 2 of 23
+    /// recorded attacks of heroes were on the new one after the player had walked there and used a skill on it, but had not attacked it yet.
     pub(super) fn begins_attack(&mut self, index: usize) {
         let now = self.now;
         self.drop_item(index);
@@ -340,6 +341,9 @@ impl World {
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
         let target = target.or(unit.cast.map(|cast| cast.target));
         self.units[index].attacked = target;
+        if index == 0 {
+            self.followed = target;
+        }
         if let Some(target) = target {
             self.units[index].goes_for(target, now);
         }

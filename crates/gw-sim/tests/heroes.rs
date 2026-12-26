@@ -885,6 +885,48 @@ fn heroes_keep_to_the_last_foe_of_the_player() {
     assert!(since.len() > 8 && since.iter().all(|&it| it), "{since:?}");
 }
 
+/// Bots call each new target before they do anything to it. Of 1,418 recorded attacks of heroes 24 were on the foe of a skill of the player
+/// while the one that it had attacked lived. Once that one was dead, 604 of 728 were on the foe of the last skill, and 64 on the next one.
+#[test]
+fn heroes_leave_the_foe_of_the_player_for_a_called_one_only_when_it_is_dead() {
+    let foes = [foe(700.0, 300.0), foe(700.0, -300.0), foe(900.0, 0.0)];
+    let short = hurts(1).activation(ms(500));
+    let heroes = [member([]), member([])];
+    let sim = party(foes, member([short]), heroes, 1);
+    let ids: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+    let heroes: Vec<_> = all_of(&sim, Who::Party)[1..]
+        .iter()
+        .map(|it| it.id)
+        .collect();
+    // Whom heroes attack in 6 s, once their attacks from before are over
+    let attacked = || {
+        wait(&sim, 2_000);
+        let from = sim.world(|world| world.now());
+        wait(&sim, 6_000);
+        let log = sim.log().into_iter().filter(|it| it.at >= from);
+        let on = log.filter_map(|it| match it.what {
+            Happened::Attacks { by, target } if heroes.contains(&by) => target,
+            _ => None,
+        });
+        on.collect::<Vec<_>>()
+    };
+    let only = |id: AgentId| {
+        let all = attacked();
+        assert!(all.len() >= 3 && all.iter().all(|&it| it == id), "{all:?}");
+    };
+    // Nobody fights yet
+    sim.send(&Command::CallTarget(ids[0])).unwrap();
+    only(ids[0]);
+    sim.send(&Command::Attack(ids[1])).unwrap();
+    only(ids[1]);
+    sim.send(&Command::CallTarget(ids[2])).unwrap();
+    only(ids[1]);
+    // The player stands and does nothing more
+    sim.send(&Command::CancelAction).unwrap();
+    sim.world(|world| world.kill(ids[1]));
+    only(ids[2]);
+}
+
 /// A party with so many heroes, whose player walks to the right for so long.
 fn after_walk(heroes: usize, time: u64) -> (Position, Vec<Position>) {
     let heroes = (0..heroes).map(|_| member([]));
@@ -1474,6 +1516,39 @@ fn heroes_follow_an_attack_of_the_player_and_not_a_skill() {
     };
     assert!(follow(&attack, ms(1_800), ms(4_900)) > 0.9);
     assert_eq!(follow(&use_first, ms(0), ms(4_900)), 0.0);
+}
+
+/// While the last foe that the player had attacked lived, 24 of 1,418 recorded attacks of heroes were on another one that the player had used
+/// a skill on, but not attacked yet. If it had walked there it was 2 of 23.
+#[test]
+fn heroes_stay_with_the_last_foe_until_the_player_really_attacks_another_one() {
+    let (mut on_old, mut on_new) = (0, 0);
+    for seed in 0..10 {
+        let heroes = [member([]), member([])];
+        let foes = [foe(300.0, 900.0), foe(1_700.0, 0.0)];
+        let slow = hurts(1).activation(ms(5_000));
+        let sim = party(foes, member([slow]), heroes, seed);
+        let ids: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+        let player = sim.world(|world| world.player().unwrap().id);
+        sim.send(&Command::Attack(ids[0])).unwrap();
+        wait(&sim, 5_000);
+        let turns = sim.world(|world| world.now());
+        // It sets out to attack the other one, and uses a skill on it as soon as it is there
+        sim.send(&Command::Attack(ids[1])).unwrap();
+        wait(&sim, 1_000);
+        let slot = SkillSlot::new(1).unwrap();
+        let target = Some(ids[1]);
+        sim.send(&Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 5_000);
+        for it in sim.log().into_iter().filter(|it| it.at >= turns) {
+            if let Happened::Attacks { by, target } = it.what {
+                assert_ne!(by, player);
+                on_old += usize::from(target == Some(ids[0]));
+                on_new += usize::from(target == Some(ids[1]));
+            }
+        }
+    }
+    assert!(on_old >= 20 && on_new == 0, "{on_old} {on_new}");
 }
 
 /// With a healing skill ready and somebody hurt, the next act of recorded heroes was an attack 15 to 20% of the time, and 43% with nobody
