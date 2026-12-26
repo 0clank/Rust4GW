@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::act::NOBODY_IS_HURT;
-use super::eager::liking;
+use super::eager::eagerness;
 use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{
@@ -1029,7 +1029,9 @@ impl World {
                 continue;
             }
             let is_left_out = is_left_out
-                && !(is_foe && matches!(only, Only::Some { .. }) && self.cannot_wait(&skill));
+                && !(is_foe
+                    && matches!(only, Only::Some { .. })
+                    && self.cannot_wait(index, &skill));
             let is_other = skill.kind != SkillKind::Attack;
             let is_left_out =
                 is_left_out || is_other && matches!(only, Only::Some { others: false, .. });
@@ -1038,7 +1040,10 @@ impl World {
             if is_idle || is_left_out {
                 continue;
             }
-            if is_foe && ![Only::First, Only::InARow].contains(&only) && !self.thinks_of(&skill) {
+            if is_foe
+                && ![Only::First, Only::InARow].contains(&only)
+                && !self.thinks_of(index, &skill)
+            {
                 continue;
             }
             if is_foe && skill.kind == SkillKind::Trap && self.was_hurt_lately(index) {
@@ -1141,8 +1146,8 @@ impl World {
             let of_elite = if skill.is_elite { PREFERS_ELITES } else { 1.0 };
             let liking = match only {
                 Only::First => skill.first,
-                Only::InARow => skill.eager,
-                _ => liking(skill),
+                Only::InARow => eagerness(unit, skill),
+                _ => eagerness(unit, skill).max(1.0),
             };
             often * of_elite * liking
         };

@@ -12,12 +12,18 @@ use crate::scenario::SimSkill;
 use crate::unit::Unit;
 
 /// Foes heal themselves with these below this part of their health, and with all other skills below the usual one. Three quarters of 21
-/// recorded Healing Signets were below 47%, 90% of 130 Shadow Refuges below 66% and of 27 Hearts of Shadow below 69%.
-const HEALS_ITSELF_BELOW: [(SkillId, f32); 3] = [
+/// recorded Healing Signets were below 47%, 90% of 130 Shadow Refuges below 66% and of 27 Hearts of Shadow below 69%. Troll Unguent was
+/// the next deed in 7% of 160 cases at 80 to 87%, and in 31% of 207 at 70 to 80%.
+const HEALS_ITSELF_BELOW: [(SkillId, f32); 4] = [
     (SkillId(1), 0.55),
     (SkillId(814), 0.68),
     (SkillId(1032), 0.68),
+    (SkillId(446), 0.8),
 ];
+/// Below this part of its health a foe is so many times as eager to heal itself. With Healing Signet, Troll Unguent, Shadow Refuge or
+/// Vampiric Gaze ready it was the next deed in 7 to 49% of the recorded cases at 60 to 70% of the health, and in 36 to 77% below that.
+/// Without this it was 18 to 39% there. The wiki has nothing about it but for Vampiric Gaze.
+const EAGER_TO_HEAL: (f32, f32) = (0.6, 8.0);
 // Heaven's Delight and Divine Healing: "AI will use [it] when 2 party members are below 75% health or as a self heal when below 50%
 // health", https://wiki.guildwars.com/wiki/Heaven%27s_Delight
 const HEALS_THE_PARTY: [SkillId; 2] = [SkillId(1117), SkillId(279)];
@@ -26,7 +32,7 @@ const ETHER_FEAST: (SkillId, f32) = (SkillId(40), 0.7);
 /// Of 141 recorded ones 72% were used by somebody with less than half of the health or on such a one, and without this 27%.
 const VAMPIRIC_GAZE: SkillId = SkillId(153);
 /// So often it is used all the same.
-const WITHOUT_WOUNDS: f32 = 0.15;
+const WITHOUT_WOUNDS: f32 = 0.07;
 // "The AI will only use this skill if at least two foes are within range", https://wiki.guildwars.com/wiki/Signet_of_Agony
 const SIGNET_OF_AGONY: SkillId = SkillId(145);
 // "Monsters won't cast Migraine on you when at least five of your skills are recharging", https://wiki.guildwars.com/wiki/Migraine
@@ -123,22 +129,25 @@ impl World {
     }
 
     /// Whether a foe thinks of the skill at all now.
-    pub(super) fn thinks_of(&mut self, skill: &SimSkill) -> bool {
-        let often = skill.eager;
+    pub(super) fn thinks_of(&mut self, index: usize, skill: &SimSkill) -> bool {
+        let often = eagerness(&self.units[index], skill);
         often >= 1.0 || self.dice.roll() < often
     }
 
     /// Whether it thinks of the skill although it would only attack now. The more eager it is, the less often it waits: of 159 times that
     /// Song of the Mists was ready, it was the next deed in 89.
-    pub(super) fn cannot_wait(&mut self, skill: &SimSkill) -> bool {
-        let often = skill.eager;
+    pub(super) fn cannot_wait(&mut self, index: usize, skill: &SimSkill) -> bool {
+        let often = eagerness(&self.units[index], skill);
         often > 1.0 && self.dice.roll() < 1.0 - 1.0 / often
     }
 }
 
-/// How much more often than others foes take the skill when several are ready.
-pub(super) fn liking(skill: &SimSkill) -> f32 {
-    skill.eager.max(1.0)
+/// How eager somebody is to use the skill now, see [`EAGER_TO_HEAL`].
+pub(super) fn eagerness(own: &Unit, skill: &SimSkill) -> f32 {
+    let (below, times) = EAGER_TO_HEAL;
+    let is_wounded = own.is_foe() && own.health_part() < below;
+    let heals = || skill.data.id == VAMPIRIC_GAZE || heals_itself(skill);
+    skill.eager * if is_wounded && heals() { times } else { 1.0 }
 }
 
 /// An attack like any other.

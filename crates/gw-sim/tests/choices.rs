@@ -1153,6 +1153,28 @@ fn foes_keep_some_skills_until_they_are_hurt_enough() {
     assert!(uses_with_health(delight(), [0.4, 1.0]) > 0);
 }
 
+/// With a healing skill for itself ready it was the next deed of a recorded foe in 18% of 685 cases at 70 to 80% of its health, and in 41%
+/// of 1,589 cases below 60%.
+#[test]
+fn badly_wounded_foes_heal_themselves_more_often() {
+    let heals = |health: f32| {
+        let heals = Deed::new(Does::Heal(1), To::Own);
+        let heals = skill(5, SkillKind::Spell, Aim::Own, [heals]).recharge(ms(4_000));
+        let others = [6, 7, 8].map(|id| at_foe(id, Does::Damage(1, None)).recharge(ms(4_000)));
+        let sim = start([foe([heals].into_iter().chain(others))], player([]), 1);
+        let foe = sim.world(|world| world.foes()[0].id);
+        for _ in 0..200 {
+            sim.world(|world| world.set_health(foe, health));
+            wait(&sim, 1_000);
+        }
+        let used = used(&sim);
+        used.iter().filter(|id| **id == 5).count() as f32 / used.len() as f32
+    };
+    let (wounded, badly) = (heals(0.75), heals(0.45));
+    assert!(wounded < 0.3, "{wounded}");
+    assert!(badly > 1.2 * wounded, "{badly} and {wounded}");
+}
+
 /// Of 105 recorded uses of Endure Pain 104 came within 4 s after a wound, and all 87 of Escape. Simulated foes used them on their way.
 #[test]
 fn foes_protect_themselves_only_after_they_were_hurt() {

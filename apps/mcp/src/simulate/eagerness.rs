@@ -6,18 +6,23 @@
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
 /// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
-const EAGERNESS: [(u32, f32); 266] = [
+///
+/// Preparations and attunements are ready again long before they run out, so for them only the time after that counts. Then the next deed
+/// of recorded foes was the same preparation in 60% of 60 cases, and Aura of Restoration or an attunement in 27% of 22. Counted from when
+/// they were ready, it had been 0.02 to 0.23 for these three, and simulated foes went without them.
+const EAGERNESS: [(u32, f32); 267] = [
     (348, 5.6),   // "Watch Yourself!"
     (1052, 1.12), // Accumulated Pain
     (257, 3.6),   // Aegis
     (174, 0.32),  // Aftershock
-    (225, 0.17),  // Air Attunement
+    (225, 1.5),   // Air Attunement
     (1246, 1.36), // Ancestors' Rage
     (85, 2.5),    // Animate Bone Minions
-    (435, 1.16),  // Apply Poison
+    (435, 3.0),   // Apply Poison
     (804, 0.04),  // Arcane Languor
+    (1200, 4.0),  // Archer's Signet
     (1085, 1.61), // Ash Blast
-    (180, 0.02),  // Aura of Restoration
+    (180, 1.5),   // Aura of Restoration
     (905, 1.24),  // Auspicious Blow
     (334, 0.7),   // Axe Rake
     (28, 2.35),   // Backfire
@@ -30,8 +35,8 @@ const EAGERNESS: [(u32, f32); 266] = [
     (941, 1.13),  // Blessed Light
     (1153, 0.03), // Blessing of the Kirin
     (973, 8.0),   // Blinding Powder
-    (235, 0.16),  // Blurred Vision
-    (947, 0.14),  // Brambles
+    (235, 0.03),  // Blurred Vision
+    (947, 0.25),  // Brambles
     (1198, 0.26), // Broad Head Arrow
     (1258, 0.14), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
@@ -60,7 +65,7 @@ const EAGERNESS: [(u32, f32); 266] = [
     (952, 1.26),  // Death's Charge
     (105, 2.05),  // Deathly Swarm
     (812, 0.22),  // Defiant Was Xinrae
-    (129, 0.23),  // Defile Flesh
+    (129, 0.11),  // Defile Flesh
     (1152, 1.56), // Demonic Agility
     (948, 0.92),  // Desperate Strike
     (920, 1.69),  // Destruction
@@ -132,9 +137,9 @@ const EAGERNESS: [(u32, f32); 266] = [
     (763, 0.14),  // Jaundiced Gaze
     (1021, 3.4),  // Jungle Strike
     (1119, 1.48), // Karei's Healing Circle
-    (433, 1.37),  // Kindle Arrows
+    (433, 3.0),   // Kindle Arrows
     (1056, 0.28), // Kitah's Burden
-    (961, 0.06),  // Lacerate
+    (961, 0.12),  // Lacerate
     (849, 7.5),   // Lacerating Chop
     (824, 1.39),  // Lava Arrows
     (1251, 1.62), // Life
@@ -260,7 +265,7 @@ const EAGERNESS: [(u32, f32); 266] = [
     (1255, 0.14), // Wanderlust
     (177, 8.0),   // Ward Against Foes
     (938, 0.21),  // Ward of Stability
-    (208, 0.23),  // Water Attunement
+    (208, 1.5),   // Water Attunement
     (159, 1.97),  // Weaken Armor
     (822, 0.29),  // Weaken Knees
     (1268, 0.82), // Weapon of Quickening
