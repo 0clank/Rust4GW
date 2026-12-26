@@ -700,14 +700,14 @@ fn each_spell_of_a_hero_takes_its_whole_time() {
     }
 }
 
-/// https://wiki.guildwars.com/wiki/Shout: they can be used during other skills. After those half of the recorded "Stand Your Ground!"
-/// came within 0.5 s, and their aftercast is 0.75 s.
-#[test]
-fn heroes_shout_while_they_rest_from_a_skill() {
+/// How many uses of this skill, which stays on the party for a second, come while the hero rests from another one, and how many there are.
+fn uses_while_resting(id: u32, skill: SimSkill) -> (usize, usize) {
     let stay = Deed::new(Does::Leaves(Stay::new(ms(1_000))), To::Party(2_500.0));
-    let shout = skill(6, SkillKind::Shout, Aim::Own, [stay]);
-    let shout = shout.activation(ms(0)).aftercast(ms(0));
-    let hero = member([hurts(5).recharge(ms(0)), shout]);
+    let skill = skill.does(SkillKind::Other, Aim::Own, [stay]);
+    let hero = member([
+        hurts(5).recharge(ms(0)),
+        skill.energy(0).recharge(ms(2_000)),
+    ]);
     let sim = party([foe(900.0, 0.0)], member([]), [hero], 1);
     wait(&sim, 60_000);
     let others = uses(&sim, 5);
@@ -715,9 +715,34 @@ fn heroes_shout_while_they_rest_from_a_skill() {
         let mut before = others.iter().rev().filter(|it| it.0 <= at);
         before.next().is_some_and(|it| at - it.0 < ms(700))
     };
-    let shouts = uses(&sim, 6);
-    let during = shouts.iter().filter(|it| is_during_rest(it.0)).count();
-    assert!(during > 5, "{during} of {}", shouts.len());
+    let uses = uses(&sim, id);
+    let during = uses.iter().filter(|it| is_during_rest(it.0)).count();
+    (during, uses.len())
+}
+
+/// https://wiki.guildwars.com/wiki/Shout: they can be used during other skills. After those half of the recorded "Stand Your Ground!"
+/// came within 0.5 s, and their aftercast is 0.75 s.
+#[test]
+fn heroes_shout_while_they_rest_from_a_skill() {
+    let shout = SimSkill::new(6, Effect::Nothing).activation(ms(0));
+    let (during, all) = uses_while_resting(6, shout.aftercast(ms(0)));
+    assert!(during > 5, "{during} of {all}");
+}
+
+/// https://wiki.guildwars.com/wiki/Aftercast_delay: "All skills without an activation time" have none, although the game's numbers give
+/// Soul Twisting one. Asuran Scan and Burning Shield have it. In recordings Soul Twisting came 0.3 s after the end of a ritual.
+#[test]
+fn skills_without_a_time_to_cast_have_no_delay_either() {
+    let uses = |id| {
+        let real = SimSkill::real(SkillId(id), 12, Effect::Nothing);
+        uses_while_resting(id, real.unwrap())
+    };
+    let (during, all) = uses(1240);
+    assert!(during > 5, "{during} of {all}");
+    for with_delay in [2208, 2415] {
+        let (during, all) = uses(with_delay);
+        assert!(during == 0 && all > 5, "{with_delay}: {during} of {all}");
+    }
 }
 
 /// In recordings 97% of the skills of heroes went on against the last foe of the player while it used something on itself.

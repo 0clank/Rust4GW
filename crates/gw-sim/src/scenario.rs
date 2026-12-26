@@ -881,6 +881,26 @@ pub struct SimSkill {
 /// Without a number of its own a foe hardly ever begins a fight with an attack while it has a skill for the moment.
 const BEGINS_WITH_SKILLS: f32 = 100.0;
 
+/// Air of Superiority, Burning Shield, Feral Aggression, Inspirational Speech, Ursan Force and Asuran Scan: those that have a delay
+/// although they take no time to cast.
+const DELAY_WITHOUT_CASTING: [u32; 6] = [2416, 2208, 2142, 2207, 2378, 2415];
+
+/// How long nothing else can be done after a skill.
+///
+/// The game's numbers give 0.75 s to some that take no time to cast, such as Soul Twisting. <https://wiki.guildwars.com/wiki/Aftercast_delay>:
+/// "All skills without an activation time" have none, apart from [`DELAY_WITHOUT_CASTING`]. In recordings a quarter of the next skills
+/// after Soul Twisting came within 0.5 s.
+fn aftercast_of(numbers: &skills::SkillNumbers) -> Duration {
+    // Attacks need the time of the weapon
+    if numbers.activation > 0 || numbers.weapon != 0 {
+        return ms(numbers.aftercast);
+    }
+    match DELAY_WITHOUT_CASTING.contains(&numbers.id) {
+        true => ms(750),
+        false => Duration::ZERO,
+    }
+}
+
 impl SimSkill {
     pub fn new(id: u32, effect: Effect) -> Self {
         Self {
@@ -948,7 +968,7 @@ impl SimSkill {
             id,
             profession: numbers.profession,
             activation: ms(numbers.activation),
-            aftercast: ms(numbers.aftercast),
+            aftercast: aftercast_of(numbers),
             recharge: Duration::from_secs(numbers.recharge),
             energy: numbers.energy,
             adrenaline: numbers.adrenaline,
@@ -1297,7 +1317,7 @@ impl SimSkill {
         self
     }
 
-    /// Stances and shouts, which can be used while another skill is being cast.
+    /// Stances, shouts and others without a time to cast or a delay after them. They can be used in the delay after another skill.
     pub(crate) fn is_instant(&self) -> bool {
         self.data.activation.is_zero() && self.data.aftercast.is_zero() && self.data.weapon == 0
     }
