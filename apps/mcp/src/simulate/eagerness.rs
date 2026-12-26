@@ -6,8 +6,8 @@
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
 /// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
-const EAGERNESS: [(u32, f32); 262] = [
-    (348, 4.8),   // "Watch Yourself!"
+const EAGERNESS: [(u32, f32); 265] = [
+    (348, 5.6),   // "Watch Yourself!"
     (1052, 1.12), // Accumulated Pain
     (257, 3.6),   // Aegis
     (174, 0.32),  // Aftershock
@@ -16,8 +16,8 @@ const EAGERNESS: [(u32, f32); 262] = [
     (85, 2.5),    // Animate Bone Minions
     (435, 1.16),  // Apply Poison
     (804, 0.04),  // Arcane Languor
-    (1085, 0.99), // Ash Blast
-    (180, 0.03),  // Aura of Restoration
+    (1085, 1.61), // Ash Blast
+    (180, 0.02),  // Aura of Restoration
     (905, 1.24),  // Auspicious Blow
     (334, 0.7),   // Axe Rake
     (28, 2.35),   // Backfire
@@ -32,10 +32,10 @@ const EAGERNESS: [(u32, f32); 262] = [
     (973, 8.0),   // Blinding Powder
     (235, 0.16),  // Blurred Vision
     (947, 0.06),  // Brambles
-    (1198, 0.33), // Broad Head Arrow
+    (1198, 0.26), // Broad Head Arrow
     (1258, 0.14), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
-    (403, 4.8),   // Called Shot
+    (403, 5.5),   // Called Shot
     (1225, 0.44), // Channeled Strike
     (144, 0.29),  // Chilblains
     (844, 1.1),   // Churning Earth
@@ -52,11 +52,11 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1018, 0.24), // Critical Eye
     (57, 0.62),   // Cry of Frustration
     (806, 3.0),   // Cultist's Fervor
-    (330, 1.7),   // Cyclone Axe
+    (330, 2.03),  // Cyclone Axe
     (1029, 0.09), // Dark Apostasy
     (1043, 0.27), // Dash
-    (775, 1.69),  // Death Blossom
-    (104, 1.37),  // Death Nova
+    (775, 2.64),  // Death Blossom
+    (104, 1.58),  // Death Nova
     (952, 1.26),  // Death's Charge
     (105, 2.05),  // Deathly Swarm
     (812, 0.22),  // Defiant Was Xinrae
@@ -64,6 +64,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1152, 1.24), // Demonic Agility
     (948, 0.8),   // Desperate Strike
     (920, 1.69),  // Destruction
+    (402, 1.63),  // Determined Shot
     (355, 0.89),  // Devastating Hammer
     (923, 0.32),  // Disenchantment
     (337, 0.87),  // Dismember
@@ -79,7 +80,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (311, 0.52),  // Draw Conditions
     (1224, 0.47), // Draw Spirit
     (1133, 2.87), // Drunken Blow
-    (838, 1.13),  // Dwayna's Sorrow
+    (838, 0.87),  // Dwayna's Sorrow
     (74, 0.19),   // Echo
     (1126, 1.11), // Empathic Removal
     (347, 1.02),  // Endure Pain
@@ -106,16 +107,17 @@ const EAGERNESS: [(u32, f32); 262] = [
     (200, 1.69),  // Glyph of Lesser Energy
     (789, 1.47),  // Grasping Was Kuurong
     (288, 0.44),  // Healing Breeze
-    (1118, 0.85), // Healing Burst
+    (1118, 0.98), // Healing Burst
     (867, 0.73),  // Healing Light
     (274, 0.43),  // Healing Seed
     (1, 8.0),     // Healing Signet
     (313, 0.77),  // Healing Touch
-    (958, 1.91),  // Healing Whisper
+    (958, 2.89),  // Healing Whisper
+    (1032, 1.33), // Heart of Shadow
     (1117, 0.6),  // Heaven's Delight
     (10, 8.0),    // Hex Breaker
     (391, 1.33),  // Hunter's Shot
-    (214, 1.15),  // Ice Spear
+    (214, 1.3),   // Ice Spear
     (211, 0.42),  // Ice Spikes
     (903, 7.1),   // Icy Prism
     (899, 0.58),  // Images of Remorse
@@ -127,7 +129,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (782, 1.06),  // Jagged Strike
     (1135, 4.8),  // Jaizhenju Strike
     (763, 0.14),  // Jaundiced Gaze
-    (1021, 2.35), // Jungle Strike
+    (1021, 3.4),  // Jungle Strike
     (1119, 1.48), // Karei's Healing Circle
     (433, 1.37),  // Kindle Arrows
     (1056, 0.28), // Kitah's Burden
@@ -150,14 +152,14 @@ const EAGERNESS: [(u32, f32); 262] = [
     (219, 4.4),   // Obsidian Flame
     (864, 0.47),  // Oppressive Gaze
     (863, 0.49),  // Order of Apostasy
-    (281, 2.95),  // Orison of Healing
+    (281, 3.0),   // Orison of Healing
     (898, 0.61),  // Overload
     (1247, 0.23), // Pain
     (1237, 8.0),  // Painful Bond
     (99, 0.58),   // Parasitic Bond
     (154, 0.75),  // Plague Touch
     (25, 0.2),    // Power Drain
-    (803, 2.23),  // Power Leech
+    (803, 3.6),   // Power Leech
     (931, 0.37),  // Power Return
     (394, 0.59),  // Power Shot
     (400, 0.67),  // Precision Shot
@@ -170,8 +172,8 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1055, 0.6),  // Recurring Insecurity
     (873, 0.14),  // Resurrect (monster skill)
     (248, 0.07),  // Retribution
-    (307, 1.6),   // Reversal of Fortune
-    (848, 0.86),  // Reverse Hex
+    (307, 1.92),  // Reversal of Fortune
+    (848, 1.15),  // Reverse Hex
     (836, 0.22),  // Ride the Lightning
     (137, 6.7),   // Rigor Mortis
     (935, 1.31),  // Rising Bile
@@ -194,7 +196,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (885, 1.54),  // Shield Guardian
     (261, 0.47),  // Shield of Regeneration
     (937, 1.54),  // Shockwave
-    (1146, 1.29), // Shove
+    (1146, 2.18), // Shove
     (1031, 0.5),  // Shroud of Distress
     (293, 0.47),  // Signet of Devotion
     (860, 0.62),  // Signet of Disruption
@@ -221,12 +223,12 @@ const EAGERNESS: [(u32, f32); 262] = [
     (792, 0.26),  // Splinter Weapon
     (1066, 0.73), // Spoil Victor
     (360, 0.95),  // Staggering Blow
-    (1095, 1.81), // Star Burst
+    (1095, 2.88), // Star Burst
     (880, 0.25),  // Stolen Speed
     (455, 0.49),  // Storm Chaser
     (108, 0.33),  // Suffering
-    (1191, 1.1),  // Sundering Attack
-    (341, 1.61),  // Swift Chop
+    (1191, 1.29), // Sundering Attack
+    (341, 2.28),  // Swift Chop
     (1069, 0.2),  // Taste of Pain
     (1099, 7.3),  // Teinai's Crystals
     (1097, 1.33), // Teinai's Prison
@@ -236,6 +238,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (913, 0.55),  // Tranquil Was Tanasen
     (1213, 0.45), // Tranquility
     (946, 0.23),  // Trapper's Focus
+    (992, 1.22),  // Triple Chop
     (446, 2.33),  // Troll Unguent
     (776, 1.57),  // Twisting Fangs
     (110, 0.82),  // Unholy Feast
@@ -245,7 +248,7 @@ const EAGERNESS: [(u32, f32); 262] = [
     (1077, 1.14), // Vampiric Bite
     (153, 1.84),  // Vampiric Gaze
     (1075, 1.34), // Vampiric Swarm
-    (866, 0.72),  // Vapor Blade
+    (866, 0.81),  // Vapor Blade
     (790, 8.0),   // Vengeful Was Khanhei
     (964, 1.6),   // Vengeful Weapon
     (828, 0.68),  // Vile Miasma
