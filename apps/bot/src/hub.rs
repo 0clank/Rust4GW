@@ -1465,6 +1465,7 @@ impl Hub {
             choices,
             conf: self.conf(),
             skills: self.parts.home.join(gw_json::skill_rules::FOLDER),
+            home: self.parts.home.clone(),
             control: control.clone(),
             is_repeat: next.number > 1,
         };

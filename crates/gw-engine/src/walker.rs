@@ -87,6 +87,8 @@ pub struct Walker {
     /// Where the player was last.
     last_seen: Position,
     looter: Option<Looter>,
+    /// Where recordings of this map show foes in hard mode.
+    known_foes: Vec<Position>,
     /// What was seen of the map while it is searched.
     swept: Swept,
     /// Where the last walk got stuck, and the waypoint it was going to.
@@ -192,6 +194,7 @@ impl Walker {
             is_wiped: false,
             last_seen: Position::new(0.0, 0.0),
             looter: None,
+            known_foes: Vec::new(),
             swept: Swept::default(),
             stuck_at: None,
         })
@@ -215,6 +218,12 @@ impl Walker {
     /// From now on, the skills of the player are used by these rules.
     pub fn set_rules(&mut self, rules: Option<Arc<RuleBook>>) {
         self.fights.rules = rules;
+    }
+
+    /// Where recordings of this map show foes in hard mode, one place for each foe. [`Walker::sweep`] goes there first, if these
+    /// are most of the foes that the game counts.
+    pub fn set_known_foes(&mut self, places: Vec<Position>) {
+        self.known_foes = places;
     }
 
     /// From now on, items are picked up after each fight, and [`Walker::go_to`] opens the chests close to the way that it can

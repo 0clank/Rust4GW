@@ -1,6 +1,6 @@
 //! Searching a whole map: for foes, or only to see all of it. No list of points is needed, only the walkable ground.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
@@ -80,6 +80,9 @@ const SMALLEST_PIECE: usize = 10;
 const FURTHEST_PIECE: f32 = 3_000.0;
 /// Longer ways are told in the log.
 const LONG_WAY: f32 = 3_000.0;
+/// The places of foes from recordings are only used if they are this part of the foes that the game counts, in percent.
+/// The others are found afterwards. On four recorded maps the way was still shorter with 65 percent of them, but not with 50.
+const ENOUGH_KNOWN: usize = 75;
 /// How often foes that are left are searched for on the whole map.
 const PASSES: u32 = 3;
 /// How often the places that could not be reached are tried again in each pass.
@@ -101,6 +104,14 @@ const BACK: f32 = 1_500.0;
 /// So often in a row, the player can be off the ground.
 const OFF_GROUND: u32 = 5;
 const TELL_PAUSE: Duration = Duration::from_secs(60);
+
+/// Somebody whom the plan leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Prey {
+    Seen(AgentId),
+    /// Nobody has seen it yet. The number of its place in [`Swept::expected`].
+    Expected(usize),
+}
 
 /// What a search has seen so far.
 #[derive(Debug, Default)]
@@ -125,7 +136,7 @@ pub(super) struct Swept {
     /// What the player goes to see now, without what it has seen on the way there.
     goal: Vec<CellId>,
     /// The foes that it goes to meet there.
-    to_meet: Vec<AgentId>,
+    to_meet: Vec<Prey>,
     /// How often the player got stuck on the way to each target.
     failed: HashMap<CellId, u32>,
     marked_at: Option<Position>,
@@ -133,6 +144,9 @@ pub(super) struct Swept {
     sighted: HashMap<AgentId, Position>,
     /// Those that the plan was made with.
     planned: HashSet<AgentId>,
+    /// Where recordings show foes, without the places that the player has looked at since. As long as there are any, only they
+    /// and the foes that were seen are gone to, and not the rest of the ground.
+    expected: BTreeMap<usize, Position>,
     /// Where the player was, the newest last.
     trail: VecDeque<Waypoint>,
     /// Cells seen and foes killed at the last look, and since when nothing was new.
@@ -142,8 +156,20 @@ pub(super) struct Swept {
 }
 
 impl Swept {
+    /// Whether the player has to go and see it now.
     fn is_open(&self, cell: CellId) -> bool {
-        !self.seen.contains(&cell) && !self.skipped.contains(&cell)
+        self.expected.is_empty() && !self.seen.contains(&cell) && !self.skipped.contains(&cell)
+    }
+
+    /// Leaves out the other places where foes are expected. After the last one the rest of the map comes, with a new plan.
+    fn keep_expected(&mut self, is_left: impl Fn(usize, Position) -> bool) {
+        if self.expected.is_empty() {
+            return;
+        }
+        self.expected.retain(|number, at| is_left(*number, *at));
+        if self.expected.is_empty() {
+            self.tour.forget();
+        }
     }
 
     // AutoSweep.au3: AutoSweepReset
@@ -157,6 +183,7 @@ impl Swept {
         self.marked_at = None;
         self.sighted.clear();
         self.planned.clear();
+        self.expected.clear();
         self.trail.clear();
     }
 }
@@ -192,6 +219,7 @@ impl Walker {
         between: &mut dyn FnMut() -> Result<()>,
         until: Option<&dyn Fn() -> bool>,
     ) -> Result<Ended> {
+        let is_new = !self.swept.is_cut_short;
         if self.swept.is_cut_short {
             self.swept.is_cut_short = false;
             self.swept.sweep = Some(*sweep);
@@ -207,6 +235,9 @@ impl Walker {
         let result = (|| {
             let mut watch = self.on_map(session)?;
             watch.until = until;
+            if is_new {
+                self.expect_foes(&watch, sweep)?;
+            }
             self.search_map(&watch, sweep, between)
         })();
         if matches!(result, Err(Halt::CutShort)) {
@@ -219,6 +250,29 @@ impl Walker {
             self.swept = Swept::default();
         }
         finish(result)
+    }
+
+    /// Uses the places of foes from recordings, if they are about all foes of this map. Only a search that ends with the last foe
+    /// gets shorter by that.
+    fn expect_foes(&mut self, watch: &Watch, sweep: &Sweep) -> watch::Result<()> {
+        let session = watch.session;
+        if !sweep.hunt || sweep.whole || self.known_foes.is_empty() {
+            return Ok(());
+        }
+        if !watch.read(|| Ok(session.party()?.hard_mode))? {
+            return Ok(());
+        }
+        let count = watch.read(|| session.vanquish())?;
+        let (known, all) = (self.known_foes.len(), (count.killed + count.left) as usize);
+        if 100 * known < ENOUGH_KNOWN * all {
+            session.info(format!(
+                "Recordings show only {known} of {all} foes, so the whole map is searched"
+            ));
+            return Ok(());
+        }
+        session.info("Going to the places first where recordings show foes");
+        self.swept.expected = self.known_foes.iter().copied().enumerate().collect();
+        Ok(())
     }
 
     fn search_map(
@@ -491,26 +545,29 @@ impl Walker {
         });
         known.extend(self.prey(view).map(|foe| (foe.id, foe.position)));
         self.swept.sighted = known;
+        let me = view.me.position;
+        self.swept
+            .keep_expected(|_, at| at.distance_to(me) > SURELY_SEEN);
     }
 
     /// The known foes to which the way through the ground that was not seen does not lead anyway.
-    fn foes_to_meet(&self, search: &Search) -> (Vec<AgentId>, Vec<Goal>) {
-        let sighted = self.swept.sighted.iter().filter_map(|(&id, &at)| {
+    fn foes_to_meet(&self, search: &Search) -> (Vec<Prey>, Vec<Goal>) {
+        // The same map always gives the same plan
+        let mut sighted: Vec<_> = self.swept.sighted.iter().collect();
+        sighted.sort_by_key(|(id, _)| **id);
+        let sighted = sighted.into_iter().map(|(id, at)| (Prey::Seen(*id), at));
+        let expected = self.swept.expected.iter();
+        let expected = expected.map(|(number, at)| (Prey::Expected(*number), at));
+        let to_meet = sighted.chain(expected).filter_map(|(foe, &at)| {
             let cell = self.ground.nearest_walkable(at, None, NEAR)?;
             let is_on_the_way = self.sight() <= MEET && self.swept.is_open(cell);
-            let is_to_meet = search.is_reached(cell) && !is_on_the_way;
-            is_to_meet.then_some((
-                id,
-                Goal {
-                    at: cell,
-                    reach: MEET,
-                },
-            ))
+            let goal = Goal {
+                at: cell,
+                reach: MEET,
+            };
+            (search.is_reached(cell) && !is_on_the_way).then_some((foe, goal))
         });
-        let mut sighted: Vec<_> = sighted.collect();
-        // The same map always gives the same plan
-        sighted.sort_by_key(|(id, _)| *id);
-        sighted.into_iter().unzip()
+        to_meet.unzip()
     }
 
     /// The plan is for the ground as it was.
@@ -520,7 +577,11 @@ impl Walker {
 
     pub(super) fn has_seen_goal(&self) -> bool {
         let mut to_meet = self.swept.to_meet.iter();
-        self.swept.goal.is_empty() && !to_meet.any(|foe| self.swept.sighted.contains_key(foe))
+        self.swept.goal.is_empty()
+            && !to_meet.any(|foe| match foe {
+                Prey::Seen(id) => self.swept.sighted.contains_key(id),
+                Prey::Expected(number) => self.swept.expected.contains_key(number),
+            })
     }
 
     /// From how far away the search counts ground as seen, 0 without one.
@@ -615,10 +676,18 @@ impl Walker {
         }
     }
 
-    fn count_failures(&mut self, session: &Session, foes: &[AgentId], why: &str) {
+    fn count_failures(&mut self, session: &Session, foes: &[Prey], why: &str) {
         for foe in foes {
-            if let Some(&at) = self.swept.sighted.get(foe) {
-                self.count_failure(session, *foe, at, why);
+            match foe {
+                Prey::Seen(id) => {
+                    if let Some(&at) = self.swept.sighted.get(id) {
+                        self.count_failure(session, *id, at, why);
+                    }
+                }
+                // The search of the rest of the map goes there again
+                Prey::Expected(number) => {
+                    self.swept.keep_expected(|other, _| other != *number);
+                }
             }
         }
     }
@@ -678,7 +747,10 @@ impl Walker {
         self.swept.goal.clear();
         self.swept.to_meet.clear();
         let Some(stop) = next else {
-            return Ok(false);
+            // No way leads to those that are left
+            let had_expected = !self.swept.expected.is_empty();
+            self.swept.keep_expected(|_, _| false);
+            return Ok(had_expected);
         };
         let target = stop.at;
         self.swept.goal = stop.sees;

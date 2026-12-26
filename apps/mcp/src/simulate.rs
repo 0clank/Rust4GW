@@ -374,10 +374,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     if options.json {
         println!("{}", statistics::map(home, &map)?);
     }
+    let known_foes = Arc::new(world::places_of_foes(home)?);
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
         let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
         choices.skill_rules = rules.clone();
+        choices.known_foes = known_foes.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
         choices.allowed.feast = !food.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;

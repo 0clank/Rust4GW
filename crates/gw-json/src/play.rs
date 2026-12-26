@@ -91,6 +91,7 @@ impl<'a> Run<'a> {
             looter: setup.looter(),
             consumables: setup.consumables(),
             skill_rules: setup.skill_rules.clone(),
+            known_foes: setup.known_foes.clone(),
         };
         // Without an outpost, no action asks for it
         let outpost = setup.start.unwrap_or(MapId(0));

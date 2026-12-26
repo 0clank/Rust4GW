@@ -6,6 +6,7 @@
 mod common;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use common::*;
 use gw_api::travel::Districts;
@@ -75,6 +76,25 @@ fn auto_vanquish_clears_the_area_the_player_is_in_and_stays_there() {
     // Repeating it ends here
     let again = play(&vanquish(), &sim);
     assert!(matches!(&again.result, Err(Error::Refused(why)) if why.contains("vanquished")));
+}
+
+#[test]
+fn auto_vanquish_goes_straight_to_a_foe_that_recordings_of_this_map_show() {
+    // It is too far away for the compass, and without a recording the nearer end of the street is seen first
+    let street = "#".repeat(60);
+    let place = at(11_500.0, 300.0);
+    let elsewhere = at(300.0, 300.0);
+    let map = Map::explorable(FIELD, at(5_000.0, 300.0)).ground(Ground::drawn(&[&*street; 3]));
+    let sim = scenario(map.foe(foe(place.x, place.y))).hard_mode().start();
+    let known_foes = [(FIELD, vec![place]), (TOWN, vec![elsewhere])];
+    let choices = Choices {
+        known_foes: Arc::new(known_foes.into()),
+        ..choices()
+    };
+    let played = play(&bot("auto_vanquish.json", choices), &sim);
+    assert_eq!(played.result, Ok(()));
+    let is_left = |c: &Command| matches!(c, Command::Move(to) if to.x < 4_500.0);
+    assert_eq!(count(&sim, is_left), 0);
 }
 
 #[test]

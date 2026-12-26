@@ -54,8 +54,15 @@ fn fighter() -> Character {
 }
 
 fn sweep(play: &Play, sim: &Sim, how: Sweep) -> Result<Ended> {
+    sweep_with(play, sim, how, &[])
+}
+
+/// With recordings that show foes at these places.
+fn sweep_with(play: &Play, sim: &Sim, how: Sweep, known: &[Position]) -> Result<Ended> {
     let session = play.session(sim);
-    Walker::start(&session)?.sweep(&session, &how, &mut || Ok(()))
+    let mut walker = Walker::start(&session)?;
+    walker.set_known_foes(known.to_vec());
+    walker.sweep(&session, &how, &mut || Ok(()))
 }
 
 #[test]
@@ -191,6 +198,10 @@ fn foes_behind_a_wall_do_not_keep_it_going() {
 
 /// Length of the way that the player walks until the search is done.
 fn way_walked(scenario: Scenario, how: Sweep) -> f32 {
+    way_walked_with(scenario, how, &[])
+}
+
+fn way_walked_with(scenario: Scenario, how: Sweep, known: &[Position]) -> f32 {
     let places = Arc::new(Mutex::new(Vec::<Position>::new()));
     let mut scenario = scenario.player(fighter());
     for step in 0..300 {
@@ -200,7 +211,7 @@ fn way_walked(scenario: Scenario, how: Sweep) -> f32 {
             places.lock().unwrap().extend(place);
         });
     }
-    let ended = sweep(&Play::new(), &scenario.start(), how);
+    let ended = sweep_with(&Play::new(), &scenario.start(), how, known);
     assert_eq!(ended, Ok(Ended::Done));
     let places = places.lock().unwrap();
     let steps = places.windows(2).map(|it| it[0].distance_to(it[1]));
@@ -272,6 +283,49 @@ fn a_passage_that_is_open_on_one_side_is_not_left_for_later() {
         .obstacle(at(8_500.0, 400.0), 150.0);
     let way = way_walked(scenario(map), Sweep::EXPLORE);
     assert!((13_000.0..15_500.0).contains(&way), "{way}");
+}
+
+/// A street, 12000 long.
+fn street() -> Map {
+    Map::explorable(FIELD, at(5_000.0, 300.0)).ground(ground(&vec!["#".repeat(60); 3]))
+}
+
+#[test]
+fn the_player_goes_straight_to_the_places_where_recordings_show_foes() {
+    // 6500 to the right, too far for the compass. Without the recording, the nearer end to the left is seen first, and the way
+    // to the foe is 2000 + 2000 longer
+    let place = at(11_500.0, 300.0);
+    let map = street().foe(foe(place));
+    let way = way_walked_with(scenario(map).hard_mode(), Sweep::HUNT, &[place]);
+    assert!(way < 6_500.0, "{way}");
+}
+
+#[test]
+fn foes_that_are_not_where_recordings_show_them_are_searched_for() {
+    // The recording shows the foe at the other end, or where no way leads
+    let cases = [
+        (street(), at(300.0, 300.0), at(11_500.0, 300.0)),
+        (area(), THIRD, CLOSED),
+    ];
+    for (map, place, known) in cases {
+        let sim = scenario(map.foe(foe(place)))
+            .player(fighter())
+            .hard_mode()
+            .start();
+        let ended = sweep_with(&Play::new(), &sim, Sweep::HUNT, &[known]);
+        assert_eq!((ended, living_foes(&sim)), (Ok(Ended::Done), 0));
+    }
+}
+
+#[test]
+fn recordings_that_show_only_some_of_the_foes_are_not_followed() {
+    let place = at(11_500.0, 300.0);
+    let map = street().foe(foe(place)).foe(foe(at(1_000.0, 300.0)));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    let ended = sweep_with(&play, &sim, Sweep::HUNT, &[place]);
+    assert_eq!((ended, living_foes(&sim)), (Ok(Ended::Done), 0));
+    assert!(play.has_message("only 1 of 2 foes"));
 }
 
 #[test]

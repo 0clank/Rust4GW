@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use gw_core::{MapId, Position};
 use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
@@ -58,6 +59,18 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 plane: row.get("plane")?,
             })
         })?;
+    }
+    Ok(maps)
+}
+
+/// See [`super::places_of_foes`].
+pub(super) fn places_of_foes(db: &Connection) -> Sql<BTreeMap<MapId, Vec<Position>>> {
+    let sql = "SELECT map, spawn.x, spawn.y FROM spawn JOIN spawn_group ON spawn_group.id = spawn_group \
+         WHERE hard = 1 AND appeared = 0";
+    let mut maps: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for (map, (x, y)) in all(db, sql, [], |row| Ok((row.get("map")?, point(row)?)))? {
+        let at = Position::new(x as f32, y as f32);
+        maps.entry(MapId(map)).or_default().push(at);
     }
     Ok(maps)
 }
