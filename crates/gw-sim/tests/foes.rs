@@ -1083,3 +1083,47 @@ fn foes_stroll_only_where_they_can_walk() {
         assert!((0.0..=1_000.0).contains(&at.x) && (0.0..=200.0).contains(&at.y));
     }
 }
+
+/// Four casters use these on the player for 10 minutes: how often in all, and which part of it within 1.75 s after another one has begun the
+/// same.
+fn together(ids: [u32; 4]) -> (usize, f32) {
+    let caster = |id: u32| {
+        let deed = Deed::new(Does::Damage(10, Some(DamageKind::Cold)), To::Target);
+        let spell = SimSkill::new(id, Effect::Nothing)
+            .range(1_200.0)
+            .activation(ms(1_000))
+            .energy(0)
+            .recharge(ms(8_000));
+        let spell = spell.does(SkillKind::Spell, Aim::Foe, [deed]);
+        Foe::at(1_000.0, 0.0)
+            .reach(1_200.0)
+            .fighter(unarmed().energy(40))
+            .skill(spell)
+    };
+    let sim = start(Character::new().health(1_000_000), ids.map(caster));
+    wait(&sim, 600_000);
+    let log = sim.log().into_iter();
+    let begun: Vec<_> = log
+        .filter_map(|it| match it.what {
+            Happened::SkillBegun { by, .. } => Some((it.at, by)),
+            _ => None,
+        })
+        .collect();
+    let follows = |&(at, by): &(Duration, AgentId)| {
+        let mut others = begun.iter();
+        others.any(|&(other, id)| id != by && other < at && at < other + ms(1_750))
+    };
+    let after = begun.iter().filter(|it| follows(it)).count();
+    (begun.len(), after as f32 / begun.len() as f32)
+}
+
+/// Recorded foes began a skill 335 times on somebody on whom another one had begun the same one less than 1.75 s before, and simulated ones
+/// 997 times. Different skills came together as often as chance has it.
+#[test]
+fn foes_seldom_use_a_skill_on_somebody_on_whom_another_one_uses_the_same() {
+    let (same, together_with_same) = together([901; 4]);
+    let (others, together_with_others) = together([901, 902, 903, 904]);
+    assert!(together_with_others > 0.3, "{together_with_others}");
+    assert!(together_with_same < 0.2, "{together_with_same}");
+    assert!(4 * same > 3 * others, "{same} and {others}");
+}
