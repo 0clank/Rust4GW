@@ -1514,12 +1514,12 @@ fn heroes_far_behind_the_player_begin_only_with_shelter() {
 }
 
 /// "Heroes will use this spirit as soon as combat has been entered", https://wiki.guildwars.com/wiki/Recuperation. In recordings heroes began
-/// it 0.13 times in a second, and "Stand Your Ground!" 0.35 times, while the player fought and every foe was 1,300 to 2,500 from them. The
-/// fourth hero stands beside the player.
+/// it 0.13 times in a second, and "Stand Your Ground!" 0.35 times, while the player fought and every foe was 1,300 to 2,500 from them. Before
+/// that they seldom did, although the player was already on its way to the foe. The fourth hero stands beside the player.
 #[test]
 fn heroes_begin_some_skills_before_a_foe_is_in_their_reach_once_the_player_fights() {
     let (recuperation, stand_your_ground) = (981, 1589);
-    let used = |fights: bool, seed: u64| {
+    let used = |reach: f32, away: f32, attacks: bool, seed: u64| {
         let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
         let ritual = skill(recuperation, SkillKind::Ritual, Aim::Own, [spirit]);
         let protects = Does::Leaves(Stay::new(ms(8_000)).gives(Gives::Armor(24)));
@@ -1528,25 +1528,28 @@ fn heroes_begin_some_skills_before_a_foe_is_in_their_reach_once_the_player_fight
         let shout = shout.activation(ms(0)).aftercast(ms(0)).recharge(LONG);
         let last = vec![ritual.recharge(LONG), shout];
         let heroes = [vec![], vec![], vec![], last].map(member);
-        let player = member([]).reach(1_400.0);
-        let sim = party([asleep(1_350.0)], player, heroes, seed);
-        if fights {
+        let player = member([]).reach(reach);
+        let sim = party([asleep(away)], player, heroes, seed);
+        if attacks {
             let foe = sim.world(|world| world.foes()[0].id);
             sim.send(&Command::Attack(foe)).unwrap();
         }
-        wait(&sim, 4_000);
+        // The foe stays more than 1,300 away
+        wait(&sim, if away > reach { 500 } else { 4_000 });
         [recuperation, stand_your_ground].map(|id| uses(&sim, id).len())
     };
-    let count = |fights: bool| {
-        let all: Vec<_> = (0..30).map(|seed| used(fights, seed)).collect();
+    let count = |reach: f32, away: f32, attacks: bool| {
+        let all = (0..30).map(|seed| used(reach, away, attacks, seed));
+        let all: Vec<_> = all.collect();
         [0, 1].map(|which| all.iter().filter(|it| it[which] > 0).count())
     };
     // Of 30 it would be 12 and 23
-    let [rituals, shouts] = count(true);
+    let [rituals, shouts] = count(1_400.0, 1_350.0, true);
     eprintln!("DBG {rituals} {shouts}");
     assert!((5..=20).contains(&rituals), "{rituals}");
     assert!((16..=29).contains(&shouts), "{shouts}");
-    assert_eq!(count(false), [0, 0]);
+    assert_eq!(count(1_400.0, 1_350.0, false), [0, 0]);
+    assert_eq!(count(1_000.0, 1_480.0, true), [0, 0]);
 }
 
 /// Two streets 800 apart are joined only at their left end, 3,000 away. The foe on the other one is 150 out of the reach of the hero, but

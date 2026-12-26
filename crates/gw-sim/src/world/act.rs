@@ -7,7 +7,7 @@ use std::time::Duration;
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::bodies::{LOOKS, TOUCHING};
-use super::choose::{NEAR, Only};
+use super::choose::{NEAR, Only, SAME_FIGHT};
 use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::units::{Due, Mark};
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
@@ -945,16 +945,24 @@ impl World {
         plan.filter(still_can).unwrap_or(doing)
     }
 
-    /// What a hero begins without a foe in its own reach, once there is one to fight: see [`Only::OnItsWay`].
+    /// What a hero begins without a foe in its own reach, once the party fights: see [`Only::OnItsWay`].
     fn begins_before_it_is_there(&mut self, index: usize, flag: Option<Position>) -> Option<Doing> {
         let aim = self.target_of_hero(index, flag)?;
-        if self.expects_foe(index) {
+        // It does not count yet that the player walks to a foe
+        if self.expects_foe(index) || !self.has_somebody_fought() {
             return None;
         }
         if self.comes_true(SHOUTS_BEFORE_IT_IS_THERE * THINK.as_secs_f32()) {
             self.shouts(index, Some(aim), flag);
         }
         self.wish_of_hero(index, Some(aim), Only::OnItsWay, flag)
+    }
+
+    /// Whether the party or a foe has attacked somebody or begun to use a skill on somebody within [`SAME_FIGHT`].
+    fn has_somebody_fought(&self) -> bool {
+        let fought = |unit: &Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
+        let mut foes = self.units.with(Mark::AwakeFoe);
+        self.units.party().any(fought) || foes.any(|(_, unit)| unit.is_awake_foe() && fought(unit))
     }
 
     /// What a hero does on its way to the player: without a foe it still heals, raises and renews.
