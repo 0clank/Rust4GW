@@ -7,8 +7,9 @@ import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
 import { foesElsewhere, titleOfMap, type MapEntry } from "./names";
-import { COLORS, LAYERS, areaName, groupName, View, type Layer, type Place } from "./view";
+import { COLORS, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
+import { OUTPOSTS, OUTPOST_KINDS, type OutpostKind } from "./outposts";
 import { questsOf, type Told } from "./quests";
 import { CAMPAIGNS, CLASSES, canBegin, wayOf } from "./story";
 import { waresOf, type List } from "./wares";
@@ -228,6 +229,9 @@ function listLayers(map: GameMap) {
     return [line];
   };
   const usedKinds = [...npcs].filter(isUsed);
+  const usedOutposts = (Object.keys(OUTPOST_KINDS) as OutpostKind[])
+    .map((kind) => ({ kind, layer: OUTPOST_LAYERS[kind], count: map.outposts.filter((outpost) => outpost.kind === kind).length }))
+    .filter(({ count }) => count > 0);
   const hasQuests = map.npcs.some((npc) => marksOf(npc, null).layers.length > 0);
   const used = rows.filter(([, , count]) => count > 0);
   const every = element("div", "", "layer-all");
@@ -250,6 +254,8 @@ function listLayers(map: GameMap) {
   const top = get("layers").scrollTop;
   get("layers").replaceChildren(
     every,
+    ...group("Towns and outposts", usedOutposts.map(({ layer }) => layer), usedOutposts.map(({ kind, layer, count }) =>
+      row(layer, OUTPOST_KINDS[kind].name, String(count), iconOf({ color: COLORS.outposts, icon: OUTPOST_ICONS[kind] })))),
     ...group("NPCs", usedKinds.map(([kind]) => kind), usedKinds.map(([kind, count]) => row(kind, lookOf(kind).name, String(count), iconOf(lookOf(kind))))),
     ...group("NPCs with quests", hasQuests ? questLayers : [], [picked, ...questLayers.map((layer) => {
       const { name, sign, color, ink } = QUESTS[layer];
@@ -303,21 +309,26 @@ function listPlaces(map: GameMap) {
     }
     return [element("h2", title), ...(after ? [element("p", after)] : []), items];
   };
+  const outposts = [...map.outposts].sort((a, b) => a.name.localeCompare(b.name)).map((at) => ({ kind: "outpost", at }) as const);
   if (map.areas.length > 0) {
-    const byName = [...map.areas].sort((a, b) => areaName(a).localeCompare(areaName(b)));
+    // Towns are in a list of their own
+    const isLand = ({ maps }: Area) => maps.some(({ id }) => (OUTPOSTS.get(id)?.kind ?? "mission") === "mission");
+    const byName = map.areas.filter(isLand).sort((a, b) => areaName(a).localeCompare(areaName(b)));
     get("places").replaceChildren(
       ...list("Maps", byName.map((at) => ({ kind: "area", at }))),
+      ...list("Towns and outposts", outposts),
       ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
     );
     get("places").scrollTop = 0;
     return;
   }
-  const leads = map.neighbours.length > 0
-    ? `Which exit leads where is not recorded. By the wiki, this map borders on ${sentence(map.neighbours)}.`
+  const leads = map.neighbours.length > 0 && map.exits.some((exit) => !exit.to && !exit.beyond)
+    ? `Not every exit is known. By the wiki, this map borders on ${sentence(map.neighbours)}.`
     : undefined;
   const tamed = map.tameable.length > 0 ? `By the wiki, these can be tamed here: ${sentence(map.tameable)}.` : undefined;
   get("places").replaceChildren(
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
+    ...list("Towns and outposts on this ground", outposts),
     ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
     ...list("Resurrection shrines", map.shrines.map((at) => ({ kind: "shrine", at })), "After a wipe, the party comes back at the nearest one it has been close to."),
     ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
@@ -337,7 +348,8 @@ const sentence = (names: string[]) => new Intl.ListFormat("en").format(names);
 
 function titleOf(place: Place): string {
   switch (place.kind) {
-    case "exit": return `Exit ${place.at.number}`;
+    case "exit": return exitName(place.at);
+    case "outpost": return place.at.name;
     case "door": return map && map.doors.length > 1 ? `Door ${map.doors.indexOf(place.at) + 1}` : "Door";
     case "shrine": return "Resurrection shrine";
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
@@ -357,7 +369,20 @@ const times = (count: number, what: string) => `${count} ${what}${count === 1 ? 
 
 function factsOf(place: Place): [string, string][] {
   switch (place.kind) {
-    case "exit": return [];
+    case "exit": {
+      const { to } = place.at;
+      return to ? [["Leads to", to.outpost ? `${to.name}, ${OUTPOST_KINDS[to.outpost.kind].one.toLowerCase()}` : to.name]] : [];
+    }
+    case "outpost": {
+      const o = place.at;
+      const who = (world?.npcKindsAt(o) ?? []).map((kind) => lookOf(kind).name);
+      return [
+        ["Kind", OUTPOST_KINDS[o.kind].one],
+        ["Region", `${o.region}${o.campaign === "Core" ? "" : `, ${o.campaign}`}`],
+        ...(who.length > 0 ? [["NPCs", `${who.join(", ")}, by the wiki`] as [string, string]] : []),
+        ...(o.isSure ? [] : [["Place", "Only about right"] as [string, string]]),
+      ];
+    }
     case "door": return [["Ground", `Level ${place.at.plane}, was closed`]];
     case "shrine": return [["Source", "Read from the props of the map in Gw.dat"]];
     case "npc": {
@@ -466,7 +491,10 @@ function choose(place: Place | undefined) {
   ] : [];
   const title = place.kind === "point" && area ? areaName(area) : titleOf(place);
   const isOutside = place.kind === "area" || (!area && (map?.areas.length ?? 0) > 0);
-  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...wares, ...(area ? opens(area) : []));
+  const behind = place.kind === "outpost" ? place.at.map : place.kind === "exit" ? place.at.to?.id : undefined;
+  const page = place.kind === "outpost" ? [pageOf(`https://wiki.guildwars.com/wiki/${encodeURIComponent(place.at.page.replaceAll(" ", "_"))}`)] : [];
+  const buttons = behind !== undefined ? maps.filter(({ id }) => id === behind).map(opener) : area ? opens(area) : [];
+  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...wares, ...buttons, ...page);
   details.scrollTop = 0;
 }
 
@@ -608,6 +636,8 @@ function pageOf(source: string): HTMLElement {
 /** On a continent, the map that a place belongs to. */
 function areaOfPlace(place: Place): Area | undefined {
   const areas = map?.areas ?? [];
+  // Maps overlap on a continent
+  if (place.kind === "outpost") return areas.find(({ maps }) => maps.some(({ id }) => id === place.at.map));
   return areas.length > 0 ? areaAt(areas, place.at) : undefined;
 }
 

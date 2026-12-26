@@ -3,7 +3,7 @@
 import type { Piece } from "./ground";
 import { EXIT, distance, neighbours, size, type Ground } from "./portal";
 
-interface Spot {
+export interface Spot {
   x: number;
   y: number;
   /** Level of the ground, if it is known */
@@ -32,7 +32,7 @@ export function unreachable({ pieces, links }: Ground, exits: readonly Spot[], f
 }
 
 /** Ground that is connected without going through an exit. */
-interface Part {
+export interface Part {
   places: Set<number>;
   size: number;
   /** The exits at its edge */
@@ -40,7 +40,7 @@ interface Part {
 }
 
 /** The parts of the ground, the largest one first. */
-function partsOf({ pieces, links, gates }: Ground): Part[] {
+export function partsOf({ pieces, links, gates }: Ground): Part[] {
   const beside = neighbours(links);
   const cut = new Map<number, Set<number>>();
   for (const { exit, one, other } of gates) {
@@ -90,7 +90,7 @@ export function kindOf(name: string, areas: ReadonlySet<string>): Kind {
 /** A known exit and one of the ground are the same if they are not further apart. */
 const SAME_EXIT = 300;
 /** Smaller parts, compared to all of the ground, are only crumbs at the exits. */
-const CRUMB = 0.003;
+export const CRUMB = 0.003;
 
 /**
  * The pieces that cannot be reached, for each of the maps that share the ground, without knowing where NPCs are. The part with
@@ -150,7 +150,7 @@ function placeOf(pieces: ReadonlyMap<number, Piece>, at: Spot): number | undefin
   return best;
 }
 
-function nearest(exits: readonly Spot[], portal: Spot): number | undefined {
+export function nearest(exits: readonly Spot[], portal: Spot): number | undefined {
   let [best, least] = [undefined as number | undefined, SAME_EXIT];
   for (const [number, exit] of exits.entries()) {
     const far = Math.hypot(exit.x - portal.x, exit.y - portal.y);

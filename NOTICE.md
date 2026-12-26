@@ -7,6 +7,7 @@ The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache
 What `world/world.db` says about levels, foes, areas, skills and gear, in the tables without `seen`, is from the
 [Guild Wars Wiki](https://wiki.guildwars.com). Foes, areas, skills, NPCs (`wiki_npc`) and quests (`wiki_quest`) name their page. Only facts were taken, none
 of its texts, which are under the GNU Free Documentation License.
+Which maps are towns and outposts, with their campaign and region (`crates/gw-data/src/outposts.txt`), is from there too.
 What one has to do in a quest (`wiki_quest_step`) is what the quest log of the game says, as the wiki has it.
 
 ## Py4GW_Reforged_Native
@@ -22,6 +23,7 @@ The squares of the world map that can be uncovered (`crates/gw-data/src/generate
 read (`crates/gw-record/src/landscape`), and the list of the maps there (`maps.txt`), are ported from it directly.
 So is the list of the exits of each map in the map viewer (`tools/map-viewer/src/portals.json`), from its `portal_connections.json`.
 Which exit leads to which map (`crates/gw-data/src/connections.txt`) is from its `portal_connections.json`.
+The map viewer shows it too.
 
 MIT License, Copyright (c) 2024 Guild Wars Dev Hub
 

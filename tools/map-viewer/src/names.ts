@@ -1,6 +1,6 @@
 // Several maps can have the same name, such as a mission and the area it is in. These are the words that tell them apart.
 
-export type What = "area" | "mission" | "outpost";
+export type What = "area" | "mission" | "town" | "outpost";
 
 const SUFFIX = / (Explorable|Mission|Default)$/;
 
@@ -8,8 +8,8 @@ const SUFFIX = / (Explorable|Mission|Default)$/;
 export const shortName = (name: string) => name.replace(SUFFIX, "");
 
 /**
- * What a map is. `name` as the program has it, `others` those of the maps that are called the same without the additions, and
- * `areas` what areas with this name are for the wiki. Null: nothing says it, and no other map has the name.
+ * What a map is that is no town or outpost, or only the outpost of a mission. `name` as the program has it, `others` those of
+ * the maps that are called the same without the additions, and `areas` what areas with this name are for the wiki. Null: nothing says it, and no other map has the name.
  */
 export function whatOf(name: string, others: readonly string[], areas: ReadonlySet<string>): What | null {
   if (name.endsWith(" Explorable")) return "area";
@@ -37,7 +37,7 @@ export interface MapEntry {
 export const titleOfMap = ({ id, name, what, foes }: MapEntry): string =>
   [`${name} (${id})`, ...(what ? [what] : []), ...(foes > 0 ? [`${foes} foe${foes === 1 ? "" : "s"}`] : [])].join(", ");
 
-const RANK = ["area", "mission", "outpost", null];
+const RANK = ["area", "mission", "town", "outpost", null];
 
 /** By name, and of the same name first those with foes, and then the areas. */
 export const inOrder = (a: MapEntry, b: MapEntry) =>

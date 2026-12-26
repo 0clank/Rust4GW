@@ -21,7 +21,19 @@ and the bosses with an elite skill:
   single map.
 - Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
-In the list, "area", "mission" and "outpost" tell maps with the same name apart, and the one with recorded foes comes first.
+Towns and outposts are green, with a castle, a house or a sword for the outpost of a mission. They are on the continents and on
+each map that shares its ground with some:
+
+- A click shows the campaign, the region and which kinds of NPCs the wiki knows there, and a button opens the outpost as a map.
+  Its NPCs are there as soon as somebody has recorded them.
+- The list is `crates/gw-data/src/outposts.txt`, from the wiki. The Deep and Urgoz's Warren are missing, because the game has
+  no place for them on a continent.
+- An outpost is drawn in the middle of its own ground (`src/outposts.ts`). "Only about right" stands at the few whose ground
+  could not be told from the rest. These are at their exits.
+- Exits say which map or outpost is behind them, and open it. This comes from `crates/gw-data/src/connections.txt`, corrected
+  with what the wiki says about the map. Those that neither of them knows have no name.
+
+In the list, "area", "mission", "town" and "outpost" say what a map is, and the one with recorded foes comes first.
 A map without foes has a button to the one on the same ground that has some.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
