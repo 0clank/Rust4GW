@@ -8,6 +8,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use super::swaps::Swap;
+
 /// What sort of skill it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -642,6 +644,7 @@ pub struct RuleBook {
     /// Those that belong to a profession.
     of_classes: HashSet<SkillId>,
     builds: Vec<BuildRules>,
+    swaps: Vec<Swap>,
 }
 
 impl RuleBook {
@@ -658,7 +661,18 @@ impl RuleBook {
             rules,
             of_classes,
             builds,
+            swaps: Vec::new(),
         }
+    }
+
+    /// The player has other weapon sets besides the first one. It always goes back to that.
+    pub fn with_swaps(mut self, swaps: Vec<Swap>) -> Self {
+        self.swaps = swaps;
+        self
+    }
+
+    pub(super) fn swaps(&self) -> &[Swap] {
+        &self.swaps
     }
 
     pub fn is_empty(&self) -> bool {

@@ -1,6 +1,7 @@
 //! The rules of the simulated game: its state, time and map changes.
 
 mod act;
+pub(crate) mod arms;
 mod blame;
 pub(crate) mod bodies;
 pub(crate) mod chain;
@@ -91,6 +92,8 @@ pub enum Happened {
     },
     /// The player walked into an obstacle or a wall.
     Blocked(Position),
+    /// The player has it in its hands now.
+    TookWeaponSet(WeaponSet),
     /// Somebody begins to use a skill, which can still be stopped.
     SkillBegun {
         by: AgentId,
@@ -281,6 +284,7 @@ pub enum Value {
     /// With the maintained enchantments.
     Effects,
     Morale,
+    WeaponSet,
 }
 
 /// Something that happens at a given time.
@@ -760,6 +764,7 @@ impl World {
         self.known_skills.extend_from_slice(skills);
         if let Some(player) = self.units.first_mut() {
             player.set_skills(skills);
+            player.arms = Vec::new().into();
         }
     }
 
@@ -990,6 +995,7 @@ impl World {
             self.cinematic = None;
         }
         if self.cinematic.is_none() {
+            self.swap_arms();
             if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
                 self.show_hidden();
                 self.think();

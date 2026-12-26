@@ -20,6 +20,7 @@ use crate::scenario::{
 };
 use crate::sides::Side;
 use crate::summons::Summoned;
+use crate::world::arms::Arms;
 use crate::world::bodies::Around;
 use crate::world::chain::Struck;
 use crate::world::flee::Flight;
@@ -75,6 +76,9 @@ pub(crate) struct Unit {
     pub form_slot: Option<usize>,
     /// How far it reached and how long its attacks took before the form.
     pub own_arms: Option<(f32, Duration)>,
+    /// What it is with each of its weapon sets, and which one it wears. Empty if it has only one.
+    pub arms: Arc<[Arms]>,
+    pub worn_set: usize,
     /// Its own side, while it fights for another one.
     pub own_side: Option<(Side, Allegiance)>,
     /// How often it has stood up again after being knocked out.
@@ -212,6 +216,8 @@ pub(crate) struct Unit {
     pub is_fleshy: bool,
     /// An attack that has begun and not landed yet.
     pub swing: Option<Swing>,
+    /// Since the last one that was a skill, for those who use one by themselves.
+    pub attacks_begun: u32,
     /// Whom a foe has chosen.
     pub aim: Option<AgentId>,
     /// Whom a foe used its last skill on that was no attack, and when.
@@ -299,6 +305,8 @@ pub(crate) struct MinionState {
 pub(crate) struct Swing {
     pub target: AgentId,
     pub lands: Duration,
+    /// What it does instead of an attack with the weapon alone.
+    pub skill: Option<SkillId>,
 }
 
 pub(crate) enum Role {
@@ -481,6 +489,8 @@ impl Unit {
             own_skills: None,
             form_slot: None,
             own_arms: None,
+            arms: Vec::new().into(),
+            worn_set: 0,
             own_side: None,
             knock_outs: 0,
             rest: 0,
@@ -559,6 +569,7 @@ impl Unit {
             more_corpses: 0,
             is_fleshy: true,
             swing: None,
+            attacks_begun: 0,
             aim: None,
             skill_aim: None,
             attacked: None,
@@ -587,6 +598,7 @@ impl Unit {
             disabled: character.disabled,
             speed: speed_of(&character.fighter, WALKING_SPEED),
             fighter: character.fighter.clone(),
+            arms: Arms::of(character).into(),
             ..Self::new(agent, role, character.health)
         };
         unit.set_skills(&character.skills);

@@ -93,6 +93,9 @@ impl World {
                 });
                 let (character, unit) = self.changed(of)?;
                 character.skills = skills.to_vec();
+                for other in &mut character.other_sets {
+                    other.skills = skills.to_vec();
+                }
                 unit.set_skills(&character.skills);
                 Ok(())
             }

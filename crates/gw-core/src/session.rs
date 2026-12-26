@@ -84,6 +84,7 @@ reads! {
     maintained(of: crate::Member) -> Result<Vec<crate::Maintained>>;
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
+    weapon_set() -> Result<Option<crate::WeaponSet>>;
     whispers() -> Result<Option<u32>>;
     fight_news(after: Option<u32>) -> Result<Option<crate::FightNews>>;
 }

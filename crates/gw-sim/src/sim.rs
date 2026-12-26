@@ -8,7 +8,7 @@ use gw_core::{
     DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
     HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
     Named, Party, Quest, Quote, Result, ShopNews, Skill, SkillId, Skillbar, TitleId, Vanquish,
-    Walkable, WalkableMark,
+    Walkable, WalkableMark, WeaponSet,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -271,6 +271,10 @@ impl Game for Sim {
 
     fn instance_time(&self) -> Result<Duration> {
         self.lock().read_instance_time()
+    }
+
+    fn weapon_set(&self) -> Result<Option<WeaponSet>> {
+        self.lock().read_weapon_set()
     }
 
     fn whispers(&self) -> Result<Option<u32>> {

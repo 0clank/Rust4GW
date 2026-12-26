@@ -36,6 +36,7 @@ mod items;
 mod maps;
 mod npcs;
 mod party;
+mod pets;
 mod skills;
 mod sql;
 mod wiki_npcs;
@@ -53,6 +54,7 @@ pub use items::{Held, Holdings};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
 pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade, WeaponNumbers};
+pub use pets::{Animal, Evolution, Pets};
 pub use skills::{Amount, Effect, Skill};
 pub use sql::sql;
 
@@ -780,6 +782,11 @@ pub fn weapons(home: &Path) -> Answer<BTreeMap<String, WeaponNumbers>> {
 /// What every character has by itself.
 pub fn basics(home: &Path) -> Answer<Basics> {
     basics::read(&*db::read(home)?).said()
+}
+
+/// All kinds of pets, and what they can grow into.
+pub fn pets(home: &Path) -> Answer<Pets> {
+    pets::read(&*db::read(home)?).said()
 }
 
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {

@@ -11,6 +11,7 @@ use gw_data::skills;
 use super::decide::{Choice, Decision, Place, Scene, decide};
 use super::rules::{Aim, Combo, Kind, RuleBook, SkillRule};
 use super::spirits::Spirits;
+use super::swaps::{Hands, is_away, waits_for_foe};
 use crate::combat::{Fighter, cast_time, is_living_foe};
 use crate::movement::approach;
 use crate::targets::{Leash, is_within};
@@ -52,6 +53,7 @@ pub(crate) struct Memory {
     blocking: HashMap<AgentId, Duration>,
     /// The spirits that the player has made.
     pub(super) spirits: Spirits,
+    pub(super) hands: Hands,
     /// The last reasons for using nothing, and when they were told.
     told: Option<(Duration, String)>,
 }
@@ -256,6 +258,9 @@ impl Fighter<'_> {
         self.memory.blocking.retain(|_, until| *until > now);
         self.memory.resting.retain(|_, until| *until > now);
         self.memory.spirits.look(&view.agents, now);
+        let effects = effects(watch)?;
+        let swaps = skills.book.swaps();
+        let is_away = foe.is_some_and(|foe| is_away(&view.me, foe, &effects));
         let places: Vec<_> = skills
             .list
             .iter()
@@ -271,6 +276,7 @@ impl Fighter<'_> {
                     adrenaline: state.adrenaline,
                     ready_in: used_at.map(|at| (at + skill.recharge).saturating_sub(now)),
                     is_resting: self.memory.resting.contains_key(id),
+                    is_too_far: is_away && waits_for_foe(swaps, *id, rule.get().kind),
                     used_at,
                 }
             })
@@ -279,13 +285,21 @@ impl Fighter<'_> {
             me: &view.me,
             foe: foe.unwrap_or(&view.me),
             agents: &view.agents,
-            effects: effects(watch)?,
+            effects,
             blocking: self.memory.blocking.keys().copied().collect(),
             used_on: &self.memory.used_on,
             now,
             made: self.memory.spirits.made(),
             book: skills.book,
         };
+        let mut hands = self.memory.hands;
+        let wanted = self.wanted_set(&mut hands, &places, &scene)?;
+        self.memory.hands = hands;
+        if let Some(set) = wanted {
+            self.takes(set)?;
+            // Energy and health are others now
+            return Ok(Turn::Used);
+        }
         let decision = decide(&places, &scene);
         let Some(choice) = &decision.choice else {
             let Some(foe) = foe else {

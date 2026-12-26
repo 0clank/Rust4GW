@@ -42,6 +42,8 @@ pub enum HeroBehaviour {
 pub struct WeaponSet(u8);
 
 impl WeaponSet {
+    pub const FIRST: Self = Self(1);
+
     /// `None` unless it is 1 to 4.
     pub fn new(set: u8) -> Option<Self> {
         (1..=4).contains(&set).then_some(Self(set))

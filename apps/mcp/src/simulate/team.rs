@@ -1,9 +1,10 @@
 //! A party that somebody has put together, instead of one from a recording. The build editor in `tools/build-editor` writes these files.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use gw_core::HeroId;
+use gw_core::{HeroId, SkillId, WeaponSet};
+use gw_engine::tactics::{Swap, Use};
 use gw_record::Worn;
 use gw_record::world::{self, SeenBuild};
 use gw_sim::Character;
@@ -14,6 +15,8 @@ use super::{Answer, Loader, profession_of};
 /// The player and seven heroes.
 const MOST_MEMBERS: usize = 8;
 const SLOTS: usize = 8;
+/// Besides the one that everybody has.
+const OTHER_SETS: usize = 3;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +51,33 @@ struct Member {
     energy_without_weapon: Option<u32>,
     bow: Option<String>,
     worn: Vec<Worn>,
+    /// Only if it has a skill for one.
+    pet: Option<Pet>,
+    /// The weapon sets from the second one on. Only of the player: the wiki knows none of heroes.
+    #[serde(default)]
+    other_sets: Vec<OtherSet>,
+}
+
+/// What is different with another weapon set, and when the player takes it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OtherSet {
+    ranks: BTreeMap<String, u32>,
+    health: u32,
+    energy: u32,
+    bow: Option<String>,
+    /// With its armor.
+    worn: Vec<Worn>,
+    uses: HashSet<Use>,
+    skills: HashSet<u32>,
+}
+
+/// By the names in the tables `animal` and `evolution`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pet {
+    kind: String,
+    evolution: String,
 }
 
 impl Team {
@@ -78,14 +108,31 @@ impl Team {
             if member.skills.len() > SLOTS {
                 return Err(format!("a bar with more than {SLOTS} skills"));
             }
-            if member.health == 0 {
+            let mut health = member.other_sets.iter().map(|it| it.health);
+            if member.health == 0 || health.any(|it| it == 0) {
                 return Err("somebody without health".into());
+            }
+            if member.other_sets.len() > if member.hero.is_none() { OTHER_SETS } else { 0 } {
+                return Err("too many weapon sets".into());
             }
         }
         Ok(())
     }
 
-    fn builds(&self) -> impl Iterator<Item = (Option<HeroId>, SeenBuild)> {
+    /// When the player takes which of its other weapon sets.
+    pub fn swaps(&self) -> Vec<Swap> {
+        let sets = self.members.iter().flat_map(|it| &it.other_sets);
+        let numbers = (2..).map_while(WeaponSet::new);
+        let swaps = numbers.zip(sets).map(|(set, other)| Swap {
+            set,
+            uses: other.uses.clone(),
+            skills: other.skills.iter().map(|id| SkillId(*id)).collect(),
+        });
+        swaps.collect()
+    }
+
+    /// Each member, with what the player is with its other weapon sets.
+    fn builds(&self) -> impl Iterator<Item = (Option<HeroId>, SeenBuild, Vec<SeenBuild>)> {
         self.members.iter().map(|member| {
             let build = SeenBuild {
                 is_hero: member.hero.is_some(),
@@ -102,9 +149,22 @@ impl Team {
                     Some(_) => BTreeSet::new(),
                     None => self.endless.clone(),
                 },
+                pet: member
+                    .pet
+                    .as_ref()
+                    .map(|it| (it.kind.clone(), it.evolution.clone())),
                 ..SeenBuild::default()
             };
-            (member.hero.map(HeroId), build)
+            let others = member.other_sets.iter().map(|other| SeenBuild {
+                ranks: other.ranks.clone(),
+                max_health: Some(other.health),
+                max_energy: Some(other.energy),
+                worn: other.worn.clone(),
+                bow: other.bow.clone(),
+                ..build.clone()
+            });
+            let others = others.collect();
+            (member.hero.map(HeroId), build, others)
         })
     }
 }
@@ -124,8 +184,11 @@ impl Loader<'_> {
         self.is_chosen = true;
         let consumables = self.used()?;
         let (mut player, mut heroes) = (None, Vec::new());
-        for (hero, build) in team.builds() {
-            let character = self.character(&build, &consumables)?;
+        for (hero, build, others) in team.builds() {
+            let mut character = self.character(&build, &consumables)?;
+            for other in &others {
+                character = character.weapon_set(self.character(other, &consumables)?);
+            }
             match hero {
                 Some(hero) => heroes.push((hero, character)),
                 None => player = Some(character),
@@ -203,6 +266,51 @@ mod tests {
         assert_eq!(*id, HeroId(9));
         assert!(hero.contains(" health: 600,"), "{hero}");
         assert!(hero.contains("\"Death Magic\": 15"), "{hero}");
+    }
+
+    /// A set with a weapon that takes 5 energy and gives 30 health and ranks in Soul Reaping.
+    const SET: &str = r#""ranks": {"Soul Reaping": 14, "Death Magic": 15}, "health": 630, "energy": 47, "worn": [], "uses": ["danger", "low_energy"], "skills": [119]"#;
+
+    #[test]
+    fn the_player_has_other_weapon_sets_and_heroes_have_none() {
+        let with =
+            |who: &str, sets: &str| who.replacen('{', &format!(r#"{{"other_sets": [{sets}], "#), 1);
+        let set = format!("{{{SET}}}");
+        let own = team(&with(PLAYER, &format!("{set}, {set}")), "").unwrap();
+        let swaps = own.swaps();
+        let numbers: Vec<_> = swaps.iter().map(|it| it.set.number()).collect();
+        assert_eq!(numbers, [2, 3]);
+        assert_eq!(swaps[0].uses, HashSet::from([Use::Danger, Use::LowEnergy]));
+        assert_eq!(swaps[0].skills, HashSet::from([SkillId(119)]));
+        let (player, _) = made(&own);
+        for part in [
+            " health: 600, energy: 52,",
+            " health: 630, energy: 47,",
+            "\"Soul Reaping\": 13",
+            "\"Soul Reaping\": 14",
+        ] {
+            assert!(player.contains(part), "{part}: {player}");
+        }
+
+        let five = [set.as_str(); 4].join(", ");
+        assert!(
+            team(&with(PLAYER, &five), "").is_err(),
+            "there are only four"
+        );
+        let hero = with(&hero(1), &set);
+        assert!(team(&format!("{PLAYER}, {hero}"), "").is_err());
+        let wrong = set.replace("danger", "dinner");
+        assert!(team(&with(PLAYER, &wrong), "").is_err());
+    }
+
+    #[test]
+    fn the_pet_is_the_chosen_one() {
+        let charms = PLAYER.replace("[2139, 0, 119]", "[411]");
+        let pet = r#"{"pet": {"kind": "Moa Bird", "evolution": "Dire"}, "#;
+        let (player, _) = made(&team(&charms.replacen('{', pet, 1), "").unwrap());
+        let (_, pet) = player.split_once(" pet: Some(").unwrap();
+        assert!(pet.contains(" weapon: (20, 32),"), "{pet}");
+        assert!(pet.contains(" weapon_kind: Piercing,"), "{pet}");
     }
 
     #[test]

@@ -12,6 +12,7 @@ publish.workspace = true
 gw-api.workspace = true
 gw-core.workspace = true
 gw-data.workspace = true
+gw-engine.workspace = true
 gw-json.workspace = true
 gw-record.workspace = true
 # Fights without the game, for `mcp simulate`

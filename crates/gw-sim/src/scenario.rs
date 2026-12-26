@@ -716,6 +716,7 @@ pub struct Character {
     pub(crate) behaviour: Option<HeroBehaviour>,
     pub(crate) wears: Vec<Item>,
     pub(crate) fighter: Option<Fighter>,
+    pub(crate) other_sets: Vec<Self>,
 }
 
 impl Default for Character {
@@ -741,6 +742,7 @@ impl Character {
             wears: Vec::new(),
             behaviour: None,
             fighter: None,
+            other_sets: Vec::new(),
         }
     }
 
@@ -793,6 +795,13 @@ impl Character {
     /// Fights by the rules of the game from now on. Its [`Character::damage`] does not count then.
     pub fn fighter(mut self, fighter: Fighter) -> Self {
         self.fighter = Some(fighter);
+        self
+    }
+
+    /// The same character with its next weapon set in its hands, from the second one on. Its weapon, health, energy and skills are
+    /// those of this one while the player wears it. All others keep their first set.
+    pub fn weapon_set(mut self, other: Self) -> Self {
+        self.other_sets.push(other);
         self
     }
 

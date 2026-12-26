@@ -8,7 +8,7 @@ use crate::{
     DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
     Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position, Quest,
     QuestId, Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable,
-    WalkableMark,
+    WalkableMark, WeaponSet,
 };
 
 /// One game client, real or simulated.
@@ -183,6 +183,11 @@ pub trait Game: Send {
 
     /// Time since the player came to this map. Begins again with each one, also with the same.
     fn instance_time(&self) -> Result<Duration>;
+
+    /// The weapon set that the player has in its hands. `None` where that cannot be read, as in the real game.
+    fn weapon_set(&self) -> Result<Option<WeaponSet>> {
+        Ok(None)
+    }
 
     /// How many whispers have come since somebody has sent [`Command::WatchWhispers`] to this client, which may have been
     /// another program. `None` if nobody has. From whom they are and what they say is not kept anywhere.

@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::{
     Agent, AgentId, Command, Error, ExactDistrict, Factions, FightMessage, FightNews, MapState,
     Party, PartyHero, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
-    range,
+    WeaponSet, range,
 };
 
 use super::{Happened, Value, View, World};
@@ -17,6 +17,11 @@ impl World {
     pub(crate) fn read_ping(&self) -> Result<Duration> {
         self.check(Value::Ping)?;
         Ok(self.ping.max(ms(10)))
+    }
+
+    pub(crate) fn read_weapon_set(&self) -> Result<Option<WeaponSet>> {
+        self.check(Value::WeaponSet)?;
+        Ok(self.worn_set())
     }
 
     pub(crate) fn read_map(&self) -> Result<MapState> {

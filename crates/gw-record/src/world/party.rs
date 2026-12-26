@@ -399,6 +399,7 @@ impl Party {
                 worn: member.worn.clone(),
                 bow: None,
                 endless: member.endless.clone(),
+                pet: None,
             }
         });
         let team = team.collect();
@@ -593,6 +594,8 @@ pub struct SeenBuild {
     /// Effects that it had without an end, such as Hard mode and the blessings of priests. Only from a recording, not from the
     /// database.
     pub endless: BTreeSet<u32>,
+    /// The kind of its pet, and what that has become. No recording has it.
+    pub pet: Option<(String, String)>,
 }
 
 /// An insignia, a rune or a part of a weapon.

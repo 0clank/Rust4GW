@@ -24,7 +24,7 @@ pub struct Fighter {
     pub(crate) speed: f32,
     pub(crate) energy: Option<u32>,
     pub(crate) energy_pips: f32,
-    pub(crate) energy_of_weapon: u32,
+    pub(crate) energy_of_weapon: i32,
     pub(crate) health_pips: f32,
     pub(crate) less_damage: u32,
     pub(crate) shell: u32,
@@ -42,7 +42,8 @@ pub struct Fighter {
     /// That of the weapon it holds. Wands and staves have none.
     pub(crate) weapon_attribute: Option<String>,
     pub(crate) criticals: u32,
-    pub(crate) criticals_of_pet: Option<u32>,
+    pub(crate) beast_mastery: Option<u32>,
+    pub(crate) slow_attack: Option<SlowAttack>,
     pub(crate) critical_factor: f32,
     pub(crate) avoids_criticals: u32,
     pub(crate) weapon_pierces: u32,
@@ -243,6 +244,14 @@ pub enum DamageKind {
     Other,
 }
 
+/// An attack skill that a pet uses by itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SlowAttack {
+    pub after: u32,
+    pub skill: gw_core::SkillId,
+    pub time: Duration,
+}
+
 impl DamageKind {
     pub const ELEMENTS: [Self; 4] = [Self::Cold, Self::Earth, Self::Fire, Self::Lightning];
 
@@ -290,7 +299,8 @@ impl Fighter {
             ignores: 0,
             weapon_attribute: None,
             criticals: 0,
-            criticals_of_pet: None,
+            beast_mastery: None,
+            slow_attack: None,
             critical_factor: std::f32::consts::SQRT_2,
             avoids_criticals: 0,
             weapon_pierces: 0,
@@ -390,8 +400,9 @@ impl Fighter {
         self
     }
 
-    /// So much of its maximum energy comes from what is in its hands. It is gone while it holds something else, such as ashes.
-    pub fn energy_of_weapon(mut self, points: u32) -> Self {
+    /// So much of its maximum energy comes from what is in its hands. It is gone while it holds something else, such as ashes. Some
+    /// weapons take energy instead.
+    pub fn energy_of_weapon(mut self, points: i32) -> Self {
         self.energy_of_weapon = points;
         self
     }
@@ -546,10 +557,19 @@ impl Fighter {
         self
     }
 
-    /// So many percent of its attacks are critical, whatever the levels are.
+    /// It is a pet, and its master has this rank of Beast Mastery. It makes attacks stronger against armor as the rank of a weapon does,
+    /// and so many percent of them are critical, whatever the levels are.
     // https://wiki.guildwars.com/wiki/Critical_hit: "For animal companions, the owner's Beast Mastery rank is the only factor"
-    pub fn criticals_of_pet(mut self, percent: u32) -> Self {
-        self.criticals_of_pet = Some(percent);
+    // https://wiki.guildwars.com/wiki/User:Praise/Pet_Damage measured the damage for all ranks. Of that with 12, it was 36% with none, 50%
+    // with 4 and 107% with 14, as 5 and 2 points of a strike level for each rank make it. With 16 it was 110%, and not 115%
+    pub fn beast_mastery(mut self, rank: u32) -> Self {
+        self.beast_mastery = Some(rank);
+        self
+    }
+
+    /// Each time after so many attacks, this skill takes the place of the next one.
+    pub fn slow_attack(mut self, after: u32, skill: gw_core::SkillId, time: Duration) -> Self {
+        self.slow_attack = Some(SlowAttack { after, skill, time });
         self
     }
 
@@ -697,10 +717,10 @@ impl Fighter {
     // gave this formula there. 10,050 recorded attacks agree: with wands and staves 0 to 1% at levels 20 to 23, and 29% of a warrior
     // of level 24 with about 15 ranks.
     pub(crate) fn part_critical(&self, rank: Option<u32>, level: u32, more: u32) -> f32 {
-        if let Some(percent) = self.criticals_of_pet {
-            return percent as f32 / 100.0;
-        }
         let rank = rank.unwrap_or(0) as f32;
+        if self.beast_mastery.is_some() {
+            return rank / 100.0;
+        }
         let own = self.level as f32;
         let power =
             8.0 * own - 15.0 * level as f32 + 4.0 * rank + 6.0 * rank.min((own + 4.0) / 2.0)

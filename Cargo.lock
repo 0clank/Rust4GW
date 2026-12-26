@@ -3115,6 +3115,7 @@ dependencies = [
  "gw-api",
  "gw-core",
  "gw-data",
+ "gw-engine",
  "gw-json",
  "gw-record",
  "gw-sim",

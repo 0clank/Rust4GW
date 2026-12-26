@@ -734,6 +734,96 @@ fn pets(sim: &Sim) -> Vec<(AgentId, f32)> {
         .collect()
 }
 
+/// What the hits of a pet took, each of which deals 100 to armor 60 with 12 ranks, and when its attacks began.
+fn fights_with(pet: Fighter, master: Fighter, skills: Vec<SimSkill>) -> (Vec<f32>, Vec<Duration>) {
+    let pet = pet
+        .weapon((100, 100), DamageKind::Slashing, ms(2_000))
+        .armor(80);
+    let pet = Minion::new(pet, 480, 144.0).as_pet(ms(8_000));
+    let count = skills.len() as u8;
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let owner = player(skills).fighter(master.pet(pet));
+    let target = idle(900.0).health(100_000);
+    let sim = Scenario::new(field.foe(target)).player(owner).start();
+    wait(&sim, 500);
+    for slot in 1..=count {
+        use_skill(&sim, slot);
+        wait(&sim, 500);
+    }
+    let foe = sim.world(|world| world.foes()[0].id);
+    let owner = sim.world(|world| world.player().map(|it| it.id));
+    send(&sim, Command::Attack(foe));
+    wait(&sim, 60_000);
+    let log = sim.log().into_iter();
+    let begun = log.filter_map(|entry| match entry.what {
+        Happened::Attacks { by, .. } if by != foe && Some(by) != owner => Some(entry.at),
+        _ => None,
+    });
+    (hurt(&sim, Who::Foe), begun.collect())
+}
+
+/// Measured on https://wiki.guildwars.com/wiki/User:Praise/Pet_Damage: 35.6% without any rank, 50% with 4, 70.7% with 8 and 107% with
+/// 14. Critical hits are 1.41 times as hard. Its own level has nothing to do with it.
+#[test]
+fn a_pet_hits_as_hard_as_the_beast_mastery_of_its_master_makes_it() {
+    let least = |rank, skills| {
+        let pet = Fighter::new(20).beast_mastery(rank);
+        let master = unarmed().rank("Beast Mastery", rank);
+        let (hits, _) = fights_with(pet, master, skills);
+        hits.into_iter().fold(f32::MAX, f32::min)
+    };
+    assert_eq!(least(0, vec![]), 35.0);
+    assert_eq!(least(4, vec![]), 50.0);
+    assert_eq!(least(8, vec![]), 71.0);
+    assert_eq!(least(12, vec![]), 100.0);
+    assert_eq!(least(14, vec![]), 107.0);
+    // Food and the like count for it too
+    let more = Gives::MoreRanks(Attributes::All, 4);
+    assert_eq!(least(4, vec![for_self(1, stays(more))]), 71.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Critical_hit: with 12 ranks, 12 of 100 attacks are critical, and with none no attack.
+#[test]
+fn a_pet_hits_critically_by_the_beast_mastery_of_its_master() {
+    let part = |rank| {
+        let pet = Fighter::new(20).beast_mastery(rank);
+        let (hits, _) = fights_with(pet, unarmed(), vec![]);
+        let usual = hits.iter().copied().fold(f32::MAX, f32::min);
+        let critical = hits.iter().filter(|it| **it > usual * 1.3).count();
+        critical as f32 / hits.len() as f32
+    };
+    assert_eq!(part(0), 0.0);
+    assert!((0.3..0.7).contains(&part(50)), "{}", part(50));
+}
+
+/// https://wiki.guildwars.com/wiki/Brutal_Mauling: it takes 4 s, and does no more than other attacks. Of a black bear, every fourth
+/// attack is one: https://wiki.guildwars.com/wiki/User:Praise/Pet_Damage measured 2.589 s for each on average.
+#[test]
+fn a_pet_with_a_slow_attack_uses_it_after_three_others() {
+    let pet = Fighter::new(20).beast_mastery(0);
+    let bear = pet.slow_attack(3, SkillId(511), ms(4_000));
+    let (hits, begun) = fights_with(bear, unarmed(), vec![]);
+    assert!(hits.iter().all(|it| *it == 35.0), "{hits:?}");
+    let seconds = |pair: &[Duration]| (pair[1] - pair[0]).as_secs_f32();
+    let between: Vec<_> = begun.windows(2).map(seconds).collect();
+    assert!(between.len() > 16, "{between:?}");
+    for (at, time) in between.iter().enumerate() {
+        let usual = if at % 4 == 3 { 4.0 } else { 2.0 };
+        assert!((usual..usual + 0.5).contains(time), "{between:?}");
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Spawning_Power is for "creatures you create (or animate)", and a pet is neither.
+#[test]
+fn a_pet_is_no_healthier_by_spawning_power() {
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let owner = player([]).fighter(unarmed().spirits_stronger(48).pet(pet()));
+    let sim = Scenario::new(field).player(owner).start();
+    wait(&sim, 500);
+    let health: Vec<_> = pets(&sim).into_iter().map(|(_, health)| health).collect();
+    assert_eq!(health, [200.0]);
+}
+
 /// https://wiki.guildwars.com/wiki/Pet_attack: the next attack of the pet does it, and the ones after that do not.
 #[test]
 fn a_pet_fights_beside_its_master_and_a_pet_attack_counts_once() {

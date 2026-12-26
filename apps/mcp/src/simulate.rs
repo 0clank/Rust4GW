@@ -48,10 +48,11 @@ use gw_core::{
     Session, SkillId, TitleId, Trapezoid, Walkable, range,
 };
 use gw_data::connections;
+use gw_engine::tactics::RuleBook;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Basics, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor,
+    self, Amount, Basics, Consumable, Counts, Habits, Kind, KnownKind, Numbers, Pets, SeenArmor,
     SeenBuild, Skill,
 };
 use gw_sim::fight::{
@@ -370,6 +371,8 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         return Err(problems.join("\n"));
     }
     let rules = choices.skill_rules.filter(|_| !options.in_order);
+    let swaps = chosen.as_ref().map(Team::swaps).unwrap_or_default();
+    let rules = rules.map(|it| Arc::new(RuleBook::clone(&it).with_swaps(swaps)));
     let names = loader.names_of_foes();
     if options.json {
         println!("{}", statistics::map(home, &map)?);
@@ -814,6 +817,7 @@ struct Loader<'a> {
     kinds: BTreeMap<u32, Kind>,
     weapons: weapons::Weapons,
     basics: Arc<Basics>,
+    pets: Arc<Pets>,
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By model and level, in percent.
     strengths: BTreeMap<(u32, u8), u32>,
@@ -844,6 +848,7 @@ impl<'a> Loader<'a> {
             kinds: kinds.collect(),
             weapons: world::weapons(home)?,
             basics: Arc::new(world::basics(home)?),
+            pets: Arc::new(world::pets(home)?),
             strengths: strengths
                 .map(|(model, level, it)| ((model, level), it))
                 .collect(),
@@ -1368,7 +1373,8 @@ impl<'a> Loader<'a> {
         let all: Vec<u32> = all.copied().collect();
         self.learn(&all)?;
         if self.has_pet(&all) {
-            fighter = fighter.pet(pets::pet(level.into(), rank(pets::BEAST_MASTERY)));
+            let beast_mastery = rank(pets::BEAST_MASTERY);
+            fighter = fighter.pet(pets::pet(&self.pets, None, level.into(), beast_mastery)?);
         }
         let mut read = |bar: &[u32]| -> Vec<SimSkill> {
             // Spirits of foes use skills too, such as "Pain (attack)"
@@ -1676,7 +1682,13 @@ impl<'a> Loader<'a> {
         let gear = Arc::new(self.gear(build)?);
         let mut fighter = gear.of_fighter(fighter);
         if self.has_pet(&build.skills) {
-            fighter = fighter.pet(pets::pet(20, rank(pets::BEAST_MASTERY)));
+            let beast_mastery = rank(pets::BEAST_MASTERY);
+            fighter = fighter.pet(pets::pet(
+                &self.pets,
+                build.pet.as_ref(),
+                20,
+                beast_mastery,
+            )?);
         }
         let usual_energy = if build.is_hero {
             ENERGY_OF_HERO
@@ -1691,11 +1703,16 @@ impl<'a> Loader<'a> {
             .other_energy
             .filter(|_| kinds.any(|it| it == SkillKind::Item));
         let other = other.unwrap_or(energy);
-        fighter = fighter.energy_of_weapon(energy.abs_diff(other));
+        // A recording does not tell which of the two is with the weapon, and few weapons take energy
+        let (energy, other) = match self.is_chosen {
+            true => (energy, other),
+            false => (energy.max(other), energy.min(other)),
+        };
+        fighter = fighter.energy_of_weapon(energy as i32 - other as i32);
         let health = build.max_health.unwrap_or(basics.health);
         let mut character = Character::new()
             .health(health.saturating_sub(eaten("max_health")))
-            .energy(energy.max(other).saturating_sub(eaten("max_energy")))
+            .energy(energy.saturating_sub(eaten("max_energy")))
             .reach(reach)
             .fighter(fighter);
         if let Some(profession) = profession {

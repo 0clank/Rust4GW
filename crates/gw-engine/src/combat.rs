@@ -277,6 +277,7 @@ impl<'a> Fighter<'a> {
         if ended == Ended::Done {
             self.help_party(leash)?;
         }
+        self.takes_first_set()?;
         // While a map loads there are no foes either
         watch.check_map()?;
         Ok(ended)
