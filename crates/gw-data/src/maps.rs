@@ -43,6 +43,12 @@ pub fn without_festival(id: MapId) -> MapId {
     town.map_or(id, |town| town.otherwise)
 }
 
+/// The map that a town is at `now`: another one if it is decorated for a festival. Any other map is itself.
+pub fn at_festival(id: MapId, now: SystemTime) -> MapId {
+    let town = SEASONAL.iter().find(|town| town.otherwise == id);
+    town.map_or(id, |town| town.at(utc(now)))
+}
+
 /// Month, day, hour and minute in UTC.
 type Date = [u8; 4];
 
@@ -164,6 +170,17 @@ mod tests {
         assert_eq!(by_name("KAINENG_CENTER", now), Some(MapId(817)));
         assert_eq!(by_name("SHING_JEA_MONASTERY", now), Some(MapId(815)));
         assert_eq!(by_name("LIONS_ARCH", now), Some(MapId(55)));
+    }
+
+    #[test]
+    fn a_town_is_found_by_its_usual_number_during_a_festival() {
+        // 26 December, Wintersday, and 1 June
+        let (festival, june) = (at(359, 0, 0), at(151, 0, 0));
+        assert_eq!(at_festival(MapId(55), festival), MapId(809));
+        assert_eq!(at_festival(MapId(55), june), MapId(55));
+        // Not decorated at Wintersday
+        assert_eq!(at_festival(MapId(194), festival), MapId(194));
+        assert_eq!(at_festival(MapId(200), festival), MapId(200));
     }
 
     #[test]

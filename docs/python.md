@@ -195,6 +195,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `gw.world` | |
 |---|---|
 | `area(map)`, `areas()` | What the game knows about one map, or about all of them. That never changes |
+| `outposts()` | All towns and outposts by campaign and region, from `crates/gw-data/src/outposts.txt`, whether or not the character can travel there |
 | `vanquished()`, `unlocked()` | IDs of the areas that the character has vanquished, and of the outposts it can travel to |
 | `missions(hard_mode=False, bonus=False)` | IDs of the missions it has done, or of those whose bonus it has |
 | `to_uncover()` | The squares that can still be uncovered on the continent the player is on. Raises `Error` on one without a cartographer title |
@@ -202,6 +203,9 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `place_to_uncover(skip=())` | The nearest place on the current map from which something is left to uncover, and its square. `None` if there is none, or no way to it |
 | `exits()` | Where the exits of the current map are. The game does not say where they lead |
 | `on_world_map(at)` | A point of the current map as `(x, y)` on the world map. `None` if the map has no place there |
+
+An `Outpost` has `id`, `id_today` (another one while the town is decorated for a festival), `name`, `kind` (`"town"`, `"outpost"`, or
+`"mission"` for the outpost of a mission), `campaign` and `region`.
 
 An `Area` has `id`, `name`, `kind`, `campaign`, `continent`, `party_limit`, `is_vanquishable`, `is_on_world_map`, `is_pvp`,
 `rectangle` (left, top, right, bottom on the world map, or `None`) and `squares()`. A square of the world map is a pair

@@ -649,12 +649,42 @@ class Area:
     def squares(self) -> set[_Square]:
         """The squares of the world map in its rectangle, whether or not they can be uncovered."""
 
+class Outpost:
+    """A town or an outpost, from the list of the program."""
+
+    @property
+    def id(self) -> int:
+        """Of the map without a festival."""
+
+    @property
+    def id_today(self) -> int:
+        """Of the map that it is today: another one while the town is decorated for a festival."""
+
+    @property
+    def name(self) -> str: ...
+    @property
+    def kind(self) -> str:
+        """"town", "outpost", or "mission" for the outpost of a mission."""
+
+    @property
+    def campaign(self) -> str:
+        """"Prophecies", "Factions", "Nightfall", "Eye of the North", or "Core" on the Battle Isles."""
+
+    @property
+    def region(self) -> str:
+        """Such as "Shing Jea Island"."""
+
 class _World:
     @staticmethod
     def area(map: _MapName) -> Area: ...
     @staticmethod
     def areas() -> list[Area]:
         """All maps of the game. They never change, so once is enough."""
+
+    @staticmethod
+    def outposts() -> list[Outpost]:
+        """All towns and outposts by campaign and region, whether or not the character can travel there. Without The Deep and
+        Urgoz's Warren, to which nobody can travel."""
 
     @staticmethod
     def vanquished() -> set[int]:
