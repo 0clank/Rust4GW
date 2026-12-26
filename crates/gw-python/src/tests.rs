@@ -37,6 +37,7 @@ mod own_farms_2;
 mod own_others;
 mod own_runs;
 mod realms;
+mod record_outposts;
 mod runs;
 mod soo;
 mod spirit_slaves;

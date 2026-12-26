@@ -231,6 +231,10 @@ place, name, level and professions of the NPCs are recorded in passing.
 - **Auto Vanquish** for areas ends as soon as the last foe is dead, so parts of the map can be missing.
 - **Auto Explore** for towns and outposts.
 
+**Record Outposts** of `bots/dev` does the last one for all towns and outposts, or those of one campaign: it travels to each one that
+the character has unlocked. `conf/notes/recorded_outposts.json` has those that are done, for all characters. Without The Deep and
+Urgoz's Warren, to which nobody can travel, and without towns that are decorated for a festival: these are other maps until it is over.
+
 Dialogs, wares and prices get into a recording only if somebody opens them while it runs.
 
 ## Simulated vanquishes

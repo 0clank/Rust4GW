@@ -320,6 +320,8 @@ For phase 4:
 - Vaettirs: Arcane Echo turning into another skill, getting free with Heart of Shadow, the dialog of the Norn.
 - Auto Vanquish and Auto Explore: large maps with several levels, narrow doors, going on after a shrine, how long an area takes.
   Try Auto Explore in a town first, then Auto Vanquish in a small area.
+- Record Outposts: whether the search stays away from the exits of towns, whether travelling works to all that the game calls unlocked,
+  such as arenas and those of the other faction, and how long an outpost takes.
 - Pongmei: whether the build survives. Real chests up to 5000 away, also for Skale Fins and Skrees, which now look that far too.
 - Boreal and Tasca: whether the builds survive, whether all points can be walked in a straight line, whether the heroes at the
   entrance reach the player with their skills, and in Tasca which flag wins, that of each hero or that of the party.

@@ -3,7 +3,9 @@ The bots of Rust4GW. The format is described in `docs/bot-format.md`.
 The files in `vanquishes`, `titles`, `missions` and `utilities` were made from the AutoIt files of [BotsHub](https://github.com/0clank/BotsHub), whose authors are named
 there. Now they are changed by hand.
 
-The two in `auto` are written by hand: they search any map, and begin where the player stands.
+The ones in `auto` are written by hand: they search any map, and begin where the player stands.
+
+The one in `dev` is for filling `world/world.db`: it records the NPCs of all towns and outposts.
 
 **The buyers in `utilities` spend your gold.**
 
