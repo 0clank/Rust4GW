@@ -7,6 +7,7 @@ compared. Changes to the simulated game, to the window or to the tools do not ch
 |---|---|---|
 | 0.1.0 | `55613079` | Everything until 2026-12-26. All recordings without a version are from it |
 | 0.2.0 | `579660fd` | Shorter ways when a map is searched. In hard mode, Auto Vanquish goes first to where recordings show foes. The bot stays away from the exit of Bukdek Byway that takes the player early |
+| 0.3.0 | `dd88be26` | The player uses the skills of its builds as they are meant: Assassin's Promise early enough, shouts during other skills, glyphs for spells that are worth them, enchantments before the fight, and casters whose spells hit around them go close. Decisions 838 to 843. The heroes are as before |
 
 It is shown in the title of the window, in the first line of each recording (`program`), and in what `mcp simulate` prints.
 
@@ -16,10 +17,11 @@ the next one, because a commit cannot name itself.
 ## Simulating with the bot of an earlier version
 
 To compare a change of the simulated game with recordings, the simulated bot has to be the one that played them. This puts the
-repository as it is now, with all changes that are not committed, into the folder `../Rust4GW-0.1.0`, but with the bot of 0.1.0:
+repository as it is now, with all changes that are not committed, into the folder `../Rust4GW-0.1.0`, but with the bot of 0.1.0.
+The bot of 0.2.0 is made in the same way, with its number instead:
 
 ```bash
-tools/earlier-bot.sh
+tools/earlier-bot.sh 0.1.0
 cd ../Rust4GW-0.1.0
 cargo run -p mcp --release -- simulate "Bukdek Byway"
 ```
@@ -27,5 +29,8 @@ cargo run -p mcp --release -- simulate "Bukdek Byway"
 Run it again after each change. Only what is different is built again. Change nothing in that folder, because it is overwritten. The
 window cannot be built there, only `mcp`.
 
-If it says that changes do not fit, somebody has changed the same lines of the bot after 0.2.0. If that commit only made the bot
+The folder `skills` belongs to the bot too. Commits after 0.3.0 that change the bot stay in, unless they are taken out as well: put
+the number of the next version into the script like `newest`.
+
+If it says that changes do not fit, somebody has changed the same lines of the bot later. If that commit only made the bot of 0.2.0
 faster, add it to `faster` in the script. Otherwise `bot` in the script has to leave that file out.
