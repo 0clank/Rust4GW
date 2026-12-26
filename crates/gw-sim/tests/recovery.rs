@@ -197,6 +197,23 @@ fn a_deep_wound_ends_with_death() {
     panic!("nobody came back");
 }
 
+/// The wiki says nothing about it. In 33 of 36 recorded cases the newer one of two conditions went and the older one stayed.
+#[test]
+fn a_cure_takes_the_newest_condition() {
+    let gives = |id, condition| for_self(id, Does::Leaves(Stay::condition(condition, LONG)));
+    let left_after = |first, second| {
+        let cure = for_self(3, Does::RemoveCondition(1, None));
+        let sim = start(idle(500.0), [gives(1, first), gives(2, second), cure]);
+        (1..=3).for_each(|slot| use_skill(&sim, slot));
+        let player = player(&sim);
+        let has = |effect| player.has_effect(effect);
+        (has(Agent::EFFECT_BLEEDING), has(Agent::EFFECT_POISONED))
+    };
+    let (bleeds, poison) = (Condition::Bleeding, Condition::Poison);
+    assert_eq!(left_after(bleeds, poison), (true, false));
+    assert_eq!(left_after(poison, bleeds), (false, true));
+}
+
 /// https://wiki.guildwars.com/wiki/Deep_Wound: "Healing reduction from multiple sources stacks up to -40%."
 #[test]
 fn healing_is_never_made_less_by_more_than_40_percent() {

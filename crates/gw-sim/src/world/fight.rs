@@ -3587,7 +3587,7 @@ impl World {
         slots.map(|(slot, _)| slot).collect()
     }
 
-    /// The last ones go first.
+    /// The last ones go first. The wiki has no order, but so it was in 33 of 36 recorded cases.
     fn take_conditions(&mut self, index: usize, most: u32, only: Option<Condition>) -> Vec<Stay> {
         let now = self.now;
         let staying = &mut self.units[index].staying;
