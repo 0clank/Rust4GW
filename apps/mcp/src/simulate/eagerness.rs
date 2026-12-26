@@ -4,25 +4,28 @@
 //! ready: warriors used Endure Pain at a quarter of their chances, and rangers Escape at one of twelve.
 
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
-/// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
+/// often than another one they take it. Fitted to 21,000 recorded skills of foes on 24 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
 ///
 /// Preparations and attunements are ready again long before they run out, so for them only the time after that counts. Then the next deed
 /// of recorded foes was the same preparation in 60% of 60 cases, and Aura of Restoration or an attunement in 27% of 22. Counted from when
 /// they were ready, it had been 0.02 to 0.23 for these three, and simulated foes went without them.
-const EAGERNESS: [(u32, f32); 267] = [
+const EAGERNESS: [(u32, f32); 276] = [
     (348, 5.6),   // "Watch Yourself!"
-    (1052, 1.12), // Accumulated Pain
+    (1052, 0.94), // Accumulated Pain
     (257, 3.6),   // Aegis
     (174, 0.32),  // Aftershock
     (225, 1.5),   // Air Attunement
     (1246, 1.36), // Ancestors' Rage
     (85, 2.5),    // Animate Bone Minions
+    (805, 1.44),  // Animate Vampiric Horror
     (435, 3.0),   // Apply Poison
+    (842, 0.81),  // Arc Lightning
     (804, 0.04),  // Arcane Languor
     (1200, 4.0),  // Archer's Signet
-    (1085, 1.61), // Ash Blast
-    (180, 1.5),   // Aura of Restoration
+    (1085, 2.14), // Ash Blast
+    (771, 0.3),   // Aura of Displacement
+    (180, 1.12),  // Aura of Restoration
     (905, 1.24),  // Auspicious Blow
     (334, 0.7),   // Axe Rake
     (28, 2.35),   // Backfire
@@ -34,7 +37,7 @@ const EAGERNESS: [(u32, f32); 267] = [
     (1068, 1.71), // Bitter Chill
     (941, 1.13),  // Blessed Light
     (1153, 0.03), // Blessing of the Kirin
-    (973, 8.0),   // Blinding Powder
+    (973, 12.0),  // Blinding Powder
     (235, 0.03),  // Blurred Vision
     (947, 0.25),  // Brambles
     (1198, 0.26), // Broad Head Arrow
@@ -53,42 +56,43 @@ const EAGERNESS: [(u32, f32); 267] = [
     (31, 0.87),   // Conjure Phantasm
     (914, 0.35),  // Consume Soul
     (54, 0.24),   // Crippling Anguish
-    (1038, 8.0),  // Crippling Dagger
+    (1038, 12.0), // Crippling Dagger
     (1018, 0.24), // Critical Eye
     (57, 0.62),   // Cry of Frustration
     (806, 3.0),   // Cultist's Fervor
     (330, 2.03),  // Cyclone Axe
     (1029, 0.09), // Dark Apostasy
-    (1043, 0.27), // Dash
+    (1043, 0.38), // Dash
     (775, 2.64),  // Death Blossom
     (104, 1.58),  // Death Nova
     (952, 1.26),  // Death's Charge
     (105, 2.05),  // Deathly Swarm
     (812, 0.22),  // Defiant Was Xinrae
-    (129, 0.11),  // Defile Flesh
+    (129, 0.04),  // Defile Flesh
     (1152, 1.56), // Demonic Agility
     (948, 0.92),  // Desperate Strike
     (920, 1.69),  // Destruction
     (402, 1.63),  // Determined Shot
-    (355, 0.89),  // Devastating Hammer
+    (355, 1.48),  // Devastating Hammer
     (923, 0.32),  // Disenchantment
     (337, 0.87),  // Dismember
     (1249, 1.92), // Displacement
     (340, 1.37),  // Disrupting Chop
+    (1025, 2.48), // Disrupting Stab
     (325, 1.81),  // Distracting Blow
-    (30, 0.68),   // Diversion
+    (30, 0.42),   // Diversion
     (246, 0.38),  // Divine Intervention
     (1091, 0.9),  // Double Dragon
     (907, 0.31),  // Dragon Slash
-    (1086, 0.76), // Dragon's Stomp
+    (1086, 0.87), // Dragon's Stomp
     (68, 0.77),   // Drain Enchantment
     (311, 0.52),  // Draw Conditions
-    (1224, 0.47), // Draw Spirit
+    (1224, 0.36), // Draw Spirit
     (1133, 2.87), // Drunken Blow
     (838, 0.87),  // Dwayna's Sorrow
     (74, 0.19),   // Echo
     (1126, 1.11), // Empathic Removal
-    (347, 1.02),  // Endure Pain
+    (347, 1.35),  // Endure Pain
     (118, 0.33),  // Enfeebling Blood
     (1079, 2.27), // Enfeebling Touch
     (993, 3.2),   // Enraged Smash
@@ -99,7 +103,7 @@ const EAGERNESS: [(u32, f32); 267] = [
     (336, 1.89),  // Executioner's Strike
     (954, 1.29),  // Expel Hexes
     (990, 8.0),   // Expunge Enchantments
-    (135, 0.56),  // Faintheartedness
+    (135, 0.42),  // Faintheartedness
     (841, 1.81),  // Fetid Ground
     (194, 1.84),  // Flare
     (1042, 0.8),  // Flashing Blades
@@ -120,7 +124,7 @@ const EAGERNESS: [(u32, f32); 267] = [
     (313, 0.77),  // Healing Touch
     (958, 2.89),  // Healing Whisper
     (1032, 1.33), // Heart of Shadow
-    (1117, 0.6),  // Heaven's Delight
+    (1117, 0.49), // Heaven's Delight
     (10, 8.0),    // Hex Breaker
     (391, 1.65),  // Hunter's Shot
     (214, 1.3),   // Ice Spear
@@ -132,7 +136,7 @@ const EAGERNESS: [(u32, f32); 267] = [
     (183, 0.33),  // Inferno
     (292, 6.5),   // Infuse Health
     (786, 0.27),  // Iron Palm
-    (782, 1.16),  // Jagged Strike
+    (782, 1.34),  // Jagged Strike
     (1135, 4.8),  // Jaizhenju Strike
     (763, 0.14),  // Jaundiced Gaze
     (1021, 3.4),  // Jungle Strike
@@ -142,7 +146,7 @@ const EAGERNESS: [(u32, f32); 267] = [
     (961, 0.12),  // Lacerate
     (849, 7.5),   // Lacerating Chop
     (824, 1.39),  // Lava Arrows
-    (1251, 1.62), // Life
+    (1251, 1.25), // Life
     (562, 0.56),  // Lightning Orb
     (232, 0.55),  // Lightning Touch
     (142, 0.27),  // Lingering Curse
@@ -156,19 +160,20 @@ const EAGERNESS: [(u32, f32); 267] = [
     (1197, 1.53), // Needling Shot
     (795, 1.82),  // Nightmare Weapon
     (219, 4.4),   // Obsidian Flame
+    (218, 1.46),  // Obsidian Flesh
     (864, 0.47),  // Oppressive Gaze
     (863, 0.49),  // Order of Apostasy
-    (281, 3.0),   // Orison of Healing
+    (281, 2.18),  // Orison of Healing
     (898, 0.61),  // Overload
-    (1247, 0.23), // Pain
-    (1237, 8.0),  // Painful Bond
+    (1247, 0.18), // Pain
+    (1237, 12.0), // Painful Bond
     (99, 0.58),   // Parasitic Bond
     (154, 0.75),  // Plague Touch
     (25, 0.2),    // Power Drain
     (803, 3.6),   // Power Leech
     (931, 0.37),  // Power Return
     (394, 0.59),  // Power Shot
-    (400, 0.67),  // Precision Shot
+    (400, 0.92),  // Precision Shot
     (831, 0.31),  // Primal Rage
     (295, 8.0),   // Purge Signet
     (397, 0.89),  // Quick Shot
@@ -183,26 +188,27 @@ const EAGERNESS: [(u32, f32); 267] = [
     (836, 0.22),  // Ride the Lightning
     (137, 6.7),   // Rigor Mortis
     (935, 1.31),  // Rising Bile
-    (1217, 8.0),  // Ritual Lord
+    (1217, 12.0), // Ritual Lord
     (106, 0.31),  // Rotting Flesh
     (204, 0.75),  // Rust
     (1201, 0.61), // Savage Pounce
-    (815, 5.8),   // Scorpion Wire
-    (1088, 0.3),  // Second Wind
+    (815, 10.5),  // Scorpion Wire
+    (1088, 0.22), // Second Wind
     (893, 1.36),  // Seeking Arrows
     (386, 1.07),  // Seeking Blade
     (826, 1.02),  // Shadow Form
     (814, 3.0),   // Shadow Refuge
-    (928, 0.49),  // Shadow Shroud
+    (928, 0.93),  // Shadow Shroud
     (871, 0.46),  // Shadowsong
     (900, 0.02),  // Shared Burden
-    (69, 2.04),   // Shatter Enchantment
+    (69, 1.57),   // Shatter Enchantment
     (67, 0.32),   // Shatter Hex
-    (809, 0.87),  // Shatterstone
+    (809, 0.72),  // Shatterstone
     (885, 1.54),  // Shield Guardian
     (261, 0.47),  // Shield of Regeneration
+    (299, 1.43),  // Shielding Hands
     (937, 1.54),  // Shockwave
-    (1146, 2.18), // Shove
+    (1146, 2.79), // Shove
     (1031, 0.5),  // Shroud of Distress
     (293, 0.33),  // Signet of Devotion
     (860, 0.62),  // Signet of Disruption
@@ -211,30 +217,32 @@ const EAGERNESS: [(u32, f32); 267] = [
     (887, 2.17),  // Signet of Rejuvenation
     (944, 0.13),  // Signet of Strength
     (951, 0.6),   // Siphon Speed
-    (827, 3.6),   // Siphon Strength
+    (827, 4.8),   // Siphon Strength
     (1084, 2.18), // Sliver Armor
+    (854, 0.79),  // Snare
     (1151, 6.1),  // Song of the Mists
     (1266, 0.48), // Soothing
     (1233, 0.84), // Soothing Memories
-    (96, 1.26),   // Soul Feast
+    (901, 0.37),  // Soul Bind
+    (96, 0.92),   // Soul Feast
     (273, 0.16),  // Spell Breaker
     (957, 0.86),  // Spell Shield
     (461, 0.62),  // Spike Trap
     (1114, 0.72), // Spirit Bond
     (919, 0.53),  // Spirit Burn
-    (915, 0.2),   // Spirit Light
+    (915, 0.28),  // Spirit Light
     (910, 0.97),  // Spirit Rift
     (66, 0.28),   // Spirit Shackles
     (962, 2.83),  // Spirit Transfer
     (792, 0.26),  // Splinter Weapon
     (1066, 0.73), // Spoil Victor
     (360, 1.24),  // Staggering Blow
-    (1095, 2.88), // Star Burst
+    (1095, 2.23), // Star Burst
     (880, 0.25),  // Stolen Speed
     (455, 0.49),  // Storm Chaser
     (108, 0.33),  // Suffering
     (1191, 1.29), // Sundering Attack
-    (341, 2.28),  // Swift Chop
+    (341, 3.0),   // Swift Chop
     (1069, 0.2),  // Taste of Pain
     (1099, 7.3),  // Teinai's Crystals
     (1097, 1.33), // Teinai's Prison
@@ -253,9 +261,10 @@ const EAGERNESS: [(u32, f32); 267] = [
     (783, 1.38),  // Unsuspecting Strike
     (1077, 1.14), // Vampiric Bite
     (153, 1.84),  // Vampiric Gaze
-    (1075, 1.34), // Vampiric Swarm
-    (866, 0.81),  // Vapor Blade
-    (790, 8.0),   // Vengeful Was Khanhei
+    (819, 0.41),  // Vampiric Spirit
+    (1075, 0.99), // Vampiric Swarm
+    (866, 0.89),  // Vapor Blade
+    (790, 10.7),  // Vengeful Was Khanhei
     (964, 1.6),   // Vengeful Weapon
     (828, 0.68),  // Vile Miasma
     (155, 0.1),   // Vile Touch
@@ -265,26 +274,26 @@ const EAGERNESS: [(u32, f32); 267] = [
     (1255, 0.14), // Wanderlust
     (177, 8.0),   // Ward Against Foes
     (938, 0.21),  // Ward of Stability
-    (208, 1.5),   // Water Attunement
+    (208, 1.15),  // Water Attunement
     (159, 1.97),  // Weaken Armor
     (822, 0.29),  // Weaken Knees
-    (1268, 0.82), // Weapon of Quickening
+    (1268, 0.69), // Weapon of Quickening
     (793, 0.87),  // Weapon of Warding
     (92, 0.07),   // Well of Blood
     (818, 0.64),  // Well of Weariness
     (94, 0.39),   // Well of the Profane
-    (1265, 0.21), // Wielder's Boon
+    (1265, 0.27), // Wielder's Boon
     (321, 1.77),  // Wild Blow
     (1022, 0.97), // Wild Strike
     (282, 0.42),  // Word of Healing
-    (1137, 1.49), // Yeti Smash
+    (1137, 2.32), // Yeti Smash
 ];
 
 /// How much more often than an attack each skill is the first thing that a foe does in a fight. Foes choose that differently from what they
 /// do later: 70 of 74 recorded ones began with Signet of Strength, and later it was one of a hundred of their skills. Of the wiki only
 /// https://wiki.guildwars.com/wiki/Terrorweb_Dryder says how foes begin. Fitted to 3,200 recorded fights on 20 maps; on one half of the
 /// maps it came out like on the other, with a correlation of 0.81 over 191 skills.
-const FIRST: [(u32, f32); 218] = [
+const FIRST: [(u32, f32); 224] = [
     (891, 0.5),   // "None Shall Pass!"
     (348, 1.69),  // "Watch Yourself!"
     (1052, 0.22), // Accumulated Pain
@@ -296,6 +305,7 @@ const FIRST: [(u32, f32); 218] = [
     (805, 0.09),  // Animate Vampiric Horror
     (435, 0.32),  // Apply Poison
     (842, 0.39),  // Arc Lightning
+    (771, 3.6),   // Aura of Displacement
     (180, 0.19),  // Aura of Restoration
     (905, 0.11),  // Auspicious Blow
     (334, 0.04),  // Axe Rake
@@ -343,6 +353,7 @@ const FIRST: [(u32, f32); 218] = [
     (337, 0.04),  // Dismember
     (1249, 1.8),  // Displacement
     (340, 0.04),  // Disrupting Chop
+    (1025, 0.89), // Disrupting Stab
     (325, 0.87),  // Distracting Blow
     (30, 1.02),   // Diversion
     (246, 0.14),  // Divine Intervention
@@ -354,7 +365,7 @@ const FIRST: [(u32, f32); 218] = [
     (1224, 0.31), // Draw Spirit
     (1133, 12.1), // Drunken Blow
     (838, 0.46),  // Dwayna's Sorrow
-    (347, 1.35),  // Endure Pain
+    (347, 2.24),  // Endure Pain
     (39, 1.16),   // Energy Surge
     (1079, 0.58), // Enfeebling Touch
     (993, 10.8),  // Enraged Smash
@@ -382,6 +393,7 @@ const FIRST: [(u32, f32); 218] = [
     (1118, 0.9),  // Healing Burst
     (867, 0.13),  // Healing Light
     (274, 0.22),  // Healing Seed
+    (1, 4.3),     // Healing Signet
     (313, 0.04),  // Healing Touch
     (1032, 0.32), // Heart of Shadow
     (1117, 0.7),  // Heaven's Delight
@@ -404,9 +416,11 @@ const FIRST: [(u32, f32); 218] = [
     (824, 0.48),  // Lava Arrows
     (1023, 1.34), // Leaping Mantis Sting
     (1251, 2.87), // Life
+    (241, 17.5),  // Life Bond
     (229, 0.31),  // Lightning Orb
     (232, 0.5),   // Lightning Touch
     (1030, 4.9),  // Locust's Fury
+    (215, 3.4),   // Maelstrom
     (908, 0.73),  // Marauder's Shot
     (853, 3.3),   // Melandru's Shot
     (290, 0.25),  // Mending
@@ -425,7 +439,7 @@ const FIRST: [(u32, f32); 218] = [
     (397, 2.82),  // Quick Shot
     (892, 0.31),  // Quivering Blade
     (830, 1.19),  // Ray of Judgment
-    (981, 6.2),   // Recuperation
+    (981, 2.79),  // Recuperation
     (873, 0.34),  // Resurrect (monster skill)
     (248, 1.28),  // Retribution
     (307, 0.7),   // Reversal of Fortune
@@ -444,23 +458,24 @@ const FIRST: [(u32, f32); 218] = [
     (67, 0.04),   // Shatter Hex
     (809, 1.04),  // Shatterstone
     (261, 0.23),  // Shield of Regeneration
-    (1146, 1.95), // Shove
+    (1146, 5.2),  // Shove
     (293, 0.07),  // Signet of Devotion
     (860, 0.17),  // Signet of Disruption
     (294, 5.2),   // Signet of Judgment
-    (1269, 2.77), // Signet of Rage
+    (1269, 5.6),  // Signet of Rage
     (887, 1.43),  // Signet of Rejuvenation
     (944, 188.0), // Signet of Strength
     (951, 9.6),   // Siphon Speed
     (827, 17.9),  // Siphon Strength
     (854, 1.42),  // Snare
     (1151, 16.4), // Song of the Mists
-    (1266, 0.89), // Soothing
+    (1266, 2.66), // Soothing
     (1233, 1.59), // Soothing Memories
     (96, 0.39),   // Soul Feast
     (1130, 1.53), // Spear of Light
     (461, 0.99),  // Spike Trap
     (919, 2.11),  // Spirit Burn
+    (915, 1.92),  // Spirit Light
     (910, 1.38),  // Spirit Rift
     (962, 0.03),  // Spirit Transfer
     (1066, 0.86), // Spoil Victor
@@ -469,7 +484,7 @@ const FIRST: [(u32, f32); 218] = [
     (880, 0.39),  // Stolen Speed
     (455, 0.18),  // Storm Chaser
     (1191, 2.65), // Sundering Attack
-    (341, 1.47),  // Swift Chop
+    (341, 3.5),   // Swift Chop
     (1097, 0.35), // Teinai's Prison
     (1081, 11.3), // Teinai's Wind
     (324, 9.6),   // Thrill of Victory
@@ -490,17 +505,17 @@ const FIRST: [(u32, f32); 218] = [
     (155, 0.15),  // Vile Touch
     (1211, 1.57), // Viper's Nest
     (764, 7.7),   // Wail of Doom
-    (794, 11.3),  // Wailing Weapon
+    (794, 33.9),  // Wailing Weapon
     (1255, 3.9),  // Wanderlust
     (177, 0.23),  // Ward Against Foes
     (208, 1.34),  // Water Attunement
     (159, 2.23),  // Weaken Armor
     (822, 13.9),  // Weaken Knees
-    (1268, 38.0), // Weapon of Quickening
+    (1268, 60.0), // Weapon of Quickening
     (793, 2.74),  // Weapon of Warding
     (92, 0.04),   // Well of Blood
     (818, 0.02),  // Well of Weariness
-    (321, 5.6),   // Wild Blow
+    (321, 1.38),  // Wild Blow
     (1022, 0.01), // Wild Strike
     (1137, 0.05), // Yeti Smash
 ];

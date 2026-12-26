@@ -347,6 +347,19 @@ fn a_foe_does_not_use_a_skill_while_another_one_lasts() {
     assert!(!ripostes.iter().any(is_during), "{scars:?} {ripostes:?}");
 }
 
+/// Recorded Dredge Gatherers used Archer's Signet every 9 to 11 s, although it lasts longer. With shouts and enchantments they waited for the end.
+#[test]
+fn foes_use_a_signet_for_themselves_again_while_it_lasts() {
+    let uses = |kind: SkillKind| {
+        let own = for_self(9, kind, Stay::new(ms(40_000))).recharge(ms(8_000));
+        let sim = start([fighting(500.0, 1_000.0, [own])], player(unarmed(), []));
+        wait(&sim, 39_000);
+        begun(&sim, 9).len()
+    };
+    assert!(uses(SkillKind::Signet) >= 3);
+    assert_eq!(uses(SkillKind::Enchantment), 1);
+}
+
 /// The page of each skill of Shiro: "the descriptions do not mention that this skill cannot be disabled". In hard mode, where skills of
 /// foes recharge in two thirds of the time, he used Battle Scars again after no less than its 11 s.
 #[test]

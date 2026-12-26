@@ -1773,6 +1773,9 @@ impl World {
             Aim::Own if own.is_foe() && skill.kind == SkillKind::Item => {
                 (!own.holds_item()).then_some((5, index))
             }
+            // Archer's Signet lasts longer than it recharges, and in 46% of 125 recorded deeds in the 8 s after it was ready again foes
+            // used it. While it waited for the end it was 2%. The wiki has nothing about it
+            Aim::Own if own.is_foe() && skill.kind == SkillKind::Signet => Some((5, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly if is_for_front(skill) => {
                 self.who_is_in_front(index, skill).map(|it| (5, it))
