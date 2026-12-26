@@ -69,6 +69,8 @@ struct Member {
     skills: Vec<u32>,
     attacks: u32,
     worn: Vec<Worn>,
+    /// Effects that it had without an end.
+    endless: BTreeSet<u32>,
 }
 
 #[derive(Default)]
@@ -217,6 +219,9 @@ impl Party {
                         true => member.effects.insert(*skill),
                         false => member.effects.remove(skill),
                     };
+                    if *on && *lasts == Some(0) {
+                        member.endless.insert(*skill);
+                    }
                 }
                 if let Some(lasts) = lasts.filter(|it| *on && (1..NO_END).contains(it)) {
                     let seconds = (lasts + 500) / 1_000;
@@ -383,6 +388,7 @@ impl Party {
                 other_energy: other.map(|(energy, _)| **energy),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
                 worn: member.worn.clone(),
+                endless: member.endless.clone(),
             }
         });
         let team = team.collect();
@@ -459,6 +465,7 @@ impl Member {
             skills: Vec::new(),
             attacks: 0,
             worn: Vec::new(),
+            endless: BTreeSet::new(),
         }
     }
 }
@@ -546,6 +553,9 @@ pub struct SeenBuild {
     pub used: BTreeMap<u32, u32>,
     /// Armor and what is in its hands. Only from a recording, not from the database.
     pub worn: Vec<Worn>,
+    /// Effects that it had without an end, such as Hard mode and the blessings of priests. Only from a recording, not from the
+    /// database.
+    pub endless: BTreeSet<u32>,
 }
 
 /// An insignia, a rune or a part of a weapon.
