@@ -1149,6 +1149,9 @@ impl<'a> Loader<'a> {
         if is_boss {
             foe = foe.boss();
         }
+        if let Some(far) = known.as_ref().and_then(|it| notices_within(&it.name)) {
+            foe = foe.notices(far);
+        }
         let habits = match &known {
             Some(foe) => world::habits(self.home, foe.id)?,
             None => Habits::default(),
@@ -1517,6 +1520,20 @@ fn wanders(ground: &Ground, at: Position, plane: u32, number: u32) -> Vec<(i32, 
     });
     let whole = |it: Position| (it.x.round() as i32, it.y.round() as i32);
     std::iter::once(at).chain(furthest).map(whole).collect()
+}
+
+/// Foes that notice the party from further away than all others, by their pages in the wiki. How far it is for the River Skale Brood it
+/// does not say.
+fn notices_within(name: &str) -> Option<f32> {
+    match name {
+        // "about spirit range"
+        "Siege Turtle" | "Siege Wurm" => Some(range::SPIRIT),
+        // "two to three times the normal aggro range", and "much like Kournan Spotters"
+        "Kournan Spotter" | "Molotov Rocktail" | "River Skale Brood" => {
+            Some(2.5 * range::MOB_AGGRO)
+        }
+        _ => None,
+    }
 }
 
 /// To the end of the way and back. The database has the way of only one foe, and the others walk beside it as they stood at first.
