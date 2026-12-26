@@ -62,13 +62,15 @@ const USUAL_SPEED: f32 = 288.0;
 /// The part of the health below which foes heal somebody. When the weakest ally had 80 to 84% of its health, 27% of 190 deeds of recorded
 /// healers healed, 15% of 365 at 84 to 92%, and 4% of 144 above that. Between 60 and 80% it was 27%.
 const HURT_FOE: f32 = 0.87;
-/// Some are for allies with less than this part of their health, and heroes then choose the one with the least of it. By their pages in
-/// the wiki, they use Infuse Health below 55% in fights, and Reversal of Fortune below 70%. Recorded foes did too: half of 77 and
-/// 90% of 70 were on somebody with less. About Death Nova it says nothing, and 90% of 155 recorded ones were below 72%.
-const WAITS_FOR_WOUNDS: [(SkillId, f32); 3] = [
-    (SkillId(292), 0.55),
-    (SkillId(307), 0.7),
-    (SkillId(104), 0.72),
+/// Some are for allies with less than this part of their health, for heroes and for foes. Heroes then choose the one with the least of
+/// it. By their pages in the wiki, they use Infuse Health below 55% in fights, and Reversal of Fortune below 70%, and for foes it says
+/// nothing. 90% of 70 recorded ones used Reversal of Fortune below 70% too. Unhurt foes with Infuse Health ready used it in 53 of 96
+/// choices with somebody below 55%, in 15 of 39 at 55 to 80%, and nearly never above. For Death Nova the wiki has no number either, and
+/// 90% of 155 recorded ones were below 72%.
+const WAITS_FOR_WOUNDS: [(SkillId, f32, f32); 3] = [
+    (SkillId(292), 0.55, 0.8),
+    (SkillId(307), 0.7, 0.7),
+    (SkillId(104), 0.72, 0.72),
 ];
 /// Chance that a foe looks each 100 ms if somebody needs healing, in the middle of its attacks. Without it, recorded foes used
 /// Orison of Healing half as often as simulated ones.
@@ -477,10 +479,10 @@ impl World {
     /// What a foe that fights by the rules does next.
     pub(super) fn foe_by_rules(&mut self, index: usize) -> Doing {
         let now = self.now;
-        let unit = &self.units[index];
-        if unit.is_busy(now) {
+        if self.units[index].is_busy(now) {
             return self.turns_to_another(index);
         }
+        let unit = &self.units[index];
         let aim = unit.aim.and_then(|id| self.find(id));
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
         let often = if is_on_its_way {
@@ -626,7 +628,7 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            let waits = waits_for_wounds(&skill).is_some();
+            let waits = waits_for_wounds(unit, &skill).is_some();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
@@ -881,7 +883,7 @@ impl World {
             those.map(|(index, _)| index).collect()
         };
 
-        if let Some(below) = waits_for_wounds(skill) {
+        if let Some(below) = waits_for_wounds(own, skill) {
             // It gives half of its health for it. Of 77 recorded ones 90% had more than 99%
             if does(|does| matches!(does, Does::Sacrifice(_) | Does::LosePart(_)))
                 && own.health_part() < UNHURT
@@ -1740,10 +1742,10 @@ fn heals_somebody(skill: &SimSkill) -> bool {
 }
 
 /// See [`WAITS_FOR_WOUNDS`].
-fn waits_for_wounds(skill: &SimSkill) -> Option<f32> {
+fn waits_for_wounds(own: &Unit, skill: &SimSkill) -> Option<f32> {
     let mut those = WAITS_FOR_WOUNDS.iter();
-    let its = those.find(|(id, _)| *id == skill.data.id);
-    its.map(|(_, below)| *below)
+    let its = those.find(|(id, ..)| *id == skill.data.id);
+    its.map(|(_, heroes, foes)| if own.is_foe() { *foes } else { *heroes })
 }
 
 impl Unit {
