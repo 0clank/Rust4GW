@@ -121,6 +121,10 @@ const GOES_BY_BEFORE: f32 = 0.32;
 /// The part of the energy below which it uses skills that only give energy. Recorded ritualists used Spirit Siphon 324 times with 80
 /// to 82%, about 30 times in a minute, and 11 times with 84 to 90%.
 const LITTLE_ENERGY: f32 = 0.82;
+/// From so far away on heroes make a spirit again that they still are in reach of, and so often when they think of it. With foes near and
+/// the last one up they made Union, Shelter and Displacement 4 to 8 times in 100 s in recordings of twenty maps while it was 2,200 to
+/// 2,500 away, 17 to 26 times from there on, and never closer. The wiki does not say how far away it has to be.
+const LEAVES_SPIRIT_EARLY: (f32, f32) = (2_200.0, 0.3);
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
 const LEAST_DRAINED: f32 = 6.0;
 /// The part of its energy below which others give somebody energy. https://wiki.guildwars.com/wiki/Hero_behavior
@@ -1240,11 +1244,24 @@ impl World {
                     && unit.health_part() < below
                     && unit.distance_to(own) <= range::exact::EARSHOT
             };
-            let is_of_use = !waits || self.units.iter().any(needs_healing);
             // Then it is a healing skill like others: with somebody hurt it was 10% of what recorded healers did, and 4% after them
-            let urgency = if waits { HEALING } else { 4 };
-            let is_there = !own.renews(skill) && self.has_spirit_of(index, skill);
-            return (is_of_use && !is_there).then_some((urgency, index));
+            if waits {
+                // https://wiki.guildwars.com/wiki/Rejuvenation: "If party members move out of earshot range of the spirit and are
+                // still in need of healing, the hero will recast it"
+                let reach = range::exact::EARSHOT;
+                let is_healed = |unit: &Unit| self.is_near_spirit_of(index, skill, unit, reach);
+                let mut units = self.units.iter();
+                let is_of_use = units.any(|unit| needs_healing(unit) && !is_healed(unit));
+                return is_of_use.then_some((HEALING, index));
+            }
+            let is_left_behind = own.is_hero() && luck < LEAVES_SPIRIT_EARLY.1;
+            let range = if is_left_behind {
+                LEAVES_SPIRIT_EARLY.0
+            } else {
+                range::SPIRIT
+            };
+            let is_there = !own.renews(skill) && self.is_near_spirit_of(index, skill, own, range);
+            return (!is_there).then_some((4, index));
         }
         let eases_rituals = does(
             |does| matches!(does, Does::Leaves(stay) if stay.gives.contains(&Gives::EasyRituals)),

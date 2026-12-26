@@ -6,9 +6,9 @@ use gw_core::range;
 
 use super::choose::Only;
 use super::{THINK, World};
-use crate::fight::Does;
+use crate::fight::{Does, SkillKind};
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Role, Unit};
+use crate::unit::{Doing, Unit};
 
 /// Foes without a fight decide this often. Recorded ones had Kindle Arrows, which lasts 24 seconds, again every 26.2 to 28.
 const DECIDES: Duration = Duration::from_secs(1);
@@ -44,7 +44,7 @@ impl World {
         let own = &self.units[index];
         let mut deeds = skill.deeds.iter();
         let is_there = if deeds.any(|deed| matches!(deed.what, Does::Summon(_))) {
-            !own.renews(skill) && self.has_spirit_of(index, skill)
+            !own.renews(skill) && self.is_near_spirit_of(index, skill, own, range::SPIRIT)
         } else {
             self.has_long_enough(index, skill)
         };
@@ -58,17 +58,34 @@ impl World {
         staying.any(|it| it.skill == skill.data.id && it.until > until)
     }
 
-    /// Whether a spirit of this skill is still near the one who made it. To a hero that of an ally is as good: with the player using
-    /// Signet of Spirits too, one did so 7 and 10 times in two recordings, and the player 39 times in the first.
-    pub(super) fn has_spirit_of(&self, index: usize, skill: &SimSkill) -> bool {
+    /// How many rituals somebody could use now of which no spirit is near.
+    pub(super) fn missing_spirits(&self, index: usize) -> usize {
         let own = &self.units[index];
-        let is_hero = matches!(own.role, Role::Hero { .. });
+        let mut count = 0;
+        for (slot, it) in own.skills.iter().enumerate() {
+            let is_ritual = it.skill.kind == SkillKind::Ritual;
+            let is_there = || self.is_near_spirit_of(index, &it.skill, own, range::SPIRIT);
+            count += usize::from(is_ritual && own.is_ready(slot, self.now) && !is_there());
+        }
+        count
+    }
+
+    /// Whether a spirit that somebody made with this skill is still so near to somebody. To a hero that of an ally is as good: with the
+    /// player using Signet of Spirits too, one did so 7 and 10 times in two recordings, and the player 39 times in the first.
+    pub(super) fn is_near_spirit_of(
+        &self,
+        index: usize,
+        skill: &SimSkill,
+        whom: &Unit,
+        range: f32,
+    ) -> bool {
+        let own = &self.units[index];
         self.units.iter().filter(|unit| unit.is_up()).any(|unit| {
             let state = unit.spirit.as_ref();
             state.is_some_and(|it| {
                 let is_own = it.master == own.id();
-                it.skill == skill.data.id && (is_own || is_hero && !unit.is_against(own))
-            }) && unit.distance_to(own) <= range::SPIRIT
+                it.skill == skill.data.id && (is_own || own.is_hero() && !unit.is_against(own))
+            }) && unit.distance_to(whom) <= range
         })
     }
 }

@@ -172,6 +172,11 @@ const OWN_PLACE_BEHIND: f32 = 0.2;
 /// Chance that a hero attacks after a skill although it could use another one. In recordings heroes of all professions attacked after
 /// 37 to 43% of their skills. Simulated ones without this did so after 10 to 27%, and those with many skills for allies least.
 const OVERLOOKS_SKILLS: f32 = 0.34;
+/// The same for a hero without one, by how many of its rituals are ready while it has no spirit of them. https://wiki.guildwars.com/wiki/Union
+/// says that heroes use them when they have entered combat. In recordings of twenty maps a ritualist whose Union, Shelter and
+/// Displacement were all missing attacked next 5% of 214 times at the beginning of a fight and 11% of 98 times after a skill in it, with
+/// two missing 20% of 741 times and with one 25% of 1,222 times. With one number for all it was 33, 37, 30 and 33%.
+const RITUALISTS_OVERLOOK: [f32; 3] = [0.26, 0.22, 0.07];
 /// The same for a hero with a healing skill ready, by the lowest health in the party around it. In recordings of twenty maps their next
 /// act was an attack 15% of 84 times below half of the health, 20% of 2,228 times below 90%, and 43% of 5,685 times with nobody hurt.
 /// With one number for all it was 33, 28 and 36%.
@@ -750,7 +755,10 @@ impl World {
                         .find(|it| lowest < it.0)
                         .map_or(OVERLOOKS_SKILLS, |it| it.1)
                 }
-                false => OVERLOOKS_SKILLS,
+                false => match self.missing_spirits(index) {
+                    0 => OVERLOOKS_SKILLS,
+                    missing => RITUALISTS_OVERLOOK[missing.min(RITUALISTS_OVERLOOK.len()) - 1],
+                },
             };
             let only = if goes_on {
                 Only::Interrupting

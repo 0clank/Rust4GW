@@ -240,6 +240,37 @@ fn heroes_take_a_moment_to_notice_a_hex() {
     assert!(soon < 40 && at_last > 80, "{soon} {at_last}");
 }
 
+/// https://wiki.guildwars.com/wiki/Union: heroes use it when they have entered combat. After a skill a ritualist without Union, Shelter
+/// and Displacement attacked in 11% of 98 recorded choices, and in 25% of 1,222 with one of them missing.
+#[test]
+fn heroes_seldom_attack_while_several_of_their_spirits_are_missing() {
+    let attacks_after_signet = |rituals: u32| {
+        let next = (0..400).filter_map(|seed| {
+            let ritual = |id| {
+                let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+                skill(id, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG)
+            };
+            let harms = Deed::new(Does::LoseHealth(1), To::Target);
+            let signet = skill(5, SkillKind::Signet, Aim::Foe, [harms]).recharge(LONG);
+            let hero = member((0..rituals).map(|it| ritual(10 + it)).chain([signet]));
+            let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+            let hero = all_of(&sim, Who::Party)[1].id;
+            wait(&sim, 4_000);
+            let mut deeds = sim.log().into_iter().filter_map(|it| match it.what {
+                Happened::Attacks { by, .. } if by == hero => Some(None),
+                Happened::SkillBegun { by, skill, .. } if by == hero => Some(Some(skill.0)),
+                _ => None,
+            });
+            let is_signet_first = deeds.next() == Some(Some(5));
+            is_signet_first.then(|| deeds.next() == Some(None))
+        });
+        let next: Vec<_> = next.collect();
+        next.iter().filter(|it| **it).count() * 100 / next.len()
+    };
+    let (one, three) = (attacks_after_signet(1), attacks_after_signet(3));
+    assert!(three < 15 && one > 17, "{one}% {three}%");
+}
+
 /// In recordings a necromancer began 153 attacks with a weapon in its hand, and none in 397 minutes with the ashes of Protective Was
 /// Kaolai.
 #[test]
@@ -516,6 +547,49 @@ fn heroes_wait_for_somebody_hurt_with_rejuvenation() {
     };
     assert!(is_used(0.7));
     assert!(!is_used(1.0));
+}
+
+/// How often a hero uses a ritual within some seconds after the spirit of its first one has been put so far away from everybody. A foe is
+/// near all the time.
+fn made_again(id: u32, away: f32, health: f32, seconds: u64, seed: u64) -> usize {
+    let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+    let ritual = skill(id, SkillKind::Ritual, Aim::Own, [spirit]).recharge(ms(0));
+    let sim = party([foe(900.0, 0.0)], member([]), [member([ritual])], seed);
+    sim.world(|world| world.set_health(world.player().unwrap().id, 0.7));
+    while uses(&sim, id).is_empty() {
+        wait(&sim, 100);
+    }
+    let made = all_of(&sim, Who::Spirit);
+    sim.world(|world| {
+        world.put(made[0].id, Position::new(0.0, away));
+        world.set_health(world.player().unwrap().id, health);
+    });
+    wait(&sim, seconds * 1_000);
+    uses(&sim, id).len() - 1
+}
+
+/// https://wiki.guildwars.com/wiki/Rejuvenation: "If party members move out of earshot range of the spirit and are still in need of
+/// healing, the hero will recast it."
+#[test]
+fn heroes_use_rejuvenation_again_for_the_hurt_that_it_does_not_reach() {
+    let is_made_again = |away, health| made_again(2204, away, health, 10, 1) > 0;
+    assert!(is_made_again(1_300.0, 0.7));
+    assert!(!is_made_again(800.0, 0.7));
+    assert!(!is_made_again(1_300.0, 1.0));
+}
+
+/// With a foe near and the last spirit up, recorded heroes made Union, Shelter and Displacement again 4 to 8 times in 100 s while it was
+/// 2,200 to 2,500 away, 17 to 26 times from there on, and never closer.
+#[test]
+fn heroes_sometimes_make_a_spirit_again_before_they_are_out_of_its_reach() {
+    let made = |away: f32| -> usize {
+        let again = (0..20).map(|seed| made_again(5, away, 1.0, 5, seed));
+        again.filter(|&it| it > 0).count()
+    };
+    let (near, early, far) = (made(2_000.0), made(2_350.0), made(2_700.0));
+    assert_eq!(near, 0);
+    assert!(0 < early && early < far, "{early} and {far}");
+    assert!(far > 15, "{far}");
 }
 
 /// A spell takes as long as it says, whenever the last one was over: 520 of 1,439 recorded Spirit Siphons took 0.2 s, and most others
