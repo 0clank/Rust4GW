@@ -1,0 +1,126 @@
+//! Playing a mission by its goals.
+
+use std::cell::RefCell;
+use std::time::Duration;
+
+use gw_core::{Agent, ModelId, Position, Result, Session};
+
+use super::Walker;
+use super::sweep::Sweep;
+use crate::Ended;
+
+/// Something to do in a mission. It is reached as soon as one of `dead`, `below` and `reach` is true, also if that happens before
+/// its turn. One that has none of them is never reached: the end of the mission ends it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MissionGoal {
+    pub name: String,
+    /// Where to go for it, one point after the other. The way may be closed at first.
+    pub way: Vec<Position>,
+    /// All of them have died.
+    pub dead: Vec<MissionFoe>,
+    /// It has at most this part of its health left.
+    pub below: Option<(ModelId, f32)>,
+    /// The player is there.
+    pub reach: Option<Position>,
+}
+
+/// A foe that has to die.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MissionFoe {
+    pub model: ModelId,
+    /// Around this place, as another one of the same kind can be somewhere else.
+    pub at: Option<Position>,
+}
+
+/// A foe that dies is so close to its place, however far it has followed the party.
+const AROUND: f32 = 5_000.0;
+/// The player is there from this distance.
+const THERE: f32 = 600.0;
+
+/// What has been seen of a goal.
+#[derive(Default)]
+struct Progress {
+    dead: Vec<bool>,
+    is_reached: bool,
+}
+
+impl MissionGoal {
+    fn look(&self, progress: &mut Progress, me: Option<&Agent>, agents: &[Agent]) {
+        if progress.is_reached {
+            return;
+        }
+        progress.dead.resize(self.dead.len(), false);
+        for (prey, is_dead) in self.dead.iter().zip(&mut progress.dead) {
+            *is_dead |= agents.iter().any(|agent| {
+                let is_there = prey
+                    .at
+                    .is_none_or(|at| at.distance_to(agent.position) <= AROUND);
+                agent.model == prey.model && agent.is_dead() && is_there
+            });
+        }
+        let are_dead = !self.dead.is_empty() && progress.dead.iter().all(|it| *it);
+        let is_weak = self.below.is_some_and(|(model, health)| {
+            let mut those = agents.iter().filter(|agent| agent.model == model);
+            those.any(|agent| agent.health <= health)
+        });
+        let is_there = self
+            .reach
+            .zip(me)
+            .is_some_and(|(to, me)| to.distance_to(me.position) <= THERE);
+        progress.is_reached = are_dead || is_weak || is_there;
+    }
+
+    fn wanted(&self) -> Vec<ModelId> {
+        let below = self.below.map(|(model, _)| model);
+        self.dead.iter().map(|it| it.model).chain(below).collect()
+    }
+}
+
+impl Walker {
+    /// Goes for one goal after the other, kills the foes on the way, and searches the map for what is left. A mission that is won or
+    /// lost leads to another map, so it ends with [`Ended::MapChanged`]. [`Walker::was_wiped`] tells whether the party died.
+    ///
+    /// Waits for being revived, and fails when the time is over, as [`Walker::sweep`] does.
+    pub fn mission(
+        &mut self,
+        session: &Session,
+        goals: &[MissionGoal],
+        limit: Duration,
+        between: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<Ended> {
+        let progress: Vec<_> = goals.iter().map(|_| Progress::default()).collect();
+        let progress = RefCell::new(progress);
+        let is_reached = |number: usize| {
+            let Ok(agents) = session.agents() else {
+                return false;
+            };
+            let id = session.player_id().ok();
+            let me = agents.iter().find(|agent| Some(agent.id) == id);
+            let mut progress = progress.borrow_mut();
+            for (goal, progress) in goals.iter().zip(progress.iter_mut()) {
+                goal.look(progress, me, &agents);
+            }
+            progress.get(number).is_some_and(|it| it.is_reached)
+        };
+        let began = session.now();
+        let left = || Sweep {
+            timeout: limit.saturating_sub(session.now().saturating_sub(began)),
+            ..Sweep::MISSION
+        };
+        for (number, goal) in goals.iter().enumerate() {
+            if is_reached(number) {
+                continue;
+            }
+            session.info(format!("Next goal: {}", goal.name));
+            self.turn_to(&goal.way, goal.wanted());
+            let until = || is_reached(number);
+            let ended = self.sweep_until(session, &left(), &goal.way, between, Some(&until))?;
+            if ended != Ended::Done {
+                return Ok(ended);
+            }
+            session.info(format!("Reached: {}", goal.name));
+        }
+        self.turn_to(&[], Vec::new());
+        self.sweep_until(session, &left(), &[], between, None)
+    }
+}

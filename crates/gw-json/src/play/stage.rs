@@ -9,7 +9,7 @@ use gw_api::travel::Districts;
 use gw_core::{Answer, Error, Instance, MapId, MapState, ModelId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
 use gw_engine::tactics::RuleBook;
-use gw_engine::{Ended, Journey, Looter, Sweep, Walker};
+use gw_engine::{Ended, Journey, Looter, MissionGoal, Sweep, Walker};
 
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
@@ -143,6 +143,27 @@ impl<'a> Stage<'a> {
         if ended == Ended::MapChanged && self.step.is_none() {
             let why = "the player was not on the map any more, or came to it again, before the search was over";
             return Err(Error::Failed(why.into()));
+        }
+        Ok(ended)
+    }
+
+    /// Plays a mission until it leads to another map, and uses consumables on the way.
+    pub fn mission(
+        &mut self,
+        goals: &[MissionGoal],
+        limit: Duration,
+        fight: &Fight,
+    ) -> Result<Ended> {
+        let session = self.session;
+        let limit = self.at_most(limit);
+        self.walker_for(fight)?;
+        let Some((_, walker)) = &mut self.walker else {
+            return Err(Error::NotLoaded);
+        };
+        let consumables = &mut self.consumables;
+        let ended = walker.mission(session, goals, limit, &mut || keep_up(consumables, session))?;
+        if ended == Ended::MapChanged && walker.was_wiped() {
+            return Err(Error::PartyWiped);
         }
         Ok(ended)
     }

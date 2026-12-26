@@ -192,6 +192,8 @@ New:
 | `walk_to` | Walk to another map, through all that lie between, see below. Also for campaign steps | `map` |
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
 | `sweep` | Search the whole map without a list of points, see below | `hunt`, `whole_map` |
+| `enter_mission` | Press "Enter Mission" in the outpost of a mission, and wait until it begins | `map`, `timeout` |
+| `mission` | Play a mission by its goals until it is won, see below | `goals`, `map`, `timeout` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
 | `check_vanquished` | The run fails if foes are left | |
 | `weapon` | Change weapon set | `set` |
@@ -268,6 +270,40 @@ through all ground that it has not seen, and plans again after each fight, until
 - It fails after three hours, or five with `whole_map`, or when `max_duration` of the bot is over.
 
 It is not for campaign steps.
+
+### `mission`
+
+```json
+"start": "IMPERIAL_SANCTUM",
+"actions": [
+	{"do": "enter_mission", "map": "IMPERIAL_SANCTUM"},
+	{"do": "mission", "here": "IMPERIAL_SANCTUM", "map": "DIVINE_PATH", "goals": [
+		{"name": "Destroy Shiro", "way": [[5000, -1500]], "dead": [{"model": 4174}]}
+	]}
+]
+```
+
+The map of a mission often has the ID of its outpost. That is fine: `enter_mission` waits for the mission itself. It fails after 120 s if `timeout`
+says nothing else.
+
+`mission` takes one goal after the other. It goes the `way` of the goal, on the walkable ground and around everything in between, and fights on the
+way like `sweep`. `map` is where the player is once the mission is won, and only coming there is a success. A lost party is a failure, and so is
+any other map. It has an hour, or the `timeout` in seconds.
+
+| In a goal | Meaning |
+|---|---|
+| `name` | What the log says. Always needed |
+| `way` | Points to go to, one after the other. If there is no way to one of them, the bot fights what is near and waits until a gate opens |
+| `dead` | Reached when these foes are dead: `[{"model": 3831}]`. With `"at": [x, y]` only one that dies within 5,000 of there counts, for a model that several foes have |
+| `below` | Reached when a foe has less health than this: `{"model": 4016, "percent": 75}` |
+| `reach` | Reached when the player is at this place |
+
+- One of `dead`, `below` and `reach` is enough. A goal without them is only over when the mission is, so it can only be the last one.
+- Foes named in `dead` and `below` are hunted, however far away the compass shows them, also those that fly and to which nobody can walk.
+- A goal that was reached before its turn is left out.
+- After the last goal the bot searches the rest of the map until the mission ends.
+
+Whether a mission can be won like that is seen in the simulation, see `missions.md`. It is not for campaign steps.
 
 ### `buy`
 

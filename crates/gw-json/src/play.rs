@@ -234,7 +234,10 @@ impl<'a> Run<'a> {
             }
             let mut is_revived = false;
             // A search has waited for that itself, and its end is the end
-            let has_waited = matches!(action.kind, ActionKind::Sweep { .. });
+            let has_waited = matches!(
+                action.kind,
+                ActionKind::Sweep { .. } | ActionKind::Mission { .. }
+            );
             if self.stage.loaded_map()? == before && error.is_some() && !has_waited {
                 let is_wiped = error == Some(Error::PartyWiped);
                 if is_wiped || self.stage.is_dead()? {

@@ -7,6 +7,7 @@ use gw_core::{
     Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
 use gw_data::{Hero, TitleId};
+use gw_engine::MissionGoal;
 
 use crate::equipment::Equipment;
 use crate::template::Template;
@@ -396,6 +397,19 @@ pub enum ActionKind {
         /// See all of it, from near, even if no foe seems to be left.
         whole_map: bool,
     },
+    /// Start the mission of the outpost, as its button does.
+    EnterMission {
+        /// Where it is played. Can have the ID of the outpost.
+        map: MapId,
+        timeout: Duration,
+    },
+    /// Play a mission by its goals until it leads to another map.
+    Mission {
+        goals: Vec<MissionGoal>,
+        /// Where the player is once it is won.
+        map: MapId,
+        timeout: Duration,
+    },
     /// Take the blessing of a shrine.
     Blessing { at: Position, faction: Faction },
     /// Fail if foes are left.
@@ -454,6 +468,8 @@ impl ActionKind {
             Self::KegBoss { .. } => "keg_boss",
             Self::Clear { .. } => "clear",
             Self::Sweep { .. } => "sweep",
+            Self::EnterMission { .. } => "enter_mission",
+            Self::Mission { .. } => "mission",
             Self::Blessing { .. } => "blessing",
             Self::CheckVanquished => "check_vanquished",
             Self::Weapon { .. } => "weapon",
@@ -471,6 +487,8 @@ impl ActionKind {
             Self::Exit { map, .. }
             | Self::WaitMap { map, .. }
             | Self::WalkTo { map }
+            | Self::EnterMission { map, .. }
+            | Self::Mission { map, .. }
             | Self::Travel { map } => Some(*map),
             _ => None,
         }

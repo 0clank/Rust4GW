@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{Answer, DialogId, Gold, SkillId, range};
+use gw_engine::{MissionFoe, MissionGoal};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -16,9 +17,11 @@ const COMMON: [&str; 15] = [
     "flag", "unflag", "follow", "walk_to",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
-const ONLY_IN_BOTS: [&str; 10] = [
+const ONLY_IN_BOTS: [&str; 12] = [
     "clear",
     "sweep",
+    "enter_mission",
+    "mission",
     "blessing",
     "check_vanquished",
     "weapon",
@@ -363,6 +366,21 @@ impl Reader<'_> {
                 hunt: self.maybe(fields, "hunt", Self::flag).unwrap_or(true),
                 whole_map: self.maybe(fields, "whole_map", Self::flag).unwrap_or(false),
             },
+            "enter_mission" => {
+                let map = self.need(fields, "map", Self::map);
+                let timeout = timeout(self, fields, 120);
+                ActionKind::EnterMission { map: map?, timeout }
+            }
+            "mission" => {
+                let goals = self.need(fields, "goals", |r, node| r.some(node, Self::mission_goal));
+                let map = self.need(fields, "map", Self::map);
+                let timeout = timeout(self, fields, 3_600);
+                ActionKind::Mission {
+                    goals: goals?,
+                    map: map?,
+                    timeout,
+                }
+            }
             "blessing" => {
                 let at = self.need(fields, "at", Self::point);
                 let faction = self.need(fields, "faction", |r, node| r.one_of(node, &FACTIONS));
@@ -429,6 +447,38 @@ impl Reader<'_> {
                 self.report(&place, format!("the action {name:?} cannot be read"));
                 return None;
             }
+        })
+    }
+
+    fn mission_goal(&mut self, node: Node) -> Option<MissionGoal> {
+        let mut goal = self.object(node)?;
+        let fields = &mut goal;
+        let name = self.need(fields, "name", Self::text);
+        let way = self.maybe(fields, "way", Self::points);
+        let dead = self.maybe(fields, "dead", |r, node| {
+            r.some(node, |r, node| {
+                let mut fields = r.object(node)?;
+                let model = r.need(&mut fields, "model", Self::model);
+                let at = r.maybe(&mut fields, "at", Self::point);
+                r.finish(fields);
+                Some(MissionFoe { model: model?, at })
+            })
+        });
+        let below = self.maybe(fields, "below", |r, node| {
+            let mut fields = r.object(node)?;
+            let model = r.need(&mut fields, "model", Self::model);
+            let percent = r.need(&mut fields, "percent", |r, node| r.small(node, 1, 99));
+            r.finish(fields);
+            Some((model?, f32::from(percent?) / 100.0))
+        });
+        let reach = self.maybe(fields, "reach", Self::point);
+        self.finish(goal);
+        Some(MissionGoal {
+            name: name?,
+            way: way.unwrap_or_default(),
+            dead: dead.unwrap_or_default(),
+            below,
+            reach,
         })
     }
 

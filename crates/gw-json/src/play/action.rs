@@ -10,7 +10,7 @@ use gw_api::npc::{Faction, NpcFilter, take_blessing};
 use gw_api::orders::{call_all_back, change_weapon_set, flag_hero, flag_party, use_hero_skill};
 use gw_api::quests::abandon_quest;
 use gw_api::teams::set_behaviour;
-use gw_api::travel::{exit_to, exit_to_part, resign_and_return, travel_to};
+use gw_api::travel::{enter_challenge, exit_to, exit_to_part, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
 use gw_core::{
     Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet, range,
@@ -140,6 +140,13 @@ impl Stage<'_> {
                     (false, _) => Sweep::EXPLORE,
                 };
                 return self.sweep(sweep, &action.fight);
+            }
+            ActionKind::EnterMission { map, timeout } => {
+                enter_challenge(session, *map, self.at_most(*timeout))?;
+                self.forget_map();
+            }
+            ActionKind::Mission { goals, timeout, .. } => {
+                return self.mission(goals, *timeout, &action.fight);
             }
             ActionKind::Wait { time } if self.step.is_some() => {
                 return self.walker()?.wait(session, *time);

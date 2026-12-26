@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
-use gw_core::{Agent, AgentId, Error, Instance, Position, Result, Session, range};
+use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Session, range};
 
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
@@ -26,6 +26,9 @@ pub struct Sweep {
     pub closer: Option<f32>,
     /// Ground this close to the player counts as seen, if it is not behind a wall.
     pub cover: f32,
+    /// A mission can open a way or bring foes at any time: the search waits for a way to each point that comes first, does not go
+    /// by the count of foes, and does not end by itself.
+    pub waits: bool,
     /// Given up after this time.
     pub timeout: Duration,
 }
@@ -38,6 +41,7 @@ impl Sweep {
         whole: false,
         closer: Some(NEAR_ENOUGH),
         cover: 3_000.0,
+        waits: false,
         timeout: LONGEST,
     };
     /// Goes near to all ground, also after the last foe.
@@ -46,6 +50,7 @@ impl Sweep {
         whole: true,
         closer: None,
         cover: NEAR_ENOUGH,
+        waits: false,
         timeout: LONGEST_ALL,
     };
     // AutoExplore.au3: AUTO_EXPLORE_COVER_RANGE
@@ -54,7 +59,14 @@ impl Sweep {
         whole: false,
         closer: None,
         cover: 1_000.0,
+        waits: false,
         timeout: LONGEST,
+    };
+    /// For [`Walker::mission`].
+    pub const MISSION: Self = Self {
+        waits: true,
+        timeout: LONGEST_MISSION,
+        ..Self::HUNT
     };
 }
 
@@ -64,6 +76,9 @@ const NEAR_ENOUGH: f32 = 800.0;
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
 const LONGEST: Duration = Duration::from_secs(3 * 60 * 60);
 const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
+const LONGEST_MISSION: Duration = Duration::from_secs(60 * 60);
+/// So long, a mission is given time to open a way or to bring foes, before the search looks again.
+const WAIT_FOR_MISSION: Duration = Duration::from_secs(1);
 /// The compass shows foes up to here.
 const SIGHT: f32 = range::exact::PARTY;
 /// One that is so near and that the compass does not show is not there any more.
@@ -122,6 +137,8 @@ pub(super) struct Swept {
     /// Where to go before the rest of the map is searched, and how often that has failed for the first of them.
     first: VecDeque<Position>,
     first_failures: u32,
+    /// The foes that a mission is about now. The player goes to them however long the way is, and stays where it sees them.
+    wanted: Vec<ModelId>,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: CellSet,
@@ -227,6 +244,7 @@ impl Walker {
             self.swept = Swept {
                 sweep: Some(*sweep),
                 first: first.iter().copied().collect(),
+                wanted: std::mem::take(&mut self.swept.wanted),
                 ..Swept::default()
             };
             self.forget_foes();
@@ -256,7 +274,7 @@ impl Walker {
     /// gets shorter by that.
     fn expect_foes(&mut self, watch: &Watch, sweep: &Sweep) -> watch::Result<()> {
         let session = watch.session;
-        if !sweep.hunt || sweep.whole || self.known_foes.is_empty() {
+        if !sweep.hunt || sweep.whole || sweep.waits || self.known_foes.is_empty() {
             return Ok(());
         }
         if !watch.read(|| Ok(session.party()?.hard_mode))? {
@@ -287,8 +305,9 @@ impl Walker {
                 let why = "there are no foes to search for: go to an explorable area first";
                 return Err(Error::Refused(why.into()).into());
             }
-            self.swept.is_counted = watch.read(|| Ok(session.party()?.hard_mode))?;
-            if !self.swept.is_counted {
+            self.swept.is_counted =
+                !sweep.waits && watch.read(|| Ok(session.party()?.hard_mode))?;
+            if !self.swept.is_counted && !sweep.waits {
                 session
                     .warn("In normal mode foes are not counted: done once the whole map was seen");
             }
@@ -367,7 +386,15 @@ impl Walker {
                 self.note_progress(watch)?;
                 continue;
             }
+            if self.sees_wanted(watch)? {
+                self.wait_for_mission(watch)?;
+                continue;
+            }
             if self.go_to_unseen(watch, &search)? || self.go_to_unjoined(watch, &search, &me)? {
+                continue;
+            }
+            if sweep.waits {
+                self.wait_for_mission(watch)?;
                 continue;
             }
 
@@ -426,6 +453,35 @@ impl Walker {
             self.forget_foes();
             self.note_progress(watch)?;
         }
+    }
+
+    /// From now on a search that was cut short is about this, see [`Sweep::MISSION`].
+    pub(super) fn turn_to(&mut self, way: &[Position], wanted: Vec<ModelId>) {
+        self.swept.first = way.iter().copied().collect();
+        self.swept.first_failures = 0;
+        self.swept.wanted = wanted;
+    }
+
+    /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.
+    fn sees_wanted(&self, watch: &Watch) -> watch::Result<bool> {
+        if self.swept.wanted.is_empty() {
+            return Ok(false);
+        }
+        let view = watch.look()?;
+        let mut foes = foes_around(&view.agents, &view.me, SIGHT, None);
+        Ok(foes.any(|foe| self.wants(foe)))
+    }
+
+    /// Whether the mission is about this foe now.
+    pub(super) fn wants(&self, foe: &Agent) -> bool {
+        self.swept.wanted.contains(&foe.model)
+    }
+
+    /// Whoever could not be reached is tried again after it.
+    fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
+        watch.session.sleep(WAIT_FOR_MISSION)?;
+        self.forget_foes();
+        self.note_progress(watch)
     }
 
     /// From now on only what was seen from near counts as seen. False if it is so already, or not wanted.
@@ -637,7 +693,8 @@ impl Walker {
         }
         let near = self.prey(view).filter_map(|foe| {
             let cell = self.cell_near(search, foe)?;
-            (self.way_length(search, cell) <= HUNT_WALK).then_some((foe, cell))
+            let is_near = self.way_length(search, cell) <= HUNT_WALK;
+            (is_near || self.wants(foe)).then_some((foe, cell))
         });
         near.min_by_key(|(_, cell)| search.cost_to(*cell))
     }
@@ -712,6 +769,10 @@ impl Walker {
         let session = watch.session;
         let target = self.ground.nearest_walkable(to, None, NEAR);
         let Some(target) = target.filter(|&cell| search.is_reached(cell)) else {
+            if self.swept.sweep.is_some_and(|sweep| sweep.waits) {
+                self.wait_for_mission(watch)?;
+                return Ok(true);
+            }
             session.info(format!(
                 "No way leads to {:.0}, {:.0}, leaving that point out",
                 to.x, to.y

@@ -1,6 +1,7 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
 mod journey;
+mod mission;
 mod objects;
 mod special;
 mod stay;
@@ -11,6 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use journey::Journey;
+pub use mission::{MissionFoe, MissionGoal};
 pub use special::{GolemBomb, KegBoss};
 pub use stay::{Follow, Hold};
 pub use sweep::Sweep;
@@ -761,7 +763,8 @@ impl Walker {
         }
     }
 
-    /// Whether there are foes worth a fight: not given up, and where the player can walk to.
+    /// Whether there are foes worth a fight: not given up, and where the player can walk to. Whoever a mission is about can also be
+    /// somewhere else, such as a dragon that flies beside the way.
     // AutoSweep.au3: AutoSweepFoesInFightRange and AutoSweepFightFilter
     fn has_foes(&self, view: &View, search: Option<&Search>) -> bool {
         // No fights in towns and outposts
@@ -774,7 +777,9 @@ impl Walker {
                 return false;
             }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
-            is_close || search.is_some_and(|search| self.cell_near(search, foe).is_some())
+            is_close
+                || self.wants(foe)
+                || search.is_some_and(|search| self.cell_near(search, foe).is_some())
         })
     }
 
