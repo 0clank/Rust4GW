@@ -340,6 +340,34 @@ fn ritualists_use_their_spells_more_often_on_spirits() {
     );
 }
 
+/// Any hit stops a trap: https://wiki.guildwars.com/wiki/Trap. Of 285 recorded traps 28% began within 4 s of a hit, simulated 35%.
+#[test]
+fn foes_begin_traps_less_often_while_they_are_hit() {
+    let begun = |is_hit, kind| {
+        let lays = |seed| {
+            let nothing = Deed::new(Does::Leaves(Stay::new(ms(1))), To::Own);
+            let lays = skill(5, kind, Aim::Own, [nothing]);
+            let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+            let scenario = Scenario::new(map.foe(foe([lays]).health(1_000_000)));
+            let scenario = scenario.player(player([]));
+            let scenario = if is_hit {
+                scenario.hero(HeroId(1), player([]).reach(1_200.0))
+            } else {
+                scenario
+            };
+            let sim = scenario.seed(seed).start();
+            wait(&sim, 120_000);
+            let begun =
+                |it: &Happened| matches!(it, Happened::SkillBegun { skill, .. } if skill.0 == 5);
+            sim.log().iter().filter(|it| begun(&it.what)).count()
+        };
+        (1..=20).map(lays).sum::<usize>() as f32
+    };
+    let of_trap = begun(true, SkillKind::Trap) / begun(false, SkillKind::Trap);
+    let of_other = begun(true, SkillKind::Glyph) / begun(false, SkillKind::Glyph);
+    assert!(of_trap < 0.8 * of_other, "{of_trap} and {of_other}");
+}
+
 /// When another skill was ready too, recorded foes took Mind Burn in 84% of 317 cases and Triple Chop in 67% of 238. Two of the same
 /// kind would be the first one in half of the cases each.
 #[test]

@@ -40,6 +40,9 @@ const LOOKS_AGAIN_WHEN_LEFT: f32 = 0.5;
 const LOOKS_AROUND: Duration = ms(900);
 /// The death in these recordings is that of [`super::act::FALL_TIME`], and the simulated foes were compared with one of 0.1 s.
 const SEES_DEATH_AFTER: Duration = ms(170);
+/// So long after it was hurt a foe thinks of its traps only so often. Any hit stops them: https://wiki.guildwars.com/wiki/Trap. The wiki
+/// does not say that foes go by it, but 28% of 285 recorded ones began within 4 s of a hit, and 35% of simulated ones.
+const TRAPS_WHILE_HURT: (Duration, f32) = (Duration::from_secs(4), 0.5);
 /// The part of the health below which heroes heal somebody.
 pub(super) const HURT: f32 = 0.87;
 /// Each healing skill has its own part, with the same number for everybody: of 3,600 recorded uses on somebody without a condition
@@ -708,6 +711,12 @@ impl World {
         }
     }
 
+    fn was_hurt_lately(&self, index: usize) -> bool {
+        let (lately, _) = TRAPS_WHILE_HURT;
+        let hurt_at = self.units[index].hurt_at;
+        hurt_at.is_some_and(|at| at + lately > self.now)
+    }
+
     /// A skill that would be of use now, with those that cannot wait before all others.
     pub(super) fn wished_skill(
         &mut self,
@@ -766,6 +775,12 @@ impl World {
             }
             if is_foe && only != Only::First && !self.thinks_of(&skill) {
                 continue;
+            }
+            if is_foe && skill.kind == SkillKind::Trap && self.was_hurt_lately(index) {
+                let (_, part) = TRAPS_WHILE_HURT;
+                if self.dice.roll() >= part {
+                    continue;
+                }
             }
             let unit = &self.units[index];
             let chooses = unit.is_foe() || unit.is_summoned();
