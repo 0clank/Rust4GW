@@ -106,8 +106,9 @@ fn who_was_cured_gets_only_a_new_disease() {
 
 #[test]
 fn it_lasts_as_long_for_the_next_one_as_it_did_at_first() {
-    // The second one comes by after 5 of the 10 seconds
+    // The second one comes by after 5 of the 10 seconds, and not because the first one calls it to a fight
     let walker = foe(2_600.0, "Tengu").patrols(290.0, [Position::new(1_100.0, 0.0)]);
+    let walker = walker.passive();
     let sim = start([foe(1_000.0, "Tengu"), walker], disease());
     use_on(&sim, 1, 0);
     assert_eq!(sick(&sim), [true, false]);

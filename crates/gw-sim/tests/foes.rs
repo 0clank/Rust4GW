@@ -451,6 +451,56 @@ fn a_foe_looks_around_for_a_second_when_its_target_has_died() {
     }
 }
 
+/// 309 recorded foes that ran up to somebody for at least 1.6 s stopped 256 times in 1,017 s, for 0.2 to 0.8 s.
+#[test]
+fn foes_who_fight_hand_to_hand_stop_for_a_moment_on_their_way() {
+    let stops = |seed| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(1_000.0));
+        let player = Character::new().health(100_000);
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        let mut steps = Vec::new();
+        let mut last = foes(&sim)[0].position.x;
+        while last > 300.0 && steps.len() < 200 {
+            wait(&sim, 50);
+            let at = foes(&sim)[0].position.x;
+            steps.push(last - at);
+            last = at;
+        }
+        assert!(last <= 300.0, "it never comes");
+        let runs = steps.iter().skip_while(|step| **step < 1.0);
+        runs.filter(|step| **step < 1.0).count()
+    };
+    // Each is on its way for about 2.4 s, so 40 stop about 24 times. Some do so twice
+    let all: Vec<_> = (1..=40).map(stops).collect();
+    let stopped = all.iter().filter(|it| **it > 0).count();
+    assert!((10..30).contains(&stopped), "{all:?}");
+    let longest = all.iter().max().unwrap();
+    assert!((4..60).contains(longest), "{all:?}");
+}
+
+/// Of 326 recorded foes that stood 2,500 to 4,500 from the party, and up to 2,000 from one that fought already, 42 came within 12 s.
+#[test]
+fn foes_come_to_a_fight_from_further_away_than_they_follow() {
+    // Each of them stands so close to the next one that it always brings it
+    let calls = [900.0, 1_500.0, 2_100.0, 2_700.0, 3_300.0];
+    let sim = start(Character::new(), calls.map(foe));
+    let far = foes(&sim)[4].id;
+    wait(&sim, 20_000);
+    assert!(attacks(&sim).iter().any(|it| it.1 == far));
+}
+
+/// It goes to where the fight was, and back to what it did before if nobody is there.
+#[test]
+fn a_foe_that_is_called_and_finds_nobody_gives_up() {
+    let calls = [900.0, 1_500.0, 2_100.0, 2_700.0, 3_300.0];
+    let sim = start(Character::new(), calls.map(foe));
+    wait(&sim, 200);
+    sim.world(|world| world.put_player(Position::new(-1_700.0, 0.0)));
+    wait(&sim, 30_000);
+    let at: Vec<f32> = foes(&sim).iter().map(|foe| foe.position.x).collect();
+    assert!((900.0..1_100.0).contains(&at[4]), "{at:?}");
+}
+
 /// In recordings the first one that a foe walks to and attacks is near it then, and was not two seconds before.
 #[test]
 fn foes_turn_to_somebody_nearer_on_their_way() {
