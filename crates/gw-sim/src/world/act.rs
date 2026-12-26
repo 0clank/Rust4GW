@@ -522,6 +522,7 @@ impl World {
                     && unit.is_against(other)
                     && !unit.has_noticed(other)
                     && other.distance_to(unit) <= notices
+                    && (!other.is_foe() || is_in_sight(other))
             };
             let others = self.units.near(unit.agent.position, notices);
             let near = others.filter(|(_, it)| is_near(it));

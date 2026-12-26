@@ -103,6 +103,18 @@ fn rivals_wait_until_the_party_can_see_them() {
     assert!(health(&sim).iter().all(|it| *it < 1.0));
 }
 
+/// Recorded in Boreas Seabed: Outcasts in sight stood 1,600 from Naga for 40 s in peace, until the party could see those too.
+#[test]
+fn foes_in_sight_leave_a_rival_alone_that_the_party_cannot_see() {
+    let two = [foe(4_600.0).camp(2, [3]), foe(5_300.0).camp(3, [])];
+    let sim = start(Character::new(), two);
+    wait(&sim, 15_000);
+    assert_eq!(health(&sim), [1.0, 1.0]);
+    sim.world(|world| world.put_player(Position::new(500.0, 0.0)));
+    wait(&sim, 15_000);
+    assert!(health(&sim).iter().all(|it| *it < 1.0));
+}
+
 /// The spirit of a foe is of the same camp.
 #[test]
 fn spirits_of_a_foe_attack_its_rivals() {
@@ -1095,6 +1107,31 @@ fn a_group_on_patrol_goes_on_together_and_waits_at_each_stop() {
     let (there, back) = (gathers(&looks, 1_500.0).0, gathers(&looks, 0.0).0);
     assert!((5..=7).contains(&(there + back)), "{there} {back}");
     assert!(there.abs_diff(back) <= 1, "{there} {back}");
+}
+
+/// Only that part of its way is known that the party has seen, so it is not there before.
+#[test]
+fn a_group_can_wait_with_its_patrol_until_the_party_sees_one_of_them() {
+    let stops = [0.0, 1_500.0].map(|x| Position::new(x, STROLLERS));
+    let two = [0.0, -500.0].map(|beside| {
+        let foe = Foe::at(0.0, STROLLERS + beside).in_group(1);
+        let stops = stops.map(|it| Position::new(it.x, it.y + beside));
+        let foe = foe.fighter(Fighter::new(20).speed(383.0));
+        foe.patrols(133.0, stops).waits(ms(8_000)).begins_in_sight()
+    });
+    let sim = begin(Character::new(), two, false);
+    let stands = |sim: &Sim| foes(sim).iter().all(|foe| foe.position.x == 0.0);
+    wait(&sim, 60_000);
+    assert!(stands(&sim));
+    // 4,600 from the nearer one, and 5,100 from the other
+    sim.world(|world| world.put_player(Position::new(0.0, 900.0)));
+    // It sets out within 8 s, and 1,500 take 11.3 s
+    wait(&sim, 12_000);
+    assert!(foes(&sim).iter().all(|foe| foe.position.x > 100.0));
+    // It goes on where the party can't see it any more
+    sim.world(|world| world.put_player(Position::new(0.0, 0.0)));
+    wait(&sim, 6_000);
+    assert!(foes(&sim).iter().all(|foe| foe.position.x > 900.0));
 }
 
 /// The place is a street 200 wide and 1,000 long.

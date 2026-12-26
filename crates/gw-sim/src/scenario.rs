@@ -1395,6 +1395,7 @@ pub struct Foe {
     pub(crate) patrol_speed: f32,
     /// How long its group stays at each of the points.
     pub(crate) waits: Option<Duration>,
+    pub(crate) begins_in_sight: bool,
     pub(crate) round: Round,
     pub(crate) leaves_corpse: bool,
     pub(crate) hides: bool,
@@ -1444,6 +1445,7 @@ impl Foe {
             patrol: Vec::new(),
             patrol_speed: WALKING_SPEED,
             waits: None,
+            begins_in_sight: false,
             round: Round::default(),
             leaves_corpse: true,
             hides: false,
@@ -1581,6 +1583,13 @@ impl Foe {
     /// enough: they come together there again and again.
     pub fn waits(mut self, time: Duration) -> Self {
         self.waits = Some(time);
+        self
+    }
+
+    /// Its group stands still until the party first comes into sight, and only then begins to walk. For a way of which only that part is
+    /// known that somebody has seen: nobody knows where the group was before.
+    pub fn begins_in_sight(mut self) -> Self {
+        self.begins_in_sight = true;
         self
     }
 

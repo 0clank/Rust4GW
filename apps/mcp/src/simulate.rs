@@ -1111,7 +1111,8 @@ impl<'a> Loader<'a> {
                 let stops = patrols::places(&group, &stops, at);
                 foes.push(
                     foe.patrols(speed, stops)
-                        .waits(patrols::waits(group.number)),
+                        .waits(patrols::waits(group.number))
+                        .begins_in_sight(),
                 );
             }
         }

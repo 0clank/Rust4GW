@@ -21,6 +21,9 @@ const STAYS_THERE: f32 = 0.13;
 /// 200 to 250 to the middle ran, 27% with 250 to 300, 68% with 300 to 350 and 87% with 400 to 500.
 const IS_BEHIND: f32 = 300.0;
 
+/// How often a group that begins its patrol in sight looks for the party.
+const LOOKS_FOR_PARTY: Duration = ms(500);
+
 /// Where a foe is on its patrol.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Round {
@@ -33,6 +36,8 @@ pub(crate) struct Round {
     /// Until when it runs to the others. 0 if it does not.
     runs_until: Duration,
     is_arriving: bool,
+    /// Whether the party has been in sight, for those that begin only then.
+    was_seen: bool,
     pub runs: bool,
 }
 
@@ -47,6 +52,9 @@ impl Foe {
         let Some(leaves) = round.leaves.filter(|_| self.waits.is_some()) else {
             return Duration::ZERO;
         };
+        if self.begins_in_sight && !round.was_seen {
+            return leaves;
+        }
         let strolls = match round.is_arriving {
             _ if !is_idle => Duration::MAX,
             true => Duration::ZERO,
@@ -80,7 +88,12 @@ impl World {
             }
             return;
         };
-        if kind.round.leaves.is_none_or(|leaves| leaves <= now) {
+        let has_begun = kind.round.was_seen || !kind.begins_in_sight;
+        let leaves = kind.round.leaves;
+        if !has_begun && !self.sees_party(index) {
+            return;
+        }
+        if !has_begun || leaves.is_none_or(|leaves| leaves <= now) {
             self.sets_out(index, waits);
         }
         let unit = &mut self.units[index];
@@ -110,6 +123,26 @@ impl World {
             let to = ground.map_or(to, |ground| ground.before_wall(at, plane, to));
             self.units[index].doing = Doing::Walk(to);
         }
+    }
+
+    /// Whether one of its group and the party are in sight of each other now. Otherwise they look again a little later.
+    fn sees_party(&mut self, index: usize) -> bool {
+        let group = self.units[index].group();
+        let is_mate = |it: usize| {
+            it == index
+                || group.is_some() && self.units[it].group() == group && self.units[it].is_foe()
+        };
+        let mates: Vec<usize> = (0..self.units.len()).filter(|&it| is_mate(it)).collect();
+        let mut near = mates.iter().map(|&it| &self.units[it]);
+        let is_seen = near.any(|unit| unit.is_up() && self.is_in_sight_of_party(unit));
+        let looks_again = self.now + LOOKS_FOR_PARTY;
+        for it in mates {
+            if let Role::Foe { kind, .. } = &mut self.units[it].role {
+                kind.round.was_seen = is_seen;
+                kind.round.leaves = (!is_seen).then_some(looks_again);
+            }
+        }
+        is_seen
     }
 
     /// It goes on to the next stop, together with those of its group that are in peace too, unless one of them has to wait for longer.
