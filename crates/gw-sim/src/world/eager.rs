@@ -195,7 +195,7 @@ fn heals_itself(skill: &SimSkill) -> bool {
     let heals = |deed: &Deed| {
         deed.to == To::Own
             && match &deed.what {
-                Does::Heal(_) => true,
+                Does::Heal(_) | Does::GainHealth(_) => true,
                 Does::Leaves(stay) => {
                     let gives = |it: &Gives| matches!(it, Gives::HealthPips(pips) if *pips > 0.0);
                     !stay.gives.is_empty() && stay.gives.iter().all(gives)
