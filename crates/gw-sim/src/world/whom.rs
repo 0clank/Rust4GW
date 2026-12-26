@@ -4,6 +4,8 @@
 //! <https://wiki.guildwars.com/wiki/Foe>. How much each reason counts is fitted to 15,000 choices in recordings of 20 maps, and to what
 //! simulated foes chose in the same way, until both gave the same numbers.
 
+use std::time::Duration;
+
 use gw_core::{Profession, SkillId, range};
 
 use super::World;
@@ -33,6 +35,8 @@ struct Worth {
     company: f32,
     /// It is the one that this foe attacks now. Of the attacks after a skill 25 to 70% were on somebody else than the skill.
     last: f32,
+    /// It is the one that its last skill was on, within [`SAME_AIM`].
+    last_of_skill: f32,
 }
 
 /// To those who fight hand to hand somebody is worth less for each foe beside it but the first one. In 2,800 recorded choices it was
@@ -52,6 +56,7 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     minion: 7.5,
     company: 2.7,
     last: 0.0,
+    last_of_skill: 0.0,
 };
 const TO_SHOOTERS: Worth = Worth {
     way: -0.0022,
@@ -65,6 +70,7 @@ const TO_SHOOTERS: Worth = Worth {
     minion: 3.8,
     company: 2.0,
     last: 0.0,
+    last_of_skill: 0.0,
 };
 /// The same for those who have to stand next to their target. At the blow it is always one of the nearest, whomever they went for. So the
 /// way counts here as it did two seconds before the first blow, in 930 recorded cases, and at the moment when their last target died, in
@@ -81,6 +87,7 @@ const TO_COMING_FIGHTERS: Worth = Worth {
     minion: 3.85,
     company: 2.2,
     last: 0.0,
+    last_of_skill: 0.0,
 };
 const TO_FIGHTERS: Worth = Worth {
     way: -0.013,
@@ -94,6 +101,7 @@ const TO_FIGHTERS: Worth = Worth {
     minion: 2.05,
     company: 2.15,
     last: 0.0,
+    last_of_skill: 0.0,
 };
 /// For attack skills.
 const TO_SHOTS: Worth = Worth {
@@ -108,6 +116,7 @@ const TO_SHOTS: Worth = Worth {
     minion: 4.4,
     company: 1.4,
     last: 1.7,
+    last_of_skill: 0.0,
 };
 const TO_FIRST_BLOWS: Worth = Worth {
     way: -0.011,
@@ -121,6 +130,7 @@ const TO_FIRST_BLOWS: Worth = Worth {
     minion: 2.3,
     company: 1.7,
     last: 1.7,
+    last_of_skill: 0.0,
 };
 const TO_BLOWS: Worth = Worth {
     way: -0.017,
@@ -134,6 +144,7 @@ const TO_BLOWS: Worth = Worth {
     minion: 1.7,
     company: 1.2,
     last: 1.4,
+    last_of_skill: 0.0,
 };
 /// For all other skills.
 const TO_COMING_CASTERS: Worth = Worth {
@@ -148,6 +159,7 @@ const TO_COMING_CASTERS: Worth = Worth {
     minion: 2.15,
     company: 0.9,
     last: 1.8,
+    last_of_skill: 0.0,
 };
 const TO_CASTERS: Worth = Worth {
     way: -0.0068,
@@ -155,13 +167,25 @@ const TO_CASTERS: Worth = Worth {
     way_to_minion: -0.0068,
     health: -0.01,
     health_of_summoned: -0.012,
-    wounds: 6.5,
+    wounds: 4.0,
     wounds_of_summoned: 2.5,
     spirit: -0.2,
     minion: 1.85,
     company: 1.05,
-    last: 2.05,
+    last: 0.5,
+    last_of_skill: 1.7,
 };
+/// Of those who fight hand to hand.
+const TO_CASTERS_BESIDE_THEM: Worth = Worth {
+    last: 2.05,
+    last_of_skill: 1.25,
+    ..TO_CASTERS
+};
+/// More of the one that a foe attacks if it is a spirit, for its skills. The wiki says nothing about it.
+const OF_ATTACKED_SPIRIT: f32 = 1.2;
+/// So long a foe has the target of its last skill in mind for the next one. In 3,843 recorded skills from afar that counted for more than
+/// whom it attacked between them.
+const SAME_AIM: Duration = Duration::from_secs(8);
 
 /// For each point of armor more than [`USUAL_ARMOR`]. Everybody in the recorded parties had about the usual armor. Spirits have 6 for each
 /// level, so foes choose those of high levels less.
@@ -393,7 +417,8 @@ impl World {
             (Some(SkillKind::Attack), true, true) => TO_FIRST_BLOWS,
             (Some(SkillKind::Attack), true, false) => TO_BLOWS,
             (Some(_), _, true) => TO_COMING_CASTERS,
-            (Some(_), _, false) => TO_CASTERS,
+            (Some(_), false, false) => TO_CASTERS,
+            (Some(_), true, false) => TO_CASTERS_BESIDE_THEM,
         };
         let mut of_spirit = of.spirit;
         let mut of_minion = of.minion;
@@ -425,6 +450,9 @@ impl World {
             }
         }
         let of_last = if likes_crowds { 0.0 } else { of.last };
+        let is_no_attack = skill.is_some_and(|it| it.kind != SkillKind::Attack);
+        let last_of_skill = own.skill_aim.filter(|(_, at)| *at + SAME_AIM > self.now);
+        let last_of_skill = last_of_skill.map(|(id, _)| id).filter(|_| !likes_crowds);
         let is_target = |other: usize, unit: &Unit| {
             own.fights(unit)
                 && (!own.is_summoned() || own.may_fight(unit))
@@ -473,6 +501,12 @@ impl World {
             worth += OF_EACH_MORE_BESIDE_IT * beside(unit.id()).saturating_sub(1) as f32;
             if own.aim == Some(unit.id()) {
                 worth += of_last;
+                if is_no_attack && unit.spirit.is_some() {
+                    worth += OF_ATTACKED_SPIRIT;
+                }
+            }
+            if last_of_skill == Some(unit.id()) {
+                worth += of.last_of_skill;
             }
             if likes_health {
                 worth += OF_HEALTH_TO_BALANCE * unit.health;

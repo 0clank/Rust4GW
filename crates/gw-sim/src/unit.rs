@@ -196,6 +196,8 @@ pub(crate) struct Unit {
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
     pub aim: Option<AgentId>,
+    /// Whom a foe used its last skill on that was no attack, and when.
+    pub skill_aim: Option<(AgentId, Duration)>,
     /// Whom its last attack was on, with the weapon or a skill.
     pub attacked: Option<AgentId>,
     /// The way of all but the player.
@@ -521,6 +523,7 @@ impl Unit {
             is_fleshy: true,
             swing: None,
             aim: None,
+            skill_aim: None,
             attacked: None,
             way: None,
             around: Around::default(),

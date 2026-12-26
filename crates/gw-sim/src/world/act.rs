@@ -1746,6 +1746,9 @@ impl World {
         unit.lost_foe = false;
         let used = &unit.skills[slot].skill;
         if used.aim == Aim::Foe {
+            if used.kind != SkillKind::Attack {
+                unit.skill_aim = Some((target, self.now));
+            }
             // https://wiki.guildwars.com/wiki/Health_regeneration: all but shouts end what comes back by itself, and spells and signets do that
             // for the target too, also if they are stopped later
             let is_shout = used.kind == SkillKind::Shout;
