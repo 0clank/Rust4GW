@@ -58,6 +58,13 @@ pub struct Connection {
 }
 
 impl Connection {
+    /// Where the player is taken to the next map. That is close to the exit, but for a few it is long before it.
+    pub fn begins(&self) -> Position {
+        let mut early = early_exits(self.from);
+        let early = early.find(|early| early.at == self.at);
+        early.map_or(self.at, |early| early.begins)
+    }
+
     fn back(self) -> Self {
         Self {
             from: self.to,
@@ -232,6 +239,10 @@ mod tests {
             assert!(exits(*map).any(|exit| exit.at == early.at), "{map:?}");
             assert_eq!(early_exits(*map).filter(|it| it == early).count(), 1);
         }
+        // Bukdek Byway: to The Marketplace, and to Kaineng Center
+        let begins = |to| exits(MapId(240)).find(|exit| exit.to == MapId(to));
+        assert_eq!(begins(303).unwrap().begins(), at(-13837., -11274.));
+        assert_eq!(begins(194).unwrap().begins(), at(-6677., 20382.));
     }
 
     #[test]
