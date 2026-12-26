@@ -2032,6 +2032,7 @@ impl World {
                 count(&self.units[it]) >= count(own)
             }),
             OnlyIf::Killed => target.is_some_and(|it| !self.units[it].is_up()),
+            OnlyIf::WorstMorale => target.is_some_and(|it| self.units[it].has_worst_morale()),
             OnlyIf::HolderHealthier => target.zip(by.holder).is_some_and(|(target, holder)| {
                 self.units[holder].health > self.units[target].health
             }),

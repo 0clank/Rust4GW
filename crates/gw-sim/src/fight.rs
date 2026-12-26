@@ -1536,6 +1536,8 @@ pub enum OnlyIf {
     NoFewerEnchantments,
     /// The target is dead now.
     Killed,
+    /// The target has the highest death penalty.
+    WorstMorale,
     /// The target attacks.
     TargetAttacks,
     /// Whoever has the thing on that made this happen has more health than the target.

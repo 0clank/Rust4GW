@@ -11,7 +11,7 @@ use crate::ms;
 
 /// What each death costs.
 const DEATH_PENALTY: i32 = 15;
-pub(super) const WORST_MORALE: i32 = -60;
+const WORST_MORALE: i32 = -60;
 const BEST_MORALE: i32 = 10;
 /// So much experience takes off one percent.
 const EXPERIENCE_FOR_ONE: u32 = 75;
@@ -119,6 +119,10 @@ impl Unit {
             // https://wiki.guildwars.com/wiki/Energy: this can leave less than nothing
             self.energy += more_energy as f32;
         }
+    }
+
+    pub fn has_worst_morale(&self) -> bool {
+        self.toll.morale <= WORST_MORALE
     }
 
     pub fn set_morale(&mut self, percent: i32) {

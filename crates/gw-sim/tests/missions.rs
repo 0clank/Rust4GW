@@ -363,6 +363,27 @@ fn a_mission_can_take_morale_again_and_again() {
     assert_eq!(sim.morale(Member::Player).unwrap(), -6);
 }
 
+/// https://wiki.guildwars.com/wiki/Touch_of_Dhuum: it gives 15% each time, and whoever has 60% already dies.
+#[test]
+fn a_touch_can_give_a_death_penalty_and_kill_whoever_has_the_highest_one() {
+    let touched = |morale| {
+        let kills = Deed::new(Does::Destroy, To::Target).only_if(OnlyIf::WorstMorale);
+        let gives = Deed::new(Does::ChangeMorale(-15), To::Target);
+        let steals = Deed::new(Does::StealHealth(100), To::Target);
+        let touch = SimSkill::new(1, Effect::Nothing)
+            .energy(0)
+            .recharge(LONG)
+            .does(SkillKind::Other, Aim::Foe, [steals, kills, gives]);
+        let sim = start([angry(100.0).skill(touch)], []);
+        sim.world(|world| world.set_morale(Member::Player, morale));
+        wait(&sim, 5_000);
+        (sim.morale(Member::Player).unwrap(), me(&sim).is_dead())
+    };
+    assert_eq!(touched(0), (-15, false));
+    assert_eq!(touched(-50), (-60, false));
+    assert_eq!(touched(-60), (-60, true));
+}
+
 /// https://wiki.guildwars.com/wiki/Annihilator_Toss
 #[test]
 fn a_foe_is_thrown_only_into_ground_that_is_there() {

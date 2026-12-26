@@ -6,7 +6,6 @@ use gw_core::{Position, SkillId, range};
 
 use super::World;
 use super::fight::By;
-use super::morale::WORST_MORALE;
 use crate::fight::{Deed, Does, Gives, Immune, LaidWhat, SkillKind, Stay, To, When, Which};
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -50,7 +49,7 @@ impl World {
             unit.is_foe() && unit.is_up() && fighter.is_some_and(|it| it.needs_rest)
         };
         let own = &self.units[index];
-        if !own.is_party() || own.toll.morale > WORST_MORALE || !self.units.iter().any(needs_rest) {
+        if !own.is_party() || !own.has_worst_morale() || !self.units.iter().any(needs_rest) {
             return;
         }
         let Some(ghost) = self.ghost.clone() else {

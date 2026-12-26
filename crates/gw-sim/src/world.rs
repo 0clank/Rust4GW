@@ -42,7 +42,6 @@ use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkil
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
-use morale::WORST_MORALE;
 pub use places::{GroundEffect, GroundFor};
 
 /// Time passes in steps of this length.
@@ -1201,7 +1200,7 @@ impl World {
     // https://wiki.guildwars.com/wiki/Resurrection_Shrine and https://wiki.guildwars.com/wiki/Death_Penalty
     fn shrine_for_party(&self) -> Option<Position> {
         let party = &self.units[..self.party_size().min(self.units.len())];
-        if self.hard_mode && party.iter().all(|unit| unit.toll.morale <= WORST_MORALE) {
+        if self.hard_mode && party.iter().all(|unit| unit.has_worst_morale()) {
             return None;
         }
         let map = self.here()?;
