@@ -83,10 +83,21 @@ export interface Foe {
   by: { member: number } | { kind: number } | null;
 }
 
+/** How a mission went. Times are in seconds. */
+export interface Mission {
+  won: number | null;
+  /** "Master's reward". */
+  reward: string | null;
+  lost: { at: number; why: string } | null;
+  goals: { name: string; reached: number | null }[];
+  steps: { name: string; at: number }[];
+}
+
 export interface Run {
   is: "run";
   seed: number;
   error: string | null;
+  mission: Mission | null;
   seconds: number;
   way: number;
   killed: number;
@@ -132,7 +143,7 @@ export async function simulate(
   const answer = await fetch("/simulate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ map: team.map, runs, seed, party: game.partyFile(team) }),
+    body: JSON.stringify({ map: team.map, mode: team.mode, runs, seed, party: game.partyFile(team) }),
     signal,
   });
   if (!answer.body) throw new Error("The simulation gave no answer.");
@@ -147,7 +158,8 @@ export async function simulate(
   }
 }
 
-export const isCleared = (run: Run) => run.left === 0 && run.error === null;
+/** The mission is won, or the map has no foe left. */
+export const isSuccess = ({ mission, left, error }: Run) => (mission ? mission.won !== null : left === 0 && error === null);
 
 /** "Run 2". `first` is the seed of the first one. */
 export const capitalRun = (run: Run, first: number) => `Run ${run.seed - first + 1}`;
@@ -166,11 +178,17 @@ export function placeOf({ way, died }: Foe, now: number): [x: number, y: number]
 /** Foes of armies that are at war kill each other. */
 export const isKilledByFoes = ({ died, by }: Foe) => died !== null && by !== null && "kind" in by;
 
+/** Seconds until it was over. The party can wait for a while after a mission was lost. */
+export const lengthOf = ({ mission, seconds }: Run) => mission?.won ?? mission?.lost?.at ?? seconds;
+
 export function endOf(run: Run): string {
-  if (isCleared(run)) return "Cleared";
+  const { mission } = run;
+  if (mission?.won) return `Won, ${mission.reward?.toLowerCase()}`;
+  if (mission?.lost) return `Lost, because ${mission.lost.why}`;
+  if (isSuccess(run)) return "Cleared";
   if (run.error?.includes("wiped")) return "Gave up after the party died again and again";
   if (run.error) return `Stopped: ${run.error}`;
-  return `${count(run.left, "foe")} not reached`;
+  return mission ? "Not won" : `${count(run.left, "foe")} not reached`;
 }
 
 const all = <T>(items: T[], of: (item: T) => number) => items.reduce((sum, it) => sum + of(it), 0);
@@ -225,14 +243,23 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
   const size = run.members.length;
 
   // https://wiki.guildwars.com/wiki/Party_defeated: when all are dead at the same time
-  const wipes = run.shrines.length + (run.error?.includes("wiped") ? 1 : 0);
+  const { mission } = run;
+  const isEnd = run.error?.includes("wiped") || mission?.lost?.why === "the whole party died";
+  const wipes = run.shrines.length + (isEnd ? 1 : 0);
   const firstDead = deaths[0];
   if (wipes > 0 && firstDead) {
     const last = run.fights.find((fight) => new Set(fight.deaths.map((it) => it.member)).size === size) ?? firstDead.fight;
     const who = Object.keys(last.killed).length > 0 ? `, after it had killed ${listOf(last.killed)}` : ", and it had killed nobody";
     add("bad", `The whole party died ${wipes === 1 ? "once" : `${wipes} times`}. The first time was in the fight at ${clock(last.from)}${who}.`);
   }
-  if (run.left > 0) {
+  if (mission?.lost) add("bad", `The mission was lost after ${clock(mission.lost.at * 1_000)}, because ${mission.lost.why}.`);
+  if (mission && !mission.won) {
+    const missed = mission.goals.filter((it) => it.reached === null).map((it) => it.name);
+    if (missed.length > 0) add("bad", `Not reached: ${missed.join(", ")}.`);
+  }
+  if (mission?.won) add("good", `The mission was won after ${clock(mission.won * 1_000)}. That gives the ${mission.reward?.toLowerCase()}.`);
+  // Nobody has to kill all foes of a mission
+  if (run.left > 0 && !mission) {
     const left: Record<string, number> = {};
     for (const foe of run.foes.filter((it) => it.died === null)) {
       const { name } = run.kinds[foe.kind]!;
@@ -281,8 +308,11 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
     const isForMoments = set.uses.some((it) => it === "low_energy" || it === "danger" || it === "out_of_reach");
     if (isLong && !isTaken && !isForMoments) add("fair", `${you.name} never took weapon set ${number}, ${wordsOfSet(set)}.`);
   });
-  if (deaths.length === 0 && run.left === 0) add("good", "Nobody died.");
-  else if (wipes === 0) add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
+  if (deaths.length === 0) {
+    if (mission ? mission.won !== null : run.left === 0) add("good", "Nobody died.");
+  } else if (wipes === 0 && !mission?.lost) {
+    add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
+  }
   if (healed >= taken && taken > 0) {
     add("good", `Healing made up for all ${number(taken)} health that hits took from the party.`);
   }

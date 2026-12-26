@@ -74,6 +74,9 @@ export function withSet(member: Member, at: number): Member {
   return set ? { ...member, main: set.main, off: set.off } : member;
 }
 
+export const MODES = ["normal", "hard"] as const;
+export type Mode = (typeof MODES)[number];
+
 export interface Team {
   name: string;
   /** What to try with it, or why it fails. Of the examples, and for own notes. */
@@ -87,7 +90,9 @@ export interface Team {
   stones: string[];
   /** Ranks of titles that skills go by. */
   titles: Record<string, number>;
+  /** What the simulation plays: a map or a mission. */
   map: number;
+  mode: Mode;
 }
 
 export function noArmor(): Member["armor"] {
@@ -128,6 +133,7 @@ export function newTeam(basics: Basics): Team {
     stones: [],
     titles: readTitles(basics, null),
     map: 196,
+    mode: "hard",
   };
 }
 
@@ -215,5 +221,7 @@ export function readTeam(basics: Basics, value: unknown): Team | null {
     stones: list(value.stones).filter((it) => typeof it === "string"),
     titles: readTitles(basics, value.titles),
     map: whole(value.map, 1, 10_000, 196),
+    // Teams from before there was a choice played in hard mode
+    mode: value.mode === "normal" ? "normal" : "hard",
   };
 }

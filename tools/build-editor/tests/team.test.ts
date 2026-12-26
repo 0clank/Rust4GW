@@ -23,13 +23,14 @@ test("what is wrong in a file does not reach the page", () => {
     members: [gwen, { hero: null, profession: "monk", skills: [1, "2", -3], points: { "Healing Prayers": 99 } }, gwen],
     titles: { "Norn rank": 50, Nonsense: 3 },
     map: "196",
+    mode: "easy",
   })!;
   expect(read.members.map((it) => it.name)).toEqual(["You", "Gwen"]);
   expect(read.members[0]!.skills).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
   expect(read.members[0]!.points).toEqual({ "Healing Prayers": 12 });
   expect(read.titles["Norn rank"]).toBe(10);
   expect(read.titles).not.toHaveProperty("Nonsense");
-  expect(read.map).toBe(196);
+  expect(read).toMatchObject({ map: 196, mode: "hard" });
 });
 
 test("weapon sets and pets that cannot be are left out", () => {

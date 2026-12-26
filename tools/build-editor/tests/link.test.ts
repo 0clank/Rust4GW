@@ -26,7 +26,8 @@ test("a team comes back out of a link as it was", async () => {
     player("monk", { skills, otherSets: [set, { ...set, main: null, uses: [], skills: [] }] }),
     hero("Pyre Fierceshot", { pet: raven }),
   ]);
-  for (const shared of [full, own, more, team([player("warrior"), hero("Gwen", { secondary: "monk" })])]) {
+  const easier = { ...full, mode: "normal" as const };
+  for (const shared of [full, own, more, easier, team([player("warrior"), hero("Gwen", { secondary: "monk" })])]) {
     const link = await linkTo(game, { team: shared, simulation: null });
     expect(link).toMatch(/^#team=[\w-]+$/);
     expect(await readLink(game, link)).toEqual({ team: shared, simulation: null });
@@ -43,13 +44,13 @@ test("a link to a simulation has the numbers of its runs, and fits into a messag
   }
 });
 
-test("links from before weapon sets and pets still work", async () => {
+test("links from before weapon sets, pets and normal mode still work", async () => {
   // Version 2 as it was then: hero, name, template, headgear, armor and hands
   const armor = Array<number>(10).fill(0);
   const [monk] = lone.members;
   const old = packed([2, "Old", "", 196, [], [], [], {}, [[null, "Me", "OwAAAAAAAAAAAAAA", null, armor, null, null]]]);
   const read = await readLink(game, `#team=${old}`);
-  expect(read).toMatchObject({ team: { name: "Old", members: [{ ...monk, name: "Me" }] } });
+  expect(read).toMatchObject({ team: { name: "Old", mode: "hard", members: [{ ...monk, name: "Me" }] } });
 });
 
 test("links from before this format still work", async () => {

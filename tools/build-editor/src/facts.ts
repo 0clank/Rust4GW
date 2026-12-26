@@ -1,6 +1,8 @@
 // What the page knows about the game: skills, armor, weapons, consumables and maps. All of it comes from the database of the
 // repository and from the tables of `gw-data`, see server/facts.ts.
 
+import type { Mode } from "./team";
+
 /** A number of a skill: always the same, or one for each rank from 0 on. */
 export type Grows = number | number[];
 
@@ -139,11 +141,30 @@ export interface Hero {
   profession: string | null;
 }
 
+/** A map or a mission that the simulation can play. */
 export interface GameMap {
   id: number;
   name: string;
-  /** Foes of hard mode by name, the most frequent first. */
+  isMission: boolean;
+  /** So many can go in at most. Only known of missions. */
+  party: number | null;
+  modes: Record<Mode, OfMode>;
+  /** Which part of it was recorded, if not all. */
+  onlyPart: string | null;
+}
+
+export interface OfMode {
+  /** By name, the most frequent first. */
   foes: { name: string; count: number }[];
+  /** They stand where they were recorded in the other mode. */
+  isSeenInOther: boolean;
+  /** Of a mission: below how many seconds which reward is given. */
+  rewards: Rewards | null;
+}
+
+export interface Rewards {
+  masterBelow: number;
+  expertBelow: number;
 }
 
 /** Those who bless the player. */

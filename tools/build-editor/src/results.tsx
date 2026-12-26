@@ -14,14 +14,16 @@ import {
   endOf,
   findings,
   healingBy,
-  isCleared,
   isKilledByFoes,
+  isSuccess,
+  lengthOf,
   listOf,
   number,
   secondsInFights,
   tenths,
   type Death,
   type Fight,
+  type Mission,
   type OfSet,
   type OfSkill,
   type Run,
@@ -65,14 +67,15 @@ export function Results(props: {
   const { runs, team, map, ground } = session;
   const [seed, setSeed] = useState<number | null>(null);
   // The first run that failed tells more than one that went well
-  const run = runs.find((it) => it.seed === seed) ?? runs.find((it) => !isCleared(it)) ?? runs[0]!;
+  const run = runs.find((it) => it.seed === seed) ?? runs.find((it) => !isSuccess(it)) ?? runs[0]!;
   const found = useMemo(() => findings(game, team, run), [game, team, run]);
-  const cleared = runs.filter(isCleared).length;
+  const cleared = runs.filter(isSuccess).length;
   const shown = { game, team, run };
+  const [did, didNot] = run.mission ? ["won", "did not win"] : ["cleared", "did not clear"];
   const headline =
     runs.length === 1
-      ? `${team.name} ${cleared === 1 ? "cleared" : "did not clear"} ${map}`
-      : `${team.name} cleared ${map} in ${cleared === runs.length ? `all ${runs.length}` : `${cleared} of ${runs.length}`} runs`;
+      ? `${team.name} ${cleared === 1 ? did : didNot} ${map}`
+      : `${team.name} ${did} ${map} in ${cleared === runs.length ? `all ${runs.length}` : `${cleared} of ${runs.length}`} runs`;
 
   if (details) return <Details game={game} session={session} {...details} close={() => setDetails(null)} />;
   return (
@@ -115,7 +118,7 @@ export function Results(props: {
                   </button>
                 </td>
                 <td>{endOf(it)}</td>
-                <td class="number">{clock(it.seconds * 1_000)}</td>
+                <td class="number">{clock(lengthOf(it) * 1_000)}</td>
                 <td class="number">{clock(secondsInFights(it) * 1_000)}</td>
                 <td class="number">{it.killed}</td>
                 <td class="number">{it.left}</td>
@@ -137,12 +140,57 @@ export function Results(props: {
           ))}
         </ul>
       </section>
+      {run.mission && <Course mission={run.mission} />}
       {ground && <Ground key={run.seed} game={game} team={team} ground={ground} run={run} />}
       <Members {...shown} detail={(tab, who) => detail({ tab, who, seed: run.seed })} />
       <Fights {...shown} />
       <Foes {...shown} />
       <NotSimulated session={session} />
     </div>
+  );
+}
+
+/** The goals of a mission, and what happened in it when. */
+function Course({ mission }: { mission: Mission }) {
+  const { goals, steps } = mission;
+  return (
+    <section class="course">
+      <h3>How the mission went</h3>
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th>Goal</th>
+              <th class="number">Reached</th>
+            </tr>
+          </thead>
+          <tbody>
+            {goals.map((it) => (
+              <tr key={it.name}>
+                <td>{it.name}</td>
+                <td class="number">{it.reached === null ? "Not reached" : clock(it.reached * 1_000)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th>What happened</th>
+              <th class="number">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {steps.map((it) => (
+              <tr key={it.name}>
+                <td>{capital(it.name)}</td>
+                <td class="number">{clock(it.at * 1_000)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

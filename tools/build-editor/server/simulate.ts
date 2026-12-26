@@ -11,7 +11,10 @@ import { constants, createGzip } from "node:zlib";
 
 export const MOST_RUNS = 20;
 const LARGEST = 1_000_000;
-const PROGRAM = process.platform === "win32" ? "mcp.exe" : "mcp";
+/** All that the program says about how to use it fits in. */
+const MOST_WORDS = 50_000;
+/** The simulation. `home` is the folder of the repository. */
+export const programIn = (home: string) => join(home, "target/release", process.platform === "win32" ? "mcp.exe" : "mcp");
 const BUILD = "cargo build -p mcp --release";
 /** Milliseconds. A computer that needs longer than this for a simulation is stuck. */
 const LONGEST = 20 * 60_000;
@@ -66,6 +69,7 @@ export class Turns {
 
 interface Wanted {
   map: number;
+  mode: "normal" | "hard";
   runs: number;
   seed: number;
   party: object;
@@ -73,10 +77,11 @@ interface Wanted {
 
 function read(body: string): Wanted | null {
   try {
-    const { map, runs, seed, party } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
+    const { map, mode, runs, seed, party } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
     const isWhole = (it: unknown, most: number): it is number => Number.isInteger(it) && Number(it) >= 0 && Number(it) <= most;
     if (!isWhole(map, 100_000) || !isWhole(runs, MOST_RUNS) || !isWhole(seed, 2 ** 31)) return null;
-    return typeof party === "object" && party !== null ? { map, runs: Math.max(1, runs), seed, party } : null;
+    if (mode !== "normal" && mode !== "hard") return null;
+    return typeof party === "object" && party !== null ? { map, mode, runs: Math.max(1, runs), seed, party } : null;
   } catch {
     return null;
   }
@@ -116,7 +121,7 @@ export async function simulate(home: string, request: IncomingMessage, response:
   if (request.method !== "POST" || !isOwn(request)) return refuse(403, "Only the build editor can start simulations.");
   const wanted = read(await bodyOf(request));
   if (!wanted) return refuse(400, "This cannot be simulated.");
-  const program = join(home, "target/release", PROGRAM);
+  const program = programIn(home);
   if (!existsSync(program)) return refuse(503, `The simulation is not built yet. Run "${BUILD}" in the folder of Rust4GW.`);
 
   if (turns?.isFull) return refuse(503, "Too many simulations are waiting already. Try it again in a few minutes.");
@@ -140,7 +145,7 @@ export async function simulate(home: string, request: IncomingMessage, response:
 async function play(
   home: string,
   program: string,
-  { map, runs, seed, party }: Wanted,
+  { map, mode, runs, seed, party }: Wanted,
   answer: Writable,
   left: AbortSignal,
 ): Promise<string | null> {
@@ -150,18 +155,17 @@ async function play(
     await writeFile(file, JSON.stringify(party));
     if (left.aborted) return null;
     return await new Promise((done) => {
-      const played = spawn(
-        program,
-        ["simulate", String(map), "--party", file, "--runs", String(runs), "--seed", String(seed), "--json"],
-        { cwd: home, windowsHide: true, signal: left, timeout: LONGEST },
-      );
+      const options = ["--party", file, "--runs", String(runs), "--seed", String(seed), "--json"];
+      if (mode === "normal") options.push("--normal");
+      const how = { cwd: home, windowsHide: true, signal: left, timeout: LONGEST };
+      const played = spawn(program, ["simulate", String(map), ...options], how);
       let errors = "";
-      played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-4_000)));
+      played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-MOST_WORDS)));
       played.stdout.pipe(answer, { end: false });
       played.on("error", (error) => done(error.message));
       played.on("close", (code, signal) => {
-        // Older ones do not know the options, and say how to use them
-        const isOld = errors.includes("mcp simulate MAP") && !errors.includes("--party FILE");
+        // Older ones do not know the options, and say how to use them. Or they do not know what the file of a mission has
+        const isOld = /mcp simulate MAP(?![^]*\[--normal\])/.test(errors) || /world.missions.*unknown field/.test(errors);
         const why = isOld ? `The simulation is too old. Run "${BUILD}" in the folder of Rust4GW.` : errors.replace(/^Error: /, "");
         const silent = signal ? "The simulation took too long and was stopped." : "The simulation stopped without a word.";
         done(code === 0 ? null : why.trim() || silent);

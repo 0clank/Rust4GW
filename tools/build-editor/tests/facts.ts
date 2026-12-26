@@ -92,6 +92,7 @@ export const run = (more: Partial<Run>): Run => ({
   is: "run",
   seed: 0,
   error: null,
+  mission: null,
   seconds: 60,
   way: 0,
   killed: 1,

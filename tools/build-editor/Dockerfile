@@ -32,6 +32,7 @@ ENV NODE_ENV=production
 # The same folders as in the repository, with only what is read. No picture of the game is in here: see .dockerignore
 COPY world world
 COPY bots/auto bots/auto
+COPY bots/missions bots/missions
 COPY skills skills
 COPY crates/gw-data/src crates/gw-data/src
 COPY apps/mcp/src/simulate/summons.rs apps/mcp/src/simulate/summons.rs

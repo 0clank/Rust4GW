@@ -1,17 +1,19 @@
 // Lets the team play on a map, and shows how far it is.
 
 import { useRef, useState } from "preact/hooks";
-import type { Game } from "./numbers";
+import { capital, type Game } from "./numbers";
 import { Results } from "./results";
 import { mistakes, weakness } from "./rules";
-import { clock, count, HIGHEST_SEED, isCleared, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
-import type { Team } from "./team";
+import type { GameMap } from "./facts";
+import { clock, count, HIGHEST_SEED, isSuccess, lengthOf, listOf, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
+import { MODES, type Mode, type Team } from "./team";
 import { Choose } from "./ui";
 
 /** One press of the button: some runs of one team on one map. */
 export interface Session {
   number: number;
   team: Team;
+  /** "Jaya Bluffs in normal mode". */
   map: string;
   wanted: number;
   /** The seed of the first run. Each one has the next. */
@@ -29,6 +31,7 @@ export interface Session {
 }
 
 const MOST_KEPT = 12;
+const WORDS_OF_MODE: Record<Mode, string> = { normal: "normal mode", hard: "hard mode" };
 
 export interface Simulations {
   sessions: Session[];
@@ -48,7 +51,7 @@ export function useSimulations(game: Game): Simulations {
     const stop = new AbortController();
     playing.current = stop;
     const number = next.current++;
-    const map = game.facts.maps.find((it) => it.id === team.map)?.name ?? `Map ${team.map}`;
+    const map = `${game.facts.maps.find((it) => it.id === team.map)?.name ?? `Map ${team.map}`} in ${WORDS_OF_MODE[team.mode]}`;
     const begun: Session = {
       number,
       team,
@@ -140,8 +143,10 @@ export function Simulation(props: {
   const [runs, setRuns] = useState(simulations.sessions[0]?.wanted ?? 3);
   const [seed, setSeed] = useState(simulations.sessions[0]?.first ?? 0);
   const [chosen, setChosen] = useState<number | null>(null);
-  const map = game.facts.maps.find((it) => it.id === team.map);
-  const foes = map?.foes.reduce((all, it) => all + it.count, 0) ?? 0;
+  const { maps } = game.facts;
+  const map = maps.find((it) => it.id === team.map);
+  const choices = (isMission: boolean) =>
+    maps.filter((it) => it.isMission === isMission).map(({ id, name }) => ({ value: String(id), text: name }));
   const wrong = team.members.flatMap((it) => mistakes(game, it).map((text) => `${it.name}: ${text}`));
   const less = team.members.flatMap((it) => {
     const { ranks } = game.numbers(team, it);
@@ -162,11 +167,21 @@ export function Simulation(props: {
         }}
       >
         <Choose
-          label="Map"
+          label="Map or mission"
           value={String(team.map)}
-          groups={[{ choices: game.facts.maps.map(({ id, name }) => ({ value: String(id), text: name })) }]}
+          groups={[
+            { name: "Missions", choices: choices(true) },
+            { name: "Maps to clear", choices: choices(false) },
+          ]}
           choose={(id) => change({ ...team, map: Number(id) })}
         />
+        <div class="modes" role="group" aria-label="Mode">
+          {MODES.map((it) => (
+            <button key={it} type="button" aria-pressed={team.mode === it} onClick={() => change({ ...team, mode: it })}>
+              {capital(WORDS_OF_MODE[it])}
+            </button>
+          ))}
+        </div>
         <label>
           <span>Runs</span>
           <input
@@ -190,17 +205,19 @@ export function Simulation(props: {
         <button type="submit" class="act" disabled={running}>
           {running ? "Simulating" : "Simulate"}
         </button>
-        {map && (
-          <p class="quiet">
-            About {count(foes, "foe")} in hard mode, among them{" "}
-            {map.foes
-              .slice(0, 5)
-              .map((it) => it.name)
-              .join(", ")}
-            . The party goes out to kill all of them.
-          </p>
+        {map ? (
+          <About map={map} mode={team.mode} />
+        ) : (
+          <p class="quiet">This map cannot be simulated, because too little is known about it. Choose another one.</p>
         )}
       </form>
+      {map?.party && team.members.length > map.party && (
+        <div class="mistakes">
+          <p>
+            Only {map.party} can go into {map.name}, and this team has {team.members.length}. The simulation plays it all the same.
+          </p>
+        </div>
+      )}
       {wrong.length > 0 && (
         <div class="mistakes">
           <p>The game would not allow this team. The simulation plays it all the same.</p>
@@ -229,7 +246,7 @@ export function Simulation(props: {
               <tr>
                 <th>Team</th>
                 <th>Map</th>
-                <th class="number">Cleared</th>
+                <th class="number">Success</th>
                 <th class="number">Time</th>
                 <th class="number">Killed</th>
                 <th class="number">Deaths</th>
@@ -252,10 +269,45 @@ export function Simulation(props: {
       {session && session.runs.length > 0 && <Results key={session.number} game={game} session={session} open={open} share={share} />}
       {sessions.length === 0 && (
         <p class="empty">
-          Press Simulate to see how {team.name} does here: whether it clears the map, what each skill is good for, who dies and why.
+          Press Simulate to see how {team.name} does here: whether it {map?.isMission ? "wins the mission" : "clears the map"}, what
+          each skill is good for, who dies and why.
         </p>
       )}
     </div>
+  );
+}
+
+/** Who is there in this mode, what the party has to do, and what of it nobody knows for sure. */
+function About({ map, mode }: { map: GameMap; mode: Mode }) {
+  const { foes, isSeenInOther, rewards } = map.modes[mode];
+  const all = foes.reduce((sum, it) => sum + it.count, 0);
+  const some = Object.fromEntries(foes.map((it) => [it.name, it.count]));
+  return (
+    <p class="quiet">
+      {map.isMission ? (
+        <>
+          The party plays the mission by its goals. {all > 1 ? `Its foes: ${listOf(some, 5)}.` : ""}{" "}
+          {rewards && (
+            <>
+              Won in less than {clock(rewards.masterBelow * 1_000)} it gives the master’s reward, and in less than{" "}
+              {clock(rewards.expertBelow * 1_000)} the expert’s.
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          About {count(all, "foe")}: {listOf(some, 5)}. The party goes out to kill all of them.
+        </>
+      )}
+      {isSeenInOther && (
+        <>
+          {" "}
+          They were recorded in {WORDS_OF_MODE[mode === "normal" ? "hard" : "normal"]}. Here they stand at the same places, with the
+          levels, health and skills that the wiki has for {WORDS_OF_MODE[mode]}.
+        </>
+      )}
+      {map.onlyPart && ` Not all of this map is known yet: ${map.onlyPart}.`}
+    </p>
   );
 }
 
@@ -272,9 +324,9 @@ function Earlier({ session, isShown, show }: { session: Session; isShown: boolea
       </td>
       <td>{session.map}</td>
       <td class="number">
-        {runs.length > 0 ? `${runs.filter(isCleared).length} of ${runs.length}` : "Not over yet"}
+        {runs.length > 0 ? `${runs.filter(isSuccess).length} of ${runs.length}` : "Not over yet"}
       </td>
-      <td class="number">{runs.length > 0 ? clock(mean((it) => it.seconds) * 1_000) : ""}</td>
+      <td class="number">{runs.length > 0 ? clock(mean(lengthOf) * 1_000) : ""}</td>
       <td class="number">{runs.length > 0 ? `${Math.round(mean((it) => (100 * it.killed) / Math.max(1, it.killed + it.left)))}%` : ""}</td>
       <td class="number">{runs.length > 0 ? Math.round(deaths * 10) / 10 : ""}</td>
     </tr>

@@ -5,16 +5,19 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Facts } from "../src/facts.ts";
 import { readFacts } from "./facts.ts";
-import { simulate, type Turns } from "./simulate.ts";
+import { programIn, simulate, type Turns } from "./simulate.ts";
 
 /** Says whether it has answered. `home` is the folder of the repository. */
 export type Answers = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
 /** Without `turns`, everybody can play as much as they like at the same time. */
 export function answersFrom(home: string, turns?: Turns): Answers {
-  let read: { changed: number; facts: Promise<Facts> } | null = null;
+  let read: { changed: string; facts: Promise<Facts> } | null = null;
+  // The simulation says which maps it can play, also by the files of the missions
+  const sources = [join(home, "world/world.db"), join(home, "world/missions"), programIn(home)];
+  const timeOf = (path: string) => stat(path).then((it) => it.mtimeMs, () => 0);
   const facts = async () => {
-    const changed = (await stat(join(home, "world/world.db"))).mtimeMs;
+    const changed = (await Promise.all(sources.map(timeOf))).join(" ");
     if (read?.changed !== changed) {
       read = { changed, facts: readFacts(home) };
       read.facts.catch(() => (read = null));

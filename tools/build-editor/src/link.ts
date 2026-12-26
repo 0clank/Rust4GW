@@ -72,6 +72,8 @@ async function unpacked(game: Game, code: string): Promise<Team | null> {
 }
 
 function shortened(game: Game, team: Team): unknown[] {
+  // The last one is left out of most links
+  const mode = team.mode === "normal" ? [1] : [];
   const lower = game.basics.titles.filter((it) => team.titles[it.name] !== it.highest);
   return [
     VERSION,
@@ -83,6 +85,7 @@ function shortened(game: Game, team: Team): unknown[] {
     team.stones,
     Object.fromEntries(lower.map((it) => [it.name, team.titles[it.name]])),
     team.members.map((it) => shortMember(game, it)),
+    ...mode,
   ];
 }
 
@@ -105,9 +108,10 @@ function shortMember(game: Game, member: Member): unknown[] {
 
 /** What [`readTeam`] understands, which also looks whether all of it can be. */
 function lengthened(game: Game, value: unknown[]): unknown {
-  const [version, name, notes, map, consumables, blessings, stones, titles, members] = value;
+  const [version, name, notes, map, consumables, blessings, stones, titles, members, isNormal] = value;
   if (version !== VERSION || !Array.isArray(members)) return null;
-  return { name, notes, map, consumables, blessings, stones, titles, members: members.map((it) => longMember(game, it as unknown[])) };
+  const mode = isNormal === 1 ? "normal" : "hard";
+  return { name, notes, map, mode, consumables, blessings, stones, titles, members: members.map((it) => longMember(game, it as unknown[])) };
 }
 
 function longMember(game: Game, [hero, name, code, headgear, armor, main, off, sets, kind, evolution]: unknown[]): unknown {

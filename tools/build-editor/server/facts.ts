@@ -1,10 +1,14 @@
 // Reads everything that the page needs from world/world.db and from the tables of gw-data, once when the page is started.
 
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import initSqlJs, { type Database } from "sql.js";
-import type { Effect, Facts, Given, Grows, Hero, Side, Skill, UpgradeKind } from "../src/facts";
+import type { Effect, Facts, Given, Grows, Hero, OfMode, Side, Skill, UpgradeKind } from "../src/facts";
+import type { Mode } from "../src/team";
+import { programIn } from "./simulate.ts";
 
 type Row = Record<string, string | number | null>;
 
@@ -279,6 +283,45 @@ function readEvolutions(db: Database): Facts["evolutions"] {
   }));
 }
 
+/** What `mcp playable` tells about a map: apps/mcp/src/simulate/playable.rs. */
+interface Playable {
+  id: number;
+  name: string;
+  is_mission: boolean;
+  party: number | null;
+  rewards: Record<Mode, { master_below: number; expert_below: number } | null>;
+  normal: { foes: { name: string; count: number }[]; seen_in_other_mode: boolean };
+  hard: Playable["normal"];
+  only_part: string | null;
+}
+
+/** The maps and missions that the simulation can play, or `null` if it is not built or older than this question. */
+async function askForMaps(home: string): Promise<Facts["maps"] | null> {
+  try {
+    const { stdout } = await promisify(execFile)(programIn(home), ["playable"], { cwd: home, windowsHide: true, maxBuffer: 16_000_000 });
+    return readPlayable(stdout);
+  } catch {
+    return null;
+  }
+}
+
+export function readPlayable(lines: string): Facts["maps"] {
+  const all = lines.split("\n").filter((it) => it.trim() !== "").map((it) => JSON.parse(it) as Playable);
+  return all.map((it) => {
+    const ofMode = (mode: Mode): OfMode => {
+      const rewards = it.rewards[mode];
+      return {
+        foes: it[mode].foes,
+        isSeenInOther: it[mode].seen_in_other_mode,
+        rewards: rewards && { masterBelow: rewards.master_below, expertBelow: rewards.expert_below },
+      };
+    };
+    const modes = { normal: ofMode("normal"), hard: ofMode("hard") };
+    return { id: it.id, name: it.name, isMission: it.is_mission, party: it.party, modes, onlyPart: it.only_part };
+  });
+}
+
+/** Without the simulation the page can still show maps. Which of them it can play, only the simulation knows. */
 function readMaps(db: Database): Facts["maps"] {
   const found = new Map<number, Facts["maps"][number]>();
   const sql = `SELECT g.map, l.name, coalesce(f.name, 'Unknown foe') AS foe, count(*) AS count
@@ -287,9 +330,19 @@ function readMaps(db: Database): Facts["maps"] {
     WHERE g.hard = 1 GROUP BY g.map, foe ORDER BY l.name, count DESC`;
   for (const row of rows(db, sql)) {
     const id = Number(row.map);
-    const map = found.get(id) ?? { id, name: text(row.name), foes: [] };
-    map.foes.push({ name: text(row.foe), count: Number(row.count) });
-    found.set(id, map);
+    const foe = { name: text(row.foe), count: Number(row.count) };
+    const known = found.get(id);
+    if (known) {
+      known.modes.hard.foes.push(foe);
+      continue;
+    }
+    // Both modes have the same ones
+    const foes = [foe];
+    const modes = {
+      normal: { foes, isSeenInOther: true, rewards: null },
+      hard: { foes, isSeenInOther: false, rewards: null },
+    };
+    found.set(id, { id, name: text(row.name), isMission: false, party: null, modes, onlyPart: null });
   }
   return [...found.values()];
 }
@@ -355,12 +408,13 @@ function readWeapons(db: Database): Facts["weapons"] {
 export async function readFacts(home: string): Promise<Facts> {
   const source = (name: string) => readFile(join(home, name), "utf8");
   const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
-  const [data, skillInfo, heroes, attributes, summons] = await Promise.all([
+  const [data, skillInfo, heroes, attributes, summons, maps] = await Promise.all([
     readFile(join(home, "world/world.db")),
     source("crates/gw-data/src/generated/skill_info.rs"),
     source("crates/gw-data/src/generated/heroes.rs"),
     source("crates/gw-data/src/generated/attributes.rs"),
     source("apps/mcp/src/simulate/summons.rs"),
+    askForMaps(home),
   ]);
   const db = new sql.Database(data);
   try {
@@ -378,7 +432,7 @@ export async function readFacts(home: string): Promise<Facts> {
       stones: readStones(summons),
       animals: readAnimals(db),
       evolutions: readEvolutions(db),
-      maps: readMaps(db),
+      maps: maps ?? readMaps(db),
     };
   } finally {
     db.close();

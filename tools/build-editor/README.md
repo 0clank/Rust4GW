@@ -8,8 +8,8 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Weapon sets**: up to four for the player, as in the game, and for each one what it is for. See [below](#weapon-sets-and-pets).
 - **Pets**: which animal and which evolution, for the player and every hero with a skill that needs one.
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
-- **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
-  why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
+- **Simulation**: the team clears a map or plays a mission, in normal or hard mode, once or up to 20 times. The statistics show how it ended
+  and why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
   On the map foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes killed look different.
   [Everything in detail](#everything-in-detail) has a page of its own.
 - **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
@@ -28,7 +28,7 @@ npm run dev                    # then open http://localhost:5180
 
 The page stays on this computer: nobody else can open it. For a server there is a container: [docs/hosting.md](../../docs/hosting.md).
 Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
-"Copy link to this simulation" also takes the map, the number of runs and the chance along. The link holds all of that and the server
+"Copy link to this simulation" also takes the map, the mode, the number of runs and the chance along. The link holds all of that and the server
 stores nothing, so whoever opens it sees the same runs played again. After an update of the simulation they can end in another way.
 
 ## Where it has its facts from
@@ -40,6 +40,9 @@ tables of `gw-data`. Nothing about the game is written down here a second time.
 Pictures, costs and descriptions of skills are shown as the Guild Wars Wiki has them. The browser loads them from there (`src/wiki.ts`), and
 they are kept neither in this repository nor by the server of the page. Until the wiki has answered, or without it, the page shows initials,
 and costs and effects as the database has them. Searching, sorting and the simulation always go by the database.
+
+Which maps and missions can be chosen, `mcp playable` says: those with recorded foes, and those with a file in `world/missions`. A new one is
+there when the page is loaded again. While the program is not built, the page has the maps of the database, but no missions.
 
 The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
 weapons and food in them. So the numbers on the page are those that are simulated.

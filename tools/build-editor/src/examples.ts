@@ -23,6 +23,7 @@ export function examples(game: Game): Example[] {
     name,
     notes,
     map,
+    mode: "hard",
     members: members.map((it) => memberFrom(game, it)),
     consumables: items.map((item) => {
       const known = game.facts.consumables.find((it) => it.item === item);

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { findings, listOf, placeOf, simulate, type Foe, type Line, type Run } from "../src/runs";
+import { endOf, findings, isSuccess, lengthOf, listOf, placeOf, simulate, type Foe, type Line, type Mission, type Run } from "../src/runs";
 import type { Use } from "../src/team";
 import { attack, fight, game, held, hero, member, player, run, skill, team } from "./facts";
 
@@ -29,6 +29,31 @@ test("says why a party died", () => {
     "The party lost 1,000 health in hits, and was healed for only 100.",
     "Died most often: Gwen (4 times).",
     "Gwen had fewer than 5 energy for 45% of the time in fights.",
+  ]);
+});
+
+test("a mission is won by its goals, not by killing every foe", () => {
+  const lone = team([player("warrior")]);
+  const goals = [{ name: "Kill Shiro Tagachi", reached: 74 }];
+  const won: Mission = { won: 74, reward: "Expert's reward", lost: null, goals, steps: [] };
+  const good = run({ mission: won, left: 3 });
+  expect([isSuccess(good), endOf(good)]).toEqual([true, "Won, expert's reward"]);
+  expect(findings(game, lone, good).map((it) => it.text)).toEqual([
+    "The mission was won after 1:14. That gives the expert's reward.",
+    "Nobody died.",
+  ]);
+
+  // The party goes on after a single death, but not after that of Master Togo
+  const lost = { at: 65, why: "Master Togo died" };
+  const missed = [{ name: "Kill Shiro Tagachi", reached: null }];
+  const deaths = [{ t: 5_000, member: 0, by: "Yeti", skill: 0, hits: [] }];
+  const bad = run({ mission: { won: null, reward: null, lost, goals: missed, steps: [] }, fights: [{ ...fight(0), deaths }] });
+  expect([isSuccess(bad), endOf(bad)]).toEqual([false, "Lost, because Master Togo died"]);
+  // Then the party waits
+  expect(lengthOf({ ...bad, seconds: 248 })).toBe(65);
+  expect(findings(game, lone, bad).map((it) => it.text)).toEqual([
+    "The mission was lost after 1:05, because Master Togo died.",
+    "Not reached: Kill Shiro Tagachi.",
   ]);
 });
 
