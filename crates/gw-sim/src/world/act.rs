@@ -8,7 +8,6 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 use super::bodies::TOUCHING;
 use super::choose::Only;
 use super::items::{PICK_UP_RANGE, PICKS_UP};
-use super::shots::lands_after;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
 use crate::fight::{Aim, Immune, SkillKind};
@@ -1307,9 +1306,8 @@ impl World {
         let cost = unit.cost_of(slot);
         let used = &unit.skills[slot].skill;
         let skill = &used.data;
-        let is_attack = unit.fighter.is_some() && used.kind == SkillKind::Attack;
-        let time = if is_attack {
-            lands_after(unit.time_of_attack(used))
+        let time = if let Some(time) = unit.strikes_after(used) {
+            time
         } else if skill.activation.is_zero() && skill.weapon != 0 {
             unit.attack_time()
         } else if is_half {
