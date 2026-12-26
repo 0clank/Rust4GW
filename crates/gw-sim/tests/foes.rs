@@ -201,25 +201,20 @@ fn foes_and_heroes_keep_up_only_some_skills_outside_of_fights() {
     assert_eq!((times_used(&sim, 2), times_used(&sim, 4)), (0, 0));
 }
 
-/// Heroes use Life whenever it is ready, https://wiki.guildwars.com/wiki/Life. Recorded foes did so only in fights, and half of 213 times
-/// within 300 of the party.
+/// Foes use Life whenever it is ready, as heroes do, https://wiki.guildwars.com/wiki/Life. Recorded Afflicted Ritualists did so again every
+/// 21 s, with the party and every fight far away.
 #[test]
-fn foes_do_not_renew_life_outside_of_fights() {
-    let life = |id| {
-        let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(20_000))), To::Own);
-        let life = SimSkill::new(id, Effect::Nothing).activation(ms(500));
-        life.does(SkillKind::Ritual, Aim::Own, [spirit]).renewed()
-    };
-    let with_energy = Fighter::new(20).energy(40);
-    let foe = |x| Foe::at(x, 0.0).fighter(with_energy.clone()).skill(life(1));
-    let map = |x| Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(x));
-    let uses = |x| {
-        let sim = Scenario::new(map(x)).start();
-        wait(&sim, 10_000);
-        times_used(&sim, 1)
-    };
-    assert_eq!(uses(FAR), 0);
-    assert!(uses(900.0) > 0);
+fn foes_renew_life_outside_of_fights_too() {
+    let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(20_000))), To::Own);
+    let life = SimSkill::new(1, Effect::Nothing).activation(ms(500));
+    let life = life.does(SkillKind::Ritual, Aim::Own, [spirit]).renewed();
+    let life = life.recharge(ms(20_000));
+    let foe = Foe::at(FAR, 0.0).fighter(Fighter::new(20).energy(40));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe.skill(life));
+    let sim = Scenario::new(map).start();
+    wait(&sim, 70_000);
+    let uses = times_used(&sim, 1);
+    assert!((3..=4).contains(&uses), "{uses}");
 }
 
 /// So many times damage, a second apart, to all within 240 of where the target stood.

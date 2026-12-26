@@ -1231,8 +1231,16 @@ impl<'a> Loader<'a> {
             });
             let own: Vec<u32> = own.copied().collect();
             let made = own.into_iter();
-            made.filter_map(|id| self.skill(id, weapon.reach, &Arc::default(), &rank))
-                .collect()
+            made.filter_map(|id| {
+                let made = self.skill(id, weapon.reach, &Arc::default(), &rank)?;
+                Some(
+                    match prepares::is_kept_up_by_foes(skill_name(SkillId(id))) {
+                        true => made.kept_up(),
+                        false => made,
+                    },
+                )
+            })
+            .collect()
         };
         for skill in read(&bar) {
             foe = foe.skill(skill);
