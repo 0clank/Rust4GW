@@ -27,7 +27,9 @@ mod running;
 mod shrines;
 mod single_skills;
 mod skills_of_healers;
+mod statistics;
 mod summons;
+mod team;
 mod weapon_fighters;
 mod weapons;
 mod words;
@@ -60,6 +62,7 @@ use gw_sim::{
 use builds::Skills;
 use camps::Camp;
 use gear::{Gear, Wearer};
+use team::Team;
 
 type Answer<T> = Result<T, String>;
 
@@ -273,6 +276,10 @@ pub struct Options {
     in_order: bool,
     /// Summoning stones that the player carries, by the names of the items.
     stones: Vec<String>,
+    /// A file with a party that somebody has put together, see [`team`].
+    party: Option<PathBuf>,
+    /// Prints the statistics of each run as a line of JSON as soon as it is over.
+    json: bool,
 }
 
 impl Options {
@@ -287,6 +294,8 @@ impl Options {
             bot: None,
             in_order: false,
             stones: Vec::new(),
+            party: None,
+            json: false,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -303,6 +312,14 @@ impl Options {
             }
             if argument == "--skills-in-order" {
                 options.in_order = true;
+                continue;
+            }
+            if argument == "--party" {
+                options.party = Some(arguments.next()?.into());
+                continue;
+            }
+            if argument == "--json" {
+                options.json = true;
                 continue;
             }
             if argument == "--with" {
@@ -332,7 +349,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         None => None,
     };
     let map = loader.map(id, came_in)?;
-    let party = loader.party(options.team.as_deref())?;
+    let chosen = options.party.as_deref().map(Team::read).transpose()?;
+    let party = match &chosen {
+        Some(team) => loader.chosen_party(team)?,
+        None => loader.party(options.team.as_deref())?,
+    };
     let titles = loader.title_stays()?;
     let food = loader.food()?;
     let feast = gw_data::ITEMS.id(FEAST).ok_or("there is no feast")?;
@@ -342,6 +363,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let given = options.with.iter().map(|name| loader.given(name));
     let given = given.collect::<Answer<Vec<_>>>()?;
     let stones = options.stones.iter();
+    let stones = stones.chain(chosen.iter().flat_map(|team| &team.stones));
     let stones = stones.map(|name| loader.stones(name, STONES, LEVEL_OF_PLAYER));
     let stones = stones.collect::<Answer<Vec<_>>>()?;
     let ghost = match loader.needs_ghosts {
@@ -358,12 +380,16 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         return Err(problems.join("\n"));
     }
     let rules = choices.skill_rules.filter(|_| !options.in_order);
+    let names = loader.names_of_foes();
+    if options.json {
+        println!("{}", statistics::map(home, &map)?);
+    }
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
         let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
         choices.skill_rules = rules.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
-        choices.allowed.feast = true;
+        choices.allowed.feast = !food.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let mut scenario = Scenario::new(map.build()).player(party.0.clone());
         for (hero, character) in &party.1 {
@@ -391,6 +417,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let places = walked.clone();
         sim.world(|world| follow(world, places));
         let seen = options.events.as_ref().map(|_| events::watch(&sim));
+        let watched = options.json.then(|| statistics::watch(&sim, seed, size));
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
         let mut run = Run::read(&sim.log(), size);
@@ -402,7 +429,14 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let left = sim.world(|world| world.foes());
         run.hidden = sim.world(|world| world.hidden_foes()) as u32;
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
-        Ok((run, ended.err().map(|error| error.to_string())))
+        let error = ended.err().map(|error| error.to_string());
+        if let Some(watched) = watched {
+            println!(
+                "{}",
+                statistics::tell(&sim, &watched, &run, &names, &error)?
+            );
+        }
+        Ok((run, error))
     };
     let mut out = String::new();
     let mut runs = Vec::new();
@@ -426,6 +460,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             }
             runs.push(run);
         }
+    }
+    if options.json {
+        return statistics::end(&loader.missing);
     }
     if runs.len() > 1 {
         let _ = writeln!(out, "On average: {}", Run::average(&runs));
@@ -768,6 +805,10 @@ struct Loader<'a> {
     missing: BTreeMap<String, BTreeSet<String>>,
     /// Somebody on the map has to be put to rest.
     needs_ghosts: bool,
+    /// The effects of all consumables that the party uses.
+    used: Vec<u32>,
+    /// The party is not from a recording, and has no more ranks than its armor and consumables give.
+    is_chosen: bool,
 }
 
 impl<'a> Loader<'a> {
@@ -793,7 +834,16 @@ impl<'a> Loader<'a> {
                 .collect(),
             missing: BTreeMap::new(),
             needs_ghosts: false,
+            used: USED.to_vec(),
+            is_chosen: false,
         })
+    }
+
+    /// By model.
+    fn names_of_foes(&self) -> BTreeMap<u32, String> {
+        let kinds = self.kinds.iter();
+        let named = kinds.filter_map(|(model, kind)| Some((*model, kind.name.clone()?)));
+        named.collect()
     }
 
     /// Reads what the database has about these skills of the game.
@@ -886,7 +936,7 @@ impl<'a> Loader<'a> {
 
     fn used(&self) -> Answer<Vec<Consumable>> {
         let mut all = world::consumables(self.home)?;
-        all.retain(|it| USED.contains(&it.effect));
+        all.retain(|it| self.used.contains(&it.effect));
         Ok(all)
     }
 
@@ -1472,6 +1522,9 @@ impl<'a> Loader<'a> {
     /// Here they come from the enchantment itself.
     fn without_own_ranks(&self, build: &SeenBuild) -> SeenBuild {
         let mut build = build.clone();
+        if self.is_chosen {
+            return build;
+        }
         let used = build.skills.iter().filter(|id| !is_seldom(&build, id));
         let used: Vec<_> = used.filter_map(|id| self.skills.get(id)).collect();
         for skill in used {
@@ -1582,7 +1635,7 @@ impl<'a> Loader<'a> {
             .speed(SPEED)
             .moves_faster((faster * 100.0 - 100.0).round() as u32);
         let fighter = bonuses::of_fighter(fighter, rank);
-        let held = weapons::of_character(&build.worn, &build.ranks, &self.weapons);
+        let held = weapons::of_character(build, &self.weapons);
         let mut fighter = match &held {
             Some(held) => held.of_fighter(fighter, held.attribute.as_deref().map(rank)),
             None => fighter,
@@ -2340,6 +2393,10 @@ mod tests {
         assert_eq!(options.bot, Some(PathBuf::from("sweep.json")));
         assert!(options.in_order);
         assert_eq!(options.runs, 2);
+        let options = read("235 --party team.json --json").unwrap();
+        assert_eq!(options.party, Some(PathBuf::from("team.json")));
+        assert!(options.json);
+        assert!(read("238 --party").is_none());
         assert!(read("238 --team").is_none());
         assert!(read("238 --runs 0").is_none());
         assert!(read("238 --run 5").is_none());

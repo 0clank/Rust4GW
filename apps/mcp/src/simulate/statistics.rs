@@ -1,0 +1,805 @@
+//! What happened in a simulated run, in numbers, for a program that shows them. Each is one line of JSON: the map at first, how far
+//! each run is, each run when it is over, and at the end what could not be simulated.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use gw_core::{AgentId, SkillId};
+use gw_record::world;
+use gw_sim::{Entry, Happened, Sim, Who, World};
+use serde::Serialize;
+use serde_json::json;
+
+use super::{Answer, CALM, Place, Run};
+
+/// Between two looks at the party.
+const EVERY: Duration = Duration::from_millis(500);
+/// So many looks between two lines that tell how far the run is.
+const TELLS: usize = 60;
+/// So many looks between two places on the way that are told.
+const APART: usize = 4;
+/// Whoever hit last before somebody died has killed it, if it was not longer ago.
+const KILLS_WITHIN: Duration = Duration::from_secs(10);
+/// So many hits before a death are told.
+const LAST_HITS: usize = 6;
+/// Too little energy for most skills.
+const LOW_ENERGY: f32 = 5.0;
+
+/// The skill that everything without one counts as, such as attacks with the weapon.
+const NONE: SkillId = SkillId(0);
+
+/// Somebody that was seen.
+struct Seen {
+    who: Who,
+    model: u32,
+    level: u8,
+    at: (i32, i32),
+    /// For spirits and minions.
+    made_by: Option<(AgentId, SkillId)>,
+}
+
+/// The party at one moment.
+struct Look {
+    at: (i32, i32),
+    members: Vec<State>,
+}
+
+/// Everything is 0 for the dead.
+#[derive(Clone, Default)]
+struct State {
+    /// From 0 to 1.
+    health: f32,
+    energy: f32,
+    most_energy: u32,
+    has_on: Vec<SkillId>,
+}
+
+#[derive(Default)]
+pub struct Watched {
+    seed: u64,
+    members: u32,
+    seen: BTreeMap<AgentId, Seen>,
+    looks: Vec<Look>,
+}
+
+type Shared = Arc<Mutex<Watched>>;
+
+/// Looks at the party again and again, and tells now and then how far it is.
+pub fn watch(sim: &Sim, seed: u64, members: u32) -> Shared {
+    let watched = Shared::new(Mutex::new(Watched {
+        seed,
+        members,
+        ..Watched::default()
+    }));
+    let own = watched.clone();
+    sim.world(|world| look(world, own));
+    watched
+}
+
+fn whole(at: gw_core::Position) -> (i32, i32) {
+    (at.x.round() as i32, at.y.round() as i32)
+}
+
+fn look(world: &mut World, watched: Shared) {
+    if let (Some(player), Ok(mut watched)) = (world.player(), watched.lock()) {
+        let mut members = vec![State::default(); watched.members as usize];
+        // All foes from the start, and also those that nobody ever meets
+        let foes = world.foes().into_iter();
+        let foes = foes.map(|foe| (Who::Foe, foe));
+        let fighting = world.fighting().into_iter();
+        let fighting: Vec<_> = fighting.map(|(who, _, agent, _)| (who, agent)).collect();
+        for (who, agent) in fighting.iter().cloned().chain(foes) {
+            watched.seen.entry(agent.id).or_insert_with(|| Seen {
+                who,
+                model: agent.model.0,
+                level: agent.level,
+                at: whole(agent.position),
+                made_by: world.made_by(agent.id),
+            });
+        }
+        for (_, agent) in fighting {
+            let member = agent.id.0.checked_sub(1).map(|it| it as usize);
+            if let Some(state) = member.and_then(|it| members.get_mut(it)) {
+                *state = State {
+                    health: agent.health,
+                    energy: agent.energy * agent.max_energy as f32,
+                    most_energy: agent.max_energy,
+                    has_on: world.staying_on(agent.id),
+                };
+            }
+        }
+        watched.looks.push(Look {
+            at: whole(player.position),
+            members,
+        });
+        if watched.looks.len().is_multiple_of(TELLS) {
+            let (dead, left): (Vec<_>, Vec<_>) =
+                world.foes().into_iter().partition(|foe| foe.is_dead());
+            let line = json!({
+                "is": "progress",
+                "seed": watched.seed,
+                "seconds": watched.looks.len() as u64 * EVERY.as_millis() as u64 / 1_000,
+                "killed": dead.len(),
+                "left": left.len(),
+            });
+            println!("{line}");
+        }
+    }
+    world.after(EVERY, |world| look(world, watched));
+}
+
+/// The ground of a map, to draw it. Each piece has y, left and right of its upper side, and then those of the lower side.
+pub fn map(home: &Path, map: &Place) -> Answer<String> {
+    let ground = world::ground(home, map.id.0)?;
+    let pieces = ground.iter().flat_map(|it| &it.pieces);
+    let pieces: Vec<_> = pieces
+        .map(|(_, [a, b, c], [d, e, f])| [a, b, c, d, e, f])
+        .collect();
+    let line = json!({
+        "is": "map",
+        "id": map.id.0,
+        "start": whole(map.start),
+        "shrines": map.shrines.iter().map(|(at, _)| whole(*at)).collect::<Vec<_>>(),
+        "pieces": pieces,
+    });
+    Ok(line.to_string())
+}
+
+/// `missing`: by skill, what of it is not simulated.
+pub fn end(missing: &BTreeMap<String, BTreeSet<String>>) -> Answer<String> {
+    Ok(json!({ "is": "end", "missing": missing }).to_string())
+}
+
+fn tenths<S: serde::Serializer>(number: &f32, to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_f64((f64::from(*number) * 10.0).round() / 10.0)
+}
+
+/// What a skill did for one member of the party. With what its spirits and minions did, which counts for the skill that made them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+struct OfSkill {
+    used: u32,
+    /// Stopped, or without a target in the end.
+    failed: u32,
+    hits: u32,
+    #[serde(serialize_with = "tenths")]
+    damage: f32,
+    /// By conditions and hexes, bit by bit.
+    #[serde(serialize_with = "tenths")]
+    worn_down: f32,
+    /// Also what was more than somebody had lost.
+    #[serde(serialize_with = "tenths")]
+    healing: f32,
+    energy_paid: u32,
+    energy_got: u32,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+struct OfMember {
+    deaths: u32,
+    interrupted: u32,
+    knocked_down: u32,
+    /// Health that it lost by hits, and bit by bit.
+    #[serde(serialize_with = "tenths")]
+    taken: f32,
+    #[serde(serialize_with = "tenths")]
+    worn_down: f32,
+    #[serde(serialize_with = "tenths")]
+    was_healed: f32,
+    /// In fights, and as long as it was alive.
+    #[serde(serialize_with = "tenths")]
+    mean_energy: f32,
+    most_energy: u32,
+    /// Percent of that time.
+    #[serde(serialize_with = "tenths")]
+    without_energy: f32,
+    skills: BTreeMap<u32, OfSkill>,
+    /// By skill, percent of its time in fights.
+    effects: BTreeMap<u32, u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct LastHit {
+    /// Milliseconds before the death.
+    before: u64,
+    by: String,
+    skill: u32,
+    #[serde(serialize_with = "tenths")]
+    points: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct Death {
+    /// Milliseconds since the start.
+    t: u64,
+    member: u32,
+    /// Nobody, if it was hurt too long ago.
+    by: Option<String>,
+    skill: u32,
+    hits: Vec<LastHit>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+struct Fight {
+    /// Milliseconds since the start.
+    from: u64,
+    to: u64,
+    at: (i32, i32),
+    #[serde(serialize_with = "tenths")]
+    dealt: f32,
+    #[serde(serialize_with = "tenths")]
+    taken: f32,
+    #[serde(serialize_with = "tenths")]
+    healed: f32,
+    /// By name.
+    killed: BTreeMap<String, u32>,
+    deaths: Vec<Death>,
+    /// When, which member and which skill.
+    used: Vec<(u64, u32, u32)>,
+}
+
+#[derive(Debug, Serialize)]
+struct OfFoe {
+    /// Place in the list of kinds.
+    kind: usize,
+    at: (i32, i32),
+    /// Milliseconds since the start. `None` if it is still alive.
+    died: Option<u64>,
+}
+
+/// All foes with the same name and level.
+#[derive(Debug, Default, Serialize)]
+struct OfKind {
+    name: String,
+    level: u8,
+    /// Damage to the party, and to its spirits, minions and allies.
+    #[serde(serialize_with = "tenths")]
+    to_party: f32,
+    #[serde(serialize_with = "tenths")]
+    to_others: f32,
+    /// Members of the party that died by it.
+    kills: u32,
+    skills: BTreeMap<u32, OfSkill>,
+}
+
+/// The skills of a member of the party, of a kind of foe, or of nobody who counts.
+#[derive(Clone, Copy)]
+enum Owner {
+    Member(usize),
+    Kind(usize),
+}
+
+struct Names<'a> {
+    seen: &'a BTreeMap<AgentId, Seen>,
+    of_models: &'a BTreeMap<u32, String>,
+    members: u32,
+}
+
+impl Names<'_> {
+    /// Whom somebody belongs to, and with which skill it was made.
+    fn master(&self, id: AgentId) -> (AgentId, Option<SkillId>) {
+        let made_by = self.seen.get(&id).and_then(|it| it.made_by);
+        made_by.map_or((id, None), |(master, skill)| (master, Some(skill)))
+    }
+
+    fn member(&self, id: AgentId) -> Option<usize> {
+        (1..=self.members)
+            .contains(&id.0)
+            .then(|| id.0 as usize - 1)
+    }
+
+    fn of_foe(&self, id: AgentId) -> (String, u8) {
+        let Some(seen) = self.seen.get(&id) else {
+            return ("Somebody unknown".into(), 0);
+        };
+        let name = self.of_models.get(&seen.model).cloned();
+        let name = name.unwrap_or_else(|| format!("Foe {}", seen.model));
+        (name, seen.level)
+    }
+}
+
+/// One line about a run that is over. `names` are those of foes, by model.
+pub fn tell(
+    sim: &Sim,
+    watched: &Shared,
+    run: &Run,
+    names: &BTreeMap<u32, String>,
+    error: &Option<String>,
+) -> Answer<String> {
+    let watched = watched.lock().map_err(|error| error.to_string())?;
+    let arrows: Vec<_> = sim.world(|world| world.lost_to_arrows().collect());
+    let names = Names {
+        seen: &watched.seen,
+        of_models: names,
+        members: watched.members,
+    };
+    let told = Told::read(&sim.log(), &arrows, &watched, &names);
+    let looks = || watched.looks.iter().step_by(APART);
+    let part = |it: f32| (it * 100.0).round() as u32;
+    let line = json!({
+        "is": "run",
+        "seed": watched.seed,
+        "error": error,
+        "seconds": run.lasted.as_secs(),
+        "way": run.way,
+        "killed": run.foes_died,
+        "left": run.left,
+        "hidden": run.hidden,
+        "members": told.members,
+        "fights": told.fights,
+        "kinds": told.kinds,
+        "foes": told.foes,
+        "shrines": told.shrines,
+        "looks": {
+            "every": (EVERY * APART as u32).as_millis() as u64,
+            "at": looks().map(|it| it.at).collect::<Vec<_>>(),
+            "health": looks().map(|it| {
+                it.members.iter().map(|it| part(it.health)).collect::<Vec<_>>()
+            }).collect::<Vec<_>>(),
+        },
+    });
+    Ok(line.to_string())
+}
+
+#[derive(Debug, Default)]
+struct Told {
+    members: Vec<OfMember>,
+    kinds: Vec<OfKind>,
+    foes: Vec<OfFoe>,
+    fights: Vec<Fight>,
+    /// When and where all were dead and came back.
+    shrines: Vec<(u64, (i32, i32))>,
+}
+
+impl Told {
+    fn read(
+        log: &[Entry],
+        arrows: &[(Who, AgentId, SkillId, f32)],
+        watched: &Watched,
+        names: &Names,
+    ) -> Self {
+        let mut told = Self {
+            members: vec![OfMember::default(); names.members as usize],
+            ..Self::default()
+        };
+        let mut kinds: BTreeMap<(String, u8), usize> = BTreeMap::new();
+        let mut kind_of = BTreeMap::new();
+        let mut died_at = BTreeMap::new();
+        for (id, _) in watched.seen.iter().filter(|(_, it)| it.who == Who::Foe) {
+            let own = names.of_foe(*id);
+            let next = kinds.len();
+            let kind = *kinds.entry(own.clone()).or_insert(next);
+            if kind == next {
+                told.kinds.push(OfKind {
+                    name: own.0,
+                    level: own.1,
+                    ..OfKind::default()
+                });
+            }
+            kind_of.insert(*id, kind);
+        }
+        told.read_fights(log, watched);
+        let owner = |by: AgentId| {
+            let (master, made_with) = names.master(by);
+            let member = names.member(master).map(Owner::Member);
+            let owner = member.or(kind_of.get(&master).copied().map(Owner::Kind));
+            (owner, made_with)
+        };
+        let mut last: BTreeMap<AgentId, VecDeque<(Duration, AgentId, SkillId, f32)>> =
+            BTreeMap::new();
+        for entry in log {
+            let t = entry.at.as_millis() as u64;
+            match &entry.what {
+                Happened::Hurt {
+                    target,
+                    who,
+                    by,
+                    points,
+                    skill,
+                    ..
+                } => {
+                    let (owner, made_with) = owner(*by);
+                    let skill = made_with.unwrap_or(*skill);
+                    let is_ours = !matches!(who, Who::Foe | Who::SpiritOfFoe | Who::MinionOfFoe);
+                    let fight = told.fight_at(t);
+                    if let Some(member) = names.member(*target) {
+                        told.members[member].taken += points;
+                        let hits = last.entry(*target).or_default();
+                        hits.push_back((entry.at, *by, skill, *points));
+                        if hits.len() > LAST_HITS {
+                            hits.pop_front();
+                        }
+                        if let Some(fight) = fight {
+                            told.fights[fight].taken += points;
+                        }
+                    }
+                    match (owner, is_ours) {
+                        (Some(Owner::Member(_)), false) => {
+                            if let (Some(fight), Who::Foe) = (fight, who) {
+                                told.fights[fight].dealt += points;
+                            }
+                        }
+                        (Some(Owner::Kind(kind)), true) => {
+                            let kind = &mut told.kinds[kind];
+                            match who {
+                                Who::Party => kind.to_party += points,
+                                _ => kind.to_others += points,
+                            }
+                        }
+                        // What it costs a spirit to heal, and foes that fight each other
+                        _ => continue,
+                    }
+                    // Only damage to foes counts for a skill, and not that to their spirits, as in the text
+                    if is_ours || *who == Who::Foe {
+                        told.of_skill(owner, skill, |it| {
+                            it.hits += 1;
+                            it.damage += points;
+                        });
+                    }
+                }
+                Happened::Healed {
+                    target,
+                    by,
+                    skill,
+                    points,
+                } => {
+                    let (owner, made_with) = owner(*by);
+                    let skill = if *skill == NONE {
+                        made_with.unwrap_or(NONE)
+                    } else {
+                        *skill
+                    };
+                    told.of_skill(owner, skill, |it| it.healing += points);
+                    if let Some(member) = names.member(*target) {
+                        told.members[member].was_healed += points;
+                        if let Some(fight) = told.fight_at(t) {
+                            told.fights[fight].healed += points;
+                        }
+                    }
+                }
+                Happened::Energised {
+                    target,
+                    skill,
+                    points,
+                } => told.of_skill(owner(*target).0, *skill, |it| it.energy_got += points),
+                Happened::Paid { by, skill, energy } => {
+                    told.of_skill(owner(*by).0, *skill, |it| it.energy_paid += energy);
+                }
+                Happened::SkillUsed { by, skill, .. } => {
+                    // Those of spirits are their attacks
+                    let (owner, None) = owner(*by) else {
+                        continue;
+                    };
+                    told.of_skill(owner, *skill, |it| it.used += 1);
+                    if let (Some(Owner::Member(member)), Some(fight)) = (owner, told.fight_at(t)) {
+                        told.fights[fight].used.push((t, member as u32, skill.0));
+                    }
+                }
+                Happened::SkillFailed { by, skill, .. } => {
+                    if let (owner, None) = owner(*by) {
+                        told.of_skill(owner, *skill, |it| it.failed += 1);
+                    }
+                }
+                Happened::Interrupted(id) => {
+                    if let Some(member) = names.member(*id) {
+                        told.members[member].interrupted += 1;
+                    }
+                }
+                Happened::KnockedDown { target, .. } => {
+                    if let Some(member) = names.member(*target) {
+                        told.members[member].knocked_down += 1;
+                    }
+                }
+                Happened::Died(id) => {
+                    if let Some(member) = names.member(*id) {
+                        told.members[member].deaths += 1;
+                        let hits = last.remove(id).unwrap_or_default();
+                        let death = death(entry.at, member, &hits, names);
+                        let killer = hits.back().filter(|_| death.by.is_some());
+                        if let Some(Owner::Kind(kind)) = killer.and_then(|it| owner(it.1).0) {
+                            told.kinds[kind].kills += 1;
+                        }
+                        if let Some(fight) = told.fight_at(t) {
+                            told.fights[fight].deaths.push(death);
+                        }
+                    } else if let Some(kind) = kind_of.get(id) {
+                        died_at.insert(*id, t);
+                        if let Some(fight) = told.fight_at(t) {
+                            let name = told.kinds[*kind].name.clone();
+                            *told.fights[fight].killed.entry(name).or_default() += 1;
+                        }
+                    }
+                }
+                Happened::Revived(id) => {
+                    died_at.remove(id);
+                }
+                Happened::BackAtShrine(at) => told.shrines.push((t, whole(*at))),
+                _ => {}
+            }
+        }
+        for (who, by, skill, points) in arrows {
+            let (owner, made_with) = owner(*by);
+            let skill = made_with.unwrap_or(*skill);
+            match (owner, who) {
+                (Some(Owner::Member(_)), Who::Foe)
+                | (Some(Owner::Kind(_)), Who::Party | Who::Spirit | Who::Minion) => {
+                    told.of_skill(owner, skill, |it| it.worn_down += points);
+                }
+                _ => {}
+            }
+        }
+        told.foes = kind_of
+            .iter()
+            .map(|(id, kind)| OfFoe {
+                kind: *kind,
+                at: watched.seen[id].at,
+                died: died_at.get(id).copied(),
+            })
+            .collect();
+        told.read_looks(&watched.looks);
+        told
+    }
+
+    fn of_skill(&mut self, owner: Option<Owner>, skill: SkillId, does: impl FnOnce(&mut OfSkill)) {
+        let skills = match owner {
+            Some(Owner::Member(member)) => &mut self.members[member].skills,
+            Some(Owner::Kind(kind)) => &mut self.kinds[kind].skills,
+            None => return,
+        };
+        does(skills.entry(skill.0).or_default());
+    }
+
+    /// By the same rule as [`Run::read`].
+    fn read_fights(&mut self, log: &[Entry], watched: &Watched) {
+        let calm = CALM.as_millis() as u64;
+        for entry in log {
+            if !matches!(entry.what, Happened::Hurt { .. }) {
+                continue;
+            }
+            let t = entry.at.as_millis() as u64;
+            match self.fights.last_mut() {
+                Some(fight) if t.saturating_sub(fight.to) <= calm => fight.to = t,
+                _ => {
+                    let look = (t / EVERY.as_millis() as u64) as usize;
+                    let look = watched.looks.get(look).or(watched.looks.last());
+                    self.fights.push(Fight {
+                        from: t,
+                        to: t,
+                        at: look.map_or((0, 0), |it| it.at),
+                        ..Fight::default()
+                    });
+                }
+            }
+        }
+    }
+
+    /// The fight at this time, also a little before it and after it.
+    fn fight_at(&self, t: u64) -> Option<usize> {
+        let calm = CALM.as_millis() as u64;
+        let next = self.fights.partition_point(|it| it.to < t);
+        let last = next
+            .checked_sub(1)
+            .filter(|&it| self.fights[it].to + calm >= t);
+        let inside = self.fights.get(next).filter(|it| it.from <= t);
+        inside.map(|_| next).or(last).or_else(|| {
+            let comes = self.fights.get(next)?;
+            (comes.from <= t + calm).then_some(next)
+        })
+    }
+
+    fn read_looks(&mut self, looks: &[Look]) {
+        let mut times = vec![0_u32; self.members.len()];
+        let mut effects = vec![BTreeMap::<u32, u32>::new(); self.members.len()];
+        let mut low = vec![0_u32; self.members.len()];
+        for (number, look) in looks.iter().enumerate() {
+            let t = number as u64 * EVERY.as_millis() as u64;
+            let next = self.fights.partition_point(|it| it.to < t);
+            if self.fights.get(next).is_none_or(|it| it.from > t) {
+                continue;
+            }
+            let alive = look.members.iter().enumerate();
+            for (member, state) in alive.filter(|(_, it)| it.health > 0.0) {
+                times[member] += 1;
+                low[member] += u32::from(state.energy < LOW_ENERGY);
+                self.members[member].mean_energy += state.energy;
+                self.members[member].most_energy = state.most_energy;
+                for skill in &state.has_on {
+                    *effects[member].entry(skill.0).or_default() += 1;
+                }
+            }
+        }
+        for (member, of) in self.members.iter_mut().enumerate() {
+            let all = times[member].max(1) as f32;
+            of.mean_energy /= all;
+            of.without_energy = 100.0 * low[member] as f32 / all;
+            let effects = std::mem::take(&mut effects[member]).into_iter();
+            of.effects = effects
+                .map(|(skill, times)| (skill, (100.0 * times as f32 / all).round() as u32))
+                .collect();
+        }
+    }
+}
+
+fn death(
+    at: Duration,
+    member: usize,
+    hits: &VecDeque<(Duration, AgentId, SkillId, f32)>,
+    names: &Names,
+) -> Death {
+    let recent = hits.iter().filter(|it| at - it.0 <= KILLS_WITHIN);
+    let hits = recent.map(|(when, by, skill, points)| LastHit {
+        before: (at - *when).as_millis() as u64,
+        by: match names.member(names.master(*by).0) {
+            Some(_) => "The party itself".into(),
+            None => names.of_foe(names.master(*by).0).0,
+        },
+        skill: skill.0,
+        points: *points,
+    });
+    let hits: Vec<_> = hits.collect();
+    let last = hits.last();
+    Death {
+        t: at.as_millis() as u64,
+        member: member as u32,
+        by: last.map(|it| it.by.clone()),
+        skill: last.map_or(0, |it| it.skill),
+        hits,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAYER: AgentId = AgentId(1);
+    const HERO: AgentId = AgentId(2);
+    const YETI: AgentId = AgentId(10);
+    const OTHER_YETI: AgentId = AgentId(11);
+    const SPIRIT: AgentId = AgentId(20);
+    const BLOODSONG: SkillId = SkillId(1253);
+    const STRIKE: SkillId = SkillId(1225);
+
+    fn hurt(by: AgentId, target: AgentId, who: Who, points: f32, skill: SkillId) -> Happened {
+        Happened::Hurt {
+            target,
+            who,
+            by,
+            points,
+            dealt: points,
+            by_armor: true,
+            critical: false,
+            skill,
+        }
+    }
+
+    fn told(
+        log: &[(u64, Happened)],
+        arrows: &[(Who, AgentId, SkillId, f32)],
+        looks: Vec<Look>,
+    ) -> Told {
+        let seen = |who, made_by| Seen {
+            who,
+            model: 7,
+            level: 26,
+            at: (100, 200),
+            made_by,
+        };
+        let watched = Watched {
+            seed: 0,
+            members: 2,
+            seen: BTreeMap::from([
+                (PLAYER, seen(Who::Party, None)),
+                (HERO, seen(Who::Party, None)),
+                (YETI, seen(Who::Foe, None)),
+                (OTHER_YETI, seen(Who::Foe, None)),
+                (SPIRIT, seen(Who::Spirit, Some((HERO, BLOODSONG)))),
+            ]),
+            looks,
+        };
+        let names = Names {
+            seen: &watched.seen,
+            of_models: &BTreeMap::from([(7, "Red Yeti".to_owned())]),
+            members: 2,
+        };
+        let log = log.iter().map(|(t, what)| Entry {
+            at: Duration::from_millis(*t),
+            what: what.clone(),
+        });
+        Told::read(&log.collect::<Vec<_>>(), arrows, &watched, &names)
+    }
+
+    #[test]
+    fn what_a_spirit_does_counts_for_the_skill_that_made_it() {
+        let used = |by, skill| Happened::SkillUsed {
+            by,
+            skill,
+            target: YETI,
+        };
+        let log = [
+            (1_000, used(HERO, BLOODSONG)),
+            (5_000, hurt(SPIRIT, YETI, Who::Foe, 25.0, BLOODSONG)),
+            (6_000, hurt(SPIRIT, YETI, Who::Foe, 25.0, BLOODSONG)),
+            (6_500, hurt(PLAYER, YETI, Who::Foe, 90.0, STRIKE)),
+            (7_000, hurt(PLAYER, YETI, Who::Foe, 11.0, NONE)),
+            // Not foes
+            (7_100, hurt(PLAYER, SPIRIT, Who::SpiritOfFoe, 40.0, STRIKE)),
+        ];
+        let arrows = [(Who::Foe, PLAYER, STRIKE, 30.0)];
+        let told = told(&log, &arrows, Vec::new());
+        let of_hero = told.members[1].skills[&BLOODSONG.0];
+        assert_eq!(
+            (of_hero.used, of_hero.hits, of_hero.damage),
+            (1, 2, 50.0),
+            "{told:?}"
+        );
+        let of_player = &told.members[0].skills;
+        let strike = of_player[&STRIKE.0];
+        assert_eq!((strike.damage, strike.worn_down), (90.0, 30.0));
+        assert_eq!(of_player[&0].damage, 11.0);
+        assert_eq!(told.fights[0].dealt, 151.0);
+        // It was used a little before the first hit
+        assert_eq!(told.fights[0].used, [(1_000, 1, BLOODSONG.0)]);
+    }
+
+    #[test]
+    fn a_death_tells_who_did_it_and_how() {
+        let log = [
+            (1_000, hurt(YETI, PLAYER, Who::Party, 5.0, NONE)),
+            (20_000, hurt(YETI, PLAYER, Who::Party, 300.0, STRIKE)),
+            (21_000, hurt(OTHER_YETI, PLAYER, Who::Party, 280.0, NONE)),
+            (21_000, Happened::Died(PLAYER)),
+            (24_000, hurt(HERO, YETI, Who::Foe, 500.0, STRIKE)),
+            (24_000, Happened::Died(YETI)),
+            (60_000, Happened::Died(HERO)),
+        ];
+        let told = told(&log, &[], Vec::new());
+        assert_eq!(told.fights.len(), 2);
+        let fight = &told.fights[1];
+        assert_eq!((fight.from, fight.to), (20_000, 24_000));
+        assert_eq!(fight.killed, BTreeMap::from([("Red Yeti".to_owned(), 1)]));
+        let death = &fight.deaths[0];
+        assert_eq!((death.member, death.by.as_deref()), (0, Some("Red Yeti")));
+        // The one 20 s before has nothing to do with it
+        let hits: Vec<_> = death.hits.iter().map(|it| (it.before, it.skill)).collect();
+        assert_eq!(hits, [(1_000, STRIKE.0), (0, 0)]);
+        assert_eq!((told.kinds.len(), told.kinds[0].kills), (1, 1));
+        let died: Vec<_> = told.foes.iter().map(|it| it.died).collect();
+        assert_eq!(died, [Some(24_000), None]);
+        // Somebody who dies outside of a fight still died
+        assert_eq!(told.members[1].deaths, 1);
+    }
+
+    #[test]
+    fn energy_and_effects_are_only_counted_in_fights_and_for_the_living() {
+        let state = |energy, has_on: &[SkillId]| State {
+            health: 1.0,
+            energy,
+            most_energy: 50,
+            has_on: has_on.to_vec(),
+        };
+        let look = |player: State| Look {
+            at: (0, 0),
+            members: vec![player, State::default()],
+        };
+        // One look each half second, and the fight goes from 1 to 2 s
+        let looks = vec![
+            look(state(50.0, &[])),
+            look(state(50.0, &[])),
+            look(state(30.0, &[STRIKE])),
+            look(state(6.0, &[STRIKE])),
+            look(state(3.0, &[])),
+            look(state(50.0, &[])),
+        ];
+        let log = [
+            (1_000, hurt(YETI, PLAYER, Who::Party, 5.0, NONE)),
+            (2_000, hurt(YETI, PLAYER, Who::Party, 5.0, NONE)),
+        ];
+        let told = told(&log, &[], looks);
+        let player = &told.members[0];
+        assert_eq!(player.mean_energy, 13.0);
+        assert_eq!(player.without_energy.round(), 33.0);
+        assert_eq!(player.effects, BTreeMap::from([(STRIKE.0, 67)]));
+        assert_eq!(told.members[1].mean_energy, 0.0);
+    }
+}
