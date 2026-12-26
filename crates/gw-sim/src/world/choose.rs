@@ -229,6 +229,9 @@ const FOR_THE_WEAKEST: [SkillId; 2] = [SPIRITUAL_PAIN, SkillId(2058)];
 const SPIRITUAL_PAIN: SkillId = SkillId(1336);
 const ACCUMULATED_PAIN: SkillId = SkillId(1052);
 const OVERLOAD: SkillId = SkillId(898);
+/// https://wiki.guildwars.com/wiki/Soul_Leech: "Unlike Backfire, the AI will cast until death while under the effects of this hex." In 64 s
+/// with Backfire on them recorded heroes began four spells, all Remove Hex, where 18 are usual, and ten signets, skills and rituals.
+const BACKFIRE: SkillId = SkillId(28);
 const PAINFUL_BOND: SkillId = SkillId(1237);
 /// How often they do so.
 const FINDS_THE_WEAKEST: f32 = 0.85;
@@ -381,6 +384,11 @@ fn removes_hexes(does: &Does) -> bool {
         does,
         Does::RemoveHex | Does::RemoveHexOf(_) | Does::RemoveKind(SkillKind::Hex, _)
     )
+}
+
+/// Whether a skill hurts whoever uses it under Backfire, and does not take that away.
+fn is_punished(skill: &SimSkill) -> bool {
+    skill.kind.is_spell() && !skill.deeds.iter().any(|deed| removes_hexes(&deed.what))
 }
 
 /// Whether it waits for somebody with an enchantment. Foes do not keep those for it that harm everybody: 22 of 62 recorded Chilblains were
@@ -719,6 +727,8 @@ impl World {
             }
             let is_left_out = is_left_out
                 && !(is_foe && matches!(only, Only::Some { .. }) && self.cannot_wait(&skill));
+            let has_backfire = self.units[index].has_from(BACKFIRE, None);
+            let is_left_out = is_left_out || has_backfire && is_punished(&skill);
             if is_idle || is_left_out {
                 continue;
             }
