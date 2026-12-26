@@ -142,13 +142,14 @@ fn heroes_heal_with_each_skill_below_its_own_part_of_the_health() {
 }
 
 /// https://wiki.guildwars.com/wiki/Protective_Was_Kaolai#Hero_Usage: "They will drop the ashes once three or more party members need
-/// healing." In recordings they kept them with three at 83 to 87%.
+/// healing." In recordings they kept them with three at 83 to 87%. The healing reaches "all party members", so it does not matter how far
+/// away they are.
 #[test]
 fn heroes_drop_ashes_that_heal_once_three_of_the_party_are_below_80_percent() {
     let heals = Deed::new(Does::Heal(1_000), To::Party(5_000.0));
     let holds = Does::Leaves(Stay::new(LONG).on(When::Dropped, heals));
     let ashes = skill(1, SkillKind::Item, Aim::Own, [Deed::new(holds, To::Own)]);
-    let is_dropped = |parts: [f32; 3]| {
+    let is_dropped = |parts: [f32; 3], away: f32| {
         let heroes = [member([ashes.clone()]), member([])];
         let sim = party([foe(900.0, 0.0)], member([]), heroes, 1);
         wait(&sim, 5_000);
@@ -158,15 +159,36 @@ fn heroes_drop_ashes_that_heal_once_three_of_the_party_are_below_80_percent() {
             for (member, part) in members.iter().zip(parts) {
                 world.set_health(member.id, part);
             }
+            world.put(members[2].id, Position::new(-away, 0.0));
         });
         let health = || all_of(&sim, Who::Party)[0].health;
         let before = health();
         wait(&sim, 1_000);
         health() > before + 0.005
     };
-    assert!(is_dropped([0.78, 0.78, 0.78]));
-    assert!(!is_dropped([0.84, 0.84, 0.84]));
-    assert!(!is_dropped([0.84, 0.5, 0.5]));
+    assert!(is_dropped([0.78, 0.78, 0.78], 100.0));
+    assert!(is_dropped([0.78, 0.78, 0.78], 2_000.0));
+    assert!(!is_dropped([0.84, 0.84, 0.84], 100.0));
+    assert!(!is_dropped([0.84, 0.5, 0.5], 100.0));
+}
+
+/// With somebody below 80% recorded heroes took up the ashes of Protective Was Kaolai before anything else in 22 of 47 cases, so that is as
+/// urgent as healing. Simulated ones that healed first did so in 25%.
+#[test]
+fn ashes_that_heal_are_as_urgent_as_healing() {
+    let heals_all = Deed::new(Does::Heal(1), To::Party(5_000.0));
+    let holds = Does::Leaves(Stay::new(LONG).on(When::Dropped, heals_all));
+    let ashes = skill(1, SkillKind::Item, Aim::Own, [Deed::new(holds, To::Own)]);
+    let is_first = |&seed: &u64| {
+        let hero = member([ashes.clone().kept_up(), heals(2)]);
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], seed);
+        sim.world(|world| world.set_health(world.player().unwrap().id, 0.7));
+        wait(&sim, 5_000);
+        let at = |id| uses(&sim, id).first().map_or(LONG, |it| it.0);
+        at(1) < at(2)
+    };
+    let first = (0..200).filter(is_first).count();
+    assert!((80..=120).contains(&first), "{first}");
 }
 
 /// The player raises one that has this part of its health. How often a hero uses a healing skill on it in 10 minutes.

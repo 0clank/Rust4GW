@@ -3890,11 +3890,9 @@ impl World {
     /// Whoever holds the ashes of a spirit drops them when enough of the party can use the healing that this brings.
     pub(super) fn drop_ashes(&mut self, index: usize) {
         let own = &self.units[index];
-        let heals = |it: &Staying| {
-            let mut deeds = it.stay.on.iter();
-            deeds.any(|(when, deed)| *when == When::Dropped && deed.what.gives_health())
-        };
-        let Some(place) = own.staying.iter().position(heals) else {
+        let mut all = own.staying.iter().enumerate();
+        let heals = all.find_map(|(place, it)| Some((place, it.stay.heals_when_dropped()?)));
+        let Some((place, within)) = heals else {
             return;
         };
         let (least, below) = DROPS_FOR;
@@ -3902,7 +3900,7 @@ impl World {
             is_member(unit)
                 && unit.is_up()
                 && !unit.is_against(own)
-                && unit.distance_to(own) <= range::exact::EARSHOT
+                && unit.distance_to(own) <= within
                 && unit.health / unit.most_health() < below
         };
         if self.units.iter().filter(is_hurt).count() < least {

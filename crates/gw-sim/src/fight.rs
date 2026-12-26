@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use gw_core::Position;
+use gw_core::{Position, range};
 
 use crate::ms;
 use crate::summons::CalledAlly;
@@ -1696,6 +1696,18 @@ pub(crate) fn whole_seconds_of(time: Duration, percent: u32) -> Duration {
 }
 
 impl Stay {
+    /// How far the healing reaches that ashes bring when they are dropped, and `None` if they bring none.
+    pub(crate) fn heals_when_dropped(&self) -> Option<f32> {
+        let heals = |(when, deed): &(When, Deed)| {
+            let is_healing = *when == When::Dropped && deed.what.gives_health();
+            is_healing.then_some(match deed.to {
+                To::Party(range) => range,
+                _ => range::exact::EARSHOT,
+            })
+        };
+        self.on.iter().find_map(heals)
+    }
+
     /// Whether it does something each second, or once in so many.
     pub(crate) fn works_each_second(&self) -> bool {
         let mut on = self.on.iter();

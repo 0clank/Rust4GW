@@ -368,14 +368,18 @@ const PREFERS_SHOUTS: f32 = 10.0;
 /// often as its two other healing skills together, and without this a third of that. Rejuvenation was used 5 to 7 times in a minute with
 /// somebody hurt and the last one gone, and 3 times without this. With a foe near and two minions below half, Blood of the Master was 42% of
 /// what 419 recorded deeds were, and 25% without this and [`THINKS_OF_HEALING`]. Shelter was the first skill of its hero in 40% of 353 fights, and the
-/// other three rituals in 7 to 15%. Spirit Light was used 15% less often with somebody to use it on than without this.
-const PREFERS: [(SkillId, f32); 5] = [
+/// other three rituals in 7 to 15%. Spirit Light was used 15% less often with somebody to use it on than without this. Protective Was Kaolai
+/// was what came next in 55% of 369 choices with it ready and nobody hurt, however many others came before, and in 38 to 44% without this
+/// once another one had come before.
+const PREFERS: [(SkillId, f32); 6] = [
     // Blood of the Master
     (SkillId(120), 1.9),
     (SPIRIT_LIGHT, 0.65),
     (SkillId(962), 2.0),
     (REJUVENATION, 2.5),
     (SHELTER, 3.0),
+    // Protective Was Kaolai
+    (SkillId(1219), 1.7),
 ];
 const SHELTER: SkillId = SkillId(982);
 /// What a hero begins without a foe in its own reach while the player fights one: how often in a second it thinks of that, and the part of
@@ -1695,7 +1699,16 @@ impl World {
         }
         match skill.aim {
             Aim::Own if skill.is_kept_up => {
-                (!self.has_long_enough(index, skill)).then_some((4, index))
+                // With one of the party below 80% recorded heroes took up the ashes of Protective Was Kaolai before anything else in 22 of
+                // 47 cases, and simulated ones that healed first in 25%
+                let mut deeds = skill.deeds.iter();
+                let is_healing = deeds.any(|deed| match &deed.what {
+                    Does::Leaves(stay) => stay.heals_when_dropped().is_some(),
+                    _ => false,
+                });
+                let is_urgent = is_healing && !hurt(false).is_empty();
+                let urgency = if is_urgent { HEALING } else { 4 };
+                (!self.has_long_enough(index, skill)).then_some((urgency, index))
             }
             // Foes use these again once they hold nothing any more. In 53 of 60 recorded cases they had begun an attack since the last time,
             // which makes them drop the ashes, and in 6 of the others these were gone after their time
