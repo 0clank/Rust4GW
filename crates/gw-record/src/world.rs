@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use gw_core::{FightMessage, MapId, ModelId, SkillId, range};
+use gw_core::{FightMessage, MapId, ModelId, Position, SkillId, range};
 use gw_data::FOES;
 use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
@@ -788,6 +788,12 @@ pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
 pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
     let found = maps::read(&*db::read(home)?, "map.id = ?", [id]).said()?;
     Ok(found.into_iter().next())
+}
+
+/// Where foes were seen in hard mode, one place for each, for all maps. Without those that hide or come later: the game counts
+/// them only once they are there.
+pub fn places_of_foes(home: &Path) -> Answer<BTreeMap<MapId, Vec<Position>>> {
+    maps::places_of_foes(&*db::read(home)?).said()
 }
 
 /// What the ground of a map does to those on it, and where that is.

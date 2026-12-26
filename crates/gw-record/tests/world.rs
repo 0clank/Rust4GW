@@ -468,6 +468,23 @@ fn a_foe_that_was_only_seen_running_or_fighting_is_not_forgotten() {
     assert!(in_groups.map(|it| it.model).eq([6]));
 }
 
+#[test]
+fn a_bot_is_told_the_places_of_foes_that_the_game_counts_from_the_start() {
+    let home = Home::new("places");
+    let lines = ARRIVED.to_owned()
+        + &foe(30_000, 7, 5, r#""x":4900,"y":0"#)
+        // Out of nowhere, and running from elsewhere
+        + &foe(40_000, 8, 5, r#""x":500,"y":0"#)
+        + &foe(50_000, 9, 5, r#""x":4800,"y":2000,"v":380"#);
+    home.add(1, &lines);
+    // In normal mode, there can be others
+    let normal = ARRIVED.replace(r#""hard_mode":true"#, r#""hard_mode":false"#);
+    home.add(2, &(normal + &foe(30_000, 7, 5, r#""x":-4900,"y":0"#)));
+    let places = world::places_of_foes(&home.0).unwrap();
+    let expected = [(MapId(239), vec![Position::new(4_900.0, 0.0)])];
+    assert_eq!(places, expected.into());
+}
+
 /// As on Panjiang Peninsula: seen for a moment from the edge of sight, then hidden until the player stands close.
 #[test]
 fn a_foe_that_hides_is_stored_where_it_came_out() {

@@ -245,9 +245,12 @@ way that is planned.
 The bot finds its way on the walkable ground of the map. It plans a short way
 through all ground that it has not seen, and plans again after each fight, until nothing is left.
 
-- `hunt: true` (default): that way also leads to all foes that the compass has shown. Those up to 2,000 away are gone to first. Only in explorable areas. In hard mode it is done as soon
-  as the area is vanquished. If foes are left once everything was seen, it goes near to all ground, because some appear only when
-  somebody comes, and searches the map up to three times. After that it fails.
+- `hunt: true` (default): that way also leads to all foes that the compass has shown. Those up to 2,000 away are gone to first.
+  Only in explorable areas. In hard mode it is done as soon as the area is vanquished. If foes are left once everything was seen,
+  it goes near to all ground, because some appear only when somebody comes, and searches the map up to three times. After that it
+  fails.
+  If `world/world.db` has the places of at least 75% of the foes that the game counts in hard mode, it goes to these places first,
+  and searches the rest of the map only if foes are left. Bots in Python and `whole_map` do not do that.
   In normal mode the game does not count foes, so it is done once the whole map was seen.
 - `whole_map: true`: goes near to all ground from the beginning, and does not end before that, also after the last foe. Takes longer, up to five hours. Without `hunt` it changes nothing.
 - `hunt: false`: only foes that come close are fought, and the map is walked through more thoroughly. Also in towns.

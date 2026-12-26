@@ -14,7 +14,7 @@ use gw_engine::{Ended, Journey, Looter, Sweep, Walker};
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
-use crate::setup::{keep_up, keep_up_always};
+use crate::setup::{KnownFoes, keep_up, keep_up_always};
 
 /// Where a run is, and what it has found out about the map.
 pub(crate) struct Stage<'a> {
@@ -36,6 +36,7 @@ pub(crate) struct Stage<'a> {
     looter: Option<Looter>,
     pub consumables: Consumables,
     pub skill_rules: Option<Arc<RuleBook>>,
+    pub known_foes: Arc<KnownFoes>,
 }
 
 /// What picks up and uses items in a run.
@@ -43,6 +44,7 @@ pub(crate) struct Supplies {
     pub looter: Looter,
     pub consumables: Consumables,
     pub skill_rules: Option<Arc<RuleBook>>,
+    pub known_foes: Arc<KnownFoes>,
 }
 
 /// What is only there in a campaign step.
@@ -85,6 +87,7 @@ impl<'a> Stage<'a> {
             looter: Some(supplies.looter),
             consumables: supplies.consumables,
             skill_rules: supplies.skill_rules,
+            known_foes: supplies.known_foes,
         }
     }
 
@@ -96,6 +99,9 @@ impl<'a> Stage<'a> {
             self.forget_map();
             let mut walker = Walker::start(self.session)?;
             walker.set_rules(self.skill_rules.clone());
+            if let Some(places) = self.known_foes.get(&map.id) {
+                walker.set_known_foes(places.clone());
+            }
             if let Some(looter) = self.looter.take() {
                 walker.set_looter(looter);
             }

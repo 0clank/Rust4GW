@@ -21,6 +21,7 @@ use gw_json::{
     Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, dry_run, read_file,
 };
 use gw_python::{Played, Said, Start};
+use gw_record::world;
 
 use crate::bots::{self, Found};
 use crate::by_hand::ByHand;
@@ -121,6 +122,8 @@ pub struct Job {
     pub conf: PathBuf,
     /// The folder with the rules for skills.
     pub skills: PathBuf,
+    /// The folder of the program, for what is known about the maps.
+    pub home: PathBuf,
     pub control: Control,
     /// It follows another run.
     pub is_repeat: bool,
@@ -473,6 +476,10 @@ fn play(
     let mut choices = job.choices.clone();
     let mut problems = choices.read_files(&job.conf);
     problems.extend(choices.read_skill_rules(&job.skills));
+    match world::places_of_foes(&job.home) {
+        Ok(places) => choices.known_foes = Arc::new(places),
+        Err(error) => problems.push(format!("The places of foes cannot be read: {error}")),
+    }
     for text in problems {
         let level = Level::Warning;
         let event = Event::Message { level, text };

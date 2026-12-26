@@ -304,6 +304,7 @@ impl gw_core::Bot for CampaignBot {
             looter: Looter::new(user.loot.clone()),
             consumables,
             skill_rules: user.skill_rules.clone(),
+            known_foes: user.known_foes.clone(),
         };
         let mut player = StepPlayer::new(session, user.districts, &self.party, supplies);
         for (step, content) in left {

@@ -1,5 +1,6 @@
 //! What happens before the first action of a bot: the same for JSON bots and for scripts.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use gw_api::gold::{Balance, carry_gold};
 use gw_api::inventory::ALL_BAGS;
 use gw_api::travel::{Districts, travel_to};
 use gw_api::vanquish::set_difficulty;
-use gw_core::{Difficulty, Error, Faction, MapId, Result, Session};
+use gw_core::{Difficulty, Error, Faction, MapId, Position, Result, Session};
 use gw_engine::cinematics::wait_loaded;
 use gw_engine::tactics::{self, RuleBook};
 use gw_engine::{InventoryRules, LootRules, Looter};
@@ -22,6 +23,9 @@ use crate::own_team::OwnTeam;
 use crate::play::party::{PartyPlan, Places};
 use crate::teams::Teams;
 use crate::{inventory, loot, skill_rules};
+
+/// Where recordings show foes in hard mode, one place for each foe.
+pub type KnownFoes = BTreeMap<MapId, Vec<Position>>;
 
 /// What the user has chosen and a bot file leaves open.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +53,8 @@ pub struct Choices {
     pub item_rules: InventoryRules,
     /// How the skills of the player are used in fights. `None`: from 1 to 8.
     pub skill_rules: Option<Arc<RuleBook>>,
+    /// The search of a map goes there first, see [`gw_engine::Walker::set_known_foes`]. Empty: nothing was recorded.
+    pub known_foes: Arc<KnownFoes>,
     /// The variant of the bot to play. `None`: the bot as it is.
     pub variant: Option<String>,
 }
@@ -114,6 +120,7 @@ impl Choices {
             items: ItemChoices::default(),
             item_rules: inventory::defaults().unwrap_or_default(),
             skill_rules: None,
+            known_foes: Arc::default(),
             variant: None,
         }
     }
@@ -180,6 +187,7 @@ pub struct Setup {
     general: GeneralOptions,
     loot: LootRules,
     pub(crate) skill_rules: Option<Arc<RuleBook>>,
+    pub(crate) known_foes: Arc<KnownFoes>,
     cleaner: Cleaner,
     pub(crate) party: PartyPlan,
 }
@@ -203,6 +211,7 @@ impl Setup {
             cleaner: Cleaner::new(&choices),
             loot: choices.loot,
             skill_rules: choices.skill_rules,
+            known_foes: choices.known_foes,
             party: PartyPlan::new(bot, choices.teams)
                 .with_team_of_user(choices.own_team && OwnTeam::of(bot) == OwnTeam::Possible)
                 .with_followers(choices.followers),
