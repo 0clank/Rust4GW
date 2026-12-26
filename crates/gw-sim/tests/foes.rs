@@ -233,6 +233,28 @@ fn foes_renew_life_outside_of_fights_too() {
     assert!((3..=4).contains(&uses), "{uses}");
 }
 
+/// A new spirit of a nature ritual ends the last one of the same type, whoever made it. Three foes would do so in turns without end.
+/// Recorded foes began one only while none of that type was near, but some of them two or three at the same time.
+#[test]
+fn a_nature_ritual_of_another_foe_is_as_good_as_ones_own() {
+    const LACERATE: u32 = 961;
+    let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(60_000))), To::Own);
+    let ritual = SimSkill::new(LACERATE, Effect::Nothing).activation(ms(500));
+    let ritual = ritual.does(SkillKind::Ritual, Aim::Own, [spirit]).kept_up();
+    let ritual = ritual.recharge(ms(15_000));
+    let foe = |y| Foe::at(FAR, y).fighter(Fighter::new(20).energy(40));
+    let foes = [0.0, 100.0, 200.0].map(|y| foe(y).skill(ritual.clone()));
+    let sim = begin(Character::new(), foes, false);
+    wait(&sim, 5_000);
+    let first = times_used(&sim, LACERATE);
+    assert!((1..=3).contains(&first), "{first}");
+    wait(&sim, 50_000);
+    assert_eq!(times_used(&sim, LACERATE), first);
+    // Again when the last one is gone
+    wait(&sim, 15_000);
+    assert!(times_used(&sim, LACERATE) > first);
+}
+
 /// So many times damage, a second apart, to all within 240 of where the target stood.
 fn storm(times: u64) -> SimSkill {
     let around = To::FoesAround {

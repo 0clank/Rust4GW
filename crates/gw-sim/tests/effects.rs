@@ -542,6 +542,37 @@ fn heroes_give_energy_to_a_tired_ally_and_not_to_themselves() {
     assert!(used(0).is_empty());
 }
 
+/// Splinter Weapon: recorded blows of it come from the one that has it on, and not from the one that cast it.
+#[test]
+fn what_a_weapon_spell_does_comes_from_the_one_that_has_it_on() {
+    let beside = To::FoesAround {
+        range: 166.0,
+        with_target: false,
+        most: None,
+    };
+    for (kind, is_from_player) in [(SkillKind::Weapon, true), (SkillKind::Enchantment, false)] {
+        let splinters = on_self(When::Hits, damage(40), beside);
+        let splinters = skill(5, kind, Aim::OtherAlly, [Deed::new(splinters, To::Target)]);
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = [idle(100.0), idle(200.0)].into_iter().fold(field, Map::foe);
+        let sim = Scenario::new(map)
+            .player(player([]))
+            .hero(HeroId(1), player([splinters]))
+            .start();
+        let target = sim.world(|world| world.foes()[0].id);
+        send(&sim, Command::Attack(target));
+        wait(&sim, 20_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let from = sim.log().into_iter().filter_map(|entry| match entry.what {
+            Happened::Hurt { by, skill, .. } if skill.0 == 5 => Some(by == player),
+            _ => None,
+        });
+        let from: Vec<_> = from.collect();
+        assert!(!from.is_empty(), "{kind:?}");
+        assert!(from.iter().all(|it| *it == is_from_player), "{kind:?}");
+    }
+}
+
 fn on_self(when: When, does: Does, to: To) -> Does {
     Does::Leaves(Stay::new(LONG).on(when, Deed::new(does, to)))
 }

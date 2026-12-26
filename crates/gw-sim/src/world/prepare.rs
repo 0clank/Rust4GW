@@ -5,6 +5,7 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::choose::Only;
+use super::fight::is_nature_ritual;
 use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{Does, SkillKind};
@@ -77,6 +78,9 @@ impl World {
 
     /// Whether a spirit that somebody made with this skill is still so near to somebody. To a hero that of an ally is as good: with the
     /// player using Signet of Spirits too, one did so 7 and 10 times in two recordings, and the player 39 times in the first.
+    ///
+    /// Of nature rituals any spirit counts, whoever made it, because a new one ends it: <https://wiki.guildwars.com/wiki/Spirit>. Recorded
+    /// foes began 122 of 123 nature rituals only while no spirit of the same type was near.
     pub(super) fn is_near_spirit_of(
         &self,
         index: usize,
@@ -85,12 +89,14 @@ impl World {
         range: f32,
     ) -> bool {
         let own = &self.units[index];
+        let is_nature = is_nature_ritual(skill.data.id);
         let spirits = self.units.with(Mark::Spirit).map(|(_, unit)| unit);
         spirits.filter(|unit| unit.is_up()).any(|unit| {
             let state = unit.spirit.as_ref();
             state.is_some_and(|it| {
                 let is_own = it.master == own.id();
-                it.skill == skill.data.id && (is_own || own.is_hero() && !unit.is_against(own))
+                let is_as_good = is_nature || own.is_hero() && !unit.is_against(own);
+                it.skill == skill.data.id && (is_own || is_as_good)
             }) && unit.distance_to(whom) <= range
         })
     }

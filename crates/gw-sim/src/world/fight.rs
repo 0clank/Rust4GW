@@ -3059,7 +3059,13 @@ impl World {
                     Some(DamageKind::Holy) => Way::HolyOfSkill,
                     _ => Way::Damage(kind),
                 };
-                self.harm(target, own, points, way);
+                // What a weapon spell such as Splinter Weapon does is done by whoever holds the weapon: 89 recorded blows of foes came from
+                // the one that had it on, and not from the one that had cast it
+                let from = by
+                    .holder
+                    .filter(|_| by.cause.1 == SkillKind::Weapon)
+                    .unwrap_or(own);
+                self.harm(target, from, points, way);
                 if kind.is_some_and(is_element) && by.cause.1.is_spell() && by.holder.is_none() {
                     self.react(own, target, When::DealsElement);
                 }
@@ -4183,7 +4189,7 @@ impl World {
         // The new ones take the place of the old ones of any ally near them. Those further away stay. "Similarly, Nature Rituals will kill
         // existing allied and enemy spirits of the same type".
         // https://wiki.guildwars.com/wiki/Spirit and https://wiki.guildwars.com/wiki/Effect_stacking
-        let is_nature = is_of_profession(by.cause.0, gw_core::Profession::Ranger);
+        let is_nature = is_nature_ritual(by.cause.0);
         for index in 0..self.units.len() {
             let (own, unit) = (&self.units[by.index], &self.units[index]);
             let is_near = unit.distance_to(own) <= range::exact::SPIRIT;
@@ -5298,6 +5304,11 @@ fn is_between(at: Position, from: Position, to: Position) -> bool {
     let part = (((at.x - from.x) * x + (at.y - from.y) * y) / long).clamp(0.0, 1.0);
     let nearest = Position::new(from.x + x * part, from.y + y * part);
     nearest.distance_to(at) <= IN_THE_WAY
+}
+
+/// Of a skill that makes a spirit: only those of rangers are nature rituals.
+pub(super) fn is_nature_ritual(skill: gw_core::SkillId) -> bool {
+    is_of_profession(skill, gw_core::Profession::Ranger)
 }
 
 fn is_of_profession(skill: gw_core::SkillId, profession: gw_core::Profession) -> bool {
