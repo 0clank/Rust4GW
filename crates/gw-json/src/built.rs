@@ -50,14 +50,16 @@ type Part = (&'static str, &'static str);
 
 // docs/bot-format.md: When each part is built
 fn bot_parts(bot: &Bot) -> Vec<Part> {
-    let mut found = Vec::new();
-    if let Play::Script(_) = &bot.play {
-        found.push(("script", "Python scripts"));
-    } else if bot.consumables.morale.is_some() {
-        found.push((
+    match &bot.play {
+        Play::Script(_) => vec![("script", "Python scripts")],
+        Play::Planned => vec![("planned", "nothing plays this mission")],
+        Play::CampaignStep { .. } => {
+            vec![("campaign_step", "only the campaign plays this mission")]
+        }
+        Play::Actions(_) if bot.consumables.morale.is_some() => vec![(
             "use.morale",
             "only scripts use items against the death penalty",
-        ));
+        )],
+        Play::Actions(_) => Vec::new(),
     }
-    found
 }

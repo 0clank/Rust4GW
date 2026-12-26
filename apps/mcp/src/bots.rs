@@ -50,6 +50,8 @@ impl Bots {
                         let kind = match bot.play {
                             Play::Script(_) => ", Python",
                             Play::Actions(_) => "",
+                            Play::Planned => ", not built yet",
+                            Play::CampaignStep { .. } => ", played by a campaign",
                         };
                         writeln!(out, "{name}: {} ({}{kind})", bot.name, bot.category)
                     }
@@ -94,7 +96,7 @@ impl Bots {
             Ok(file) => match file.content {
                 Content::Bot(bot) => match bot.play {
                     Play::Script(script) => Some(script),
-                    Play::Actions(_) => None,
+                    _ => None,
                 },
                 Content::Step(_) => return Err("this is a step of a campaign, not a bot".into()),
             },

@@ -126,6 +126,11 @@ impl HubView {
             return page.child(self.campaign(cx));
         };
         let rows = walk.rows();
+        if matches!(bot.state, BotState::Planned | BotState::InCampaign) {
+            return page.child(small(
+                "Nothing plays this mission here, so it has no steps.",
+            ));
+        }
         let note = match (walk.is_complete(), rows.is_empty()) {
             (true, _) => None,
             (false, true) => Some("The steps show up here as soon as the bot reports them."),
@@ -755,12 +760,23 @@ fn about(bot: &BotFile) -> Div {
     let reason = match bot.state {
         BotState::Ready => None,
         BotState::NotBuiltYet => Some(("Not built yet, so it cannot be started:", style::AMBER)),
+        BotState::Planned => Some((
+            "No bot plays this mission yet, so it cannot be started.",
+            style::AMBER,
+        )),
+        BotState::InCampaign => None,
         BotState::Python => Some((
             "This bot needs Python: the program gw-python has to be in the same folder as this one.",
             style::AMBER,
         )),
         BotState::Mistakes => Some(("Mistakes in the file, to be corrected first:", style::RED)),
     };
+    let elsewhere = bot.campaign_step.as_ref().map(|(campaign, step)| {
+        let text = format!(
+            "It cannot be started here: the bot {campaign} in Campaign plays it, as its step \"{step}\"."
+        );
+        div().mt_1().text_color(rgb(style::AMBER)).child(text)
+    });
     let problems = bot.problems.iter().map(|one| {
         let file = one.file.file_name().filter(|_| bot.campaign.is_some());
         problem(one, file.map(Path::new))
@@ -774,6 +790,7 @@ fn about(bot: &BotFile) -> Div {
                 .map(|text| div().mt_1().line_height(px(22.)).child(text)),
         )
         .children(reason.map(|(reason, color)| div().mt_1().text_color(rgb(color)).child(reason)))
+        .children(elsewhere)
         .children(problems)
         .when(is_file_wrong, |this| {
             this.child(small(bot.path.display().to_string()))

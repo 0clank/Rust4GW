@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Curse of the Nornbear",
+	"category": "Missions",
+	"story": {"campaign": "Eye of the North", "place": 1},
+	"description": "Hunt Svanir, the Nornbear, with Jora and Sif, and slay him.",
+	"start": "SIFHALLA",
+	"campaign_step": "0007_EotN_All_Curse of the Nornbear.json"
+}

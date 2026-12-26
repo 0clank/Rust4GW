@@ -1365,6 +1365,10 @@ impl Hub {
                 return Some("Python bots need the program gw-python next to this one.");
             }
             BotState::NotBuiltYet => return Some("The bot uses parts that are not built yet."),
+            BotState::Planned => return Some("No bot plays this mission yet."),
+            BotState::InCampaign => {
+                return Some("The campaign plays this mission. Start it there.");
+            }
             BotState::Ready => {}
         }
         if bot.campaign.is_some() && client.character.is_none() {

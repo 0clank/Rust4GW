@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_data::maps;
-use gw_json::format::Team;
+use gw_json::format::{Play, Story, Team};
 use gw_json::teams::Teams;
 use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
@@ -18,8 +18,10 @@ pub struct BotFile {
     pub path: PathBuf,
     pub name: String,
     pub category: String,
+    /// Its place in the story, for a mission.
+    pub story: Option<Story>,
     pub description: Option<String>,
-    /// Average time for a run.
+    /// Average time for a run, if it is known.
     pub duration: Option<Duration>,
     pub start: Option<String>,
     /// It brings the user's own team.
@@ -33,6 +35,8 @@ pub struct BotFile {
     /// The steps, in the same order.
     pub plans: Vec<Plan>,
     pub campaign: Option<Campaign>,
+    /// The campaign and the name of its step that plays this mission.
+    pub campaign_step: Option<(String, String)>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
     pub problems: Vec<Mistake>,
@@ -43,6 +47,10 @@ pub enum BotState {
     Ready,
     /// Valid, but this version of the program cannot play all of it.
     NotBuiltYet,
+    /// A mission that no bot plays yet.
+    Planned,
+    /// A mission that a campaign plays, and no bot by itself.
+    InCampaign,
     /// Needs the program for Python bots, which is not there.
     Python,
     Mistakes,
@@ -118,7 +126,9 @@ pub fn find_in(folders: Vec<PathBuf>, now: SystemTime) -> Found {
     found.bots.extend(campaigns(steps));
     let order = |bot: &BotFile| {
         let has_mistakes = bot.state == BotState::Mistakes;
-        let names = (bot.category.to_lowercase(), bot.name.to_lowercase());
+        let category = bot.category.to_lowercase();
+        // Missions of the story come after the others
+        let names = (category, bot.story, bot.name.to_lowercase());
         (has_mistakes, names, bot.path.clone())
     };
     found.bots.sort_by_key(order);
@@ -151,6 +161,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             path: folder.unwrap_or(Path::new("")).join(&campaign.name),
             name: campaign.name.clone(),
             category: "Campaign".into(),
+            story: None,
             description: None,
             duration: None,
             start: None,
@@ -166,6 +177,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             },
             problems,
             campaign: Some(campaign),
+            campaign_step: None,
         }
     });
     campaigns.collect()
@@ -182,6 +194,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
     let mut bot = BotFile {
         name: file_name.into_owned(),
         category: "With mistakes".into(),
+        story: None,
         description: None,
         duration: None,
         start: None,
@@ -191,6 +204,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         builds: Vec::new(),
         plans: Vec::new(),
         campaign: None,
+        campaign_step: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
         path,
@@ -230,8 +244,21 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             let variants = content.variants.into_iter();
             bot.variants = variants.map(|variant| variant.name).collect();
             bot.category = content.category;
+            bot.story = content.story;
             bot.description = content.description;
-            bot.duration = Some(content.duration);
+            bot.duration = Some(content.duration).filter(|duration| !duration.is_zero());
+            match content.play {
+                Play::Actions(_) | Play::Script(_) => {}
+                Play::Planned => {
+                    bot.state = BotState::Planned;
+                    bot.problems.clear();
+                }
+                Play::CampaignStep { campaign, step } => {
+                    bot.state = BotState::InCampaign;
+                    bot.problems.clear();
+                    bot.campaign_step = Some((campaign, step));
+                }
+            }
             content.start
         }
         Content::Step(_) if StepFile::parse(&bot.path).is_some() => {

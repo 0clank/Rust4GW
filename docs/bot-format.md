@@ -47,7 +47,8 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `format`, `version` | yes | `"BotsHub bot"`, `1` |
 | `name`, `category` | yes | Shown in the bot list |
 | `description` | no | Advice for the user |
-| `duration` | yes | Average minutes for a run. Also used to notice a stuck run |
+| `story` | no | For a mission of the story: `{"campaign": "Factions", "place": 2}`. The list shows these last, under the name of their campaign and in this order. The campaigns are `"Prophecies"`, `"Factions"`, `"Nightfall"` and `"Eye of the North"` |
+| `duration` | yes | Average minutes for a run. Also used to notice a stuck run. Not needed for what is only listed, see `planned` |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
 | `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |
 | `free_slots` | no | Empty inventory slots needed to start. Default: 5. With fewer, the bags are cleared first, as far as the user permits it. `0`: the bags are left alone |
@@ -168,6 +169,13 @@ cannot be changed. The window remembers the choice for each bot.
 ### `actions` or `script`
 
 Exactly one of them. `script` names a Python file next to the JSON file.
+
+Missions are in the list even if this program cannot play them alone. They have one of these instead, and cannot be started:
+
+| Field | Meaning |
+|---|---|
+| `"planned": true` | No bot plays the mission yet. Whoever writes one replaces this by `actions` or `script`, and adds the `duration` |
+| `"campaign_step": "0007_EotN_All_Curse of the Nornbear.json"` | This step in `bots/campaign` plays it. The window says so |
 
 ## Actions
 

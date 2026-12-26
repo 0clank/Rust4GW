@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Zen Daijun",
+	"category": "Missions",
+	"story": {"campaign": "Factions", "place": 2},
+	"description": "Kill the Afflicted Yijo, Farmer Xeng Jo and Kana. Master Togo must live. The faster, the better the reward.",
+	"start": "ZEN_DAIJUN",
+	"planned": true
+}

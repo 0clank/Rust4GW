@@ -67,7 +67,7 @@ fn read_action(text: &str) -> Action {
         Content::Step(step) => step.actions,
         Content::Bot(bot) => match bot.play {
             Play::Actions(actions) => actions,
-            Play::Script(_) => panic!("this has a script"),
+            _ => panic!("this has no actions"),
         },
     };
     actions.remove(0)
@@ -732,8 +732,64 @@ fn what_mount_qinkai_needs_can_be_played() {
 
 #[test]
 fn names_what_cannot_be_played_yet() {
-    let found = not_built_yet(&bot(r#""script": "test.py""#));
-    assert_eq!(found[0].0, "script");
+    for (play, place) in [
+        (r#""script": "test.py""#, "script"),
+        (r#""planned": true"#, "planned"),
+        (
+            r#""campaign_step": "0007_EotN_All_Curse of the Nornbear.json""#,
+            "campaign_step",
+        ),
+    ] {
+        assert_eq!(not_built_yet(&bot(play))[0].0, place);
+    }
+}
+
+#[test]
+fn a_mission_can_be_listed_before_a_bot_plays_it() {
+    let listed = |play: &str| bot(play).replace(r#""duration": 20,"#, "");
+    let planned = r#""story": {"campaign": "Factions", "place": 2}, "planned": true"#;
+    let mission = read_bot(&listed(planned));
+    let story = Story {
+        campaign: StoryCampaign::Factions,
+        place: 2,
+    };
+    assert_eq!(
+        (mission.story, mission.play, mission.duration),
+        (Some(story), Play::Planned, Duration::ZERO)
+    );
+    let elsewhere = r#""campaign_step": "0007_EotN_All_Curse of the Nornbear.json""#;
+    let step = Play::CampaignStep {
+        campaign: "EotN".into(),
+        step: "Curse of the Nornbear".into(),
+    };
+    assert_eq!(read_bot(&listed(elsewhere)).play, step);
+    // What is played needs its duration all the same
+    assert_mistake(
+        &listed(r#""actions": [{"do": "wait", "seconds": 1}]"#),
+        "duration",
+        "is missing",
+    );
+}
+
+#[test]
+fn a_mission_is_either_played_or_only_listed() {
+    let wait = r#""actions": [{"do": "wait", "seconds": 1}]"#;
+    for (fields, place, reason) in [
+        (format!(r#""planned": true, {wait}"#), "", "this has both"),
+        (r#""planned": false"#.into(), "planned", "must be true"),
+        (
+            r#""campaign_step": "Nornbear""#.into(),
+            "campaign_step",
+            "0001_EotN_All_Name.json",
+        ),
+        (
+            format!(r#""story": {{"campaign": "Cantha", "place": 1}}, {wait}"#),
+            "story.campaign",
+            "\"Factions\"",
+        ),
+    ] {
+        assert_mistake(&bot(&fields), place, reason);
+    }
 }
 
 #[test]

@@ -40,7 +40,7 @@ pub fn play(
     let bot = file.bot(start.variant.as_deref()).map_err(refuse)?;
     let path = match &bot.play {
         format::Play::Script(name) => start.bot.parent().unwrap_or(Path::new("")).join(name),
-        format::Play::Actions(_) => return Err(Error::Failed("this is no Python bot".into())),
+        _ => return Err(Error::Failed("this is no Python bot".into())),
     };
 
     // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0

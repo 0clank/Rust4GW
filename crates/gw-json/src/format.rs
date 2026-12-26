@@ -23,8 +23,10 @@ pub enum Content {
 pub struct Bot {
     pub name: String,
     pub category: String,
+    /// Its place in the story, for a mission.
+    pub story: Option<Story>,
     pub description: Option<String>,
-    /// Average time for a run.
+    /// Average time for a run. Zero if it is not known, which is only possible for what cannot be played.
     pub duration: Duration,
     /// A run is given up after this time.
     pub max_duration: Duration,
@@ -67,6 +69,45 @@ pub enum Play {
     Actions(Vec<Action>),
     /// Name of a Python file next to the JSON file.
     Script(String),
+    /// Nothing yet: the file only says that the mission exists.
+    Planned,
+    /// Nothing here, because this step of a campaign plays it.
+    CampaignStep { campaign: String, step: String },
+}
+
+/// Missions are listed in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Story {
+    pub campaign: StoryCampaign,
+    /// Counted from 1.
+    pub place: u8,
+}
+
+/// In the order in which they came out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StoryCampaign {
+    Prophecies,
+    Factions,
+    Nightfall,
+    EyeOfTheNorth,
+}
+
+impl StoryCampaign {
+    pub const ALL: [Self; 4] = [
+        Self::Prophecies,
+        Self::Factions,
+        Self::Nightfall,
+        Self::EyeOfTheNorth,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Prophecies => "Prophecies",
+            Self::Factions => "Factions",
+            Self::Nightfall => "Nightfall",
+            Self::EyeOfTheNorth => "Eye of the North",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

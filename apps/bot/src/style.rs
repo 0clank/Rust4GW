@@ -50,6 +50,8 @@ pub fn bot_label(state: BotState) -> Option<(&'static str, u32)> {
     match state {
         BotState::Ready => None,
         BotState::NotBuiltYet => Some(("Not built yet", MUTED)),
+        BotState::Planned => Some(("No bot yet", MUTED)),
+        BotState::InCampaign => Some(("In Campaign", MUTED)),
         BotState::Python => Some(("Needs Python", MUTED)),
         BotState::Mistakes => Some(("Mistakes", RED)),
     }

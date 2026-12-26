@@ -8,9 +8,10 @@ use serde_json::{Map, Value};
 
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
+use crate::StepFile;
 use crate::format::{
     Action, ActionKind, Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission,
-    Play, Player, Team, Variant,
+    Play, Player, Story, StoryCampaign, Team, Variant,
 };
 use crate::mistake::field;
 use crate::template;
@@ -73,8 +74,16 @@ impl Reader<'_> {
         let f = &mut fields;
         let name = self.need(f, "name", Self::text);
         let category = self.need(f, "category", Self::text);
+        let story = self.maybe(f, "story", Self::story);
         let description = self.maybe(f, "description", Self::text);
-        let duration = self.need(f, "duration", Self::minutes);
+        let is_only_listed = ["planned", "campaign_step"]
+            .iter()
+            .any(|name| f.left.contains_key(*name));
+        let duration = match is_only_listed {
+            // Nobody has played it to know
+            true => Some(self.maybe(f, "duration", Self::minutes).unwrap_or_default()),
+            false => self.need(f, "duration", Self::minutes),
+        };
         let max_duration = self.maybe(f, "max_duration", Self::minutes);
         if let (Some(duration), Some(max)) = (duration, max_duration)
             && max < duration
@@ -132,6 +141,7 @@ impl Reader<'_> {
         Some(Bot {
             name: name?,
             category: category?,
+            story,
             description,
             duration: duration?,
             max_duration: max_duration.unwrap_or(duration?.saturating_mul(2)),
@@ -159,20 +169,67 @@ impl Reader<'_> {
         self.map(node).map(Some)
     }
 
+    fn story(&mut self, node: Node) -> Option<Story> {
+        let mut fields = self.object(node)?;
+        let campaign = self.need(&mut fields, "campaign", |r, node| {
+            r.one_of(node, &StoryCampaign::ALL.map(|one| (one.name(), one)))
+        });
+        let place = self.need(&mut fields, "place", |r, node| r.small(node, 1, u8::MAX));
+        self.finish(fields);
+        Some(Story {
+            campaign: campaign?,
+            place: place?,
+        })
+    }
+
     fn play(&mut self, fields: &mut Fields, fight: Fight) -> Option<Play> {
         let actions = fields.take("actions");
         let script = fields.take("script");
-        if actions.is_some() == script.is_some() {
+        let planned = fields.take("planned");
+        let step = fields.take("campaign_step");
+        let found = [&actions, &script, &planned, &step];
+        let found = found.iter().filter(|one| one.is_some()).count();
+        if found != 1 {
             let reason = "a bot needs either `actions` or a `script`";
-            let found = if actions.is_some() { "both" } else { "none" };
-            self.report(&fields.place, format!("{reason}, and this has {found}"));
+            let found = match found {
+                0 => "none",
+                2 => "both",
+                _ => "several",
+            };
+            self.report(
+                &fields.place,
+                format!("{reason}, or else `planned` or `campaign_step`, and this has {found}"),
+            );
         }
-        // With both, the mistakes in both are of interest
+        // With several, the mistakes in all are of interest
+        let step = step.and_then(|node| self.campaign_step(node));
+        let planned = planned.and_then(|node| match node.value {
+            Value::Bool(true) => Some(Play::Planned),
+            _ => self.must_be(&node, "true"),
+        });
         let script = script.and_then(|node| self.script(node));
         let actions = actions.and_then(|node| self.some(node, |r, node| r.bot_action(node, fight)));
         actions
             .map(Play::Actions)
             .or_else(|| script.map(Play::Script))
+            .or(planned)
+            .or(step)
+    }
+
+    /// By the name of its file, which says all that is needed.
+    fn campaign_step(&mut self, node: Node) -> Option<Play> {
+        let place = node.place.clone();
+        let name = self.text(node)?;
+        let Some((campaign, step)) = StepFile::parse(name.as_ref()) else {
+            let reason = "must be the name of a file with a campaign step, such as \
+                \"0001_EotN_All_Name.json\"";
+            self.report(&place, reason);
+            return None;
+        };
+        Some(Play::CampaignStep {
+            campaign,
+            step: step.name,
+        })
     }
 
     fn script(&mut self, node: Node) -> Option<String> {

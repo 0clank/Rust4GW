@@ -53,7 +53,7 @@ impl Home {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
         let number = COUNT.fetch_add(1, Ordering::Relaxed);
         let home = env::temp_dir().join(format!("rust4gw-{}-{number}", process::id()));
-        for folder in ["vanquishes", "farms"] {
+        for folder in ["vanquishes", "farms", "missions"] {
             let to = home.join("bots").join(folder);
             fs::create_dir_all(&to).unwrap();
             for file in fs::read_dir(samples().join(folder)).unwrap() {
@@ -947,6 +947,9 @@ fn bot_files_in_every_state() {
         bots,
         [
             ("Farms", "Warden", BotState::Python),
+            // In the order of the story
+            ("Missions", "Zen Daijun", BotState::Planned),
+            ("Missions", "Curse of the Nornbear", BotState::InCampaign),
             ("Vanquish", "Mount Qinkai", BotState::Ready),
             ("Vanquish", "Mount Qinkai, first group", BotState::Ready),
             ("With mistakes", "misspelled", BotState::Mistakes),
@@ -957,8 +960,8 @@ fn bot_files_in_every_state() {
         let places = problems.map(|problem| (problem.line, problem.place.as_str()));
         places.collect::<Vec<_>>()
     };
-    assert_eq!(found.bots[1].variants, ["Normal mode"]);
-    assert_eq!(places(3), [(Some(7), "start"), (Some(10), "actions[0].at")]);
+    assert_eq!(found.bots[3].variants, ["Normal mode"]);
+    assert_eq!(places(5), [(Some(7), "start"), (Some(10), "actions[0].at")]);
 }
 
 #[test]
@@ -1002,6 +1005,11 @@ fn only_a_ready_bot_can_be_started() {
         (
             "farms/warden.json",
             "Python bots need the program gw-python next to this one.",
+        ),
+        ("missions/zen_daijun.json", "No bot plays this mission yet."),
+        (
+            "missions/curse_of_the_nornbear.json",
+            "The campaign plays this mission. Start it there.",
         ),
         ("gone.json", "Choose a bot."),
     ] {

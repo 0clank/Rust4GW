@@ -419,7 +419,21 @@ impl HubView {
                 }))
                 .into_any_element(),
             );
+            let mut campaign = None;
             for bot in group.bots.into_iter().filter(|_| group.is_open) {
+                let own = bot.story.map(|story| story.campaign);
+                if campaign != own {
+                    campaign = own;
+                    let name = own.map(|own| own.name()).unwrap_or_default();
+                    rows.push(
+                        small(name)
+                            .flex_none()
+                            .pl_6()
+                            .pt_3()
+                            .pb_1()
+                            .into_any_element(),
+                    );
+                }
                 let focus = self.bot_focus.entry(bot.path.clone());
                 let focus = focus.or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true));
                 self.bot_rows.push((rows.len(), focus.clone()));

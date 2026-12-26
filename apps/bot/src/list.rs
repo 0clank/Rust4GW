@@ -29,10 +29,16 @@ impl BotList {
         !self.search.trim().is_empty()
     }
 
-    /// Every word has to be somewhere in the name, the category or the description.
+    /// Every word has to be somewhere in the name, the category, the description, or the name of the campaign that a mission is
+    /// from.
     fn fits(&self, bot: &BotFile) -> bool {
         let description = bot.description.as_deref().unwrap_or_default();
-        let text = format!("{}\n{}\n{description}", bot.name, bot.category).to_lowercase();
+        let campaign = bot
+            .story
+            .map(|story| story.campaign.name())
+            .unwrap_or_default();
+        let text = format!("{}\n{}\n{description}\n{campaign}", bot.name, bot.category);
+        let text = text.to_lowercase();
         self.search
             .split_whitespace()
             .all(|word| text.contains(word))
@@ -79,6 +85,7 @@ mod tests {
             path: name.into(),
             name: name.into(),
             category: category.into(),
+            story: None,
             description: Some(description.into()),
             duration: None,
             start: None,
@@ -88,6 +95,7 @@ mod tests {
             builds: Vec::new(),
             plans: Vec::new(),
             campaign: None,
+            campaign_step: None,
             state: BotState::Ready,
             problems: Vec::new(),
         }
