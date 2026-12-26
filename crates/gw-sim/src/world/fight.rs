@@ -2018,6 +2018,8 @@ impl World {
                         && (kind.is_spell() || !only_spells)
                     {
                         (done.interrupted, done.interrupted_spell) = (true, kind.is_spell());
+                    } else if !only_spells && can_be_stopped {
+                        done.interrupted |= unit.shoots_as_spirit(self.now);
                     }
                 }
                 Does::RemoveKind(SkillKind::Enchantment, _) | Does::RemoveEnchantment => {
@@ -2269,7 +2271,7 @@ impl World {
         let (own, unit) = (&self.units[own], &self.units[target]);
         let has_kind = |kind| unit.staying.iter().any(|it| it.kind == kind);
         let is = |against: &Against| match *against {
-            Against::Casting => unit.cast.is_some(),
+            Against::Casting => unit.uses_skill(self.now),
             Against::Attacking => self.is_attacking(target),
             Against::Moving => unit.is_moving(),
             Against::NearCorpse(range) => self
@@ -2539,8 +2541,7 @@ impl World {
         deeds: &[Deed],
         mut done: Done,
     ) {
-        let is_used = |it: usize| self.units[it].cast.is_some();
-        done.used_skill |= target.is_some_and(is_used);
+        done.used_skill |= target.is_some_and(|it| self.units[it].uses_skill(self.now));
         for deed in deeds {
             if let Does::Pierce(percent) = deed.what
                 && self.applies(by, target, deed, &done)
@@ -3730,8 +3731,9 @@ impl World {
         let is_kept_off = unit.is_immune(Immune::Interrupt) && !is_sure;
         let Some(cast) = unit.cast else {
             // https://wiki.guildwars.com/wiki/Interrupt: "any skill with an activation time and all attacks"
-            let attacks = !only_spells && unit.spirit.is_none() && unit.swing.is_some();
-            let is_stopped = attacks && !is_kept_off && self.stop_attack(index);
+            let attacks = !only_spells && (unit.swing.is_some() || unit.shoots_as_spirit(self.now));
+            let can_stop = attacks && !is_kept_off;
+            let is_stopped = can_stop && (self.stop_attack(index) || self.stop_shooting(index));
             if is_stopped {
                 self.happened(stops(NO_SKILL));
             }
@@ -4231,6 +4233,7 @@ impl World {
                 made: self.now,
                 until: self.now + spirit.lasts,
                 wore_out: false,
+                shoots_until: Duration::ZERO,
             };
             let armor = ARMOR_OF_SPIRITS * spirit.level as i32;
             let mut fighter = Fighter::new(spirit.level)
@@ -4801,6 +4804,9 @@ impl World {
         unit.aim = Some(target);
         unit.goes_for(target, now);
         unit.next_hit = now + time;
+        if let Some(state) = &mut unit.spirit {
+            state.shoots_until = now + time;
+        }
         (unit.fought_at, unit.attacked_at) = (Some(now), Some(now));
         unit.stir(now);
         unit.swing = Some(Swing {

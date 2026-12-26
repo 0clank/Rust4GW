@@ -614,6 +614,68 @@ fn spirits_of_foes_attack_as_much_faster_as_the_foe_and_those_of_the_party_do_no
     assert!((1_990..=2_020).contains(&between_attacks(sim)));
 }
 
+/// https://wiki.guildwars.com/wiki/Interrupt: any skill with an activation time, and the attacks of spirits are skills that take 2 s:
+/// https://wiki.guildwars.com/wiki/Pain_(attack). Recorded spirits began the next one 1.1 s after an interruption, also when the
+/// shot had left after 0.82 s already.
+#[test]
+fn the_attack_of_a_spirit_can_be_interrupted_also_after_its_shot() {
+    // The foe makes the spirit, and the player interrupts it so long after its attack began
+    let try_out = |after: u64, only_spells: bool| {
+        let stops = at_foe(1, Does::Interrupt { only_spells }).activation(ms(0));
+        let sim = start([maker((900.0, 0.0), 0)], [stops]);
+        while attacks_of_spirits(&sim).is_empty() {
+            wait(&sim, 50);
+        }
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let spirit = sim.world(|world| {
+            let mut all = world.fighting().into_iter();
+            all.find(|(who, ..)| *who == Who::SpiritOfFoe).unwrap().2.id
+        });
+        let begun = attacks_of_spirits(&sim)[0];
+        wait(&sim, after);
+        let slot = SkillSlot::new(1).unwrap();
+        let target = Some(spirit);
+        session.send(Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 3_000);
+        let next = attacks_of_spirits(&sim)[1];
+        let mut log = sim.log().into_iter();
+        let stopped = log.find(|it| matches!(it.what, Happened::Interrupted { .. }));
+        (stopped.map(|it| next - it.at), next - begun)
+    };
+    for after in [200, 1_300] {
+        let (since, _) = try_out(after, false);
+        let since = since.unwrap().as_millis();
+        assert!((1_090..=1_120).contains(&since), "{after}: {since}");
+    }
+    let (stopped, next) = try_out(200, true);
+    assert_eq!(stopped, None);
+    assert!((1_990..=2_020).contains(&next.as_millis()), "{next:?}");
+}
+
+/// Cry of Frustration, for one: https://wiki.guildwars.com/wiki/Cry_of_Frustration. 6 of 24 recorded uses were on a spirit.
+#[test]
+fn foes_interrupt_the_attacks_of_spirits() {
+    let uses = |only_spells: bool| -> usize {
+        let used = |seed: u64| {
+            let stops = at_foe(3, Does::Interrupt { only_spells }).recharge(ms(1_000));
+            let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+            // It makes up its mind after each attack
+            let quick = unarmed().weapon((0, 0), DamageKind::Physical, ms(300));
+            let foe = foe.fighter(quick.energy(500)).skill(stops);
+            let own = Spirit::new(20, LONG).attacks(Does::Damage(1, None));
+            let ritual = for_self(1, Does::Summon(own)).recharge(LONG);
+            let sim = Scenario::new(field([foe])).player(player([ritual]));
+            let sim = sim.seed(seed).start();
+            use_skill(&sim, 1, 0);
+            wait(&sim, 30_000);
+            times_used(&sim, 3)
+        };
+        (0..10).map(used).sum()
+    };
+    assert!(uses(false) >= 5);
+    assert_eq!(uses(true), 0);
+}
+
 /// https://wiki.guildwars.com/wiki/Spirit: also when an ally makes the second one.
 #[test]
 fn a_spirit_takes_the_place_of_the_same_one_of_an_ally_near_it() {

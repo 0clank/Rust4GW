@@ -1015,10 +1015,12 @@ impl Reader<'_> {
             "energy_loss" => Does::LoseEnergy(self.points(effect)?),
             "more_attack_damage" => Does::StrikeHarder(self.points(effect)?),
             "interrupt" => Does::Interrupt {
-                only_spells: matches!(
-                    effect.only_if.as_deref(),
-                    Some("spell or chant" | "a spell or chant")
-                ),
+                // "Interrupts spell-casting" and "interrupts foes attempting to cast spells"
+                only_spells: matches!(self.skill.name.as_str(), "Maelstrom" | "Choking Gas")
+                    || matches!(
+                        effect.only_if.as_deref(),
+                        Some("spell or chant" | "a spell or chant")
+                    ),
             },
             "remove_hex" | "remove_enchantment" => {
                 let is_hex = effect.what == "remove_hex";
@@ -1847,7 +1849,12 @@ mod tests {
         // What it does itself has a limit, and not what is done to it
         has("Shadow Form", &["DealsAtMost(21)"]);
         assert!(!deeds_of("Shadow Form", 12).contains(" Limit("));
-        for only_spells in ["Broad Head Arrow", "Concussion Shot"] {
+        for only_spells in [
+            "Broad Head Arrow",
+            "Choking Gas",
+            "Concussion Shot",
+            "Maelstrom",
+        ] {
             has(only_spells, &["Interrupt { only_spells: true }"]);
         }
         has(

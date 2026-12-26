@@ -287,6 +287,8 @@ pub(crate) struct SpiritState {
     pub until: Duration,
     /// It died because it protected somebody.
     pub wore_out: bool,
+    /// Its attack is a skill that takes until then, also after the shot has left.
+    pub shoots_until: Duration,
 }
 
 pub(crate) struct MinionState {

@@ -1394,10 +1394,14 @@ impl World {
                 return (self.dice.roll() < notices).then_some((1, target));
             }
             // It sees what begins while it is busy with something else too, and then is quicker
-            let cast = self.units[target].cast?;
-            let within = cast.done_at.saturating_sub(cast.begun_at);
+            let unit = &self.units[target];
+            let (begun_at, done_at) = match (unit.cast, &unit.spirit) {
+                (Some(cast), _) => (cast.begun_at, cast.done_at),
+                (None, spirit) => (unit.attacked_at?, spirit.as_ref()?.shoots_until),
+            };
+            let within = done_at.saturating_sub(begun_at);
             let within = within.mul_f32(NOTICES_WITHIN);
-            let seen_for = self.now.saturating_sub(cast.begun_at);
+            let seen_for = self.now.saturating_sub(begun_at);
             let is_just_free = self.now.saturating_sub(self.units[index].free_at) <= THINK;
             let part = if is_just_free {
                 seen_for.as_secs_f32() / within.as_secs_f32().max(THINK.as_secs_f32())
@@ -2186,7 +2190,16 @@ impl World {
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
                 && !(own.is_party() && kind == Some(SkillKind::Attack))
         });
-        found.map(|(index, _)| index)
+        // The attack of a spirit is a skill too, and 10 of 52 recorded uses of Cry of Frustration and other skills of foes that stop more
+        // than spells were on one
+        let shoots = |target: &usize| {
+            let unit = &self.units[*target];
+            let is_near = unit.distance_to(own) <= skill.range + range::ADJACENT;
+            unit.shoots_as_spirit(now + takes) && own.fights(unit) && is_near
+        };
+        let aimed_at = aim.and_then(|aim| self.find(aim));
+        let spirit = aimed_at.filter(|_| own.is_foe() && !only_spells);
+        found.map(|(index, _)| index).or(spirit.filter(shoots))
     }
 
     /// Spells of the other side do nothing to some.

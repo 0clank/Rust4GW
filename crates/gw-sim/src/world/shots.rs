@@ -15,6 +15,9 @@ use crate::unit::Unit;
 /// An attack lands, or its arrow is gone, so long before half of its time is over. It was so for each weapon and each speed: after
 /// 345 ms with a sword at 0.89 s, 600 ms with a staff at 1.4 s, and 1,212 ms with a minion at 2.63 s.
 const BEFORE_HALF: Duration = ms(100);
+/// Until the next attack of a spirit that was interrupted. Of 49 recorded ones 42 came after 0.95 to 1.2 s, whether the shot had left or
+/// not. The wiki has nothing about it.
+const SPIRIT_AFTER_INTERRUPT: Duration = ms(1_100);
 /// Way per second of the shots of wands, staves and spirits, of nearly all that were recorded.
 const USUAL_SPEED: f32 = 1_600.0;
 /// The attribute of bows.
@@ -216,9 +219,31 @@ impl World {
     pub(super) fn stop_attack(&mut self, index: usize) -> bool {
         self.units[index].spirit.is_none() && self.units[index].swing.take().is_some()
     }
+
+    /// The attack of a spirit does, which is a skill. What has been shot already still arrives.
+    pub(super) fn stop_shooting(&mut self, index: usize) -> bool {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        let state = unit.spirit.as_mut();
+        let Some(state) = state.filter(|it| it.shoots_until > now) else {
+            return false;
+        };
+        state.shoots_until = now;
+        (unit.swing, unit.next_hit) = (None, now + SPIRIT_AFTER_INTERRUPT);
+        true
+    }
 }
 
 impl Unit {
+    /// It is a spirit that uses its attack, which is a skill.
+    pub(super) fn shoots_as_spirit(&self, now: Duration) -> bool {
+        self.spirit.as_ref().is_some_and(|it| it.shoots_until > now)
+    }
+
+    pub(super) fn uses_skill(&self, now: Duration) -> bool {
+        self.cast.is_some() || self.shoots_as_spirit(now)
+    }
+
     /// Its attacks fly.
     fn shoots(&self) -> bool {
         self.reach > range::exact::ADJACENT
