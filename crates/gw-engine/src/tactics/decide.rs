@@ -8,7 +8,10 @@ use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
 };
 
-use super::rules::{Aim, Allies, Combo, Conditions, Kind, OwnSpirits, RuleBook, SkillRule, State};
+use super::losses::Losses;
+use super::rules::{
+    Aim, Allies, Combo, Conditions, Kind, OwnSpirits, Primes, RuleBook, SkillRule, State,
+};
 use super::spirits::Made;
 
 /// Energy that comes back in a second, as most professions have it. Only for guessing when a skill can be paid.
@@ -17,6 +20,13 @@ const ENERGY_PER_SECOND: f32 = 4.0 / 3.0;
 const RENEW_BEFORE: Duration = Duration::from_millis(500);
 /// How much less an attack counts on a foe that blocks.
 const BLOCKED_LESS: i32 = 25;
+
+/// How much more a skill counts that the player has made better with another one.
+const PRIMED_MORE: i32 = 40;
+/// Others do not use up what is for a skill that is ready this soon.
+const PRIMED_WAITS: Duration = Duration::from_millis(1_500);
+/// The end of a skill has to be this much sooner than that of the foe.
+const DONE_BEFORE: Duration = Duration::from_millis(250);
 
 /// Whatever takes this long to use is wasted on a foe that is about to die.
 const SLOW: Duration = Duration::from_millis(1_500);
@@ -44,6 +54,8 @@ pub(super) struct Place<'a> {
     pub name: &'a str,
     pub rule: &'a SkillRule,
     pub skill: &'a Skill,
+    /// How long it takes to use it, as it was the last times.
+    pub takes: Duration,
     pub recharged: bool,
     pub adrenaline: u32,
     /// If it recharges: about how long still. `None` if that is not known.
@@ -53,6 +65,22 @@ pub(super) struct Place<'a> {
     /// The foe is out of reach for it, and the player has another weapon set for that.
     pub is_too_far: bool,
     pub used_at: Option<Duration>,
+    /// The game was just told to use it, and has not shown yet that it did.
+    pub is_sent: bool,
+}
+
+/// Done at once, also while the player uses another skill.
+// https://wiki.guildwars.com/wiki/Shout: "they can be used during the activation of another skill"
+pub(super) fn is_instant(rule: &SkillRule, skill: &Skill) -> bool {
+    matches!(rule.kind, Kind::Shout | Kind::Stance | Kind::PetAttack)
+        && skill.activation.is_zero()
+        && skill.aftercast.is_zero()
+}
+
+impl Place<'_> {
+    pub fn is_instant(&self) -> bool {
+        is_instant(self.rule, self.skill)
+    }
 }
 
 /// What the player sees.
@@ -72,6 +100,11 @@ pub(super) struct Scene<'a> {
     pub made: &'a HashMap<SkillId, Made>,
     /// Tells what sort of skill others use.
     pub book: &'a RuleBook,
+    pub losses: &'a Losses,
+    /// The bar of the player has attack skills, so it fights with its weapon, whatever its profession.
+    pub has_attacks: bool,
+    /// The player is still on its way to the foe, and may spend so many points of energy to get ready.
+    pub before_fight: Option<f32>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -117,6 +150,9 @@ impl Scene<'_> {
             now: self.now,
             made: self.made,
             book: self.book,
+            losses: self.losses,
+            has_attacks: self.has_attacks,
+            before_fight: self.before_fight,
         }
     }
 
@@ -147,7 +183,9 @@ impl Scene<'_> {
             State::Attacking => of.is_attacking(),
             State::Boss => of.is_boss(),
             State::Caster => of.primary.is_some_and(is_caster),
-            State::Martial => of.primary.is_some_and(|primary| !is_caster(primary)),
+            State::Martial => {
+                is_me && self.has_attacks || of.primary.is_some_and(|it| !is_caster(it))
+            }
             // CampaignStory.au3: CampaignStoryHasBundle
             State::Holding => is_me && of.weapon_type == 0,
             State::Blocking => self.blocking.contains(&of.id),
@@ -282,16 +320,22 @@ impl Scene<'_> {
         })
     }
 
+    fn dies_in(&self, target: &Agent) -> Option<Duration> {
+        (self.losses).dies_in(target, target.id == self.foe.id, self.now)
+    }
+
     /// It would hardly be done, or a hex hardly do anything, before the foe is dead. Rules that name a health for the target have decided that themselves.
     fn is_too_slow(&self, place: &Place, target: &Agent) -> bool {
         let needs = &place.rule.requires;
+        let is_cast = !place.skill.activation.is_zero() && !place.rule.kind.is_attack();
+        let time = place.takes + DONE_BEFORE;
+        if is_cast && place.rule.is_for_foe() && self.dies_in(target).is_some_and(|it| it < time) {
+            return true;
+        }
         let is_lasting_hex =
             place.rule.kind == Kind::Hex && place.rule.again_after >= LASTING && !target.is_boss();
-        (place.skill.activation >= SLOW || is_lasting_hex)
-            && matches!(
-                place.rule.aim(),
-                Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe
-            )
+        (place.takes >= SLOW || is_lasting_hex)
+            && place.rule.is_for_foe()
             && needs.target_health_below.is_none()
             && needs.target_health_above.is_none()
             && target.health < DYING
@@ -443,6 +487,16 @@ impl Scene<'_> {
                 add(format!("{name} {limit}"), compare(value, limit));
             }
         }
+        if let Some(seconds) = conditions.target_dies_within {
+            let time = self.dies_in(target).map(|it| it.as_secs_f32());
+            let is_true = time.is_some_and(|time| time <= seconds);
+            add(format!("target_dies_within {seconds}"), is_true);
+        }
+        if let Some(seconds) = conditions.target_lives_for {
+            let time = self.dies_in(target).map(|it| it.as_secs_f32());
+            let is_true = time.is_none_or(|time| time >= seconds);
+            add(format!("target_lives_for {seconds}"), is_true);
+        }
         if let Some(count) = conditions.foes_near_self {
             let is_true = self.foes_near(self.me) >= count;
             add(format!("foes_near_self {count}"), is_true);
@@ -527,8 +581,23 @@ impl Scene<'_> {
         if !rule.is_used {
             return Some("switched off in its rule".into());
         }
+        match self.before_fight {
+            None if rule.is_only_for_before_fights() => {
+                return Some("only used before a fight".into());
+            }
+            Some(_) if !rule.is_for_before_fights() => {
+                return Some("only used in a fight".into());
+            }
+            Some(most) if place.skill.energy as f32 > most => {
+                return Some("the energy is for the fight".into());
+            }
+            _ => {}
+        }
         if !place.recharged {
             return Some("recharging".into());
+        }
+        if place.is_sent {
+            return Some("just used".into());
         }
         if place.adrenaline < place.skill.adrenaline {
             return Some("not enough adrenaline".into());
@@ -546,7 +615,7 @@ impl Scene<'_> {
             return Some("its spirits still stand".into());
         }
         if rule.is_kept_up() {
-            let soon = place.skill.activation + RENEW_BEFORE;
+            let soon = place.takes + RENEW_BEFORE;
             let is_there = self.effects.iter().any(|(effect, left)| {
                 *effect == place.skill.id && left.is_none_or(|left| left > soon)
             });
@@ -561,13 +630,65 @@ impl Scene<'_> {
                 other.rule.kind == rule.kind
                     && (!saves(rule) || saves(other.rule))
                     && other.skill.id != place.skill.id
-                    && self.has(other.skill.id)
+                    && (self.has(other.skill.id) || other.is_sent)
             });
             if let Some(other) = others.next() {
                 return Some(format!("{} is active", other.name));
             }
         }
+        if let Some(primes) = &rule.primes {
+            let spent = place.skill.energy as f32;
+            let mut others = places.iter();
+            if !others.any(|other| self.is_ready_for(primes, other, spent, Duration::ZERO)) {
+                return Some("nothing to use it for".into());
+            }
+        }
+        if let Some((by, primes)) = self.primed(places)
+            && primes.is_for(rule.kind)
+            && !primes.is_worth_it(rule, place.skill)
+        {
+            let mut others = places.iter();
+            // One that matters more does not wait for it, such as the hex that has to be on a foe before it dies
+            let better = others.find(|other| {
+                other.rule.priority >= rule.priority
+                    && self.is_ready_for(primes, other, 0.0, PRIMED_WAITS)
+            });
+            if let Some(better) = better {
+                return Some(format!("keeps {by} for {}", better.name));
+            }
+        }
         None
+    }
+
+    /// What the player has made its next skill better with.
+    fn primed<'b>(&self, places: &'b [Place]) -> Option<(&'b str, &'b Primes)> {
+        let mut places = places.iter();
+        places.find_map(|place| {
+            let primes = place.rule.primes.as_ref()?;
+            self.has(place.skill.id).then_some((place.name, primes))
+        })
+    }
+
+    /// The skill is worth it, and can be used within this time after so much energy is spent.
+    fn is_ready_for(&self, primes: &Primes, place: &Place, spent: f32, within: Duration) -> bool {
+        let recharge = match place.recharged {
+            true => Some(Duration::ZERO),
+            false => place.ready_in,
+        };
+        let energy = place.skill.energy as f32 + spent;
+        let has_energy = energy <= self.me.energy_points() || !within.is_zero();
+        let is_its_time = self.before_fight.is_some() || !place.rule.is_only_for_before_fights();
+        primes.is_worth_it(place.rule, place.skill)
+            && place.rule.is_used
+            && is_its_time
+            && !place.is_resting
+            && recharge.is_some_and(|it| it <= within)
+            && has_energy
+            && (self.targets(place).into_iter()).any(|target| {
+                self.obstacle(place.rule, target).is_none()
+                    && !self.is_too_slow(place, target)
+                    && !self.is_too_soon(place, target)
+            })
     }
 
     /// It was used on the target a short time ago, and its effect cannot be seen there.
@@ -645,9 +766,22 @@ impl Scene<'_> {
 
 /// The skill to use now: that with the highest priority, and of several the one that was not used for the longest time.
 pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
+    decide_among(places, scene, |_| true)
+}
+
+/// The same, but only one of these.
+pub(super) fn decide_among(
+    places: &[Place],
+    scene: &Scene,
+    which: impl Fn(&Place) -> bool,
+) -> Decision {
     let mut others = Vec::new();
     let mut choices = Vec::new();
+    let primed = scene.primed(places);
     for (index, place) in places.iter().enumerate() {
+        if !which(place) {
+            continue;
+        }
         if let Some(why) = scene.not_ready(place, places) {
             others.push((index, why));
             continue;
@@ -678,11 +812,16 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
             false => fitting.min_by_key(|target| Reverse(scene.priority(place.rule, target))),
         };
         match target {
-            Some(target) => choices.push(Choice {
-                index,
-                target: target.id,
-                priority: scene.priority(place.rule, target),
-            }),
+            Some(target) => {
+                let is_primed =
+                    primed.is_some_and(|(_, it)| it.is_worth_it(place.rule, place.skill));
+                choices.push(Choice {
+                    index,
+                    target: target.id,
+                    priority: scene.priority(place.rule, target)
+                        + if is_primed { PRIMED_MORE } else { 0 },
+                });
+            }
             None => others.push((index, why.unwrap_or_else(|| "nobody in range".into()))),
         }
     }

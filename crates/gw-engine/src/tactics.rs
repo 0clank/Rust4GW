@@ -6,12 +6,14 @@
 //! - [`rules`] is what the files say.
 //! - `decide` chooses the next skill. It only looks at values that it is given.
 //! - `play` reads these values, uses the skill, and looks whether it worked.
+//! - `losses` guesses how soon a foe will be dead.
 //! - `spirits` knows which spirits the player has made.
 //! - `swaps` takes another weapon set for a skill or a moment.
 //! - `help` heals and revives the party when no foe is near.
 
 mod decide;
 mod help;
+mod losses;
 mod play;
 pub mod rules;
 mod spirits;

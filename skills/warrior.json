@@ -104,7 +104,7 @@
 		"\"To the Limit!\"": {"type": "shout", "target": "self", "priority": 74, "requires_any": [{"foes_near_self": 1}, {"self": "attacking"}]},
 		"\"For Great Justice!\"": {"type": "shout", "target": "self", "priority": 76, "keep_up": true},
 		"\"Watch Yourself!\"": {"type": "shout", "target": "self", "priority": 68, "keep_up": true},
-		"\"Save Yourselves!\"": {"type": "shout", "target": "self", "priority": 80, "again_after": 5},
+		"\"Save Yourselves!\"": {"type": "shout", "target": "self", "priority": 80, "again_after": 5, "requires_any": [{"allies": {"count": 1, "health_below": 0.6, "range": "earshot"}}, {"allies": {"count": 3, "health_below": 0.8, "range": "earshot"}}], "note": "Each use takes adrenaline from the attacks, so it is for when the party is hurt"},
 		"\"Shields Up!\"": {"type": "shout", "target": "self", "priority": 60, "keep_up": true},
 		"\"I Will Avenge You!\"": {"type": "shout", "target": "self", "priority": 72, "requires": {"dead_allies": 1}},
 		"\"I Will Survive!\"": {"type": "shout", "target": "self", "priority": 76, "requires": {"self": "conditioned", "self_health_below": 0.8}},

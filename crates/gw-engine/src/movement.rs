@@ -197,6 +197,8 @@ pub(crate) fn walk_fighting(
             detector = StuckDetector::default();
             view = watch.look()?;
             continue;
+        } else if fighter.get_ready(&view)? {
+            detector = StuckDetector::default();
         }
 
         watch.send(Command::Move(to))?;

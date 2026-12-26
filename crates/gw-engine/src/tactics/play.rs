@@ -8,7 +8,8 @@ use gw_core::{
 };
 use gw_data::skills;
 
-use super::decide::{Choice, Decision, Place, Scene, decide};
+use super::decide::{Choice, Decision, Place, Scene, decide, decide_among, is_instant};
+use super::losses::Losses;
 use super::rules::{Aim, Combo, Kind, RuleBook, SkillRule};
 use super::spirits::Spirits;
 use super::swaps::{Hands, is_away, waits_for_foe};
@@ -42,6 +43,27 @@ const TELL_PAUSE: Duration = Duration::from_secs(3);
 /// After a skill was used, the game shows so much later at the latest that it recharges.
 const SHOWN_LATE: Duration = Duration::from_millis(400);
 
+/// While another skill is being used, the player looks this often whether there is a shout or a stance to use.
+const SHOUT_PAUSE: Duration = Duration::from_millis(300);
+/// So many of them at once, so that something else gets its turn.
+const MOST_SHOUTS: usize = 3;
+/// A foe further away does not hear a shout.
+const HEARD: f32 = range::exact::EARSHOT;
+/// Whoever hits the foes around itself stands this close to one.
+const CLOSE: f32 = range::exact::NEARBY * 0.75;
+
+/// Effects on the player, and how long they still last.
+type Effects = Vec<(SkillId, Option<Duration>)>;
+
+/// A shout or a stance that the game was told to use, while the player goes on with something else.
+#[derive(Debug)]
+struct Sent {
+    slot: SkillSlot,
+    skill: Skill,
+    target: AgentId,
+    at: Duration,
+}
+
 /// What is remembered from one decision to the next, and from one fight to the next.
 #[derive(Debug, Default)]
 pub(crate) struct Memory {
@@ -51,6 +73,11 @@ pub(crate) struct Memory {
     /// How often in a row a skill did not work.
     failures: HashMap<SkillId, u32>,
     blocking: HashMap<AgentId, Duration>,
+    sent: Vec<Sent>,
+    /// How long the last two casts of a skill took, without the aftercast. The game only tells the time without Fast Casting, consumables
+    /// and so on.
+    casts: HashMap<SkillId, [Duration; 2]>,
+    pub(super) losses: Losses,
     /// The spirits that the player has made.
     pub(super) spirits: Spirits,
     pub(super) hands: Hands,
@@ -62,6 +89,8 @@ pub(crate) struct Memory {
 pub(super) struct Skills<'a> {
     pub(super) list: Vec<(SkillSlot, SkillId, &'static str, Skill, Rule<'a>)>,
     book: &'a RuleBook,
+    /// The player is still on its way to a fight, and may spend so many points of energy to get ready for it.
+    pub(super) before_fight: Option<f32>,
 }
 
 /// A rule from a file, or the one for skills without any.
@@ -97,7 +126,30 @@ impl<'a> Skills<'a> {
             };
             list.push((slot, id, name_of(id), session.skill(id)?, rule));
         }
-        Ok(Self { list, book })
+        Ok(Self {
+            list,
+            book,
+            before_fight: None,
+        })
+    }
+
+    /// Some that can be used at any time.
+    fn has_shouts(&self) -> bool {
+        self.list
+            .iter()
+            .any(|(.., skill, rule)| is_instant(rule.get(), skill))
+    }
+
+    /// Several hit only foes around the player, who has no attack skills that would bring it there.
+    fn are_for_close(&self) -> bool {
+        let rules = self.list.iter().map(|(.., rule)| rule.get());
+        let close = rules.filter(|rule| rule.is_used && rule.is_for_close());
+        close.count() >= 2 && !self.have_attacks()
+    }
+
+    fn have_attacks(&self) -> bool {
+        let mut rules = self.list.iter().map(|(.., rule)| rule.get());
+        rules.any(|rule| rule.is_used && rule.kind.is_attack())
     }
 
     fn has_item_spell(&self) -> bool {
@@ -151,6 +203,8 @@ pub fn overview(session: &Session, book: &RuleBook) -> Result<Vec<String>> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Turn {
     Used,
+    /// A shout or a stance, which takes no time.
+    Shouted,
     /// Somebody is in need, but no skill for it is ready.
     Waiting,
     Idle,
@@ -195,18 +249,6 @@ impl Fighter<'_> {
             if session.now() > end {
                 break;
             }
-            // Whoever holds the ashes of an item spell cannot attack
-            let is_holding = skills.has_item_spell() && watch.me()?.weapon_type == 0;
-            let is_due = !is_holding
-                && attacked.is_none_or(|(id, at)| {
-                    id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
-                });
-            if is_due {
-                watch.send(Command::Attack(foe.id))?;
-                session.sleep_with_ping(COMMAND_PAUSE)?;
-                attacked = Some((foe.id, session.now()));
-            }
-
             let view = watch.look()?;
             if view.me.is_dead() || self.ends_early(&view) {
                 break;
@@ -223,9 +265,26 @@ impl Fighter<'_> {
                     skills = watch.read(|| Skills::read(session, book, &bar))?;
                     known = bar.clone();
                 }
-                let turn = self.use_best(&skills, &bar, &view, Some(foe))?;
-                if turn != Turn::Used {
-                    session.sleep_with_ping(COMMAND_PAUSE)?;
+                match self.use_best(&skills, &bar, &view, Some(foe))? {
+                    // The attack may have ended with it
+                    Turn::Used => attacked = None,
+                    Turn::Shouted => {}
+                    Turn::Waiting | Turn::Idle => {
+                        // Whoever holds the ashes of an item spell cannot attack
+                        let is_holding = skills.has_item_spell() && view.me.weapon_type == 0;
+                        let is_due = attacked.is_none_or(|(id, at)| {
+                            id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
+                        });
+                        // One step at a time, because the foe may move too
+                        if skills.are_for_close() && foe.distance_to(&view.me) > CLOSE {
+                            watch.send(Command::Move(foe.position))?;
+                            attacked = None;
+                        } else if is_due && !is_holding {
+                            watch.send(Command::Attack(foe.id))?;
+                            attacked = Some((foe.id, session.now()));
+                        }
+                        session.sleep_with_ping(COMMAND_PAUSE)?;
+                    }
                 }
             }
 
@@ -245,6 +304,163 @@ impl Fighter<'_> {
         Ok(true)
     }
 
+    /// The skills as they are now.
+    fn places<'b>(
+        &self,
+        skills: &'b Skills,
+        bar: &Skillbar,
+        me: &Agent,
+        foe: Option<&Agent>,
+        effects: &Effects,
+    ) -> Vec<Place<'b>> {
+        let now = self.watch.session.now();
+        let is_away = foe.is_some_and(|foe| is_away(me, foe, effects));
+        let swaps = skills.book.swaps();
+        let places = skills.list.iter().map(|(slot, id, name, skill, rule)| {
+            let used_at = self.memory.used_at.get(id).copied();
+            let state = bar.slot(*slot);
+            Place {
+                slot: *slot,
+                name,
+                rule: rule.get(),
+                skill,
+                takes: match self.memory.casts.get(id) {
+                    // The longer one, because a glyph may have helped once
+                    Some([last, before]) if !skill.activation.is_zero() => *last.max(before),
+                    _ => skill.activation,
+                },
+                recharged: state.recharged,
+                adrenaline: state.adrenaline,
+                ready_in: used_at.map(|at| (at + skill.recharge).saturating_sub(now)),
+                is_resting: self.memory.resting.contains_key(id),
+                is_too_far: is_away && waits_for_foe(swaps, *id, rule.get().kind),
+                used_at,
+                is_sent: self.memory.sent.iter().any(|sent| sent.slot == *slot),
+            }
+        });
+        places.collect()
+    }
+
+    fn scene<'b>(
+        &'b self,
+        skills: &'b Skills,
+        me: &'b Agent,
+        agents: &'b [Agent],
+        foe: Option<&'b Agent>,
+        effects: Effects,
+    ) -> Scene<'b> {
+        Scene {
+            me,
+            foe: foe.unwrap_or(me),
+            agents,
+            effects,
+            blocking: self.memory.blocking.keys().copied().collect(),
+            used_on: &self.memory.used_on,
+            now: self.watch.session.now(),
+            made: self.memory.spirits.made(),
+            book: skills.book,
+            losses: &self.memory.losses,
+            has_attacks: skills.have_attacks(),
+            before_fight: skills.before_fight,
+        }
+    }
+
+    /// Finds out whether the game has used the shouts and stances that it was told to.
+    fn settle(&mut self, bar: &Skillbar) {
+        let session = self.watch.session;
+        let now = session.now();
+        let limit = 2 * session.ping().unwrap_or_default() + SHOWN_LATE;
+        for sent in std::mem::take(&mut self.memory.sent) {
+            let (id, state) = (sent.skill.id, bar.slot(sent.slot));
+            let is_late = now.saturating_sub(sent.at) > limit;
+            let is_done = !state.recharged
+                || state.adrenaline < sent.skill.adrenaline
+                || state.skill != Some(id)
+                // Nothing shows it for one that is ready again at once
+                || is_late && sent.skill.recharge.is_zero() && sent.skill.adrenaline == 0;
+            if is_done {
+                self.memory.failures.remove(&id);
+                self.memory.used_at.insert(id, sent.at);
+                self.memory.used_on.insert((id, sent.target), sent.at);
+            } else if is_late {
+                self.rests(id, false);
+            } else {
+                self.memory.sent.push(sent);
+            }
+        }
+    }
+
+    /// The skill did not work, so others have their turn for a while.
+    fn rests(&mut self, skill: SkillId, is_attack: bool) {
+        let session = self.watch.session;
+        let rest = match is_attack {
+            true => ATTACK_REST,
+            // For example no corpse, or no pet: each time it is tried again later
+            false => {
+                let failures = self.memory.failures.entry(skill).or_default();
+                *failures = (*failures + 1).min(MOST_FAILURES);
+                REST * 2u32.pow(*failures - 1)
+            }
+        };
+        self.memory.resting.insert(skill, session.now() + rest);
+        session.debug(format!(
+            "{} did not work: the game did not use it in time",
+            name_of(skill)
+        ));
+    }
+
+    /// Uses the shouts and stances that are good now and leave this much energy. They take no time, also while another skill is
+    /// being used. Tells how many.
+    fn shout(
+        &mut self,
+        skills: &Skills,
+        view: &View,
+        foe: &Agent,
+        keeps: f32,
+        most: usize,
+    ) -> watch::Result<usize> {
+        let watch = self.watch;
+        if view.me.is_knocked_down() || !skills.has_shouts() {
+            return Ok(0);
+        }
+        let bar = watch.read(|| watch.session.skillbar(Member::Player))?;
+        self.settle(&bar);
+        let effects = effects(watch)?;
+        let mut me = view.me.clone();
+        for count in 0..most {
+            let places = self.places(skills, &bar, &me, Some(foe), &effects);
+            let scene = self.scene(skills, &me, &view.agents, Some(foe), effects.clone());
+            let energy = me.energy_points() - keeps;
+            let decision = decide_among(&places, &scene, |place| {
+                place.is_instant() && place.skill.energy as f32 <= energy
+            });
+            let Some(choice) = decision.choice else {
+                return Ok(count);
+            };
+            let place = &places[choice.index];
+            let target = view.agents.iter().find(|agent| agent.id == choice.target);
+            let target = target.unwrap_or(&view.me);
+            if target.distance_to(&me) > HEARD {
+                return Ok(count);
+            }
+            self.tell_choice(place, &choice, &scene, target);
+            let now = watch.session.now();
+            watch.send(Command::UseSkill {
+                slot: place.slot,
+                target: Some(target.id),
+            })?;
+            self.memory.sent.push(Sent {
+                slot: place.slot,
+                skill: place.skill.clone(),
+                target: target.id,
+                at: now,
+            });
+            let costs = place.skill.energy as f32 / (me.max_energy as f32).max(1.0);
+            me.energy = (me.energy - costs).max(0.0);
+        }
+        Ok(most)
+    }
+
     /// Decides and uses the skill. Without a foe it is only about helping the party.
     pub(super) fn use_best(
         &mut self,
@@ -258,67 +474,49 @@ impl Fighter<'_> {
         self.memory.blocking.retain(|_, until| *until > now);
         self.memory.resting.retain(|_, until| *until > now);
         self.memory.spirits.look(&view.agents, now);
+        self.memory.losses.look(&view.agents, now);
+        self.settle(bar);
         let effects = effects(watch)?;
-        let swaps = skills.book.swaps();
-        let is_away = foe.is_some_and(|foe| is_away(&view.me, foe, &effects));
-        let places: Vec<_> = skills
-            .list
-            .iter()
-            .map(|(slot, id, name, skill, rule)| {
-                let used_at = self.memory.used_at.get(id).copied();
-                let state = bar.slot(*slot);
-                Place {
-                    slot: *slot,
-                    name,
-                    rule: rule.get(),
-                    skill,
-                    recharged: state.recharged,
-                    adrenaline: state.adrenaline,
-                    ready_in: used_at.map(|at| (at + skill.recharge).saturating_sub(now)),
-                    is_resting: self.memory.resting.contains_key(id),
-                    is_too_far: is_away && waits_for_foe(swaps, *id, rule.get().kind),
-                    used_at,
-                }
-            })
-            .collect();
-        let scene = Scene {
-            me: &view.me,
-            foe: foe.unwrap_or(&view.me),
-            agents: &view.agents,
-            effects,
-            blocking: self.memory.blocking.keys().copied().collect(),
-            used_on: &self.memory.used_on,
-            now,
-            made: self.memory.spirits.made(),
-            book: skills.book,
-        };
         let mut hands = self.memory.hands;
+        let places = self.places(skills, bar, &view.me, foe, &effects);
+        let scene = self.scene(skills, &view.me, &view.agents, foe, effects);
         let wanted = self.wanted_set(&mut hands, &places, &scene)?;
-        self.memory.hands = hands;
-        if let Some(set) = wanted {
-            self.takes(set)?;
-            // Energy and health are others now
-            return Ok(Turn::Used);
-        }
         let decision = decide(&places, &scene);
-        let Some(choice) = &decision.choice else {
-            let Some(foe) = foe else {
-                return Ok(match scene.is_help_needed(&places) {
-                    true => Turn::Waiting,
-                    false => Turn::Idle,
-                });
-            };
-            self.tell_reasons(&places, &decision, foe);
-            return Ok(Turn::Idle);
+        let Some(choice) = decision.choice.as_ref().filter(|_| wanted.is_none()) else {
+            let is_needed = foe.is_none() && scene.is_help_needed(&places);
+            self.memory.hands = hands;
+            if let Some(set) = wanted {
+                self.takes(set)?;
+                // Energy and health are others now
+                return Ok(Turn::Used);
+            }
+            if let Some(foe) = foe {
+                self.tell_reasons(&places, &decision, foe);
+            }
+            return Ok(if is_needed { Turn::Waiting } else { Turn::Idle });
         };
-        self.memory.told = None;
         let place = &places[choice.index];
         let target = view.agents.iter().find(|agent| agent.id == choice.target);
         let target = target.unwrap_or(&view.me);
-        self.tell_choice(place, choice, &scene, target);
+        let keeps = match place.is_instant() {
+            true => 0.0,
+            false => place.skill.energy as f32,
+        };
+        if !place.is_instant() {
+            self.tell_choice(place, choice, &scene, target);
+        }
+        self.memory.hands = hands;
+        self.memory.told = None;
+        if let Some(foe) = foe {
+            let most = if place.is_instant() { 1 } else { MOST_SHOUTS };
+            let shouted = self.shout(skills, view, foe, keeps, most)?;
+            if place.is_instant() && shouted > 0 {
+                return Ok(Turn::Shouted);
+            }
+        }
 
         let is_calling = place.rule.makes_spirits();
-        let used = self.use_place(place, target)?;
+        let used = self.use_place(place, target, skills, foe)?;
         let now = watch.session.now();
         if is_calling && used == Used::Done {
             let reach = place.rule.spirit_reach.unwrap_or(range::exact::SPELL);
@@ -327,20 +525,7 @@ impl Fighter<'_> {
         match used {
             Used::Broken => return Ok(Turn::Used),
             Used::Failed => {
-                let rest = match place.rule.kind.is_attack() {
-                    true => ATTACK_REST,
-                    // For example no corpse, or no pet: each time it is tried again later
-                    false => {
-                        let failures = self.memory.failures.entry(place.skill.id).or_default();
-                        *failures = (*failures + 1).min(MOST_FAILURES);
-                        REST * 2u32.pow(*failures - 1)
-                    }
-                };
-                self.memory.resting.insert(place.skill.id, now + rest);
-                watch.session.debug(format!(
-                    "{} did not work: the game did not use it in time",
-                    place.name
-                ));
+                self.rests(place.skill.id, place.rule.kind.is_attack());
                 return Ok(Turn::Used);
             }
             Used::Done => {
@@ -364,7 +549,13 @@ impl Fighter<'_> {
 
     /// Uses a skill and waits until it is done.
     // Utils.au3: UseSkillEx, but with the time to walk up to the target, and it notices a target that died
-    fn use_place(&self, place: &Place, target: &Agent) -> watch::Result<Used> {
+    fn use_place(
+        &mut self,
+        place: &Place,
+        target: &Agent,
+        skills: &Skills,
+        foe: Option<&Agent>,
+    ) -> watch::Result<Used> {
         let watch = self.watch;
         let session = watch.session;
         let me = watch.me()?;
@@ -384,10 +575,25 @@ impl Fighter<'_> {
         })?;
         let start = session.now();
         let mut has_begun = false;
+        let mut cast_since = None;
         // Since when the player does nothing any more, though the skill does not recharge
         let mut stopped_at = None;
+        let mut looked_at = start;
         loop {
             session.sleep(LOOK_PAUSE)?;
+            if let Some(foe) = foe
+                && has_begun
+                && skills.has_shouts()
+                && session.now().saturating_sub(looked_at) >= SHOUT_PAUSE
+            {
+                looked_at = session.now();
+                let view = watch.look()?;
+                self.memory.losses.look(&view.agents, looked_at);
+                let foe = view.agents.iter().find(|agent| agent.id == foe.id);
+                if let Some(foe) = foe.filter(|foe| is_living_foe(foe)) {
+                    self.shout(skills, &view, foe, 0.0, MOST_SHOUTS)?;
+                }
+            }
             let me = watch.me()?;
             if me.is_dead() || self.is_to_cut_short() {
                 return Ok(Used::Broken);
@@ -395,6 +601,17 @@ impl Fighter<'_> {
             let bar = watch.read(|| session.skillbar(Member::Player))?;
             let is_recharging = !bar.slot(place.slot).recharged;
             has_begun |= is_recharging || me.skill == Some(place.skill.id);
+            // It recharges as soon as it is cast, and the aftercast comes only then. How long attacks take is up to the weapon
+            if !is_recharging {
+                cast_since = cast_since.or(has_begun.then(|| session.now()));
+            } else if let Some(since) = cast_since.take()
+                && !place.rule.kind.is_attack()
+            {
+                let took = session.now().saturating_sub(since);
+                let casts = self.memory.casts.entry(place.skill.id);
+                let casts = casts.or_insert([took; 2]);
+                *casts = [took, casts[0]];
+            }
             // Some skills have no recharge
             let is_over = is_recharging || place.skill.recharge.is_zero();
             if has_begun && is_over && !me.is_casting() {
@@ -523,7 +740,7 @@ impl Fighter<'_> {
 }
 
 /// The effects on the player, and how long they still last.
-fn effects(watch: &Watch) -> watch::Result<Vec<(SkillId, Option<Duration>)>> {
+fn effects(watch: &Watch) -> watch::Result<Effects> {
     let session = watch.session;
     let (effects, now) =
         watch.read(|| Ok((session.effects(Member::Player)?, session.instance_time()?)))?;

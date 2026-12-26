@@ -52,7 +52,7 @@
 		"Ebon Battle Standard of Honor": {"type": "spell", "target": "self", "priority": 67, "requires_any": [{"foes_near_self": 1}, {"allies": {"count": 4, "range": "area"}}]},
 		"Ebon Battle Standard of Courage": {"type": "spell", "target": "self", "priority": 67, "requires_any": [{"foes_near_self": 1}, {"allies": {"count": 4, "range": "area"}}]},
 		"Ebon Battle Standard of Wisdom": {"type": "spell", "target": "self", "priority": 67},
-		"Ebon Vanguard Assassin Support": {"type": "spell", "priority": 68},
+		"Ebon Vanguard Assassin Support": {"type": "spell", "priority": 74, "note": "It attacks the foe that is the nearest to the target"},
 		"Ebon Vanguard Sniper Support": {"type": "spell", "priority": 50},
 		"Ebon Escape": {"type": "spell", "use": false, "note": "Moves the player to an ally"},
 		"Tryptophan Signet": {"type": "signet", "priority": 42},

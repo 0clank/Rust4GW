@@ -525,7 +525,7 @@ impl Walker {
                 if stops.chests && self.find_chest(watch, search, &view)?.is_some() {
                     return Ok(Walked::Interrupted);
                 }
-                if self.bring_spirits(watch, &view)? {
+                if self.gets_ready(watch, &view)? {
                     watch.send(Command::Move(to))?;
                     moved_at = session.now();
                     continue;
@@ -714,13 +714,17 @@ impl Walker {
         has_tried
     }
 
-    /// So that they are there for the next fight and need not be made again.
-    fn bring_spirits(&mut self, watch: &Watch, view: &View) -> watch::Result<bool> {
+    /// Brings the spirits along, so that they are there for the next fight and need not be made again, and uses what is good to have on
+    /// before it.
+    fn gets_ready(&mut self, watch: &Watch, view: &View) -> watch::Result<bool> {
         let mut fighter = Fighter::new(watch, &self.fights);
         fighter.memory = std::mem::take(&mut self.memory);
-        let has_called = fighter.bring_spirits(view);
+        let has_used = match fighter.bring_spirits(view) {
+            Ok(false) => fighter.get_ready(view),
+            other => other,
+        };
         self.memory = fighter.memory;
-        has_called
+        has_used
     }
 
     fn forget_foes(&mut self) {

@@ -933,6 +933,35 @@ fn a_slow_spell_goes_to_a_foe_that_lives_long_enough() {
 }
 
 #[test]
+fn a_spell_that_was_cast_faster_than_the_game_says_is_quick_enough_for_a_dying_foe() {
+    // Such as with Fast Casting. From the third second on, the only foe is about to die
+    let uses = |part: f32| {
+        let strike = SimSkill::damage(CHANNELED_STRIKE, 1)
+            .activation(ms(2_000))
+            .recharge(ms(500));
+        let me = gw_sim::fight::Fighter::new(20).casts_in(part);
+        let player = Character::new().energy(1_000).fighter(me).skill(strike);
+        let sim = scenario(field().foe(dummy(300.0)))
+            .player(player)
+            .at(ms(3_000), |world| {
+                let foe = world.foes()[0].id;
+                world.set_health(foe, 0.25);
+            })
+            .start();
+        let foe = sim.world(|world| world.foes())[0].id;
+        set_health(&sim, foe, 0.35);
+        fight_for(
+            &sim,
+            &by(json!({"Channeled Strike": {"type": "spell"}})),
+            12,
+        );
+        times(&sim, CHANNELED_STRIKE)
+    };
+    assert!(uses(1.0) <= 2);
+    assert!(uses(0.5) >= 4);
+}
+
+#[test]
 fn a_spell_that_stops_because_its_target_died_is_not_waited_for() {
     let map = field().foe(dummy(300.0)).foe(dummy(500.0));
     let sim = scenario(map).player(strike(6)).start();
@@ -1299,4 +1328,215 @@ fn a_stance_that_saves_the_player_ends_another_one() {
     };
     assert_eq!(used_at(1.0), [FRENZY]);
     assert_eq!(used_at(0.4)[..2], [FRENZY, SHIELD_STANCE]);
+}
+
+const ASSASSINS_PROMISE: u32 = 1035;
+const FINISH_HIM: u32 = 2353;
+const GLYPH: u32 = 200;
+const FLARE: u32 = 194;
+const INVOCATION: u32 = 189;
+const FIRE_ATTUNEMENT: u32 = 184;
+const SHOCKWAVE: u32 = 937;
+const AFTERSHOCK: u32 = 174;
+
+/// When the player has used the skill for the first time.
+fn first_use(sim: &Sim, id: u32) -> Option<std::time::Duration> {
+    let me = player(sim).id;
+    let is_it = |what: &Happened| match what {
+        Happened::SkillUsed { by, skill, .. } => *by == me && skill.0 == id,
+        _ => false,
+    };
+    let entry = sim.log().into_iter().find(|entry| is_it(&entry.what))?;
+    Some(entry.at)
+}
+
+#[test]
+fn a_skill_for_the_death_of_a_foe_comes_early_but_not_before_the_party_hurts_it() {
+    // The foe loses a tenth of its health in each second, from the fifth one on
+    let used_at = |is_hurt: bool| {
+        let promise = SimSkill::damage(ASSASSINS_PROMISE, 0)
+            .activation(ms(250))
+            .recharge(ms(60_000));
+        let mut scenario = scenario(field().foe(dummy(300.0)))
+            .player(Character::new().energy(1_000).damage(0).skill(promise));
+        for second in 0..if is_hurt { 9 } else { 0 } {
+            scenario = scenario.at(ms(5_000 + second * 1_000), move |world| {
+                let foe = world.foes()[0].id;
+                world.set_health(foe, 0.9 - 0.1 * second as f32);
+            });
+        }
+        let sim = scenario.start();
+        let hex = json!({"type": "hex", "requires": {"target_dies_within": 5}});
+        fight_for(&sim, &by(json!({"Assassin's Promise": hex})), 14);
+        first_use(&sim, ASSASSINS_PROMISE)
+    };
+    // After three seconds of it 0.3 + 1.5 * 0.14 is lost in 4.5 seconds, so the 0.5 that is left after five lasts for 4.4 seconds
+    let used = used_at(true).unwrap();
+    assert!(used > ms(8_000) && used < ms(10_500), "{used:?}");
+    assert_eq!(used_at(false), None);
+}
+
+/// A shout that is only for a foe with little health, and a spell that takes four seconds.
+fn shouting(lost: u32) -> (Sim, Play) {
+    let shout = SimSkill::new(FINISH_HIM, Effect::Nothing)
+        .does(gw_sim::fight::SkillKind::Shout, gw_sim::fight::Aim::Foe, [])
+        .activation(ms(0))
+        .aftercast(ms(0))
+        .recharge(ms(10_000));
+    let spell = SimSkill::damage(CHANNELED_STRIKE, 1)
+        .activation(ms(4_000))
+        .recharge(ms(60_000));
+    let player = Character::new().energy(1_000).damage(0);
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(player.skill(spell).skill(shout))
+        .at(ms(1_500), |world| {
+            let foe = world.foes()[0].id;
+            world.set_health(foe, 0.45);
+        })
+        .start();
+    let slot = SkillSlot::new(2).unwrap();
+    sim.world(|world| {
+        world.lose_next_of(
+            lost,
+            move |command| matches!(command, Command::UseSkill { slot: it, .. } if *it == slot),
+        );
+    });
+    let rules = json!({
+        "Channeled Strike": {"type": "spell"},
+        "\"Finish Him!\"": {"type": "shout", "requires": {"target_health_below": 0.5}},
+    });
+    let play = fight_for(&sim, &by(rules), 9);
+    (sim, play)
+}
+
+#[test]
+fn a_shout_does_not_wait_for_the_end_of_a_spell() {
+    let (sim, _) = shouting(0);
+    assert_eq!(used(&sim), [FINISH_HIM, CHANNELED_STRIKE]);
+    assert!(first_use(&sim, FINISH_HIM).unwrap() < ms(2_500));
+}
+
+#[test]
+fn a_lost_shout_is_noticed_and_used_later() {
+    let (sim, play) = shouting(1);
+    assert!(play.has_message("\"Finish Him!\" did not work"));
+    assert_eq!(times(&sim, FINISH_HIM), 1);
+}
+
+/// A glyph, and two spells for 5 and 25 energy.
+fn with_glyph(cheap: i32, has_costly: bool) -> Vec<u32> {
+    let slow = |skill: SimSkill| skill.activation(ms(500)).recharge(ms(60_000));
+    let glyph = slow(SimSkill::new(GLYPH, Effect::Nothing)).lasts(ms(15_000));
+    let mut player = Character::new()
+        .energy(1_000)
+        .damage(0)
+        .skill(slow(SimSkill::damage(FLARE, 1)).energy(5))
+        .skill(glyph.energy(5));
+    if has_costly {
+        player = player.skill(slow(SimSkill::damage(INVOCATION, 1)).energy(25));
+    }
+    let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+    let rules = json!({
+        "Glyph of Lesser Energy": {"type": "glyph", "priority": 80, "primes": {"next": "spell", "energy": 10}},
+        "Flare": {"type": "spell", "priority": cheap},
+        "Rodgort's Invocation": {"type": "spell", "priority": 60},
+    });
+    fight_for(&sim, &by(rules), 8);
+    used(&sim)
+}
+
+#[test]
+fn a_glyph_is_for_a_spell_that_is_worth_it() {
+    // The cheap one does not use it up, also if it would come first without the glyph
+    assert_eq!(with_glyph(50, true), [GLYPH, INVOCATION, FLARE]);
+    assert_eq!(with_glyph(50, false), [FLARE]);
+}
+
+#[test]
+fn a_spell_that_matters_more_does_not_wait_for_a_glyph() {
+    assert_eq!(with_glyph(110, true), [FLARE, GLYPH, INVOCATION]);
+}
+
+/// Walks to where a foe is near, but too far away for a fight. An enchantment costs 10 of 100 points of energy, and so many are left
+/// before.
+fn on_the_way(rule: Value, energy: f32) -> usize {
+    let ground = Ground::drawn(&["#".repeat(80).as_str(); 5]);
+    let map = Map::explorable(FIELD, at(500.0, 500.0))
+        .ground(ground)
+        .foe(dummy(4_500.0));
+    let enchantment = SimSkill::new(FIRE_ATTUNEMENT, Effect::Nothing)
+        .energy(10)
+        .lasts(ms(60_000));
+    let sim = scenario(map)
+        .player(Character::new().energy(100).skill(enchantment))
+        .start();
+    sim.world(|world| world.set_energy(energy));
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.set_rules(by(json!({"Fire Attunement": rule})).rules);
+    let near = walker.go_to(&session, at(2_400.0, 500.0), &GoOptions::default());
+    assert_eq!(near, Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 1);
+    times(&sim, FIRE_ATTUNEMENT)
+}
+
+#[test]
+fn an_enchantment_that_lasts_is_cast_before_the_fight_if_enough_energy_is_left() {
+    let lasting = json!({"type": "enchantment"});
+    assert_eq!(on_the_way(lasting.clone(), 100.0), 1);
+    assert_eq!(on_the_way(lasting, 40.0), 0);
+    let kept = json!({"type": "enchantment", "before_fight": "no"});
+    assert_eq!(on_the_way(kept, 100.0), 0);
+}
+
+#[test]
+fn what_is_only_for_the_way_is_not_used_in_a_fight() {
+    let enchantment = SimSkill::new(FIRE_ATTUNEMENT, Effect::Nothing).lasts(ms(60_000));
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(Character::new().energy(1_000).skill(enchantment))
+        .start();
+    let rule = json!({"type": "enchantment", "before_fight": "only"});
+    fight_for(&sim, &by(json!({"Fire Attunement": rule})), 5);
+    assert_eq!(times(&sim, FIRE_ATTUNEMENT), 0);
+}
+
+#[test]
+fn a_caster_whose_spells_hit_around_it_walks_up_to_the_foe() {
+    let around = json!({"type": "spell", "target": "self", "requires": {"foes_near_self": 1}});
+    let used = |rules: Value| {
+        let staff = Character::new().energy(1_000).damage(0);
+        let player = [SHOCKWAVE, AFTERSHOCK].map(|id| SimSkill::new(id, Effect::Nothing));
+        let player = player.into_iter().fold(staff, Character::skill);
+        // It shoots, so it stays where it is
+        let archer = dummy(1_000.0).reach(range::LONGBOW).speed(0.0);
+        let sim = scenario(field().foe(archer))
+            .player(player.reach(range::LONGBOW))
+            .start();
+        fight_for(&sim, &by(rules), 10);
+        times(&sim, SHOCKWAVE)
+    };
+    assert!(used(json!({"Shockwave": around, "Aftershock": around})) > 0);
+    // One alone is not worth it
+    assert_eq!(used(json!({"Shockwave": around})), 0);
+}
+
+#[test]
+fn whoever_fights_with_a_weapon_gets_a_weapon_spell_whatever_the_profession() {
+    let used = |has_attack: bool| {
+        let mut player = Character::new()
+            .professions(Profession::Ritualist, None)
+            .energy(1_000)
+            .skill(heal(SPLINTER_WEAPON, 0));
+        if has_attack {
+            player = player.skill(lead(JAGGED_STRIKE, 1));
+        }
+        let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+        let rule =
+            json!({"type": "weapon_spell", "requires": {"target": "martial"}, "priority": 90});
+        let rules = with(daggers(), "Splinter Weapon", rule);
+        fight_for(&sim, &by(rules), 3);
+        times(&sim, SPLINTER_WEAPON)
+    };
+    assert!(used(true) > 0);
+    assert_eq!(used(false), 0);
 }

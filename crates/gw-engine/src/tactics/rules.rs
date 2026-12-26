@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gw_core::{SkillId, Skillbar, Strike, range};
+use gw_core::{Skill, SkillId, Skillbar, Strike, range};
 use gw_data::skills;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -327,6 +327,51 @@ pub struct OwnSpirits {
     pub out_of_reach: bool,
 }
 
+/// Which skill the next one should be, for one that makes the next one better, such as a glyph.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Primes {
+    /// The next skill of this sort uses it up. `spell` stands for all spells, and `attack` for all attacks.
+    pub next: Kind,
+    /// Only these are worth it. Left out: all for which the rest fits.
+    #[serde(default, deserialize_with = "skill_names")]
+    pub skills: Vec<SkillId>,
+    #[serde(default, deserialize_with = "skill_names")]
+    pub not: Vec<SkillId>,
+    /// They are for foes.
+    #[serde(default)]
+    pub on_foe: bool,
+    /// They cost at least so much energy, recharge for so many seconds, or take so many to use.
+    #[serde(default)]
+    pub energy: u32,
+    #[serde(default)]
+    pub recharge: f32,
+    #[serde(default)]
+    pub activation: f32,
+}
+
+impl Primes {
+    /// Whether this skill would use it up.
+    pub(super) fn is_for(&self, kind: Kind) -> bool {
+        match self.next {
+            Kind::Spell => kind.is_spell(),
+            Kind::Attack => kind.is_attack(),
+            next => next == kind,
+        }
+    }
+
+    /// Whether it is for this skill.
+    pub(super) fn is_worth_it(&self, rule: &SkillRule, skill: &Skill) -> bool {
+        self.is_for(rule.kind)
+            && (self.skills.is_empty() || self.skills.contains(&skill.id))
+            && !self.not.contains(&skill.id)
+            && (!self.on_foe || rule.is_for_foe())
+            && skill.energy >= self.energy
+            && skill.recharge.as_secs_f32() >= self.recharge
+            && skill.activation.as_secs_f32() >= self.activation
+    }
+}
+
 /// What has to be true. Everything that is left out does not matter.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -351,6 +396,9 @@ pub struct Conditions {
     /// Parts of 1.
     pub target_health_below: Option<f32>,
     pub target_health_above: Option<f32>,
+    /// Seconds. By what it has lost lately, the target will be dead by then, or not before.
+    pub target_dies_within: Option<f32>,
+    pub target_lives_for: Option<f32>,
     #[serde(deserialize_with = "distance")]
     pub target_farther_than: Option<f32>,
     #[serde(deserialize_with = "distance")]
@@ -415,6 +463,16 @@ impl Conditions {
     }
 }
 
+/// Whether a skill is used as soon as foes are near, on the way to them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BeforeFight {
+    No,
+    Also,
+    /// Not in the fight, because it takes too long for that.
+    Only,
+}
+
 /// All that is known about using one skill.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -472,6 +530,15 @@ pub struct SkillRule {
     /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
     #[serde(default)]
     pub waits_for_combo: f32,
+    /// Left out: `also` for enchantments, forms, preparations and glyphs that stay on the player.
+    #[serde(default)]
+    before_fight: Option<BeforeFight>,
+    /// It makes the next skill better, so it is only used if there is one for it.
+    #[serde(default)]
+    pub primes: Option<Primes>,
+    /// It does something only to foes next to the player. Not needed for touch skills, and for spells that require `foes_near_self`.
+    #[serde(default, rename = "close")]
+    is_close: bool,
     /// Costs no energy while an effect of these skills is on the player.
     #[serde(default, deserialize_with = "skill_names")]
     pub free_with: Vec<SkillId>,
@@ -517,6 +584,9 @@ impl SkillRule {
             makes_spirits: None,
             spirit_reach: None,
             waits_for_combo: 0.0,
+            before_fight: Some(BeforeFight::No),
+            primes: None,
+            is_close: false,
             free_with: Vec::new(),
             note: None,
         }
@@ -530,6 +600,11 @@ impl SkillRule {
             ("prefer_when", &self.prefer_when),
         ] {
             conditions.check().map_err(|why| format!("{name}: {why}"))?;
+        }
+        if let Some(primes) = &self.primes
+            && !(primes.recharge >= 0.0 && primes.activation >= 0.0)
+        {
+            return Err("primes: seconds cannot be less than 0".into());
         }
         for conditions in &self.requires_any {
             let checked = conditions.check();
@@ -574,6 +649,35 @@ impl SkillRule {
     pub fn is_kept_up(&self) -> bool {
         self.keep_up
             .unwrap_or(self.kind.is_lasting() && self.aim() == Aim::Myself)
+    }
+
+    pub(super) fn is_for_foe(&self) -> bool {
+        matches!(self.aim(), Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe)
+    }
+
+    /// It is for foes right next to the player.
+    pub(super) fn is_for_close(&self) -> bool {
+        let is_touch =
+            self.is_for_foe() && self.range.is_some_and(|it| it <= range::exact::ADJACENT);
+        let is_around = matches!(self.kind, Kind::Spell | Kind::Signet | Kind::Skill)
+            && self.requires.foes_near_self.is_some();
+        self.is_close || is_touch || is_around
+    }
+
+    /// Better used just before a fight than in it.
+    pub fn is_for_before_fights(&self) -> bool {
+        let is_usual = matches!(
+            self.kind,
+            Kind::Enchantment | Kind::Form | Kind::Preparation | Kind::Glyph
+        );
+        match self.before_fight {
+            Some(when) => when != BeforeFight::No,
+            None => is_usual && self.is_kept_up(),
+        }
+    }
+
+    pub fn is_only_for_before_fights(&self) -> bool {
+        self.before_fight == Some(BeforeFight::Only)
     }
 
     /// It is for spirits of the player that are too far away.

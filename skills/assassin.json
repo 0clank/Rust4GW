@@ -46,7 +46,7 @@
 		"Impale": {"type": "skill", "requires": {"combo": "dual"}, "priority": 65},
 		"Assault Enchantments": {"type": "skill", "requires": {"combo": "dual", "target": "enchanted"}, "priority": 74},
 		"Blinding Powder": {"type": "spell", "requires": {"combo": "off_hand"}, "priority": 46},
-		"Assassin's Promise": {"type": "hex", "requires": {"target_health_below": 0.5}, "priority": 85, "note": "Recharges everything when the foe dies in time"},
+		"Assassin's Promise": {"type": "hex", "target": "any_foe", "requires": {"target_dies_within": 9}, "priority": 90, "note": "Recharges everything if the foe dies within 10 to 15 seconds"},
 		"Augury of Death": {"type": "hex", "range": "half", "requires": {"target_health_above": 0.5}, "again_after": 29},
 		"Dark Prison": {"type": "hex", "again_after": 5, "priority": 57, "note": "Brings the player to the foe"},
 		"Shadow Prison": {"type": "hex", "again_after": 6, "priority": 73, "note": "Brings the player to the foe"},

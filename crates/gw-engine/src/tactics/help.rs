@@ -9,7 +9,7 @@ use super::play::{Skills, Turn};
 use super::rules::{Aim, SkillRule};
 use crate::combat::Fighter;
 use crate::survival::can_hero_or_henchman_revive;
-use crate::targets::Leash;
+use crate::targets::{Leash, nearest_enemy};
 use crate::watch::{self, View};
 
 /// Longest time for healing.
@@ -21,6 +21,10 @@ const LONGEST_REVIVING: Duration = Duration::from_secs(3 * 60);
 const FURTHEST: f32 = range::SPIRIT;
 /// So close to the dead that every skill reaches them. The heroes come along with the player.
 const CLOSE: f32 = 900.0;
+/// The player gets ready for a foe that is this close. A fight usually begins half as far away.
+const GETS_READY: f32 = range::SPIRIT;
+/// The part of all energy that is left for the fight then. What is spent earlier comes back on the way.
+const KEEPS: f32 = 0.6;
 const PAUSE: Duration = Duration::from_millis(250);
 /// Times the player stood still before it tries to get around something.
 const BLOCKED: u32 = 3;
@@ -160,6 +164,33 @@ impl Fighter<'_> {
         let calls = |rule: &SkillRule| rule.calls_spirits();
         skills.list.retain(|(.., rule)| calls(rule.get()));
         Ok(self.use_best(&skills, &bar, view, None)? == Turn::Used)
+    }
+
+    /// Uses a skill that is better used just before a fight than in it, such as an enchantment that lasts. False if there was nothing to
+    /// do.
+    pub(crate) fn get_ready(&mut self, view: &View) -> watch::Result<bool> {
+        let Some(book) = self.options.rules.clone() else {
+            return Ok(false);
+        };
+        let session = self.watch.session;
+        self.memory.losses.look(&view.agents, session.now());
+        let foe = nearest_enemy(&view.agents, &view.me, None);
+        let foe = foe.filter(|foe| foe.distance_to(&view.me) <= GETS_READY);
+        let Some(foe) = foe.filter(|_| !view.me.is_dead()) else {
+            return Ok(false);
+        };
+        let bar = self.watch.read(|| session.skillbar(Member::Player))?;
+        if !book.is_for(&bar) {
+            return Ok(false);
+        }
+        let mut skills = self.watch.read(|| Skills::read(session, &book, &bar))?;
+        let mut rules = skills.list.iter().map(|(.., rule)| rule.get());
+        if !rules.any(|rule| rule.is_used && rule.is_for_before_fights()) {
+            return Ok(false);
+        }
+        skills.before_fight = Some(view.me.energy_points() - KEEPS * view.me.max_energy as f32);
+        let turn = self.use_best(&skills, &bar, view, Some(foe))?;
+        Ok(matches!(turn, Turn::Used | Turn::Shouted))
     }
 
     fn is_disturbed(&self, view: &View, leash: Option<Leash>) -> bool {

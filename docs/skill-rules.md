@@ -93,6 +93,9 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `makes_spirits` | It makes spirits, and is not used again while they stand: see below | `true` for `spirit` |
 | `spirit_reach` | How far its spirits help or attack: a number or a name such as `spirit`. Those further away from the foe are called or made again | 1240 |
 | `waits_for_combo` | Seconds. It is held back if a skill that needs the combo point on the foe is ready within that time | 0 |
+| `before_fight` | Used on the way as soon as foes are near: `no`, `also`, or `only`, which is not used in the fight. See below | `also` for enchantments, forms, preparations and glyphs that are kept up, otherwise `no` |
+| `primes` | It makes the next skill better, such as a glyph, so it waits for one that is worth it: see below | |
+| `close` | It does something only to foes next to the player: see "Casters that go close" | `false` |
 | `free_with` | Costs no energy while these effects are on the player | |
 | `note` | For you | |
 
@@ -103,10 +106,11 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `combo` | The combo point on the target: `none`, `lead`, `off_hand`, `dual`, or a list of them |
 | `self`, `target` | One state or a list. For both: `enchanted`, `hexed`, `conditioned`, `bleeding`, `poisoned`, `deep_wound`, `knocked_down`, `moving`, `casting`, `casting_spell` (a spell or a chant, for interrupts that stop nothing else), `attacking` (strikes or shoots, so also from afar) |
 | | Only `self`: `blind`, `crippled`, `dazed`, `weakness`, `burning`, `disease`, `holding` (the ashes of an item spell) |
-| | Only `target`: `boss`, `blocking`, `caster` and `martial` (by its first profession) |
+| | Only `target`: `boss`, `blocking`, `caster` and `martial` (by its first profession, and the player also with attack skills on the bar) |
 | `self_has` | Effects of these skills are on the player |
 | `self_health_below`, `self_health_above`, `target_health_below`, `target_health_above` | Parts of 1 |
 | `self_energy_below`, `self_energy_above` | Points |
+| `target_dies_within`, `target_lives_for` | Seconds until the target will be dead, as the engine guesses it: at most, or at least so many |
 | `target_farther_than`, `target_closer_than` | Distances, as in `range` |
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
@@ -145,6 +149,51 @@ far as `Summon Spirits` reaches. On the way to the next foes, spirits that are 4
 A skill for a foe that takes 1.5 seconds or longer is not used on one with less than 30% health, but on the nearest other one. The
 party kills such a foe first in about half of the cases, and then the energy and the time are lost. A rule that names a health of
 the target decides this itself. The same holds for hexes with an `again_after` of 8 seconds or longer, except on bosses.
+
+How long a foe still lives is guessed from the health that it lost in the last 3 seconds. For the one that the player attacks, what foes
+lost lately before they died counts too, as much as 1.5 seconds of watching, and a third of it for bosses. With that:
+
+- `target_dies_within` puts a skill on a foe that will be dead by then. Assassin's Promise is used that way: it recharges everything
+  if the foe dies in time, so it goes on early and the other skills are used up while it is on the foe.
+- No skill with a casting time is used on a foe that will be dead 0.25 seconds after its end or sooner.
+
+## Shouts, stances and other skills
+
+Shouts, stances and attacks of pets that take no time are used while the player casts or attacks, up to three at once, as long as
+the energy for the skill that is being used is left. The rules decide about them as about all others.
+
+## Before a fight
+
+When a foe is within 2500 and no fight has begun yet, the player uses the skills with `before_fight`, but only as long as 60% of all energy
+is left for the fight. What is missing then is used in the fight as usual.
+
+## Skills for the next skill
+
+```json
+"Glyph of Lesser Energy": {"type": "glyph", "priority": 83, "primes": {"next": "spell", "energy": 10}},
+"Arcane Echo": {
+	"type": "enchantment", "priority": 84, "before_fight": "only",
+	"primes": {"next": "spell", "on_foe": true, "recharge": 12, "energy": 10, "not": "Assassin's Promise"}
+}
+```
+
+`next` is the type of skill that uses it up. `spell` stands for all types of spells, and `attack` for all attacks. The rest says which of them are worth it:
+
+| Field | Meaning |
+|---|---|
+| `skills`, `not` | Only these, or all but these |
+| `on_foe` | `true`: only skills for a foe |
+| `energy`, `recharge`, `activation` | They cost at least so much, or take at least so many seconds |
+
+It is used only if one of them is ready, fits a target, and can be paid as well. As long as its effect is on the player:
+
+- Skills that are worth it count 40 more.
+- Others that would use it up wait if one that is worth it is ready within 1.5 seconds, unless their own priority is higher.
+
+## Casters that go close
+
+If at least two skills on the bar hit only foes next to the player, and there is no attack skill, the player walks up to the foe
+whenever nothing else can be used. That counts spells, signets and skills that require `foes_near_self`, touch skills, and those with `close`.
 
 ## Weapon spells
 
