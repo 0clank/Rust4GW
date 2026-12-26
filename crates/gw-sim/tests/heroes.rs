@@ -1225,58 +1225,137 @@ fn heroes_far_behind_the_player_shout_and_walk_on() {
     assert!(uses(&sim, 5).len() > before);
 }
 
-/// The next skill is sent while the last one still has its aftercast. After 2,300 recorded skills on foes the player had begun an attack
-/// before it in 85%, and the skill ended that attack 0.15 to 0.4 s later. After 250 rituals it had not in 84%, and the skill began at once.
+/// The player with these skills, near a foe that it has attacked.
+fn in_a_fight(skills: impl IntoIterator<Item = SimSkill>, seed: u64) -> Sim {
+    let sim = party([foe(500.0, 0.0)], member(skills), [], seed);
+    let foe = all_of(&sim, Who::Foe)[0].id;
+    sim.send(&Command::Attack(foe)).unwrap();
+    wait(&sim, 3_000);
+    sim
+}
+
+fn use_on_foe(sim: &Sim, slot: u8) {
+    let slot = SkillSlot::new(slot).unwrap();
+    let target = Some(all_of(sim, Who::Foe)[0].id);
+    sim.send(&Command::UseSkill { slot, target }).unwrap();
+}
+
+fn ritual(id: u32) -> SimSkill {
+    let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+    skill(id, SkillKind::Ritual, Aim::Own, [spirit])
+}
+
+/// Recorded: from the end of the cast to that of the movement it took 0.75 s with Channeled Strike and Painful Bond, 0.52 s with Summon
+/// Spirits and 0.22 to 0.31 s with six of seven rituals. The bot sends nothing before that.
 #[test]
-fn between_two_skills_on_foes_the_player_begins_an_attack() {
-    let ritual = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
-    let ritual = skill(2, SkillKind::Ritual, Aim::Own, [ritual]);
-    let begin_after = |slot: u8, seed| {
-        let skills = [hurts(1), ritual.clone(), hurts(3)];
-        let sim = party([foe(500.0, 0.0)], member(skills), [], seed);
-        let target = Some(all_of(&sim, Who::Foe)[0].id);
-        let uses = |slot| {
-            let slot = SkillSlot::new(slot).unwrap();
-            sim.send(&Command::UseSkill { slot, target }).unwrap();
-        };
-        // It has a foe already
-        uses(3);
-        wait(&sim, 5_000);
-        let from = sim.now();
-        if slot == 2 {
-            use_skill(&sim, 2);
-        } else {
-            uses(1);
+fn the_player_still_looks_like_casting_after_the_end_of_a_skill() {
+    let looks = |used: SimSkill| {
+        let sim = in_a_fight([used], 1);
+        use_on_foe(&sim, 1);
+        let ended = |it: &Entry| matches!(it.what, Happened::SkillUsed { .. });
+        for _ in 0..500 {
+            if sim.log().iter().any(ended) {
+                break;
+            }
+            wait(&sim, 10);
         }
+        let end = sim.log().into_iter().find(ended).unwrap().at;
+        let is_casting = || sim.world(|world| world.player().unwrap().is_casting());
+        while is_casting() && sim.now() < end + ms(3_000) {
+            wait(&sim, 10);
+        }
+        sim.now() - end
+    };
+    let about = |time: Duration, wanted| time >= ms(wanted) && time <= ms(wanted + 20);
+    let summon = looks(hurts(1).poses(ms(520)));
+    assert!(about(summon, 520), "{summon:?}");
+    let ritual = looks(ritual(1).poses(ms(240)));
+    assert!(about(ritual, 240), "{ritual:?}");
+    // Never longer than the aftercast
+    let strike = looks(hurts(1).poses(ms(2_000)));
+    assert!(about(strike, 750), "{strike:?}");
+}
+
+/// The next skill is sent while the last one still has its aftercast. After 71% of 1,900 recorded Summon Spirits the player had begun an
+/// attack before it, and half of the skills stopped that within 0.04 s. After 250 rituals it had not in 84%, and the skill began at once.
+#[test]
+fn a_skill_that_waits_for_the_last_one_begins_right_after_it_and_mostly_stops_an_attack() {
+    let begin_after = |slot: u8, seed| {
+        let sim = in_a_fight([hurts(1), ritual(2), hurts(3)], seed);
+        let from = sim.now();
+        use_on_foe(&sim, slot);
         wait(&sim, 400);
-        uses(3);
+        use_on_foe(&sim, 3);
         wait(&sim, 3_000);
-        let log = sim.log().into_iter().filter(|it| it.at >= from);
         let player = sim.world(|world| world.player().unwrap().id);
-        let log: Vec<_> = log.collect();
-        let used = log
-            .iter()
-            .position(|it| matches!(it.what, Happened::SkillUsed { .. }));
-        let rest = &log[used.unwrap()..];
-        let next = rest
-            .iter()
-            .position(|it| matches!(it.what, Happened::SkillBegun { .. }));
-        let next = next.unwrap();
+        let log = sim.log().into_iter().filter(|it| it.at >= from);
+        let used = |it: &Entry| matches!(it.what, Happened::SkillUsed { .. });
+        let rest: Vec<_> = log.skip_while(|it| !used(it)).collect();
+        let begins = |it: &Entry| matches!(it.what, Happened::SkillBegun { .. });
+        let next = rest.iter().position(begins).unwrap();
         let attacks = rest[..next]
             .iter()
             .filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == player));
         (attacks.count(), rest[next].at - rest[0].at)
     };
-    let aftercast = ms(750);
-    for seed in 0..10 {
-        let (attacks, later) = begin_after(1, seed);
-        assert_eq!(attacks, 1, "{seed}");
-        let late = later - aftercast;
-        assert!(late >= ms(140) && late <= ms(400), "{seed}: {late:?}");
-        let (attacks, later) = begin_after(2, seed);
-        assert_eq!(attacks, 0, "{seed}");
-        assert!(later <= aftercast + ms(20), "{seed}: {later:?}");
+    let mut attacks = 0;
+    for seed in 0..40 {
+        let after_spell = begin_after(1, seed);
+        let after_ritual = begin_after(2, seed);
+        for (_, later) in [after_spell, after_ritual] {
+            assert!((ms(750)..=ms(800)).contains(&later), "{seed}: {later:?}");
+        }
+        assert_eq!(after_ritual.0, 0, "{seed}");
+        attacks += after_spell.0;
     }
+    assert!((20..=36).contains(&attacks), "{attacks}");
+}
+
+/// After 86% of 870 recorded Signets of Spirits the player attacked again by itself as soon as the aftercast was over, and after 97% of
+/// Painful Bonds. After rituals it did not.
+#[test]
+fn without_a_command_the_player_attacks_again_after_a_signet_but_not_after_a_ritual() {
+    let attacks_after = |used: SimSkill| {
+        let sim = in_a_fight([used], 1);
+        let from = sim.now();
+        use_on_foe(&sim, 1);
+        wait(&sim, 3_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let log = sim.log().into_iter().filter(|it| it.at >= from);
+        let used = |it: &Entry| matches!(it.what, Happened::SkillUsed { .. });
+        let mut rest = log.skip_while(|it| !used(it));
+        let end = rest.next().unwrap().at;
+        let attack =
+            rest.find(|it| matches!(it.what, Happened::Attacks { by, .. } if by == player));
+        attack.map(|it| it.at - end)
+    };
+    let signet = attacks_after(skill(1, SkillKind::Signet, Aim::Own, []));
+    assert!(signet.is_some_and(|it| it <= ms(800)), "{signet:?}");
+    assert_eq!(attacks_after(ritual(1)), None);
+}
+
+/// 82% of 330 recorded Summon Spirits were followed by an attack 0.94 s after their beginning, with a staff that takes 1.75 s. So the time
+/// of the attack that they broke off did not have to end first.
+#[test]
+fn an_attack_that_a_quick_skill_breaks_off_does_not_delay_the_next_one() {
+    let quick = skill(1, SkillKind::Spell, Aim::Own, []).activation(ms(250));
+    let sim = in_a_fight([quick], 1);
+    let player = sim.world(|world| world.player().unwrap().id);
+    let attacks = || {
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == player))
+            .map(|it| it.at)
+            .collect::<Vec<_>>()
+    };
+    let before = attacks().len();
+    while attacks().len() == before && sim.now() < ms(10_000) {
+        wait(&sim, 10);
+    }
+    let begun = sim.now();
+    use_on_foe(&sim, 1);
+    wait(&sim, 3_000);
+    let next = attacks()[before + 1] - begun;
+    assert!((ms(1_000)..=ms(1_100)).contains(&next), "{next:?}");
 }
 
 /// Of 210 recorded attacks right after a skill on another foe than the last attacked one, 209 went to the old one while it lived. If it had

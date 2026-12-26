@@ -504,7 +504,7 @@ impl World {
 
     /// The player's agent. `None` while a map loads.
     pub fn player(&self) -> Option<Agent> {
-        self.units.first().map(Unit::shown)
+        self.units.first().map(|unit| unit.shown(self.now))
     }
 
     /// The agents of the heroes, in party order.
@@ -526,7 +526,10 @@ impl World {
     pub fn fighting_near(&self, place: Position, within: f32) -> Vec<(Who, bool, Agent, f32)> {
         let those = self.units.iter().filter(|unit| can_fight(unit));
         let near = those.filter(|unit| unit.agent.position.distance_to(place) <= within);
-        let near = near.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
+        let near = near.map(|unit| {
+            let shown = unit.shown(self.now);
+            (who(unit), unit.is_awake_foe(), shown, unit.health)
+        });
         near.collect()
     }
 

@@ -25,6 +25,7 @@ mod patrols;
 mod pets;
 mod player_skills;
 mod portals;
+mod poses;
 mod prepares;
 mod rare_effects;
 mod running;
@@ -849,6 +850,7 @@ impl Bearer {
             _ => made,
         };
         let made = made.eager(eagerness::of(self.id));
+        let made = made.poses(poses::of(self.id, kind));
         let made = made.begins_fights(eagerness::first(self.id, &self.skill.skill_type));
         let bearer = self.clone();
         let made = made.at_ranks(move |rank| Some(bearer.skill(rank)?.0));
@@ -2381,6 +2383,21 @@ mod tests {
         let places = [2379, 2380, 2381, 2382, 2383, 2389].map(place);
         assert!(places.is_sorted(), "{places:?}");
         assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+    }
+
+    /// The bot waits until the player does not look like casting any more. In recordings that was 0.22 s after a Bloodsong and 0.52 s after
+    /// Summon Spirits. Pain is a ritual that nobody has looked at.
+    #[test]
+    fn skills_look_like_casting_for_as_long_as_recorded() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        loader.learn(&[1253, 2100, 1247]).unwrap();
+        let gear = Arc::new(Gear::default());
+        for (id, looks) in [(1253, 220), (2100, 520), (1247, 240)] {
+            let made = loader.skill(id, 0.0, &gear, &|_| 12).unwrap();
+            let text = format!("{made:?}");
+            assert!(text.contains(&format!("poses: {looks}ms")), "{id}: {text}");
+        }
     }
 
     /// Each disguise and mount brings all its skills, and all of them can be simulated.

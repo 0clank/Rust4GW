@@ -101,6 +101,8 @@ pub(crate) struct Unit {
     pub free_at: Duration,
     /// Until then a foe that came out uses skills only for itself and its allies.
     pub turns_to_others_at: Duration,
+    /// Until then it looks as if it were still casting its last skill.
+    pub poses_until: Duration,
     pub next_hit: Duration,
     /// Until then a foe attacks, and does not look for a skill.
     pub attacks_until: Duration,
@@ -559,6 +561,7 @@ impl Unit {
             cast: None,
             free_at: Duration::ZERO,
             turns_to_others_at: Duration::ZERO,
+            poses_until: Duration::ZERO,
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             opening: Some(Opening::default()),
@@ -1149,8 +1152,11 @@ impl Unit {
     }
 
     /// As it is read from outside.
-    pub fn shown(&self) -> Agent {
+    pub fn shown(&self, now: Duration) -> Agent {
         let mut agent = self.agent.clone();
+        if now < self.poses_until && agent.model_state == 0 && self.is_up() {
+            agent.model_state = Agent::STATES_CASTING[0];
+        }
         (agent.rotation, agent.velocity) = self.heading();
         agent.health = self.health_part().max(0.0);
         // Recorded: 540 became 440 with a deep wound

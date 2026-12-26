@@ -957,6 +957,8 @@ pub struct SimSkill {
     /// Its user waits while it has one of these on.
     pub(crate) not_during: Vec<SkillId>,
     pub(crate) is_without_weapon: bool,
+    /// How long its user still looks as if it were casting after the end.
+    pub(crate) poses: Duration,
 }
 
 /// Without a number of its own a foe hardly ever begins a fight with an attack while it has a skill for the moment.
@@ -1041,6 +1043,7 @@ impl SimSkill {
             at_health: 0.0..f32::INFINITY,
             not_during: Vec::new(),
             is_without_weapon: false,
+            poses: Duration::ZERO,
         }
     }
 
@@ -1394,6 +1397,20 @@ impl SimSkill {
     pub fn takes(mut self, casts_in: f32, recharges_in: f32) -> Self {
         (self.casts_in, self.recharges_in) = (Some(casts_in), Some(recharges_in));
         self
+    }
+
+    /// So long after its end the game still shows the movement of casting, but never for longer than the aftercast.
+    pub fn poses(mut self, time: Duration) -> Self {
+        self.poses = time;
+        self
+    }
+
+    /// The game shows it only for skills with a casting time. Attacks look different.
+    pub(crate) fn pose(&self) -> Duration {
+        if self.kind == SkillKind::Attack || self.data.activation.is_zero() {
+            return Duration::ZERO;
+        }
+        self.poses.min(self.data.aftercast)
     }
 
     /// How often its casting takes only half of the time, and how often its recharge does, in percent.

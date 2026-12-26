@@ -66,13 +66,10 @@ const FOES_TRY_AGAIN: Duration = Duration::from_secs(6);
 /// began within 0.1 s of the usual pause after 52%, 0.1 to 0.55 s later after 30%, and simulated ones did so after 84 and 4%.
 const HEROES_WAIT: f32 = 0.36;
 const WAIT_OF_HEROES: Duration = ms(500);
-/// The player's next skill begins so much later when an attack has begun before it. That happened by itself at the end of 85% of 2,300
-/// recorded skills on foes and of Signet of Spirits, and after 16% of 250 rituals. The skill stopped the attack about 0.15 s later in one
-/// of three cases and 0.37 s later in the others, and began without a delay where no attack did. The wiki does not say it.
-const STOPS_ATTACK_AFTER: [Duration; 3] = [ms(150), ms(370), ms(370)];
-/// The same after a spell for the player itself: an attack began after 59% of 557 recorded Summon Spirits, and the next skill stopped it
-/// at once.
-const STOPS_ATTACK_AFTER_OWN_SPELL: (f32, Duration) = (0.6, ms(20));
+/// The next skill of the player waits for the end of the last one. So often an attack begins by itself before it, and the skill stops it so
+/// much later. After 71% of 1,900 recorded Summon Spirits there was an attack, and half of the skills after it came within 0.04 s. After
+/// 83% of rituals there was none. The wiki does not say it.
+const STOPS_ATTACK: (f32, Duration) = (0.7, ms(20));
 /// Dead foes are gone after this time, except for bosses.
 // https://wiki.guildwars.com/wiki/Corpse
 pub(super) const CORPSE_TIME: Duration = ms(45_000);
@@ -2231,31 +2228,28 @@ impl World {
         let Some(last) = unit.last_used.map(|slot| &unit.skills[slot].skill) else {
             return false;
         };
-        let is_for_foe = last.aim == Aim::Foe || last.kind == SkillKind::Signet;
-        let is_ritual = last.kind == SkillKind::Ritual;
-        let next = self.next_foe.and_then(|id| self.find(id));
-        let Some(target) = next.filter(|&it| !is_ritual && self.units[it].can_be_hurt()) else {
+        let next = self.next_foe.filter(|_| last.kind != SkillKind::Ritual);
+        let Some(target) = next.and_then(|id| self.reaches_with_weapon(index, id)) else {
             return false;
         };
-        let reach = self.reach_to(index, target, unit.reach);
-        if unit.distance_to(&self.units[target]) > reach {
-            return false;
-        }
-        let (after_own_spell, at_once) = STOPS_ATTACK_AFTER_OWN_SPELL;
-        if !is_for_foe && self.dice.roll() >= after_own_spell {
+        let (part, delay) = STOPS_ATTACK;
+        if self.dice.roll() >= part {
             return false;
         }
         self.swing(index, target);
         self.attacked = Some(self.units[target].id());
-        let place = (self.dice.roll() * STOPS_ATTACK_AFTER.len() as f32) as usize;
-        let delay = match is_for_foe {
-            true => STOPS_ATTACK_AFTER[place.min(STOPS_ATTACK_AFTER.len() - 1)],
-            false => at_once,
-        };
         let unit = &mut self.units[index];
         unit.free_at = self.now + delay;
         unit.next_hit = unit.free_at;
         true
+    }
+
+    /// The place of somebody whom it can attack without a step.
+    fn reaches_with_weapon(&self, index: usize, id: AgentId) -> Option<usize> {
+        let unit = &self.units[index];
+        let target = self.find(id).filter(|&it| self.units[it].can_be_hurt())?;
+        let reach = self.reach_to(index, target, unit.reach);
+        (unit.distance_to(&self.units[target]) <= reach).then_some(target)
     }
 
     /// The foe that the player goes on attacking after a skill: the one that it attacked before, also if the skill was for somebody else. In
@@ -2555,6 +2549,13 @@ impl World {
         // It can have been stolen or disabled in the meantime
         slot.ready_at = slot.ready_at.max(now + recharge);
         unit.free_at = now + rest;
+        // A shout in between does not end it
+        unit.poses_until = unit.poses_until.max(now + slot.skill.pose());
+        if index == 0 && has_rules && now > cast.begun_at {
+            // The attack that the skill has broken off does not have to end first. With a foe within 900, 82% of 330 recorded Summon Spirits
+            // were followed by one at the end of the aftercast
+            unit.next_hit = unit.next_hit.min(unit.free_at);
+        }
         if is_foe && !has_rules && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
@@ -2581,6 +2582,11 @@ impl World {
             self.next_foe = self.foe_after_skill(cast, used.aim == Aim::Foe);
         }
         let next_foe = self.next_foe;
+        // After a skill for itself or without a target the player goes on attacking too, but does not walk for it
+        let goes_on = next_foe
+            .filter(|_| used.kind != SkillKind::Ritual && index == 0 && has_rules)
+            .filter(|_| next_foe == self.attacked)
+            .filter(|&id| self.reaches_with_weapon(index, id).is_some());
         let breaks_chain = has_rules
             && self
                 .find(cast.target)
@@ -2596,7 +2602,7 @@ impl World {
                 }
                 Effect::Damage(_) => Doing::Attack(cast.target),
                 _ if used.aim == Aim::Foe => Doing::Attack(cast.target),
-                _ => Doing::Nothing,
+                _ => goes_on.map_or(Doing::Nothing, Doing::Attack),
             };
         }
         let by = unit.id();

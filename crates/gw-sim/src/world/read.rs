@@ -43,7 +43,7 @@ impl World {
                 .find(id)
                 .map(|index| &self.units[index])
                 .filter(|unit| self.is_in_sight(unit))
-                .map(Unit::shown),
+                .map(|unit| unit.shown(self.now)),
         })
     }
 
@@ -312,7 +312,7 @@ impl World {
 
     pub(super) fn shown(&self, which: impl Fn(&Unit) -> bool) -> Vec<Agent> {
         let units = self.units.iter().filter(|unit| which(unit));
-        units.map(Unit::shown).collect()
+        units.map(|unit| unit.shown(self.now)).collect()
     }
 
     /// The party always is, others as far as https://wiki.guildwars.com/wiki/Range says.
