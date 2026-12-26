@@ -184,6 +184,15 @@ const OF_HEALTH_TO_BALANCE: f32 = 0.02;
 /// None of 51 recorded ones was on a minion. The wiki does not say so.
 const FAINTHEARTEDNESS: SkillId = SkillId(135);
 
+/// Whom foes heal: how much each of these is worth. In 711 recorded choices of foes with somebody else hurt it was not always the weakest,
+/// and themselves much more often than any other. It was so for each of seven skills and on both halves of the maps. The wiki does not
+/// say whom they heal.
+const OF_LOST_HEALTH: f32 = 4.0;
+const OF_WEAKEST: f32 = 1.5;
+const OF_ITSELF: f32 = 2.1;
+/// For each unit of the way.
+const OF_WAY_TO_ALLY: f32 = -0.0008;
+
 /// Whom foes use a skill on by its page in the wiki, where that is not everybody.
 #[derive(Clone, Copy, PartialEq)]
 enum Only {
@@ -306,6 +315,29 @@ impl World {
         }
         // None of 44 recorded Barbed Signets was on a spirit or a minion, and none of 52 Plague Touches and Weaken Armors on a spirit
         only_conditions(skill).is_none_or(|all| all.into_iter().any(|it| can_suffer(unit, it)))
+    }
+
+    /// One of those who are hurt.
+    pub(super) fn whom_to_heal(&mut self, index: usize, those: &[usize]) -> Option<usize> {
+        let part = |it: &usize| self.units[*it].health_part();
+        let weakest = those.iter().min_by(|a, b| part(a).total_cmp(&part(b)));
+        let weakest = *weakest?;
+        let own = &self.units[index];
+        if !own.is_foe() {
+            return Some(weakest);
+        }
+        let worth = |&it: &usize| {
+            let unit = &self.units[it];
+            let of_weakest = if it == weakest { OF_WEAKEST } else { 0.0 };
+            let of_itself = if it == index { OF_ITSELF } else { 0.0 };
+            let of_lost = OF_LOST_HEALTH * (1.0 - unit.health_part());
+            (
+                it,
+                of_lost + of_weakest + of_itself + OF_WAY_TO_ALLY * unit.distance_to(own),
+            )
+        };
+        let those: Vec<_> = those.iter().map(worth).collect();
+        self.one_of(&those)
     }
 
     /// Chooses among those in range, as foes did in recordings.

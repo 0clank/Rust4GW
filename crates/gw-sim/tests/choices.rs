@@ -96,6 +96,15 @@ fn used(sim: &Sim) -> Vec<u32> {
 
 /// Three foes with so much health lose 500, and the last one has a skill for allies. Whom it uses that on in 10 s.
 fn helped(health: [u32; 3], id: u32, deeds: impl IntoIterator<Item = Deed>) -> Vec<usize> {
+    helped_with(1, health, id, deeds)
+}
+
+fn helped_with(
+    seed: u64,
+    health: [u32; 3],
+    id: u32,
+    deeds: impl IntoIterator<Item = Deed>,
+) -> Vec<usize> {
     let helps = skill(id, SkillKind::Spell, Aim::Ally, deeds).recharge(LONG);
     let around = To::FoesNear {
         range: 1_500.0,
@@ -108,7 +117,7 @@ fn helped(health: [u32; 3], id: u32, deeds: impl IntoIterator<Item = Deed>) -> V
     let sim = start(
         foes.map(|(foe, health)| foe.health(health)),
         player([hits]),
-        1,
+        seed,
     );
     use_skill(&sim, 1);
     wait(&sim, 10_000);
@@ -120,16 +129,34 @@ fn helped(health: [u32; 3], id: u32, deeds: impl IntoIterator<Item = Deed>) -> V
 
 /// https://wiki.guildwars.com/wiki/Infuse_Health: heroes use it on allies below 55%. Of 800, 38% are left, of 1,000 50%, and of 1,250 60%.
 #[test]
-fn infuse_health_is_for_the_most_hurt_ally_below_55_percent() {
+fn infuse_health_is_for_an_ally_below_55_percent() {
     let infused = |health| {
         let gives = Deed::new(Does::Heal(1), To::Target);
         let costs = Deed::new(Does::LosePart(50), To::Own);
         helped(health, INFUSE_HEALTH, [costs, gives])
     };
-    assert_eq!(infused([1_000, 800, 100_000]), [1]);
+    assert_eq!(infused([1_250, 800, 100_000]), [1]);
     assert!(infused([1_250, 1_250, 100_000]).is_empty());
     // It has 90% itself, and keeps them
     assert!(infused([1_000, 800, 5_000]).is_empty());
+}
+
+/// So it was in 711 recorded choices of foes, with each of seven skills.
+#[test]
+fn foes_heal_themselves_first_unless_somebody_else_is_much_weaker() {
+    let of_itself = |others: u32| {
+        let healed = |seed| {
+            let heals = Deed::new(Does::Heal(1), To::Target);
+            helped_with(seed, [others, others, 1_000], 5, [heals])
+        };
+        let all: Vec<usize> = (1..=200).flat_map(healed).collect();
+        assert!(all.len() >= 150, "{all:?}");
+        all.iter().filter(|it| **it == 2).count() as f32 / all.len() as f32
+    };
+    // All of them are at 50%, and then the others at 9%. With 2.1 for itself and 1.5 for the weakest, 60% are for itself at first
+    let (alike, weaker) = (of_itself(1_000), of_itself(550));
+    assert!((0.5..0.7).contains(&alike), "{alike}");
+    assert!(weaker < 0.6 * alike, "{weaker} and {alike}");
 }
 
 /// https://wiki.guildwars.com/wiki/Reversal_of_Fortune: below 70%. Of 1,500, 67% are left, and of 2,000 75%.

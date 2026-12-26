@@ -59,10 +59,11 @@ const FOR_WALKERS_IN_FIGHTS: f32 = 0.1;
 const DYING: f32 = 0.4;
 /// Of everybody without anything that makes faster or slower, in points per second. `Fighter::new` has the same
 const USUAL_SPEED: f32 = 288.0;
-/// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
-const HURT_FOE: f32 = 0.82;
-/// Some are for allies with less than this part of their health, and then for the one with the least of it. By their pages in the
-/// wiki, heroes use Infuse Health below 55% in fights, and Reversal of Fortune below 70%. Recorded foes did too: half of 77 and
+/// The part of the health below which foes heal somebody. When the weakest ally had 80 to 84% of its health, 27% of 190 deeds of recorded
+/// healers healed, 15% of 365 at 84 to 92%, and 4% of 144 above that. Between 60 and 80% it was 27%.
+const HURT_FOE: f32 = 0.87;
+/// Some are for allies with less than this part of their health, and heroes then choose the one with the least of it. By their pages in
+/// the wiki, they use Infuse Health below 55% in fights, and Reversal of Fortune below 70%. Recorded foes did too: half of 77 and
 /// 90% of 70 were on somebody with less. About Death Nova it says nothing, and 90% of 155 recorded ones were below 72%.
 const WAITS_FOR_WOUNDS: [(SkillId, f32); 3] = [
     (SkillId(292), 0.55),
@@ -867,7 +868,7 @@ impl World {
             Some((_, below)) => *below,
             None => own.heals_below(),
         };
-        let hurt = |spirits: bool| {
+        let hurt = |spirits: bool| -> Vec<usize> {
             let those = self.units.iter().enumerate().filter(|(_, unit)| {
                 unit.is_up()
                     && unit.health / unit.most_health() < below
@@ -877,9 +878,7 @@ impl World {
                         can_get(unit)
                     }
             });
-            those
-                .min_by(|(_, a), (_, b)| a.health_part().total_cmp(&b.health_part()))
-                .map(|(index, _)| index)
+            those.map(|(index, _)| index).collect()
         };
 
         if let Some(below) = waits_for_wounds(skill) {
@@ -892,9 +891,8 @@ impl World {
             let those = self.units.iter().enumerate();
             let those = those
                 .filter(|(_, unit)| can_get(unit) && unit.health_part() < below && !has_it(unit));
-            let part = |unit: &Unit| unit.health_part();
-            let most_hurt = those.min_by(|(_, a), (_, b)| part(a).total_cmp(&part(b)));
-            return most_hurt.map(|(target, _)| (2, target));
+            let those: Vec<_> = those.map(|(target, _)| target).collect();
+            return self.whom_to_heal(index, &those).map(|it| (2, it));
         }
 
         // The player gets it first: 167 of the 202 times that they had a condition and somebody else too, Mend Body and Soul was for
@@ -991,9 +989,9 @@ impl World {
                 let (id, often) = FOR_WOUNDS_TOO;
                 let is_seldom = own.is_party() && is_fight && !is_dying && skill.data.id == id;
                 let thinks = !is_seldom || luck < often;
-                let hurt = hurt(false).filter(|_| thinks && (has_spirit || !costs_spirit));
-                if let Some(target) = hurt {
-                    return Some((HEALING, target));
+                let hurt = hurt(false);
+                if !hurt.is_empty() && thinks && (has_spirit || !costs_spirit) {
+                    return self.whom_to_heal(index, &hurt).map(|it| (HEALING, it));
                 }
                 if ill.is_some() {
                     return ill.map(|target| (3, target));
@@ -1161,7 +1159,7 @@ impl World {
                 unit.spirit.as_ref().is_some_and(|it| it.master == me)
                     && unit.distance_to(own) > range::EARSHOT
             });
-            return (far || hurt(true).is_some()).then_some((3, index));
+            return (far || !hurt(true).is_empty()).then_some((3, index));
         }
         if does(|does| matches!(does, Does::Summon(_))) {
             let waits = own.is_party() && skill.data.id == REJUVENATION;
