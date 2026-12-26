@@ -23,6 +23,8 @@ export interface Session {
   /** What the simulation does not know, by what it is. Nothing until it is over. */
   missing: Record<string, string[]> | null;
   error: string | null;
+  /** For the simulations of others on the same server. */
+  isWaiting: boolean;
   isOver: boolean;
 }
 
@@ -58,6 +60,7 @@ export function useSimulations(game: Game): Simulations {
       playing: {},
       missing: null,
       error: null,
+      isWaiting: false,
       isOver: false,
     };
     setSessions((all) => [begun, ...all].slice(0, MOST_KEPT));
@@ -70,7 +73,8 @@ export function useSimulations(game: Game): Simulations {
       team,
       { runs: wanted, seed },
       (line) => {
-        if (line.is === "map") change(() => ({ ground: line }));
+        if (line.is === "map") change(() => ({ ground: line, isWaiting: false }));
+        else if (line.is === "waiting") change(() => ({ isWaiting: true }));
         else if (line.is === "progress") change((it) => ({ playing: { ...it.playing, [line.seed]: line } }));
         else if (line.is === "run") {
           change((it) => {
@@ -106,7 +110,9 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
         </button>
       </div>
       <p>
-        {session.runs.length} of {count(session.wanted, "run")} done.
+        {session.isWaiting
+          ? "Other simulations are playing on this server. Yours begins when they are over."
+          : `${session.runs.length} of ${count(session.wanted, "run")} done.`}
       </p>
       <ul>
         {now.map(([seed, { seconds, killed, left }]) => (

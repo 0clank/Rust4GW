@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Effect, Grows, Skill } from "./facts";
 import { capital, type Game, type Numbers, type Sum } from "./numbers";
 import type { Team } from "./team";
-import { atRank, description, pictureOf, piecesOf } from "./wiki";
+import { askWiki, atRank, COSTS, pictureAddress, piecesOf, type Cost, type Described } from "./wiki";
 
 const SIGNS = {
   energy: "M8 1.5C5.5 5.2 3.6 7.6 3.6 10a4.4 4.4 0 0 0 8.8 0C12.4 7.6 10.500 5.200 8 1.500Z",
@@ -15,9 +15,9 @@ const SIGNS = {
   sacrifice: "M8 14.500 2.300 8.600a3.600 3.600 0 0 1 5.100-5.100l.6.6.6-.6a3.600 3.600 0 0 1 5.100 5.100Z",
   overcast: "M8 1 15 14.500H1ZM7.200 6v4h1.600V6Zm0 5.200v1.600h1.600v-1.600Z",
   upkeep: "M2 5.500 8 1l6 4.500v3L8 4 2 8.500Zm0 6L8 7l6 4.500v3L8 10l-6 4.500Z",
-} as const;
+} as const satisfies Record<Cost, string>;
 
-export function Sign({ of }: { of: keyof typeof SIGNS }) {
+export function Sign({ of }: { of: Cost }) {
   return (
     <svg class={`sign ${of}`} viewBox="0 0 16 16" aria-hidden="true">
       <path d={SIGNS[of]} fill-rule="evenodd" />
@@ -25,27 +25,65 @@ export function Sign({ of }: { of: keyof typeof SIGNS }) {
   );
 }
 
-/** What it costs to use a skill, and how long it takes. */
+/** What the wiki says about a skill, as soon as it is there. It is only asked once `isSeen`. */
+export function useWiki(name: string, isSeen = true): Described | null {
+  const [known, setKnown] = useState<{ name: string; said: Described | null } | null>(null);
+  useEffect(() => {
+    if (!isSeen) return;
+    let isGone = false;
+    void askWiki(name).then((said) => {
+      if (!isGone) setKnown({ name, said });
+    });
+    return () => {
+      isGone = true;
+    };
+  }, [name, isSeen]);
+  return known?.name === name ? known.said : null;
+}
+
+const watched = new WeakMap<Element, () => void>();
+const watcher = new IntersectionObserver(
+  (all) => {
+    for (const { isIntersecting, target } of all) if (isIntersecting) watched.get(target)?.();
+  },
+  { rootMargin: "300px" },
+);
+
+const WORDS: Record<Cost, string> = {
+  upkeep: "Energy regeneration while it lasts",
+  sacrifice: "Sacrifice",
+  overcast: "Overcast",
+  adrenaline: "Adrenaline",
+  energy: "Energy",
+  activation: "Seconds to use it",
+  recharge: "Seconds to recharge",
+};
+
+/** What it costs to use a skill, and how long it takes. From the wiki, and until it has answered from the database. */
 export function Costs({ skill }: { skill: Skill }) {
-  const all: [keyof typeof SIGNS, string, string][] = [];
-  const add = (sign: keyof typeof SIGNS, value: number | null, words: string, unit = "") => {
-    if (value) all.push([sign, `${value}${unit}`, `${words}: ${value}${unit}`]);
-  };
-  add("upkeep", skill.upkeep, "Energy regeneration while it lasts");
-  add("sacrifice", skill.sacrifice, "Sacrifice", "%");
-  add("overcast", skill.overcast, "Overcast");
-  add("adrenaline", skill.adrenaline, "Adrenaline");
-  add("energy", skill.energy, "Energy");
-  add("activation", skill.activation, "Seconds to use it");
-  add("recharge", skill.recharge, "Seconds to recharge");
+  const [isSeen, setSeen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const own = box.current!;
+    watched.set(own, () => {
+      setSeen(true);
+      watcher.unobserve(own);
+    });
+    watcher.observe(own);
+    return () => watcher.unobserve(own);
+  }, []);
+  const costs: Partial<Record<Cost, string | number | null>> = useWiki(skill.name, isSeen)?.costs ?? skill;
   return (
-    <span class="costs">
-      {all.map(([sign, value, words]) => (
-        <span key={sign} title={words}>
-          <Sign of={sign} />
-          {value}
-        </span>
-      ))}
+    <span class="costs" ref={box}>
+      {COSTS.filter((it) => costs[it]).map((it) => {
+        const value = `${costs[it]}${it === "sacrifice" ? "%" : ""}`;
+        return (
+          <span key={it} title={`${WORDS[it]}: ${value}`}>
+            <Sign of={it} />
+            {value}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -63,7 +101,7 @@ export function SkillPicture({ game, id }: { game: Game; id: number }) {
     <span class={`picture of-${skill?.profession ?? "nobody"} ${skill?.elite ? "elite" : ""}`}>
       <span aria-hidden="true">{id === 0 ? "" : initials(game.skillName(id))}</span>
       {id !== 0 && missing !== id && (
-        <img src={pictureOf(id)} alt="" loading="lazy" draggable={false} onError={() => setMissing(id)} />
+        <img src={pictureAddress(game.skillName(id))} alt="" loading="lazy" draggable={false} onError={() => setMissing(id)} />
       )}
     </span>
   );
@@ -87,21 +125,12 @@ function EffectLine({ effect, rank }: { effect: Effect; rank: number }) {
 
 /** What a skill does, with the numbers at the rank of the member. In the words of the wiki if they can be had. */
 export function SkillWords({ game, skill, numbers, team }: { game: Game; skill: Skill; numbers: Numbers; team: Team }) {
-  const [words, setWords] = useState<{ id: number; text: string } | null>(null);
-  useEffect(() => {
-    let isGone = false;
-    void description(skill.id).then((text) => {
-      if (!isGone) setWords({ id: skill.id, text });
-    });
-    return () => {
-      isGone = true;
-    };
-  }, [skill.id]);
+  const words = useWiki(skill.name)?.words;
   const rank = game.rankFor(skill.attribute, numbers, team);
-  if (words?.id === skill.id && words.text) {
+  if (words) {
     return (
       <p class="words">
-        {piecesOf(words.text).map((piece, at) =>
+        {piecesOf(words).map((piece, at) =>
           typeof piece === "string" ? piece : <b key={at}>{atRank(piece, rank)}</b>,
         )}
       </p>
@@ -116,22 +145,24 @@ export function SkillWords({ game, skill, numbers, team }: { game: Game; skill: 
   );
 }
 
-export function kindOf(skill: Skill): string {
-  const type = skill.elite ? `Elite ${skill.type}` : capital(skill.type);
-  return skill.pveOnly ? `${type}, only for PvE` : type;
+/** What kind of skill it is, and the attribute that it goes by with its rank. */
+export function KindLine({ game, skill, numbers, team }: { game: Game; skill: Skill; numbers: Numbers; team: Team }) {
+  const kind = useWiki(skill.name)?.kind || (skill.elite ? `Elite ${skill.type}` : capital(skill.type));
+  const attribute = skill.attribute ? `${skill.attribute} ${game.rankFor(skill.attribute, numbers, team)}` : "No attribute";
+  return (
+    <p class="quiet">
+      {kind}
+      {skill.pveOnly && ", only for PvE"}. {attribute}
+    </p>
+  );
 }
 
 export function SkillCard(props: { game: Game; skill: Skill; numbers: Numbers; team: Team }) {
-  const { game, skill, numbers, team } = props;
-  const rank = game.rankFor(skill.attribute, numbers, team);
   return (
     <div class="card">
-      <h4>{skill.name}</h4>
-      <p class="quiet">
-        {kindOf(skill)}
-        {skill.attribute ? `. ${skill.attribute} ${rank}` : ". No attribute"}
-      </p>
-      <Costs skill={skill} />
+      <h4>{props.skill.name}</h4>
+      <KindLine {...props} />
+      <Costs skill={props.skill} />
       <SkillWords {...props} />
     </div>
   );

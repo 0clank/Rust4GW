@@ -6,7 +6,7 @@ import type { Skill } from "./facts";
 import { capital, type Game, type Numbers } from "./numbers";
 import { putSkill } from "./rules";
 import { SLOTS, type Member, type Team } from "./team";
-import { Choose, Costs, hint, kindOf, SkillCard, SkillPicture, SkillWords } from "./ui";
+import { Choose, Costs, hint, KindLine, SkillCard, SkillPicture, SkillWords } from "./ui";
 
 const DRAGGED = "application/x-build-editor";
 type Dragged = { skill: number } | { slot: number };
@@ -106,10 +106,7 @@ export function Bar(props: Props & { slot: number; choose: (slot: number) => voi
                 Take off
               </button>
             </div>
-            <p class="quiet">
-              {kindOf(skill)}
-              {skill.attribute && `. ${skill.attribute} ${game.rankFor(skill.attribute, numbers, team)}`}
-            </p>
+            <KindLine game={game} skill={skill} numbers={numbers} team={team} />
             <SkillWords game={game} skill={skill} numbers={numbers} team={team} />
           </>
         ) : (
