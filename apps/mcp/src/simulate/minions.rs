@@ -19,6 +19,8 @@ pub enum Kind {
     JaggedHorror,
     VampiricHorror,
     FleshGolem,
+    CandyGolem,
+    CelestialHorror,
 }
 
 /// Lowest and highest damage for each level from 1, against 60 armor. The highest is that of a critical hit. The wiki leaves out
@@ -173,13 +175,56 @@ const OF_VAMPIRIC_HORRORS: [(u32, u32); 23] = [
     (22, 65),
     (23, 69),
 ];
+// https://wiki.guildwars.com/wiki/Flesh_Golem. Its lowest level is 3, and with it come levels 5, 8, 11, 14, 17, 20, 23, 27, 30 and 33
+// that no rank of Death Magic has. Those are halfway between their neighbors here
+const OF_FLESH_GOLEMS: [(u32, u32); 34] = [
+    (2, 4),
+    (3, 7),
+    (5, 10),
+    (8, 16),
+    (9, 18),
+    (10, 19),
+    (12, 27),
+    (14, 31),
+    (16, 34),
+    (19, 42),
+    (21, 44),
+    (23, 46),
+    (26, 50),
+    (29, 60),
+    (32, 69),
+    (34, 74),
+    (37, 82),
+    (39, 89),
+    (41, 96),
+    (46, 101),
+    (50, 105),
+    (53, 110),
+    (54, 117),
+    (54, 124),
+    (56, 126),
+    (58, 131),
+    (63, 138),
+    (67, 144),
+    (72, 153),
+    (74, 156),
+    (76, 158),
+    (85, 171),
+    (90, 178),
+    (94, 184),
+];
+/// These have a single level each: https://wiki.guildwars.com/wiki/Candy_Golem and https://wiki.guildwars.com/wiki/Celestial_Horror
+const OF_CANDY_GOLEM: (u32, u32) = (41, 105);
+const OF_CELESTIAL_HORROR: (u32, u32) = (26, 69);
+/// Health and energy that a hit of a celestial horror takes from its target, and that everybody of the party gains.
+const STEALS: (u32, u32) = (25, 3);
 /// Of 4,350 recorded hits of bone fiends, 572 were critical. That is as with 12 ranks against foes of their level or a little more.
 /// The wiki has no number.
 const RANK: u32 = 12;
 /// Armor against the elements.
 const LEAST_OF_FIENDS: i32 = 90;
-/// How long the wounds of a jagged horror bleed. The wiki has no number, and this is made up. It hits again before that.
-const BLEEDS_FOR: Duration = Duration::from_secs(5);
+/// How long the wounds of a jagged horror bleed: https://wiki.guildwars.com/wiki/Jagged_Horror
+const BLEEDS_FOR: Duration = Duration::from_secs(25);
 /// Of 2,435 recorded ones.
 const SHOTS_OF_FIENDS: f32 = 1_200.0;
 /// https://wiki.guildwars.com/wiki/Minion: it hits every 3.10 s, and a bone fiend every 1.86 s. That is in the middle. Every attack
@@ -197,6 +242,8 @@ pub fn by_name(name: &str) -> Option<Kind> {
         "jagged horror, attacks cause Bleeding" => Kind::JaggedHorror,
         "vampiric horror" => Kind::VampiricHorror,
         "flesh golem" => Kind::FleshGolem,
+        "Candy Golem" => Kind::CandyGolem,
+        "celestial horror" => Kind::CelestialHorror,
         _ => return None,
     })
 }
@@ -205,13 +252,16 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
     let damage: &Damage = match kind {
         Kind::BoneFiend => &OF_FIENDS,
         Kind::BoneMinion => &OF_BONE_MINIONS,
-        // The page of the flesh golem could not be read, and horrors of the same level are all about as strong
-        Kind::BoneHorror | Kind::FleshGolem => &OF_BONE_HORRORS,
+        Kind::BoneHorror => &OF_BONE_HORRORS,
+        Kind::FleshGolem => &OF_FLESH_GOLEMS,
         Kind::ShamblingHorror => &OF_SHAMBLING_HORRORS,
         Kind::JaggedHorror => &OF_JAGGED_HORRORS,
         Kind::VampiricHorror => &OF_VAMPIRIC_HORRORS,
+        Kind::CandyGolem | Kind::CelestialHorror => &[],
     };
     let (least, most) = match damage.get((level as usize).wrapping_sub(1)) {
+        _ if kind == Kind::CandyGolem => OF_CANDY_GOLEM,
+        _ if kind == Kind::CelestialHorror => OF_CELESTIAL_HORROR,
         Some(damage) => *damage,
         None if level == 0 => (0, 0),
         None => last_for(damage, level),
@@ -221,14 +271,16 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
     // https://wiki.guildwars.com/wiki/Minion. The pages of the bone fiend and the bone minion have less than the others
     let at = level as f32;
     let armor = match kind {
-        Kind::BoneFiend | Kind::BoneMinion => 2.84 * at + 3.1,
+        Kind::BoneFiend => 2.84 * at + 3.1,
+        Kind::BoneMinion => 2.9 * at + 1.25,
         _ => 3.75 * at + 5.0,
     };
+    let armor = armor.round_ties_even() as i32;
     // The wiki has only one number. In recordings with Armor of Salvation, which gives 10, the same spells took exactly as much from bone
     // fiends of the levels 19, 20 and 21 as from spirits with 100 armor, and arrows more
     let against_elements = match kind {
-        Kind::BoneFiend => (armor.round() as i32).max(LEAST_OF_FIENDS),
-        _ => armor.round() as i32,
+        Kind::BoneFiend => armor.max(LEAST_OF_FIENDS),
+        _ => armor,
     };
     // https://wiki.guildwars.com/wiki/Bone_Fiend
     let (every, reach, damage) = match kind {
@@ -236,7 +288,7 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         _ => (HITS_EVERY, range::exact::TOUCH, DamageKind::Physical),
     };
     let fighter = Fighter::new(level)
-        .armor(armor.round() as i32)
+        .armor(armor)
         .weapon((least, most.max(least)), damage, every)
         // As strong as the armor that the damage was measured against, so its level is not counted twice
         .strike_level(60)
@@ -262,7 +314,21 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
             let heals = heals.for_each(Each::Percent(100), Per::DamageDealt, None);
             minion.stays(stay().on(When::Hits, heals))
         }
-        Kind::FleshGolem => minion.only_one(),
+        Kind::FleshGolem | Kind::CandyGolem => minion.only_one(),
+        Kind::CelestialHorror => {
+            let (health, energy) = STEALS;
+            let party = To::Party(range::COMPASS);
+            let steals = [
+                Deed::new(Does::StealHealth(health), To::Target),
+                Deed::new(Does::LoseEnergy(energy), To::Target),
+                Deed::new(Does::GainHealth(health), party),
+                Deed::new(Does::GainEnergy(energy), party),
+            ];
+            let stay = steals
+                .into_iter()
+                .fold(stay(), |stay, it| stay.on(When::Hits, it));
+            minion.stays(stay).only_one()
+        }
         Kind::BoneMinion | Kind::BoneHorror | Kind::ShamblingHorror => minion,
     }
 }
@@ -272,4 +338,39 @@ fn last_for(damage: &Damage, level: u32) -> (u32, u32) {
     let count = damage.len() as u32;
     let (least, most) = damage.last().copied().unwrap_or_default();
     (least * level / count, most * level / count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// https://wiki.guildwars.com/wiki/Flesh_Golem, https://wiki.guildwars.com/wiki/Bone_Minion and
+    /// https://wiki.guildwars.com/wiki/Jagged_Horror, with 16 ranks of Death Magic. The highest damage is that of a critical hit, which
+    /// is 1.414 times as much as another.
+    #[test]
+    fn minions_have_the_numbers_of_the_wiki() {
+        for (kind, level, damage, armor, health) in [
+            (Kind::FleshGolem, 26, "(58, 93)", 102, 600),
+            (Kind::BoneMinion, 13, "(7, 15)", 39, 340),
+            (Kind::JaggedHorror, 16, "(13, 25)", 65, 400),
+            // https://wiki.guildwars.com/wiki/Candy_Golem and https://wiki.guildwars.com/wiki/Celestial_Horror
+            (Kind::CandyGolem, 20, "(41, 74)", 80, 480),
+            (Kind::CelestialHorror, 25, "(26, 49)", 99, 580),
+        ] {
+            let minion = format!("{:?}", minion(kind, level, 16));
+            for wanted in [
+                format!("weapon: {damage}"),
+                format!("armor: {armor}"),
+                format!("health: {health}"),
+            ] {
+                assert!(minion.contains(&wanted), "{wanted}: {minion}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_jagged_horror_makes_foes_bleed_for_25_seconds() {
+        let horror = format!("{:?}", minion(Kind::JaggedHorror, 16, 16));
+        assert!(horror.contains("lasts: 25s"), "{horror}");
+    }
 }

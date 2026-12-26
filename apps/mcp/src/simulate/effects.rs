@@ -676,6 +676,11 @@ impl Reader<'_> {
         let count = self.number(&effect.times).map_or(1, |it| it as usize);
         let minion = minions::minion(kind, level, self.death_magic).count(count);
         match effect.on.as_deref() {
+            // It needs no corpse: https://wiki.guildwars.com/wiki/Star_Servant
+            None if kind == minions::Kind::CelestialHorror => {
+                self.deeds.push(Deed::new(Does::Spawn(minion), To::Own));
+                Some(())
+            }
             None => {
                 self.deeds.push(Deed::new(Does::Raise(minion), To::Own));
                 Some(())
@@ -704,6 +709,10 @@ impl Reader<'_> {
             return self.raises(effect, kind);
         }
         let raises = |deed: &Deed| matches!(deed.what, Does::Raise(_));
+        // The minion brings that itself
+        if effect.on.as_deref() == Some("celestial horror hits with attack") {
+            return Some(());
+        }
         if effect.text.as_deref() == Some("exploits a fresh corpse") {
             return self.deeds.iter().any(raises).then_some(());
         }

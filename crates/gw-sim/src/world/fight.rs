@@ -2797,7 +2797,8 @@ impl World {
                 let near = self.units.iter().enumerate().filter(|(_, unit)| {
                     // https://wiki.guildwars.com/wiki/Imperial_Guard_Ally: summoned allies are not part of the party
                     let is_member = (unit.is_party() || unit.is_foe()) && !me.is_summoned();
-                    (is_member && unit.is_in_party_of(me) || unit.id() == me.id())
+                    (is_member && unit.is_in_party_of(me)
+                        || unit.id() == me.id() && me.minion.is_none())
                         && unit.spirit.is_none()
                         && unit.is_up()
                         && !unit.is_against(me)
@@ -4108,6 +4109,13 @@ impl World {
             (false, false) => gw_core::Allegiance::Minion,
         };
         (taken.swing, taken.aim, taken.doing) = (None, None, Doing::Nothing);
+        // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks, checked whenever somebody gets another one
+        let most = 2 + self.units[by].rank("Death Magic") as usize / 2;
+        let mine = self.minions_of(by);
+        let too_many = mine.len().saturating_sub(most);
+        for oldest in mine.into_iter().filter(|&it| it != index).take(too_many) {
+            self.fell(oldest);
+        }
     }
 
     /// A minion loses its master, and fights everybody. It keeps what it has on.
