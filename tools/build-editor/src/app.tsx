@@ -5,11 +5,12 @@ import type { Hero } from "./facts";
 import { examples } from "./examples";
 import { Armor, Attributes, Weapons } from "./gear";
 import { Library, professionsOf } from "./library";
+import { linkTo, readLink, type Shared } from "./link";
 import { capital, type Game, type Sum } from "./numbers";
 import { mistakes, templateOf, withProfession, withSecondary, withTemplate } from "./rules";
 import { Simulation, useSimulations } from "./simulation";
 import { Bar, SkillList } from "./skills";
-import { forgetTeam, keepOpen, packed, savedTeams, saveTeam } from "./store";
+import { forgetTeam, keepOpen, savedTeams, saveTeam } from "./store";
 import { Supplies } from "./supplies";
 import { MOST_HEROES, newMember, newTeam, readTeam, type Member, type Team } from "./team";
 import { Choose, hint, HintLayer, SkillPicture, SumCard } from "./ui";
@@ -24,7 +25,7 @@ interface History {
   after: Team[];
 }
 
-export function App({ game, first, isBroken }: { game: Game; first: Team | null; isBroken: boolean }) {
+export function App({ game, first }: { game: Game; first: Team | null }) {
   // The others are for trying the simulation on the own computer, and not for visitors of a server
   const all = useMemo(() => examples(game).slice(0, import.meta.env.PROD ? 1 : undefined), [game]);
   const [{ before, now: team, after }, setHistory] = useState<History>(() => ({
@@ -34,12 +35,14 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
   }));
   const [view, setView] = useState<View>(0);
   const [slot, setSlot] = useState(0);
-  const [said, setSaid] = useState(isBroken ? "The link does not hold a team that can be read." : "");
+  const [said, setSaid] = useState("");
   const [saved, setSaved] = useState(() => savedTeams(game.basics));
   const dialog = useRef<HTMLDialogElement>(null);
   const library = useRef<HTMLDialogElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
   const simulations = useSimulations(game);
+  /** How many simulations of others were opened. */
+  const [opened, setOpened] = useState(0);
 
   const change = (next: Team) =>
     setHistory((it) => ({ before: [...it.before, it.now].slice(-MOST_UNDONE), now: next, after: [] }));
@@ -63,6 +66,26 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
 
   useEffect(() => keepOpen(team), [team]);
   useEffect(() => {
+    const openLink = async () => {
+      const shared = await readLink(game, location.hash);
+      if (!shared) return;
+      // Otherwise it would come back with every reload, instead of what was changed
+      history.replaceState(null, "", location.pathname);
+      if (shared === "broken") return setSaid("The link does not hold a team that can be read.");
+      const { team, simulation } = shared;
+      open(team);
+      if (!simulation) return;
+      setView("simulation");
+      setOpened((it) => it + 1);
+      simulations.start(team, simulation.runs, simulation.seed);
+      setSaid("This simulation was shared with you, and is played again now. Undo brings back the team that was open before.");
+    };
+    const read = () => void openLink();
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  useEffect(() => {
     if (!said) return;
     const timer = setTimeout(() => setSaid(""), 6_000);
     return () => clearTimeout(timer);
@@ -85,11 +108,12 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
   const taken = new Set(team.members.map((it) => it.hero));
   const free = game.facts.heroes.filter((it) => !taken.has(it.id));
 
-  const copyLink = async () => {
-    const link = `${location.origin}${location.pathname}#team=${await packed(team)}`;
+  const copyLink = async (shared: Shared) => {
+    const link = `${location.origin}${location.pathname}${await linkTo(game, shared)}`;
     try {
       await navigator.clipboard.writeText(link);
-      setSaid("The link is copied. It works in every build editor.");
+      const what = shared.simulation ? "Whoever opens it sees these runs played again." : "It works in every build editor.";
+      setSaid(`The link is copied. ${what}`);
     } catch {
       setSaid("The browser did not let the link be copied.");
     }
@@ -143,7 +167,7 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           >
             Save
           </button>
-          <button type="button" onClick={() => void copyLink()}>
+          <button type="button" onClick={() => void copyLink({ team, simulation: null })}>
             Copy link
           </button>
           <button type="button" onClick={download}>
@@ -220,7 +244,15 @@ export function App({ game, first, isBroken }: { game: Game; first: Team | null;
           )}
           {view === "supplies" && <Supplies game={game} team={team} change={change} />}
           {view === "simulation" && (
-            <Simulation game={game} team={team} change={change} simulations={simulations} open={open} />
+            <Simulation
+              key={opened}
+              game={game}
+              team={team}
+              change={change}
+              simulations={simulations}
+              open={open}
+              share={({ team, wanted, first }) => void copyLink({ team, simulation: { runs: wanted, seed: first } })}
+            />
           )}
         </main>
       </div>

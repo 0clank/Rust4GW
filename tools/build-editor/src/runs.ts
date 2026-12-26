@@ -3,6 +3,10 @@
 import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
 
+/** As many as the server plays for one press of the button: MOST_RUNS in server/simulate.ts. */
+export const MOST_RUNS = 20;
+export const HIGHEST_SEED = 1_000_000;
+
 /** See apps/mcp/src/simulate/statistics.rs. Times are in milliseconds since the start. */
 export interface OfSkill {
   used: number;

@@ -1,0 +1,125 @@
+// Links that carry a team, and maybe the simulation that somebody wants to show. The server stores nothing of them: whoever opens one
+// plays the simulation again.
+
+import type { Game } from "./numbers";
+import { templateOf } from "./rules";
+import { HIGHEST_SEED, MOST_RUNS } from "./runs";
+import { PIECES, readTeam, type Held, type Member, type Team } from "./team";
+import { readTemplate } from "./template";
+
+export interface Shared {
+  team: Team;
+  /** `null` if the link only has the team. */
+  simulation: { runs: number; seed: number } | null;
+}
+
+/** The first number of what is packed. It gets higher when the order below changes. */
+const VERSION = 2;
+
+/** Whoever makes a link decides how much comes out of it. A full team has less than a hundredth of it. */
+const MOST_BYTES = 1_000_000;
+
+/** The part of the address after the page. Many programs cut messages at 2,000 characters, so it is kept short. */
+export async function linkTo(game: Game, { team, simulation }: Shared): Promise<string> {
+  const numbers = simulation ? `&runs=${simulation.runs}&chance=${simulation.seed}` : "";
+  return `#team=${await packed(game, team)}${numbers}`;
+}
+
+/** `null` if this is no link to a team, and "broken" if it cannot be read. */
+export async function readLink(game: Game, hash: string): Promise<Shared | "broken" | null> {
+  const parts = new URLSearchParams(hash.replace(/^#/, ""));
+  const code = parts.get("team");
+  if (code === null) return null;
+  const team = await unpacked(game, code);
+  if (!team) return "broken";
+  const runs = numberIn(parts.get("runs"), 1, MOST_RUNS);
+  const seed = numberIn(parts.get("chance"), 0, HIGHEST_SEED) ?? 0;
+  return { team, simulation: runs === null ? null : { runs, seed } };
+}
+
+function numberIn(text: string | null, least: number, most: number): number | null {
+  return text !== null && /^\d{1,9}$/.test(text) ? Math.min(most, Math.max(least, Number(text))) : null;
+}
+
+async function packed(game: Game, team: Team): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(shortened(game, team)));
+  const small = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+  const letters = Array.from(new Uint8Array(small), (byte) => String.fromCharCode(byte)).join("");
+  return btoa(letters).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+async function unpacked(game: Game, code: string): Promise<Team | null> {
+  try {
+    const letters = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
+    const small = new Blob([Uint8Array.from(letters, (it) => it.charCodeAt(0))]).stream();
+    let [json, count] = ["", 0];
+    const decoder = new TextDecoder();
+    const reader = small.pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      count += part.value.length;
+      if (count > MOST_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      json += decoder.decode(part.value, { stream: true });
+    }
+    const value: unknown = JSON.parse(json + decoder.decode());
+    // The first links had the team just as it is saved
+    return readTeam(game.basics, Array.isArray(value) ? lengthened(game, value) : value);
+  } catch {
+    return null;
+  }
+}
+
+function shortened(game: Game, team: Team): unknown[] {
+  const lower = game.basics.titles.filter((it) => team.titles[it.name] !== it.highest);
+  return [
+    VERSION,
+    team.name,
+    team.notes,
+    team.map,
+    team.consumables,
+    team.blessings,
+    team.stones,
+    Object.fromEntries(lower.map((it) => [it.name, team.titles[it.name]])),
+    team.members.map((it) => shortMember(game, it)),
+  ];
+}
+
+function shortMember(game: Game, member: Member): unknown[] {
+  const armor = PIECES.flatMap((piece) => [member.armor[piece].insignia ?? 0, member.armor[piece].rune ?? 0]);
+  const held = (it: Held | null) =>
+    it && [it.weapon, it.attribute, it.needs, it.prefix, it.suffix, it.inscription, it.inherent, it.customised].map((own) => own ?? 0);
+  return [member.hero, member.name, templateOf(game, member), member.headgear, armor, held(member.main), held(member.off)];
+}
+
+/** What [`readTeam`] understands, which also looks whether all of it can be. */
+function lengthened(game: Game, value: unknown[]): unknown {
+  const [version, name, notes, map, consumables, blessings, stones, titles, members] = value;
+  if (version !== VERSION || !Array.isArray(members)) return null;
+  return { name, notes, map, consumables, blessings, stones, titles, members: members.map((it) => longMember(game, it as unknown[])) };
+}
+
+function longMember(game: Game, [hero, name, code, headgear, armor, main, off]: unknown[]): unknown {
+  const { primary, secondary, attributes, skills } = readTemplate(String(code));
+  const nameOf = (id: number) => game.facts.professions.find((it) => it.id === id)?.name;
+  const attributeNames = new Map([...game.attributeIds].map(([own, id]) => [id, own]));
+  const worn = armor as unknown[];
+  const held = (it: unknown) => {
+    if (!Array.isArray(it)) return null;
+    const [weapon, attribute, needs, prefix, suffix, inscription, inherent, customised] = it as unknown[];
+    return { weapon, attribute, needs, prefix, suffix, inscription, inherent, customised };
+  };
+  return {
+    hero,
+    name,
+    profession: nameOf(primary),
+    secondary: nameOf(secondary),
+    skills,
+    points: Object.fromEntries(attributes.map(([id, rank]) => [attributeNames.get(id) ?? "", rank])),
+    headgear,
+    armor: Object.fromEntries(PIECES.map((piece, at) => [piece, { insignia: worn[2 * at], rune: worn[2 * at + 1] }])),
+    main: held(main),
+    off: held(off),
+  };
+}

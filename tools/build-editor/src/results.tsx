@@ -30,7 +30,13 @@ interface Shown {
   run: Run;
 }
 
-export function Results({ game, session, open }: { game: Game; session: Session; open: (team: Team) => void }) {
+export function Results(props: {
+  game: Game;
+  session: Session;
+  open: (team: Team) => void;
+  share: (session: Session) => void;
+}) {
+  const { game, session, open, share } = props;
   const { runs, team, map, ground } = session;
   const [seed, setSeed] = useState<number | null>(null);
   // The first run that failed tells more than one that went well
@@ -48,43 +54,50 @@ export function Results({ game, session, open }: { game: Game; session: Session;
     <div class="results">
       <div class="line">
         <h2 class={cleared === runs.length ? "good" : cleared === 0 ? "bad" : ""}>{headline}</h2>
-        <button type="button" onClick={() => open(team)}>
-          Go back to this team
-        </button>
+        <div class="tools">
+          <button type="button" onClick={() => share(session)}>
+            Copy link to this simulation
+          </button>
+          <button type="button" onClick={() => open(team)}>
+            Go back to this team
+          </button>
+        </div>
       </div>
-      <table class="runs">
-        <caption class="unseen">All runs</caption>
-        <thead>
-          <tr>
-            <th>Run</th>
-            <th>End</th>
-            <th class="number">Time</th>
-            <th class="number">In fights</th>
-            <th class="number">Killed</th>
-            <th class="number">Alive</th>
-            <th class="number">Deaths</th>
-            <th class="number">Back at a shrine</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((it) => (
-            <tr key={it.seed} class={it === run ? "shown" : ""}>
-              <td>
-                <button type="button" class="plain" aria-pressed={it === run} onClick={() => setSeed(it.seed)}>
-                  {capital(nameOf(it))}
-                </button>
-              </td>
-              <td>{endOf(it)}</td>
-              <td class="number">{clock(it.seconds * 1_000)}</td>
-              <td class="number">{clock(secondsInFights(it) * 1_000)}</td>
-              <td class="number">{it.killed}</td>
-              <td class="number">{it.left}</td>
-              <td class="number">{deathsIn(it)}</td>
-              <td class="number">{it.shrines.length}</td>
+      <section>
+        <table class="runs">
+          <caption class="unseen">All runs</caption>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>End</th>
+              <th class="number">Time</th>
+              <th class="number">In fights</th>
+              <th class="number">Killed</th>
+              <th class="number">Alive</th>
+              <th class="number">Deaths</th>
+              <th class="number">Back at a shrine</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {runs.map((it) => (
+              <tr key={it.seed} class={it === run ? "shown" : ""}>
+                <td>
+                  <button type="button" class="plain" aria-pressed={it === run} onClick={() => setSeed(it.seed)}>
+                    {capital(nameOf(it))}
+                  </button>
+                </td>
+                <td>{endOf(it)}</td>
+                <td class="number">{clock(it.seconds * 1_000)}</td>
+                <td class="number">{clock(secondsInFights(it) * 1_000)}</td>
+                <td class="number">{it.killed}</td>
+                <td class="number">{it.left}</td>
+                <td class="number">{deathsIn(it)}</td>
+                <td class="number">{it.shrines.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       <section class="findings">
         <h3>What stands out{runs.length > 1 && ` in ${nameOf(run)}`}</h3>
         <ul>

@@ -7,7 +7,7 @@ import { render } from "preact";
 import { App } from "./app";
 import type { Facts } from "./facts";
 import { Game } from "./numbers";
-import { lastTeam, unpacked } from "./store";
+import { lastTeam } from "./store";
 
 const page = document.getElementById("page")!;
 
@@ -16,11 +16,7 @@ async function begin() {
   const answer = await fetch("/facts.json");
   if (!answer.ok) throw new Error("The facts about the game could not be read from world/world.db.");
   const game = new Game((await answer.json()) as Facts);
-  const code = /^#team=(.+)$/.exec(location.hash)?.[1];
-  const shared = code ? await unpacked(game.basics, code) : null;
-  // Otherwise it would come back with every reload, instead of what was changed
-  if (code) history.replaceState(null, "", location.pathname);
-  render(<App game={game} first={shared ?? lastTeam(game.basics)} isBroken={code !== undefined && !shared} />, page);
+  render(<App game={game} first={lastTeam(game.basics)} />, page);
 }
 
 begin().catch((error: unknown) => {

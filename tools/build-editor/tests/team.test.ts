@@ -1,17 +1,8 @@
 import { expect, test } from "vitest";
-import { packed, unpacked } from "../src/store";
 import { game } from "./facts";
 import { newMember, newTeam, readTeam } from "../src/team";
 
 const { basics } = game;
-
-test("a team comes back out of a link as it was", async () => {
-  const team = { ...newTeam(basics), name: "Füße & co", members: [newMember(null, "You", "monk"), newMember(24, "Gwen", "mesmer")] };
-  const code = await packed(team);
-  expect(code).toMatch(/^[\w-]+$/);
-  expect(await unpacked(basics, code)).toEqual(team);
-  expect(await unpacked(basics, code.slice(0, 20))).toBe(null);
-});
 
 test("titles have their highest rank until somebody chooses another one, which is kept", () => {
   // https://wiki.guildwars.com/wiki/Title

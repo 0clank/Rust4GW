@@ -4,7 +4,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Game } from "./numbers";
 import { Results } from "./results";
 import { mistakes, weakness } from "./rules";
-import { clock, count, isCleared, simulate, type Ground, type Run } from "./runs";
+import { clock, count, HIGHEST_SEED, isCleared, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
 import type { Team } from "./team";
 import { Choose } from "./ui";
 
@@ -128,18 +128,17 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
   );
 }
 
-const MOST_RUNS = 20;
-
 export function Simulation(props: {
   game: Game;
   team: Team;
   change: (team: Team) => void;
   simulations: Simulations;
   open: (team: Team) => void;
+  share: (session: Session) => void;
 }) {
-  const { game, team, change, simulations, open } = props;
-  const [runs, setRuns] = useState(3);
-  const [seed, setSeed] = useState(0);
+  const { game, team, change, simulations, open, share } = props;
+  const [runs, setRuns] = useState(simulations.sessions[0]?.wanted ?? 3);
+  const [seed, setSeed] = useState(simulations.sessions[0]?.first ?? 0);
   const [chosen, setChosen] = useState<number | null>(null);
   const map = game.facts.maps.find((it) => it.id === team.map);
   const foes = map?.foes.reduce((all, it) => all + it.count, 0) ?? 0;
@@ -183,9 +182,9 @@ export function Simulation(props: {
           <input
             type="number"
             min={0}
-            max={1_000_000}
+            max={HIGHEST_SEED}
             value={seed}
-            onChange={(event) => setSeed(Math.min(1_000_000, Math.max(0, Math.round(Number(event.currentTarget.value)) || 0)))}
+            onChange={(event) => setSeed(Math.min(HIGHEST_SEED, Math.max(0, Math.round(Number(event.currentTarget.value)) || 0)))}
           />
         </label>
         <button type="submit" class="act" disabled={running}>
@@ -250,7 +249,7 @@ export function Simulation(props: {
           {session.error}
         </p>
       )}
-      {session && session.runs.length > 0 && <Results key={session.number} game={game} session={session} open={open} />}
+      {session && session.runs.length > 0 && <Results key={session.number} game={game} session={session} open={open} share={share} />}
       {sessions.length === 0 && (
         <p class="empty">
           Press Simulate to see how {team.name} does here: whether it clears the map, what each skill is good for, who dies and why.
