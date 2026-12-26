@@ -127,7 +127,7 @@ pub fn find_in(folders: Vec<PathBuf>, now: SystemTime) -> Found {
     let order = |bot: &BotFile| {
         let has_mistakes = bot.state == BotState::Mistakes;
         let category = bot.category.to_lowercase();
-        // Missions of the story come after the others
+        // Missions of the story in its order, after those without one
         let names = (category, bot.story, bot.name.to_lowercase());
         (has_mistakes, names, bot.path.clone())
     };

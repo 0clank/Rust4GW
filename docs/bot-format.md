@@ -47,7 +47,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `format`, `version` | yes | `"BotsHub bot"`, `1` |
 | `name`, `category` | yes | Shown in the bot list |
 | `description` | no | Advice for the user |
-| `story` | no | For a mission of the story: `{"campaign": "Factions", "place": 2}`. The list shows these last, under the name of their campaign and in this order. The campaigns are `"Prophecies"`, `"Factions"`, `"Nightfall"` and `"Eye of the North"` |
+| `story` | no | For a mission of the story: `{"campaign": "Factions", "place": 2}`. The list has a group for each campaign, with its missions in this order, above the other bots of the category. The campaigns are `"Prophecies"`, `"Factions"`, `"Nightfall"` and `"Eye of the North"` |
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run. Not needed for what is only listed, see `planned` |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
 | `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |

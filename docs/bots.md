@@ -118,7 +118,7 @@ The table counted 64 files when it was made: the 62 scripts open then except Con
 
 ## Missions of the story
 
-All 69 are in the list of the window, category Missions, in the order of the story. The list is that of the
+All 69 are in the list of the window, category Missions, with a group for each campaign and in the order of the story. The list is that of the
 [Zaishen Missions](https://wiki.guildwars.com/wiki/Category:Zaishen_Mission_quests), and what each file says is from the wiki too.
 Six challenge missions and three elite missions that no bot plays are there as well. Left out are those against other players, the
 Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween and Ascalon Academy, which each character has once.

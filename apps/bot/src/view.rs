@@ -7,13 +7,14 @@ use std::time::Duration;
 use async_channel::Receiver;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Role, ScrollHandle, ScrollStrategy, SharedString,
+    ListAlignment, ListState, Pixels, Role, ScrollHandle, ScrollStrategy, SharedString, Stateful,
     UniformListScrollHandle, Window, actions, div, list, prelude::*, px, rgb,
 };
 use gw_core::{ClientId, Level};
 
+use crate::bots::BotFile;
 use crate::hub::{Client, Hub};
-use crate::list::BotList;
+use crate::list::{BotList, Group};
 use crate::log::{Kind, Line, clock};
 use crate::search::Search;
 use crate::settings::GameChoice;
@@ -392,76 +393,74 @@ impl HubView {
         if groups.is_empty() && self.bots.is_searching() {
             rows.push(note("No bot fits this search.".into()));
         }
+        let mut add_bot = |rows: &mut Vec<AnyElement>, bot: &BotFile, indent: Pixels| {
+            let focus = self.bot_focus.entry(bot.path.clone());
+            let focus = focus.or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true));
+            self.bot_rows.push((rows.len(), focus.clone()));
+            let is_selected = is_marked && selected.is_some_and(|one| one.path == bot.path);
+            let row = Self::bot_row(bot, is_selected, cx).track_focus(focus);
+            rows.push(row.pl(indent).into_any_element());
+        };
         for group in groups {
-            let category = group.category.to_owned();
-            rows.push(
-                pressable(
-                    SharedString::from(format!("category {category}")),
-                    Role::Button,
-                )
-                .aria_label(format!("{category}, {} bots", group.bots.len()))
-                .aria_expanded(group.is_open)
-                .flex_none()
-                .h(px(30.))
-                .px_2()
-                .flex()
-                .items_center()
-                .gap_2()
-                .border_color(gpui::transparent_black())
-                .text_color(rgb(style::STRONG))
-                .cursor_pointer()
-                .hover(|style| style.bg(rgb(style::RAISED)))
-                .child(style::arrow(group.is_open))
-                .child(div().flex_1().min_w_0().truncate().child(category.clone()))
-                .child(small(group.bots.len().to_string()))
-                .on_click(Self::on_view(cx, move |this| {
-                    this.bots.open_or_close(&category, this.hub.bot());
-                }))
-                .into_any_element(),
-            );
-            let mut campaign = None;
-            for bot in group.bots.into_iter().filter(|_| group.is_open) {
-                let own = bot.story.map(|story| story.campaign);
-                if campaign != own {
-                    campaign = own;
-                    let name = own.map(|own| own.name()).unwrap_or_default();
-                    rows.push(
-                        small(name)
-                            .flex_none()
-                            .pl_6()
-                            .pt_3()
-                            .pb_1()
-                            .into_any_element(),
-                    );
+            rows.push(Self::group_row(&group, cx).into_any_element());
+            if !group.is_open {
+                continue;
+            }
+            for campaign in &group.campaigns {
+                let row = Self::group_row(campaign, cx).pl(px(24.));
+                rows.push(row.into_any_element());
+                for bot in campaign.bots.iter().filter(|_| campaign.is_open) {
+                    add_bot(&mut rows, bot, px(40.));
                 }
-                let focus = self.bot_focus.entry(bot.path.clone());
-                let focus = focus.or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true));
-                self.bot_rows.push((rows.len(), focus.clone()));
-                let id = SharedString::from(format!("bot {}", bot.path.display()));
-                let path = bot.path.clone();
-                let label = style::bot_label(bot.state).map(|(label, color)| {
-                    let label = div().flex_none().text_xs().child(label);
-                    label.text_color(rgb(color))
-                });
-                rows.push(
-                    row(
-                        id,
-                        is_marked && selected.is_some_and(|one| one.path == bot.path),
-                    )
-                    .pl_6()
-                    .track_focus(focus)
-                    .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
-                    .children(label)
-                    .on_click(Self::on_view(cx, move |this| {
-                        this.hub.select_bot(&path);
-                        this.show_bot();
-                    }))
-                    .into_any_element(),
-                );
+            }
+            for bot in &group.bots {
+                add_bot(&mut rows, bot, px(24.));
             }
         }
         rows.extend(self.hub.bots_note().map(note));
         rows
+    }
+
+    /// Opens and closes a category, or a campaign in it.
+    fn group_row(group: &Group, cx: &Context<Self>) -> Stateful<Div> {
+        let key = group.key.clone();
+        let name = SharedString::from(key.name().to_owned());
+        let count = group.all_bots().count();
+        pressable(SharedString::from(format!("{key:?}")), Role::Button)
+            .aria_label(format!("{name}, {count} bots"))
+            .aria_expanded(group.is_open)
+            .flex_none()
+            .h(px(30.))
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .border_color(gpui::transparent_black())
+            .text_color(rgb(style::STRONG))
+            .cursor_pointer()
+            .hover(|style| style.bg(rgb(style::RAISED)))
+            .child(style::arrow(group.is_open))
+            .child(div().flex_1().min_w_0().truncate().child(name))
+            .child(small(count.to_string()))
+            .on_click(Self::on_view(cx, move |this| {
+                this.bots.open_or_close(&key, this.hub.bot());
+            }))
+    }
+
+    fn bot_row(bot: &BotFile, is_selected: bool, cx: &Context<Self>) -> Stateful<Div> {
+        let id = SharedString::from(format!("bot {}", bot.path.display()));
+        let path = bot.path.clone();
+        let label = style::bot_label(bot.state).map(|(label, color)| {
+            let label = div().flex_none().text_xs().child(label);
+            label.text_color(rgb(color))
+        });
+        row(id, is_selected)
+            .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
+            .children(label)
+            .on_click(Self::on_view(cx, move |this| {
+                this.hub.select_bot(&path);
+                this.show_bot();
+            }))
     }
 
     /// The log does this itself.
@@ -509,7 +508,7 @@ impl HubView {
 
     fn select_first_hit(&mut self) {
         let groups = self.bots.groups(self.hub.bots(), self.hub.bot());
-        let first = groups.first().and_then(|group| group.bots.first());
+        let first = groups.first().and_then(|group| group.all_bots().next());
         if let Some(path) = first.map(|bot| bot.path.clone()) {
             self.hub.select_bot(&path);
             self.show_bot();

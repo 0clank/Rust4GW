@@ -84,7 +84,7 @@ pub struct Story {
 }
 
 /// In the order in which they came out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StoryCampaign {
     Prophecies,
     Factions,

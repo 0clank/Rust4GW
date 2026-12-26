@@ -2,22 +2,65 @@
 
 use std::collections::HashMap;
 
+use gw_json::format::StoryCampaign;
+
 use crate::bots::BotFile;
 
-/// What the user searches for, and the categories opened or closed by hand.
+/// What the user searches for, and the groups opened or closed by hand.
 #[derive(Debug, Default)]
 pub struct BotList {
     search: String,
-    is_open: HashMap<String, bool>,
+    is_open: HashMap<GroupKey, bool>,
 }
 
-/// A category, with the bots in it that fit the search.
-#[derive(Debug, PartialEq)]
+/// A category, or one campaign of the missions in it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GroupKey {
+    category: String,
+    campaign: Option<StoryCampaign>,
+}
+
+impl GroupKey {
+    /// The one that a bot lies in directly.
+    fn of(bot: &BotFile) -> Self {
+        Self {
+            category: bot.category.clone(),
+            campaign: bot.story.map(|story| story.campaign),
+        }
+    }
+
+    fn category(&self) -> Self {
+        Self {
+            category: self.category.clone(),
+            campaign: None,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self.campaign {
+            Some(campaign) => campaign.name(),
+            None => &self.category,
+        }
+    }
+}
+
+/// With the bots in it that fit the search.
+#[derive(Debug)]
 pub struct Group<'a> {
-    pub category: &'a str,
+    pub key: GroupKey,
     /// Closed ones still say how many bots they have.
     pub is_open: bool,
+    /// The missions of the story, one group for each campaign. Shown above the bots.
+    pub campaigns: Vec<Group<'a>>,
     pub bots: Vec<&'a BotFile>,
+}
+
+impl<'a> Group<'a> {
+    /// Also those in the campaigns, in the order in which they are shown.
+    pub fn all_bots(&self) -> impl Iterator<Item = &'a BotFile> {
+        let in_campaigns = self.campaigns.iter().flat_map(|group| &group.bots);
+        in_campaigns.chain(&self.bots).copied()
+    }
 }
 
 impl BotList {
@@ -44,39 +87,61 @@ impl BotList {
             .all(|word| text.contains(word))
     }
 
-    /// The categories in the order of the bots. At first only the one with the selected bot is open. While searching, all
+    /// The categories in the order of the bots. At first only the groups with the selected bot are open. While searching, all
     /// are, and those without a hit are left out.
     pub fn groups<'a>(&self, bots: &'a [BotFile], selected: Option<&BotFile>) -> Vec<Group<'a>> {
         let mut groups: Vec<Group> = Vec::new();
         for bot in bots.iter().filter(|bot| self.fits(bot)) {
-            match groups.last_mut() {
-                Some(group) if group.category == bot.category => group.bots.push(bot),
-                _ => groups.push(Group {
-                    category: &bot.category,
-                    is_open: self.is_searching() || self.is_open(&bot.category, selected),
-                    bots: vec![bot],
-                }),
+            let key = GroupKey::of(bot);
+            let mut group = self.group(&mut groups, key.category(), selected);
+            if key.campaign.is_some() {
+                group = self.group(&mut group.campaigns, key, selected);
             }
+            group.bots.push(bot);
         }
         groups
     }
 
-    fn is_open(&self, category: &str, selected: Option<&BotFile>) -> bool {
-        let by_hand = self.is_open.get(category).copied();
-        by_hand.unwrap_or_else(|| selected.is_some_and(|bot| bot.category == category))
+    /// The last of these groups, or a new one if that is another.
+    fn group<'a, 'b>(
+        &self,
+        groups: &'b mut Vec<Group<'a>>,
+        key: GroupKey,
+        selected: Option<&BotFile>,
+    ) -> &'b mut Group<'a> {
+        if groups.last().is_none_or(|last| last.key != key) {
+            groups.push(Group {
+                is_open: self.is_searching() || self.is_open(&key, selected),
+                key,
+                campaigns: Vec::new(),
+                bots: Vec::new(),
+            });
+        }
+        let last = groups.len() - 1;
+        &mut groups[last]
+    }
+
+    fn is_open(&self, key: &GroupKey, selected: Option<&BotFile>) -> bool {
+        let by_hand = self.is_open.get(key).copied();
+        by_hand.unwrap_or_else(|| {
+            let selected = selected.map(GroupKey::of);
+            selected.is_some_and(|one| one == *key || one.category() == *key)
+        })
     }
 
     /// Not while searching: then all are open.
-    pub fn open_or_close(&mut self, category: &str, selected: Option<&BotFile>) {
+    pub fn open_or_close(&mut self, key: &GroupKey, selected: Option<&BotFile>) {
         if !self.is_searching() {
-            let is_open = self.is_open(category, selected);
-            self.is_open.insert(category.to_owned(), !is_open);
+            let is_open = self.is_open(key, selected);
+            self.is_open.insert(key.clone(), !is_open);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use gw_json::format::Story;
+
     use super::*;
     use crate::bots::BotState;
 
@@ -109,15 +174,42 @@ mod tests {
         ]
     }
 
-    /// `+Farms: Raptors` for an open category, `-Farms: Raptors` for a closed one.
-    fn shown(list: &BotList, selected: Option<&BotFile>) -> Vec<String> {
-        let bots = bots();
-        let groups = list.groups(&bots, selected).into_iter().map(|group| {
+    fn missions() -> [BotFile; 4] {
+        let mission = |name, campaign, place| BotFile {
+            story: Some(Story { campaign, place }),
+            ..bot("Missions", name, "")
+        };
+        [
+            bot("Missions", "Underworld", ""),
+            mission("Zen Daijun", StoryCampaign::Factions, 2),
+            mission("Vizunah Square", StoryCampaign::Factions, 3),
+            mission("Chahbek Village", StoryCampaign::Nightfall, 1),
+        ]
+    }
+
+    /// `+Farms: Raptors` for an open group, `-Farms: Raptors` for a closed one. Campaigns come after their category.
+    fn shown_of(bots: &[BotFile], list: &BotList, selected: Option<&BotFile>) -> Vec<String> {
+        let line = |group: &Group| {
             let sign = if group.is_open { '+' } else { '-' };
             let names: Vec<_> = group.bots.iter().map(|bot| bot.name.as_str()).collect();
-            format!("{sign}{}: {}", group.category, names.join(", "))
-        });
-        groups.collect()
+            format!("{sign}{}: {}", group.key.name(), names.join(", "))
+        };
+        let groups = list.groups(bots, selected);
+        let lines = groups
+            .iter()
+            .flat_map(|group| std::iter::once(group).chain(&group.campaigns));
+        lines.map(line).collect()
+    }
+
+    fn shown(list: &BotList, selected: Option<&BotFile>) -> Vec<String> {
+        shown_of(&bots(), list, selected)
+    }
+
+    fn key(category: &str, campaign: Option<StoryCampaign>) -> GroupKey {
+        GroupKey {
+            category: category.into(),
+            campaign,
+        }
     }
 
     #[test]
@@ -142,9 +234,56 @@ mod tests {
         let mut list = BotList::default();
         let one_open = ["-Farms: Raptors, Feathers", "+Vanquish: Magus Stones"];
         assert_eq!(shown(&list, selected), one_open);
-        list.open_or_close("Vanquish", selected);
-        list.open_or_close("Farms", selected);
+        list.open_or_close(&key("Vanquish", None), selected);
+        list.open_or_close(&key("Farms", None), selected);
         let changed = ["+Farms: Raptors, Feathers", "-Vanquish: Magus Stones"];
         assert_eq!(shown(&list, selected), changed);
+    }
+    #[test]
+    fn each_campaign_opens_and_closes_by_itself() {
+        let bots = missions();
+        let selected = Some(&bots[1]);
+        let mut list = BotList::default();
+        let factions = "+Factions: Zen Daijun, Vizunah Square";
+        let one_open = [
+            "+Missions: Underworld",
+            factions,
+            "-Nightfall: Chahbek Village",
+        ];
+        assert_eq!(shown_of(&bots, &list, selected), one_open);
+        list.open_or_close(&key("Missions", Some(StoryCampaign::Nightfall)), selected);
+        let two_open = [
+            "+Missions: Underworld",
+            factions,
+            "+Nightfall: Chahbek Village",
+        ];
+        assert_eq!(shown_of(&bots, &list, selected), two_open);
+        list.open_or_close(&key("Missions", Some(StoryCampaign::Factions)), selected);
+        let other_open = [
+            "+Missions: Underworld",
+            "-Factions: Zen Daijun, Vizunah Square",
+            "+Nightfall: Chahbek Village",
+        ];
+        assert_eq!(shown_of(&bots, &list, selected), other_open);
+    }
+
+    #[test]
+    fn a_search_opens_only_the_campaigns_with_a_hit_and_the_first_hit_is_the_top_one() {
+        let bots = missions();
+        let mut list = BotList::default();
+        list.search_for("nightfall");
+        let hits = ["+Missions: ", "+Nightfall: Chahbek Village"];
+        assert_eq!(shown_of(&bots, &list, None), hits);
+        list.search_for("missions");
+        let groups = list.groups(&bots, None);
+        let all = groups.iter().flat_map(Group::all_bots);
+        let names: Vec<_> = all.map(|bot| bot.name.as_str()).collect();
+        let in_order = [
+            "Zen Daijun",
+            "Vizunah Square",
+            "Chahbek Village",
+            "Underworld",
+        ];
+        assert_eq!(names, in_order);
     }
 }
