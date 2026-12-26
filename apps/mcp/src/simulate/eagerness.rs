@@ -6,7 +6,7 @@
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
 /// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
-const EAGERNESS: [(u32, f32); 249] = [
+const EAGERNESS: [(u32, f32); 250] = [
     (348, 4.1),   // "Watch Yourself!"
     (1052, 1.64), // Accumulated Pain
     (257, 3.6),   // Aegis
@@ -36,7 +36,7 @@ const EAGERNESS: [(u32, f32); 249] = [
     (332, 0.51),  // Bull's Strike
     (403, 3.2),   // Called Shot
     (1225, 0.53), // Channeled Strike
-    (144, 0.22),  // Chilblains
+    (144, 0.29),  // Chilblains
     (844, 1.1),   // Churning Earth
     (1215, 1.49), // Clamor of Souls
     (43, 3.2),    // Clumsiness
@@ -47,8 +47,8 @@ const EAGERNESS: [(u32, f32); 249] = [
     (31, 0.87),   // Conjure Phantasm
     (914, 0.35),  // Consume Soul
     (54, 0.28),   // Crippling Anguish
-    (1038, 5.0),  // Crippling Dagger
-    (1018, 0.42), // Critical Eye
+    (1038, 5.7),  // Crippling Dagger
+    (1018, 0.24), // Critical Eye
     (806, 3.0),   // Cultist's Fervor
     (330, 1.15),  // Cyclone Axe
     (1029, 0.12), // Dark Apostasy
@@ -71,7 +71,7 @@ const EAGERNESS: [(u32, f32); 249] = [
     (246, 0.38),  // Divine Intervention
     (1091, 0.9),  // Double Dragon
     (907, 0.31),  // Dragon Slash
-    (1086, 0.59), // Dragon's Stomp
+    (1086, 0.67), // Dragon's Stomp
     (311, 0.52),  // Draw Conditions
     (1224, 0.47), // Draw Spirit
     (1133, 2.87), // Drunken Blow
@@ -80,14 +80,14 @@ const EAGERNESS: [(u32, f32); 249] = [
     (1126, 1.11), // Empathic Removal
     (347, 1.02),  // Endure Pain
     (118, 0.33),  // Enfeebling Blood
-    (1079, 1.99), // Enfeebling Touch
+    (1079, 2.27), // Enfeebling Touch
     (993, 3.2),   // Enraged Smash
     (448, 0.57),  // Escape
     (40, 1.35),   // Ether Feast
     (959, 0.54),  // Ethereal Light
-    (954, 1.12),  // Expel Hexes
+    (954, 1.29),  // Expel Hexes
     (990, 8.0),   // Expunge Enchantments
-    (135, 0.68),  // Faintheartedness
+    (135, 0.56),  // Faintheartedness
     (841, 1.81),  // Fetid Ground
     (194, 1.37),  // Flare
     (1042, 0.99), // Flashing Blades
@@ -100,7 +100,7 @@ const EAGERNESS: [(u32, f32); 249] = [
     (200, 1.69),  // Glyph of Lesser Energy
     (789, 1.47),  // Grasping Was Kuurong
     (288, 0.55),  // Healing Breeze
-    (867, 0.83),  // Healing Light
+    (867, 1.16),  // Healing Light
     (274, 0.43),  // Healing Seed
     (1, 7.6),     // Healing Signet
     (313, 1.01),  // Healing Touch
@@ -109,11 +109,11 @@ const EAGERNESS: [(u32, f32); 249] = [
     (391, 1.33),  // Hunter's Shot
     (214, 1.15),  // Ice Spear
     (211, 0.42),  // Ice Spikes
-    (903, 2.11),  // Icy Prism
+    (903, 3.3),   // Icy Prism
     (899, 0.58),  // Images of Remorse
     (76, 0.53),   // Imagined Burden
     (191, 8.0),   // Immolate
-    (183, 0.5),   // Inferno
+    (183, 0.33),  // Inferno
     (292, 6.5),   // Infuse Health
     (786, 0.27),  // Iron Palm
     (782, 0.83),  // Jagged Strike
@@ -174,11 +174,11 @@ const EAGERNESS: [(u32, f32); 249] = [
     (1088, 0.3),  // Second Wind
     (893, 1.36),  // Seeking Arrows
     (386, 0.69),  // Seeking Blade
-    (826, 0.38),  // Shadow Form
+    (826, 0.52),  // Shadow Form
     (814, 2.07),  // Shadow Refuge
     (928, 0.36),  // Shadow Shroud
     (871, 0.46),  // Shadowsong
-    (900, 0.03),  // Shared Burden
+    (900, 0.02),  // Shared Burden
     (69, 2.04),   // Shatter Enchantment
     (67, 0.32),   // Shatter Hex
     (809, 0.87),  // Shatterstone
@@ -187,13 +187,13 @@ const EAGERNESS: [(u32, f32); 249] = [
     (937, 1.54),  // Shockwave
     (1146, 0.82), // Shove
     (1031, 0.5),  // Shroud of Distress
-    (293, 0.34),  // Signet of Devotion
+    (293, 0.47),  // Signet of Devotion
     (860, 0.62),  // Signet of Disruption
     (294, 1.45),  // Signet of Judgment
     (1269, 0.52), // Signet of Rage
     (887, 2.17),  // Signet of Rejuvenation
     (944, 0.13),  // Signet of Strength
-    (951, 0.32),  // Siphon Speed
+    (951, 0.42),  // Siphon Speed
     (827, 1.59),  // Siphon Strength
     (1084, 2.18), // Sliver Armor
     (1151, 6.1),  // Song of the Mists
@@ -235,11 +235,11 @@ const EAGERNESS: [(u32, f32); 249] = [
     (153, 1.84),  // Vampiric Gaze
     (1075, 1.34), // Vampiric Swarm
     (866, 0.83),  // Vapor Blade
-    (790, 6.9),   // Vengeful Was Khanhei
+    (790, 8.0),   // Vengeful Was Khanhei
     (964, 1.6),   // Vengeful Weapon
     (828, 0.68),  // Vile Miasma
     (155, 0.1),   // Vile Touch
-    (1211, 0.74), // Viper's Nest
+    (1211, 0.87), // Viper's Nest
     (764, 8.0),   // Wail of Doom
     (794, 8.0),   // Wailing Weapon
     (1255, 0.14), // Wanderlust
@@ -256,6 +256,7 @@ const EAGERNESS: [(u32, f32); 249] = [
     (321, 1.77),  // Wild Blow
     (1022, 0.49), // Wild Strike
     (282, 0.42),  // Word of Healing
+    (1137, 1.49), // Yeti Smash
 ];
 
 /// How much more often than an attack each skill is the first thing that a foe does in a fight. Foes choose that differently from what they

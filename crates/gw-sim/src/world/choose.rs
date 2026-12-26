@@ -490,8 +490,8 @@ fn is_punished(skill: &SimSkill) -> bool {
     skill.kind.is_spell() && !skill.deeds.iter().any(|deed| removes_hexes(&deed.what))
 }
 
-/// Whether it waits for somebody with an enchantment. Foes do not keep those for it that harm everybody: 22 of 62 recorded Chilblains were
-/// on spirits and minions, although <https://wiki.guildwars.com/wiki/Chilblains> says "AI will only use this skill on an enchanted foe".
+/// Whether the target has to have an enchantment. For foes that is not so if the skill harms everybody: 22 of 62 recorded Chilblains were on
+/// spirits and minions, see `removes_nothing_there`.
 fn needs_enchantment(own: &Unit, skill: &SimSkill) -> bool {
     let harms = |deed: &Deed| {
         deed.only_if == OnlyIf::Always
@@ -504,7 +504,7 @@ fn needs_enchantment(own: &Unit, skill: &SimSkill) -> bool {
 }
 
 /// From somebody else, and not as its price. An attack is of use all the same.
-fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
+pub(super) fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
     match deed.what {
         Does::RemoveEnchantment => true,
         Does::RemoveKind(SkillKind::Enchantment, _) => {
@@ -1596,7 +1596,9 @@ impl World {
                 if skill.kind == SkillKind::Hex && has_it(target) {
                     return None;
                 }
-                if self.units[index].is_party() && !is_right_for(skill, target) {
+                if self.units[index].is_party()
+                    && !(is_right_for(skill, target) && self.can_be_target(index, skill, aim))
+                {
                     return None;
                 }
                 // A hero does not let it wait for its other skills: with one ready and such a foe in reach, recorded ones used Signet
