@@ -9,15 +9,15 @@ use rusqlite::{Connection, Params};
 use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::party::Party;
-use super::{MOST_POINTS, PATROL, Point, STEP, WALKING, distance};
+use super::{MOST_POINTS, PATROL, Point, QUIET_RUN, STEP, WALKING, distance};
 use crate::entry::{Place, Side, Ware as Seen, What};
 
 /// NPCs of one kind this close together, in different runs, are the same one.
 const SAME_PLACE: f32 = 300.0;
-/// One that goes along is this close to the player most of the time. In a recording of Zen Daijun, Master Togo and Headmaster Vhang
-/// were that close in 9 of 10 looks.
+/// One that goes along stays this close to the player.
 const CLOSE: f32 = 1_500.0;
-/// And has gone at least this far from its first place. Guards on patrol, who pass the player too, went up to 4,250.
+/// And meanwhile gets at least this far. In 60 recordings the six who did, such as Master Togo in Zen Daijun, got 7,000 to 13,300 far,
+/// and all others at most 3,800, such as caravans and guards whom the player met on their way.
 const ALONG: f32 = 5_000.0;
 
 /// Those of a map.
@@ -119,36 +119,78 @@ pub(super) struct Met {
 #[derive(Default)]
 struct Person {
     npc: Npc,
-    is_placed: bool,
-    /// How often it was seen, and how often of that it was close to the player.
-    looks: u32,
-    close: u32,
-    /// How far it was from its first place at most.
-    farthest: f32,
+    /// Where it was last seen. `None`: nowhere yet.
+    at: Option<Point>,
+    /// Where it was when it came close to the player. `None`: it is not close.
+    close_since: Option<Point>,
+    /// How far it got from there at most, each time that it was close.
+    along: f32,
     /// Where it walked since it was last out of sight, and how fast.
     walks: Vec<Point>,
     speeds: Vec<u32>,
+    /// When it began to run, and where it went since then. A fight can still come of it.
+    run: Option<(u64, Vec<(Point, u32)>)>,
+    has_fought: bool,
     /// The numbers of its wares, in their order.
     items: Vec<u32>,
 }
 
 impl Person {
-    fn walks_to(&mut self, place: &Place) {
+    fn walks_to(&mut self, t: u64, place: &Place) {
         let here = (place.x, place.y);
-        let last = self.walks.last().copied();
+        self.at = Some(here);
+        let run = self.run.iter().flat_map(|(_, looks)| looks).last();
+        let last = run.map(|(point, _)| point).or(self.walks.last());
         // It was out of sight, and nobody knows how it got here
-        if last.is_some_and(|last| distance(last, here) > 3.0 * STEP) {
+        if last.is_some_and(|last| distance(*last, here) > 3.0 * STEP) {
+            self.run = None;
             self.end_way();
         }
-        if place.f || place.hp < 100 || place.v > WALKING {
+        let is_quick = place.v > WALKING;
+        // After a fight it runs back to its place
+        if place.f || place.hp < 100 || is_quick && self.has_fought {
+            self.has_fought = true;
+            self.run = None;
             self.end_way();
-        } else if place.v > 0 && self.walks.len() < MOST_POINTS {
+            return;
+        }
+        if is_quick && self.run.is_none() {
+            self.run = Some((t, Vec::new()));
+        }
+        match &mut self.run {
+            Some((_, looks)) if place.v > 0 => looks.push((here, place.v)),
+            None if place.v > 0 => self.goes(here, place.v),
+            _ => {}
+        }
+        // Some guards always run on their patrol
+        if let Some((_, looks)) = self.run.take_if(|(since, _)| t - *since >= QUIET_RUN) {
+            for (here, speed) in looks {
+                self.goes(here, speed);
+            }
+        }
+    }
+
+    fn goes(&mut self, here: Point, speed: u32) {
+        if self.walks.len() < MOST_POINTS {
             let last = self.walks.last().copied();
             if last.is_none_or(|last| distance(last, here) >= STEP) {
                 self.walks.push(here);
             }
-            self.speeds.push(place.v);
+            self.speeds.push(speed);
         }
+    }
+
+    /// Whether it still goes along, now that one of them has moved.
+    fn is_near(&mut self, me: Point) {
+        let Some(at) = self.at else {
+            return;
+        };
+        if distance(me, at) > CLOSE {
+            self.close_since = None;
+            return;
+        }
+        let since = *self.close_since.get_or_insert(at);
+        self.along = self.along.max(distance(since, at));
     }
 
     /// Keeps the way if it is the longest so far. Less than [`PATROL`] is standing around.
@@ -226,19 +268,16 @@ impl Met {
                     let Some(person) = self.npcs.get_mut(&place.a) else {
                         continue;
                     };
-                    if !person.is_placed {
-                        person.is_placed = true;
+                    if person.at.is_none() {
                         let npc = &mut person.npc;
                         (npc.x, npc.y) = (place.x, place.y);
                         (npc.plane, npc.looks) = (place.p, place.r);
                     }
-                    person.walks_to(place);
-                    let first = (person.npc.x, person.npc.y);
-                    let way = distance(first, (place.x, place.y));
-                    person.farthest = person.farthest.max(way);
-                    if let Some((_, Some(me))) = self.me {
-                        person.looks += 1;
-                        person.close += u32::from(distance(me, (place.x, place.y)) <= CLOSE);
+                    person.walks_to(t, place);
+                }
+                if let Some((_, Some(me))) = self.me {
+                    for person in self.npcs.values_mut() {
+                        person.is_near(me);
                     }
                 }
             }
@@ -316,10 +355,10 @@ impl Met {
     fn npcs(self) -> impl Iterator<Item = Npc> {
         let (prices, names) = (self.prices, self.names);
         let people = self.npcs.into_values().chain(self.gone);
-        let people = people.filter(|person| person.is_placed);
+        let people = people.filter(|person| person.at.is_some());
         people.map(move |mut person| {
             person.end_way();
-            person.npc.goes_along = person.farthest >= ALONG && 2 * person.close > person.looks;
+            person.npc.goes_along = person.along >= ALONG;
             // It walks where the player walks
             if person.npc.goes_along {
                 (person.npc.way, person.npc.patrol_speed) = (Vec::new(), None);

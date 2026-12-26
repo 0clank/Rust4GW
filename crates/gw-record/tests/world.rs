@@ -2461,6 +2461,64 @@ fn guards_on_patrol_are_stored_once_with_their_way() {
     }
 }
 
+/// Guards of Tanglewood Copse and others run on their patrol. Whoever runs to a fight, or back from it, is not on patrol.
+#[test]
+fn guards_who_run_without_a_fight_are_on_patrol() {
+    // Runs 300 in each second for so long, and is seen once more after that
+    let visit = |seconds: i32, later: i32, last: &str| {
+        let guard = ("Canthan Guard", 20, "warrior");
+        let mut text = with_npc((237, "Haiju Lagoon"), guard, &[]);
+        let mut look = |second: i32, x: i32, how: &str| {
+            let t = second * 1_000;
+            text += &format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":0,"y":9000,"hp":100}},{{"a":7,"x":{x},"y":0,"hp":100{how}}}]}}
+"#
+            );
+        };
+        for second in 0..seconds {
+            look(second, 300 * second, r#","v":300"#);
+        }
+        look(seconds, 300 * seconds, "");
+        look(seconds + later, 300 * seconds, last);
+        text
+    };
+    let way = |name: &str, text: &str| {
+        let home = Home::new(name).with_our_database();
+        home.add(1, text);
+        let guard = world::allies(&home.0, 237, true).unwrap().remove(0);
+        (guard.way.len(), guard.patrol_speed)
+    };
+    let fights = r#","f":true"#;
+    // After 8 s without a fight it was no run to one
+    let long = way("long-run", &visit(10, 1, fights));
+    assert_eq!(long, (9, Some(300)));
+    let short = way("short-run", &visit(4, 5, ""));
+    assert_eq!(short, (4, Some(300)));
+    // In Haiju Lagoon guards stopped beside a foe up to 1.5 s before they attacked it
+    let to_a_fight = way("run-to-fight", &visit(4, 2, fights));
+    assert_eq!(to_a_fight, (0, None));
+    let back = visit(10, 1, "").replace(r#""t":"#, r#""t":10"#);
+    let back: String = back
+        .lines()
+        .skip(4)
+        .map(|line| line.to_owned() + "\n")
+        .collect();
+    let from_a_fight = way("run-from-fight", &(visit(1, 1, fights) + &back));
+    assert_eq!(from_a_fight, (0, None));
+}
+
+/// The player passes a caravan, as in Pongmei Valley, and finds it again at its goal, so it is near in most looks.
+#[test]
+fn a_caravan_that_the_player_meets_does_not_go_along() {
+    let home = Home::new("caravan").with_our_database();
+    let passes = (0..40).map(|step| (12_000 - 300 * step, 300 * step));
+    let at_its_goal = (0..60).map(|_| (12_000, 12_000));
+    let way: Vec<_> = passes.chain(at_its_goal).collect();
+    let guard = ("Canthan Guard", 20, "warrior");
+    home.add(1, &with_npc((237, "Haiju Lagoon"), guard, &way));
+    assert!(!world::allies(&home.0, 237, true).unwrap()[0].goes_along);
+}
+
 /// The mods are those of a wand and a focus that heroes had in a recording. A second visit adds to the first one.
 #[test]
 fn what_foes_hold_is_counted_for_each_kind() {
