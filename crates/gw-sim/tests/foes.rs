@@ -4,7 +4,9 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, Command, Game, HeroId, MapId, Position, SkillId, SkillSlot};
+use gw_core::{
+    Agent, AgentId, Command, Game, HeroId, HeroIndex, MapId, Position, SkillId, SkillSlot,
+};
 use gw_sim::fight::*;
 use gw_sim::{Character, Effect, Foe, Ground, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
 
@@ -449,6 +451,37 @@ fn foes_run_past_whoever_is_a_little_in_front() {
     };
     let part = (1..=60).map(on_first).sum::<usize>() as f32 / 360.0;
     assert!((0.5..0.8).contains(&part), "{part}");
+}
+
+/// https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them.
+#[test]
+fn a_foe_attacks_those_who_keep_it_from_its_target() {
+    let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(900.0));
+    // It would always go for the player, who has the least health by far
+    let scenario = Scenario::new(map).player(hero.clone().health(100));
+    let scenario = (1..=6).fold(scenario, |all, id| all.hero(HeroId(id), hero.clone()));
+    let sim = scenario.start();
+    let heroes = sim.world(|world| {
+        let heroes = world.heroes();
+        for (hero, turn) in heroes.iter().zip(0u8..) {
+            let angle = f32::from(turn) * std::f32::consts::FRAC_PI_3;
+            let place = Position::new(100.0 * angle.cos(), 100.0 * angle.sin());
+            world.put(hero.id, place);
+        }
+        heroes.iter().map(|it| it.id).collect::<Vec<_>>()
+    });
+    for (hero, at) in (1..=6).zip(sim.world(|world| world.heroes())) {
+        let hero = HeroIndex::new(hero).unwrap();
+        let at = Some(at.position);
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+    }
+    wait(&sim, 8_000);
+    let foe = foes(&sim)[0].id;
+    let all = attacks(&sim).into_iter().filter(|it| it.1 == foe);
+    let all: Vec<_> = all.collect();
+    assert!(all.len() >= 2, "{all:?}");
+    assert!(all.iter().all(|it| heroes.contains(&it.2)), "{all:?}");
 }
 
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
