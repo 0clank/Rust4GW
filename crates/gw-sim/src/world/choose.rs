@@ -31,6 +31,8 @@ const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
 /// recorded cases the next attack or skill came 0.8 to 1.4 s after the death in the middle half, and 1.0 s in the middle, for foes from
 /// afar and hand to hand. Each foe went on at its own moment. The wiki does not know it.
 const LOOKS_AROUND: Duration = ms(900);
+/// The death in these recordings is that of [`super::act::FALL_TIME`], and the simulated foes were compared with one of 0.1 s.
+const SEES_DEATH_AFTER: Duration = ms(170);
 /// The part of the health below which heroes heal somebody.
 pub(super) const HURT: f32 = 0.87;
 /// Each healing skill has its own part, with the same number for everybody: of 3,600 recorded uses on somebody without a condition
@@ -285,6 +287,9 @@ pub(super) enum Only {
     WithoutCasting,
     /// Everything but what is kept up.
     WithoutRenewing,
+    /// Only that.
+    Renewing,
+    Rituals,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
     /// skills.
     Some {
@@ -490,7 +495,7 @@ impl World {
             let (one, other) = (self.dice.roll(), self.dice.roll());
             let unit = &mut self.units[index];
             (unit.aim, unit.swing) = (None, None);
-            unit.free_at = now + LOOKS_AROUND.mul_f32(one + other);
+            unit.free_at = now + SEES_DEATH_AFTER + LOOKS_AROUND.mul_f32(one + other);
             unit.attacks_until = unit.free_at;
             return Doing::Nothing;
         }
@@ -643,6 +648,7 @@ impl World {
         for slot in 0..self.units[index].skills.len() {
             let unit = &self.units[index];
             if unit.disabled[slot] || !unit.is_ready(slot, now) {
+                self.units[index].skills[slot].missing_since = None;
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
@@ -664,12 +670,19 @@ impl World {
                         || skill.aim != Aim::Own
                 }
                 Only::WithoutRenewing => skill.is_kept_up,
+                Only::Renewing => !skill.is_kept_up,
+                Only::Rituals => skill.kind != SkillKind::Ritual || skill.aim != Aim::Own,
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
                 Only::Some { spells, .. } => !spells,
             };
             let is_foe = unit.is_foe();
+            let is_calm = unit.is_hero() && !self.expects_foe(index);
+            if !is_left_out && is_calm && skill.is_kept_up && !self.renews_now(index, slot, &skill)
+            {
+                continue;
+            }
             let is_left_out = is_left_out
                 && !(is_foe && matches!(only, Only::Some { .. }) && self.cannot_wait(&skill));
             if is_idle || is_left_out {
@@ -857,7 +870,7 @@ impl World {
     }
 
     /// Whether a skill is of use, how urgent that is, with 0 first, and on whom.
-    fn use_for(
+    pub(super) fn use_for(
         &mut self,
         index: usize,
         skill: &SimSkill,

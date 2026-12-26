@@ -24,8 +24,12 @@ impl World {
                 player.stop_cast();
                 player.doing = Doing::Walk(to);
                 self.is_blocked = false;
+                self.attacked = None;
             }
-            Command::CancelAction => self.living_player()?.stop(),
+            Command::CancelAction => {
+                self.living_player()?.stop();
+                self.attacked = None;
+            }
             Command::ChangeTarget(id) => {
                 self.find(id).ok_or("there is no such agent")?;
                 self.target = Some(id);
@@ -75,6 +79,7 @@ impl World {
                     return Err("it is not an NPC");
                 }
                 self.living_player()?.doing = Doing::TalkTo(id);
+                self.attacked = None;
             }
             Command::FollowPlayer(id) => {
                 let other = self.find(id).ok_or("there is no such agent")?;
@@ -82,6 +87,7 @@ impl World {
                     return Err("it is not another player");
                 }
                 self.living_player()?.doing = Doing::Follow(id);
+                self.attacked = None;
             }
             Command::Dialog(dialog) => {
                 let index = self

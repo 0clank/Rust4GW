@@ -171,6 +171,12 @@ pub(crate) struct Unit {
     pub comes_back: bool,
     /// A hero that will do so after what it does now.
     pub wants_back: bool,
+    /// When a foe was in the reach of a hero for the last time, and from when on the hero knows that none is.
+    pub last_foe: Option<(Duration, Duration)>,
+    /// The foe that a hero has chosen by itself while the player has none.
+    pub own_foe: Option<AgentId>,
+    /// The last foe of a hero has died under its attack, and it has done nothing since.
+    pub lost_foe: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
     pub staying: Vec<Staying>,
@@ -327,6 +333,8 @@ pub(crate) struct Slot {
     pub adrenaline: u32,
     /// It is the skill of somebody else, or another one of its own, for a while.
     pub copied: Option<Copied>,
+    /// From when on a hero without a foe could have renewed what it keeps up with this.
+    pub missing_since: Option<Duration>,
 }
 
 impl Slot {
@@ -336,6 +344,7 @@ impl Slot {
             ready_at: Duration::ZERO,
             adrenaline: 0,
             copied: None,
+            missing_since: None,
         }
     }
 }
@@ -481,6 +490,9 @@ impl Unit {
             rests_until: Duration::ZERO,
             comes_back: false,
             wants_back: false,
+            last_foe: None,
+            own_foe: None,
+            lost_foe: false,
             walks_on: None,
             staying: Vec::new(),
             struck: Vec::new(),

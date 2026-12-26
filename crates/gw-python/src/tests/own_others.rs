@@ -363,6 +363,8 @@ fn the_variant_thommis_goes_on_in_slavers_exile() {
     }
     let sim = scenario.start();
     assert_eq!(play(&sim).result, Ok(()));
+    // The bot is done when the last foe has no health left, and the sign of its death comes a moment later
+    sim.sleep(ms(300));
     assert_eq!((map_of(&sim), is_dead(&sim)), (WING, 6));
     // Those who revive first
     let called = sim.commands().into_iter();

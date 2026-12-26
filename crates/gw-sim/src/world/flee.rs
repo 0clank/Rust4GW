@@ -32,6 +32,9 @@ const NOBODY_FLEES: [SkillId; 3] = [SkillId(1091), SkillId(227), SkillId(1335)];
 /// went 280 to 300 in a second, whatever the foe was. On sixteen maps 15 to 22% of 6,900 did so within a second, no matter whether
 /// the foe touched them, and 2% of 4,300 with one at 250 to 330.
 const STEPS_BACK: f32 = 300.0;
+/// This part of the steps is shorter, at least so far. Of 1,463 recorded ones 10% went 150, 25% went 210, and half 280 to 300.
+const SHORT_STEPS: f32 = 0.35;
+const SHORTEST_STEP: f32 = 100.0;
 const COMES_CLOSE: f32 = 250.0;
 /// How often in a second, while it uses no skill.
 const STEPS: f32 = 1.15;
@@ -212,12 +215,16 @@ impl World {
             self.dice.roll() * FRAC_PI_2
         };
         let side = if self.dice.roll() < 0.5 { -1.0 } else { 1.0 };
+        let far = match self.comes_true(SHORT_STEPS) {
+            true => SHORTEST_STEP + (STEPS_BACK - SHORTEST_STEP) * self.dice.roll(),
+            false => STEPS_BACK,
+        };
         let unit = &mut self.units[index];
         let at = unit.agent.position;
         let way = (at.y - from.y).atan2(at.x - from.x) + side * aside;
         unit.flight = Some(Flight {
-            to: at.towards(way, STEPS_BACK),
-            until: self.now + Duration::from_secs_f32(STEPS_BACK / unit.speed_now().max(1.0)),
+            to: at.towards(way, far),
+            until: self.now + Duration::from_secs_f32(far / unit.speed_now().max(1.0)),
             is_over: false,
         });
     }

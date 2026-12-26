@@ -182,7 +182,8 @@ fn an_attacked_foe_dies_lies_there_and_is_counted() -> Result<()> {
     assert!(dying.has_no_health() && !dying.is_dead());
     assert_eq!(session.vanquish()?, Vanquish { killed: 0, left: 2 });
 
-    session.sleep(ms(150))?;
+    // The sign of a death came 0.27 s after the last hit in recordings
+    session.sleep(ms(250))?;
     assert!(session.agent(foe.id)?.unwrap().is_dead());
     assert_eq!(session.vanquish()?, Vanquish { killed: 1, left: 1 });
     assert_eq!(session.target()?, Some(foe.id));
@@ -637,7 +638,7 @@ fn hard_mode_is_chosen_in_town_and_foes_are_back_after_leaving() -> Result<()> {
     assert!(session.party()?.hard_mode);
     let foe = foes(&session)[0].id;
     sim.world(|world| world.kill(foe));
-    session.sleep(ms(200))?;
+    session.sleep(ms(300))?;
     assert_eq!(session.vanquish()?, Vanquish { killed: 1, left: 2 });
 
     session.send(travel(TOWN))?;
@@ -1218,7 +1219,7 @@ fn a_maintained_enchantment_stays_until_it_is_ended() -> Result<()> {
 
     // The one who has it dies
     sim.world(|world| world.kill(other));
-    session.sleep(ms(200))?;
+    session.sleep(ms(300))?;
     assert_eq!(session.maintained(Member::Player)?, []);
     assert_eq!(session.effects(hero)?, []);
     Ok(())

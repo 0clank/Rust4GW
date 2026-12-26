@@ -247,6 +247,7 @@ impl World {
                 if !matches!(player.doing, Doing::BendDown(it, _) if it == id) {
                     player.doing = Doing::PickUp(id);
                 }
+                self.attacked = None;
                 Ok(())
             }
             Command::GoToObject(id) => {
@@ -259,6 +260,7 @@ impl World {
                     return Err("it cannot be used");
                 }
                 self.living_player()?.doing = Doing::GoTo(id);
+                self.attacked = None;
                 Ok(())
             }
             Command::OpenChest => self.open_chest(),
