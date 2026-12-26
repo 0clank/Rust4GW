@@ -83,15 +83,25 @@ const USUAL_SPEED: f32 = 288.0;
 /// healers healed, 15% of 365 at 84 to 92%, and 4% of 144 above that. Between 60 and 80% it was 27%.
 const HURT_FOE: f32 = 0.87;
 /// Some are for allies with less than this part of their health, for heroes and for foes. Heroes then choose the one with the least of
-/// it. By their pages in the wiki, they use Infuse Health below 55% in fights, and Reversal of Fortune below 70%, and for foes it says
-/// nothing. 90% of 70 recorded ones used Reversal of Fortune below 70% too. Unhurt foes with Infuse Health ready used it in 53 of 96
-/// choices with somebody below 55%, in 15 of 39 at 55 to 80%, and nearly never above. For Death Nova the wiki has no number either, and
-/// 90% of 155 recorded ones were below 72%.
-const WAITS_FOR_WOUNDS: [(SkillId, f32, f32); 3] = [
-    (SkillId(292), 0.55, 0.8),
-    (SkillId(307), 0.7, 0.7),
-    (SkillId(104), 0.72, 0.72),
+/// it. By their pages in the wiki, they use Infuse Health below 55% in fights, Reversal of Fortune below 70%, Dwayna's Sorrow below 75%
+/// and Divine Intervention at about 25%, and for foes it says nothing. 90% of 70 recorded ones used Reversal of Fortune below 70% too.
+/// Unhurt foes with Infuse Health ready used it in 53 of 96 choices with somebody below 55%, in 15 of 39 at 55 to 80%, and nearly never
+/// above. All of 20 recorded Divine Interventions were at 40% or below, and 53 of 59 Dwayna's Sorrows at 76% or below. For Death Nova
+/// and Shield of Regeneration the wiki has no number either, and 90% of 155 recorded ones were below 72%, and of 106 below 81%.
+const WAITS_FOR_WOUNDS: [(SkillId, Option<f32>, f32); 6] = [
+    (SkillId(292), Some(0.55), 0.8),
+    (SkillId(307), Some(0.7), 0.7),
+    (DEATH_NOVA, Some(0.72), 0.72),
+    (SkillId(246), Some(0.25), 0.4),
+    (SkillId(838), Some(0.75), 0.8),
+    (SHIELD_OF_REGENERATION, None, 0.84),
 ];
+const DEATH_NOVA: SkillId = SkillId(104);
+const SHIELD_OF_REGENERATION: SkillId = SkillId(261);
+/// Foes do not use these on somebody who has no more than this part of its health. None of 176 recorded Death Novas was on one below 21%,
+/// and 9 on one at 21 to 26%. Without this 15% of the simulated ones were, and half of the targets died before the spell was done. None
+/// of 106 Shields of Regeneration was below 29%, simulated 20%. Other healing had no such limit. The wiki does not say anything about it.
+const TOO_LATE: [(SkillId, f32); 2] = [(DEATH_NOVA, 0.2), (SHIELD_OF_REGENERATION, 0.28)];
 /// Chance that a foe looks each 100 ms if somebody needs healing, in the middle of its attacks. Without it, recorded foes used
 /// Orison of Healing half as often as simulated ones.
 const NOTICES_WOUNDS: f32 = 0.04;
@@ -1082,8 +1092,13 @@ impl World {
             {
                 return None;
             }
+            let its = TOO_LATE.iter().find(|(id, _)| *id == skill.data.id);
+            let least = its
+                .filter(|_| own.is_foe())
+                .map_or(0.0, |(_, least)| *least);
+            let is_for = |part: f32| part > least && part < below;
             let those = near()
-                .filter(|(_, unit)| can_get(unit) && unit.health_part() < below && !has_it(unit));
+                .filter(|(_, unit)| can_get(unit) && is_for(unit.health_part()) && !has_it(unit));
             let those: Vec<_> = those.map(|(target, _)| target).collect();
             return self.whom_to_heal(index, &those).map(|it| (2, it));
         }
@@ -1989,7 +2004,7 @@ fn heals_somebody(skill: &SimSkill) -> bool {
 fn waits_for_wounds(own: &Unit, skill: &SimSkill) -> Option<f32> {
     let mut those = WAITS_FOR_WOUNDS.iter();
     let its = those.find(|(id, ..)| *id == skill.data.id);
-    its.map(|(_, heroes, foes)| if own.is_foe() { *foes } else { *heroes })
+    its.and_then(|(_, heroes, foes)| if own.is_foe() { Some(*foes) } else { *heroes })
 }
 
 impl Unit {

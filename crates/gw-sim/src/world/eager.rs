@@ -38,8 +38,9 @@ const SEVERAL: usize = 2;
 /// Chance to use an attack skill that does nothing more to the target as it is now. Recorded foes used Bull's Strike, Counter Blow and
 /// Axe Rake 5 times near the party, and without this 45 times.
 const WITHOUT_EFFECT: f32 = 0.1;
-// Shadow Form, which protects from spells: all of 34 recorded ones came right after a wound, and of 11 Spell Shields 6
-const SHADOW_FORM: SkillId = SkillId(826);
+// Shadow Form, which protects from spells: all of 34 recorded ones came right after a wound, and of 11 Spell Shields 6. Of 33 the health
+// of 31 was below this part, and of half of them at 20% or less. The wiki does not say when foes use it
+const SHADOW_FORM: (SkillId, f32) = (SkillId(826), 0.4);
 
 impl World {
     /// Whether a foe thinks that it is the moment for the skill.
@@ -50,7 +51,10 @@ impl World {
         let is_recent = |at: Option<Duration>| at.is_some_and(|at| at + SAME_FIGHT > self.now);
         if !skill.is_kept_up && skill.aim == Aim::Own {
             let is_hurt = is_recent(own.hurt_at);
-            if (id == SHADOW_FORM || protects_itself(skill)) && !is_hurt {
+            if (id == SHADOW_FORM.0 || protects_itself(skill)) && !is_hurt {
+                return false;
+            }
+            if id == SHADOW_FORM.0 && part >= SHADOW_FORM.1 {
                 return false;
             }
             if helps_to_fight(skill) && !is_hurt && !is_recent(own.fought_at) {
