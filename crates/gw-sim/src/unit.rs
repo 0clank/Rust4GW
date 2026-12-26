@@ -23,6 +23,17 @@ use crate::world::chain::Struck;
 use crate::world::flee::Flight;
 use crate::world::morale::Toll;
 
+/// Heroes react to some things only after a while.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Noticed {
+    /// Somebody on its side has a hex.
+    pub hex: bool,
+    /// A minion has little health,
+    pub hurt_minion: bool,
+    /// or several do.
+    pub hurt_minions: bool,
+}
+
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
 /// Time between two attacks, and for attack skills.
@@ -83,6 +94,8 @@ pub(crate) struct Unit {
     pub attacks_until: Duration,
     /// Has used a skill since it began an attack.
     pub used_skill_last: bool,
+    /// What a hero has noticed while it did something else.
+    pub noticed: Noticed,
     /// The last skill that it was busy with, and when it still was.
     pub last_cast: Option<(Cast, Duration)>,
     pub hurt_at: Option<Duration>,
@@ -424,6 +437,7 @@ impl Unit {
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             used_skill_last: false,
+            noticed: Noticed::default(),
             last_cast: None,
             hurt_at: None,
             fought_at: None,

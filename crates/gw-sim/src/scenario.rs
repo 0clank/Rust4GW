@@ -865,6 +865,8 @@ pub struct SimSkill {
     /// Of foes: below 1 the part of the times that they think of it when it is ready, and above how much more often than another one
     /// they take it.
     pub(crate) eager: f32,
+    /// So long before its end it is used again.
+    pub(crate) renewed_before_end: Duration,
     /// Armor while it is being used.
     pub(crate) exposed: i32,
     /// It takes so many percent less time while something is so with its user.
@@ -923,6 +925,7 @@ impl SimSkill {
             is_kept_up: false,
             is_renewed: false,
             eager: 1.0,
+            renewed_before_end: Duration::ZERO,
             exposed: 0,
             faster_while: None,
             worn_faster: 0,
@@ -1150,6 +1153,12 @@ impl SimSkill {
     /// The same, but foes use it whenever they can, although the last one is still there.
     pub fn renewed(mut self) -> Self {
         self.is_renewed = true;
+        self.kept_up()
+    }
+
+    /// They keep it up, and use it again when it lasts no longer than this.
+    pub fn renewed_before_end(mut self, left: Duration) -> Self {
+        self.renewed_before_end = left;
         self.kept_up()
     }
 

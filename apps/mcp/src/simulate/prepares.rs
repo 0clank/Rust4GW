@@ -36,8 +36,11 @@ const ONLY_IN_FIGHTS: [&str; 2] = ["Seeking Arrows", "Favorable Winds"];
 /// Heroes keep up the spirits of these: https://wiki.guildwars.com/wiki/Hero_behavior
 const OF_SPIRITS: [&str; 2] = ["Beast Mastery", "Wilderness Survival"];
 
-/// Used whenever it is ready: https://wiki.guildwars.com/wiki/Life
+/// Foes use it whenever it is ready, and heroes when the last one is gone: https://wiki.guildwars.com/wiki/Life
 pub const RENEWED: &str = "Life";
+/// Used again when it lasts less than so many more seconds, so that it makes itself stronger. That is from
+/// https://wiki.guildwars.com/wiki/Masochism.
+pub const RENEWED_EARLY: (&str, u64) = ("Masochism", 4);
 
 /// Foes keep these up too, and heroes do not. The wiki says nothing about it. With nobody near, recorded ones had Song of the Mists, which
 /// lasts 10 s, again every 10 to 11 s, and Mantra of Persistence every 61 s.

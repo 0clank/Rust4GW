@@ -5276,6 +5276,14 @@ impl Unit {
         self.part_of_damage() * of_kind * more
     }
 
+    /// The ashes of an item spell. In recordings a necromancer began 153 attacks with a weapon in its hand, and none in 397 minutes
+    /// with Protective Was Kaolai. Foes with ashes attacked all the same.
+    // https://wiki.guildwars.com/wiki/Item_spell: it "creates a bundle [...] that is held in the caster's hands"
+    pub fn holds_item(&self) -> bool {
+        let holds = |it: &Staying| it.kind == SkillKind::Item;
+        self.is_party() && self.staying.iter().any(holds)
+    }
+
     pub fn is_moving(&self) -> bool {
         self.agent.velocity != (0.0, 0.0)
     }

@@ -376,6 +376,8 @@ pub struct World {
     heights: Option<Vec<Option<f32>>>,
     target: Option<AgentId>,
     called: Option<AgentId>,
+    /// The foe that heroes take for the player's target.
+    followed: Option<AgentId>,
     talking_to: Option<AgentId>,
     talk: talk::Talk,
     quests: Vec<Quest>,
@@ -851,6 +853,7 @@ impl World {
             heights: None,
             target: None,
             called: None,
+            followed: None,
             talking_to: None,
             talk: talk::Talk::default(),
             quests: Vec::new(),
@@ -1001,7 +1004,7 @@ impl World {
         self.party_flag = None;
         self.cinematic = None;
         self.target = None;
-        self.called = None;
+        (self.called, self.followed) = (None, None);
         self.talking_to = None;
         self.in_front_of = None;
         self.defeat_at = None;
