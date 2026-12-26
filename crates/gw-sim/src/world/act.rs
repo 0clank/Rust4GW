@@ -198,8 +198,8 @@ const WALKS_FAR: (Duration, Duration) = (ms(900), ms(2_400));
 /// 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
 const PLAYER_WALKS_ON: (Duration, Duration) = (ms(270), ms(640));
 /// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
-/// in a second 83% of 99 recorded ways to somebody up to 100 too far away were 160 to 220 long, and most of the longer ones 340 to
-/// 390. The wiki has nothing about it.
+/// in a second 82% of 99 recorded ways to somebody up to 100 too far away were 140 to 200 long, and longer ones about 365 or 555. The
+/// wiki has nothing about it.
 const PIECE_OF_FOES: Duration = ms(500);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;

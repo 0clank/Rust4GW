@@ -564,7 +564,7 @@ fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
     assert!((0.4..1.0).contains(&part), "{part}");
 }
 
-/// Of 99 recorded ways of foes who shoot, to somebody who stood up to 100 too far away, 83% took half a second. So they look only then
+/// Of 99 recorded ways of foes who shoot, to somebody who stood up to 100 too far away, 82% took half a second. So they look only then
 /// whether they are near enough, and stop up to that much further in.
 #[test]
 fn a_foe_who_shoots_walks_for_half_a_second_before_it_looks_again() {
