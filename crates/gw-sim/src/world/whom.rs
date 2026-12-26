@@ -12,7 +12,7 @@ use super::World;
 use super::choose::{NEAR, SAME_FIGHT, goes_by_spirits, is_fighter};
 use crate::fight::{AddedArmor, Condition, DamageKind, Deed, Does, OnlyIf, SkillKind, To};
 use crate::scenario::SimSkill;
-use crate::unit::Unit;
+use crate::unit::{REMEMBERED, Unit};
 
 /// Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 struct Worth {
@@ -31,7 +31,7 @@ struct Worth {
     /// A spirit or a minion instead of somebody of the party.
     spirit: f32,
     minion: f32,
-    /// Another foe has attacked it within [`SAME_FIGHT`].
+    /// Another foe near itself has gone for it within [`SAME_FIGHT`], see [`OF_COMPANY_FAR_AWAY`].
     company: f32,
     /// It is the one that this foe attacks now. Of the attacks after a skill 25 to 70% were on somebody else than the skill.
     last: f32,
@@ -43,32 +43,49 @@ struct Worth {
 /// 0.8 less for an attack, 0.35 for an attack skill and 0.3 for a spell. The wiki does not say it.
 const OF_EACH_MORE_BESIDE_IT: f32 = -0.8;
 
+/// The part that whom others attack counts for if the nearest of them is further away than this from a foe that shoots or comes to a
+/// fight, but not for its later spells. In 4,700 recorded choices from afar those within 300 counted twice as much as those more than 700 away.
+/// The wiki has nothing about it.
+const OF_COMPANY_FAR_AWAY: [(f32, f32); 2] = [(700.0, 0.5), (300.0, 0.75)];
+/// The part of it if the last one went for it longer ago than [`SAME_FIGHT`], but within [`REMEMBERED`]. In 2,141 recorded choices from afar
+/// that counted 0.8 times as much, and in 1,324 of skills 0.7 times, also if that other foe had turned to somebody else since then.
+const OF_COMPANY_BEFORE: f32 = 0.6;
+/// More of it if it is a spirit, in recorded attacks and spells alike.
+const OF_COMPANY_ON_SPIRIT: f32 = 0.9;
+
+/// Of whoever has lost a little health or more. In 5,752 recorded choices somebody of the party who had lost 2 to 7% counted for 0.7 more
+/// than somebody unhurt, and one who had lost half of it for only 0.7 more than that. With minions it was 2.0 and 1.4.
+/// https://wiki.guildwars.com/wiki/Foe only says that they go for the weakest.
+const HURT: f32 = 0.98;
+const OF_HURT: f32 = 0.8;
+const OF_HURT_MINION: f32 = 0.9;
+
 /// First targets in a fight, and all later ones, of attacks from afar.
 const TO_COMING_SHOOTERS: Worth = Worth {
-    way: -0.0045,
-    way_to_spirit: -0.0061,
-    way_to_minion: -0.0062,
+    way: -0.006,
+    way_to_spirit: -0.0074,
+    way_to_minion: -0.0074,
     health: 0.0,
     health_of_summoned: -0.01,
-    wounds: 9.0,
-    wounds_of_summoned: 1.0,
-    spirit: 6.2,
-    minion: 7.5,
-    company: 2.7,
+    wounds: 10.0,
+    wounds_of_summoned: 0.4,
+    spirit: 5.95,
+    minion: 7.9,
+    company: 3.6,
     last: 0.0,
     last_of_skill: 0.0,
 };
 const TO_SHOOTERS: Worth = Worth {
-    way: -0.0022,
+    way: -0.001,
     way_to_spirit: -0.004,
-    way_to_minion: -0.0028,
+    way_to_minion: -0.0035,
     health: -0.005,
     health_of_summoned: -0.011,
-    wounds: 2.5,
-    wounds_of_summoned: -0.3,
-    spirit: 2.95,
-    minion: 3.8,
-    company: 2.0,
+    wounds: 1.5,
+    wounds_of_summoned: -0.9,
+    spirit: 4.1,
+    minion: 5.2,
+    company: 2.3,
     last: 0.0,
     last_of_skill: 0.0,
 };
@@ -82,10 +99,10 @@ const TO_COMING_FIGHTERS: Worth = Worth {
     health: -0.008,
     health_of_summoned: -0.016,
     wounds: 4.0,
-    wounds_of_summoned: 1.2,
-    spirit: 1.05,
-    minion: 3.85,
-    company: 2.2,
+    wounds_of_summoned: 0.6,
+    spirit: 0.85,
+    minion: 4.5,
+    company: 3.6,
     last: 0.0,
     last_of_skill: 0.0,
 };
@@ -95,13 +112,23 @@ const TO_FIGHTERS: Worth = Worth {
     way_to_minion: -0.013,
     health: -0.008,
     health_of_summoned: -0.011,
-    wounds: 2.0,
-    wounds_of_summoned: 1.0,
-    spirit: -0.55,
-    minion: 2.05,
-    company: 2.15,
+    wounds: 1.5,
+    wounds_of_summoned: 0.4,
+    spirit: -0.25,
+    minion: 1.65,
+    company: 1.6,
     last: 0.0,
     last_of_skill: 0.0,
+};
+/// The same after their target has died, until their next attack. With a minion more than 600 nearer than anybody of the party 24% of the
+/// recorded ones still did not go for minions, and with the numbers above 7%.
+const TO_FIGHTERS_AFTER_DEATH: Worth = Worth {
+    way: -0.003,
+    way_to_spirit: -0.003,
+    way_to_minion: -0.003,
+    spirit: -0.2,
+    minion: 1.05,
+    ..TO_FIGHTERS
 };
 /// For attack skills.
 const TO_SHOTS: Worth = Worth {
@@ -111,10 +138,10 @@ const TO_SHOTS: Worth = Worth {
     health: -0.008,
     health_of_summoned: -0.012,
     wounds: 3.5,
-    wounds_of_summoned: 0.5,
-    spirit: 2.4,
-    minion: 4.4,
-    company: 1.4,
+    wounds_of_summoned: -0.1,
+    spirit: 2.15,
+    minion: 3.8,
+    company: 1.5,
     last: 1.7,
     last_of_skill: 0.0,
 };
@@ -125,10 +152,10 @@ const TO_FIRST_BLOWS: Worth = Worth {
     health: -0.011,
     health_of_summoned: -0.014,
     wounds: 2.0,
-    wounds_of_summoned: 0.0,
-    spirit: 0.1,
-    minion: 2.3,
-    company: 1.7,
+    wounds_of_summoned: -0.6,
+    spirit: 0.05,
+    minion: 3.0,
+    company: 2.5,
     last: 1.7,
     last_of_skill: 0.0,
 };
@@ -139,44 +166,56 @@ const TO_BLOWS: Worth = Worth {
     health: -0.01,
     health_of_summoned: -0.012,
     wounds: 0.5,
-    wounds_of_summoned: -0.5,
-    spirit: -1.25,
-    minion: 1.7,
-    company: 1.2,
+    wounds_of_summoned: -1.1,
+    spirit: -0.8,
+    minion: 1.2,
+    company: 0.6,
     last: 1.4,
     last_of_skill: 0.0,
 };
 /// For all other skills.
 const TO_COMING_CASTERS: Worth = Worth {
-    way: -0.0038,
-    way_to_spirit: -0.0038,
-    way_to_minion: -0.0038,
+    way: -0.006,
+    way_to_spirit: -0.006,
+    way_to_minion: -0.006,
     health: -0.004,
     health_of_summoned: -0.008,
     wounds: 5.0,
-    wounds_of_summoned: 2.5,
-    spirit: 1.0,
-    minion: 2.15,
-    company: 0.9,
+    wounds_of_summoned: 1.9,
+    spirit: 0.35,
+    minion: 1.9,
+    company: 0.8,
     last: 1.8,
     last_of_skill: 0.0,
 };
+/// Of those who fight hand to hand.
+const TO_COMING_CASTERS_BESIDE_THEM: Worth = Worth {
+    way: -0.0035,
+    way_to_spirit: -0.0035,
+    way_to_minion: -0.0035,
+    minion: 2.2,
+    company: 1.2,
+    ..TO_COMING_CASTERS
+};
 const TO_CASTERS: Worth = Worth {
-    way: -0.0068,
-    way_to_spirit: -0.0068,
-    way_to_minion: -0.0068,
-    health: -0.01,
+    way: -0.0052,
+    way_to_spirit: -0.0052,
+    way_to_minion: -0.0052,
+    health: -0.011,
     health_of_summoned: -0.012,
-    wounds: 4.0,
-    wounds_of_summoned: 2.5,
-    spirit: -0.2,
-    minion: 1.85,
-    company: 1.05,
+    wounds: 2.5,
+    wounds_of_summoned: 1.3,
+    spirit: -1.2,
+    minion: 1.0,
+    company: 0.9,
     last: 0.5,
     last_of_skill: 1.7,
 };
 /// Of those who fight hand to hand.
 const TO_CASTERS_BESIDE_THEM: Worth = Worth {
+    way: -0.0068,
+    way_to_spirit: -0.0068,
+    way_to_minion: -0.0068,
     last: 2.05,
     last_of_skill: 1.25,
     ..TO_CASTERS
@@ -195,8 +234,10 @@ const USUAL_ARMOR: i32 = 60;
 /// third as often as those of 24 to 30, also those of one kind on different maps. The wiki says nothing about it.
 const LOW_LEVEL: u32 = 24;
 const OF_SPIRIT_TO_LOW_LEVELS: f32 = -1.0;
-/// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
-const OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
+/// More of them for the spirits of foes. In recordings 77% of their 1,582 attacks were on the party and 10% on spirits, simulated 61 and
+/// 15% with the numbers for foes and -1.7 for spirits.
+const OF_SPIRIT_TO_SPIRITS: f32 = -2.6;
+const OF_MINION_TO_SPIRITS: f32 = -0.6;
 /// More of them for spells that hurt everybody near the target. With one of the party, a spirit and a minion within 1,250 of the foe, 27%
 /// of 550 recorded ones were on the party and 55% on minions, of single ones 33 and 58%. The wiki says nothing about it.
 const OF_SPIRIT_TO_AREAS: f32 = -0.2;
@@ -214,7 +255,7 @@ const SPIRIT_RIFT: SkillId = SkillId(910);
 
 /// Skills that foes use more or less often on spirits and minions than others of their kind. The wiki does not say why. Those with 20
 /// recorded uses or more that clearly differ.
-const FOR_SUMMONED: [(SkillId, f32, f32); 7] = [
+const FOR_SUMMONED: [(SkillId, f32, f32); 9] = [
     // Binding Chains and Teinai's Prison: 84% of 98 on minions
     (SkillId(1236), 0.0, 2.5),
     (SkillId(1097), 0.0, 2.5),
@@ -228,6 +269,10 @@ const FOR_SUMMONED: [(SkillId, f32, f32); 7] = [
     (SkillId(1076), -1.6, -1.5),
     // Consume Soul, which hurts everybody summoned near the target: none of 21 on the party
     (SkillId(914), 3.0, 3.0),
+    // Accumulated Pain, which does more to somebody with two hexes, and spirits get none: 5% of 133 on spirits
+    (SkillId(1052), -1.8, 0.0),
+    // Vampiric Bite: 62% of 224 on minions, and 8% on spirits
+    (SkillId(1077), -1.4, 0.9),
 ];
 // "The AI uses Grenth's Balance properly, prioritizing high health targets", https://wiki.guildwars.com/wiki/Grenth%27s_Balance
 const GRENTHS_BALANCE: SkillId = SkillId(86);
@@ -408,15 +453,20 @@ impl World {
         let is_near = own.reach <= NEAR;
         // One that has not fought yet runs past others to its first target
         let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
+        let attacked = own.attacked.and_then(|id| self.find(id));
+        let is_alive = |it: usize| self.units[it].is_up();
+        let has_lost_it = own.attacked.is_some() && !attacked.is_some_and(is_alive);
         let of = match (skill.map(|it| it.kind), is_near, comes) {
             (None, false, true) => TO_COMING_SHOOTERS,
             (None, false, false) => TO_SHOOTERS,
             (None, true, true) => TO_COMING_FIGHTERS,
+            (None, true, false) if has_lost_it => TO_FIGHTERS_AFTER_DEATH,
             (None, true, false) => TO_FIGHTERS,
             (Some(SkillKind::Attack), false, _) => TO_SHOTS,
             (Some(SkillKind::Attack), true, true) => TO_FIRST_BLOWS,
             (Some(SkillKind::Attack), true, false) => TO_BLOWS,
-            (Some(_), _, true) => TO_COMING_CASTERS,
+            (Some(_), false, true) => TO_COMING_CASTERS,
+            (Some(_), true, true) => TO_COMING_CASTERS_BESIDE_THEM,
             (Some(_), false, false) => TO_CASTERS,
             (Some(_), true, false) => TO_CASTERS_BESIDE_THEM,
         };
@@ -427,6 +477,7 @@ impl World {
         }
         if own.spirit.is_some() {
             of_spirit += OF_SPIRIT_TO_SPIRITS;
+            of_minion += OF_MINION_TO_SPIRITS;
         }
         let mut likes_crowds = false;
         let likes_health = skill.is_some_and(|it| it.data.id == GRENTHS_BALANCE);
@@ -460,17 +511,36 @@ impl World {
                 && unit.distance_to(own) <= reach
                 && skill.is_none_or(|skill| self.can_be_target(index, skill, other))
         };
-        let others = self.units.iter().enumerate();
-        let others = others.filter(|(other, unit)| {
-            let attacks = unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
-            *other != index && attacks && unit.is_awake_foe() && !unit.is_against(own)
+        let allies = self.units.iter().enumerate();
+        let allies = allies.filter(|(other, unit)| {
+            *other != index && unit.is_awake_foe() && !unit.is_against(own)
         });
-        let others: Vec<_> = others.map(|(_, unit)| unit).collect();
-        let taken: Vec<_> = others.iter().filter_map(|unit| unit.aim).collect();
+        let allies: Vec<_> = allies.map(|(_, unit)| unit).collect();
+        let attacks = |unit: &&&Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
+        let goes_by_way = comes || !is_near && !is_no_attack;
+        // How much it counts that others attack this one
+        let company = |target: &Unit| {
+            let went_for = |unit: &Unit, within: Duration| {
+                let mut all = unit.went_for.iter();
+                all.any(|(id, at)| *id == target.id() && *at + within > self.now)
+            };
+            let nearest = |within| {
+                let those = allies.iter().filter(|unit| went_for(unit, within));
+                those.map(|unit| unit.distance_to(own)).reduce(f32::min)
+            };
+            let (nearest, when) = match nearest(SAME_FIGHT) {
+                Some(way) => (way, 1.0),
+                None => (nearest(REMEMBERED)?, OF_COMPANY_BEFORE),
+            };
+            let mut parts = OF_COMPANY_FAR_AWAY.iter();
+            let part = parts.find(|(from, _)| goes_by_way && nearest > *from);
+            let of_spirit = target.spirit.as_ref().map_or(0.0, |_| OF_COMPANY_ON_SPIRIT);
+            Some((of.company + of_spirit) * part.map_or(1.0, |(_, part)| *part) * when)
+        };
         let beside = |id| {
             let fights_it = |unit: &&&Unit| unit.reach <= NEAR && unit.aim == Some(id);
             match is_near {
-                true => others.iter().filter(fights_it).count(),
+                true => allies.iter().filter(attacks).filter(fights_it).count(),
                 false => 0,
             }
         };
@@ -495,8 +565,10 @@ impl World {
             } else if unit.minion.is_some() {
                 worth += of_minion;
             }
-            if taken.contains(&unit.id()) {
-                worth += of.company;
+            worth += company(unit).unwrap_or(0.0);
+            if unit.health_part() < HURT {
+                let is_minion = unit.minion.is_some();
+                worth += if is_minion { OF_HURT_MINION } else { OF_HURT };
             }
             worth += OF_EACH_MORE_BESIDE_IT * beside(unit.id()).saturating_sub(1) as f32;
             if own.aim == Some(unit.id()) {

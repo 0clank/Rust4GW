@@ -40,6 +40,8 @@ pub(crate) const ATTACK_TIME: Duration = ms(1_330);
 /// They have energy without using it, but nobody wrote down how much. This is what every character has without armor.
 // https://wiki.guildwars.com/wiki/Minion and https://wiki.guildwars.com/wiki/Energy
 const ENERGY_OF_MINION: u32 = 20;
+/// So long others know whom a foe has gone for. The recordings show that they do, see `OF_COMPANY_BEFORE`.
+pub(crate) const REMEMBERED: Duration = ms(8_000);
 
 pub(crate) struct Unit {
     /// Without health and energy: see [`Unit::shown`].
@@ -200,6 +202,8 @@ pub(crate) struct Unit {
     pub skill_aim: Option<(AgentId, Duration)>,
     /// Whom its last attack was on, with the weapon or a skill.
     pub attacked: Option<AgentId>,
+    /// All it has gone for within [`REMEMBERED`], and when it last did.
+    pub went_for: Vec<(AgentId, Duration)>,
     /// The way of all but the player.
     pub way: Option<Way>,
     pub around: Around,
@@ -525,6 +529,7 @@ impl Unit {
             aim: None,
             skill_aim: None,
             attacked: None,
+            went_for: Vec::new(),
             way: None,
             around: Around::default(),
             caught: Vec::new(),
@@ -874,6 +879,13 @@ impl Unit {
 
     pub fn is_awake_foe(&self) -> bool {
         self.is_up() && matches!(self.role, Role::Foe { awake: true, .. })
+    }
+
+    /// An attack or a skill on this one begins.
+    pub fn goes_for(&mut self, target: AgentId, now: Duration) {
+        self.went_for
+            .retain(|(id, at)| *id != target && *at + REMEMBERED > now);
+        self.went_for.push((target, now));
     }
 
     /// A foe in peace whose group stops now and then.

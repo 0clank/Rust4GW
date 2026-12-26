@@ -292,6 +292,9 @@ impl World {
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
         let target = target.or(unit.cast.map(|cast| cast.target));
         self.units[index].attacked = target;
+        if let Some(target) = target {
+            self.units[index].goes_for(target, now);
+        }
         self.happened(Happened::Attacks { by, target });
         self.react_if(index, index, |on| matches!(on, When::Attacks | When::Acts));
     }
@@ -4581,6 +4584,7 @@ impl World {
         let time = unit.attack_time();
         let aims = SPIRIT_AIMS.mul_f32(time.as_secs_f32() / SPIRIT_ATTACK_TIME.as_secs_f32());
         unit.aim = Some(target);
+        unit.goes_for(target, now);
         unit.next_hit = now + time;
         unit.fought_at = Some(now);
         unit.stir(now);
