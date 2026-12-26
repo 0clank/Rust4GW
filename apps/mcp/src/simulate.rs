@@ -1038,11 +1038,12 @@ impl<'a> Loader<'a> {
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
         let portals = portals::of_map(id, &ground.exits);
         let first = connections::exits(id).next();
-        let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.at, &walkable)));
+        let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.begins(), &walkable)));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
-        let entrances = connections::exits(id).map(|exit| portals::comes_in(exit.at, &walkable));
+        let entrances = connections::exits(id);
+        let entrances = entrances.map(|exit| portals::comes_in(exit.begins(), &walkable));
         let entrances: Vec<_> = entrances.collect();
         // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
         let doors = world::doors(self.home, id.0)?;
@@ -2038,6 +2039,31 @@ mod tests {
         assert!(away(place.start).all(|away| away > 500.0));
         let mut shrines = place.shrines.iter();
         assert!(shrines.all(|(shrine, _)| away(*shrine).all(|away| away > 100.0)));
+    }
+
+    /// The one from Bukdek Byway to The Marketplace takes the party 2,904 before the place that the client has for it.
+    #[test]
+    fn an_exit_that_begins_early_takes_the_party_there() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let place = Loader::new(&home).unwrap().map(MapId(240), None).unwrap();
+        let begins = Position::new(-13_837.0, -11_274.0);
+        // Nobody comes in or is revived on the ground between the two
+        let mut stands = place.shrines.iter().map(|(shrine, _)| *shrine);
+        let is_between = |at: Position| (-14_600.0..-13_300.0).contains(&at.x) && at.y < begins.y;
+        assert!(!is_between(place.start) && !stands.any(is_between));
+
+        let sim = portals::behind(&place.portals, Scenario::new(place.build())).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let exits = session.walkable().unwrap().exits.unwrap();
+        assert!(exits.contains(&Position::new(-14_071.0, -14_169.0)));
+        assert!(!exits.contains(&begins));
+        let id = || session.map().unwrap().id;
+        sim.world(|world| world.put_player(Position::new(begins.x, begins.y + 300.0)));
+        session.send(gw_core::Command::Move(begins)).unwrap();
+        session.sleep(Duration::from_millis(100)).unwrap();
+        assert_eq!(id(), MapId(240));
+        session.sleep(Duration::from_secs(4)).unwrap();
+        assert_eq!(id(), MapId(303));
     }
 
     /// Recorded looks at Sickened Lynxes and most other kinds. Speeds below 250 are those of foes that walk or that something slows.

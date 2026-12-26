@@ -16,6 +16,8 @@ const DIRECTIONS: usize = 32;
 /// An exit, and the map behind it with the place there. Without one nobody knows where it leads.
 pub struct Portal {
     pub at: Position,
+    /// Where the party is taken.
+    begins: Position,
     leads: Option<(MapId, Position)>,
 }
 
@@ -23,13 +25,18 @@ pub struct Portal {
 pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
     let known = connections::exits(map).map(|exit| Portal {
         at: exit.at,
+        begins: exit.begins(),
         leads: Some((exit.to, exit.arrive)),
     });
     let mut portals: Vec<_> = known.collect();
     for (x, y) in on_map {
         let at = Position::new(*x as f32, *y as f32);
         if portals.iter().all(|known| known.at.distance_to(at) >= SAME) {
-            portals.push(Portal { at, leads: None });
+            portals.push(Portal {
+                at,
+                begins: at,
+                leads: None,
+            });
         }
     }
     portals
@@ -37,7 +44,7 @@ pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
 
 pub fn put(portals: &[Portal], map: Map) -> Map {
     portals.iter().fold(map, |map, portal| match portal.leads {
-        Some((to, arrive)) => map.exit(portal.at, to, arrive),
+        Some((to, arrive)) => map.early_exit(portal.at, portal.begins, to, arrive),
         None => map.closed_exit(portal.at),
     })
 }
