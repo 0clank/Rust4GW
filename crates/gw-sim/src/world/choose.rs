@@ -7,8 +7,8 @@ use gw_core::{AgentId, Profession, SkillId, range};
 use super::eager::liking;
 use super::{THINK, World};
 use crate::fight::{
-    Against, Aim, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay, Staying, To, When,
-    ZoneFor,
+    AddedArmor, Against, Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
+    Staying, To, When, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -132,40 +132,61 @@ const TIRED: f32 = 0.5;
 /// Nobody pays with its health with less than this part of it. Made up, as the wiki says nothing about it.
 const ENOUGH_TO_SACRIFICE: f32 = 0.5;
 
-/// Whom the spirits and minions of the party attack. For spirits it is from 1,813 new targets that they chose among several in nine
-/// recordings: the foe that others of them attack already counts most, for up to three of them, and then how near it is. Whom their
-/// master attacks tells less than that.
+/// Whom the spirits and minions of the party attack. Before each attack they weigh all foes in reach anew, and the last one has a head
+/// start. In the recordings of twenty maps spirits left a foe that still lived in 7% of 1,571 attacks when all others in reach had lost
+/// less health by half or more of it, and in 70% of 487 when another one had lost more by that much. For minions it was 12 and 59%.
+/// https://wiki.guildwars.com/wiki/Binding_ritual says nothing about it, and https://wiki.guildwars.com/wiki/Minion that they keep to
+/// the foe that their master attacks until it dies. What the player or a necromancer attacked made no difference to 1,013 choices.
+/// Like foes they go for the weakest "by health and armor rating" and the closest: https://wiki.guildwars.com/wiki/Foe
 struct Liking {
     distance: f32,
+    /// For each point against physical damage. With as much of everything else, minions took casters 3 times as often as warriors, and
+    /// spirits 1.7 times.
+    armor: f32,
+    /// For each other one that attacks it already.
     company: f32,
-    wounds: f32,
+    /// How much a foe without any health left would count, and the power of the part that is lost: with 0.5 the first wounds count most.
+    wounds: (f32, f32),
     /// Has fought in the last seconds.
     fights: f32,
-    /// How often they turn to another one while the last is still there: 1,451 of 9,680 attacks of spirits, and 810 of 3,639 of
-    /// minions.
-    looks_again: f32,
+    /// Is the one that it has attacked last.
+    stays: f32,
+    /// Is a spirit of a foe. In recordings of twenty maps spirits attacked one in 7% of 2,252 attacks with a foe in reach too, and
+    /// minions in 9% of 3,103. The wiki has nothing about it.
+    spirit: f32,
+    /// How often it attacks the last one again without a look at the others.
+    goes_on: f32,
 }
+/// Fitted to 11,568 attacks with the last foe still in reach, and 6,831 without. Of two foes about as near they took the one that had
+/// lost more in 85% of 2,714 cases, if it was 15% or more.
 const OF_SPIRITS: Liking = Liking {
-    distance: -0.0019,
-    company: 0.66,
-    wounds: 0.59,
+    distance: -0.0014,
+    armor: -0.015,
+    company: 0.3,
+    wounds: (4.5, 0.5),
     fights: 0.0,
-    looks_again: 0.15,
+    stays: 0.5,
+    spirit: -2.1,
+    goes_on: 0.0,
 };
-/// Fitted to the first minion of each group that chose, 2,694 times on sixteen maps. What the others attacked made no difference to it.
-/// They choose alike because they think alike: [`THINKS_AS_OTHERS`].
+/// Fitted to the first minion of each group that chose. 65% of 1,013 took the most wounded foe, and of two about as near 85% of 405 the
+/// one that had lost more, if it was 15% or more. They choose alike because they think alike: [`THINKS_AS_OTHERS`].
 const OF_MINIONS: Liking = Liking {
     distance: -0.0024,
+    armor: -0.025,
     company: 0.0,
-    wounds: 2.0,
-    fights: 0.4,
-    looks_again: 0.22,
+    wounds: (5.0, 0.5),
+    fights: 1.0,
+    stays: 0.0,
+    spirit: -0.75,
+    goes_on: 0.35,
 };
 const MOST_COMPANY: usize = 3;
-/// How often a minion thinks the same of a foe as all others, and how long they do so. Two recorded ones within 60 of each other that
-/// chose at the same time took the same foe in 88% of 3,573 cases, 3 s later in 77%, and two that were 400 apart in 58%. When one turned
-/// to another foe, those beside it did so in 69%, and else in 23%.
-const THINKS_AS_OTHERS: f32 = 0.9;
+/// How often a spirit or minion thinks the same of a foe as all others of its kind, and how long they do so. When two recorded minions
+/// beside each other chose at the same time and another foe was as good, they took the same one in 67% of 1,313 cases, and two spirits in
+/// 68% of 2,071.
+const THINKS_AS_OTHERS: f32 = 0.6;
+/// Two minions within 60 of each other took the same foe in 88% of 3,573 cases at the same time, and in 77% 3 s later.
 const THINK_SO_FOR: Duration = Duration::from_secs(3);
 
 /// Skills that are ready again this soon are what foes fall back on.
@@ -423,7 +444,7 @@ fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
 }
 
 impl World {
-    /// Whom a spirit or minion of the party attacks next, of those that it can. It mostly stays with the last one.
+    /// Whom a spirit or minion of the party attacks next, of those that it can.
     pub(super) fn whom_summons_attack(
         &mut self,
         index: usize,
@@ -434,16 +455,10 @@ impl World {
         let likes = if is_minion { OF_MINIONS } else { OF_SPIRITS };
         let last = own.aim.and_then(|id| self.find(id));
         let last = last.filter(|&it| can(&self.units[it]));
-        let as_others = is_minion && self.dice.roll() < THINKS_AS_OTHERS;
-        if let Some(it) = last {
-            let leaves = match as_others {
-                true => self.favor_of(it).leaves,
-                false => self.dice.roll(),
-            };
-            if leaves >= likes.looks_again {
-                return last;
-            }
+        if last.is_some() && self.dice.roll() < likes.goes_on {
+            return last;
         }
+        let as_others = self.dice.roll() < THINKS_AS_OTHERS;
         let own = &self.units[index];
         let is_mate = |unit: &Unit| {
             let same = if is_minion {
@@ -456,24 +471,31 @@ impl World {
         let mates = self.units.iter().filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
         let fights = |unit: &Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
-        // One that turns away does not choose the same again
-        let units = || self.units.iter().enumerate();
-        let has_others = units().any(|(it, unit)| last != Some(it) && can(unit));
-        let targets: Vec<_> = units()
-            .filter(|(it, unit)| can(unit) && !(has_others && last == Some(*it)))
+        let units = self.units.iter().enumerate();
+        let targets: Vec<_> = units
+            .filter(|(_, unit)| can(unit))
             .map(|(index, unit)| {
+                let lost = (1.0 - unit.health_part()).clamp(0.0, 1.0);
                 let company = taken.iter().filter(|id| **id == unit.id()).count();
+                let armor = unit.armor(DamageKind::Physical, AddedArmor::default());
+                let what_it_is = [
+                    (fights(unit), likes.fights),
+                    (last == Some(index), likes.stays),
+                    (unit.spirit.is_some(), likes.spirit),
+                ];
+                let what_it_is = what_it_is.iter().filter(|(is, _)| *is);
                 let worth = likes.distance * unit.distance_to(own)
+                    + likes.armor * armor as f32
                     + likes.company * company.min(MOST_COMPANY) as f32
-                    + likes.wounds * (1.0 - unit.health_part())
-                    + if fights(unit) { likes.fights } else { 0.0 };
+                    + likes.wounds.0 * lost.powf(likes.wounds.1)
+                    + what_it_is.map(|(_, worth)| worth).sum::<f32>();
                 (index, worth)
             })
             .collect();
         let chosen = if as_others {
             let of_all = targets.into_iter().map(|(it, worth)| {
-                let favor = self.favor_of(it);
-                (it, worth + favor.worth)
+                let favor = self.favor_of(it, is_minion);
+                (it, worth + favor)
             });
             let best = of_all.max_by(|(_, one), (_, other)| one.total_cmp(other));
             best.map(|(it, _)| it)
@@ -484,18 +506,16 @@ impl World {
         chosen
     }
 
-    /// What minions think of somebody now.
-    fn favor_of(&mut self, index: usize) -> Favor {
-        if self.units[index].favor.until <= self.now {
+    /// What spirits or minions think of somebody now.
+    fn favor_of(&mut self, index: usize, of_minions: bool) -> f32 {
+        let kind = usize::from(of_minions);
+        if self.units[index].favors[kind].until <= self.now {
             // With this, the best one is chosen as often as by `one_of`: https://en.wikipedia.org/wiki/Gumbel_distribution
             let worth = -(-self.dice.roll().max(f32::EPSILON).ln()).ln();
-            self.units[index].favor = Favor {
-                until: self.now + THINK_SO_FOR,
-                worth,
-                leaves: self.dice.roll(),
-            };
+            let until = self.now + THINK_SO_FOR;
+            self.units[index].favors[kind] = Favor { until, worth };
         }
-        self.units[index].favor
+        self.units[index].favors[kind].worth
     }
 
     /// One that is worth 1 more than another is chosen e times as often.

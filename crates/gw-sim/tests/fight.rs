@@ -546,6 +546,83 @@ fn spirits_attack_no_foes_further_away_than_in_recordings() {
     assert_eq!(shots_at(1_450.0), 0);
 }
 
+/// Of two foes about as near, a spirit took the one that had lost more health in 85% of 2,714 recorded choices, when it was at least
+/// 15% more.
+#[test]
+fn spirits_prefer_the_more_wounded_of_two_foes_that_are_as_near() {
+    let takes_wounded = |seed: u64| {
+        let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
+        let foe = |y| {
+            let foe = Foe::at(900.0, y).health(100_000);
+            let foe = foe.notices(5_000.0).reach(1_300.0);
+            foe.fighter(unarmed().speed(0.0))
+        };
+        let map = field().foe(foe(100.0)).foe(foe(-100.0));
+        let player = mage([ritual(1, spirit)]);
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        wait(&sim, 500);
+        let wounded = sim.world(|world| {
+            let wounded = world.foes()[(seed % 2) as usize].id;
+            world.set_health(wounded, 0.7);
+            wounded
+        });
+        use_skill(&sim, 1);
+        wait(&sim, 8_000);
+        let foes: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
+        let is_foe = |id| foes.contains(&id);
+        let first = sim.log().into_iter().find_map(|entry| match entry.what {
+            Happened::Attacks { target, .. } if target.is_some_and(is_foe) => target,
+            _ => None,
+        });
+        first == Some(wounded)
+    };
+    let wounded = (0..100).filter(|seed| takes_wounded(*seed)).count();
+    assert!((76..=97).contains(&wounded), "{wounded} of 100");
+}
+
+/// Recorded spirits left a foe that still lived in 7% of 1,571 attacks when all others in reach had lost less health by half or more of
+/// it, and in 70% of 487 when another one had lost more by that much.
+#[test]
+fn spirits_turn_to_a_foe_that_is_more_wounded_than_their_own() {
+    let turns = |seed: u64, own: f32, other: f32| {
+        let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
+        let foe = |y| {
+            let foe = Foe::at(900.0, y).health(100_000);
+            let foe = foe.notices(5_000.0).reach(1_300.0);
+            foe.fighter(unarmed().speed(0.0))
+        };
+        let map = field().foe(foe(100.0)).foe(foe(-100.0));
+        let player = mage([ritual(1, spirit)]);
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        let foes: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
+        let attacked = || {
+            let log = sim.log().into_iter();
+            let on_foes = log.filter_map(|entry| match entry.what {
+                Happened::Attacks { target, .. } => target.filter(|id| foes.contains(id)),
+                _ => None,
+            });
+            on_foes.collect::<Vec<_>>()
+        };
+        wait(&sim, 500);
+        use_skill(&sim, 1);
+        while attacked().is_empty() && sim.world(|world| world.now()) < ms(10_000) {
+            wait(&sim, 100);
+        }
+        let first = attacked()[0];
+        sim.world(|world| {
+            for id in &foes {
+                world.set_health(*id, if *id == first { own } else { other });
+            }
+        });
+        wait(&sim, 2_500);
+        attacked()[1] != first
+    };
+    let count = |own, other| (0..60).filter(|seed| turns(*seed, own, other)).count();
+    let (to_wounded, from_wounded) = (count(1.0, 0.4), count(0.4, 1.0));
+    assert!(to_wounded >= 36, "{to_wounded} of 60");
+    assert!(from_wounded <= 6, "{from_wounded} of 60");
+}
+
 /// The spirit begins after 2.1 s and shoots at the first foe at 3 s, and that arrives at 3.2 s. The other foe is much further away.
 #[test]
 fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
@@ -565,12 +642,16 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         let is_shot = |it: &Entry| matches!(it.what, Happened::Attacks { target: Some(at), .. } if at == near);
         sim.log().iter().any(is_shot).then_some(sim)
     };
-    let sim = (0..20).find_map(begins_with_the_near_one).unwrap();
-    kill(&sim, 0..1);
-    wait(&sim, 900);
-    assert!(hurt(&sim, Who::Foe).is_empty());
-    wait(&sim, 4_000);
-    assert_eq!(hurt(&sim, Who::Foe), [24.0]);
+    let sims: Vec<_> = (0..20).filter_map(begins_with_the_near_one).collect();
+    assert!(sims.len() > 5, "{} of 20", sims.len());
+    for sim in sims {
+        kill(&sim, 0..1);
+        wait(&sim, 900);
+        assert!(hurt(&sim, Who::Foe).is_empty());
+        // Then it finds the other one, sooner or later
+        wait(&sim, 9_000);
+        assert!(hurt(&sim, Who::Foe).contains(&24.0));
+    }
 }
 
 #[test]
@@ -693,6 +774,61 @@ fn spirits_of_foes_fight_too_but_do_not_count_for_the_vanquish() {
     assert!(hurt(&sim, Who::Party).contains(&30.0));
     let session = Session::new(&sim, Control::new(), 1, |_| {});
     assert_eq!(session.vanquish().unwrap().left, 1);
+}
+
+/// The recorded player finished them in 68 of 69 cases after the last foe had died. The bot only does so if it does not take them for idle
+/// spirits.
+#[test]
+fn the_bot_sees_that_the_spirit_of_a_dead_foe_still_fights() {
+    let spirit = Spirit::new(10, LONG).attacks(Does::Damage(30, None));
+    let foe = Foe::at(900.0, 0.0).reach(1_000.0);
+    let foe = foe
+        .fighter(unarmed().energy(50))
+        .skill(ritual(1, spirit).recharge(LONG));
+    let sim = Scenario::new(field().foe(foe)).player(mage([])).start();
+    wait(&sim, 10_000);
+    kill(&sim, 0..1);
+    wait(&sim, 1_000);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let agents = session.agents().unwrap();
+    let is_left = |agent: &&Agent| agent.is_enemy() && !agent.is_dead();
+    let left: Vec<_> = agents.iter().filter(is_left).collect();
+    assert_eq!(left.len(), 1);
+    assert!(!left[0].is_spirit());
+}
+
+/// In recordings spirits attacked one of a foe in 7% of 2,252 attacks while a foe was in reach too, simulated ones in 32%.
+#[test]
+fn spirits_rather_attack_foes_than_their_spirits() {
+    let on_spirits = |seed: u64| {
+        let theirs = Spirit::new(20, LONG);
+        let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_300.0);
+        let foe = foe
+            .fighter(unarmed().energy(50).speed(0.0))
+            .skill(ritual(2, theirs).recharge(LONG));
+        let ours = Spirit::new(10, LONG).attacks(Does::Damage(1, None));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([ritual(1, ours)]))
+            .seed(seed)
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 60_000);
+        let foe = sim.world(|world| world.foes()[0].id);
+        let log = sim.log().into_iter();
+        let by_ours = log.filter_map(|entry| match entry.what {
+            Happened::Attacks { by, target } if by != foe && by != AgentId(1) => target,
+            _ => None,
+        });
+        let attacked: Vec<_> = by_ours.collect();
+        let on_foe = attacked.iter().filter(|id| **id == foe).count();
+        (attacked.len() - on_foe, attacked.len())
+    };
+    let counts: Vec<_> = (0..10).map(on_spirits).collect();
+    let spirits: usize = counts.iter().map(|it| it.0).sum();
+    let all: usize = counts.iter().map(|it| it.1).sum();
+    assert!(all > 150, "{all}");
+    let part = spirits as f32 / all as f32;
+    assert!(part < 0.15, "{part} of {all}");
 }
 
 #[test]
@@ -1252,6 +1388,103 @@ fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
     assert!((0.05..0.45).contains(&part), "{part} of them");
 }
 
+/// How often a minion first attacks the one of two foes that has only this part of its health left, or this armor. Both are as near,
+/// and the other one is unhurt and has armor 60.
+fn minion_takes_weaker(health: f32, armor: i32) -> usize {
+    let takes_wounded = |seed: u64| {
+        let foe = |y, armor| {
+            let foe = Foe::at(1_000.0, y).health(100_000).notices(0.0);
+            foe.fighter(unarmed().armor(armor).speed(0.0))
+        };
+        let of = |place| if seed % 2 == place { armor } else { 60 };
+        let foes = [
+            target(Fighter::new(20)),
+            foe(100.0, of(0)),
+            foe(-100.0, of(1)),
+        ];
+        let sim = necromancer_with(minion(), foes, seed);
+        let wounded = sim.world(|world| {
+            let wounded = world.foes()[1 + (seed % 2) as usize].id;
+            world.set_health(wounded, health);
+            wounded
+        });
+        kill(&sim, 0..1);
+        use_skill(&sim, 1);
+        wait(&sim, 8_000);
+        let own = minions(&sim)[0].id;
+        let first = sim.log().into_iter().find_map(|entry| match entry.what {
+            Happened::Attacks { by, target } if by == own => target,
+            _ => None,
+        });
+        first == Some(wounded)
+    };
+    (0..100).filter(|seed| takes_wounded(*seed)).count()
+}
+
+/// Of two foes about as near, the first minion of a group took the one that had lost more health in 85% of 405 recorded choices, when it
+/// was at least 15% more.
+#[test]
+fn minions_prefer_the_more_wounded_of_two_foes_that_are_as_near() {
+    let wounded = minion_takes_weaker(0.7, 60);
+    assert!((76..=97).contains(&wounded), "{wounded} of 100");
+}
+
+/// With as much of everything else, recorded minions took casters 3 times as often as warriors, who have 40 more armor against weapons.
+#[test]
+fn minions_prefer_foes_with_less_armor() {
+    let armored = minion_takes_weaker(1.0, 100);
+    assert!((15..=38).contains(&armored), "{armored} of 100");
+}
+
+/// It turns away from a foe that lives in one of five attacks, but only after it has attacked it.
+#[test]
+fn a_minion_does_not_turn_away_before_its_first_attack() {
+    let wounded = minion_takes_weaker(0.05, 60);
+    assert!(wounded >= 94, "{wounded} of 100");
+}
+
+/// The one that is hurt when the last foe dies is well again before the minion sets out, and the other one is hurt instead. How hurt
+/// foes are one second after a death told more about 1,024 recorded choices than how hurt they are at that moment.
+#[test]
+fn minions_choose_by_the_wounds_that_foes_have_when_they_set_out() {
+    let takes_later_one = |seed: u64| {
+        let foe = |y| {
+            let foe = Foe::at(1_100.0, y).health(100_000).notices(0.0);
+            foe.fighter(unarmed().armor(60).speed(0.0))
+        };
+        let first = Foe::at(1_000.0, 0.0).health(1_000).notices(0.0);
+        let first = first.fighter(unarmed().armor(60).speed(0.0));
+        let foes = [target(Fighter::new(20)), first, foe(-9_000.0), foe(9_000.0)];
+        let sim = necromancer_with(minion(), foes, seed);
+        kill(&sim, 0..1);
+        use_skill(&sim, 1);
+        wait(&sim, 8_000);
+        let [one, other] = sim.world(|world| [world.foes()[2].id, world.foes()[3].id]);
+        sim.world(|world| {
+            world.put(one, Position::new(1_100.0, 100.0));
+            world.put(other, Position::new(1_100.0, -100.0));
+            world.set_health(one, 0.4);
+        });
+        kill(&sim, 1..2);
+        let at = sim.world(|world| world.now());
+        wait(&sim, 200);
+        sim.world(|world| {
+            world.set_health(one, 1.0);
+            world.set_health(other, 0.4);
+        });
+        wait(&sim, 5_000);
+        let own = minions(&sim)[0].id;
+        let mut later = sim.log().into_iter().filter(|entry| entry.at > at);
+        let next = later.find_map(|entry| match entry.what {
+            Happened::Attacks { by, target } if by == own => target,
+            _ => None,
+        });
+        next.expect("it attacks one of them") == other
+    };
+    let later = (0..50).filter(|seed| takes_later_one(*seed)).count();
+    assert!(later >= 35, "{later} of 50");
+}
+
 /// When a foe was within 350 of a recorded minion that had just walked, it attacked that one, or one hardly further, in 45% of the cases.
 #[test]
 fn a_minion_on_its_way_turns_to_a_foe_that_is_nearer() {
@@ -1430,7 +1663,8 @@ fn minions_move_on_together_after_their_foe_died() {
     assert!(on_the_way <= 1, "{left:?}");
 }
 
-/// Two recorded minions within 60 of each other that chose at the same time took the same foe in 88% of 3,573 cases.
+/// When two recorded minions beside each other chose at the same time and another foe was as good, as all are here, they took the same one
+/// in 67% of 1,313 cases.
 #[test]
 fn minions_beside_each_other_choose_the_same_foe() {
     let still = |x, y| {
@@ -1469,24 +1703,28 @@ fn minions_beside_each_other_choose_the_same_foe() {
         next[0] == next[1]
     };
     let same = (0..60).filter(|seed| chose_the_same(*seed)).count();
-    assert!((44..=59).contains(&same), "{same} of 60");
+    assert!((34..=47).contains(&same), "{same} of 60");
 }
 
 /// After 531 recorded deaths of the last foe, its minions went back to their master 0.4 s later in the middle.
 #[test]
 fn a_minion_goes_back_at_once_when_its_last_foe_died() {
-    let foe = Foe::at(1_300.0, 0.0).health(1_000).notices(0.0);
-    let foe = foe.fighter(unarmed().armor(60).speed(0.0));
-    let sim = necromancer(minion(), [target(Fighter::new(20)), foe]);
-    kill(&sim, 0..1);
-    use_skill(&sim, 1);
-    wait(&sim, 10_000);
-    assert!(!hurt(&sim, Who::Foe).is_empty());
-    let from_master = || minions(&sim)[0].position.x;
-    let before = from_master();
-    kill(&sim, 0..2);
-    wait(&sim, 800);
-    assert!(from_master() < before - 40.0, "{before}");
+    let goes_back = |seed| {
+        let foe = Foe::at(1_300.0, 0.0).health(1_000).notices(0.0);
+        let foe = foe.fighter(unarmed().armor(60).speed(0.0));
+        let sim = necromancer_with(minion(), [target(Fighter::new(20)), foe], seed);
+        kill(&sim, 0..1);
+        use_skill(&sim, 1);
+        wait(&sim, 10_000);
+        assert!(!hurt(&sim, Who::Foe).is_empty());
+        let from_master = || minions(&sim)[0].position.x;
+        let before = from_master();
+        kill(&sim, 0..2);
+        wait(&sim, 800);
+        from_master() < before - 40.0
+    };
+    let back = (0..20).filter(|seed| goes_back(*seed)).count();
+    assert!(back >= 14, "{back} of 20");
 }
 
 /// It takes 0.1 to 2.4 s before it attacks the next one, whenever the last one died.

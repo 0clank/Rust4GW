@@ -374,14 +374,22 @@ impl World {
 
     /// In a fight spirits are of another type than [`Agent::TYPES_SPIRIT`], also those that do not attack: the bot of the recordings
     /// did not take them for spirits, and used Summon Spirits all the time. GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION
+    ///
+    /// Those of foes are always so. After the last foe had died, the recorded player finished what was left of them in 68 of 69 cases,
+    /// and the bot only goes on for those that it does not take for spirits.
     fn show_fight(&mut self) {
-        let is_fight = self.units.iter().any(Unit::fights_party);
-        let shown = match is_fight {
-            true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
-            false => Agent::TYPES_SPIRIT[0],
+        // Nobody is there while a map loads
+        let Some(player) = self.units.first() else {
+            return;
         };
+        let is_near = |it: &Unit| it.distance_to(player) <= range::exact::SPIRIT;
+        let fights = |it: &Unit| it.fights_party() || it.is_made_by_foe() && is_near(it);
+        let is_fight = self.units.iter().any(fights);
         for unit in self.units.iter_mut().filter(|it| it.spirit.is_some()) {
-            unit.agent.type_map = shown;
+            unit.agent.type_map = match is_fight || unit.is_hostile() {
+                true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
+                false => Agent::TYPES_SPIRIT[0],
+            };
         }
     }
 
@@ -580,6 +588,8 @@ impl World {
                 Some(_) => MINIONS_LOOK_AROUND,
                 None => MINIONS_GO_BACK,
             };
+            // It chooses only when it sets out: the wounds that foes have a second after the death tell more about whom recorded ones took
+            self.units[index].aim = None;
             let at = self.now + least + (most - least).mul_f32(self.dice.roll());
             let foe = lost.and_then(|id| self.find(id));
             let at = match foe {
@@ -641,6 +651,10 @@ impl World {
                     let turns = MINION_TURNS_WITHIN.mul_f32(self.dice.roll());
                     let unit = &mut self.units[index];
                     unit.next_hit = unit.next_hit.max(self.now + turns);
+                    // The part of recorded minions that turned away is of those who had attacked the last foe
+                    if let Some(state) = &mut unit.minion {
+                        state.has_chosen = true;
+                    }
                 }
                 chosen.map(|foe| self.units[foe].id())
             }
