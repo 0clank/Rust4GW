@@ -1,0 +1,135 @@
+{
+	"map": 204,
+	"name": "Unwaking Waters",
+	"sources": [
+		"The pages of the henchmen: they have the skills of henchmen in Factions here, and only Aeson and Zho have a list for this mission. All that they used in the recording is on them. The saved page of Sister Tai does not have the names, so hers are those of the recording",
+		"https://wiki.guildwars.com/wiki/Unwaking_Waters: the goal, the gates at 75, 50 and 25%, the foes who come again every two minutes, the temple, and the times for the rewards",
+		"Recording of 2026-12-26, 21:05: where everybody is, when the first gate opens and the henchmen come, how Kuunavang flies up to the second gate, when foes run down the spiral, and that everybody was in the temple as soon as she had 25% left. The wiki says so too about teams that are fast enough, and otherwise that it happens near zero",
+		"Guesses, because neither tells it: that she flies on to the next gate 30 s after one has opened, and where she is then"
+	],
+	"start": [12095, -3983],
+	"leads_to": 277,
+	"master_below": 900,
+	"expert_below": 1200,
+	"bot": "bots/missions/factions/unwaking_waters.json",
+	"only_teams": true,
+	"foes": [
+		{"name": "Kuunavang", "never_dies": true, "stands": true},
+		{"name": "Enraged Kuunavang", "never_dies": true, "stands": true}
+	],
+	"allies": [
+		{"name": "Zho", "goes_along": true},
+		{"name": "Aeson", "goes_along": true},
+		{"name": "Talon Silverwing", "goes_along": true, "fights": {
+			"model": 3592, "level": 20, "profession": "warrior", "at": [12599, -4392], "ranks": {},
+			"skills": ["\"For Great Justice!\"", "Dragon Slash", "Healing Signet", "Seeking Blade", "Silverwing Slash", "Sun and Moon Slash", "Tiger Stance", "Resurrection Signet"]
+		}},
+		{"name": "Sister Tai", "goes_along": true, "fights": {
+			"model": 3593, "level": 20, "profession": "monk", "at": [12907, -4721], "ranks": {"Divine Favor": 15, "Healing Prayers": 15},
+			"skills": ["Orison of Healing", "Signet of Rejuvenation", "Blessed Light", "Healing Breeze", "Heaven's Delight"]
+		}},
+		{"name": "Kai Ying", "goes_along": true, "fights": {
+			"model": 3595, "level": 20, "profession": "elementalist", "at": [12337, -4814], "ranks": {"Earth Magic": 15},
+			"skills": ["Aura of Restoration", "Dragon's Stomp", "Earth Attunement", "Stone Daggers", "Unsteady Ground", "Ward Against Melee", "Resurrection Signet"]
+		}},
+		{"name": "Aurora", "goes_along": true, "fights": {
+			"model": 3597, "level": 20, "profession": "ranger", "at": [12485, -4989], "ranks": {},
+			"skills": ["Bestial Mauling", "Call of Haste", "Heal as One", "Pounce", "Savage Pounce", "Resurrection Signet"]
+		}},
+		{"name": "Daeman", "goes_along": true, "fights": {
+			"model": 3598, "level": 20, "profession": "ranger", "at": [12445, -4971], "ranks": {},
+			"skills": ["Broad Head Arrow", "Determined Shot", "Distracting Shot", "Read the Wind", "Savage Shot", "Troll Unguent", "Resurrection Signet"]
+		}},
+		{"name": "Argo", "goes_along": true, "fights": {
+			"model": 3599, "level": 20, "profession": "elementalist", "at": [12313, -4890], "ranks": {},
+			"skills": ["Aura of Restoration", "Fire Attunement", "Fireball", "Lava Arrows", "Meteor", "Mind Burn", "Smoldering Embers", "Resurrection Signet"]
+		}}
+	],
+	"teams": [
+		{"name": "the henchmen of the Luxons", "allies": ["Talon Silverwing", "Sister Tai", "Zho", "Kai Ying", "Aeson", "Aurora", "Daeman", "Argo"]},
+		{"name": "the dragon", "foes": [
+			{"model": 4016, "level": 32, "at": [10481, -2542, 12], "name": "Kuunavang"}
+		]},
+		{"name": "the first Afflicted", "foes": [
+			{"model": 3914, "level": 26, "at": [7845, -4523]},
+			{"model": 3871, "level": 26, "at": [8329, -4892]},
+			{"model": 3914, "level": 26, "at": [7756, -4963]},
+			{"model": 3893, "level": 26, "at": [7945, -4419]},
+			{"model": 3893, "level": 26, "at": [7691, -4015]},
+			{"model": 3886, "level": 26, "at": [7455, -4362]},
+			{"model": 3900, "level": 26, "at": [7751, -5211]}
+		]},
+		{"name": "the one behind them", "foes": [
+			{"model": 3922, "level": 26, "at": [6129, -5292]}
+		]},
+		{"name": "the guards of the first gate", "foes": [
+			{"model": 3909, "level": 26, "at": [-967, 1692]},
+			{"model": 3916, "level": 26, "at": [-741, 1920]},
+			{"model": 3873, "level": 26, "at": [-691, 1656]},
+			{"model": 3881, "level": 26, "at": [-852, 1916]},
+			{"model": 3881, "level": 26, "at": [-673, 1904]},
+			{"model": 3895, "level": 26, "at": [-759, 1750]},
+			{"model": 3881, "level": 26, "at": [-861, 1329]},
+			{"model": 3900, "level": 26, "at": [-589, 1726]},
+			{"model": 3922, "level": 26, "at": [-1090, 1491]}
+		]},
+		{"name": "the guards of the second gate", "foes": [
+			{"model": 3916, "level": 26, "at": [1910, 6970]},
+			{"model": 3895, "level": 26, "at": [2129, 6848]},
+			{"model": 3881, "level": 26, "at": [2204, 6628]},
+			{"model": 3881, "level": 26, "at": [2164, 6718]},
+			{"model": 3888, "level": 26, "at": [2201, 7038]},
+			{"model": 3859, "level": 30, "at": [2406, 7275]}
+		]},
+		{"name": "the guards of the third gate", "foes": [
+			{"model": 3854, "level": 30, "at": [4844, 1067]},
+			{"model": 3857, "level": 30, "at": [4728, 1186]},
+			{"model": 3909, "level": 26, "at": [5107, 1352]},
+			{"model": 3888, "level": 26, "at": [4919, 1319]},
+			{"model": 3916, "level": 26, "at": [4748, 1319]},
+			{"model": 3916, "level": 26, "at": [5009, 1396]},
+			{"model": 3873, "level": 26, "at": [5058, 1531]},
+			{"model": 3881, "level": 26, "at": [5081, 1583]}
+		]},
+		{"name": "the dragon in the temple", "foes": [
+			{"model": 4016, "level": 32, "at": [3227, 2878, 17], "name": "Enraged Kuunavang"}
+		]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Defeat Kuunavang"}, {"close": 18}, {"close": 19},
+			{"come": "the dragon"}, {"come": "the first Afflicted"}, {"come": "the one behind them"},
+			{"come": "the guards of the first gate"}, {"come": "the guards of the second gate"}, {"come": "the guards of the third gate"},
+			{"refill": {"team": "the guards of the first gate", "every": 120, "most": 7}}
+		]},
+		{"name": "the way is free", "later": 61.3, "does": [
+			{"open": 20}, {"come": "the henchmen of the Luxons"},
+			{"fly": {"who": "Kuunavang", "way": [[7198, -2272, 12], [4686, -2065, 12], [5133, -2458, 12]], "speed": 532}}
+		]},
+		{"name": "the first gate opens", "needs": [{"below": {"who": "Kuunavang", "health": 0.75}}], "later": 2, "does": [
+			{"open": 19}, {"end_refill": "the guards of the first gate"},
+			{"refill": {"team": "the guards of the second gate", "every": 120, "most": 5}}
+		]},
+		{"name": "Kuunavang flies to the second gate", "needs": [{"step": "the first gate opens"}], "later": 30, "does": [
+			{"fly": {"who": "Kuunavang", "way": [[1500, 100, 12], [250, 2300, 12], [900, 5000, 12], [2900, 5950, 12]], "speed": 532}}
+		]},
+		{"name": "the second gate opens", "needs": [{"below": {"who": "Kuunavang", "health": 0.5}}], "later": 2, "does": [
+			{"open": 18}, {"end_refill": "the guards of the second gate"},
+			{"walk": {"who": "the guards of the third gate", "speed": 383, "way": [
+				[5557, 1797], [5985, 2742], [6172, 3602], [6077, 4365], [5943, 5126], [5848, 5660],
+				[3100, 7150], [1910, 6970], [16, 5557], [-586, 3521], [-366, 1640], [1070, -979], [4200, -2857]
+			]}}
+		]},
+		{"name": "Kuunavang flies to the third gate", "needs": [{"step": "the second gate opens"}], "later": 30, "does": [
+			{"fly": {"who": "Kuunavang", "way": [[4600, 5500, 12], [5600, 3700, 12], [5150, 2350, 12]], "speed": 532}}
+		]},
+		{"name": "the third gate opens", "needs": [{"below": {"who": "Kuunavang", "health": 0.25}}], "does": [
+			{"open": 16}, {"leave": "Kuunavang"}, {"come": "the dragon in the temple"}, {"cinematic": 0.6}, {"bring": [3241, 4035, 17]}, {"close": 16},
+			{"walk": {"who": "the guards of the first gate", "speed": 383, "way": [[-95, 483], [1070, -979], [4200, -2857]]}},
+			{"walk": {"who": "the guards of the second gate", "speed": 383, "way": [[955, 6232], [16, 5557], [-586, 3521], [-366, 1640], [1070, -979], [4200, -2857]]}}
+		]},
+		{"name": "Kuunavang is defeated", "needs": [{"below": {"who": "Enraged Kuunavang", "health": 0.03}}], "does": [
+			{"reach_goal": "Defeat Kuunavang"}, "win", {"cinematic": 4.4}
+		]}
+	]
+}

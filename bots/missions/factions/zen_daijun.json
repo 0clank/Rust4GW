@@ -6,5 +6,21 @@
 	"story": {"campaign": "Factions", "place": 2},
 	"description": "Kill the Afflicted Yijo, Farmer Xeng Jo and Kana. Master Togo must live. The faster, the better the reward.",
 	"start": "ZEN_DAIJUN",
-	"planned": true
+	"duration": 20,
+	"actions": [
+		{"do": "enter_mission", "map": "ZEN_DAIJUN"},
+		{
+			"do": "mission",
+			"here": "ZEN_DAIJUN",
+			"map": "SEITUNG_HARBOR",
+			"goals": [
+				{
+					"name": "Kill Afflicted Yijo and Afflicted Farmer Xeng Jo",
+					"way": [[13741, 10164], [11896, 11292], [-11194, 877]],
+					"dead": [{"model": 3831}, {"model": 3834, "at": [-11279, 726]}]
+				},
+				{"name": "Kill Afflicted Kana", "way": [[-6901, -1288]], "dead": [{"model": 3832}]}
+			]
+		}
+	]
 }

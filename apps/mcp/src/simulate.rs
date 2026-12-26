@@ -18,6 +18,7 @@ mod ground;
 mod last_effects;
 mod minions;
 mod mission_skills;
+mod missions;
 mod more_effects;
 mod patrols;
 mod pets;
@@ -60,6 +61,7 @@ use gw_record::world::{
 use gw_sim::fight::{
     Attributes, DamageKind, Deed, Does, Fighter, Gives, SkillKind, Stay, To, Which,
 };
+use gw_sim::mission::Mission;
 use gw_sim::{
     Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
     Summoned, Terrain, Who, World, skills,
@@ -369,7 +371,8 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     };
     drop(database);
     let size = 1 + party.1.len() as u32;
-    let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(BOT)));
+    let usual = map.mission.as_ref().map_or(BOT, |(told, _)| &told.bot);
+    let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(usual)));
     let file = read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))?;
     // As in the window. Without them, the skills would be used from 1 to 8
     let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
@@ -395,6 +398,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let scenario = Scenario::new(map.build()).player(party.0.clone());
         let mut scenario = portals::behind(&map.portals, scenario);
+        if let Some((told, _)) = &map.mission {
+            scenario = scenario.map(Map::outpost(told.leads_to, Position::default()));
+        }
         for (hero, character) in &party.1 {
             scenario = scenario.hero(*hero, character.clone());
         }
@@ -451,6 +457,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     for result in all_at_once(&seeds, |seed| play(*seed)) {
         let (run, error) = result.ok_or("a run stopped with an error in the program")??;
         let _ = writeln!(out, "Run {}: {run}", runs.len() + 1);
+        if let Some((told, _)) = &map.mission {
+            let _ = writeln!(out, "  {}", told.result(&run));
+        }
         if let Some(error) = error {
             let _ = writeln!(out, "  It ended with: {error}");
         }
@@ -461,6 +470,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     }
     if runs.len() > 1 {
         let _ = writeln!(out, "On average: {}", Run::average(&runs));
+        if let Some((told, _)) = &map.mission {
+            let _ = writeln!(out, "{}", told.all(&runs));
+        }
     }
     if let Some(last) = runs.last() {
         for (by, points) in &last.dealt {
@@ -566,6 +578,11 @@ struct Run {
     lasted: Duration,
     /// How far the player has walked.
     way: f32,
+    /// The goals of a mission, and when they were reached.
+    goals: Vec<(String, Option<Duration>)>,
+    /// What else has happened in it, and when.
+    steps: Vec<(String, Duration)>,
+    won: Option<Duration>,
     /// Damage to foes: by the player, by each hero, and by spirits.
     dealt: BTreeMap<u32, f32>,
     /// By the party, by foes or by allies.
@@ -622,6 +639,15 @@ impl Run {
                     summoned.insert(*ally);
                 }
                 Happened::BackAtShrine(_) => run.came_back += 1,
+                Happened::Step(step) => run.steps.push((step.clone(), entry.at)),
+                Happened::GoalAdded(goal) => run.goals.push((goal.clone(), None)),
+                Happened::GoalReached(goal) => {
+                    let mut goals = run.goals.iter_mut();
+                    if let Some((_, reached)) = goals.find(|(it, _)| it == goal) {
+                        *reached = Some(entry.at);
+                    }
+                }
+                Happened::Won => run.won = Some(entry.at),
                 Happened::SkillUsed { by, skill, .. } => {
                     let who = match by {
                         by if is_of_party(*by) => "party",
@@ -674,6 +700,9 @@ impl Run {
             way: runs.iter().map(|run| run.way).sum::<f32>() / count as f32,
             left: mean(|run| run.left),
             hidden: mean(|run| run.hidden),
+            goals: Vec::new(),
+            steps: Vec::new(),
+            won: None,
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
         }
@@ -720,12 +749,17 @@ struct Place {
     portals: Vec<portals::Portal>,
     /// How close the party has to come to a shrine before it is active.
     shrines_wake: f32,
+    mission: Option<(missions::Told, Mission)>,
 }
 
 impl Place {
     fn build(&self) -> Map {
         let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
         let map = portals::put(&self.portals, map);
+        let map = match &self.mission {
+            Some((_, mission)) => map.mission(mission.clone()),
+            None => map,
+        };
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         let map = self.foes.iter().cloned().fold(map, Map::foe);
         let map = self.allies.iter().cloned().fold(map, Map::ally);
@@ -1037,6 +1071,7 @@ impl<'a> Loader<'a> {
     /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
     /// it, the party comes in by the first way that is known.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
+        let mission = missions::of_map(self.home, id)?;
         let seen = world::map(self.home, id.0)?;
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
         let ground = world::ground(self.home, id.0)?;
@@ -1060,6 +1095,7 @@ impl<'a> Loader<'a> {
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
         let portals = portals::of_map(id, &ground.exits);
         let first = connections::exits(id).next();
+        let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let arrive = arrive.or(first.map(|exit| portals::comes_in(exit.begins(), &walkable)));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
@@ -1069,6 +1105,10 @@ impl<'a> Loader<'a> {
         let entrances: Vec<_> = entrances.collect();
         // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
         let doors = world::doors(self.home, id.0)?;
+        let doors = match &mission {
+            Some(mission) => mission.closed(doors),
+            None => doors,
+        };
         let shrines = shrines::of_map(known.collect(), &entrances, start, &walkable, &doors);
         let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
@@ -1105,7 +1145,14 @@ impl<'a> Loader<'a> {
         let others = running::of_only_visit(&seen).iter().map(|foe| foe.model);
         let models: BTreeSet<u32> = models.chain(others).collect();
         let camps = self.camps(id, &models)?;
-        for group in running::groups(&seen, &camps) {
+        let mut groups = running::groups(&seen, &camps);
+        if mission
+            .as_ref()
+            .is_some_and(missions::Known::has_only_teams)
+        {
+            groups.clear();
+        }
+        for group in groups {
             let hides = group.foes.iter().any(|it| it.appeared && !it.walking);
             let stops = if hides || patrols::stands(&group) {
                 Vec::new()
@@ -1126,24 +1173,41 @@ impl<'a> Loader<'a> {
                 };
                 let speed = self.speed_on_patrol(spawn.model, runs_on_patrol(&group.speeds));
                 let stops = patrols::places(&group, &stops, at);
-                foes.push(
-                    foe.patrols(speed, stops)
-                        .waits(patrols::waits(group.number))
-                        .begins_in_sight(),
-                );
+                let foe = foe.patrols(speed, stops);
+                let foe = foe.waits(patrols::waits(group.number));
+                let name = mission.as_ref().and_then(|it| it.name_of(spawn.model, at));
+                let name = name.or_else(|| self.name_of(spawn.model));
+                foes.push((name, foe.begins_in_sight()));
             }
         }
+        let allies = self.allies(id)?;
+        let (foes, allies, mission) = match mission {
+            Some(known) => {
+                let (foes, allies, mission) = self.mission(&known, foes, allies)?;
+                (foes, allies, Some((known.told, mission)))
+            }
+            None => (
+                foes.into_iter().map(|(_, foe)| foe).collect(),
+                allies.into_iter().map(|(_, ally)| ally).collect(),
+                None,
+            ),
+        };
         Ok(Place {
             id,
             start,
             ground,
             effects: self.ground_effects(id)?,
             foes,
-            allies: self.allies(id)?,
+            allies,
             shrines,
+            mission,
             portals,
             shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })
+    }
+
+    fn name_of(&self, model: u32) -> Option<String> {
+        self.kinds.get(&model).and_then(|kind| kind.name.clone())
     }
 
     /// By model, which foes of a map fight each other.

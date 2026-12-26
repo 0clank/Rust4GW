@@ -6,5 +6,16 @@
 	"story": {"campaign": "Factions", "place": 13},
 	"description": "Defeat Shiro. The faster, the better the reward.",
 	"start": "IMPERIAL_SANCTUM",
-	"planned": true
+	"duration": 3,
+	"actions": [
+		{"do": "enter_mission", "map": "IMPERIAL_SANCTUM"},
+		{
+			"do": "mission",
+			"here": "IMPERIAL_SANCTUM",
+			"map": "DIVINE_PATH",
+			"goals": [
+				{"name": "Destroy Shiro", "way": [[5000, -1500]], "dead": [{"model": 4174}]}
+			]
+		}
+	]
 }

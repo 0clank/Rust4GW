@@ -1,0 +1,634 @@
+//! What a mission does besides its foes, from `world/missions`: see `docs/missions.md`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::time::Duration;
+
+use gw_core::{MapId, Position};
+use gw_record::world;
+use gw_sim::mission::{Do, If, Mission, Step};
+use gw_sim::{Foe, MapAlly, Moves};
+use serde::Deserialize;
+
+use super::{Answer, Loader, Run};
+
+const FOLDER: &str = "world/missions";
+/// A recorded foe is so close to the place that the file has for it.
+const SAME_PLACE: f32 = 300.0;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    map: u32,
+    name: String,
+    /// Where all of it is from.
+    #[serde(rename = "sources")]
+    _sources: Vec<String>,
+    /// Where the player begins.
+    start: Place,
+    leads_to: u32,
+    /// Below so many seconds in hard mode it is the master's or the expert's reward.
+    master_below: u64,
+    expert_below: u64,
+    /// The bot that plays it if no other is named.
+    bot: String,
+    /// Doors that recordings show closed, but which are open at the beginning.
+    #[serde(default)]
+    open: Vec<u32>,
+    /// Whether the foes from recordings are left out, because the teams have them all.
+    #[serde(default)]
+    only_teams: bool,
+    /// What is special about foes of these names.
+    #[serde(default)]
+    foes: Vec<Special>,
+    /// The same for allies.
+    #[serde(default)]
+    allies: Vec<SpecialAlly>,
+    #[serde(default)]
+    teams: Vec<Team>,
+    steps: Vec<FileStep>,
+}
+
+/// x and y, and the plane if it is not 0.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum Place {
+    Ground([f32; 2]),
+    Plane(f32, f32, u32),
+}
+
+impl Place {
+    fn at(self) -> Position {
+        match self {
+            Self::Ground([x, y]) | Self::Plane(x, y, _) => Position::new(x, y),
+        }
+    }
+
+    fn plane(self) -> u32 {
+        match self {
+            Self::Ground(_) => 0,
+            Self::Plane(_, _, plane) => plane,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Special {
+    name: String,
+    /// Which one of the foes from recordings it is, if they have another name there: two can have the same model.
+    #[serde(default)]
+    model: Option<u32>,
+    #[serde(default)]
+    at: Option<Place>,
+    #[serde(default)]
+    never_dies: bool,
+    /// It stays where it is, unless a step sends it away.
+    #[serde(default)]
+    stands: bool,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpecialAlly {
+    name: String,
+    /// It does not follow the party from the beginning, although it did later in recordings.
+    #[serde(default)]
+    waits: bool,
+    #[serde(default)]
+    goes_along: bool,
+    /// It neither fights nor is attacked, although it has skills elsewhere.
+    #[serde(default)]
+    only_talks: bool,
+    #[serde(default)]
+    speed: Option<f32>,
+    /// Only for one whom the database does not know the skills of here.
+    #[serde(default)]
+    fights: Option<Fights>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fights {
+    model: u32,
+    level: u8,
+    profession: String,
+    at: Place,
+    skills: Vec<String>,
+    #[serde(default)]
+    ranks: BTreeMap<String, u32>,
+}
+
+impl SpecialAlly {
+    /// As if it were in the database.
+    fn known(&self) -> Option<world::Ally> {
+        let is = self.fights.clone()?;
+        let at = is.at.at();
+        Some(world::Ally {
+            name: self.name.clone(),
+            model: is.model,
+            level: is.level,
+            profession: Some(is.profession),
+            x: at.x as i32,
+            y: at.y as i32,
+            plane: is.at.plane(),
+            goes_along: false,
+            way: Vec::new(),
+            patrol_speed: None,
+            must_live: false,
+            is_prey: false,
+            skills: is.skills,
+            ranks: is.ranks,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Team {
+    name: String,
+    #[serde(default)]
+    foes: Vec<Member>,
+    /// Allies from recordings, who only come with this team.
+    #[serde(default)]
+    allies: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Member {
+    model: u32,
+    level: u8,
+    at: Place,
+    /// What the steps call it.
+    #[serde(default)]
+    name: Option<String>,
+    /// It walks there first.
+    #[serde(default)]
+    goes_to: Option<Place>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileStep {
+    name: String,
+    #[serde(default)]
+    needs: Vec<Need>,
+    /// Seconds.
+    #[serde(default)]
+    later: f32,
+    does: Vec<Deed>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum Need {
+    Passed(f32),
+    Step(String),
+    Dead(String),
+    Below { who: String, health: f32 },
+    Near { at: Place, within: f32 },
+}
+
+impl Need {
+    fn read(&self) -> If {
+        match self {
+            Self::Passed(time) => If::Passed(Duration::from_secs_f32(*time)),
+            Self::Step(name) => If::Happened(name.clone()),
+            Self::Dead(name) => If::Dead(name.clone()),
+            Self::Below { who, health } => If::Below(who.clone(), *health),
+            Self::Near { at, within } => If::Near(at.at(), *within),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum Deed {
+    AddGoal(String),
+    ReachGoal(String),
+    Open(u32),
+    Close(u32),
+    Come(String),
+    Refill {
+        team: String,
+        every: f32,
+        most: usize,
+    },
+    EndRefill(String),
+    Fly {
+        who: String,
+        way: Vec<Place>,
+        speed: f32,
+    },
+    Walk {
+        who: String,
+        way: Vec<Place>,
+        /// Only for foes.
+        #[serde(default = "normal_speed")]
+        speed: f32,
+    },
+    GoAlong(String),
+    Leave(String),
+    Bring(Place),
+    Cinematic(f32),
+    Win,
+    Fail,
+}
+
+/// https://wiki.guildwars.com/wiki/Movement_speed
+fn normal_speed() -> f32 {
+    288.0
+}
+
+impl Deed {
+    fn read(&self) -> Do {
+        let all = |way: &[Place]| way.iter().map(|it| it.at()).collect();
+        match self {
+            Self::AddGoal(goal) => Do::AddGoal(goal.clone()),
+            Self::ReachGoal(goal) => Do::ReachGoal(goal.clone()),
+            Self::Open(plane) => Do::Open(*plane),
+            Self::Close(plane) => Do::Close(*plane),
+            Self::Come(team) => Do::Come(team.clone()),
+            Self::Refill { team, every, most } => Do::Refill {
+                team: team.clone(),
+                every: Duration::from_secs_f32(*every),
+                most: *most,
+            },
+            Self::EndRefill(team) => Do::EndRefill(team.clone()),
+            Self::Fly { who, way, speed } => Do::Fly {
+                who: who.clone(),
+                way: all(way),
+                plane: way.last().map_or(0, |it| it.plane()),
+                speed: *speed,
+            },
+            Self::Walk { who, way, speed } => Do::Walk {
+                who: who.clone(),
+                way: all(way),
+                speed: *speed,
+            },
+            Self::GoAlong(who) => Do::GoAlong(who.clone()),
+            Self::Leave(who) => Do::Leave(who.clone()),
+            Self::Bring(place) => Do::Bring {
+                to: place.at(),
+                plane: place.plane(),
+            },
+            Self::Cinematic(time) => Do::Cinematic(Duration::from_secs_f32(*time)),
+            Self::Win => Do::Win,
+            Self::Fail => Do::Fail,
+        }
+    }
+}
+
+/// How a mission is told in the results.
+#[derive(Clone)]
+pub struct Told {
+    pub name: String,
+    pub bot: String,
+    pub leads_to: MapId,
+    master_below: Duration,
+    expert_below: Duration,
+}
+
+impl Told {
+    // https://wiki.guildwars.com/wiki/Mission#Rewards: Factions counts the time
+    pub fn reward(&self, time: Duration) -> &'static str {
+        match time {
+            _ if time < self.master_below => "Master's reward",
+            _ if time < self.expert_below => "Expert's reward",
+            _ => "Standard reward",
+        }
+    }
+
+    /// The goals, and how it ended.
+    pub fn result(&self, run: &Run) -> String {
+        let goals = run.goals.iter().map(|(goal, reached)| match reached {
+            Some(at) => format!("{goal}: {}", minutes(*at)),
+            None => format!("{goal}: not reached"),
+        });
+        let end = match run.won {
+            Some(at) => format!("Won after {}, {}", minutes(at), self.reward(at)),
+            None => "Not won".to_owned(),
+        };
+        let mut all: Vec<_> = goals.collect();
+        all.push(end);
+        let steps = run.steps.iter();
+        let steps = steps.map(|(step, at)| format!("{step} {}", minutes(*at)));
+        let steps: Vec<_> = steps.collect();
+        format!(
+            "{}. {}. Steps: {}",
+            self.name,
+            all.join(". "),
+            steps.join(", ")
+        )
+    }
+
+    pub fn all(&self, runs: &[Run]) -> String {
+        let mut won: Vec<_> = runs.iter().filter_map(|run| run.won).collect();
+        won.sort_unstable();
+        let mut all = format!(
+            "{} was won in {} of {} runs",
+            self.name,
+            won.len(),
+            runs.len()
+        );
+        if let (Some(first), Some(last)) = (won.first(), won.last()) {
+            let middle = won[won.len() / 2];
+            let [first, middle, last] = [*first, middle, *last].map(minutes);
+            all.push_str(&format!(
+                ", after {first} to {last}, in the middle {middle}"
+            ));
+        }
+        all
+    }
+}
+
+fn minutes(time: Duration) -> String {
+    let seconds = time.as_secs();
+    format!("{}:{:02} min", seconds / 60, seconds % 60)
+}
+
+/// A mission before a run, with its foes and allies.
+pub struct Known {
+    file: File,
+    pub told: Told,
+}
+
+impl Known {
+    pub fn start(&self) -> (Position, u32) {
+        (self.file.start.at(), self.file.start.plane())
+    }
+
+    /// Those of the doors that are closed when the party comes.
+    pub fn closed(&self, mut doors: Vec<u32>) -> Vec<u32> {
+        doors.retain(|plane| !self.file.open.contains(plane));
+        doors
+    }
+
+    pub fn has_only_teams(&self) -> bool {
+        self.file.only_teams
+    }
+
+    /// The name of a recorded foe, if the mission has another one for it than the recordings.
+    pub fn name_of(&self, model: u32, at: Position) -> Option<String> {
+        let is_it = |it: &&Special| {
+            let is_near = |place: Place| place.at().distance_to(at) <= SAME_PLACE;
+            it.model == Some(model) && it.at.is_none_or(is_near)
+        };
+        let mut those = self.file.foes.iter();
+        those.find(is_it).map(|it| it.name.clone())
+    }
+
+    fn special(&self, name: &str, foe: Foe) -> Foe {
+        let foe = foe.named(name);
+        let mut those = self.file.foes.iter();
+        let Some(is) = those.find(|it| it.name == name) else {
+            return foe;
+        };
+        let foe = if is.never_dies { foe.never_dies() } else { foe };
+        match is.stands {
+            true => foe.moves(Moves::Never),
+            false => foe,
+        }
+    }
+}
+
+/// Every file of the folder can be read, or it says which cannot.
+fn files(home: &Path) -> Answer<Vec<File>> {
+    let folder = home.join(FOLDER);
+    let entries = std::fs::read_dir(&folder).map_err(|it| format!("{FOLDER}: {it}"))?;
+    let mut files = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|it| it.to_string())?.path();
+        if path.extension().is_none_or(|it| it != "json") {
+            continue;
+        }
+        let wrong = |it: &dyn std::fmt::Display| format!("{}: {it}", path.display());
+        let text = std::fs::read_to_string(&path).map_err(|it| wrong(&it))?;
+        files.push(serde_json::from_str(&text).map_err(|it| wrong(&it))?);
+    }
+    Ok(files)
+}
+
+/// `None` if there is no file about this map.
+pub fn of_map(home: &Path, map: MapId) -> Answer<Option<Known>> {
+    let file = files(home)?.into_iter().find(|it| it.map == map.0);
+    Ok(file.map(|file| Known {
+        told: Told {
+            name: file.name.clone(),
+            bot: file.bot.clone(),
+            leads_to: MapId(file.leads_to),
+            master_below: Duration::from_secs(file.master_below),
+            expert_below: Duration::from_secs(file.expert_below),
+        },
+        file,
+    }))
+}
+
+impl Loader<'_> {
+    /// Gives the foes and allies of the map their names, takes those away who come later, and puts all that happens together.
+    pub(super) fn mission(
+        &mut self,
+        known: &Known,
+        foes: Vec<(Option<String>, Foe)>,
+        mut allies: Vec<(String, MapAlly)>,
+    ) -> Answer<(Vec<Foe>, Vec<MapAlly>, Mission)> {
+        let file = &known.file;
+        for ally in file.allies.iter().filter_map(SpecialAlly::known) {
+            allies.retain(|(name, _)| *name != ally.name);
+            if let Some(is) = self.known_ally(&ally, true)? {
+                allies.push((ally.name, is));
+            }
+        }
+        let mut mission = Mission::new().leads_to(known.told.leads_to);
+        let mut names: BTreeSet<String> = foes.iter().filter_map(|(it, _)| it.clone()).collect();
+        names.extend(allies.iter().map(|(name, _)| name.clone()));
+        let foes = foes.into_iter().map(|(name, foe)| match name {
+            Some(name) => known.special(&name, foe),
+            None => foe,
+        });
+        let foes = foes.collect();
+        let mut there = Vec::new();
+        for (name, ally) in allies {
+            let ally = ally.named(&name);
+            let mut those = file.allies.iter();
+            let ally = match those.find(|it| it.name == name) {
+                Some(is) if is.only_talks => continue,
+                Some(is) => {
+                    let ally = if is.waits { ally.stays() } else { ally };
+                    let ally = if is.goes_along {
+                        ally.goes_along()
+                    } else {
+                        ally
+                    };
+                    is.speed.into_iter().fold(ally, MapAlly::speed)
+                }
+                None => ally,
+            };
+            match file.teams.iter().find(|it| it.allies.contains(&name)) {
+                Some(team) => mission = mission.ally(&team.name, ally),
+                None => there.push(ally),
+            }
+        }
+        let map = MapId(file.map);
+        for (number, team) in file.teams.iter().enumerate() {
+            for member in &team.foes {
+                let at = member.at.at();
+                let foe = self.foe(map, member.model, member.level, at)?;
+                let foe = foe.plane(member.at.plane());
+                // Far from the numbers of the groups from recordings
+                let foe = foe.in_group(1_000_000 + number as u32);
+                let name = member.name.clone().or_else(|| self.name_of(member.model));
+                names.extend(name.clone());
+                let foe = known.special(name.as_deref().unwrap_or_default(), foe);
+                let speed = self.speed_on_patrol(member.model, false);
+                let to = member.goes_to.map(Place::at);
+                mission = mission.foe(&team.name, foe.patrols(speed, to));
+            }
+        }
+        for step in &file.steps {
+            let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
+            let new = step.needs.iter().map(Need::read).fold(new, Step::needs);
+            mission = mission.step(step.does.iter().map(Deed::read).fold(new, Step::does));
+        }
+        check(file, &mut names)?;
+        Ok((foes, there, mission))
+    }
+}
+
+/// A name that nobody has would never be noticed: the step would wait for ever. `names` are those of all foes and allies.
+fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
+    let wrong = |what: &str, name: &str| {
+        let mission = &file.name;
+        Err(format!("the mission {mission} has no {what} {name:?}"))
+    };
+    let foes = file.foes.iter().map(|it| &it.name);
+    let allies = file.allies.iter().map(|it| &it.name);
+    let with_teams = file.teams.iter().flat_map(|it| &it.allies);
+    for name in foes.chain(allies).chain(with_teams) {
+        if !names.contains(name) {
+            return wrong("foe or ally", name);
+        }
+    }
+    let teams: BTreeSet<&str> = file.teams.iter().map(|it| &*it.name).collect();
+    names.extend(teams.iter().map(|it| (*it).to_owned()));
+    let steps: BTreeSet<&str> = file.steps.iter().map(|it| &*it.name).collect();
+    let does = || file.steps.iter().flat_map(|it| &it.does);
+    let goals: BTreeSet<&str> = does()
+        .filter_map(|it| match it {
+            Deed::AddGoal(goal) => Some(&**goal),
+            _ => None,
+        })
+        .collect();
+    for need in file.steps.iter().flat_map(|it| &it.needs) {
+        match need {
+            Need::Step(name) if !steps.contains(&**name) => return wrong("step", name),
+            Need::Dead(who) | Need::Below { who, .. } if !names.contains(who) => {
+                return wrong("foe or ally", who);
+            }
+            _ => {}
+        }
+    }
+    for does in does() {
+        match does {
+            Deed::Come(team) | Deed::Refill { team, .. } | Deed::EndRefill(team)
+                if !teams.contains(&**team) =>
+            {
+                return wrong("team", team);
+            }
+            Deed::Fly { who, .. }
+            | Deed::Walk { who, .. }
+            | Deed::GoAlong(who)
+            | Deed::Leave(who)
+                if !names.contains(who) =>
+            {
+                return wrong("foe or ally", who);
+            }
+            Deed::ReachGoal(goal) if !goals.contains(&**goal) => return wrong("goal", goal),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::time::SystemTime;
+
+    use gw_json::format::Play;
+    use gw_json::{Content, read_file};
+
+    use super::*;
+
+    fn home() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// With the foes and allies of the database, so every name in the files is somebody's.
+    #[test]
+    fn every_mission_can_be_loaded_and_has_its_bot() {
+        let home = home();
+        let mut loader = Loader::new(&home).unwrap();
+        let files = files(&home).unwrap();
+        assert!(files.len() >= 3);
+        for file in files {
+            let place = loader.map(MapId(file.map), None);
+            let place = place.unwrap_or_else(|error| panic!("{}: {error}", file.name));
+            let (told, _) = place.mission.unwrap();
+            assert_eq!(told.name, file.name);
+            let bot = read_file(&home.join(&file.bot), SystemTime::now()).unwrap();
+            let Content::Bot(bot) = bot.content else {
+                panic!("{} is no bot", file.bot);
+            };
+            let Play::Actions(actions) = bot.play else {
+                panic!("{} has no actions", file.bot);
+            };
+            let mut leads_to = actions.iter().filter_map(|it| it.kind.leads_to());
+            assert_eq!(leads_to.next_back(), Some(told.leads_to), "{}", file.name);
+        }
+    }
+
+    #[test]
+    fn a_name_that_nobody_has_is_a_mistake() {
+        let read = |steps: &str| {
+            let text = format!(
+                r#"{{"map": 1, "name": "Test", "sources": [], "start": [0, 0], "leads_to": 2,
+                "master_below": 1, "expert_below": 2, "bot": "", "teams": [{{"name": "first"}}],
+                "steps": [{{"name": "begins", "does": [{{"add_goal": "Win"}}]}}, {steps}]}}"#
+            );
+            let file: File = serde_json::from_str(&text).unwrap();
+            check(&file, &mut BTreeSet::from(["Shiro".to_owned()]))
+        };
+        let right = r#"{"name": "all", "needs": [{"step": "begins"}, {"dead": "Shiro"}, {"dead": "first"}],
+            "does": [{"come": "first"}, {"reach_goal": "Win"}, "win"]}"#;
+        assert_eq!(read(right), Ok(()));
+        for (wrong, missing) in [
+            (
+                r#"{"name": "a", "needs": [{"step": "began"}], "does": []}"#,
+                "began",
+            ),
+            (
+                r#"{"name": "a", "needs": [{"dead": "Shirro"}], "does": []}"#,
+                "Shirro",
+            ),
+            (r#"{"name": "a", "does": [{"come": "second"}]}"#, "second"),
+            (r#"{"name": "a", "does": [{"go_along": "Togo"}]}"#, "Togo"),
+            (r#"{"name": "a", "does": [{"reach_goal": "Lose"}]}"#, "Lose"),
+        ] {
+            let error = read(wrong).unwrap_err();
+            assert!(error.contains(missing), "{error}");
+        }
+    }
+
+    /// https://wiki.guildwars.com/wiki/Imperial_Sanctum: 3 and 6 minutes in hard mode
+    #[test]
+    fn the_reward_depends_on_the_time() {
+        let known = of_map(&home(), MapId(226)).unwrap().unwrap();
+        let after = |seconds| known.told.reward(Duration::from_secs(seconds));
+        assert_eq!(after(179), "Master's reward");
+        assert_eq!(after(181), "Expert's reward");
+        assert_eq!(after(361), "Standard reward");
+    }
+}

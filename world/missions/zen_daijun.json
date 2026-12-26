@@ -1,0 +1,55 @@
+{
+	"map": 213,
+	"name": "Zen Daijun",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Zen_Daijun: the goals, when Togo and Vhang say something about them, that Togo has to live, and the times for the rewards",
+		"Recording of the map in hard mode: where everybody is, the way on which Togo and Vhang lead the party first, how fast they are, and 4 s from Kana's death to the next map",
+		"Guesses, because neither tells it: how near the party has to be for the goals that are added, and that Togo leaves the lead to the party 15 s after he went on"
+	],
+	"start": [16209, 11436],
+	"leads_to": 250,
+	"master_below": 1200,
+	"expert_below": 1500,
+	"bot": "bots/missions/factions/zen_daijun.json",
+	"foes": [
+		{"name": "Afflicted Farmer Xeng Jo", "model": 3834, "at": [-11279, 726]}
+	],
+	"allies": [
+		{"name": "Master Togo", "waits": true, "speed": 250},
+		{"name": "Headmaster Vhang", "waits": true, "speed": 250}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Find the source of the plague"}, {"add_goal": "Togo must survive"}
+		]},
+		{"name": "Togo leads", "later": 26, "does": [
+			{"walk": {"who": "Master Togo", "way": [[14785, 10286], [14312, 10194], [13741, 10164]]}},
+			{"walk": {"who": "Headmaster Vhang", "way": [[14785, 10286], [14312, 10194], [13900, 10164]]}}
+		]},
+		{"name": "at the miasma", "needs": [{"step": "Togo leads"}, {"near": {"at": [13741, 10164], "within": 1250}}], "later": 14, "does": [
+			{"walk": {"who": "Master Togo", "way": [[12873, 10746], [11896, 11292]]}},
+			{"walk": {"who": "Headmaster Vhang", "way": [[12873, 10746], [12050, 11292]]}}
+		]},
+		{"name": "the party leads", "needs": [{"step": "at the miasma"}], "later": 15, "does": [
+			{"go_along": "Master Togo"}, {"go_along": "Headmaster Vhang"}
+		]},
+		{"name": "at the bridge to the temple", "needs": [{"near": {"at": [-11194, 877], "within": 3000}}], "does": [
+			{"add_goal": "Kill Afflicted Yijo"}, {"add_goal": "Kill Afflicted Farmer Xeng Jo"}
+		]},
+		{"name": "at the temple", "needs": [{"near": {"at": [-6901, -1288], "within": 3000}}], "does": [
+			{"add_goal": "Kill Afflicted Kana"}
+		]},
+		{"name": "Yijo is dead", "needs": [{"dead": "Afflicted Yijo"}], "does": [
+			{"add_goal": "Kill Afflicted Yijo"}, {"reach_goal": "Kill Afflicted Yijo"}
+		]},
+		{"name": "Xeng Jo is dead", "needs": [{"dead": "Afflicted Farmer Xeng Jo"}], "does": [
+			{"add_goal": "Kill Afflicted Farmer Xeng Jo"}, {"reach_goal": "Kill Afflicted Farmer Xeng Jo"}
+		]},
+		{"name": "Kana is dead", "needs": [{"dead": "The Afflicted Kana"}], "does": [
+			{"add_goal": "Kill Afflicted Kana"}, {"reach_goal": "Kill Afflicted Kana"}
+		]},
+		{"name": "the source is found", "needs": [{"step": "Yijo is dead"}, {"step": "Xeng Jo is dead"}, {"step": "Kana is dead"}], "does": [
+			{"reach_goal": "Find the source of the plague"}, {"reach_goal": "Togo must survive"}, "win", {"cinematic": 4}
+		]}
+	]
+}

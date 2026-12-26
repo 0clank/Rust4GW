@@ -6,5 +6,34 @@
 	"story": {"campaign": "Factions", "place": 11},
 	"description": "Weaken the dragon Kuunavang until each of the barriers falls, and defeat her. Only with a full party of 8. It can also be entered from the outpost of the Luxons. The faster, the better the reward.",
 	"start": "UNWAKING_WATERS_KURZICK_MISSION",
-	"planned": true
+	"duration": 6,
+	"actions": [
+		{"do": "enter_mission", "map": "UNWAKING_WATERS_MISSION"},
+		{
+			"do": "mission",
+			"here": "UNWAKING_WATERS_MISSION",
+			"map": "HARVEST_TEMPLE",
+			"goals": [
+				{
+					"name": "Weaken Kuunavang until the first gate opens",
+					"way": [[9500, -4500], [7700, -4700], [4800, -3050]],
+					"below": {"model": 4016, "percent": 75},
+					"reach": [3241, 4035]
+				},
+				{
+					"name": "Weaken Kuunavang until the second gate opens",
+					"way": [[1070, -979], [-780, 3700], [1910, 6700]],
+					"below": {"model": 4016, "percent": 50},
+					"reach": [3241, 4035]
+				},
+				{
+					"name": "Weaken Kuunavang until everybody is in the temple",
+					"way": [[4500, 6800], [6000, 4500], [5557, 1797]],
+					"below": {"model": 4016, "percent": 25},
+					"reach": [3241, 4035]
+				},
+				{"name": "Defeat Kuunavang in the temple", "way": [[3241, 4035]], "dead": [{"model": 4016}]}
+			]
+		}
+	]
 }

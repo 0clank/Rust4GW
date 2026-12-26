@@ -1,0 +1,36 @@
+{
+	"map": 226,
+	"name": "Imperial Sanctum",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Mhenlo: his ranks as an ally in Factions. The saved page does not have the names of his skills, so they are those of the recording",
+		"https://wiki.guildwars.com/wiki/Imperial_Sanctum: the goal, the times for the rewards, and Mhenlo may die",
+		"https://wiki.guildwars.com/wiki/Kuunavang: here she only gives a skill",
+		"Recording of 2026-12-26, 21:11: where everybody is, when Mhenlo sets off, the cutscene that brings everybody together in front of Shiro, the gate that is closed behind them, and 7.4 s from his death to the next map"
+	],
+	"start": [-5553, -1353],
+	"leads_to": 351,
+	"master_below": 180,
+	"expert_below": 360,
+	"bot": "bots/missions/factions/imperial_sanctum.json",
+	"open": [55],
+	"allies": [
+		{"name": "Brother Mhenlo", "waits": true, "speed": 250, "fights": {
+			"model": 3160, "level": 20, "profession": "monk", "at": [-4118, -1490], "ranks": {"Divine Favor": 15, "Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Heal Other", "Word of Healing"]
+		}},
+		{"name": "Kuunavang", "only_talks": true}
+	],
+	"steps": [
+		{"name": "arrived", "does": [{"add_goal": "Destroy Shiro"}]},
+		{"name": "Mhenlo sets off", "later": 18, "does": [
+			{"walk": {"who": "Brother Mhenlo", "way": [[4700, -1527]]}}
+		]},
+		{"name": "Shiro speaks", "needs": [{"near": {"at": [4960, -1540], "within": 550}}], "does": [
+			{"cinematic": 1.2}, {"go_along": "Brother Mhenlo"}, {"bring": [4705, -1535]}, {"close": 55},
+			{"walk": {"who": "Brother Mhenlo", "way": [[5272, -1679]]}}
+		]},
+		{"name": "Shiro is dead", "needs": [{"dead": "Shiro Tagachi"}], "does": [
+			{"reach_goal": "Destroy Shiro"}, "win", {"cinematic": 7.4}
+		]}
+	]
+}

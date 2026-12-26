@@ -126,7 +126,7 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 | Campaign | Missions | Can be played | A bot in [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) |
 |---|---|---|---|
 | Prophecies | 25 | none yet | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
-| Factions | 13 | none yet | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
+| Factions | 13 | 3: Zen Daijun, Unwaking Waters and Imperial Sanctum. Won in the simulation, not yet tried in the game | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
 | Nightfall | 20 | none yet | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
 | Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
 

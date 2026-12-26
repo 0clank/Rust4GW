@@ -551,60 +551,73 @@ impl Loader<'_> {
     }
 
     /// Those of a map who can fight: https://wiki.guildwars.com/wiki/Ally, and those who heal the party. Peasants, merchants and other
-    /// people who only heal themselves are left out, except where foes attacked them in a recording. None of them fought.
-    pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<MapAlly>> {
+    /// people who only heal themselves are left out, except where foes attacked them in a recording. None of them fought. With their names.
+    pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<(String, MapAlly)>> {
         let mut all = Vec::new();
         for known in world::allies(self.home, map.0, true)? {
-            let mut skills = Vec::new();
-            for name in &known.skills {
-                match self.of_ally(name) {
-                    Ok(_) => skills.push(name.as_str()),
-                    Err(why) => {
-                        self.missing.entry(name.clone()).or_default().insert(why);
-                    }
-                }
+            if let Some(ally) = self.known_ally(&known, false)? {
+                all.push((known.name, ally));
             }
-            let ranks: Vec<_> = known.ranks.iter().map(|(a, b)| (a.as_str(), *b)).collect();
-            let ally = Ally {
-                ranks: &ranks,
-                skills: &skills,
-                has_exact_ranks: true,
-                ..ally(
-                    &known.name,
-                    "",
-                    known.profession.as_deref().unwrap_or(""),
-                    &[],
-                    &[],
-                )
-            };
-            let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
-            let fights = known.profession.as_deref() == Some("warrior") || is.has_skill_for_foes();
-            let follows = FOLLOW_HURT.iter().find(|(name, _)| *name == known.name);
-            if !fights && !known.is_prey && follows.is_none() {
-                continue;
-            }
-            // One with a patrol was at the first point of it when it was first seen walking
-            let (x, y) = known.way.first().copied().unwrap_or((known.x, known.y));
-            let at = Position::new(x as f32, y as f32);
-            let mut on_map = MapAlly::new(is, at).plane(known.plane);
-            if let Some(speed) = known.patrol_speed.filter(|_| !known.goes_along) {
-                on_map = on_map.patrols(speed as f32, patrol(&known.way, at));
-            }
-            if !fights {
-                on_map = on_map.does_not_fight();
-            }
-            if let Some((_, speed)) = follows {
-                on_map = on_map.follows_hurt(*speed);
-            }
-            if known.goes_along {
-                on_map = on_map.goes_along();
-            }
-            if known.must_live {
-                on_map = on_map.must_live();
-            }
-            all.push(on_map);
         }
         Ok(all)
+    }
+
+    /// `None` if it only stands there. A henchman attacks even if all its skills are for healing.
+    pub(super) fn known_ally(
+        &mut self,
+        known: &world::Ally,
+        is_henchman: bool,
+    ) -> Answer<Option<MapAlly>> {
+        let mut skills = Vec::new();
+        for name in &known.skills {
+            match self.of_ally(name) {
+                Ok(_) => skills.push(name.as_str()),
+                Err(why) => {
+                    self.missing.entry(name.clone()).or_default().insert(why);
+                }
+            }
+        }
+        let ranks: Vec<_> = known.ranks.iter().map(|(a, b)| (a.as_str(), *b)).collect();
+        let ally = Ally {
+            ranks: &ranks,
+            skills: &skills,
+            has_exact_ranks: true,
+            ..ally(
+                &known.name,
+                "",
+                known.profession.as_deref().unwrap_or(""),
+                &[],
+                &[],
+            )
+        };
+        let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
+        let fights = is_henchman
+            || known.profession.as_deref() == Some("warrior")
+            || is.has_skill_for_foes();
+        let follows = FOLLOW_HURT.iter().find(|(name, _)| *name == known.name);
+        if !fights && !known.is_prey && follows.is_none() {
+            return Ok(None);
+        }
+        // One with a patrol was at the first point of it when it was first seen walking
+        let (x, y) = known.way.first().copied().unwrap_or((known.x, known.y));
+        let at = Position::new(x as f32, y as f32);
+        let mut on_map = MapAlly::new(is, at).plane(known.plane);
+        if let Some(speed) = known.patrol_speed.filter(|_| !known.goes_along) {
+            on_map = on_map.patrols(speed as f32, patrol(&known.way, at));
+        }
+        if !fights {
+            on_map = on_map.does_not_fight();
+        }
+        if let Some((_, speed)) = follows {
+            on_map = on_map.follows_hurt(*speed);
+        }
+        if known.goes_along {
+            on_map = on_map.goes_along();
+        }
+        if known.must_live {
+            on_map = on_map.must_live();
+        }
+        Ok(Some(on_map))
     }
 
     fn ally(&mut self, ally: &Ally, level: u8) -> Answer<Summoned> {

@@ -1,0 +1,95 @@
+# Missions
+
+A mission is more than a map full of foes: it has goals, gates that open, foes that come later or again and again, allies who have to
+live, and an end. Two files describe one:
+
+| File | For | What it says |
+|---|---|---|
+| `world/missions/NAME.json` | the simulated game | what happens in the mission, and when |
+| `bots/missions/CAMPAIGN/NAME.json` | the bot, also in the real game | what the party has to do, see `bot-format.md` |
+
+The foes, allies and doors that stand there from the beginning come from `world/world.db`, like those of every other map. So a mission has to be
+recorded once before it can be simulated.
+
+## Simulate one
+
+```bash
+cargo run -p mcp --release -- simulate "Imperial Sanctum"
+cargo run -p mcp --release -- simulate "Zen Daijun" --runs 6 --team RECORDING
+```
+
+It is played by the bot that the file of the mission names, or by the one of `--bot FILE`, such as a bot made from a recording. The result says when
+each goal was reached, when each step happened, whether the mission was won, and the reward for that time.
+
+| Mission | With the team of the recording | Recorded |
+|---|---|---|
+| Imperial Sanctum | won in 6 of 6 runs, after about 1:13 | 1:51 |
+| Zen Daijun | won in 23 of 24 runs, after about 8:42 | about 23:00, by hand and with every foe |
+| Unwaking Waters | won in 6 of 6 runs, after about 2:59 | 2:49 |
+
+## The file of a mission
+
+| Field | Meaning |
+|---|---|
+| `map`, `name` | The ID of the map in the database, and what the results call it |
+| `sources` | Where everything in the file is from: the page of the wiki, the recording, and what is only a guess |
+| `start`, `leads_to` | Where the party begins, and the map where it is after the mission |
+| `master_below`, `expert_below` | The times in seconds for the rewards in hard mode |
+| `bot` | The file of the bot that plays it |
+| `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
+| `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
+| `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`. `fights` describes one whom the database does not know |
+| `teams` | Foes and allies who come only when a step says so |
+| `steps` | What happens |
+
+Places are `[x, y]`, or `[x, y, plane]` if the plane is not 0. An ally whose death ends the mission is in the table `ally_must_live` of the database.
+
+### Steps
+
+A step happens once: when everything in `needs` has been true, and `later` seconds after that. A step without `needs` counts from the beginning.
+
+| In `needs` | True when |
+|---|---|
+| `{"passed": 60}` | so many seconds have passed |
+| `{"step": "NAME"}` | that step has happened |
+| `{"dead": "WHO"}` | all with this name, or of this team, have come and are dead |
+| `{"below": {"who": "WHO", "health": 0.5}}` | one of them has less than this part of its health |
+| `{"near": {"at": [x, y], "within": 1250}}` | somebody of the party is there |
+
+| In `does` | What it does |
+|---|---|
+| `{"add_goal": "TEXT"}`, `{"reach_goal": "TEXT"}` | The goal appears in the log of the quest, or is done |
+| `{"open": 19}`, `{"close": 19}` | A gate, by its plane |
+| `{"come": "TEAM"}` | The team is there now |
+| `{"refill": {"team": "TEAM", "every": 120, "most": 7}}`, `{"end_refill": "TEAM"}` | As many of the dead ones come again each time, until that ends |
+| `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies have their own speed |
+| `{"fly": {"who": "WHO", "way": [...], "speed": 532}}` | The same in the air, over everything |
+| `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
+| `{"bring": [x, y, plane]}` | The whole party is there now |
+| `{"cinematic": 4}` | A cutscene of so many seconds |
+| `"win"`, `"fail"` | The end |
+
+Every name is checked when the file is read, because a step that waits for somebody who does not exist would wait for ever.
+
+## Add a mission
+
+1. Record it, and bring the recording into the database (skill `update-world`).
+2. Read its page in the wiki. The goals, the gates and what comes when are there. The wiki counts where the two disagree.
+3. Write both files, and name in `sources` what is from where. `cargo test -p mcp missions` checks them.
+4. Simulate it with the team of the recording, and compare the times of the steps.
+
+## How the three play out
+
+- **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
+- **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo and Headmaster Vhang lead at first and then follow. The mission is lost if Togo dies.
+- **Unwaking Waters**: the party and eight henchmen of the other faction follow the dragon Kuunavang down a spiral. Gates open when she has
+  75, 50 and 25% of her health left. The guards of the next gate come again every two minutes until it opens. At 25% everybody is brought to the temple,
+  where she is fought once more.
+
+## What is still missing
+
+- The bells of Zunraa in Zen Daijun: recordings do not have the places of such things.
+- The skill that Kuunavang gives, and the pet of the henchman Aurora.
+- Where Kuunavang is after the second and the third gate, and when Togo begins to follow, are guesses.
+- Recordings do not say when a cutscene runs.
