@@ -979,6 +979,39 @@ fn heroes_go_to_their_place_before_they_go_to_a_foe() {
     assert!(ahead <= 5, "{ahead}");
 }
 
+/// When the first recorded hero began with a foe while the player walked or had just stopped, 88% of 159 others that walked with a foe in
+/// reach stood 0.3 s later. They stop as one group, and not one after the other.
+#[test]
+fn heroes_stop_together_when_the_first_of_them_begins_with_a_foe() {
+    let others = |seed| {
+        let hero = || member([hurts(5).range(range::exact::SPELL)]).reach(range::exact::SPELL);
+        let player = member([]).reach(1_000.0);
+        let sim = party([asleep(4_000.0)], player, (0..5).map(|_| hero()), seed);
+        let foe = all_of(&sim, Who::Foe).remove(0);
+        sim.send(&Command::Attack(foe.id)).unwrap();
+        let begins = |it: &Entry| matches!(it.what, Happened::SkillBegun { .. });
+        let mut before = Vec::new();
+        while !sim.log().iter().any(begins) {
+            before = all_of(&sim, Who::Party);
+            wait(&sim, 100);
+        }
+        wait(&sim, 300);
+        let after = all_of(&sim, Who::Party);
+        let walks = |it: &Agent| it.velocity != (0.0, 0.0);
+        let is_near = |it: &Agent| it.position.distance_to(foe.position) <= range::exact::SPELL;
+        let others = before.iter().zip(&after).skip(1);
+        let others = others.filter(|(before, _)| walks(before) && is_near(before));
+        others.map(|(_, after)| walks(after)).collect::<Vec<_>>()
+    };
+    let others: Vec<_> = (0..30).flat_map(others).collect();
+    let stand = others.iter().filter(|walks| !**walks).count();
+    assert!(
+        others.len() >= 100 && stand * 10 >= others.len() * 8,
+        "{stand} of {}",
+        others.len()
+    );
+}
+
 /// Half of 251 recorded heroes whose next foe was 1,200 to 1,300 from a standing player, and out of their own reach, walked 300 or more and
 /// rested 115 nearer to it than the player. They did not turn to their places on the way.
 #[test]

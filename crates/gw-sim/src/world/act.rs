@@ -149,6 +149,10 @@ const SHOUTS_BEFORE_IT_IS_THERE: (f32, f32) = (0.17, 0.33);
 /// The part of the shouts that are ready then which comes in the moment in which the first hero begins with a foe, see
 /// [`World::enters_combat`]: 37% of 178, together with those that would have come anyway.
 const SHOUTS_ENTERING_COMBAT: f32 = 0.3;
+/// The part of the walking heroes with a foe in reach that stops in that moment and begins what it can: if the player walked in the last
+/// [`BEAT`], and if it has stood for longer. This is on top of [`STOPS_FOR_FOE`]. In recordings of twenty maps 88% of 159 stood 0.3 s later
+/// in the first case, and 77% of 853 in the second. The wiki has nothing about it.
+const STOPS_ENTERING_COMBAT: (f32, f32) = (0.9, 0.25);
 /// Heroes enter combat again when none of them has begun with a foe for so long. After 8 to 12 s in recordings as many skills came in that
 /// moment as after minutes, 34% of 35 that were ready, and after 5 to 8 s none of 13.
 const COMBAT_ENDS_AFTER: Duration = Duration::from_secs(8);
@@ -1058,16 +1062,46 @@ impl World {
         }
         // They decide at the same time, so several of them can use the same shout
         let mut wishes = Vec::new();
+        let player_walked = self.player_walks.is_some_and(|it| self.now < it.1 + BEAT);
+        let stops = match player_walked {
+            true => STOPS_ENTERING_COMBAT.0,
+            false => STOPS_ENTERING_COMBAT.1,
+        };
         for index in 1..self.party_size() {
             let hero = &self.units[index];
             let Role::Hero { flag } = hero.role else {
                 continue;
             };
-            let is_free = hero.fighter.is_some() && hero.is_up() && !hero.is_busy(self.now);
-            if !is_free || self.expects_foe(index) {
+            let flag = flag.or(self.party_flag);
+            if hero.fighter.is_none() || !hero.is_up() {
                 continue;
             }
-            let flag = flag.or(self.party_flag);
+            if self.has_foe_in_reach(index) {
+                let walks = hero.agent.velocity != (0.0, 0.0);
+                if walks && flag.is_none() && self.comes_true(stops) {
+                    let hero = &mut self.units[index];
+                    (hero.comes_back, hero.leg, hero.doing) = (false, None, Doing::Nothing);
+                    let doing = self.hero_decision(index, flag);
+                    let is_near = |id: AgentId, range: f32| {
+                        let target = self.find(id).map(|it| &self.units[it]);
+                        target.is_some_and(|it| it.distance_to(&self.units[index]) <= range)
+                    };
+                    // It sets out for a foe out of reach only later
+                    let can = match doing {
+                        Doing::Attack(id) => is_near(id, self.units[index].reach),
+                        Doing::Use(slot, id) => {
+                            let skill = &self.units[index].skills[slot].skill;
+                            skill.aim == Aim::Own || is_near(id, skill.range)
+                        }
+                        _ => false,
+                    };
+                    wishes.push((index, if can { doing } else { Doing::Nothing }));
+                }
+                continue;
+            }
+            if hero.is_busy(self.now) || self.expects_foe(index) {
+                continue;
+            }
             let aim = self.target_of_hero(index, flag);
             if aim.is_none() {
                 continue;
