@@ -452,6 +452,8 @@ pub(super) enum Only {
     EntersCombat,
     /// What a foe has not weighed yet as the first thing that it does in a fight.
     First,
+    /// The same for a foe that has not turned to anybody yet: only what is for itself and its allies.
+    FirstForOwnSide,
     /// All of them, for a foe that uses one skill after the other, see [`GOES_OVER_TO_ATTACKS`].
     InARow,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
@@ -470,6 +472,11 @@ impl Only {
     fn is_early(self) -> bool {
         matches!(self, Only::OnItsWay | Only::EntersCombat)
     }
+
+    /// The first thing that a foe does in a fight.
+    fn is_first(self) -> bool {
+        matches!(self, Only::First | Only::FirstForOwnSide)
+    }
 }
 
 /// The last skill of a foe.
@@ -487,7 +494,21 @@ pub(super) fn begins_to_attack(unit: &Unit, now: Duration) -> bool {
     unit.attacked_at.is_none_or(|at| at + GOES_BACK < now)
 }
 
+/// Whether it is used on somebody of the other side.
+fn is_for_others(skill: &SimSkill) -> bool {
+    matches!(skill.aim, Aim::Foe | Aim::FoeMinion)
+}
+
 impl Unit {
+    /// A foe does not begin its fight with a skill for itself or its allies.
+    pub(super) fn leaves_out_its_side(&mut self) {
+        if let Some(opening) = &mut self.opening {
+            for (weighed, slot) in opening.weighed.iter_mut().zip(self.skills.iter()) {
+                *weighed |= !is_for_others(&slot.skill);
+            }
+        }
+    }
+
     /// Whether the last thing it did in this fight was an attack, with the weapon or a skill.
     pub(super) fn is_attacking_again(&self, now: Duration) -> bool {
         let last = self.last_used.filter(|_| self.used_skill_last);
@@ -733,6 +754,12 @@ impl World {
             return Doing::Nothing;
         }
         let unit = &self.units[index];
+        if now < unit.turns_to_others_at {
+            return match unit.opening {
+                Some(_) => self.begins_with_its_side(index),
+                None => Doing::Nothing,
+            };
+        }
         let aim = unit.aim.and_then(|id| self.find(id));
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
         let is_near = unit.reach <= NEAR;
@@ -863,6 +890,15 @@ impl World {
             unit.was_attacking = true;
         }
         or_else
+    }
+
+    /// What a foe does that came out of hiding and has not turned to the party yet.
+    fn begins_with_its_side(&mut self, index: usize) -> Doing {
+        let at = self.units[index].agent.position;
+        let aim = self.whom_foes_attack(index, range::SPIRIT);
+        let can_reach = |unit: &Unit, range| unit.agent.position.distance_to(at) <= range;
+        let first = self.wished_skill(index, aim, Only::FirstForOwnSide, can_reach);
+        first.unwrap_or(Doing::Nothing)
     }
 
     /// When a foe looks for its next skill, after one that it began then and that keeps it busy for so long.
@@ -1013,6 +1049,9 @@ impl World {
                 Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
                 Only::OnItsWay | Only::EntersCombat => !begins,
                 Only::First => unit.opening.is_none_or(|it| it.weighed[slot]),
+                Only::FirstForOwnSide => {
+                    is_for_others(&skill) || unit.opening.is_none_or(|it| it.weighed[slot])
+                }
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
@@ -1040,10 +1079,8 @@ impl World {
             if is_idle || is_left_out {
                 continue;
             }
-            if is_foe
-                && ![Only::First, Only::InARow].contains(&only)
-                && !self.thinks_of(index, &skill)
-            {
+            let weighs_all = only.is_first() || only == Only::InARow;
+            if is_foe && !weighs_all && !self.thinks_of(index, &skill) {
                 continue;
             }
             if is_foe && skill.kind == SkillKind::Trap && self.was_hurt_lately(index) {
@@ -1136,7 +1173,7 @@ impl World {
                 }
                 () if self.can_touch_somebody(index, skill) => HARMS_WHO_IS_THERE,
                 () if self.harms_around_itself(index, skill) == Some(true) => HARMS_WHO_IS_THERE,
-                () if falls_back_on(skill) && only == Only::First => FALLS_BACK_AT_FIRST,
+                () if falls_back_on(skill) && only.is_first() => FALLS_BACK_AT_FIRST,
                 () if falls_back_on(skill) => FALLS_BACK,
                 () if skill.kind == SkillKind::Preparation => PREPARES,
                 () if strengthens_itself(skill) => STRENGTHENS_ITSELF,
@@ -1145,14 +1182,14 @@ impl World {
             };
             let of_elite = if skill.is_elite { PREFERS_ELITES } else { 1.0 };
             let liking = match only {
-                Only::First => skill.first,
+                Only::First | Only::FirstForOwnSide => skill.first,
                 Only::InARow => eagerness(unit, skill),
                 _ => eagerness(unit, skill).max(1.0),
             };
             often * of_elite * liking
         };
         let often: Vec<_> = wishes.iter().map(often).collect();
-        if only == Only::First {
+        if only.is_first() {
             return self.first_of(index, &wishes, &often);
         }
         let or_attack = match only {

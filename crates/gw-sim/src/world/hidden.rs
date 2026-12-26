@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::{Position, range};
 
 use super::World;
-use super::contagion::is_human;
+use super::contagion::is_demon;
 use super::units::Mark;
 use crate::ms;
 use crate::scenario::Foe;
@@ -21,11 +21,22 @@ const COMES_OUT_AFTER: (Duration, Duration) = (ms(1_600), ms(1_300));
 /// From the death of the last one to the next wave. 21 recorded mantids of Sunqua Vale came after 0.5 to 1.9 s, and three after 3 to 4 s.
 const NEXT_WAVE: Duration = ms(1_500);
 
-/// It does nothing for so long after it came out, but can be hurt. Of 98 recorded Oni 90% began to walk or to use a skill 2 to 2.5 s after
-/// they were seen and 3 of 14 mantids did so after 2 to 2.2 s, but 90% of 83 humans after more than 2.9 s.
-const COMING_OUT: Duration = ms(2_500);
-/// Humans come down on ropes, https://wiki.guildwars.com/wiki/Popup.
-const COMING_DOWN: Duration = ms(3_500);
+/// It does nothing for so long after it came out, but can be hurt. 104 recorded humans, Naga, mantids, Kappa, Wardens and others began
+/// with a skill for themselves or an ally, 90% of them 2.9 s after they were seen and later, and half of them before 3.4 s. The wiki has
+/// no times: <https://wiki.guildwars.com/wiki/Popup>.
+const COMING_OUT: Duration = ms(3_500);
+/// The same for demons. Of 98 recorded Oni 90% began to walk or to use a skill 2 to 2.5 s after they were seen.
+const DEMON_COMING_OUT: Duration = ms(2_500);
+/// After that it takes between these before it turns to somebody of the other side. Until then it can use skills for itself and its
+/// allies: of 123 recorded ones that have one 104 began with it. The first deed of the others, 79 with those that have none, was after 5 s
+/// in the middle and for 90% of them after 3.8 s and more, however close the party was and though it had attacked them for 3 s.
+const TURNS_TO_OTHERS_AFTER: (Duration, Duration) = (ms(200), ms(2_800));
+/// The same for demons, and how many of them turn to the others at once. Of 98 recorded Oni 59% began with a skill for themselves, 20%
+/// with one on the party within 2.5 s after they were seen, and 20% with one on the party later, mostly up to 4 s after it.
+const DEMON_TURNS_TO_OTHERS_AFTER: (Duration, Duration) = (ms(0), ms(2_000));
+const DEMON_TURNS_AT_ONCE: f32 = 0.25;
+/// So many of the other demons think of a skill for themselves before that.
+const DEMON_THINKS_OF_ITSELF: f32 = 0.65;
 
 pub(super) struct Hidden {
     foe: Foe,
@@ -77,12 +88,19 @@ impl World {
             let fights = foe.wave > 0;
             let id = self.new_id();
             let mut unit = Unit::foe(id, foe);
-            unit.free_at = now
-                + if is_human(&unit) {
-                    COMING_DOWN
-                } else {
-                    COMING_OUT
-                };
+            let is_demon = is_demon(&unit);
+            let (coming_out, (least, most)) = match is_demon {
+                true => (DEMON_COMING_OUT, DEMON_TURNS_TO_OTHERS_AFTER),
+                false => (COMING_OUT, TURNS_TO_OTHERS_AFTER),
+            };
+            unit.free_at = now + coming_out;
+            if !is_demon || self.dice.roll() >= DEMON_TURNS_AT_ONCE {
+                let waits = least + (most - least).mul_f32(self.dice.roll());
+                unit.turns_to_others_at = unit.free_at + waits;
+                if is_demon && self.dice.roll() >= DEMON_THINKS_OF_ITSELF {
+                    unit.leaves_out_its_side();
+                }
+            }
             self.units.push(unit);
             // Whoever has killed the others is still near
             if fights {

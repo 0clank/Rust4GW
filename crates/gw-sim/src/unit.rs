@@ -99,6 +99,8 @@ pub(crate) struct Unit {
     pub cast: Option<Cast>,
     /// End of the aftercast.
     pub free_at: Duration,
+    /// Until then a foe that came out uses skills only for itself and its allies.
+    pub turns_to_others_at: Duration,
     pub next_hit: Duration,
     /// Until then a foe attacks, and does not look for a skill.
     pub attacks_until: Duration,
@@ -544,6 +546,7 @@ impl Unit {
             doing: Doing::Nothing,
             cast: None,
             free_at: Duration::ZERO,
+            turns_to_others_at: Duration::ZERO,
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             opening: Some(Opening::default()),

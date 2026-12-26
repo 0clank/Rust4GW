@@ -18,6 +18,7 @@ use crate::unit::{Role, Unit};
 
 /// Players, henchmen and heroes, if nothing else is said of them.
 const HUMAN: &str = "Human";
+const DEMON: &str = "Demon";
 /// All animals that can be tamed are of one family: <https://wiki.guildwars.com/wiki/User_talk:Andrew_McLeod/Species>.
 const ANIMAL: &str = "Animal";
 
@@ -44,8 +45,8 @@ fn kind(unit: &Unit) -> Option<Kind<'_>> {
     }
 }
 
-pub(super) fn is_human(unit: &Unit) -> bool {
-    kind(unit) == Some(Kind::Named(HUMAN))
+pub(super) fn is_demon(unit: &Unit) -> bool {
+    kind(unit) == Some(Kind::Named(DEMON))
 }
 
 /// Two whose kind is not known are not alike.
