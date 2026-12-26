@@ -175,6 +175,8 @@ pub(crate) struct Unit {
     pub last_foe: Option<(Duration, Duration)>,
     /// The foe that a hero has chosen by itself while the player has none.
     pub own_foe: Option<AgentId>,
+    /// Somebody whom a hero leaves alone up to this moment, because the way there leads too far away.
+    pub too_far: Option<(AgentId, Duration)>,
     /// The last foe of a hero has died under its attack, and it has done nothing since.
     pub lost_foe: bool,
     /// How much further it goes although its target is in range.
@@ -496,6 +498,7 @@ impl Unit {
             wants_back: false,
             last_foe: None,
             own_foe: None,
+            too_far: None,
             lost_foe: false,
             walks_on: None,
             staying: Vec::new(),
