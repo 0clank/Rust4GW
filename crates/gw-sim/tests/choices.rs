@@ -1140,3 +1140,82 @@ fn shatter_hex_is_for_an_ally_with_foes_beside_it() {
     wait(&sim, 20_000);
     assert_eq!(targets(&sim, 67).first(), Some(&beside));
 }
+
+/// How often a foe uses the skill in 200 s on a party that stands close together, with so many heroes beside the player.
+/// The player uses its own skill at the beginning.
+fn uses_on_group(skill: SimSkill, heroes: u8, own: Option<SimSkill>) -> usize {
+    let has_skill = own.is_some();
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([skill]));
+    let still = || {
+        Character::new()
+            .health(100_000)
+            .fighter(unarmed().speed(0.0))
+    };
+    let scenario = Scenario::new(map).player(player(own));
+    let scenario = (1..=heroes).fold(scenario, |all, id| all.hero(HeroId(id.into()), still()));
+    let sim = scenario.start();
+    let heroes = sim.world(|world| world.heroes());
+    for (hero, away) in heroes.iter().zip(1..) {
+        let at = Position::new(0.0, 20.0 * away as f32);
+        sim.world(|world| world.put(hero.id, at));
+    }
+    if has_skill {
+        use_skill(&sim, 1);
+    }
+    wait(&sim, 200_000);
+    let is_of_foe =
+        |it: &&Entry| matches!(it.what, Happened::SkillUsed { by, .. } if by != AgentId(1));
+    sim.log().iter().filter(is_of_foe).count()
+}
+
+fn around_target(range: f32) -> To {
+    To::FoesAround {
+        range,
+        with_target: true,
+        most: None,
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Dragon%27s_Stomp: "only if at least three of them are in the spells area of effect range". The wiki says
+/// it of heroes, and with fewer recorded foes used it at 1 of 109 chances. Any other spell they use on two as well.
+#[test]
+fn foes_use_dragons_stomp_only_on_three_who_stand_together() {
+    let uses = |id, heroes| {
+        let hurts = Deed::new(Does::Damage(1, None), around_target(252.0));
+        let skill = skill(id, SkillKind::Spell, Aim::Foe, [hurts]);
+        uses_on_group(skill, heroes, None)
+    };
+    assert_eq!(uses(1086, 1), 0);
+    assert!(uses(1086, 2) > 5);
+    assert!(uses(5, 1) > 5);
+}
+
+/// Recorded foes used it next in 69% of 128 cases where it was ready and five others or more stood beside the target, and else in 10% of
+/// 162.
+#[test]
+fn foes_seldom_use_spirit_rift_where_few_stand_together() {
+    let uses = |heroes| {
+        let hurts = Deed::new(Does::Damage(1, None), around_target(166.0));
+        let rift = skill(910, SkillKind::Spell, Aim::Foe, [hurts]).recharge(ms(0));
+        uses_on_group(rift, heroes, None)
+    };
+    let (few, many) = (uses(4), uses(5));
+    assert!(few > 0 && 3 * few < 2 * many, "{few} and {many}");
+}
+
+/// https://wiki.guildwars.com/wiki/Chilblains: "AI will only use this skill on an enchanted foe". Recorded foes used it only with somebody
+/// enchanted in its area, but on the others there too.
+#[test]
+fn foes_use_what_removes_enchantments_around_only_near_an_enchantment() {
+    let uses = |kind| {
+        let around = around_target(322.0);
+        let deeds = [Does::Damage(1, None), Does::RemoveEnchantment];
+        let deeds = deeds.map(|does| Deed::new(does, around));
+        let chilblains = skill(144, SkillKind::Spell, Aim::Foe, deeds);
+        let lasts = Deed::new(Does::Leaves(Stay::new(LONG)), To::Party(2_500.0));
+        let lasts = skill(1, kind, Aim::Own, [lasts]).recharge(LONG);
+        uses_on_group(chilblains, 3, Some(lasts))
+    };
+    assert_eq!(uses(SkillKind::Other), 0);
+    assert!(uses(SkillKind::Enchantment) > 0);
+}

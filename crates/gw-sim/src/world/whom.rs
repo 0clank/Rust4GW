@@ -9,7 +9,9 @@ use std::time::Duration;
 use gw_core::{Profession, SkillId, range};
 
 use super::World;
-use super::choose::{NEAR, SAME_FIGHT, begins_to_attack, goes_by_spirits, is_fighter};
+use super::choose::{
+    NEAR, SAME_FIGHT, begins_to_attack, goes_by_spirits, is_fighter, removes_enchantments,
+};
 use super::units::Mark;
 use crate::fight::{AddedArmor, Condition, DamageKind, Deed, Does, OnlyIf, SkillKind, To};
 use crate::scenario::SimSkill;
@@ -84,7 +86,7 @@ const TO_SHOOTERS: Worth = Worth {
     health_of_summoned: -0.011,
     wounds: 1.5,
     wounds_of_summoned: -0.9,
-    spirit: 4.1,
+    spirit: 4.4,
     minion: 5.2,
     company: 2.3,
     last: 0.0,
@@ -272,7 +274,12 @@ const OF_SPIRIT_TO_RITUALISTS: f32 = 2.3;
 /// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
 const OF_CROWD: f32 = 2.0;
 // https://wiki.guildwars.com/wiki/Spirit_Rift
-const SPIRIT_RIFT: SkillId = SkillId(910);
+pub(super) const SPIRIT_RIFT: SkillId = SkillId(910);
+/// "Heroes only use this spell against attacking foes and only if at least three of them are in the spells area of effect range",
+/// https://wiki.guildwars.com/wiki/Dragon%27s_Stomp. Foes do too: with two others or more near the target it was the next deed in 154 of
+/// 328 recorded cases where it was ready, and with fewer in 1 of 109.
+const DRAGONS_STOMP: SkillId = SkillId(1086);
+const OTHERS_FOR_STOMP: usize = 2;
 
 /// Skills that foes use more or less often on spirits and minions than others of their kind. The wiki does not say why. Those with 20
 /// recorded uses or more that clearly differ.
@@ -391,6 +398,13 @@ impl World {
     pub(super) fn can_be_target(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
         let (own, unit) = (&self.units[index], &self.units[target]);
         let is_summoned = unit.spirit.is_some() || unit.minion.is_some();
+        if skill.data.id == DRAGONS_STOMP {
+            let is_attacking = unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
+            let others = self.others_beside(own, unit, range::exact::NEARBY);
+            if others < OTHERS_FOR_STOMP || own.is_party() && !is_attacking {
+                return false;
+            }
+        }
         // https://wiki.guildwars.com/wiki/Spirit: hex and enchantment spells cannot target it
         if unit.spirit.is_some() && matches!(skill.kind, SkillKind::Hex | SkillKind::Enchantment) {
             return false;
@@ -409,6 +423,9 @@ impl World {
                 && matches!(&deed.what, Does::Leaves(stay) if stay.condition == Some(Condition::Dazed))
         });
         if is_summoned && (only_stops_spells || skill.data.id == FAINTHEARTEDNESS) {
+            return false;
+        }
+        if self.removes_nothing_there(own, skill, unit) {
             return false;
         }
         let has_weapon = unit.has_mastery() || unit.minion.is_some();
@@ -433,6 +450,38 @@ impl World {
         }
         // None of 44 recorded Barbed Signets was on a spirit or a minion, and none of 52 Plague Touches and Weaken Armors on a spirit
         only_conditions(skill).is_none_or(|all| all.into_iter().any(|it| can_suffer(unit, it)))
+    }
+
+    /// How many others that the one would hurt too stand within this range of the target.
+    pub(super) fn others_beside(&self, own: &Unit, target: &Unit, range: f32) -> usize {
+        let is_there = |it: &Unit| {
+            own.fights(it)
+                && it.is_up()
+                && it.id() != target.id()
+                && it.distance_to(target) <= range
+        };
+        let near = self.units.near(target.agent.position, range);
+        near.filter(|(_, it)| is_there(it)).count()
+    }
+
+    /// Whether the skill removes enchantments from everybody around the target, and nobody there has one. "AI will only use this skill on
+    /// an enchanted foe", https://wiki.guildwars.com/wiki/Chilblains. Recorded foes used it on others too, but always with somebody
+    /// enchanted in its area: it was the next deed in 45 of 71 such cases, and in none of 47 without.
+    fn removes_nothing_there(&self, own: &Unit, skill: &SimSkill, target: &Unit) -> bool {
+        let around = skill.deeds.iter().find_map(|deed| match deed.to {
+            To::FoesAround { range, .. } if removes_enchantments(skill, deed) => Some(range),
+            _ => None,
+        });
+        around.is_some_and(|range| {
+            let is_enchanted = |it: &Unit| {
+                let mut staying = it.staying.iter();
+                staying.any(|it| it.kind == SkillKind::Enchantment)
+            };
+            let mut near = self.units.near(target.agent.position, range);
+            !near.any(|(_, it)| {
+                own.fights(it) && it.is_up() && it.distance_to(target) <= range && is_enchanted(it)
+            })
+        })
     }
 
     /// One of those who are hurt.
@@ -608,13 +657,8 @@ impl World {
                 worth += OF_HEALTH_TO_BALANCE * unit.health;
             }
             if likes_crowds {
-                let is_near = |it: &&Unit| {
-                    own.fights(it)
-                        && it.is_up()
-                        && it.id() != unit.id()
-                        && it.distance_to(unit) <= range::exact::ADJACENT
-                };
-                worth += OF_CROWD * self.units.iter().filter(is_near).count() as f32;
+                let others = self.others_beside(own, unit, range::exact::ADJACENT);
+                worth += OF_CROWD * others as f32;
             }
             (index, worth)
         };

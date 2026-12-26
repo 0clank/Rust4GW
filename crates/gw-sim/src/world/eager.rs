@@ -6,6 +6,7 @@ use gw_core::{SkillId, range};
 
 use super::World;
 use super::choose::SAME_FIGHT;
+use super::whom::SPIRIT_RIFT;
 use crate::fight::{Against, Aim, Deed, Does, Gives, OnlyIf, SkillKind, Stay, To, When};
 use crate::scenario::SimSkill;
 use crate::unit::Unit;
@@ -35,6 +36,9 @@ const SOOTHING_IMAGES: SkillId = SkillId(56);
 // "AI will have a very low priority in casting this spell when foes are within its range", https://wiki.guildwars.com/wiki/Heal_Area
 const HEAL_AREA: SkillId = SkillId(280);
 const SEVERAL: usize = 2;
+/// So many others of the party beside the target, and the chance to use Spirit Rift all the same with fewer. With so many it was the next
+/// deed in 88 of 128 recorded cases where it was ready, and with fewer in 16 of 162. The wiki has nothing about it.
+const OTHERS_FOR_RIFT: (usize, f32) = (5, 0.35);
 /// Chance to use an attack skill that does nothing more to the target as it is now. Recorded foes used Bull's Strike, Counter Blow and
 /// Axe Rake 5 times near the party, and without this 45 times.
 const WITHOUT_EFFECT: f32 = 0.1;
@@ -104,6 +108,10 @@ impl World {
         };
         if is_unlikely {
             return self.dice.roll() < WITHOUT_WOUNDS;
+        }
+        if id == SPIRIT_RIFT {
+            let others = self.others_beside(own, unit, range::exact::ADJACENT);
+            return others >= OTHERS_FOR_RIFT.0 || self.dice.roll() < OTHERS_FOR_RIFT.1;
         }
         let needs_more = skill.kind == SkillKind::Attack
             && does_more(skill)
