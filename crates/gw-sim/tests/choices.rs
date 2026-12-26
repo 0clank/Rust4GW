@@ -249,6 +249,39 @@ fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
     on_spirit.count() as f32 / all.len() as f32
 }
 
+/// In 3,843 recorded choices the target of the last skill counted for more than whom the foe attacked between them.
+#[test]
+fn a_foe_who_casts_from_afar_goes_on_with_the_target_of_its_last_skill() {
+    let mut on_same = Vec::new();
+    for seed in 0..24 {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = map.foe(foe([hurts(5).recharge(ms(2_000))]));
+        // They stay as far away as the player
+        let member = || player([]).health(100_000).reach(1_000.0);
+        let scenario = Scenario::new(map).player(member()).seed(seed);
+        let scenario = (1..=3).fold(scenario, |all, id| all.hero(HeroId(id), member()));
+        let sim = scenario.start();
+        wait(&sim, 120_000);
+        let foe = sim.world(|world| world.foes()[0].id);
+        let (mut attacked, mut last) = (None, None);
+        for entry in sim.log() {
+            match entry.what {
+                Happened::Attacks { by, target } if by == foe => attacked = target,
+                Happened::SkillUsed { by, target, .. } if by == foe => {
+                    if last.is_some() && attacked.is_some() && last != attacked {
+                        on_same.push(Some(target) == last);
+                    }
+                    last = Some(target);
+                }
+                _ => {}
+            }
+        }
+    }
+    let part = on_same.iter().filter(|it| **it).count() as f32 / on_same.len() as f32;
+    assert!(on_same.len() > 60, "{}", on_same.len());
+    assert!(part > 0.2, "{part}");
+}
+
 /// Of recorded skills of foes from afar 44% of 4,143 were on minions if they hurt only their target, and 37% of 985 if they hurt others
 /// near it too, although more stood around minions.
 #[test]
