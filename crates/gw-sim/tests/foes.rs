@@ -238,6 +238,11 @@ fn storm(times: u64) -> SimSkill {
         )
 }
 
+/// Hits for nothing.
+fn unarmed() -> Fighter {
+    Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750))
+}
+
 /// Attacks from where it stands.
 fn archer(x: f32) -> Foe {
     foe(x).reach(1_200.0)
@@ -453,6 +458,139 @@ fn foes_run_past_whoever_is_a_little_in_front() {
     assert!((0.5..0.8).contains(&part), "{part}");
 }
 
+/// In 4,700 recorded choices from afar those whom foes within 300 attacked counted twice as much as those whom only foes more than 700 away
+/// attacked.
+#[test]
+fn foes_who_shoot_choose_the_target_of_others_more_often_if_these_are_near() {
+    let choose_the_same = |second: Position| {
+        let same = |seed| {
+            let member = || Character::new().health(100_000).fighter(Fighter::new(20));
+            let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+            let fighter = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+            let other = Foe::at(second.x, second.y).health(1_000).fighter(fighter);
+            let map = map.foe(archer(1_000.0)).foe(other.reach(1_200.0));
+            let scenario = Scenario::new(map).player(member()).seed(seed);
+            let scenario = (1..=4).fold(scenario, |all, id| all.hero(HeroId(id), member()));
+            let sim = scenario.start();
+            // In a row, so that each of them is as far from one foe as from the other
+            let heroes = sim.world(|world| world.heroes());
+            for ((it, number), y) in heroes.iter().zip(1..).zip([-120.0, -60.0, 60.0, 120.0]) {
+                let hero = HeroIndex::new(number).unwrap();
+                let at = Some(Position::new(0.0, y));
+                sim.send(&Command::FlagHero { hero, at }).unwrap();
+                sim.world(|world| world.put(it.id, Position::new(0.0, y)));
+            }
+            wait(&sim, 60_000);
+            let all = attacks(&sim);
+            let both = all.windows(2).filter(|two| two[0].1 != two[1].1);
+            both.map(|two| two[0].2 == two[1].2).collect::<Vec<_>>()
+        };
+        let all: Vec<_> = (1..=20).flat_map(same).collect();
+        all.iter().filter(|it| **it).count() as f32 / all.len() as f32
+    };
+    let near = choose_the_same(Position::new(1_000.0, 50.0));
+    let far = choose_the_same(Position::new(-1_000.0, 0.0));
+    assert!(near > far + 0.06, "{near} and {far}");
+}
+
+/// In 2,141 recorded choices from afar somebody counted for more if another foe had attacked it or used a skill on it within 8 s, also if
+/// that foe had turned to somebody else since then.
+#[test]
+fn foes_also_go_for_those_whom_others_have_left() {
+    let member = || {
+        let unhurt = Fighter::new(20).armor(60);
+        Character::new().health(100_000).fighter(unhurt)
+    };
+    let hurts = Deed::new(Does::Damage(0, None), To::Target);
+    let spell = SimSkill::new(1, Effect::Nothing).range(1_250.0);
+    let spell = spell
+        .recharge(ms(5_000))
+        .does(SkillKind::Spell, Aim::Foe, [hurts]);
+    let (mut on_left, mut on_others) = (0, 0);
+    for seed in 1..=24 {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let one = archer(1_000.0).health(1_000_000).fighter(unarmed());
+        let map = map.foe(one.clone()).foe(one.skill(spell.clone()));
+        let scenario = Scenario::new(map).player(member()).seed(seed);
+        let scenario = (1..=4).fold(scenario, |all, id| all.hero(HeroId(id), member()));
+        let sim = scenario.start();
+        wait(&sim, 200_000);
+        let [one, other] = [0, 1].map(|it| foes(&sim)[it].id);
+        // Whom the other one has gone for, when, and whom it goes for now. Then the last target of the first one
+        let mut gone_for: Vec<(Duration, AgentId)> = Vec::new();
+        let mut last = None;
+        for entry in sim.log() {
+            let (by, target) = match entry.what {
+                Happened::Attacks {
+                    by,
+                    target: Some(target),
+                } => (by, target),
+                Happened::SkillBegun { by, target, .. } => (by, target),
+                _ => continue,
+            };
+            if by == other {
+                gone_for.push((entry.at, target));
+            } else if by == one {
+                let now = gone_for.last().map(|it| it.1);
+                let mut before = gone_for.iter().filter(|it| it.0 + ms(4_000) > entry.at);
+                let is_left = before.any(|it| Some(it.1) != now && it.1 == target);
+                let has_left = gone_for
+                    .iter()
+                    .any(|it| it.0 + ms(4_000) > entry.at && Some(it.1) != now);
+                if last.is_some_and(|it| it != target) && has_left && Some(target) != now {
+                    if is_left {
+                        on_left += 1;
+                    } else {
+                        on_others += 1;
+                    }
+                }
+                last = Some(target);
+            }
+        }
+    }
+    // Of the four that it can turn to two or three were not left. Without this it was 5 and 16
+    assert!(on_left > on_others, "{on_left} and {on_others}");
+}
+
+/// With a minion more than 600 nearer than anybody of the party 24% of the recorded foes still did not go for minions after their target
+/// had died. If the way counted as much as for a foe that turns to somebody else, one in 200 would go past the player here.
+#[test]
+fn a_foe_goes_by_the_way_less_after_its_target_has_died() {
+    let goes_past_the_player = |seed: &u64| {
+        let member = |health| Character::new().health(health).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(100.0));
+        let scenario = Scenario::new(map).player(member(100_000)).seed(*seed);
+        let scenario = scenario.hero(HeroId(1), member(10));
+        let sim = scenario.hero(HeroId(2), member(100_000)).start();
+        let [weak, away] = [0, 1].map(|it| sim.world(|world| world.heroes()[it].id));
+        let at = Some(Position::new(100.0, 500.0));
+        let hero = HeroIndex::new(2).unwrap();
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+        sim.world(|world| {
+            world.put(weak, Position::new(150.0, 0.0));
+            world.put(away, Position::new(100.0, 500.0));
+        });
+        wait(&sim, 20_000);
+        let log = sim.log().into_iter();
+        let mut died = log.filter_map(|it| (it.what == Happened::Died(weak)).then_some(it.at));
+        let died = died.next()?;
+        let id = foes(&sim)[0].id;
+        let next = attacks(&sim)
+            .into_iter()
+            .find(|it| it.1 == id && it.0 >= died);
+        Some(next?.2 == away)
+    };
+    let all: Vec<_> = (1..=200)
+        .filter_map(|it| goes_past_the_player(&it))
+        .collect();
+    let past = all.iter().filter(|it| **it).count();
+    assert!(
+        all.len() >= 60 && past * 20 > all.len(),
+        "{past} of {}",
+        all.len()
+    );
+}
+
 /// https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them.
 #[test]
 fn a_foe_attacks_those_who_keep_it_from_its_target() {
@@ -519,6 +657,31 @@ fn foes_rather_shoot_at_somebody_wounded_than_at_somebody_with_fewer_points() {
     let all = (1..=10).map(part_on_wounded);
     let (wounded, whole) = all.fold((0, 0), |sum, it| (sum.0 + it.0, sum.1 + it.1));
     assert!(wounded > 3 * whole, "{wounded} and {whole}");
+}
+
+/// In 5,752 recorded choices somebody of the party who had lost 2 to 7% of the health got twice as many as somebody unhurt. The weights for
+/// what is lost and left alone would make it 1.2 times.
+#[test]
+fn foes_prefer_somebody_who_is_hurt_a_little() {
+    let part_on_hurt = |seed| {
+        let hero = || Character::new().health(480).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = map.foe(archer(1_000.0).fighter(unarmed()));
+        let scenario = Scenario::new(map).player(hero()).seed(seed);
+        let scenario = scenario.hero(HeroId(1), hero()).hero(HeroId(2), hero());
+        let sim = scenario.start();
+        let heroes = sim.world(|world| world.heroes());
+        for _ in 0..200 {
+            sim.world(|world| world.set_health(heroes[0].id, 0.95));
+            wait(&sim, 200);
+        }
+        let all = attacks(&sim);
+        let on = |hero: usize| all.iter().filter(|it| it.2 == heroes[hero].id).count();
+        [on(0), on(1)]
+    };
+    let all = (1..=100).map(part_on_hurt);
+    let [hurt, whole] = all.fold([0, 0], |sum, it| [sum[0] + it[0], sum[1] + it[1]]);
+    assert!(hurt * 10 > whole * 14, "{hurt} and {whole}");
 }
 
 /// When one of the party went 200 to 300 away from recorded foes who fight hand to hand, the next attack was on somebody else in 52% of 149

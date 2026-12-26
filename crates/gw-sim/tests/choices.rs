@@ -327,11 +327,15 @@ fn what_only_makes_spells_harder_is_not_used_on_spirits() {
 /// Of 306 recorded spells of ritualists 52% were on spirits, and far fewer of those of others.
 #[test]
 fn ritualists_use_their_spells_more_often_on_spirits() {
-    let part = |by| part_on_a_spirit(&[Does::Damage(1, None)], by);
+    // How many times as often as on the player
+    let part = |by| {
+        let part = part_on_a_spirit(&[Does::Damage(1, None)], by);
+        part / (1.0 - part)
+    };
     let by_ritualists = part(Profession::Ritualist);
     let by_others = part(Profession::Elementalist);
     assert!(
-        by_ritualists > 1.3 * by_others,
+        by_ritualists > 2.0 * by_others,
         "{by_ritualists} and {by_others}"
     );
 }
