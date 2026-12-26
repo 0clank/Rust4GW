@@ -6,6 +6,8 @@
 
 use std::time::Duration;
 
+use gw_core::Position;
+
 use super::World;
 use crate::ms;
 use crate::scenario::Foe;
@@ -39,6 +41,8 @@ pub(crate) struct Round {
     /// Whether the party has been in sight, for those that begin only then.
     was_seen: bool,
     pub runs: bool,
+    /// It stays at the last stop, and does not begin again.
+    is_only_way: bool,
 }
 
 impl Foe {
@@ -70,6 +74,24 @@ impl Foe {
 }
 
 impl World {
+    /// From now on a foe goes this way, once, unless it is in a fight. Then it goes there afterwards.
+    pub(super) fn sends(&mut self, index: usize, way: &[Position], speed: f32) {
+        let unit = &mut self.units[index];
+        let Role::Foe { kind, awake } = &mut unit.role else {
+            return;
+        };
+        kind.patrol = way.to_vec();
+        kind.patrol_speed = speed;
+        kind.waits = None;
+        kind.round = Round {
+            is_only_way: true,
+            ..Round::default()
+        };
+        if !*awake {
+            unit.stop();
+        }
+    }
+
     pub(super) fn patrol(&mut self, index: usize) {
         let now = self.now;
         let unit = &self.units[index];
@@ -82,7 +104,9 @@ impl World {
             return;
         };
         let Some(waits) = kind.waits else {
-            if unit.doing == Doing::Nothing {
+            if kind.round.is_only_way && kind.round.stop >= kind.patrol.len() {
+                kind.patrol.clear();
+            } else if unit.doing == Doing::Nothing {
                 unit.doing = Doing::Walk(kind.patrol[kind.round.stop % kind.patrol.len()]);
                 kind.round.stop += 1;
             }

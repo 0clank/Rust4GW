@@ -106,7 +106,8 @@ fn a_mission_is_won_by_killing_its_boss_and_leads_to_the_next_map() {
     kill_all(&sim, "Shiro");
     wait(&sim, 4.0);
     let won = when(&sim, &Happened::Won).unwrap();
-    assert!((7.0..=7.2).contains(&won), "{won}");
+    // Killed after 5 s, dead 0.27 s later, and won 2 s after that
+    assert!((7.27..=7.45).contains(&won), "{won}");
     // The cinematic still plays
     assert_eq!(sim.map().unwrap().id, HERE);
     wait(&sim, 10.0);
@@ -299,6 +300,7 @@ fn an_ally_leads_the_way_and_follows_later() {
     let leads = Step::new("leads").does(Do::Walk {
         who: text("Togo"),
         way: vec![at(1_200.0), Position::new(1_200.0, 900.0)],
+        speed: 0.0,
     });
     let follows = Step::new("follows")
         .needs(If::Near(Position::new(1_200.0, 900.0), 500.0))
@@ -318,6 +320,34 @@ fn an_ally_leads_the_way_and_follows_later() {
     wait(&sim, 5.0);
     walk(&sim, 4_000.0, 25.0);
     assert!(place().distance_to(at(4_000.0)) <= 1_100.0);
+}
+
+/// In a recording of Unwaking Waters the group at the third gate ran down the spiral with 383 as soon as the second one opened.
+#[test]
+fn foes_run_a_way_once_and_stay_at_its_end() {
+    let runs = Step::new("runs")
+        .needs(If::Passed(ms(10_000)))
+        .does(Do::Walk {
+            who: text("guards"),
+            way: vec![at(6_000.0), Position::new(6_000.0, 900.0)],
+            speed: 383.0,
+        });
+    let comes = Step::new("comes").does(Do::Come(text("guards")));
+    let mission = Mission::new()
+        .foe("guards", foe(8_000.0))
+        .step(comes)
+        .step(runs);
+    let sim = start(field(mission));
+    let place = || called(&sim, "guards")[0].position;
+    wait(&sim, 9.0);
+    assert_eq!(place(), at(8_000.0));
+    // 2,000 and 900 with 383 are 7.6 s
+    wait(&sim, 5.0);
+    assert!((6_300.0..6_800.0).contains(&place().x), "{:?}", place());
+    for _ in 0..2 {
+        wait(&sim, 10.0);
+        assert!(place().distance_to(Position::new(6_000.0, 900.0)) < 60.0);
+    }
 }
 
 #[test]

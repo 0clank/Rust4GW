@@ -158,8 +158,9 @@ impl World {
                 steps.any(|(step, happened)| step.name == *name && *happened)
             }
             If::Dead(name) => {
-                self.goals.met.contains(name)
-                    && !self.units.iter().any(|it| it.is_up() && it.is_called(name))
+                // Somebody without health left is dead only a moment later
+                let lives = |unit: &Unit| !unit.agent.is_dead() && unit.is_called(name);
+                self.goals.met.contains(name) && !self.units.iter().any(lives)
             }
             If::Below(name, part) => {
                 let mut those = self.units.iter().filter(|it| it.is_called(name));
@@ -214,7 +215,12 @@ impl World {
                     speed: *speed,
                 });
             }
-            Do::Walk { who, way } => {
+            Do::Walk { who, way, speed } => {
+                let is_it = |unit: &Unit| unit.is_foe() && unit.is_called(who);
+                let foes = (0..self.units.len()).filter(|&it| is_it(&self.units[it]));
+                for index in foes.collect::<Vec<_>>() {
+                    self.sends(index, way, *speed);
+                }
                 self.goals.walks.retain(|it| *it.who != **who);
                 self.goals.walks.push(Walk {
                     who: who.as_str().into(),

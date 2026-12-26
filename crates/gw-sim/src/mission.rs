@@ -53,10 +53,12 @@ pub enum Do {
         plane: u32,
         speed: f32,
     },
-    /// An ally walks from place to place, and fights on the way. It stays at the last one.
+    /// They walk from place to place, and fight whomever they meet. They stay at the last one. Foes set out with this speed, and
+    /// allies always have their own.
     Walk {
         who: String,
         way: Vec<Position>,
+        speed: f32,
     },
     /// An ally goes along with the party from now on.
     GoAlong(String),
