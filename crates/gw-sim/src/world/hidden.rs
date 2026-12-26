@@ -5,6 +5,7 @@ use std::time::Duration;
 use gw_core::{Position, range};
 
 use super::World;
+use super::contagion::is_human;
 use super::units::Mark;
 use crate::ms;
 use crate::scenario::Foe;
@@ -13,12 +14,18 @@ use crate::unit::{Role, Unit};
 /// A hidden foe comes out when somebody of the party is this close. The wiki says when they enter the aggro range:
 /// https://wiki.guildwars.com/wiki/Popup. Recorded ones came out 143 to 1,601 from the player.
 const COMES_OUT: f32 = range::exact::EARSHOT;
+/// Those of one group begin to come out together after up to the first time, and each of them after up to the second one more. Of 214
+/// recorded ones that came out near the party somebody had been that close for 1.6 s in the middle, and for 2.5 s in 10%. Others of the
+/// group came up to 1.4 s after the first in 90%. The wiki does not know it.
+const COMES_OUT_AFTER: (Duration, Duration) = (ms(1_600), ms(1_300));
 /// From the death of the last one to the next wave. 21 recorded mantids of Sunqua Vale came after 0.5 to 1.9 s, and three after 3 to 4 s.
 const NEXT_WAVE: Duration = ms(1_500);
 
-/// It does nothing for so long after it came out, but can be hurt. None of 69 recorded ones moved earlier than 3.5 s, half of them
-/// after more than 3.9 s, and three of them attacked or used a skill before 3 s.
-const COMING_OUT: Duration = ms(3_500);
+/// It does nothing for so long after it came out, but can be hurt. Of 98 recorded Oni 90% began to walk or to use a skill 2 to 2.5 s after
+/// they were seen and 3 of 14 mantids did so after 2 to 2.2 s, but 90% of 83 humans after more than 2.9 s.
+const COMING_OUT: Duration = ms(2_500);
+/// Humans come down on ropes, https://wiki.guildwars.com/wiki/Popup.
+const COMING_DOWN: Duration = ms(3_500);
 
 pub(super) struct Hidden {
     foe: Foe,
@@ -41,16 +48,28 @@ impl World {
             return;
         }
         let now = self.now;
-        for (hidden, is_due) in self.those_due().into_iter().enumerate() {
-            let hidden = &mut self.hidden[hidden];
-            if is_due && hidden.at.is_none() {
-                let waits = if hidden.foe.wave > 0 {
-                    NEXT_WAVE
-                } else {
-                    Duration::ZERO
-                };
-                hidden.at = Some(now + waits);
+        let mut groups: Vec<(Option<u32>, Duration)> = Vec::new();
+        for (index, is_due) in self.those_due().into_iter().enumerate() {
+            let hidden = &self.hidden[index];
+            if !is_due || hidden.at.is_some() {
+                continue;
             }
+            let (wave, group) = (hidden.foe.wave, hidden.foe.group);
+            let waits = if wave > 0 {
+                NEXT_WAVE
+            } else {
+                let known = groups
+                    .iter()
+                    .find(|(of, _)| group.is_some() && *of == group);
+                let (all, each) = COMES_OUT_AFTER;
+                let together = match known {
+                    Some((_, together)) => *together,
+                    None => all.mul_f32(self.dice.roll()),
+                };
+                groups.push((group, together));
+                together + each.mul_f32(self.dice.roll())
+            };
+            self.hidden[index].at = Some(now + waits);
         }
         let is_there = |it: &mut Hidden| it.at.is_some_and(|at| at <= now);
         let there: Vec<Hidden> = self.hidden.extract_if(.., is_there).collect();
@@ -58,7 +77,12 @@ impl World {
             let fights = foe.wave > 0;
             let id = self.new_id();
             let mut unit = Unit::foe(id, foe);
-            unit.free_at = now + COMING_OUT;
+            unit.free_at = now
+                + if is_human(&unit) {
+                    COMING_DOWN
+                } else {
+                    COMING_OUT
+                };
             self.units.push(unit);
             // Whoever has killed the others is still near
             if fights {

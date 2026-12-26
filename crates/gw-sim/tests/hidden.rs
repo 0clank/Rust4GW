@@ -34,28 +34,55 @@ fn health(sim: &Sim) -> f32 {
     sim.world(|world| world.player().unwrap().health)
 }
 
-/// The second one is 1,900 from the player, and comes out with the first.
+/// The last one is 1,900 from the player, and comes out with the others.
 #[test]
-fn hidden_foes_come_out_together_when_the_party_is_near_and_count_only_then() {
-    let sim = start([foe(1_500.0).hides(), foe(2_400.0).hides()]);
-    wait(&sim, 1_000);
-    assert!(sim.world(|world| world.foes().is_empty()));
-    assert_eq!((left(&sim), sim.world(|world| world.hidden_foes())), (0, 2));
-    sim.world(|world| world.put_player(Position::new(500.0, 0.0)));
-    wait(&sim, 200);
-    assert_eq!((left(&sim), sim.world(|world| world.hidden_foes())), (2, 0));
-    // Still coming out
-    wait(&sim, 3_000);
-    assert_eq!(health(&sim), 1.0);
+fn hidden_foes_come_out_one_after_the_other_when_the_party_is_near_and_count_only_then() {
+    let near = (0..5).map(|_| foe(1_500.0).hides());
+    let sim = start(near.chain([foe(2_400.0).hides()]));
     wait(&sim, 4_000);
-    assert!(health(&sim) < 1.0);
+    assert!(sim.world(|world| world.foes().is_empty()));
+    assert_eq!((left(&sim), sim.world(|world| world.hidden_foes())), (0, 6));
+    sim.world(|world| world.put_player(Position::new(500.0, 0.0)));
+    let mut counts = Vec::new();
+    for _ in 0..30 {
+        wait(&sim, 100);
+        let (there, hidden) = (left(&sim), sim.world(|world| world.hidden_foes()));
+        assert_eq!(there + hidden as u32, 6);
+        counts.push(there);
+    }
+    counts.dedup();
+    assert_eq!(counts.last(), Some(&6));
+    assert!(counts.len() > 3, "{counts:?}");
+}
+
+/// Humans come down on ropes, and take a second longer than others who come out of the ground.
+#[test]
+fn hidden_foes_do_nothing_while_they_come_out() {
+    let first_blow = |creature: &str| {
+        let fighter = Fighter::new(20).energy(40).creature(creature);
+        let foe = Foe::at(300.0, 0.0).reach(1_200.0).fighter(fighter);
+        let sim = start([foe.hides()]);
+        while left(&sim) == 0 {
+            wait(&sim, 100);
+        }
+        let mut after = 0;
+        while health(&sim) == 1.0 && after < 10_000 {
+            wait(&sim, 100);
+            after += 100;
+        }
+        after
+    };
+    let (demon, human) = (first_blow("Demon"), first_blow("Human"));
+    assert!((2_500..4_500).contains(&demon), "{demon}");
+    assert!((3_500..5_500).contains(&human), "{human}");
+    assert!(human - demon >= 800, "{demon} and {human}");
 }
 
 /// Saoshang Trail: mantids hide around one that everybody sees.
 #[test]
 fn hidden_foes_come_out_when_the_party_is_near_one_of_their_group() {
     let sim = start([foe(1_000.0), foe(1_800.0).hides()]);
-    wait(&sim, 200);
+    wait(&sim, 3_000);
     assert_eq!(left(&sim), 2);
 }
 
