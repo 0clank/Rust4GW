@@ -215,7 +215,7 @@ impl Walker {
             let exit = near
                 .min_by(|a, b| a.distance_to(at).total_cmp(&b.distance_to(at)))
                 .unwrap_or(at);
-            self.ground.unblock_all();
+            self.unblock_all();
             self.ground.open_exit(exit);
             let options = GoOptions {
                 failures: EXIT_FAILURES,

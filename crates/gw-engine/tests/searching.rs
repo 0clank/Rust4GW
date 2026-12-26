@@ -1,8 +1,11 @@
 //! Searching a whole map for foes, or only to see all of it.
 
+// The rule against `unwrap` is for bots, and its exception does not reach the helpers of a test file
+#![allow(clippy::unwrap_used)]
+
 mod common;
 
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 use common::*;
@@ -120,9 +123,9 @@ fn normal_mode_ends_only_when_everything_was_seen() {
     assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
     assert_eq!(living_foes(&sim), 0);
     assert!(play.has_message("In normal mode foes are not counted"));
-    // The far end of the last room is 12400
+    // The far end of the last room is at 12400, and it is seen from 3000 away or a little more
     let furthest = furthest.load(Relaxed);
-    assert!(furthest > 10_400, "{furthest}");
+    assert!(furthest > 9_200, "{furthest}");
 }
 
 #[test]
@@ -186,29 +189,89 @@ fn foes_behind_a_wall_do_not_keep_it_going() {
     );
 }
 
+/// Length of the way that the player walks until the search is done.
+fn way_walked(scenario: Scenario, how: Sweep) -> f32 {
+    let places = Arc::new(Mutex::new(Vec::<Position>::new()));
+    let mut scenario = scenario.player(fighter());
+    for step in 0..300 {
+        let places = places.clone();
+        scenario = scenario.at(ms(step * 500), move |world| {
+            let place = world.player().map(|player| player.position);
+            places.lock().unwrap().extend(place);
+        });
+    }
+    let ended = sweep(&Play::new(), &scenario.start(), how);
+    assert_eq!(ended, Ok(Ended::Done));
+    let places = places.lock().unwrap();
+    let steps = places.windows(2).map(|it| it[0].distance_to(it[1]));
+    steps.sum()
+}
+
 #[test]
 fn a_short_side_is_seen_first_so_nobody_has_to_come_back_for_it() {
     // 12000 long, and one end is nearer than the other: 4000 and 6000 until it is in sight
     let street = vec!["#".repeat(60); 3];
     for x in [5_000.0, 7_000.0] {
-        let map = Map::explorable(FIELD, at(x, 300.0)).ground(ground(&street));
-        let places = Arc::new(Mutex::new(Vec::<Position>::new()));
-        let mut scenario = scenario(map).player(fighter());
-        for step in 0..200 {
-            let places = places.clone();
-            scenario = scenario.at(ms(step * 500), move |world| {
-                let place = world.player().map(|player| player.position);
-                places.lock().unwrap().extend(place);
-            });
-        }
-        let ended = sweep(&Play::new(), &scenario.start(), Sweep::EXPLORE);
-        assert_eq!(ended, Ok(Ended::Done));
-        let places = places.lock().unwrap();
-        let steps = places.windows(2).map(|it| it[0].distance_to(it[1]));
-        let way: f32 = steps.sum();
+        let map = || Map::explorable(FIELD, at(x, 300.0)).ground(ground(&street));
         // To the near end and then to the other one: 4000 + 10000. The other way around: 6000 + 10000
+        let way = way_walked(scenario(map()), Sweep::EXPLORE);
+        assert!((13_000.0..15_000.0).contains(&way), "from {x}: {way}");
+
+        // The same with a foe on the long side that is known from the start: it is met on the way there
+        let foe = foe(at(if x < 6_000.0 { 9_000.0 } else { 3_000.0 }, 300.0));
+        let hunting = Sweep {
+            hunt: true,
+            whole: true,
+            ..Sweep::EXPLORE
+        };
+        let way = way_walked(scenario(map().foe(foe.notices(0.0))), hunting);
         assert!((13_000.0..15_000.0).contains(&way), "from {x}: {way}");
     }
+}
+
+#[test]
+fn each_dead_end_is_walked_into_once() {
+    // A street with 5 side streets to the north, each 600 wide and 1200 from the next. They end at y = 3000
+    let side_streets = format!("{}...", "...###".repeat(5));
+    let mut lines = vec![side_streets; 12];
+    lines.extend(vec!["#".repeat(33); 3]);
+    let map = Map::explorable(FIELD, at(300.0, 300.0)).ground(ground(&lines));
+    // The corners at the end, at y = 2900 and 200 to the side, are seen from y = 1920. So from the upper side of the street, at
+    // y = 500, it is 1420 into each one and back again, except for the last one. In between are 4 * 1200, and 630 to the first
+    let longest = 9.0 * 1_420.0 + 4.0 * 1_200.0 + 630.0;
+    let way = way_walked(scenario(map), Sweep::EXPLORE);
+    assert!(way < longest, "{way} of {longest}");
+}
+
+#[test]
+fn a_bridge_over_ground_that_was_seen_is_not_walked_to() {
+    // A street with a yard at its right end. From there one gets onto a bridge that lies over the street and ends at the left.
+    // The game takes the lower ground for a point where there are both, so nobody can be sent along it
+    let street = "#".repeat(43);
+    let yard = format!("{}###", ".".repeat(40));
+    let gate = format!("{}#######", ".".repeat(36));
+    let ramp = format!("{}###....", ".".repeat(36));
+    let bridge = format!("...{}....", "#".repeat(36));
+    let nothing = ".".repeat(43);
+    let ground = Ground::drawn(&[&gate, &yard, &yard, &street, &street, &street])
+        .plane(&[&nothing, &ramp, &ramp, &bridge, &bridge, &nothing])
+        .joined((0, at(7_500.0, 1_010.0)), (1, at(7_500.0, 990.0)));
+    let map = Map::explorable(FIELD, at(300.0, 300.0)).ground(ground);
+    // All of the yard and the ramp is seen from its middle, 8000 to the right and 600 up
+    let way = way_walked(scenario(map), Sweep::EXPLORE);
+    assert!((6_000.0..9_000.0).contains(&way), "{way}");
+}
+
+#[test]
+fn a_passage_that_is_open_on_one_side_is_not_left_for_later() {
+    // Something that the ground does not show stands in a street 600 wide, and leaves 250 free on the lower side. Beyond it is the
+    // nearer end of the street, seen after 4000. Then it is 10000 to the other one. Going there first and coming back takes 16000
+    let street = vec!["#".repeat(60); 3];
+    let map = Map::explorable(FIELD, at(7_000.0, 300.0))
+        .ground(ground(&street))
+        .obstacle(at(8_500.0, 400.0), 150.0);
+    let way = way_walked(scenario(map), Sweep::EXPLORE);
+    assert!((13_000.0..15_500.0).contains(&way), "{way}");
 }
 
 #[test]
@@ -245,25 +308,40 @@ fn a_foe_that_was_seen_is_not_forgotten_while_nearer_ones_are_hunted() {
 
 #[test]
 fn a_foe_that_was_given_up_is_hunted_as_soon_as_it_is_elsewhere() {
-    // Things that the ground does not show stand across a hall 12000 long, with the foe behind them. Later it is at the other
-    // end of the hall, as is another foe to which the game gives the same number
-    let hall = vec!["#".repeat(60); 15];
-    let mut map = Map::explorable(FIELD, at(5_000.0, 1_500.0))
-        .ground(ground(&hall))
-        .foe(foe(at(9_500.0, 1_500.0)).notices(0.0));
-    for y in [300.0, 900.0, 1_500.0, 2_100.0, 2_700.0] {
-        map = map.obstacle(at(7_000.0, y), 450.0);
+    // Things that the ground does not show stand across a hall 18000 long, with the foe behind them. The other end is much further
+    // away, and not seen yet when the foe is given up. Then it is on the side of the player, as is another foe to which the game
+    // gives the same number
+    fn put_once(world: &mut World, is_given_up: Arc<AtomicBool>) {
+        if is_given_up.load(Relaxed) {
+            let id = world.foes()[0].id;
+            world.put(id, at(9_000.0, 1_500.0));
+        } else {
+            world.after(ms(100), move |world| put_once(world, is_given_up));
+        }
     }
+    let hall = vec!["#".repeat(90); 15];
+    let mut map = Map::explorable(FIELD, at(12_200.0, 1_500.0))
+        .ground(ground(&hall))
+        .foe(foe(at(14_400.0, 1_500.0)).notices(0.0));
+    for y in [300.0, 900.0, 1_500.0, 2_100.0, 2_700.0] {
+        map = map.obstacle(at(13_000.0, y), 450.0);
+    }
+    let is_given_up = Arc::new(AtomicBool::new(false));
+    let put = is_given_up.clone();
     let sim = scenario(map)
         .player(fighter())
         .hard_mode()
-        .at(ms(60_000), |world| {
-            let id = world.foes()[0].id;
-            world.put(id, at(300.0, 300.0));
-        })
+        .at(ms(0), move |world| put_once(world, put))
         .start();
     let play = Play::new();
-    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    let session = play.session(&sim);
+    let mut between = || {
+        is_given_up.store(play.has_message("Giving up foe"), Relaxed);
+        Ok(())
+    };
+    let ended = Walker::start(&session)
+        .and_then(|mut walker| walker.sweep(&session, &Sweep::HUNT, &mut between));
+    assert_eq!(ended, Ok(Ended::Done));
     assert_eq!(living_foes(&sim), 0);
     assert_eq!(play.messages_with("Giving up foe").len(), 1);
     assert!(!play.has_message("Trying the places again"));

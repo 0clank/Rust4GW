@@ -87,6 +87,13 @@ pub(super) struct Links {
     cells: [CellId; MAX_LINKS],
 }
 
+/// A cell at a corner of a square, and the two beside both. One gets there in a straight line only if all three are open.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Corner {
+    pub to: CellId,
+    pub beside: [CellId; 2],
+}
+
 impl Links {
     pub const NONE: Self = Self {
         count: 0,
@@ -120,6 +127,8 @@ pub struct WalkMap {
     pub(super) links: Vec<Links>,
     /// The links while all doors are open.
     all_links: Vec<Links>,
+    /// For each cell those at its corners, unless there is a wall.
+    corners: Vec<[Option<Corner>; 4]>,
     exits: Vec<Position>,
     /// How often something was closed or opened since the ground was read.
     changes: u32,
@@ -166,6 +175,7 @@ impl WalkMap {
             cells: (0..width * height).map(wall).collect(),
             links: Vec::new(),
             all_links: Vec::new(),
+            corners: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
             changes: 0,
             open: OnceLock::new(),
@@ -185,6 +195,7 @@ impl WalkMap {
         }
         map.bridge_gaps();
         map.all_links.clone_from(&map.links);
+        map.find_corners();
         map.set_costs();
         map.close_exits();
         map
@@ -441,7 +452,46 @@ impl WalkMap {
             }
             self.links[index] = links;
         }
+        self.find_corners();
         true
+    }
+
+    /// A cell is at an open corner if one gets to it on both ways around that corner.
+    fn find_corners(&mut self) {
+        let corners = (0..self.cells.len()).map(|index| self.corners_of(CellId::new(index)));
+        self.corners = corners.collect();
+    }
+
+    fn corners_of(&self, cell: CellId) -> [Option<Corner>; 4] {
+        let square = self.cell(cell).square;
+        [(-1, -1), (1, -1), (-1, 1), (1, 1)].map(|(column, row)| {
+            let to = self.beside(square, (column, row))?;
+            let linked = |side| {
+                let beside = self.beside(square, side);
+                let links = self.links(cell).iter().copied();
+                links.filter(move |link| Some(self.cell(*link).square) == beside)
+            };
+            linked((column, 0)).find_map(|one| {
+                let mut ends = self.links(one).iter().copied();
+                ends.find_map(|end| {
+                    let other = linked((0, row)).find(|&other| self.is_linked(other, end))?;
+                    (self.cell(end).square == to).then_some(Corner {
+                        to: end,
+                        beside: [one, other],
+                    })
+                })
+            })
+        })
+    }
+
+    /// The cells that one gets to from this one across a corner of its square.
+    pub(super) fn corners(&self, cell: CellId) -> impl Iterator<Item = CellId> {
+        let corners = self.corners.get(cell.index()).into_iter().flatten();
+        let open = corners.flatten().filter(|corner| {
+            let mut beside = corner.beside.iter();
+            beside.all(|&cell| self.is_walkable(cell))
+        });
+        open.map(|corner| corner.to)
     }
 
     /// The exits that the player is kept away from.
@@ -456,6 +506,15 @@ impl WalkMap {
             && cell.state == State::Open
         {
             cell.state = State::Blocked;
+            self.has_changed();
+        }
+    }
+
+    pub(crate) fn unblock(&mut self, cell: CellId) {
+        if let Some(cell) = self.cells.get_mut(cell.index())
+            && cell.state == State::Blocked
+        {
+            cell.state = State::Open;
             self.has_changed();
         }
     }
@@ -561,6 +620,11 @@ impl WalkMap {
     /// what is around it, but not behind walls or on other levels. Begins with the cell itself.
     // Utils-Pathing.au3: PathingCellsWithin
     pub fn cells_within(&self, start: CellId, steps: u32, distance: f32) -> Vec<CellId> {
+        self.spread(start, steps, distance, &mut vec![false; self.cells.len()])
+    }
+
+    /// The same. Notes in `is_met` which cells they are.
+    fn spread(&self, start: CellId, steps: u32, distance: f32, is_met: &mut [bool]) -> Vec<CellId> {
         if !self.is_walkable(start) {
             return Vec::new();
         }
@@ -572,15 +636,14 @@ impl WalkMap {
             let columns = reach.get(row.abs_diff(other_row) as usize);
             columns.is_some_and(|columns| column.abs_diff(other_column) <= *columns)
         };
-        let mut is_met = vec![false; self.cells.len()];
         is_met[start.index()] = true;
         let mut met = vec![start];
         let mut from = 0;
         for _ in 0..steps {
             let to = met.len();
             for index in from..to {
-                for &(next, _) in ground.links(met[index]) {
-                    if !is_met[next.index()] && is_near(next) {
+                for &next in self.links(met[index]) {
+                    if !is_met[next.index()] && is_near(next) && self.is_walkable(next) {
                         is_met[next.index()] = true;
                         met.push(next);
                     }
@@ -609,9 +672,18 @@ impl WalkMap {
         reach
     }
 
-    /// What a player on a cell sees who sees so far.
+    /// What a player on a cell sees who sees so far. That is also what lies above or below, because the compass knows no levels.
     pub(crate) fn cells_seen_from(&self, cell: CellId, cover: f32) -> Vec<CellId> {
-        self.cells_within(cell, self.steps_in_sight(cover), cover)
+        let mut is_met = vec![false; self.cells.len()];
+        let mut seen = self.spread(cell, self.steps_in_sight(cover), cover, &mut is_met);
+        for index in 0..seen.len() {
+            for other in self.cells_of(self.cell(seen[index]).square) {
+                if self.is_walkable(other) && !std::mem::replace(&mut is_met[other.index()], true) {
+                    seen.push(other);
+                }
+            }
+        }
+        seen
     }
 
     /// Ways on the squares are up to 1.4 times longer than straight lines.

@@ -25,10 +25,10 @@ fn cell(map: &WalkMap, x: f32, y: f32, plane: u32) -> CellId {
     map.cell_at(at(x, y), plane).unwrap()
 }
 
-/// Number of steps between two points on the first plane.
-fn steps(map: &WalkMap, from: Position, to: Position) -> Option<usize> {
+/// Length of the way between two points on the first plane: 200 to a square beside, and 280 to one at a corner.
+fn length(map: &WalkMap, from: Position, to: Position) -> Option<f32> {
     let search = map.search_from(map.cell_at(from, 0)?);
-    search.steps_to(map.cell_at(to, 0)?)
+    search.length_to(map.cell_at(to, 0)?).map(f32::round)
 }
 
 fn point(x: f32, y: f32, plane: u32) -> Waypoint {
@@ -65,8 +65,13 @@ fn a_way_goes_around_a_wall() {
     let from = at(300.0, 100.0);
     let search = map.search_from(cell(&map, from.x, from.y, 0));
     let to = cell(&map, 1_100.0, 100.0, 0);
-    // 4 to the right, 3 up and 3 down
-    assert_eq!(search.steps_to(to), Some(10));
+    // Up to the opening are 3 squares and 1 to the side, one of them across a corner. The same down again, and 2 to the right in
+    // between. The corners of the wall cannot be cut
+    let up = 2.0 * 200.0 + 280.0;
+    assert_eq!(
+        length(&map, from, at(1_100.0, 100.0)),
+        Some(2.0 * up + 400.0)
+    );
     let way = map.way_to(&search, to);
     assert!(stays_on(&lines, from, &way), "{way:?}");
     assert_eq!(way.last(), Some(&point(1_100.0, 100.0, 0)));
@@ -77,10 +82,21 @@ fn a_way_goes_around_a_wall() {
 #[test]
 fn ways_keep_off_walls() {
     let map = map(&Ground::drawn(&["#########"; 5]));
-    // Along the lower wall it costs 8 * 4 = 32 with 8 steps. Through the middle, where a cell costs 1, it is
-    // 4 + 2 + 2 + 5 * 1 + 2 + 2 + 4 + 4 = 25 with 4 steps more
+    // A step costs its length times what both cells cost: 4 at the wall, 2 in the next row and 1 in the middle. The 8 steps along
+    // the lower wall cost 8 * 200 * 8 = 12800. Through the middle it is 280 * (6 + 3 + 3 + 6) + 4 * 200 * 2 = 6640
     let (from, to) = (at(100.0, 100.0), at(1_700.0, 100.0));
-    assert_eq!(steps(&map, from, to), Some(12));
+    assert_eq!(length(&map, from, to), Some(4.0 * 280.0 + 4.0 * 200.0));
+}
+
+#[test]
+fn a_way_across_open_ground_is_straight() {
+    let map = map(&Ground::drawn(&["###############"; 15]));
+    let (from, to) = (at(900.0, 900.0), at(2_100.0, 2_100.0));
+    // 6 squares, each across a corner. Around the corners it would be 12
+    assert_eq!(length(&map, from, to), Some(6.0 * 280.0));
+    let search = map.search_from(cell(&map, from.x, from.y, 0));
+    let way = map.way_to(&search, cell(&map, to.x, to.y, 0));
+    assert_eq!(way, [point(2_100.0, 2_100.0, 0)]);
 }
 
 /// Two banks with a street between them, and a bridge from bank to bank.
@@ -121,7 +137,7 @@ fn planes_without_a_portal_are_not_joined() {
     let search = map.search_from(cell(&map, 700.0, 100.0, 0));
     assert!(!search.is_reached(cell(&map, 700.0, 300.0, 1)));
     let north = cell(&map, 700.0, 900.0, 0);
-    assert_eq!(search.steps_to(north), None);
+    assert_eq!(search.length_to(north), None);
     assert_eq!(map.way_to(&search, north), []);
 }
 
@@ -134,7 +150,7 @@ fn planes_over_each_other_are_joined_only_near_their_portal() {
     // The portal reaches half a square further, so one gets to the other plane between the second and the third square: 3 down
     // to the third, 1 to the second of the other plane, 4 up
     let above = cell(&map, 100.0, 1_100.0, 1);
-    assert_eq!(search.steps_to(above), Some(8));
+    assert_eq!(search.length_to(above), Some(8.0 * 200.0));
 }
 
 #[test]
@@ -168,7 +184,7 @@ fn a_passage_narrower_than_a_square_is_found() {
     };
     let map = map(&rooms().trapezoid(passage));
     let (from, to) = (at(500.0, 500.0), at(500.0, 1_100.0));
-    assert!(steps(&map, from, to).is_some());
+    assert!(length(&map, from, to).is_some());
     // One walks to the middle of the passage, not into the wall
     let search = map.search_from(cell(&map, 500.0, 500.0, 0));
     let way = map.way_to(&search, cell(&map, 500.0, 900.0, 0));
@@ -193,10 +209,10 @@ fn squares_that_touch_only_at_their_corners_are_joined_if_the_ground_is() {
     };
     let map_of_slope = map(&Ground::drawn(&[]).trapezoid(slope));
     let (from, to) = (at(100.0, 100.0), at(700.0, 700.0));
-    assert_eq!(steps(&map_of_slope, from, to), Some(3));
+    assert_eq!(length(&map_of_slope, from, to), Some(3.0 * 280.0));
 
     let two_rooms = map(&Ground::drawn(&[".#", "#."]));
-    assert_eq!(steps(&two_rooms, from, at(300.0, 300.0)), None);
+    assert_eq!(length(&two_rooms, from, at(300.0, 300.0)), None);
 }
 
 #[test]
@@ -277,20 +293,20 @@ fn ways_go_around_blocked_cells() {
     let lines = ["#########", ".#.....#.", "#########"];
     let mut map = map(&Ground::drawn(&lines));
     let (from, to) = (at(300.0, 100.0), at(300.0, 500.0));
-    assert_eq!(steps(&map, from, to), Some(2));
+    assert_eq!(length(&map, from, to), Some(400.0));
     let gap = cell(&map, 300.0, 300.0, 0);
     map.block(gap);
     // 6 to the other gap, 2 through it and 6 back
-    assert_eq!(steps(&map, from, to), Some(14));
+    assert_eq!(length(&map, from, to), Some(14.0 * 200.0));
     let search = map.search_from(cell(&map, from.x, from.y, 0));
     let way = map.way_to(&search, cell(&map, to.x, to.y, 0));
     assert!(stays_on(&lines, from, &way), "{way:?}");
 
     map.block(cell(&map, 1_500.0, 300.0, 0));
-    assert_eq!(steps(&map, from, to), None);
+    assert_eq!(length(&map, from, to), None);
     assert!(map.search_from(gap).reached().is_empty());
     assert_eq!(map.unblock_all(), 2);
-    assert_eq!(steps(&map, from, to), Some(2));
+    assert_eq!(length(&map, from, to), Some(400.0));
 }
 
 #[test]
@@ -299,9 +315,10 @@ fn legs_are_not_longer_than_the_limit() {
     let map = map(&Ground::drawn(&[line.as_str(); 5]));
     let search = map.search_from(cell(&map, 100.0, 500.0, 0));
     let way = map.way_to(&search, cell(&map, 4_900.0, 500.0, 0));
+    // 4800 are 3 legs, all of the same length
     let legs = [
-        point(2_100.0, 500.0, 0),
-        point(4_100.0, 500.0, 0),
+        point(1_700.0, 500.0, 0),
+        point(3_300.0, 500.0, 0),
         point(4_900.0, 500.0, 0),
     ];
     assert_eq!(way, legs);
@@ -347,7 +364,10 @@ fn nonsense_coordinates_are_left_out() {
     walkable.links.push((0, 99));
     let map = WalkMap::new(&walkable);
     assert_eq!(map.walkable_count(), 2);
-    assert_eq!(steps(&map, at(100.0, 100.0), at(300.0, 100.0)), Some(1));
+    assert_eq!(
+        length(&map, at(100.0, 100.0), at(300.0, 100.0)),
+        Some(200.0)
+    );
 
     let nothing = WalkMap::new(&Walkable::default());
     assert_eq!(nothing.nearest_walkable(at(0.0, 0.0), None, 6), None);
@@ -442,17 +462,17 @@ fn rooms_with_a_door() -> Ground {
 fn no_way_leads_through_a_door_while_it_is_closed() {
     let mut map = map(&rooms_with_a_door());
     let (below, above) = (at(300.0, 100.0), at(300.0, 1_100.0));
-    let open = steps(&map, below, above);
+    let open = length(&map, below, above);
     assert!(open.is_some());
     assert!(map.set_closed_planes(&[1]));
-    assert_eq!(steps(&map, below, above), None);
-    assert_eq!(steps(&map, above, below), None);
+    assert_eq!(length(&map, below, above), None);
+    assert_eq!(length(&map, above, below), None);
     // The room itself is as open as before
-    assert_eq!(steps(&map, below, at(500.0, 500.0)), Some(3));
+    assert_eq!(length(&map, below, at(500.0, 500.0)), Some(200.0 + 280.0));
     assert!(!map.set_closed_planes(&[1]));
     // Another door, and this one open again
     assert!(map.set_closed_planes(&[7]));
-    assert_eq!(steps(&map, below, above), open);
+    assert_eq!(length(&map, below, above), open);
 }
 
 #[test]

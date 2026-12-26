@@ -71,6 +71,8 @@ pub struct Walker {
     overtimes: u32,
     /// How often the player went to a foe and did not get to it.
     stuck_on: HashMap<AgentId, u32>,
+    /// Where the player got stuck since the last [`Walker::unblock_all`].
+    stuck_places: Vec<Position>,
     /// How often the player went nearer to a foe that it did not get at.
     went_near: HashMap<AgentId, usize>,
     /// The dead of the party that nobody revived in time.
@@ -144,6 +146,9 @@ const NO_MOVE_LIMIT: Duration = Duration::from_millis(1_500);
 const SIDESTEPS: u32 = 4;
 /// Squares that are blocked on each side of the place where the player got stuck.
 const BLOCKED_WIDTH: i8 = 2;
+/// A passage is closed if the player got stuck there so often, always this near to the same place.
+const TRIES_TO_PASS: usize = 3;
+const SAME_PLACE: f32 = 500.0;
 
 /// So long the connection may hang before the player counts as stuck, looked at so often.
 const HANG_LIMIT: Duration = Duration::from_secs(120);
@@ -178,6 +183,7 @@ impl Walker {
             unkilled: HashMap::new(),
             overtimes: 0,
             stuck_on: HashMap::new(),
+            stuck_places: Vec::new(),
             went_near: HashMap::new(),
             left_dead: HashSet::new(),
             memory: Memory::default(),
@@ -371,7 +377,7 @@ impl Walker {
         let mut target = target.filter(|&cell| search.is_reached(cell));
         if target.is_none() {
             // Maybe one of the places where the player got stuck is in the way. The next search shows it
-            let was_blocked = self.ground.unblock_all() > 0;
+            let was_blocked = self.unblock_all() > 0;
             if !was_blocked && self.has_ground_changed(watch)? {
                 self.read_again(watch)?;
                 return Ok(Walked::Stuck);
@@ -408,7 +414,7 @@ impl Walker {
         if walked == Walked::Stuck
             && let Some((at, to)) = self.stuck_at.take()
         {
-            self.block_ahead(watch.session, at, to);
+            self.block_ahead(watch.session, at, to, target);
         }
         Ok(walked)
     }
@@ -445,6 +451,7 @@ impl Walker {
         // Another map would be the reason why it cannot be read, and its ground is of no use here
         watch.check_map()?;
         (self.ground, self.mark) = read?;
+        self.stuck_places.clear();
         self.forget_tour();
         self.forget_foes();
         Ok(())
@@ -612,15 +619,40 @@ impl Walker {
 
     /// The player ran into something that the ground does not show. Blocks a stretch across its way, one and two squares
     /// ahead, so that the next way does not lead along it square by square.
+    ///
+    /// In a narrow passage that would close off all that lies behind it. There it only blocks what is straight ahead, or nothing
+    /// if that closes it too, and only believes in the third time that nobody gets through.
     // AutoSweep.au3: AutoSweepBlockAhead
-    fn block_ahead(&mut self, session: &Session, at: Position, to: Waypoint) {
+    fn block_ahead(&mut self, session: &Session, at: Position, to: Waypoint, target: CellId) {
         session.info(format!(
             "Stuck at {:.0}, {:.0}, looking for another way",
             at.x, at.y
         ));
+        let before = self.stuck_places.iter();
+        let times = before.filter(|place| place.distance_to(at) <= SAME_PLACE);
+        let is_closed = times.count() + 1 >= TRIES_TO_PASS;
+        self.stuck_places.push(at);
+        for width in [BLOCKED_WIDTH, 0] {
+            let cells = self.cells_ahead(at, to, width);
+            for &cell in &cells {
+                self.ground.block(cell);
+            }
+            let from = self.ground.nearest_walkable(at, Some(to.plane), NEAR);
+            let leads_to_target = |from| self.ground.search_from(from).is_reached(target);
+            if is_closed || from.is_some_and(leads_to_target) {
+                return;
+            }
+            for cell in cells {
+                self.ground.unblock(cell);
+            }
+        }
+    }
+
+    /// The cells across a way, one and two squares ahead, that are open. `width` is that to each side.
+    fn cells_ahead(&self, at: Position, to: Waypoint, width: i8) -> Vec<CellId> {
         let distance = at.distance_to(to.position);
         if distance < 1.0 {
-            return;
+            return Vec::new();
         }
         let (x, y) = (
             (to.position.x - at.x) / distance,
@@ -628,17 +660,23 @@ impl Walker {
         );
         let own = self.ground.cell_at(at, to.plane);
         let size = self.ground.square_size();
-        for squares in [1.0, 2.0] {
+        let places = [1.0, 2.0].into_iter().flat_map(|squares| {
             let ahead = distance.min(squares * size);
-            for side in -BLOCKED_WIDTH..=BLOCKED_WIDTH {
+            (-width..=width).map(move |side| {
                 let side = f32::from(side) * size;
-                let place = Position::new(at.x + x * ahead - y * side, at.y + y * ahead + x * side);
-                let cell = self.ground.cell_at(place, to.plane);
-                if let Some(cell) = cell.filter(|_| cell != own) {
-                    self.ground.block(cell);
-                }
-            }
-        }
+                Position::new(at.x + x * ahead - y * side, at.y + y * ahead + x * side)
+            })
+        });
+        let cells = places.filter_map(|place| self.ground.cell_at(place, to.plane));
+        cells
+            .filter(|&cell| Some(cell) != own && self.ground.is_walkable(cell))
+            .collect()
+    }
+
+    /// Everywhere where the player got stuck it may try again. Returns how many cells were blocked.
+    fn unblock_all(&mut self) -> usize {
+        self.stuck_places.clear();
+        self.ground.unblock_all()
     }
 
     fn revive_fallen(
@@ -910,7 +948,7 @@ impl Walker {
         let range = self.sight().max(CHEST_RANGE);
         let way = |chest: &Agent| {
             let cell = self.cell_near(search, chest)?;
-            let length = search.steps_to(cell)? as f32 * self.ground.square_size();
+            let length = search.length_to(cell)?;
             // The last steps are in a straight line
             let is_good = length <= CHEST_WALK * range
                 && !self.leads_past_exit(self.ground.center(cell), chest.position);
