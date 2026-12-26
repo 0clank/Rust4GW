@@ -5,6 +5,7 @@ use std::time::Duration;
 use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::eager::liking;
+use super::units::Mark;
 use super::{THINK, World};
 use crate::fight::{
     AddedArmor, Against, Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
@@ -462,10 +463,11 @@ fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
 }
 
 impl World {
-    /// Whom a spirit or minion of the party attacks next, of those that it can.
+    /// Whom a spirit or minion of the party attacks next, of those that it can. `among` has all that it could perhaps.
     pub(super) fn whom_summons_attack(
         &mut self,
         index: usize,
+        among: &[usize],
         can: impl Fn(&Unit) -> bool,
     ) -> Option<usize> {
         let own = &self.units[index];
@@ -486,11 +488,16 @@ impl World {
             };
             same && unit.is_up() && !unit.is_against(own) && unit.id() != own.id()
         };
-        let mates = self.units.iter().filter(|unit| is_mate(unit));
+        let made = self.units.with(if is_minion {
+            Mark::Minion
+        } else {
+            Mark::Spirit
+        });
+        let mates = made.map(|(_, unit)| unit).filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
         let fights = |unit: &Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
-        let units = self.units.iter().enumerate();
-        let targets: Vec<_> = units
+        let able = among.iter().map(|&it| (it, &self.units[it]));
+        let targets: Vec<_> = able
             .filter(|(_, unit)| can(unit))
             .map(|(index, unit)| {
                 let lost = (1.0 - unit.health_part()).clamp(0.0, 1.0);
@@ -520,7 +527,10 @@ impl World {
         } else {
             self.one_of(&targets)
         };
-        self.units[index].aim = chosen.map(|it| self.units[it].id());
+        let aim = chosen.map(|it| self.units[it].id());
+        if self.units[index].aim != aim {
+            self.units[index].aim = aim;
+        }
         chosen
     }
 
@@ -972,7 +982,10 @@ impl World {
         skill.aim == Aim::Foe
             && skill.kind != SkillKind::Attack
             && skill.range <= NEAR
-            && self.units.iter().enumerate().any(is_there)
+            && self
+                .units
+                .near(own.agent.position, skill.range)
+                .any(is_there)
     }
 
     /// Whether somebody is there whom a skill harms that is only for those around whoever uses it. Nothing for all other skills.
@@ -992,12 +1005,10 @@ impl World {
         let deeds = skill.deeds.iter().filter(|deed| !recharges(deed));
         let ranges: Option<Vec<_>> = deeds.map(range).collect();
         let far = ranges?.into_iter().fold(0.0, f32::max);
-        let mut units = self.units.iter();
-        Some(
-            units.any(|unit| {
-                unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(own) <= far
-            }),
-        )
+        let mut units = self.units.near(own.agent.position, far);
+        Some(units.any(|(_, unit)| {
+            unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(own) <= far
+        }))
     }
 
     /// Whether a part of the skill needs something of the target, or little own health, that is not so now.
@@ -1045,24 +1056,23 @@ impl World {
         let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestAnySpirit);
         let mut parts = HEALS_BELOW.iter().filter(|_| own.is_party());
         let its = parts.find(|(id, _)| *id == skill.data.id);
-        let is_fight = aim.is_some() || self.units.iter().any(Unit::fights_party);
+        let is_fight = || aim.is_some() || self.is_party_in_fight();
         let (id, in_fights) = HEALS_BELOW_IN_FIGHTS;
         let below = match its {
-            Some(_) if is_fight && skill.data.id == id => in_fights,
+            Some(_) if skill.data.id == id && is_fight() => in_fights,
             Some((_, below)) => *below,
             None => own.heals_below(),
         };
+        // Whoever is an ally is so close
+        let near = || self.units.near(own.agent.position, range::SPIRIT);
         let hurt = |spirits: bool| -> Vec<usize> {
-            let those = self.units.iter().enumerate().filter(|(_, unit)| {
-                unit.is_up()
-                    && unit.health / unit.most_health() < below
-                    && if spirits {
-                        unit.spirit.as_ref().is_some_and(|it| it.master == me)
-                    } else {
-                        can_get(unit)
-                    }
-            });
-            those.map(|(index, _)| index).collect()
+            let is_hurt = |unit: &Unit| unit.is_up() && unit.health / unit.most_health() < below;
+            let is_own = |unit: &Unit| unit.spirit.as_ref().is_some_and(|it| it.master == me);
+            let own_spirits = self.units.with(Mark::Spirit);
+            let own_spirits = own_spirits.filter(|(_, it)| spirits && is_own(it));
+            let allies = near().filter(|(_, it)| !spirits && can_get(it));
+            let hurt = own_spirits.chain(allies).filter(|(_, it)| is_hurt(it));
+            hurt.map(|(index, _)| index).collect()
         };
 
         if let Some(below) = waits_for_wounds(own, skill) {
@@ -1072,8 +1082,7 @@ impl World {
             {
                 return None;
             }
-            let those = self.units.iter().enumerate();
-            let those = those
+            let those = near()
                 .filter(|(_, unit)| can_get(unit) && unit.health_part() < below && !has_it(unit));
             let those: Vec<_> = those.map(|(target, _)| target).collect();
             return self.whom_to_heal(index, &those).map(|it| (2, it));
@@ -1085,8 +1094,7 @@ impl World {
         // least health 101, where 100 are by chance
         let with_one = |wanted: fn(&Staying) -> bool, by_count: bool| {
             let count = |unit: &Unit| unit.staying.iter().filter(|it| wanted(it)).count();
-            let all = self.units.iter().enumerate();
-            let all = all.filter(|(_, it)| can_get(it) && count(it) > 0);
+            let all = near().filter(|(_, it)| can_get(it) && count(it) > 0);
             let mut all: Vec<_> = all.map(|(target, it)| (target, count(it))).collect();
             if own.is_party() && by_count {
                 let most = all.iter().map(|(_, count)| *count).max();
@@ -1104,9 +1112,7 @@ impl World {
 
         if does(|does| matches!(does, Does::Revive { .. } | Does::ReviveByAllies { .. })) {
             // Those who can revive others come first
-            let mut dead = self.units.iter().enumerate();
-            let dead = dead
-                .by_ref()
+            let dead = near()
                 .filter(|(_, unit)| is_ally(unit) && unit.agent.is_dead())
                 .min_by_key(|(_, unit)| !unit.can_revive());
             return Some((0, dead?.0));
@@ -1155,7 +1161,7 @@ impl World {
             // https://wiki.guildwars.com/wiki/Spirit_Transfer: heroes use it within casting range of a spirit, also of the other side
             let has_spirit = self.spirit_to_drain(index).is_some();
             // Of 480 recorded uses of Spirit Transfer 2 were outside of a fight
-            if costs_spirit && own.is_party() && !is_fight {
+            if costs_spirit && own.is_party() && !is_fight() {
                 return None;
             }
             if !skill.heals_aside && skill.deeds.iter().any(Deed::heals_target) {
@@ -1172,7 +1178,7 @@ impl World {
                     return ill.map(|target| (HEALING, target));
                 }
                 let (id, often) = FOR_WOUNDS_TOO;
-                let is_seldom = own.is_party() && is_fight && !is_dying && skill.data.id == id;
+                let is_seldom = own.is_party() && skill.data.id == id && !is_dying && is_fight();
                 let thinks = !is_seldom || luck < often;
                 let hurt = hurt(false);
                 if !hurt.is_empty() && thinks && (has_spirit || !costs_spirit) {
@@ -1197,15 +1203,14 @@ impl World {
                 // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will prioritize targets with foes in range. The AI will only use
                 // this on party members, not other allies"
                 if does(|does| matches!(does, Does::Damage(..))) {
-                    let units = self.units.iter().enumerate();
                     let hexed =
-                        units.filter(|(_, unit)| can_get(unit) && unit.staying.iter().any(is_hex));
+                        near().filter(|(_, unit)| can_get(unit) && unit.staying.iter().any(is_hex));
                     // Of 85 recorded ones for one of several with foes near somebody 89% were on the one with the most of them, and
                     // the player got 5 of 80 although it was hexed too
                     let foes_beside = |unit: &Unit| {
-                        let foes = self.units.iter();
-                        let near = foes.filter(|it| it.can_be_hurt() && it.is_against(unit));
-                        near.filter(|it| it.distance_to(unit) <= range::exact::NEARBY)
+                        let near = self.units.near(unit.agent.position, range::exact::NEARBY);
+                        let foes = near.filter(|(_, it)| it.can_be_hurt() && it.is_against(unit));
+                        foes.filter(|(_, it)| it.distance_to(unit) <= range::exact::NEARBY)
                             .count()
                     };
                     let chosen = hexed.min_by_key(|(target, unit)| {
@@ -1215,11 +1220,13 @@ impl World {
                 }
                 // 86 of 363 recorded ones were on minions
                 let on_minion = || {
-                    self.units.iter().position(|unit| {
+                    let mut minions = self.units.with(Mark::Minion);
+                    let hexed = minions.find(|(_, unit)| {
                         let is_ours = unit.minion.is_some() && !unit.is_against(own);
                         let is_near = unit.is_up() && unit.distance_to(own) <= range::SPIRIT;
                         is_ours && is_near && unit.staying.iter().any(is_hex)
-                    })
+                    });
+                    hexed.map(|(index, _)| index)
                 };
                 let hexed = with_one(is_hex, false).or_else(on_minion);
                 return hexed.map(|target| (3, target));
@@ -1232,8 +1239,7 @@ impl World {
             let is_for_other = skill.deeds.iter().any(|deed| deed.to == To::Target);
             if gives_energy && is_for_other {
                 let part = |unit: &Unit| unit.energy / unit.max_energy.max(1) as f32;
-                let units = self.units.iter().enumerate();
-                let tired = units.filter(|(_, unit)| {
+                let tired = near().filter(|(_, unit)| {
                     // Not one of 1,104 recorded uses of Blood is Power was for an ally outside of the party
                     let is_one_of_us = unit.is_party() || !own.is_party();
                     let is_tired = unit.max_energy > 0 && part(unit) < TIRED;
@@ -1447,8 +1453,7 @@ impl World {
                     let is_hurt = !has_to_be_hurt || unit.health_part() < below;
                     can_get(unit) && is_attacked && is_hurt && !has_it(unit) && !has_weapon
                 };
-                let units = self.units.iter().enumerate();
-                let mut without = units.filter(|(_, unit)| gets_it(unit));
+                let mut without = near().filter(|(_, unit)| gets_it(unit));
                 // Foes use it as often as what heals at once: 58 Weapons of Warding and 75 Soothing Memories were recorded
                 if has_to_be_hurt {
                     let part = |unit: &Unit| unit.health_part();
@@ -1526,8 +1531,9 @@ impl World {
             1
         };
         let foes_beside = |unit: &Unit| {
-            let foes = self.units.iter();
-            foes.filter(|it| it.can_be_hurt() && it.is_against(unit))
+            let foes = self.units.near(unit.agent.position, range::exact::ADJACENT);
+            foes.map(|(_, it)| it)
+                .filter(|it| it.can_be_hurt() && it.is_against(unit))
                 .filter(|it| it.distance_to(unit) <= range::exact::ADJACENT)
                 .count()
         };
@@ -1584,7 +1590,7 @@ impl World {
                         .is_some_and(|it| it.skill.data.id == skill.data.id)
             })
         };
-        let mut others = self.units.iter().enumerate();
+        let mut others = self.units.with(Mark::Casts);
         skill.aim == Aim::Foe
             && others.any(|(other, unit)| other != index && !unit.is_against(own) && is_it(unit))
     }
@@ -1595,8 +1601,8 @@ impl World {
         let spirit = self.nearest_spirit(index).map(|it| &self.units[it]);
         let is_near = |unit: &Unit| unit.distance_to(own) <= range::exact::SPELL;
         let foe_near = |to: &Unit, far: f32| {
-            let mut units = self.units.iter();
-            units.any(|unit| {
+            let mut units = self.units.near(to.agent.position, far);
+            units.any(|(_, unit)| {
                 unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(to) <= far
             })
         };
@@ -1793,7 +1799,7 @@ impl World {
             if has_none(&self.units[aim]) {
                 return Some(aim);
             }
-            let units = self.units.iter().enumerate();
+            let units = self.units.near(own.agent.position, skill.range);
             let others: Vec<_> = units
                 .filter(|(_, unit)| has_none(unit))
                 .map(|(it, _)| it)
@@ -1827,7 +1833,7 @@ impl World {
                         .iter()
                         .any(|it| it.kind == SkillKind::Enchantment))
         };
-        let units = self.units.iter().enumerate();
+        let units = self.units.near(own.agent.position, skill.range);
         let fitting: Vec<_> = units
             .filter(|(_, unit)| fits(unit))
             .map(|(it, _)| it)
@@ -1849,7 +1855,7 @@ impl World {
                     && (unit.spirit.is_some() || unit.has_from(skill.data.id, None)))
         };
         let is_summoned = |unit: &Unit| unit.spirit.is_some() || unit.minion.is_some();
-        let units = || self.units.iter().enumerate();
+        let units = || self.units.near(own.agent.position, skill.range);
         let by_health = |a: &(usize, &Unit), b: &(usize, &Unit)| {
             a.1.health_part().total_cmp(&b.1.health_part())
         };
@@ -1886,7 +1892,10 @@ impl World {
             .iter()
             .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }))
             || own.is_foe() && !self.hard_mode && skill.data.id == SAVAGE_SHOT;
-        self.units.iter().position(|unit| {
+        let mut near = self
+            .units
+            .near(own.agent.position, skill.range + range::ADJACENT);
+        let found = near.find(|(_, unit)| {
             let cast = if own.is_party() {
                 let seen = unit.last_cast.filter(|(cast, at)| {
                     let is_seen = *at + late >= now && cast.begun_at + late <= now;
@@ -1905,7 +1914,8 @@ impl World {
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
                 && !(own.is_party() && kind == Some(SkillKind::Attack))
-        })
+        });
+        found.map(|(index, _)| index)
     }
 
     /// Spells of the other side do nothing to some.

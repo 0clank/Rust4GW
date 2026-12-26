@@ -88,25 +88,7 @@ impl Unit {
     /// dies of that.
     pub fn change_most_by(&mut self, health: i32, energy: i32) {
         let old = (self.max_health as i32, self.max_energy as i32);
-        let raw = (
-            old.0 - self.toll.most.0 + health,
-            old.1 - self.toll.most.1 + energy,
-        );
-        // Those without a fighter do not have the numbers of the game
-        self.toll.most = match self.fighter.is_some() && self.has_morale() {
-            true => {
-                let part = |base: f32| (base * self.toll.morale as f32 / 100.0).round() as i32;
-                let base = self.base();
-                // At least 1 is always left
-                (
-                    part(base.0).max((1 - raw.0).min(0)),
-                    part(base.1).max((1 - raw.1).min(0)),
-                )
-            }
-            false => (0, 0),
-        };
-        self.max_health = (raw.0 + self.toll.most.0).max(0) as u32;
-        self.max_energy = (raw.1 + self.toll.most.1).max(0) as u32;
+        (self.toll.most, self.max_health, self.max_energy) = self.most_with(health, energy);
         self.agent.max_health = self.max_health;
         self.agent.max_energy = self.max_energy;
         if self.is_up() {
@@ -119,6 +101,37 @@ impl Unit {
             // https://wiki.guildwars.com/wiki/Energy: this can leave less than nothing
             self.energy += more_energy as f32;
         }
+    }
+
+    /// Whether [`Self::change_most_by`] nothing would change nothing.
+    pub fn has_its_most(&self) -> bool {
+        let agent = &self.agent;
+        self.most_with(0, 0) == (self.toll.most, self.max_health, self.max_energy)
+            && (agent.max_health, agent.max_energy) == (self.max_health, self.max_energy)
+    }
+
+    /// What of them comes from morale, and the maximum health and energy, if they change by so much apart from that.
+    fn most_with(&self, health: i32, energy: i32) -> ((i32, i32), u32, u32) {
+        let old = (self.max_health as i32, self.max_energy as i32);
+        let raw = (
+            old.0 - self.toll.most.0 + health,
+            old.1 - self.toll.most.1 + energy,
+        );
+        // Those without a fighter do not have the numbers of the game
+        let most = match self.fighter.is_some() && self.has_morale() {
+            true => {
+                let part = |base: f32| (base * self.toll.morale as f32 / 100.0).round() as i32;
+                let base = self.base();
+                // At least 1 is always left
+                (
+                    part(base.0).max((1 - raw.0).min(0)),
+                    part(base.1).max((1 - raw.1).min(0)),
+                )
+            }
+            false => (0, 0),
+        };
+        let sum = |raw: i32, more: i32| (raw + more).max(0) as u32;
+        (most, sum(raw.0, most.0), sum(raw.1, most.1))
     }
 
     pub fn has_worst_morale(&self) -> bool {

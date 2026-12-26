@@ -6,6 +6,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
 use super::contagion::is_of_same_kind;
 use super::shots::lands_after;
+use super::units::{Due, Mark, shown_of};
 use super::{Happened, THINK, TICK, World};
 use crate::fight::{
     AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard,
@@ -38,7 +39,7 @@ const SPIRIT_AIMS: Duration = ms(820);
 /// were hit as if they had no shell.
 const CRITICALS_OF_SPIRITS: f32 = 0.05;
 /// More arrows than this do not count.
-const MOST_PIPS: f32 = 10.0;
+pub(super) const MOST_PIPS: f32 = 10.0;
 /// What takes armor away does not go below this.
 const LEAST_BY_LESS_ARMOR: i32 = 60;
 /// https://wiki.guildwars.com/wiki/Cracked_Armor
@@ -303,11 +304,32 @@ impl World {
     /// Attacks that land now, spirits, what ends, and what was to happen later.
     pub(super) fn fight_on(&mut self) {
         let now = self.now;
-        for index in 0..self.units.len() {
-            if !self.units[index].is_up() {
+        let end = self.units.len();
+        let mut from = 0;
+        loop {
+            let is_other_title = from == 0 && end > 0 && !self.shows_title_and_food();
+            let next = match is_other_title {
+                true => Some(0),
+                false => self.units.next(Due::Fight, from, end, now),
+            };
+            let Some(index) = next else {
+                break;
+            };
+            from = index + 1;
+            let brief = self.units.brief(index);
+            if brief.fights_at > now && !is_other_title {
+                if brief.haunts_at <= now {
+                    self.act_as_spirit(index);
+                }
                 continue;
             }
-            self.units[index].end_copies(now);
+            if self.units[index]
+                .skills
+                .iter()
+                .any(|it| it.copied.is_some())
+            {
+                self.units[index].end_copies(now);
+            }
             self.end_form(index);
             self.keep_side(index);
             self.comes_to_rest(index);
@@ -315,24 +337,30 @@ impl World {
             if self.units[index].is_moving() {
                 self.count_down(index, When::Moves);
             }
-            self.units[index].change_ranks();
+            if self.units[index].new_ranks().is_some() {
+                self.units[index].change_ranks();
+            }
             self.change_most(index);
             self.tell_apart(index);
             self.end_chains(index);
-            let unit = &mut self.units[index];
+            let unit = &self.units[index];
             if unit.down_until > Duration::ZERO && unit.down_until <= now {
+                let unit = &mut self.units[index];
                 unit.down_until = Duration::ZERO;
                 if unit.agent.is_knocked_down() {
                     unit.agent.model_state = 0;
                 }
             }
-            if let Some(swing) = unit.swing.take_if(|swing| swing.lands <= now)
-                && let Some(target) = self.find(swing.target)
-                && self.units[target].is_up()
-            {
-                self.let_go(index, target);
+            let swing = self.units[index].swing.filter(|it| it.lands <= now);
+            if let Some(swing) = swing {
+                self.units[index].swing = None;
+                let target = self.find(swing.target);
+                if let Some(target) = target.filter(|it| self.units[*it].is_up()) {
+                    self.let_go(index, target);
+                }
             }
             self.act_as_spirit(index);
+            self.units.has_fought(index);
         }
         self.land_shots();
         self.land_second_strikes();
@@ -809,7 +837,8 @@ impl World {
         if unit.spirit.is_some() {
             return None;
         }
-        self.units.iter().enumerate().find_map(|(index, spirit)| {
+        let mut spirits = self.units.with(Mark::Spirit);
+        spirits.find_map(|(index, spirit)| {
             let state = spirit.spirit.as_ref()?;
             let guard = state.is.guards?;
             // https://wiki.guildwars.com/wiki/Displacement: its effect comes with a delay
@@ -953,7 +982,9 @@ impl World {
 
     /// The most health and energy change with what is true for now. What is left of them changes with it.
     fn change_most(&mut self, index: usize) {
-        self.units[index].change_wound();
+        if self.units[index].wound_now().is_some() {
+            self.units[index].change_wound();
+        }
         let own = &self.units[index];
         let Some(fighter) = own.fighter.as_ref() else {
             return;
@@ -1009,6 +1040,9 @@ impl World {
             Some(most) => most as i32 - (own.max_energy as i32 - own.for_now.1),
             None => (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0)),
         };
+        if own.for_now == (health, energy) && own.has_its_most() {
+            return;
+        }
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
         unit.change_most_by(health - old.0, energy - old.1);
@@ -1694,6 +1728,10 @@ impl World {
 
     /// Something was avoided because of what somebody has on.
     fn count_down(&mut self, index: usize, when: When) {
+        let mut staying = self.units[index].staying.iter();
+        if !staying.any(|it| it.stay.counts == Some(when)) {
+            return;
+        }
         let now = self.now;
         for staying in &mut self.units[index].staying {
             if staying.stay.counts == Some(when)
@@ -2197,10 +2235,8 @@ impl World {
 
     pub(super) fn nearest_spirit(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
-        let spirits = self
-            .units
-            .iter()
-            .enumerate()
+        let spirits = self.units.with(Mark::Spirit);
+        let spirits = spirits
             .filter(|(_, unit)| unit.spirit.is_some() && unit.is_up() && !unit.is_against(own));
         spirits
             .min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)))
@@ -2210,7 +2246,7 @@ impl World {
     /// The nearest spirit, whoever made it.
     pub(super) fn spirit_to_drain(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
-        let units = self.units.iter().enumerate();
+        let units = self.units.with(Mark::Spirit);
         let spirits = units.filter(|(_, it)| it.spirit.is_some() && it.is_up());
         spirits
             .map(|(index, it)| (index, it.distance_to(own)))
@@ -3745,7 +3781,7 @@ impl World {
     // https://wiki.guildwars.com/wiki/Ancestors%27_Rage: "Similar to other skills with an end effect, if the target dies before this skill
     // ends, the end effect will trigger upon death". Balthazar's Rage, Shatterstone and Kitah's Burden have the same on their pages
     pub(super) fn end_at_death(&mut self, index: usize) {
-        let staying = std::mem::take(&mut self.units[index].staying);
+        let staying = std::mem::take(&mut *self.units[index].staying);
         if self.depth >= DEEPEST {
             return;
         }
@@ -4257,6 +4293,9 @@ impl World {
 
     /// Those who fight have their pets beside them, except when they are dead.
     pub(super) fn call_pets(&mut self) {
+        if !self.units.is_there(Mark::HasPet) {
+            return;
+        }
         for index in 0..self.units.len() {
             let unit = &self.units[index];
             let has_one = unit.fighter.as_ref().is_some_and(|it| it.pet.is_some());
@@ -4425,7 +4464,8 @@ impl World {
                 && self.are_foes(owner, *index)
                 && made.is_none_or(|at| now >= at + COUNTS_FOR_TRAPS)
         };
-        let near = (0..self.units.len()).filter(sets_off);
+        let near = self.units.near(at, SETS_OFF_TRAP);
+        let near = near.map(|(index, _)| index).filter(sets_off);
         let near: Vec<_> = near.map(|it| self.units[it].id()).collect();
         if let LaidWhat::Trap(trap) = &mut self.laid[place].what {
             if near.iter().any(|it| !trap.near.contains(it)) {
@@ -4522,12 +4562,14 @@ impl World {
         let until = self.now + stay.lasts;
         let (skill, kind) = by.cause;
         let from = self.units[by.index].id();
-        let has_it = self.units[index]
-            .staying
-            .iter_mut()
-            .find(|it| it.skill == skill && it.kind == kind && it.stay.condition == stay.condition);
+        let is_same = |it: &Staying| {
+            it.skill == skill && it.kind == kind && it.stay.condition == stay.condition
+        };
+        let has_it = self.units[index].staying.iter().position(is_same);
         match has_it {
-            Some(staying) => staying.until = staying.until.max(until),
+            // Nothing else is different because of that, and when it ends is found out in time
+            Some(place) if self.units[index].staying[place].until >= until => {}
+            Some(place) => self.units.quietly(index).staying[place].until = until,
             None => self.units[index].staying.push(Staying {
                 skill,
                 kind,
@@ -4703,7 +4745,8 @@ impl World {
             return self.whom_foes_attack(index, SPIRITS_SHOOT);
         }
         let at = self.units[index].agent.position;
-        self.whom_summons_attack(index, |unit| {
+        let fought = self.units.fought();
+        self.whom_summons_attack(index, &fought, |unit| {
             let away = unit.agent.position.distance_to(at);
             unit.can_be_hurt() && unit.is_fought() && away <= SPIRITS_SHOOT
         })
@@ -4715,7 +4758,7 @@ impl World {
         let seconds = THINK.as_secs_f32();
         let kept = self.upkeep_of(index);
         let from_others = self.pips_from_others(index);
-        let unit = &mut self.units[index];
+        let unit = self.units.recovers(index);
         let Some(fighter) = &unit.fighter else {
             return;
         };
@@ -4779,6 +4822,7 @@ impl World {
         let is_drained = unit.energy <= 0.0 && unit.max_energy > 0;
         let has_any = !unit.staying.is_empty();
         let is_dead = unit.health <= 0.0 && pips < 0.0;
+        self.units.has_recovered(index);
         if lost > 0.0 {
             self.note_arrows(index, lost);
         }
@@ -4811,7 +4855,8 @@ impl World {
             return 0.0;
         }
         let me = unit.id();
-        let staying = self.units.iter().flat_map(|unit| &unit.staying);
+        let held = self.units.with(Mark::Held);
+        let staying = held.flat_map(|(_, unit)| &unit.staying);
         let of_it = staying.filter(|it| it.by == me);
         of_it.map(|it| pips(&it.stay)).sum()
     }
@@ -4819,10 +4864,16 @@ impl World {
     /// Whoever has made these hexes is dead, and some of them end with it.
     pub(super) fn end_hexes_of(&mut self, maker: usize) {
         let (me, now) = (self.units[maker].id(), self.now);
-        let staying = self.units.iter_mut().flat_map(|unit| &mut unit.staying);
-        for hex in staying.filter(|it| it.by == me && it.kind == SkillKind::Hex) {
-            if END_WITH_MAKER.iter().any(|name| is_named(hex.skill, name)) {
-                hex.until = now;
+        let ends = |it: &Staying| {
+            let mut names = END_WITH_MAKER.iter();
+            it.by == me && it.kind == SkillKind::Hex && names.any(|name| is_named(it.skill, name))
+        };
+        for index in 0..self.units.len() {
+            if self.units[index].staying.iter().any(ends) {
+                let staying = self.units[index].staying.iter_mut();
+                staying
+                    .filter(|it| ends(it))
+                    .for_each(|hex| hex.until = now);
             }
         }
     }
@@ -4838,18 +4889,23 @@ impl World {
             false => 1.0,
         };
         let now = self.now;
-        let staying = self.units.iter_mut().flat_map(|unit| &mut unit.staying);
-        let mut kept: Vec<_> = staying
-            .filter(|it| it.by == me && it.stay.upkeep > 0)
+        let units = self.units.iter().enumerate();
+        let staying = units.flat_map(|(on, unit)| {
+            let staying = unit.staying.iter().enumerate();
+            staying.map(move |(place, it)| (on, place, it))
+        });
+        let kept = staying.filter(|(.., it)| it.by == me && it.stay.upkeep > 0);
+        let mut kept: Vec<_> = kept
+            .map(|(on, place, it)| (it.since, on, place, it.stay.upkeep))
             .collect();
-        kept.sort_by_key(|it| std::cmp::Reverse(it.since));
+        kept.sort_by_key(|(since, ..)| std::cmp::Reverse(*since));
         let mut saved = 0.0;
-        for staying in kept {
+        for (_, on, place, upkeep) in kept {
             if saved >= pips {
                 break;
             }
-            saved += times * staying.stay.upkeep as f32;
-            staying.until = now;
+            saved += times * upkeep as f32;
+            self.units[on].staying[place].until = now;
         }
     }
 
@@ -4863,7 +4919,8 @@ impl World {
             return 0;
         }
         let me = unit.id();
-        let staying = self.units.iter().flat_map(|unit| &unit.staying);
+        let held = self.units.with(Mark::Held);
+        let staying = held.flat_map(|(_, unit)| &unit.staying);
         let pips: u32 = staying
             .filter(|it| it.by == me)
             .map(|it| it.stay.upkeep)
@@ -4874,19 +4931,23 @@ impl World {
         }
     }
 
-    /// Takes away what has ended, and does what happens then.
     /// What works each second does so counted from its own begin, also for the last time when it ends.
     // Recorded: the hits of Double Dragon came 1, 2, 3, 4, 5 and 6 s after it was cast
     pub(super) fn work_each_second(&mut self) {
         let now = self.now;
-        for index in 0..self.units.len() {
+        let end = self.units.len();
+        let mut from = 0;
+        while let Some(index) = self.units.next(Due::Work, from, end, now) {
+            from = index + 1;
+            let brief = self.units.brief(index);
+            if brief.works_at > now {
+                continue;
+            }
             let unit = &self.units[index];
-            let works = |it: &Staying| {
-                let mut on = it.stay.on.iter();
-                full_seconds(it, now).is_some()
-                    && on.any(|(on, _)| matches!(on, When::EachSecond | When::Every(_)))
-            };
-            if unit.fighter.is_none() || !unit.is_up() || !unit.staying.iter().any(works) {
+            let working = || unit.staying.iter().filter(|it| it.stay.works_each_second());
+            if !working().any(|it| full_seconds(it, now).is_some()) {
+                let next = working().map(|it| next_second(it, now)).min();
+                self.units.works_again(index, next.unwrap_or(Duration::MAX));
                 continue;
             }
             self.feel_each_second(index);
@@ -4898,10 +4959,14 @@ impl World {
         }
     }
 
+    /// Takes away what has ended, and does what happens then.
     pub(super) fn end_staying(&mut self) {
         let now = self.now;
-        for index in 0..self.units.len() {
-            if self.units[index].staying.is_empty() {
+        let end = self.units.len();
+        let mut from = 0;
+        while let Some(index) = self.units.next(Due::End, from, end, now) {
+            from = index + 1;
+            if self.units.brief(index).ends_at > now {
                 continue;
             }
             for place in 0..self.units[index].staying.len() {
@@ -4921,14 +4986,17 @@ impl World {
                     self.take_off(index, place);
                 }
             }
-            let ended: Vec<_> = self.units[index]
-                .staying
-                .extract_if(.., |it| it.until <= now)
-                .collect();
-            for staying in ended {
-                self.end_of(index, &staying, false);
+            if self.units[index].staying.iter().any(|it| it.until <= now) {
+                let staying = &mut self.units[index].staying;
+                let ended: Vec<_> = staying.extract_if(.., |it| it.until <= now).collect();
+                for staying in ended {
+                    self.end_of(index, &staying, false);
+                }
             }
-            self.units[index].show_staying();
+            if !self.units[index].shows_staying() {
+                self.units[index].show_staying();
+            }
+            self.units.has_kept(index);
         }
     }
 }
@@ -4938,6 +5006,12 @@ pub(super) fn full_seconds(staying: &Staying, now: Duration) -> Option<u64> {
     let on = now.saturating_sub(staying.since);
     let before = on.saturating_sub(TICK);
     (on.as_secs() > before.as_secs()).then_some(on.as_secs())
+}
+
+/// When the next one is over.
+fn next_second(staying: &Staying, now: Duration) -> Duration {
+    let on = now.saturating_sub(staying.since);
+    staying.since + Duration::from_secs(on.as_secs() + 1)
 }
 
 /// Whether a skill is one of those that something is about.
@@ -5320,12 +5394,17 @@ impl Unit {
     /// A deep wound takes the health at once that it takes from the most, and gives it back at its end. Recorded: 475 became 335 of
     /// 400 with a hit of 40.
     fn change_wound(&mut self) {
-        let takes = self.max_health as f32 - self.most_health();
-        if takes != self.wound {
+        if let Some(takes) = self.wound_now() {
             // This can leave less than nothing, and it still lives
             self.health += self.wound - takes;
             self.wound = takes;
         }
+    }
+
+    /// What a deep wound takes, if that is not what it has taken.
+    fn wound_now(&self) -> Option<f32> {
+        let takes = self.max_health as f32 - self.most_health();
+        (takes != self.wound).then_some(takes)
     }
 
     // https://wiki.guildwars.com/wiki/Deep_Wound: 20% less, at most 100
@@ -5376,7 +5455,7 @@ impl Unit {
     /// It moves, and the other one is behind it.
     fn moves_away_from(&self, other: &Unit) -> bool {
         let (own, theirs) = (self.agent.position, other.agent.position);
-        let (x, y) = self.agent.velocity;
+        let (_, (x, y)) = self.heading();
         x * (theirs.x - own.x) + y * (theirs.y - own.y) < 0.0
     }
 
@@ -5446,6 +5525,12 @@ impl Unit {
 
     /// What all that makes it faster and slower leaves of its own speed.
     fn part_of_speed(&self) -> f32 {
+        let itself = self.fighter.as_ref().map_or(0, |it| it.moves_faster);
+        let by_itself = (100 + itself) as f32 / 100.0;
+        // As below, and that is so for most
+        if self.staying.is_empty() {
+            return by_itself.clamp(MOST_SLOWER_MOVE, MOST_FASTER_MOVE);
+        }
         let only = self.all_given().find_map(|gives| match gives {
             Gives::MovesAt(percent) => Some(percent),
             _ => None,
@@ -5474,8 +5559,7 @@ impl Unit {
             _ => None,
         });
         let fastest = faster.iter().copied().fold(MOST_FASTER_MOVE, f32::max);
-        let itself = self.fighter.as_ref().map_or(0, |it| it.moves_faster);
-        faster.push((100 + itself) as f32 / 100.0);
+        faster.push(by_itself);
         // https://wiki.guildwars.com/wiki/Muddy_Terrain
         if self.all_given().any(|it| it == Gives::NoFasterMove) {
             faster.clear();
@@ -5656,35 +5740,13 @@ impl Unit {
 
     /// Sets the bits that others see.
     pub fn show_staying(&mut self) {
-        const SHOWN: [u32; 5] = [
-            Agent::EFFECT_BLEEDING,
-            Agent::EFFECT_CONDITION,
-            Agent::EFFECT_DEEP_WOUND,
-            Agent::EFFECT_POISONED,
-            Agent::EFFECT_HEX,
-        ];
-        let mut bits = 0;
-        for staying in &self.staying {
-            bits |= match (staying.stay.condition, staying.kind) {
-                (Some(Condition::Bleeding), _) => Agent::EFFECT_CONDITION | Agent::EFFECT_BLEEDING,
-                (Some(Condition::DeepWound), _) => {
-                    Agent::EFFECT_CONDITION | Agent::EFFECT_DEEP_WOUND
-                }
-                (Some(Condition::Poison), _) => Agent::EFFECT_CONDITION | Agent::EFFECT_POISONED,
-                (Some(_), _) => Agent::EFFECT_CONDITION,
-                (None, SkillKind::Hex) => Agent::EFFECT_HEX,
-                (None, SkillKind::Enchantment) => Agent::EFFECT_ENCHANTED,
-                _ => 0,
-            };
-        }
-        let keeps_enchantment = matches!(&self.role, Role::Foe { kind, .. } if kind.enchanted);
-        for shown in SHOWN {
-            self.agent.effects &= !shown;
-        }
-        if !keeps_enchantment {
-            self.agent.effects &= !Agent::EFFECT_ENCHANTED;
-        }
-        self.agent.effects |= bits;
+        let bits = self.staying.iter().fold(0, |all, it| all | shown_of(it));
+        self.agent.effects = self.effects_shown(bits);
+    }
+
+    fn shows_staying(&self) -> bool {
+        let bits = self.staying.iter().fold(0, |all, it| all | shown_of(it));
+        self.agent.effects == self.effects_shown(bits)
     }
 
     pub fn is_busy(&self, now: Duration) -> bool {

@@ -1,6 +1,7 @@
 //! One agent: the player, a hero, a foe, an NPC, an item on the ground or a chest.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
@@ -12,6 +13,7 @@ use crate::Stuff;
 use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Stay, Staying, Which};
 use crate::ground::Place;
 use crate::ms;
+use crate::noted::Noted;
 use crate::scenario::{
     Answer, Character, Effect, FireKind, Foe, FormFor, Moves, Npc, Shop, SimChest, SimFire,
     SimSkill,
@@ -22,6 +24,7 @@ use crate::world::bodies::Around;
 use crate::world::chain::Struck;
 use crate::world::flee::Flight;
 use crate::world::morale::Toll;
+use crate::world::units::{SlotNote, StayNote};
 
 /// Heroes react to some things only after a while.
 #[derive(Clone, Copy, Debug, Default)]
@@ -46,6 +49,9 @@ pub(crate) const REMEMBERED: Duration = ms(8_000);
 pub(crate) struct Unit {
     /// Without health and energy: see [`Unit::shown`].
     pub agent: Agent,
+    /// Where its last step began, while it walks straight on. Then `agent` still has the direction and the speed of an earlier step:
+    /// see [`Unit::heading`].
+    pub step_from: Option<Position>,
     pub role: Role,
     pub speed: f32,
     pub damage: u32,
@@ -82,7 +88,7 @@ pub(crate) struct Unit {
     pub has_duplicate: bool,
     /// Points of Overcast that are left.
     pub overcast: f32,
-    pub skills: Vec<Slot>,
+    pub skills: Noted<Vec<Slot>, SlotNote>,
     /// Slots that a hero does not use by itself.
     pub disabled: [bool; 8],
     pub doing: Doing,
@@ -191,7 +197,7 @@ pub(crate) struct Unit {
     pub walks_on: Option<f32>,
     /// Until when a hero walks towards its target before it decides anew.
     pub leg: Option<Duration>,
-    pub staying: Vec<Staying>,
+    pub staying: Noted<Vec<Staying>, StayNote>,
     pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
     pub minion: Option<MinionState>,
@@ -231,9 +237,16 @@ pub(crate) struct Way {
     pub looked_at: Duration,
     /// It had to go around somebody, so the next point may be behind a wall now.
     pub is_left: bool,
+    /// How fast the last step was, per second.
+    pub speed: f32,
 }
 
 impl Way {
+    /// It can go on like this to get there.
+    pub fn leads_on_to(&self, to: Position) -> bool {
+        !self.is_left && self.to.distance_to(to) <= GOAL_MOVED && !self.points.is_empty()
+    }
+
     pub fn length_from(&self, start: Position) -> f32 {
         let add = |(length, last): (f32, Position), next: &Place| {
             (length + last.distance_to(next.at), next.at)
@@ -354,10 +367,11 @@ pub enum Stays {
 }
 
 /// Of each attribute, by itself and for its skills.
-type OtherRanks = (Vec<(u32, u32)>, Option<(Which, &'static str)>);
+pub(crate) type OtherRanks = (Vec<(u32, u32)>, Option<(Which, &'static str)>);
 
 pub(crate) struct Slot {
-    pub skill: SimSkill,
+    /// Shared, because whoever thinks about using it takes a copy.
+    pub skill: Arc<SimSkill>,
     pub ready_at: Duration,
     pub adrenaline: u32,
     /// It is the skill of somebody else, or another one of its own, for a while.
@@ -369,7 +383,7 @@ pub(crate) struct Slot {
 impl Slot {
     pub fn new(skill: &SimSkill) -> Self {
         Self {
-            skill: skill.clone(),
+            skill: Arc::new(skill.clone()),
             ready_at: Duration::ZERO,
             adrenaline: 0,
             copied: None,
@@ -386,7 +400,7 @@ pub(crate) struct Form {
 
 pub(crate) struct Copied {
     /// What is in the slot otherwise.
-    pub was: SimSkill,
+    pub was: Arc<SimSkill>,
     pub until: Duration,
     /// It works as with rank 0.
     pub has_no_rank: bool,
@@ -428,6 +442,9 @@ pub(crate) struct Cast {
     pub done_at: Duration,
 }
 
+/// Somebody looks for a new way when the goal is this far from where it was.
+pub(crate) const GOAL_MOVED: f32 = 50.0;
+
 // Utils-Agents.au3: GetIsEnchanted
 const EFFECT_ENCHANTED: u32 = 0x80;
 
@@ -443,6 +460,7 @@ impl Unit {
     fn new(agent: Agent, role: Role, health: u32) -> Self {
         Self {
             agent,
+            step_from: None,
             role,
             speed: WALKING_SPEED,
             damage: 0,
@@ -466,7 +484,7 @@ impl Unit {
             spared: (0, 0.0),
             has_duplicate: false,
             overcast: 0.0,
-            skills: Vec::new(),
+            skills: Vec::new().into(),
             disabled: [false; 8],
             doing: Doing::Nothing,
             cast: None,
@@ -527,7 +545,7 @@ impl Unit {
             lost_foe: false,
             walks_on: None,
             leg: None,
-            staying: Vec::new(),
+            staying: Vec::new().into(),
             struck: Vec::new(),
             spirit: None,
             minion: None,
@@ -582,7 +600,7 @@ impl Unit {
     }
 
     pub fn set_skills(&mut self, skills: &[SimSkill]) {
-        self.skills = skills.iter().map(Slot::new).collect();
+        self.skills = skills.iter().map(Slot::new).collect::<Vec<_>>().into();
     }
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {
@@ -626,7 +644,7 @@ impl Unit {
         });
         unit.forms = forms.collect();
         if let Some(first) = unit.forms.first_mut().filter(|_| foe.has_form) {
-            unit.skills = std::mem::take(&mut first.slots);
+            unit.skills = std::mem::take(&mut first.slots).into();
             unit.form = Some(0);
         }
         unit.get_always();
@@ -999,9 +1017,28 @@ impl Unit {
         self.agent.model_state = 0;
     }
 
+    /// The direction it looks in, and its speed in both directions, as in [`Agent`].
+    pub fn heading(&self) -> ((f32, f32), (f32, f32)) {
+        let known = (self.agent.rotation, self.agent.velocity);
+        let step = self.step_from.zip(self.way.as_ref());
+        step.map_or(known, |(from, way)| {
+            let to = self.agent.position;
+            let gone = from.distance_to(to);
+            let (cos, sin) = ((to.x - from.x) / gone, (to.y - from.y) / gone);
+            ((cos, sin), (way.speed * cos, way.speed * sin))
+        })
+    }
+
+    /// Its next step can be another one than those before.
+    pub fn ends_strides(&mut self) {
+        (self.agent.rotation, self.agent.velocity) = self.heading();
+        self.step_from = None;
+    }
+
     /// As it is read from outside.
     pub fn shown(&self) -> Agent {
         let mut agent = self.agent.clone();
+        (agent.rotation, agent.velocity) = self.heading();
         agent.health = self.health_part().max(0.0);
         // Recorded: 540 became 440 with a deep wound
         agent.max_health = match agent.max_health {

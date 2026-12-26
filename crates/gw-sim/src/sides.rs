@@ -53,6 +53,14 @@ impl Side {
         }
     }
 
+    /// The camp of somebody and those it fights, as bits. Those without a master fight everybody else.
+    pub fn camps(self) -> (u32, u32) {
+        match self.is_free() {
+            true => (!0, !0),
+            false => (self.camp, self.against),
+        }
+    }
+
     pub fn is_against(self, other: Self) -> bool {
         if self.is_free() || other.is_free() {
             return self.free_since != other.free_since;
@@ -110,6 +118,12 @@ impl Unit {
         {
             self.agent.animation += 1;
         }
+    }
+
+    /// Whether [`Self::fights_only`] changes nothing.
+    pub fn fights_already(&self, camps: u32) -> bool {
+        let is_awake = matches!(self.role, Role::Foe { awake: true, .. });
+        self.at_war == camps && self.told.is_empty() && (!self.is_foe() || is_awake == (camps != 0))
     }
 
     /// Stops fighting all but these camps, and goes back to what it did before if none is left.

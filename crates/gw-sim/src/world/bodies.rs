@@ -19,8 +19,8 @@ pub(super) const TOUCHING: f32 = 80.0;
 /// Far from the middle of a map, places are no more exact than this.
 const ROUNDING: f32 = 0.05;
 /// Whoever walks looks around for bodies this often, and this far, so that none can come up to it in between.
-const LOOKS_EVERY: Duration = ms(100);
-const LOOKS: f32 = 220.0;
+pub(super) const LOOKS_EVERY: Duration = ms(100);
+pub(super) const LOOKS: f32 = 220.0;
 /// So long after it last touched somebody, it is past.
 const PAST: Duration = ms(500);
 /// Steps after which it can have been around once.
@@ -39,6 +39,20 @@ pub(crate) struct Around {
     held: Option<(Position, Position)>,
     /// When it last found no way past the others.
     stopped_at: Option<Duration>,
+}
+
+impl Around {
+    /// When it has to look again, if nobody was in its way until now.
+    pub fn is_free_until(&self) -> Option<Duration> {
+        let is_free = self.near.is_empty() && self.detour.is_none() && self.held.is_none();
+        let looks_at = self.looked_at.map(|at| at + LOOKS_EVERY);
+        looks_at.filter(|_| is_free)
+    }
+
+    /// And has seen nobody.
+    pub fn has_looked(&mut self, now: Duration) {
+        self.looked_at = Some(now);
+    }
 }
 
 struct Near {
@@ -138,7 +152,7 @@ impl World {
         let now = self.now;
         let from = self.units[index].agent.position;
         if self.units[index].around.near.is_empty() {
-            let around = &mut self.units[index].around;
+            let around = &mut self.units.quietly(index).around;
             (around.detour, around.held) = (None, None);
             return Some(next);
         }
@@ -162,7 +176,7 @@ impl World {
         };
         let Some(body) = in_front.or_else(|| goes_on.then(beside).flatten()) else {
             // Whom it meets next, it meets anew
-            self.units[index].around.detour = detour.map(|it| Detour { way: 0.0, ..it });
+            self.units.quietly(index).around.detour = detour.map(|it| Detour { way: 0.0, ..it });
             return Some(next);
         };
         let away = from.distance_to(*body);
@@ -196,7 +210,7 @@ impl World {
         }
         // Back where it began: they stand all around it
         if detour.way > ROUND * step && from.distance_to(detour.began) < ROUND / 2.0 * step {
-            let around = &mut self.units[index].around;
+            let around = &mut self.units.quietly(index).around;
             (around.detour, around.held) = (None, Some((from, middle)));
             return None;
         }
@@ -216,11 +230,11 @@ impl World {
                 detour.until = now + PAST;
                 detour.way += step;
                 detour.whole += step;
-                self.units[index].around.detour = Some(detour);
+                self.units.quietly(index).around.detour = Some(detour);
                 return Some(beside);
             }
             if detour.has_turned || is_taken {
-                self.units[index].around.detour = Some(detour);
+                self.units.quietly(index).around.detour = Some(detour);
                 return None;
             }
             detour.has_turned = true;
@@ -242,11 +256,11 @@ impl World {
         if around.looked_at.is_some_and(|at| now < at + LOOKS_EVERY) {
             return;
         }
-        let mut near = std::mem::take(&mut self.units[index].around.near);
+        let mut near = std::mem::take(&mut self.units.quietly(index).around.near);
         let before: Vec<_> = near.drain(..).map(|it| (it.id, it.seen_at)).collect();
         let walker = &self.units[index];
         let at = walker.agent.position;
-        for (place, unit) in self.units.iter().enumerate() {
+        for (place, unit) in self.units.near(at, LOOKS) {
             let other = unit.agent.position;
             if (other.x - at.x).abs() < LOOKS
                 && (other.y - at.y).abs() < LOOKS
@@ -265,7 +279,7 @@ impl World {
             let last = before.iter().find(|(id, _)| *id == it.id);
             is_close && last.is_some_and(|(_, place)| place.distance_to(it.seen_at) > 1.0)
         });
-        let around = &mut self.units[index].around;
+        let around = &mut self.units.quietly(index).around;
         if let Some(detour) = around.detour.as_mut().filter(|_| has_moved) {
             detour.way = 0.0;
         }

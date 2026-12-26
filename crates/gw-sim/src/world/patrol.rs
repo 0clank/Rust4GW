@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::World;
 use crate::ms;
+use crate::scenario::Foe;
 use crate::unit::{Doing, Role};
 
 /// How far one walks in one go while it strolls. Recorded: a quarter of 1,187 walks was below 140, and a quarter above 300.
@@ -29,22 +30,49 @@ pub(crate) struct Round {
     leaves: Option<Duration>,
     /// When it strolls again.
     strolls: Duration,
-    /// Until when it runs to the others.
+    /// Until when it runs to the others. 0 if it does not.
     runs_until: Duration,
     is_arriving: bool,
     pub runs: bool,
 }
 
+impl Foe {
+    /// When it has to think of its patrol again, if nothing else happens to it.
+    pub(super) fn patrols_at(&self, doing: Doing) -> Duration {
+        let is_idle = doing == Doing::Nothing;
+        let round = &self.round;
+        if self.patrol.is_empty() || self.waits.is_none() && !is_idle {
+            return Duration::MAX;
+        }
+        let Some(leaves) = round.leaves.filter(|_| self.waits.is_some()) else {
+            return Duration::ZERO;
+        };
+        let strolls = match round.is_arriving {
+            _ if !is_idle => Duration::MAX,
+            true => Duration::ZERO,
+            false => round.strolls,
+        };
+        let changes_speed = match round.runs {
+            true => round.runs_until,
+            false if round.runs_until > Duration::ZERO => Duration::ZERO,
+            false => Duration::MAX,
+        };
+        leaves.min(strolls).min(changes_speed)
+    }
+}
+
 impl World {
     pub(super) fn patrol(&mut self, index: usize) {
         let now = self.now;
+        let unit = &self.units[index];
+        let is_due = |kind: &Foe| kind.patrols_at(unit.doing) <= now;
+        if !matches!(&unit.role, Role::Foe { kind, .. } if is_due(kind)) {
+            return;
+        }
         let unit = &mut self.units[index];
         let Role::Foe { kind, .. } = &mut unit.role else {
             return;
         };
-        if kind.patrol.is_empty() {
-            return;
-        }
         let Some(waits) = kind.waits else {
             if unit.doing == Doing::Nothing {
                 unit.doing = Doing::Walk(kind.patrol[kind.round.stop % kind.patrol.len()]);
@@ -61,6 +89,9 @@ impl World {
         };
         let round = &mut kind.round;
         round.runs = now < round.runs_until;
+        if !round.runs {
+            round.runs_until = Duration::ZERO;
+        }
         if unit.doing != Doing::Nothing {
             return;
         }
@@ -137,7 +168,7 @@ impl World {
                 kind.round.runs_until = if behind > IS_BEHIND && faster > 1.0 {
                     now + Duration::from_secs_f32((behind / faster).min(100.0))
                 } else {
-                    now
+                    Duration::ZERO
                 };
             }
         }

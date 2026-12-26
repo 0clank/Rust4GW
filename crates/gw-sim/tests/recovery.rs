@@ -299,6 +299,20 @@ fn damage_gives_adrenaline_but_other_lost_health_does_not() {
     assert_eq!(after(Does::LoseHealth(115)), 0);
 }
 
+/// https://wiki.guildwars.com/wiki/Adrenaline: "after 25 seconds without attacking or taking damage". Also if nothing else is to come back.
+#[test]
+fn adrenaline_is_gone_some_time_after_a_fight() {
+    let shout = for_self(2, Does::Heal(0)).adrenaline(100);
+    let hurts = for_self(1, Does::Damage(115, None));
+    let sim = start(idle(900.0), [hurts, shout]);
+    use_skill(&sim, 1);
+    set_health(&sim, 1.0);
+    wait(&sim, 22_000);
+    assert_eq!(adrenaline(&sim, 1), 23);
+    wait(&sim, 3_000);
+    assert_eq!(adrenaline(&sim, 1), 0);
+}
+
 /// "This is counted before damage reduction such as Shield of Absorption and Shielding Hands."
 #[test]
 fn damage_that_something_keeps_off_gives_adrenaline_too() {

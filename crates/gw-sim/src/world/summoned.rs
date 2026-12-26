@@ -5,6 +5,7 @@ use std::sync::Arc;
 use gw_core::{Instance, SkillId, range};
 
 use super::choose::Only;
+use super::units::Mark;
 use super::{Happened, World};
 use crate::fight::When;
 use crate::scenario::MapAlly;
@@ -149,13 +150,15 @@ impl World {
             return;
         };
         // Nothing happens where nobody of the party can see it, as with foes that fight each other
-        let mut party = self.units.iter().filter(|it| it.is_party());
-        if party.all(|it| it.distance_to(unit) > range::COMPASS) {
+        if !self.is_in_sight_of_party(unit) {
             self.goes_on_patrol(index);
             return;
         }
-        let has_foe = |foe: &Unit| foe.can_be_hurt() && unit.may_fight(foe);
-        if fights && self.units.iter().any(has_foe) {
+        let has_foe = || {
+            let mut near = self.units.near(unit.agent.position, range::SPIRIT);
+            near.any(|(_, foe)| foe.can_be_hurt() && unit.may_fight(foe))
+        };
+        if fights && has_foe() {
             let doing = self.foe_by_rules(index);
             if doing != Doing::Nothing {
                 self.leaves_patrol(index);
@@ -166,7 +169,9 @@ impl World {
         if self.units[index].is_busy(self.now) {
             return;
         }
-        self.units[index].aim = None;
+        if self.units[index].aim.is_some() {
+            self.units[index].aim = None;
+        }
         let near = |unit: &Unit, range: f32, at: gw_core::Position| {
             unit.agent.position.distance_to(at) <= range
         };
@@ -192,26 +197,34 @@ impl World {
             Some((at, _)) => Doing::Walk(at),
             None => Doing::Nothing,
         });
-        self.units[index].doing = doing;
+        self.does(index, doing);
     }
 
     /// Whether it has one. It guards the place where it is at the moment, and not that where the patrol began.
     fn goes_on_patrol(&mut self, index: usize) -> bool {
-        let unit = &mut self.units[index];
-        let Role::Summoned { stays, patrol, .. } = &mut unit.role else {
+        let unit = &self.units[index];
+        let Role::Summoned { patrol, .. } = &unit.role else {
             return false;
         };
         if patrol.points.is_empty() {
             return false;
         }
-        *stays = Stays::At(unit.agent.position);
         let has_arrived = unit.doing == Doing::Nothing;
+        let goes_on = patrol.is_walking && !has_arrived;
+        // While it goes on, nothing else changes about it
+        let unit = match goes_on {
+            true => self.units.quietly(index),
+            false => &mut self.units[index],
+        };
+        let at = unit.agent.position;
+        let Role::Summoned { stays, patrol, .. } = &mut unit.role else {
+            return false;
+        };
+        *stays = Stays::At(at);
         if patrol.is_walking && has_arrived {
             patrol.points.rotate_left(1);
         }
-        if (!patrol.is_walking || has_arrived)
-            && let Some(next) = patrol.points.front()
-        {
+        if !goes_on && let Some(next) = patrol.points.front() {
             unit.doing = Doing::Walk(*next);
         }
         patrol.is_walking = true;
@@ -219,13 +232,18 @@ impl World {
     }
 
     fn leaves_patrol(&mut self, index: usize) {
-        if let Role::Summoned { patrol, .. } = &mut self.units[index].role {
+        let walks =
+            matches!(&self.units[index].role, Role::Summoned { patrol, .. } if patrol.is_walking);
+        if walks && let Role::Summoned { patrol, .. } = &mut self.units[index].role {
             patrol.is_walking = false;
         }
     }
 
     /// Their time is over.
     pub(super) fn end_summoned(&mut self) {
+        if !self.units.is_there(Mark::Called) {
+            return;
+        }
         let now = self.now;
         self.units.retain(
             |unit| !matches!(unit.role, Role::Summoned { until: Some(until), .. } if until <= now),

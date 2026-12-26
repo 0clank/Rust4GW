@@ -14,6 +14,8 @@ use super::{Ground, edges_at};
 const BESIDE: f32 = 20.0;
 /// Between two points of a straight line that are looked at.
 const LOOK: f32 = 40.0;
+/// So many rings of cells are looked at around a point, before all pieces are.
+const RINGS: i32 = 6;
 /// Pieces whose heights overlap by less lie above each other, and not beside each other.
 const FLAT: f32 = 1.0;
 
@@ -25,22 +27,48 @@ pub(crate) struct Place {
 }
 
 impl Ground {
-    /// The point of the ground that is nearest to this one, on this plane if one is given.
+    /// The point of the ground that is nearest to this one, on this plane if one is given. If several pieces are as near, it is on
+    /// the first one.
     pub(crate) fn nearest(&self, at: Position, plane: Option<u32>) -> Option<Place> {
-        // This is asked very often, so pieces that are too far up or down are left out before anything else is worked out
+        // This is asked very often, so it begins with the pieces close by
         let mut best = None;
-        let mut least = f32::INFINITY;
-        for (piece, it) in self.walkable.trapezoids.iter().enumerate() {
+        for ring in 0..RINGS {
+            let pieces = self.index.ring(at, ring);
+            best = self.nearest_of(best, pieces.map(|it| it as usize), at, plane);
+            let seen = self.index.seen_within(at, ring);
+            if let Some((_, there)) = best.filter(|(away, _)| *away < seen * seen) {
+                return Some(there);
+            }
+        }
+        let all = 0..self.walkable.trapezoids.len();
+        self.nearest_of(best, all, at, plane)
+            .map(|(_, there)| there)
+    }
+
+    /// The nearest point of these pieces, or `best` if that is nearer, with the square of the distance.
+    fn nearest_of(
+        &self,
+        mut best: Option<(f32, Place)>,
+        pieces: impl Iterator<Item = usize>,
+        at: Position,
+        plane: Option<u32>,
+    ) -> Option<(f32, Place)> {
+        for piece in pieces {
+            let it = &self.walkable.trapezoids[piece];
+            let is_better = |away: f32| match &best {
+                Some((least, first)) => away < *least || away == *least && piece < first.piece,
+                None => away < f32::INFINITY,
+            };
+            // Pieces that are too far up or down are left out before anything else is worked out
             let up = at.y.max(it.bottom.y).min(it.top.y) - at.y;
-            if up * up >= least || plane.is_some_and(|plane| it.plane != plane) {
+            if !is_better(up * up) || plane.is_some_and(|plane| it.plane != plane) {
                 continue;
             }
             let there = within(it, at);
             let (x, y) = (there.x - at.x, there.y - at.y);
             let away = x * x + y * y;
-            if away < least {
-                least = away;
-                best = Some(Place { at: there, piece });
+            if is_better(away) {
+                best = Some((away, Place { at: there, piece }));
             }
         }
         best
@@ -159,7 +187,7 @@ fn between(number: f32, low: f32, high: f32) -> f32 {
 }
 
 /// The point of a piece that is nearest to this one.
-fn within(piece: &Trapezoid, at: Position) -> Position {
+pub(super) fn within(piece: &Trapezoid, at: Position) -> Position {
     let y = at.y.max(piece.bottom.y).min(piece.top.y);
     let (left, right) = edges_at(piece, y);
     let level = Position::new(at.x.max(left).min(right), y);

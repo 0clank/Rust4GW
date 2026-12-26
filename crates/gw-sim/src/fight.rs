@@ -1625,6 +1625,12 @@ pub(crate) fn whole_seconds_of(time: Duration, percent: u32) -> Duration {
 }
 
 impl Stay {
+    /// Whether it does something each second, or once in so many.
+    pub(crate) fn works_each_second(&self) -> bool {
+        let mut on = self.on.iter();
+        on.any(|(on, _)| matches!(on, When::EachSecond | When::Every(_)))
+    }
+
     /// Stays so many percent longer.
     pub fn longer(mut self, percent: u32) -> Self {
         self.lasts += whole_seconds_of(self.lasts, percent);

@@ -10,6 +10,7 @@ use gw_core::{Profession, SkillId, range};
 
 use super::World;
 use super::choose::{NEAR, SAME_FIGHT, begins_to_attack, goes_by_spirits, is_fighter};
+use super::units::Mark;
 use crate::fight::{AddedArmor, Condition, DamageKind, Deed, Does, OnlyIf, SkillKind, To};
 use crate::scenario::SimSkill;
 use crate::unit::{REMEMBERED, Unit};
@@ -533,7 +534,7 @@ impl World {
                 && unit.distance_to(own) <= reach
                 && skill.is_none_or(|skill| self.can_be_target(index, skill, other))
         };
-        let allies = self.units.iter().enumerate();
+        let allies = self.units.with(Mark::AwakeFoe);
         let allies = allies.filter(|(other, unit)| {
             *other != index && unit.is_awake_foe() && !unit.is_against(own)
         });
@@ -616,7 +617,7 @@ impl World {
             }
             (index, worth)
         };
-        let units = self.units.iter().enumerate();
+        let units = self.units.near(own.agent.position, reach);
         let targets: Vec<_> = units
             .filter(|(other, unit)| is_target(*other, unit))
             .map(worth)

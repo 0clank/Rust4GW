@@ -1,5 +1,6 @@
 //! What only skills of single missions do: mounts, disguises, Dhuum, fist fights, hiding, changing sides and the like.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{Position, SkillId, range};
@@ -248,7 +249,7 @@ impl World {
         if let Some(skill) = skills.get(place.min(skills.len().saturating_sub(1)))
             && let Some(slot) = own.last_used
         {
-            own.becomes(slot, skill.clone(), now + lasts, now);
+            own.becomes(slot, Arc::new(skill.clone()), now + lasts, now);
         }
     }
 
@@ -265,7 +266,7 @@ impl World {
         let mut skills = dead.flat_map(|unit| &unit.skills);
         let elite = skills.find(|slot| slot.skill.is_elite);
         if let Some(elite) = elite.map(|it| it.skill.clone()) {
-            self.become_one_of(index, &[elite], FOR_GOOD);
+            self.become_one_of(index, std::slice::from_ref(&*elite), FOR_GOOD);
         }
     }
 

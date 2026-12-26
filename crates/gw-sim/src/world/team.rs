@@ -7,6 +7,7 @@ use gw_core::{
 
 use super::act::follow_distance;
 use super::{Value, World};
+use crate::fight::Stay;
 use crate::scenario::{Character, Effect, SimSkill};
 use crate::unit::{Role, Unit, always_on};
 
@@ -149,24 +150,42 @@ impl World {
         }
     }
 
-    /// The player has on what the title that is shown gives, and nothing of any other, and what it has eaten.
+    /// What the player always has on, and whether it is so now: what the title that is shown gives, and nothing of any other, and what
+    /// it has eaten.
+    fn titles_and_food(&self) -> impl Iterator<Item = (SkillId, &Stay, bool)> {
+        let titles = self.title_effects.iter();
+        let shown = self.title;
+        let titles = titles.map(move |(title, skill, stay)| (*skill, stay, shown == Some(*title)));
+        let effects = &self.units[0].effects;
+        let food = self.food_effects.iter();
+        titles.chain(food.map(|(skill, stay)| {
+            let has_eaten = effects.iter().any(|it| it.skill == *skill);
+            (*skill, stay, has_eaten)
+        }))
+    }
+
+    /// Whether [`Self::show_title_and_food`] changes nothing.
+    pub(super) fn shows_title_and_food(&self) -> bool {
+        let staying = &self.units[0].staying;
+        self.titles_and_food()
+            .all(|(skill, _, is_wanted)| staying.iter().any(|it| it.skill == skill) == is_wanted)
+    }
+
+    /// The player has on what [`Self::titles_and_food`] says.
     pub(super) fn show_title_and_food(&mut self, index: usize) {
-        if index != 0 {
+        if index != 0 || self.shows_title_and_food() {
             return;
         }
-        let shown = self.title;
+        let all = self.titles_and_food();
+        let all: Vec<_> = all
+            .map(|(skill, stay, so)| (skill, stay.clone(), so))
+            .collect();
         let unit = &mut self.units[index];
-        let titles = self.title_effects.iter();
-        let titles = titles.map(|(title, skill, stay)| (skill, stay, shown == Some(*title)));
-        let has = |skill: &SkillId| unit.effects.iter().any(|it| it.skill == *skill);
-        let food = self.food_effects.iter();
-        let food = food.map(|(skill, stay)| (skill, stay, has(skill)));
-        let all: Vec<_> = titles.chain(food).collect();
         let by = unit.id();
         for (skill, stay, is_wanted) in all {
-            let has = unit.staying.iter().position(|it| it.skill == *skill);
+            let has = unit.staying.iter().position(|it| it.skill == skill);
             match (has, is_wanted) {
-                (None, true) => unit.staying.push(always_on(by, *skill, stay)),
+                (None, true) => unit.staying.push(always_on(by, skill, &stay)),
                 (Some(place), false) => {
                     unit.staying.remove(place);
                 }

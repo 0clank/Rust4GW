@@ -105,6 +105,7 @@ pub mod demo;
 pub mod fight;
 mod generated;
 mod ground;
+mod noted;
 mod scenario;
 mod sides;
 mod sim;
