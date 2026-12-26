@@ -57,6 +57,8 @@ pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>) -> Vec<Group> {
                     sizes: BTreeMap::new(),
                     kinds: BTreeMap::new(),
                     way: Vec::new(),
+                    speeds: BTreeMap::new(),
+                    watched: 0,
                     foes: vec![place],
                 });
             }

@@ -6,7 +6,7 @@ use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
 use super::npcs::Met;
-use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Running, Spawn, Visit};
+use super::{Counts, Group, GroupKind, KnownPlace, MapSeen, Point, Running, Spawn, Visit};
 use crate::entry::{Ground, Heights};
 
 fn point(row: &rusqlite::Row<'_>) -> Sql<Point> {
@@ -76,6 +76,8 @@ fn groups(db: &Connection, map: u32) -> Sql<Vec<Group>> {
             sizes: BTreeMap::new(),
             kinds: BTreeMap::new(),
             way: Vec::new(),
+            speeds: Counts::new(),
+            watched: row.get("watched")?,
             foes: Vec::new(),
         };
         Ok((row.get::<_, i64>("id")?, group))
@@ -93,6 +95,11 @@ fn groups(db: &Connection, map: u32) -> Sql<Vec<Group>> {
         group.kinds = kinds.into_iter().collect();
         let sql = "SELECT x, y FROM spawn_point WHERE spawn_group = ? ORDER BY place";
         group.way = all(db, sql, [*id], point)?;
+        let sql = "SELECT speed, count FROM spawn_speed WHERE spawn_group = ?";
+        let speeds = all(db, sql, [*id], |row| {
+            Ok((row.get::<_, u32>(0)?.to_string(), row.get(1)?))
+        })?;
+        group.speeds = speeds.into_iter().collect();
         let sql = "SELECT spawn.*, name FROM spawn JOIN seen_foe ON model = seen_foe WHERE spawn_group = ? ORDER BY id";
         group.foes = all(db, sql, [*id], |row| {
             Ok(Spawn {
@@ -132,7 +139,7 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
     // Two groups can have become one
     put(db, "DELETE FROM spawn_group WHERE map = ?", [map.id])?;
     for group in &map.groups {
-        let sql = "INSERT INTO spawn_group (map, number, hard, x, y, varies, seen, visits) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        let sql = "INSERT INTO spawn_group (map, number, hard, x, y, varies, seen, visits, watched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         let values = (
             map.id,
             group.number,
@@ -142,6 +149,7 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
             group.varies,
             group.seen,
             group.of,
+            group.watched,
         );
         let id = put(db, sql, values)?;
         for (size, visits) in &group.sizes {
@@ -156,6 +164,10 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
         for (place, (x, y)) in group.way.iter().enumerate() {
             let sql = "INSERT INTO spawn_point (spawn_group, place, x, y) VALUES (?, ?, ?, ?)";
             put(db, sql, (id, place, x, y))?;
+        }
+        for (speed, count) in &group.speeds {
+            let sql = "INSERT INTO spawn_speed (spawn_group, speed, count) VALUES (?, ?, ?)";
+            put(db, sql, (id, speed, count))?;
         }
         for foe in &group.foes {
             let sql = "INSERT INTO spawn (spawn_group, seen_foe, level, x, y, plane, looks, walking, appeared, player_x, player_y, wave) \

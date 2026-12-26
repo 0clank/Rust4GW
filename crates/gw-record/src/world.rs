@@ -74,8 +74,11 @@ const JUMP: f32 = 2_500.0;
 const MOMENT: u64 = 2_000;
 /// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
 const STEP: f32 = 200.0;
-/// A foe faster than this is after somebody. On patrol they were seen with 130 to 150, and chasing with 290 to 380.
+/// A foe faster than this runs. On patrol most were seen with 130 to 150, and chasing with 290 to 380.
 const WALKING: u32 = 250;
+/// Some groups always run on their patrol, such as the Outcasts in Rhea's Crater. A foe that runs far away from the party for so many
+/// milliseconds without a fight is one of them. Of 1,561 recorded runs that led to a fight, nine of ten took less than 3.6 s.
+const QUIET_RUN: u64 = 8_000;
 const PATROL: f32 = 400.0;
 /// Milliseconds by which the clock of a map can differ from that of the recording.
 const SAME_CLOCK: u64 = 1_000;
@@ -353,16 +356,62 @@ struct Seen {
     last_look: Option<(u64, Point)>,
     kind: KindId,
     is_new: bool,
-    /// Its first place was looked at.
+    /// Its first place was looked at, and when.
     is_placed: bool,
+    placed_at: u64,
     is_dead: bool,
     /// It was hurt or began to fight, so it does not go its usual way any more.
     is_disturbed: bool,
     /// Its place in the list.
     spawn: Option<usize>,
+    /// It runs far away from the party.
+    run: Option<Run>,
     /// What was counted already, so that each foe counts once.
     counted: BTreeSet<String>,
     used: BTreeMap<u32, u64>,
+}
+
+/// A foe that runs far away from the party. Only later it is clear whether that belongs to its patrol or leads to a fight.
+struct Run {
+    since: u64,
+    /// As it was first seen, if it ran then already.
+    first: Option<Spawn>,
+    /// Where it was on this run, and how fast.
+    looks: Vec<(Point, u32)>,
+}
+
+impl Run {
+    const fn new(since: u64, first: Option<Spawn>) -> Self {
+        let looks = Vec::new();
+        Self {
+            since,
+            first,
+            looks,
+        }
+    }
+}
+
+impl FoeLog {
+    const fn new(first: Spawn) -> Self {
+        Self {
+            first,
+            way: Vec::new(),
+            speeds: Counts::new(),
+            watched: 0,
+        }
+    }
+
+    /// It is here in peace.
+    fn goes(&mut self, here: Point, speed: u32) {
+        let last = self.way.last().copied();
+        let last = last.unwrap_or((self.first.x, self.first.y));
+        if distance(last, here) >= STEP && self.way.len() < MOST_POINTS {
+            self.way.push(here);
+        }
+        if speed > 0 {
+            count(&mut self.speeds, in_tens(speed));
+        }
+    }
 }
 
 /// Whether a foe used this skill.
@@ -416,18 +465,8 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
         for stay in stays {
             world.add(stay, &mut added)?;
         }
-        for mut met in met {
-            world.take_ground(met.map, met.name.as_deref(), None)?;
-            added.new_doors += maps::add_doors(&world.db, &met).said()?;
-            added.new_animals += std::mem::take(&mut met.animals)
-                .add(&world.db, met.map, met.name.as_deref(), &met.visit)
-                .said()?;
-            added.parties += usize::from(
-                std::mem::take(&mut met.party)
-                    .add(&world.db, met.map, met.name.as_deref(), &met.visit)
-                    .said()?,
-            );
-            added.npcs += world.npcs.add(&world.db, met).said()?;
+        for met in met {
+            world.add_met(met, &mut added)?;
         }
     }
     world.finish(added, save)
@@ -458,9 +497,10 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
         refuse_to_lose(lost, &map.name)?;
         map.groups.clear();
         map.visits.clear();
+        map.running.clear();
         world.maps.insert(map.id, map);
     }
-    world.kinds.clear();
+    let known = std::mem::take(&mut world.kinds);
     world
         .db
         .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit;")
@@ -469,18 +509,13 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     for stay in all {
         world.add(stay, &mut added)?;
     }
-    for mut met in all_met {
-        world.take_ground(met.map, met.name.as_deref(), None)?;
-        added.new_doors += maps::add_doors(&world.db, &met).said()?;
-        added.new_animals += std::mem::take(&mut met.animals)
-            .add(&world.db, met.map, met.name.as_deref(), &met.visit)
-            .said()?;
-        added.parties += usize::from(
-            std::mem::take(&mut met.party)
-                .add(&world.db, met.map, met.name.as_deref(), &met.visit)
-                .said()?,
-        );
-        added.npcs += world.npcs.add(&world.db, met).said()?;
+    for met in all_met {
+        world.add_met(met, &mut added)?;
+    }
+    for kind in &mut world.kinds {
+        if let Some(known) = known.iter().find(|it| it.model == kind.model) {
+            kind.keep_what_was_known(known);
+        }
     }
     world.finish(added, save)
 }
@@ -523,6 +558,12 @@ pub fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
 /// The blocks that stand in the way of the view on a map. `None` if nobody has read them with `mcp props` yet.
 pub fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<BlockSide>>>> {
     landscape::props(home, map)
+}
+
+/// The levels of the ground of a map that recordings show closed, such as doors.
+pub fn doors(home: &Path, map: u32) -> Answer<Vec<u32>> {
+    let sql = "SELECT plane FROM door WHERE map = ? ORDER BY plane";
+    db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()
 }
 
 /// Where the resurrection shrines of a map are. Empty if none are known, which does not mean that it has none.
@@ -859,6 +900,16 @@ fn count(counts: &mut Counts, value: impl ToString) {
     *counts.entry(value.to_string()).or_default() += 1;
 }
 
+fn add_counts(old: &mut Counts, new: &Counts) {
+    for (value, count) in new {
+        *old.entry(value.clone()).or_default() += count;
+    }
+}
+
+const fn in_tens(speed: u32) -> u32 {
+    (speed + 5) / 10 * 10
+}
+
 fn at(path: &Path, error: impl std::fmt::Display) -> String {
     format!("{}: {error}", path.display())
 }
@@ -881,12 +932,16 @@ struct World {
     new_ground: BTreeSet<u32>,
     /// The maps as they were.
     before: BTreeMap<u32, MapSeen>,
+    /// The visits that say nothing about places.
+    numbers_only: BTreeSet<String>,
 }
 
 impl World {
     fn open(home: &Path) -> Answer<Self> {
         let db = db::change(home)?;
         let before = maps::read(&db, "true", []).said()?;
+        let sql = "SELECT recording FROM numbers_only";
+        let numbers_only = db::all(&db, sql, [], |row| row.get(0)).said()?;
         Ok(Self {
             kinds: foes::seen(&db, "true", []).said()?,
             db,
@@ -899,6 +954,7 @@ impl World {
             changed_maps: BTreeSet::new(),
             new_ground: BTreeSet::new(),
             before: before.into_iter().map(|map| (map.id, map)).collect(),
+            numbers_only: numbers_only.into_iter().collect(),
         })
     }
 
@@ -1004,6 +1060,10 @@ impl World {
             .map(|visit| visit.way.clone())
             .collect();
         added.visits += 1;
+        if self.numbers_only.contains(id) {
+            stay.spawns.clear();
+            stay.running.clear();
+        }
         let map = self.map(stay.map, &stay.name)?;
         added.new_groups += map.add_foes(hard, &stay.way, &before, stay.spawns);
         map.visits.push(stay.visit);
@@ -1034,6 +1094,24 @@ impl World {
                 self.changed.insert(kind.model);
             }
         }
+        Ok(())
+    }
+
+    fn add_met(&mut self, mut met: Met, added: &mut Added) -> Answer<()> {
+        self.take_ground(met.map, met.name.as_deref(), None)?;
+        added.new_doors += maps::add_doors(&self.db, &met).said()?;
+        added.parties += usize::from(
+            std::mem::take(&mut met.party)
+                .add(&self.db, met.map, met.name.as_deref(), &met.visit)
+                .said()?,
+        );
+        if self.numbers_only.contains(&met.visit) {
+            return Ok(());
+        }
+        added.new_animals += std::mem::take(&mut met.animals)
+            .add(&self.db, met.map, met.name.as_deref(), &met.visit)
+            .said()?;
+        added.npcs += self.npcs.add(&self.db, met).said()?;
         Ok(())
     }
 
@@ -1232,6 +1310,17 @@ impl Kind {
             boss: false,
             foe: None,
             stats: Vec::new(),
+        }
+    }
+
+    /// Which foe of the wiki it is can be written by hand, such as that of a Kappa, because the wiki has five of them.
+    fn keep_what_was_known(&mut self, before: &Self) {
+        let is_better = self.foe.is_none() || self.is_guess && !before.is_guess;
+        let is_the_same = self.is_guess || self.name == before.name;
+        if before.foe.is_some() && is_better && is_the_same {
+            self.name.clone_from(&before.name);
+            self.foe = before.foe;
+            self.is_guess &= before.is_guess;
         }
     }
 
@@ -1679,6 +1768,18 @@ impl Stay {
             }
             self.places.insert(place.a, place);
         }
+        // Only those that moved are in the line
+        for foe in self
+            .in_sight
+            .values()
+            .filter(|foe| foe.is_placed && !foe.is_disturbed)
+        {
+            if let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index)) {
+                spawn.watched = spawn
+                    .watched
+                    .max((t.saturating_sub(foe.placed_at) / 1_000) as u32);
+            }
+        }
         let me = self.me.and_then(|me| self.places.get(&me)).copied();
         let mut noticed: Vec<(f32, KindId, Point)> = Vec::new();
         for place in others {
@@ -1699,7 +1800,10 @@ impl Stay {
             let away = party.map(|other| distance((other.x, other.y), here));
             let away = away.min_by(f32::total_cmp).unwrap_or(f32::MAX);
             // Some use a skill while nobody is near, which looks like fighting
-            let is_after_us = (place.f && away <= range::SPIRIT) || place.v > WALKING;
+            let is_quick = place.v > WALKING;
+            let is_after_us =
+                (away <= range::SPIRIT && (place.f || is_quick)) || (place.f && is_quick);
+            let is_running = is_quick && !is_after_us;
             let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
             let who = (place.a, kind.0);
             // Alive again after it was out of sight: another one with the same number
@@ -1709,6 +1813,7 @@ impl Stay {
                 self.near.remove(&who);
             }
             if !std::mem::replace(&mut foe.is_placed, true) {
+                foe.placed_at = t;
                 let has_jumped = self.jumped.is_some_and(|jump| t - jump <= ARRIVING);
                 let is_arriving = self.since + (t - self.began) <= ARRIVING || has_jumped;
                 // Without the beginning nobody knows whether it was here before. Some are seen for a moment from far away, and
@@ -1718,34 +1823,32 @@ impl Stay {
                     && t - self.began > ARRIVING
                     && !self.near.contains(&who);
                 // One that comes running to a fight says nothing about its place
-                let is_at_home = !place.f && !is_after_us && place.hp == 100;
+                let is_at_home = !place.f && !is_quick && place.hp == 100;
                 foe.spawn = self.spawn_of.get(&who).copied().filter(|_| !foe.is_new);
+                let follows = self.last_death.filter(|(died, at, _)| {
+                    appeared && t - died <= NEXT_WAVE && distance(*at, here) <= SAME_FIGHT
+                });
+                let first = Spawn {
+                    model: kind.0,
+                    name: name_of(kind.0),
+                    level: kind.1,
+                    x: place.x,
+                    y: place.y,
+                    plane: place.p,
+                    looks: place.r,
+                    walking: place.v > 0,
+                    appeared,
+                    player: me.filter(|_| appeared).map(|me| (me.x, me.y)),
+                    wave: follows.map_or(0, |(_, _, wave)| wave + 1),
+                };
                 if appeared || (foe.is_new && is_at_home) {
-                    let follows = self.last_death.filter(|(died, at, _)| {
-                        appeared && t - died <= NEXT_WAVE && distance(*at, here) <= SAME_FIGHT
-                    });
-                    let first = Spawn {
-                        model: kind.0,
-                        name: name_of(kind.0),
-                        level: kind.1,
-                        x: place.x,
-                        y: place.y,
-                        plane: place.p,
-                        looks: place.r,
-                        walking: place.v > 0,
-                        appeared,
-                        player: me.filter(|_| appeared).map(|me| (me.x, me.y)),
-                        wave: follows.map_or(0, |(_, _, wave)| wave + 1),
-                    };
-                    let way = Vec::new();
-                    let log = FoeLog { first, way };
-                    match foe.spawn.and_then(|index| self.spawns.get_mut(index)) {
+                    let place = foe.spawn.unwrap_or(self.spawns.len());
+                    foe.spawn = Some(place);
+                    self.spawn_of.insert(who, place);
+                    let log = FoeLog::new(first);
+                    match self.spawns.get_mut(place) {
                         Some(before) => *before = log,
-                        None => {
-                            foe.spawn = Some(self.spawns.len());
-                            self.spawn_of.insert(who, self.spawns.len());
-                            self.spawns.push(log);
-                        }
+                        None => self.spawns.push(log),
                     }
                 } else if foe.is_new {
                     self.running.push(Running {
@@ -1756,6 +1859,9 @@ impl Stay {
                         y: place.y,
                         plane: place.p,
                     });
+                    if is_running && place.hp == 100 {
+                        foe.run = Some(Run::new(t, Some(first)));
+                    }
                 } else {
                     // Only its first way counts
                     foe.spawn = None;
@@ -1773,16 +1879,35 @@ impl Stay {
                 noticed.push((away, kind, here));
             }
             foe.is_disturbed |= is_after_us || place.hp < 100;
-            if !foe.is_disturbed
-                && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
-            {
-                let last = spawn.way.last().copied();
-                let last = last.unwrap_or((spawn.first.x, spawn.first.y));
-                if distance(last, here) >= STEP && spawn.way.len() < MOST_POINTS {
-                    spawn.way.push(here);
+            if foe.is_disturbed {
+                foe.run = None;
+            } else if is_running && foe.run.is_none() {
+                foe.run = Some(Run::new(t, None));
+            }
+            let is_patrol = |run: &mut Run| !is_running || t - run.since >= QUIET_RUN;
+            if let Some(run) = foe.run.take_if(is_patrol) {
+                if let Some(first) = run.first {
+                    let place = (first.model, first.x, first.y);
+                    self.running.retain(|it| (it.model, it.x, it.y) != place);
+                    foe.spawn = Some(self.spawns.len());
+                    self.spawn_of.insert(who, self.spawns.len());
+                    self.spawns.push(FoeLog::new(first));
+                }
+                if let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index)) {
+                    for (point, speed) in run.looks {
+                        spawn.goes(point, speed);
+                    }
                 }
             }
+            if let Some(run) = &mut foe.run {
+                run.looks.push((here, place.v));
+            } else if !foe.is_disturbed
+                && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
+            {
+                spawn.goes(here, place.v);
+            }
             let is_disturbed = foe.is_disturbed;
+            let runs = foe.run.is_some();
             let last = foe.last_look.replace((t, here));
             if is_other {
                 self.numbers(kind).seen += 1;
@@ -1799,11 +1924,11 @@ impl Stay {
             };
             if speed > 0 {
                 let numbers = self.numbers(kind);
-                let speeds = match is_disturbed {
+                let speeds = match is_disturbed || runs {
                     true => &mut numbers.speed,
                     false => &mut numbers.patrol_speed,
                 };
-                count(speeds, (speed + 5) / 10 * 10);
+                count(speeds, in_tens(speed));
             }
         }
         // The others of a group begin to fight because of the first one

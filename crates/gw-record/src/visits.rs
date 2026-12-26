@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::ground::{find, write_file};
-use crate::world::{Point, Spawn};
+use crate::world::{Counts, Point, Spawn};
 
 /// In the folder of the program.
 pub const VISITS_FOLDER: &str = "logs/visits";
@@ -39,6 +39,12 @@ pub(crate) struct FoeLog {
     pub first: Spawn,
     /// Where it went until it began to fight or was hurt.
     pub way: Vec<Point>,
+    /// How fast it went there, in tens, and in how many looks. Those that were written earlier do not have it.
+    #[serde(default, skip_serializing_if = "Counts::is_empty")]
+    pub speeds: Counts,
+    /// For so many seconds it was seen in peace, without a break.
+    #[serde(default)]
+    pub watched: u32,
 }
 
 /// Those of a map. None if there is no file yet.
