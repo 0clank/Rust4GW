@@ -802,6 +802,8 @@ struct Place {
     /// How close the party has to come to a shrine before it is active.
     shrines_wake: f32,
     mission: Option<(missions::Told, Mission)>,
+    /// With the team of the mission that each calls.
+    bells: Vec<missions::Bell>,
 }
 
 impl Place {
@@ -815,6 +817,12 @@ impl Place {
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         let map = self.foes.iter().cloned().fold(map, Map::foe);
         let map = self.allies.iter().cloned().fold(map, Map::ally);
+        let map = self.bells.iter().cloned().fold(map, |map, bell| {
+            let (to, plane) = bell.comes_to();
+            map.object(bell.place(), move |world| {
+                world.call_team(&bell.calls, to, plane);
+            })
+        });
         let shrines = self.shrines.iter();
         shrines.fold(map, |map, (at, is_active)| match is_active {
             true => map.shrine(*at),
@@ -1252,6 +1260,7 @@ impl<'a> Loader<'a> {
             }
         }
         let allies = self.allies(id)?;
+        let bells = mission.as_ref().map(|it| it.bells()).unwrap_or_default();
         let (foes, allies, mission) = match mission {
             Some(known) => {
                 let (foes, allies, mission) = self.mission(&known, foes, allies)?;
@@ -1272,6 +1281,7 @@ impl<'a> Loader<'a> {
             allies,
             shrines,
             mission,
+            bells,
             portals,
             shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })

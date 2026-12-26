@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
-use gw_core::{MapId, Position};
+use gw_core::{MapId, Position, SkillId};
 use gw_record::world;
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::{Foe, MapAlly, Moves};
@@ -53,6 +53,8 @@ struct File {
     allies: Vec<SpecialAlly>,
     #[serde(default)]
     teams: Vec<Team>,
+    #[serde(default)]
+    bells: Vec<Bell>,
     steps: Vec<FileStep>,
 }
 
@@ -66,6 +68,26 @@ fn full_party() -> usize {
 struct Rewards {
     master_below: u64,
     expert_below: u64,
+}
+
+/// Whoever uses it calls a team, unless one of them is there already.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bell {
+    at: Place,
+    pub calls: String,
+    /// Where they stand then.
+    comes_to: Place,
+}
+
+impl Bell {
+    pub fn place(&self) -> Position {
+        self.at.at()
+    }
+
+    pub fn comes_to(&self) -> (Position, u32) {
+        (self.comes_to.at(), self.comes_to.plane())
+    }
 }
 
 /// x and y, and the plane if it is not 0.
@@ -121,6 +143,9 @@ struct SpecialAlly {
     only_talks: bool,
     #[serde(default)]
     speed: Option<f32>,
+    /// Skills that could be for others, but it uses them only on itself.
+    #[serde(default)]
+    only_for_itself: Vec<String>,
     /// Only for one whom the database does not know the skills of here.
     #[serde(default)]
     fights: Option<Fights>,
@@ -208,6 +233,7 @@ enum Need {
     Dead(String),
     Below { who: String, health: f32 },
     Near { at: Place, within: f32 },
+    There { who: String, at: Place, within: f32 },
 }
 
 impl Need {
@@ -218,6 +244,7 @@ impl Need {
             Self::Dead(name) => If::Dead(name.clone()),
             Self::Below { who, health } => If::Below(who.clone(), *health),
             Self::Near { at, within } => If::Near(at.at(), *within),
+            Self::There { who, at, within } => If::There(who.clone(), at.at(), *within),
         }
     }
 }
@@ -414,6 +441,10 @@ impl Known {
         doors
     }
 
+    pub fn bells(&self) -> Vec<Bell> {
+        self.file.bells.clone()
+    }
+
     pub fn has_only_teams(&self) -> bool {
         self.file.only_teams
     }
@@ -525,7 +556,14 @@ impl Loader<'_> {
                     } else {
                         ally
                     };
-                    is.speed.into_iter().fold(ally, MapAlly::speed)
+                    let mut ally = is.speed.into_iter().fold(ally, MapAlly::speed);
+                    for name in &is.only_for_itself {
+                        let known = world::skills_by_name(self.home, name)?;
+                        let id = known.iter().find_map(super::id_of);
+                        let id = id.ok_or_else(|| format!("nobody knows the skill {name:?}"))?;
+                        ally = ally.only_for_itself(SkillId(id));
+                    }
+                    ally
                 }
                 None => ally,
             };
@@ -589,10 +627,17 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
     for need in file.steps.iter().flat_map(|it| &it.needs) {
         match need {
             Need::Step(name) if !steps.contains(&**name) => return wrong("step", name),
-            Need::Dead(who) | Need::Below { who, .. } if !names.contains(who) => {
+            Need::Dead(who) | Need::Below { who, .. } | Need::There { who, .. }
+                if !names.contains(who) =>
+            {
                 return wrong("foe or ally", who);
             }
             _ => {}
+        }
+    }
+    for bell in &file.bells {
+        if !teams.contains(&*bell.calls) {
+            return wrong("team", &bell.calls);
         }
     }
     for does in does() {

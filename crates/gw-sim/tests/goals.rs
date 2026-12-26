@@ -403,16 +403,43 @@ fn the_party_is_brought_to_the_temple_with_those_who_go_along() {
     assert_eq!(living(&sim, "Enraged Kuunavang"), 1);
 }
 
+/// https://wiki.guildwars.com/wiki/Zen_Daijun: Togo leads, and the party has the lead once he is at the first shrine
+#[test]
+fn a_step_can_wait_until_somebody_is_at_a_place() {
+    let sent = Step::new("sent")
+        .needs(If::Passed(ms(1_000)))
+        .does(Do::Walk {
+            who: text("Togo"),
+            way: vec![at(2_000.0)],
+            speed: 288.0,
+        });
+    let is_there = If::There(text("Togo"), at(2_000.0), 200.0);
+    let mission = Mission::new()
+        .step(sent)
+        .step(Step::new("there").needs(is_there));
+    let sim = start(field(mission).ally(togo(500.0)));
+    wait(&sim, 15.0);
+    // 1,300 with 288 after 1 s
+    let came = when(&sim, &Happened::Step(text("there"))).unwrap();
+    assert!((5.4..=6.6).contains(&came), "{came}");
+}
+
 /// https://wiki.guildwars.com/wiki/Zunraa: only one at a time, and he can be called again once he is dead
 #[test]
 fn a_bell_calls_somebody_who_is_only_there_once() {
     let mission = Mission::new().ally("Zunraa", togo(300.0).named("Zunraa"));
-    let map = field(mission).object(at(100.0), |world| world.call_team("Zunraa"));
+    let map = field(mission).object(at(100.0), |world| world.call_team("Zunraa", at(150.0), 0));
     let sim = start(map);
-    let ring = || sim.world(|world| world.call_team("Zunraa"));
+    let ring = || {
+        let agents = session(&sim).agents().unwrap();
+        let bell = agents.iter().find(|it| it.kind == AgentKind::Static);
+        let bell = bell.unwrap().id;
+        session(&sim).send(Command::GoToObject(bell)).unwrap();
+        wait(&sim, 1.0);
+    };
     ring();
+    assert!(called(&sim, "Zunraa")[0].position.distance_to(at(150.0)) < 50.0);
     ring();
-    wait(&sim, 1.0);
     assert_eq!(living(&sim, "Zunraa"), 1);
     kill_all(&sim, "Zunraa");
     wait(&sim, 5.0);

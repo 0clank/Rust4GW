@@ -78,11 +78,12 @@ impl World {
         self.shown(|unit| unit.is_called(name))
     }
 
-    /// A team of the mission comes, but only if none of it is alive on the map: whoever a bell calls, for example.
-    pub fn call_team(&mut self, team: &str) {
-        if !self.units.iter().any(|it| it.is_up() && it.is_called(team)) {
-            self.come(team, usize::MAX);
+    /// A team of the mission comes to this place, but only if none of it is alive on the map: whoever a bell calls, for example.
+    pub fn call_team(&mut self, team: &str, to: Position, plane: u32) {
+        if self.units.iter().any(|it| it.is_up() && it.is_called(team)) {
+            return;
         }
+        self.come(team, usize::MAX, Some((to, plane)));
     }
 }
 
@@ -170,6 +171,9 @@ impl World {
                 let mut party = self.units.party().filter(|it| it.is_up());
                 party.any(|it| it.agent.position.distance_to(*place) <= *within)
             }
+            If::There(name, place, within) => self.units.iter().any(|it| {
+                it.is_up() && it.is_called(name) && it.agent.position.distance_to(*place) <= *within
+            }),
         }
     }
 
@@ -190,7 +194,7 @@ impl World {
             }
             Do::Open(plane) => self.open_door(*plane),
             Do::Close(plane) => self.close_door(*plane),
-            Do::Come(team) => self.come(team, usize::MAX),
+            Do::Come(team) => self.come(team, usize::MAX, None),
             Do::Refill { team, every, most } => {
                 let next = self.now + *every;
                 self.goals.refills.push(Refill {
@@ -245,8 +249,8 @@ impl World {
         }
     }
 
-    /// At most so many of a team come. Those who come again are the ones who are not there.
-    fn come(&mut self, team: &str, most: usize) {
+    /// At most so many of a team come. Those who come again are the ones who are not there. Allies come to `to` if it is given.
+    fn come(&mut self, team: &str, most: usize, to: Option<(Position, u32)>) {
         let Some(mission) = self.goals.mission.clone() else {
             return;
         };
@@ -258,7 +262,11 @@ impl World {
             let count = self.units.len();
             match member {
                 Member::Foe(foe) => self.add_foe((**foe).clone()),
-                Member::Ally(ally) => self.place_allies(vec![(**ally).clone()]),
+                Member::Ally(ally) => {
+                    let mut ally = (**ally).clone();
+                    (ally.at, ally.plane) = to.unwrap_or((ally.at, ally.plane));
+                    self.place_allies(vec![ally]);
+                }
             }
             for index in count..self.units.len() {
                 self.units[index].names[1] = Some(name.clone());
@@ -281,7 +289,7 @@ impl World {
             let those = self.units.iter();
             let living = those.filter(|it| it.is_up() && it.is_called(&team));
             let missing = most.saturating_sub(living.count());
-            self.come(&team, missing);
+            self.come(&team, missing, None);
         }
     }
 

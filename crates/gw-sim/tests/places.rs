@@ -9,6 +9,7 @@ use gw_sim::fight::*;
 use gw_sim::*;
 
 const EFFECT: SkillId = SkillId(493);
+const MIASMA: SkillId = SkillId(1104);
 const START: Position = Position { x: 0.0, y: 0.0 };
 
 fn at(x: f32) -> Position {
@@ -106,6 +107,68 @@ fn gas_takes_health_also_for_a_time_after_leaving_it() {
     let later = health(&sim);
     wait(&sim, 3_000);
     assert!(health(&sim) >= later);
+}
+
+/// https://wiki.guildwars.com/wiki/Blessing_of_the_Kirin: "the next time a nearby ally of this Kirin uses a skill, that ally is cured of
+/// Miasma or one condition"
+#[test]
+fn a_blessing_cures_of_the_gas_or_else_of_a_condition() {
+    let on_use = |what: Does, only_if: OnlyIf| {
+        let cures = Deed::new(what, To::Holder).only_if(only_if);
+        (When::UsesSkill, cures)
+    };
+    let blessing = [
+        on_use(Does::RemoveNamed("Miasma"), OnlyIf::Always),
+        on_use(Does::RemoveCondition(1, None), OnlyIf::NothingRemoved),
+    ];
+    let blessing = blessing
+        .into_iter()
+        .fold(Stay::new(ms(30_000)), |stay, (when, deed)| {
+            stay.on(when, deed)
+        });
+    let blessing = Deed::new(Does::Leaves(blessing), To::Own);
+    let poison = Stay::condition(Condition::Poison, ms(60_000));
+    let poison = Deed::new(Does::Leaves(poison), To::Own);
+    let skill = |id: u32, kind: SkillKind, deeds: Vec<Deed>| {
+        SimSkill::new(id, Effect::Nothing)
+            .energy(0)
+            .activation(ms(0))
+            .aftercast(ms(0))
+            .recharge(ms(0))
+            .does(kind, Aim::Own, deeds)
+    };
+    let gas = Stay::new(ms(60_000)).gives(Gives::HealthPips(-5.0));
+    let gas = GroundEffect::new(MIASMA, GroundFor::All).leaves(gas);
+    let player = player()
+        .skill(skill(1, SkillKind::Enchantment, vec![blessing]))
+        .skill(skill(3, SkillKind::Shout, Vec::new()))
+        .skill(skill(4, SkillKind::Signet, vec![poison]));
+    let map = field(gas.circle(START, 150.0));
+    let sim = Scenario::new(map).player(player).start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let uses = |slot: u8| {
+        let slot = SkillSlot::new(slot).unwrap();
+        let target = None;
+        session.send(Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 300);
+    };
+    let has = || {
+        let effects = session.effects(Member::Player).unwrap();
+        let has_gas = effects.iter().any(|it| it.skill == MIASMA);
+        let is_poisoned =
+            sim.world(|world| world.player().unwrap().effects & Agent::EFFECT_POISONED != 0);
+        (has_gas, is_poisoned)
+    };
+    wait(&sim, 500);
+    uses(3);
+    walk(&sim, at(1_000.0));
+    wait(&sim, 4_000);
+    assert_eq!(has(), (true, true));
+    uses(1);
+    uses(2);
+    assert_eq!(has(), (false, true));
+    uses(2);
+    assert_eq!(has(), (false, false));
 }
 
 #[test]

@@ -23,6 +23,8 @@ pub enum If {
     Below(String, f32),
     /// Somebody of the party is alive and this close to a place.
     Near(Position, f32),
+    /// One of them is alive and this close to a place.
+    There(String, Position, f32),
 }
 
 /// What happens then.

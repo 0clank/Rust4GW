@@ -3,8 +3,10 @@
 	"name": "Zen Daijun",
 	"sources": [
 		"https://wiki.guildwars.com/wiki/Zen_Daijun: the goals, when Togo and Vhang say something about them, that Togo has to live, and the times for the rewards",
-		"Recording of the map in hard mode: where everybody is, the way on which Togo and Vhang lead the party first, how fast they are, and 4 s from Kana's death to the next map",
-		"Guesses, because neither tells it: how near the party has to be for the goals that are added, and that Togo leaves the lead to the party 15 s after he went on"
+		"https://wiki.guildwars.com/wiki/Zunraa: his skills, his level of 20 in hard mode, that he uses Balthazar's Aura only on himself, and that one of the bells calls him",
+		"Recording of the map in hard mode: where everybody is, that Vhang goes along with the party from the beginning, the way on which Togo leads it, that he waits for it at the miasma and follows it 6.3 s after he has come to the first shrine, how fast both are, and 4 s from Kana's death to the next map",
+		"The files of the game: the ground has a place of its own for each bell, a few units wide, under a roof of its own kind. A third one cannot be reached from here. The one at 9632, 8058 is also the one that the bot of Py4GW rings",
+		"Guesses, because nothing tells it: how near the party has to be for Togo to go on and for the goals that are added"
 	],
 	"start": [16209, 11436],
 	"leads_to": 250,
@@ -17,23 +19,50 @@
 	],
 	"allies": [
 		{"name": "Master Togo", "waits": true, "speed": 250},
-		{"name": "Headmaster Vhang", "waits": true, "speed": 250}
+		{"name": "Headmaster Vhang", "goes_along": true, "speed": 250},
+		{
+			"name": "Zunraa",
+			"goes_along": true,
+			"only_for_itself": ["Balthazar's Aura"],
+			"fights": {
+				"model": 0,
+				"level": 20,
+				"profession": "monk",
+				"at": [11760, 11300],
+				"skills": ["Blessing of the Kirin", "Balthazar's Aura"]
+			}
+		}
+	],
+	"teams": [
+		{"name": "called by a bell", "allies": ["Zunraa"]}
+	],
+	"bells": [
+		{"at": [11664, 11386], "calls": "called by a bell", "comes_to": [11760, 11300]},
+		{"at": [9632, 8058], "calls": "called by a bell", "comes_to": [9750, 8050]}
 	],
 	"steps": [
 		{"name": "arrived", "does": [
 			{"add_goal": "Find the source of the plague"}, {"add_goal": "Togo must survive"}
 		]},
 		{"name": "Togo leads", "later": 26, "does": [
-			{"walk": {"who": "Master Togo", "way": [[14785, 10286], [14312, 10194], [13741, 10164]]}},
-			{"walk": {"who": "Headmaster Vhang", "way": [[14785, 10286], [14312, 10194], [13900, 10164]]}}
+			{"walk": {"who": "Master Togo", "way": [[14785, 10286], [14312, 10194], [13741, 10164]]}}
 		]},
-		{"name": "at the miasma", "needs": [{"step": "Togo leads"}, {"near": {"at": [13741, 10164], "within": 1250}}], "later": 14, "does": [
-			{"walk": {"who": "Master Togo", "way": [[12873, 10746], [11896, 11292]]}},
-			{"walk": {"who": "Headmaster Vhang", "way": [[12873, 10746], [12050, 11292]]}}
-		]},
-		{"name": "the party leads", "needs": [{"step": "at the miasma"}], "later": 15, "does": [
-			{"go_along": "Master Togo"}, {"go_along": "Headmaster Vhang"}
-		]},
+		{
+			"name": "at the miasma",
+			"needs": [
+				{"step": "Togo leads"},
+				{"there": {"who": "Master Togo", "at": [13741, 10164], "within": 100}},
+				{"near": {"at": [13741, 10164], "within": 1250}}
+			],
+			"later": 8.5,
+			"does": [{"walk": {"who": "Master Togo", "way": [[12873, 10746], [11896, 11292]]}}]
+		},
+		{
+			"name": "the party leads",
+			"needs": [{"step": "at the miasma"}, {"there": {"who": "Master Togo", "at": [11896, 11292], "within": 200}}],
+			"later": 6.3,
+			"does": [{"go_along": "Master Togo"}]
+		},
 		{"name": "at the bridge to the temple", "needs": [{"near": {"at": [-11194, 877], "within": 3000}}], "does": [
 			{"add_goal": "Kill Afflicted Yijo"}, {"add_goal": "Kill Afflicted Farmer Xeng Jo"}
 		]},

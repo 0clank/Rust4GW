@@ -267,9 +267,13 @@ impl Reader<'_> {
             }
             // "Even though the skill range states nearby allies, it actually has compass range"
             ("Blessing of the Kirin", "remove_condition") => {
-                let deed = Deed::new(Does::RemoveCondition(1, None), To::Holder);
                 let all = To::Allies(range::COMPASS);
-                self.does_when(all, self.own_time(), When::UsesSkill, deed);
+                let miasma = Deed::new(Does::RemoveNamed("Miasma"), To::Holder);
+                self.does_when(all, self.own_time(), When::UsesSkill, miasma);
+                // "Miasma or one condition". Which one goes first is not on the wiki
+                let condition = Deed::new(Does::RemoveCondition(1, None), To::Holder);
+                let condition = condition.only_if(OnlyIf::NothingRemoved);
+                self.does_when(all, self.own_time(), When::UsesSkill, condition);
                 let stay = self.stay(all, self.own_time());
                 *stay = stay.clone().counted(1, When::UsesSkill);
             }
@@ -355,7 +359,12 @@ mod tests {
             ("Obsidian Flesh", vec!["ArmorAgainst(Physical, 20)"]),
             (
                 "Blessing of the Kirin",
-                vec!["to: Allies(5000.0)", "counts: Some(UsesSkill)"],
+                vec![
+                    "to: Allies(5000.0)",
+                    "counts: Some(UsesSkill)",
+                    "RemoveNamed(\"Miasma\")",
+                    "RemoveCondition(1, None), to: Holder, only_if: NothingRemoved",
+                ],
             ),
             (
                 "Edge of Extinction",

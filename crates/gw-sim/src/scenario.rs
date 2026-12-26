@@ -425,6 +425,15 @@ impl MapAlly {
         self
     }
 
+    /// It uses this skill on nobody else, although others could.
+    pub fn only_for_itself(mut self, skill: SkillId) -> Self {
+        let mut skills = self.is.skills.iter_mut();
+        if let Some(skill) = skills.find(|it| it.data.id == skill) {
+            skill.aim = Aim::Own;
+        }
+        self
+    }
+
     /// The mission fails when it dies.
     pub fn must_live(mut self) -> Self {
         self.must_live = true;

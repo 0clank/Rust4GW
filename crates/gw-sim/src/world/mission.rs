@@ -199,18 +199,24 @@ impl World {
         points - less
     }
 
-    pub(super) fn remove_named(&mut self, index: usize, name: &str) {
+    /// Returns how many there were.
+    pub(super) fn remove_named(&mut self, index: usize, name: &str) -> u32 {
         let is_it = |unit: &Unit| {
             let mut staying = unit.staying.iter();
             staying.position(|it| super::fight::is_named(it.skill, name))
         };
+        let mut removed = 0;
         // The end of one can bring another
         for _ in 0..self.units[index].staying.len() {
             let Some(place) = is_it(&self.units[index]) else {
-                return;
+                break;
             };
-            self.take_off(index, place);
+            removed += 1;
+            let skill = self.take_off(index, place);
+            // Those of the ground are shown until they run out
+            self.units[index].effects.retain(|it| it.skill != skill);
         }
+        removed
     }
 
     // https://wiki.guildwars.com/wiki/Disarm_Trap

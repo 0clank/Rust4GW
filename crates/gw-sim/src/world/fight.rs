@@ -3430,7 +3430,7 @@ impl World {
                 self.heal(target, own, points, by.cause.0);
             }
             Does::PutToRest(points) => self.units[target].rest += points,
-            Does::RemoveNamed(name) => self.remove_named(target, name),
+            Does::RemoveNamed(name) => done.removed += self.remove_named(target, name),
             Does::LeavesNext(stays) => {
                 if let Some(stay) = self.next_of(target, by.cause.0, stays) {
                     self.leave_on(by, target, stay);
