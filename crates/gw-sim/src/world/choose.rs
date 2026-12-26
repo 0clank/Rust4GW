@@ -32,6 +32,11 @@ const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
 pub(super) const HURT: f32 = 0.87;
 /// The same for a skill that also takes health from a spirit: nine of ten uses of Spirit Transfer.
 const HURT_AT_A_COST: f32 = 0.81;
+/// The same for Mend Body and Soul in a fight. While the lowest of the party had 81 to 92% of its health, recorded heroes used it 2.8
+/// times in 10 min of fight, and simulated ones 14 times with a part of 90%.
+const HURT_FOR_MEND_IN_FIGHTS: (SkillId, f32) = (SkillId(1234), 0.805);
+/// Below this part of its health somebody is healed before others are cured.
+const DYING: f32 = 0.4;
 /// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
 const HURT_FOE: f32 = 0.82;
 /// Some are for allies with less than this part of their health, and then for the one with the least of it. By their pages in the
@@ -713,8 +718,11 @@ impl World {
             is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
         };
         let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestAnySpirit);
+        let is_fight = aim.is_some() || self.units.iter().any(Unit::fights_party);
+        let (mend, in_fights) = HURT_FOR_MEND_IN_FIGHTS;
         let below = match own.heals_below() {
             below if costs_spirit => below.min(HURT_AT_A_COST),
+            _ if own.is_party() && is_fight && skill.data.id == mend => in_fights,
             below => below,
         };
         let hurt = |spirits: bool| {
@@ -810,7 +818,21 @@ impl World {
         if skill.aim.is_ally() {
             // https://wiki.guildwars.com/wiki/Spirit_Transfer: heroes use it within casting range of a spirit, also of the other side
             let has_spirit = self.spirit_to_drain(index).is_some();
+            let mut deeds = skill.deeds.iter();
+            let removes = deeds.find(|deed| removes_conditions(&deed.what));
+            let ill = removes
+                .filter(|deed| has_spirit || !goes_by_spirits(deed))
+                .and_then(|_| with_one(|it| it.stay.condition.is_some()));
             if !skill.heals_aside && skill.deeds.iter().any(Deed::heals_target) {
+                // Heroes cure before they heal: with somebody else hurt, recorded Mend Body and Soul was for the one with a condition 78 of
+                // 81 times. Only of the three times with somebody close to death two were for that one
+                let is_dying = |unit: &Unit| can_get(unit) && unit.health_part() < DYING;
+                if own.is_party() && !self.units.iter().any(is_dying) {
+                    let ill = ill.filter(|it| self.units[*it].minion.is_none());
+                    if let Some(target) = ill {
+                        return Some((2, target));
+                    }
+                }
                 let hurt = hurt(false).filter(|_| has_spirit || !costs_spirit);
                 if let Some(target) = hurt {
                     return Some((2, target));
@@ -819,13 +841,8 @@ impl World {
                     return None;
                 }
             }
-            let mut deeds = skill.deeds.iter();
-            let removes = deeds.find(|deed| removes_conditions(&deed.what));
-            if let Some(deed) = removes {
-                let ill = with_one(|it| it.stay.condition.is_some());
-                return ill
-                    .filter(|_| has_spirit || !goes_by_spirits(deed))
-                    .map(|target| (3, target));
+            if removes.is_some() {
+                return ill.map(|target| (3, target));
             }
             if does(removes_hexes) {
                 let is_hex =
@@ -937,8 +954,8 @@ impl World {
             return (far || hurt(true).is_some()).then_some((3, index));
         }
         if does(|does| matches!(does, Does::Summon(_))) {
-            let is_there = self.has_spirit_of(index, skill);
-            return (!is_there || skill.is_renewed).then_some((4, index));
+            let is_there = !own.renews(skill) && self.has_spirit_of(index, skill);
+            return (!is_there).then_some((4, index));
         }
         let eases_rituals = does(
             |does| matches!(does, Does::Leaves(stay) if stay.gives.contains(&Gives::EasyRituals)),

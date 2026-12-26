@@ -519,6 +519,63 @@ fn heroes_keep_ancestors_rage_until_two_foes_are_beside_somebody() {
     assert!(uses(&[(100.0, 0.0), (0.0, 100.0)]) > 0);
 }
 
+/// With one member of the party hurt and another one with a condition, recorded Mend Body and Soul was for the one with the condition 78
+/// of 81 times, but only one of three times when the hurt one was close to death.
+#[test]
+fn heroes_cure_before_they_heal_unless_somebody_is_dying() {
+    let is_for_player = |health: f32| {
+        let mends = [Does::Heal(1), Does::RemoveConditions];
+        let mends = mends.map(|does| Deed::new(does, To::Target));
+        let mends = skill(5, SkillKind::Spell, Aim::Ally, mends).recharge(LONG);
+        let bleeds = Does::Leaves(Stay::condition(Condition::Bleeding, LONG));
+        let bleeds = skill(1, SkillKind::Other, Aim::Own, [Deed::new(bleeds, To::Own)]);
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(map)
+            .player(player([]))
+            .hero(HeroId(1), player([mends, bleeds.recharge(LONG)]))
+            .start();
+        let own = sim.world(|world| {
+            let own = world.player().unwrap().id;
+            world.set_health(own, health);
+            own
+        });
+        let hero = HeroIndex::new(1).unwrap();
+        let slot = SkillSlot::new(2).unwrap();
+        sim.send(&Command::UseHeroSkill {
+            hero,
+            slot,
+            target: None,
+        })
+        .unwrap();
+        wait(&sim, 5_000);
+        targets(&sim, 5) == [own]
+    };
+    assert!(!is_for_player(0.6));
+    assert!(is_for_player(0.3));
+}
+
+/// Life gave recorded parties 140 points 4,366 of 4,514 times: heroes let it live for its whole 20 s, and foes don't.
+#[test]
+fn heroes_wait_for_the_end_of_life_before_they_use_it_again() {
+    let life = || {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(40_000))), To::Own);
+        let life = skill(5, SkillKind::Ritual, Aim::Own, [spirit]);
+        life.renewed()
+    };
+    let uses = |foes: Foe, hero: Character| {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foes);
+        let sim = Scenario::new(map)
+            .player(player([]))
+            .hero(HeroId(1), hero)
+            .start();
+        wait(&sim, 35_000);
+        targets(&sim, 5).len()
+    };
+    assert_eq!(uses(foe([]), player([life()])), 1);
+    assert!(uses(foe([life()]), player([])) > 1);
+    assert!(uses(foe([life()]), player([])) > 1);
+}
+
 /// With somebody below 80% of its health and a healing spell ready, recorded healers of eighteen maps healed in 74% of 1,729 choices.
 #[test]
 fn heroes_mostly_but_not_always_heal_first() {

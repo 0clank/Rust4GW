@@ -44,7 +44,7 @@ impl World {
         let own = &self.units[index];
         let mut deeds = skill.deeds.iter();
         let is_there = if deeds.any(|deed| matches!(deed.what, Does::Summon(_))) {
-            !skill.is_renewed && self.has_spirit_of(index, skill)
+            !own.renews(skill) && self.has_spirit_of(index, skill)
         } else {
             own.has_from(skill.data.id, None)
         };
@@ -63,5 +63,13 @@ impl World {
                 it.skill == skill.data.id && (is_own || is_hero && !unit.is_against(own))
             }) && unit.distance_to(own) <= range::SPIRIT
         })
+    }
+}
+
+impl Unit {
+    /// Uses it although the last one is still there. https://wiki.guildwars.com/wiki/Life says so about heroes too, but it gave recorded
+    /// parties 140 points 4,366 of 4,514 times, as after its whole 20 s. Used again as soon as it is ready, it would be 112.
+    pub(super) fn renews(&self, skill: &SimSkill) -> bool {
+        skill.is_renewed && self.is_foe()
     }
 }
