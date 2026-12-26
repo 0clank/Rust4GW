@@ -437,7 +437,7 @@ fn helped_first(deeds: Vec<Deed>, helps: SimSkill, seed: u64) -> usize {
     party.iter().position(|it| it.id == first).unwrap()
 }
 
-/// While the player had no condition, 30 of 31 recorded cures were for the one with the most of them.
+/// 54 of 55 recorded cures were for the one with the most of them, and none of 22 for the player who had fewer than somebody else.
 #[test]
 fn heroes_first_cure_whoever_has_the_most_conditions() {
     for seed in 0..20 {
@@ -445,7 +445,6 @@ fn heroes_first_cure_whoever_has_the_most_conditions() {
         let deeds = vec![
             Deed::new(ill(Condition::Weakness), To::Party(2_500.0)),
             Deed::new(ill(Condition::Blind), To::Target),
-            Deed::new(Does::RemoveConditions, To::Own),
         ];
         let cures = Deed::new(Does::RemoveConditions, To::Target);
         let cures = skill(
@@ -456,6 +455,39 @@ fn heroes_first_cure_whoever_has_the_most_conditions() {
         );
         assert_eq!(helped_first(deeds, cures, seed), 3);
     }
+}
+
+/// 28 of 28 recorded Remove Hex were for the player while others had hexes too, 4 of them while somebody had more than the player.
+#[test]
+fn heroes_first_take_a_hex_off_the_player() {
+    let mut removed = 0;
+    for seed in 0..20 {
+        let more = Deed::new(Does::Leaves(Stay::new(LONG)), To::Target);
+        let more = skill(2, SkillKind::Hex, Aim::OtherAlly, [more]);
+        let player = member([on_party(1, SkillKind::Hex, Stay::new(LONG)), more]);
+        let takes = [Deed::new(Does::RemoveHex, To::Target)];
+        let takes = skill(5, SkillKind::Spell, Aim::Ally, takes).recharge(LONG);
+        let sim = party(
+            [foe(900.0, 0.0)],
+            player,
+            [member([takes]), member([])],
+            seed,
+        );
+        let party = all_of(&sim, Who::Party);
+        let slot = SkillSlot::new(2).unwrap();
+        let target = Some(party[2].id);
+        sim.send(&Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 400);
+        use_skill(&sim, 1);
+        wait(&sim, 15_000);
+        let (hexed, used) = (uses(&sim, 1)[0].0, uses(&sim, 5));
+        // Now and then it sees the first hex before there is a second one
+        if let Some((at, whom)) = used.first().filter(|it| it.0 > hexed + ms(500)) {
+            assert_eq!(*whom, party[0].id, "{at:?}");
+            removed += 1;
+        }
+    }
+    assert!(removed > 10, "{removed}");
 }
 
 /// With one of the party hurt and another one ill, 79 of 84 recorded uses of Mend Body and Soul were for the one with the condition.

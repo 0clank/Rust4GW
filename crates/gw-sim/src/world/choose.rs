@@ -942,15 +942,16 @@ impl World {
             return self.whom_to_heal(index, &those).map(|it| (2, it));
         }
 
-        // The player gets it first: 167 of the 202 times that they had a condition and somebody else too, Mend Body and Soul was for
-        // them, and so was every Remove Hex. Then come those with the most of them, 30 of 31 times. Else it is anybody: of 272 the
-        // first of the party got 122, the nearest 98 and the one with the least health 101, where 100 are by chance
-        let with_one = |wanted: fn(&Staying) -> bool| {
+        // Those with the most conditions come first: with more on somebody else than on the player none of 22 recorded Mend Body and Soul
+        // was for the player. With as many the player gets it, 154 of 160 times. Every Remove Hex was for the player, also 4 while
+        // somebody else had more hexes. Else it is anybody: of 272 the first of the party got 122, the nearest 98 and the one with the
+        // least health 101, where 100 are by chance
+        let with_one = |wanted: fn(&Staying) -> bool, by_count: bool| {
             let count = |unit: &Unit| unit.staying.iter().filter(|it| wanted(it)).count();
             let all = self.units.iter().enumerate();
             let all = all.filter(|(_, it)| can_get(it) && count(it) > 0);
             let mut all: Vec<_> = all.map(|(target, it)| (target, count(it))).collect();
-            if own.is_party() && all.first().is_some_and(|(target, _)| *target != 0) {
+            if own.is_party() && by_count {
                 let most = all.iter().map(|(_, count)| *count).max();
                 all.retain(|(_, count)| Some(*count) == most);
             }
@@ -962,7 +963,7 @@ impl World {
             };
             all.get(chosen).copied()
         };
-        let with_condition = || with_one(|it| it.stay.condition.is_some());
+        let with_condition = || with_one(|it| it.stay.condition.is_some(), true);
 
         if does(|does| matches!(does, Does::Revive { .. } | Does::ReviveByAllies { .. })) {
             // Those who can revive others come first
@@ -1083,7 +1084,7 @@ impl World {
                         is_ours && is_near && unit.staying.iter().any(is_hex)
                     })
                 };
-                let hexed = with_one(is_hex).or_else(on_minion);
+                let hexed = with_one(is_hex, false).or_else(on_minion);
                 return hexed.map(|target| (3, target));
             }
             let gives_energy = does(|does| {
