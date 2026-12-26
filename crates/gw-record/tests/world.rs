@@ -2176,6 +2176,47 @@ fn whom_the_game_puts_next_to_the_player_goes_along() {
     assert!(!along("seen-again", 9_040, 60_000));
 }
 
+/// The other party in Unwaking Waters stood 300 to 600 away from its places of the first recording in the second one. Hector is the
+/// pet of Aurora, and stood where she did.
+#[test]
+fn those_who_go_along_are_the_same_ones_wherever_they_begin() {
+    let home = Home::new("along-from-elsewhere");
+    let visit = |begin: i32, walks: bool| {
+        let place = |t: u64, me: i32, x: i32| {
+            format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":{me},"y":0,"hp":100}},{{"a":22,"x":{x},"y":0,"hp":100}},{{"a":23,"x":{},"y":0,"hp":100}}]}}
+"#,
+                x + 100
+            )
+        };
+        let seen = |agent: u32| {
+            format!(
+                r#"{{"t":0,"is":"seen","agent":{agent},"side":"npc","model":3597,"level":20,"profession":"ranger","boss":false}}
+"#
+            )
+        };
+        let mut lines = ARRIVED.to_owned() + &seen(22) + &seen(23) + &place(0, 0, begin);
+        lines += &animal(24, "animal", begin, Some("Hector"));
+        lines += &animal(25, "animal", begin + 400, Some("Tiger"));
+        for step in 1..=20 * i32::from(walks) {
+            let t = 2_000 + u64::from(step.unsigned_abs()) * 1_000;
+            lines += &place(t, step * 300, begin + step * 300);
+        }
+        lines
+    };
+    let count = "SELECT count(*), sum(goes_along), sum(seen) FROM npc";
+    home.add(1, &visit(100, true));
+    assert!(home.sql(count).ends_with("\n2\t2\t2"));
+    home.add(2, &visit(700, true));
+    assert!(home.sql(count).ends_with("\n2\t2\t4"));
+    let animals = home.sql("SELECT DISTINCT name FROM seen_animal");
+    assert!(animals.ends_with("name\nTiger"), "{animals}");
+
+    // Whoever only stands there is somebody else
+    home.add(3, &visit(-900, false));
+    assert!(home.sql(count).ends_with("\n4\t2\t6"));
+}
+
 fn shop(kind: &str, price: u32) -> String {
     format!(
         r#"{{"t":10,"is":"shop","agent":7,"kind":"{kind}","wares":[

@@ -1169,7 +1169,8 @@ impl World {
         if self.numbers_only.contains(&met.visit) {
             return Ok(());
         }
-        added.new_animals += std::mem::take(&mut met.animals)
+        added.new_animals += met
+            .take_animals()
             .add(&self.db, met.map, met.name.as_deref(), &met.visit)
             .said()?;
         added.npcs += self.npcs.add(&self.db, met).said()?;

@@ -151,6 +151,10 @@ struct Person {
 }
 
 impl Person {
+    fn goes_along(&self) -> bool {
+        self.along >= ALONG || self.is_brought
+    }
+
     /// If it dies now, or the player gets to another map.
     fn is_of_scene(&self, t: u64) -> bool {
         self.appeared
@@ -403,13 +407,23 @@ impl Met {
         self.npcs.retain(|_, person| !person.is_of_scene(t));
     }
 
+    /// Without the pets of those who go along with the player.
+    pub fn take_animals(&mut self) -> Animals {
+        let mut animals = std::mem::take(&mut self.animals);
+        let people = self.npcs.values().chain(&self.gone);
+        for person in people.filter(|person| person.at.is_some() && person.goes_along()) {
+            animals.leave_out_pets_of((person.npc.x, person.npc.y));
+        }
+        animals
+    }
+
     fn npcs(self) -> impl Iterator<Item = Npc> {
         let (prices, names) = (self.prices, self.names);
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.at.is_some());
         people.map(move |mut person| {
             person.is_lost();
-            person.npc.goes_along = person.along >= ALONG || person.is_brought;
+            person.npc.goes_along = person.goes_along();
             // It walks where the player walks
             if person.npc.goes_along {
                 (person.npc.way, person.npc.patrol_speed) = (Vec::new(), None);
@@ -726,7 +740,8 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
 }
 
 impl NpcsOfMap {
-    /// All that were seen in one visit. Two of them that stand side by side are not the same one.
+    /// All that were seen in one visit. Two of them that stand side by side are not the same one. Those who go along with the player
+    /// can begin at another place each time, as the henchmen of the other party in Unwaking Waters do.
     fn add(&mut self, seen: impl Iterator<Item = Npc>) -> usize {
         let mut added = 0;
         let mut taken = vec![false; self.npcs.len()];
@@ -734,8 +749,11 @@ impl NpcsOfMap {
             let same = self.npcs.iter().enumerate();
             let same = same.filter(|(index, npc)| !taken[*index] && npc.model == new.model);
             let away = same.map(|(index, npc)| (index, npc.away(&new)));
-            let nearest = away.min_by(|one, other| one.1.total_cmp(&other.1));
-            let is_new = match nearest.filter(|(_, away)| *away <= SAME_PLACE) {
+            let same = away.filter(|(index, away)| {
+                *away <= SAME_PLACE || (new.goes_along && self.npcs[*index].goes_along)
+            });
+            let nearest = same.min_by(|one, other| one.1.total_cmp(&other.1));
+            let is_new = match nearest {
                 Some((index, _)) => {
                     taken[index] = true;
                     self.npcs[index].add(new)

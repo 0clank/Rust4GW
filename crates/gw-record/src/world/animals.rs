@@ -12,6 +12,8 @@ use crate::entry::{Side, What};
 
 /// An animal of the same kind this close to where one stood in another visit is the same one. They walk around.
 const SAME_PLACE: f32 = range::EARSHOT;
+/// A pet appears where its master stands. In Unwaking Waters, Hector stood exactly where Aurora did.
+const AT_MASTER: f32 = 50.0;
 
 /// The animals of one stay on a map.
 #[derive(Default)]
@@ -70,6 +72,14 @@ impl Animals {
     fn animal(&mut self, agent: u32) -> Option<&mut Animal> {
         let model = *self.models.get(&agent)?;
         self.all.get_mut(&(agent, model))
+    }
+
+    /// Nobody can tame the pet of somebody else, and it is only there with its master.
+    pub fn leave_out_pets_of(&mut self, master: Point) {
+        self.all.retain(|_, animal| {
+            let place = animal.place;
+            place.is_none_or(|(place, _)| distance(place, master) > AT_MASTER)
+        });
     }
 
     /// Gives how many are new. A stay that is in already is not added again.
