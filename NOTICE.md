@@ -1,6 +1,37 @@
 # Work of others in this program
 
-The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache 2.0, see `LICENSE`.
+The program is derived from [BotsHub](https://github.com/0clank/BotsHub) by caustic-kronos, Gahais and others, Apache 2.0, see `LICENSE`. It
+was written anew in Rust, JSON and Python. The authors of each part are in its
+[CREDITS.md](https://github.com/0clank/BotsHub/blob/master/CREDITS.md), and those of a Python bot also at the top of its file.
+
+Not everything in BotsHub is under Apache 2.0. The next two parts are what its `CREDITS.md` says about that.
+
+## GWA2
+
+How the game is found, read and given commands, and the tables of IDs, are ported from the files `GWA2*.au3` of BotsHub. That is most of
+`crates/gw-memory`, `crates/gw-api` and `crates/gw-data`, and places in other crates that name one of these files. They are from
+[GWA2](https://github.com/JAG-GW/GWA2) by gigi, MrZambix, tjubutsi, Greg-76 and KleuTSchi, with changes by caustic-kronos and Gahais, under
+the [GNU Lesser General Public License](https://www.gnu.org/licenses/lgpl-3.0.html). BotsHub does not say which version of it. These parts
+stay under that licence.
+
+## Bots without a licence
+
+Their authors shared them in forums or on GitHub and named no licence, so nobody but them can give one. Where a file names Apache 2.0 all
+the same, that is for what BotsHub and Rust4GW changed. If one of them is yours and you want it changed or removed, please open an issue.
+
+| Here | Authors of the original |
+|---|---|
+| `bots/farms/cathedral_of_flames` | DeeperBlue and somebody unknown |
+| `bots/farms/elite_tomes`: bosses, outposts and ways | XLeek, Py4GW Reforged |
+| `bots/farms/feathers` | Blake777 |
+| `bots/farms/gemstone_margonite`, `gemstone_stygian`, `gemstone_torment` | TonReuf |
+| `bots/farms/raptors` | Rattiev |
+| `bots/farms/vaettirs` | gigi |
+| `bots/missions/fow_tower_of_courage` | Zaishen, RiflemanX, Monk Reborn |
+| `bots/missions/underworld` | Akiro, The Great Gree |
+| `bots/titles/lightbringer` | Unknown, from a bot called OmniTitle |
+| `bots/vanquishes/ferndale`, `mount_qinkai`, `silent_surf`, and the way in `crates/gw-sim/src/demo.rs` | The same |
+| `bots/campaign`: ways, dialogs and order | Sky, Apo and others of Py4GW Reforged |
 
 ## Guild Wars Wiki
 
@@ -50,6 +81,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## gw1-database
+
+Where bosses stand on the map of the world, their German names and their elite skills (`crates/gw-record/src/world/bosses.sql`) are from
+[gw1-database](https://github.com/build-wars/gw1-database) and GWToolboxpp. The first is under the MIT License too, with the same text as
+above and this line: Copyright (c) 2015 Smiley <smiley@chillerlan.net>
 
 ## GuildWarsMapBrowser
 
