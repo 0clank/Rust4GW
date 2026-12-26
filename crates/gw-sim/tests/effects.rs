@@ -553,7 +553,8 @@ fn heroes_give_energy_to_a_tired_ally_and_not_to_themselves() {
     assert!(used(0).is_empty());
 }
 
-/// Splinter Weapon: recorded blows of it come from the one that has it on, and not from the one that cast it. It is only for fighters.
+/// Splinter Weapon and Nightmare Weapon: recorded blows of them come from the one that has it on, and not from the one that cast it. They are
+/// only for fighters. "That ally steals", <https://wiki.guildwars.com/wiki/Nightmare_Weapon>, so the holder gets the health too.
 #[test]
 fn what_a_weapon_spell_does_comes_from_the_one_that_has_it_on() {
     let beside = To::FoesAround {
@@ -561,26 +562,41 @@ fn what_a_weapon_spell_does_comes_from_the_one_that_has_it_on() {
         with_target: false,
         most: None,
     };
-    for (kind, is_from_player) in [(SkillKind::Weapon, true), (SkillKind::Enchantment, false)] {
-        let splinters = on_self(When::Hits, damage(40), beside);
-        let splinters = skill(5, kind, Aim::OtherAlly, [Deed::new(splinters, To::Target)]);
+    let splinters = || on_self(When::Hits, damage(40), beside);
+    let steals = || on_self(When::Hits, Does::StealHealth(40), To::Target);
+    let deeds = [
+        (SkillKind::Weapon, splinters(), false),
+        (SkillKind::Weapon, steals(), true),
+        (SkillKind::Enchantment, splinters(), false),
+        (SkillKind::Enchantment, steals(), true),
+    ];
+    for (kind, does, is_stolen) in deeds {
+        let is_from_player = kind == SkillKind::Weapon;
+        let helps = skill(5, kind, Aim::OtherAlly, [Deed::new(does, To::Target)]);
         let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
         let map = [idle(100.0), idle(200.0)].into_iter().fold(field, Map::foe);
         let sim = Scenario::new(map)
             .player(player([]).professions(Profession::Warrior, None))
-            .hero(HeroId(1), player([splinters]))
+            .hero(HeroId(1), player([helps]))
             .start();
         let target = sim.world(|world| world.foes()[0].id);
         send(&sim, Command::Attack(target));
         wait(&sim, 20_000);
         let player = sim.world(|world| world.player().unwrap().id);
-        let from = sim.log().into_iter().filter_map(|entry| match entry.what {
-            Happened::Hurt { by, skill, .. } if skill.0 == 5 => Some(by == player),
+        let log = sim.log().into_iter().filter_map(|entry| match entry.what {
+            Happened::Hurt { by, skill, .. } if skill.0 == 5 => Some((false, by == player)),
+            Happened::Healed { target, skill, .. } if skill.0 == 5 => {
+                Some((true, target == player))
+            }
             _ => None,
         });
-        let from: Vec<_> = from.collect();
-        assert!(!from.is_empty(), "{kind:?}");
-        assert!(from.iter().all(|it| *it == is_from_player), "{kind:?}");
+        let log: Vec<_> = log.collect();
+        assert!(log.iter().any(|(is_healed, _)| !is_healed), "{kind:?}");
+        assert_eq!(log.iter().any(|(is_healed, _)| *is_healed), is_stolen);
+        assert!(
+            log.iter().all(|(_, is_it)| *is_it == is_from_player),
+            "{kind:?}: {log:?}"
+        );
     }
 }
 

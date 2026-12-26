@@ -216,6 +216,15 @@ pub(super) struct By {
     pub holder: Option<usize>,
 }
 
+impl By {
+    /// Who takes the health. With a weapon spell it is whoever holds the weapon, and not the one that cast it: 89 recorded blows of foes with
+    /// Splinter Weapon came from the holder, and with Nightmare Weapon and Vengeful Weapon the holder was healed in 336 recorded cases.
+    fn hurts_as(self) -> usize {
+        let holder = self.holder.filter(|_| self.cause.1 == SkillKind::Weapon);
+        holder.unwrap_or(self.index)
+    }
+}
+
 /// A minion does nothing for this time after it was raised, and up to so much longer. Recorded on four maps.
 const RISES: (Duration, Duration) = (ms(2_000), ms(400));
 
@@ -3162,25 +3171,19 @@ impl World {
                     Some(DamageKind::Holy) => Way::HolyOfSkill,
                     _ => Way::Damage(kind),
                 };
-                // What a weapon spell such as Splinter Weapon does is done by whoever holds the weapon: 89 recorded blows of foes came from
-                // the one that had it on, and not from the one that had cast it
-                let from = by
-                    .holder
-                    .filter(|_| by.cause.1 == SkillKind::Weapon)
-                    .unwrap_or(own);
-                self.harm(target, from, points, way);
+                self.harm(target, by.hurts_as(), points, way);
                 if kind.is_some_and(is_element) && by.cause.1.is_spell() && by.holder.is_none() {
                     self.react(own, target, When::DealsElement);
                 }
             }
             Does::StealHealth(points) => {
-                self.steal(target, own, *points as f32, by.cause.0);
+                self.steal(target, by.hurts_as(), *points as f32, by.cause.0);
             }
             Does::Sacrifice(percent) => self.sacrifice(target, *percent),
             Does::LoseHealth(points) => {
                 let before = self.units[target].health.max(0.0);
                 let way = if done.is_price { Way::Pay } else { Way::Lose };
-                self.harm(target, own, *points as f32, way);
+                self.harm(target, by.hurts_as(), *points as f32, way);
                 let left = self.units[target].health.max(0.0);
                 done.health_lost += (before - left).max(0.0);
             }
