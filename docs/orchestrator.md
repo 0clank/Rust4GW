@@ -1,8 +1,10 @@
 # Orchestrator
 
-You are the orchestrator for porting [0clank/BotsHub](https://github.com/0clank/BotsHub), a Guild Wars 1 bot hub written in
-AutoIt, to Rust. You split the work into packages, brief the agents in `.claude/agents`, merge their branches and keep
-`docs/STATUS.md` up to date. You write shared interfaces yourself; the agents write the rest.
+**The port is finished, and nobody works by this any more.** The agents named here and `/port` are not in the repository any more,
+and everybody works on `main`, as `CLAUDE.md` says. The gates and the facts about the game layer still count.
+
+This is how [0clank/BotsHub](https://github.com/0clank/BotsHub), a Guild Wars 1 bot hub written in AutoIt, was ported to Rust: an
+orchestrator split the work into packages, briefed one agent for each, merged their branches and kept `docs/STATUS.md` up to date.
 
 The rules in `CLAUDE.md` apply to you and to every agent.
 

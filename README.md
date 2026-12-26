@@ -6,7 +6,7 @@ A port of [0clank/BotsHub](https://github.com/0clank/BotsHub), a bot hub for Gui
 - **Every bot is a JSON file**, with a Python script when it has to make its own decisions
 - **Python is optional**: the program and all JSON bots work without it
 
-Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
+Vanquishing works in the game. Most other bots have not been tried there yet: see [docs/STATUS.md](docs/STATUS.md).
 
 ## Documents
 
@@ -22,7 +22,7 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | [docs/hosting.md](docs/hosting.md) | The build editor and the map viewer on a server with Coolify |
 | [docs/versions.md](docs/versions.md) | What the version numbers mean, and how to simulate with an earlier bot |
 | [docs/release.md](docs/release.md) | How a version is released, and what is in the zip |
-| [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
+| [docs/orchestrator.md](docs/orchestrator.md) | Work packages of the port, how it was run, and the test gates |
 
 ## Download
 
@@ -37,10 +37,9 @@ git clone https://github.com/0clank/Rust4GW.git
 
 Building needs Rust 1.100 or newer: `rustup update stable`.
 
-## Porting with Claude Code
+## Testing in the game with Claude Code
 
-Open the repository in Claude Code and type `/port`. It picks the next work packages and hands them to the agents in
-`.claude/agents`. After a test in the game, report the result with `/gate`.
+After a test in the game, open the repository in Claude Code and report the result with `/gate`.
 
 ## Licence
 
