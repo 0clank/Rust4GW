@@ -330,14 +330,14 @@ fn show_foes(
         };
         for known in known.said()? {
             shown.insert(known.id);
-            show_known(out, &known);
+            show_known(out, db, &known)?;
         }
     }
     // What was never met
     for known in foes::known(db, which, [wanted]).said()? {
         if shown.insert(known.id) {
             let _ = writeln!(out, "{}, not recorded", known.name);
-            show_known(out, &known);
+            show_known(out, db, &known)?;
         }
     }
     Ok(())
@@ -400,7 +400,7 @@ fn pairs(ranks: &BTreeMap<String, impl std::fmt::Display>) -> String {
     pairs.join(", ")
 }
 
-fn show_known(out: &mut String, known: &KnownKind) {
+fn show_known(out: &mut String, db: &Connection, known: &KnownKind) -> Answer<()> {
     let levels = known.levels.iter().map(|(normal, hard)| match hard {
         Some(hard) => format!("{normal} (hard mode {hard})"),
         None => normal.to_string(),
@@ -442,6 +442,13 @@ fn show_known(out: &mut String, known: &KnownKind) {
     if !skills.is_empty() {
         let _ = writeln!(out, "    skills: {}", skills.join(", "));
     }
+    let sql = "SELECT name || coalesce(' (' || nullif(concat_ws(', ', kind, only_if, note), '') || ')', '') \
+               FROM wiki_drop JOIN wiki_item ON wiki_item.id = item WHERE foe = ? ORDER BY name";
+    let drops: Vec<String> = db::all(db, sql, [known.id], |row| row.get(0)).said()?;
+    if !drops.is_empty() {
+        let _ = writeln!(out, "    drops: {}", drops.join(", "));
+    }
+    Ok(())
 }
 
 fn is_wanted_npc(wanted: &str, npc: &Npc) -> bool {
