@@ -433,11 +433,16 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     Some(Read { skill, missing })
 }
 
-/// Whether it makes attacks faster and nothing else, apart from more damage taken. Foes in hard mode do not use such skills.
-// https://wiki.guildwars.com/wiki/Hard_mode. Recorded foes never used Frenzy
+/// Whether it makes attacks faster and nothing else that is of use, such as Frenzy and Flail.
+// https://wiki.guildwars.com/wiki/Hard_mode: foes "will not activate skills that increase attack speed with no other benefit"
 fn only_speeds_attacks(skill: &Skill) -> bool {
-    let is_no_use =
-        |it: &Effect| matches!(it.what.as_str(), "faster_attack" | "damage_taken_percent");
+    let is_no_use = |it: &Effect| match it.what.as_str() {
+        "damage_taken_percent" | "slower_move" | "disable" | "cost" | "ends" => true,
+        "damage_percent" => matches!(it.amount, Some(Amount::Number(percent)) if percent < 0.0),
+        // Not that of a pet or of others
+        "faster_attack" => matches!(it.to.as_deref(), None | Some("self")),
+        _ => false,
+    };
     has(skill, "faster_attack") && skill.does.iter().all(is_no_use)
 }
 
@@ -448,8 +453,9 @@ pub fn needs_morale(skill: &Skill) -> bool {
     texts.any(|text| text.starts_with("recharges only") && text.ends_with("a morale boost"))
 }
 
-/// Foes do not use it: it is always there, such as Turtle Shell, or no use to them.
-pub fn is_not_used_by_foes(skill: &Skill) -> bool {
+/// Foes do not use it: it is always there, such as Turtle Shell, or those in hard mode have no use for it.
+// Recorded: one Frenzy of The Afflicted Maaka in normal mode, and none of more than 300 foes in hard mode who have it
+pub fn is_not_used_by_foes(skill: &Skill, is_hard: bool) -> bool {
     let numbers = [
         skill.energy,
         skill.adrenaline,
@@ -461,7 +467,7 @@ pub fn is_not_used_by_foes(skill: &Skill) -> bool {
             kind_of(&skill.skill_type),
             SkillKind::Other | SkillKind::Stance
         );
-    is_always_there || only_speeds_attacks(skill)
+    is_always_there || is_hard && only_speeds_attacks(skill)
 }
 
 fn says(skill: &Skill, only_if: &str) -> bool {
@@ -1730,18 +1736,37 @@ mod tests {
         assert_has(2139, 12, &[&masochism[0], &masochism[1]]);
     }
 
-    /// Recorded foes never used Frenzy, and Turtle Shell is always there.
+    /// "Will not activate skills that increase attack speed with no other benefit", https://wiki.guildwars.com/wiki/Hard_mode. Primal
+    /// Rage makes them walk faster too, and recorded ones used it. Turtle Shell is always there.
     #[test]
     fn foes_leave_out_skills_that_are_no_use_to_them() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let is_left_out = |name: &str| {
+        let is_left_out = |name: &str, is_hard| {
             let id = gw_data::skills::by_name(name).next().unwrap();
-            is_not_used_by_foes(&world::skills_by_id(&home, &[id.0]).unwrap()[0])
+            let found = world::skills_by_id(&home, &[id.0]).unwrap();
+            is_not_used_by_foes(&found[0], is_hard)
         };
-        assert!(is_left_out("Frenzy"));
-        assert!(is_left_out("Turtle Shell"));
-        assert!(!is_left_out("Shadow Form"));
-        assert!(!is_left_out("Signet of Rage"));
+        for speeds in [
+            "Frenzy",
+            "Flail",
+            "Flurry",
+            "Tiger's Fury",
+            "Burst of Aggression",
+        ] {
+            assert!(is_left_out(speeds, true), "{speeds}");
+            assert!(!is_left_out(speeds, false), "{speeds}");
+        }
+        assert!(is_left_out("Turtle Shell", true));
+        assert!(is_left_out("Turtle Shell", false));
+        for helps in [
+            "Primal Rage",
+            "Lightning Reflexes",
+            "Call of Haste",
+            "Shadow Form",
+            "Signet of Rage",
+        ] {
+            assert!(!is_left_out(helps, true), "{helps}");
+        }
     }
 
     fn deeds_of(name: &str, rank: u32) -> String {

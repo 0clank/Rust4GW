@@ -1596,7 +1596,7 @@ impl<'a> Loader<'a> {
                 .filter(|id| !skill_name(SkillId(**id)).contains("(attack)"));
             let own = own.filter(|id| {
                 let skill = self.skills.get(id);
-                !skill.is_some_and(|it| effects::is_not_used_by_foes(it))
+                !skill.is_some_and(|it| effects::is_not_used_by_foes(it, is_hard))
             });
             let own: Vec<u32> = own.copied().collect();
             let made = own.into_iter();
