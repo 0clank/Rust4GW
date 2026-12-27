@@ -65,7 +65,7 @@ Which team clears a map best, of those that somebody can put together: `/team-fi
 plays, the heroes and the skills are in the address, and stay in the browser. A hero that is missing is replaced by another one of its class or by a
 mercenary, and a class that one does not play by the best build for one's own.
 
-The list is there at once, from the runs of the [vanquish guide](#vanquish-guide). "Find the best team" plays more in the browser of the visitor: all
+The list is there at once, from the [measured teams](#measured-teams). "Find the best team" plays more in the browser of the visitor: all
 teams 3 times, the best 24 ten times, and the best 5 fifty times, other runs than those that were measured. "And change them" goes on from the best one
 until somebody stops it: it swaps a build or a skill, and keeps what is surely better. What it played stays in the browser.
 
@@ -82,9 +82,15 @@ whole way with its team.
 
 ## Vanquish guide
 
-What kills teams on a map in hard mode, what helps against it, and which teams clear it. The numbers are from the simulation: all teams of the
-build editor's presets and experiments play the map once, the better half three times, and the best eight ten times. The dangers are the groups
-of foes with the most deaths in all these runs. What helps follows from what the wiki says about the skills that did the harm.
+What is dangerous for one's own team on a map in hard mode, and what would help. `/vanquish-guide/wajjun-bazaar` has the teams that are saved in the
+build editor, and the known ones. "Play 10 runs" lets the chosen one play in the browser of the visitor, and the guide is made of these runs: the
+groups of foes that killed or hurt the team most, the skills that did it, how often it clears the map and in what time. "Try changes" looks for a
+better team as the [team finder](#team-finder) does. If the player died and nobody could resurrect, it says so.
+
+### Measured teams
+
+The team finder begins with runs that were made beforehand: all teams of the build editor's presets and experiments play each map once, the better
+half three times, and the best eight ten times. The start page and the pages of foes show them as well.
 On Shing Jea, where parties are smaller, the teams keep the heroes that did the most on the other maps.
 
 The numbers are in `src/measured`, and belong into git. After a change of the simulation or of the presets, make them again on a computer that

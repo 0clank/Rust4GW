@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { groupOf, helpsOf, sumOfFoes, sumOfMap, thinned, type Group, type Kept, type PlayedTeam } from "../scripts/measure/sums";
 import type { Death } from "../src/build-editor/runs";
 import { smaller, knownTeam } from "../src/measured/known";
 import { rankOf } from "../src/measured/ranks";
+import { groupOf, sumOfFoes, sumOfMap, thinned, type Kept, type PlayedTeam } from "../src/measured/sums";
+import type { Group } from "../src/site/data";
 import { player, team } from "./facts";
 
 const died = (by: string, hits: [by: string, skill: number, points: number][] = [[by, 0, 100]]) => ({ by, hits: hits.map(([by, skill, points]) => ({ by, skill, points })) }) as unknown as Death;
@@ -21,7 +22,7 @@ const run = (more: Partial<Kept> = {}): Kept => ({
   ...more,
 });
 const lost = (more: Partial<Kept> = {}) => run({ error: "the party was wiped", left: 5, wipes: 1, ...more });
-const played = (key: string, runs: Kept[], skills: string[] = []): PlayedTeam => ({ key, name: key, classes: [], skills, runs });
+const played = (key: string, runs: Kept[]): PlayedTeam => ({ key, name: key, classes: [], runs });
 const times = (count: number, it: Kept) => Array.from({ length: count }, () => it);
 const group = (number: number, x: number, foes: [string, number, boolean?][]): Group => ({ number, x, y: 0, foes: foes.map(([name, count, boss = false]) => ({ name, count, boss })) });
 const nameOf = (skill: number) => `skill ${skill}`;
@@ -43,9 +44,9 @@ test("ten good runs count more than one lucky one, and then deaths and time", ()
 
 test("a death belongs to the nearest group with the foe that killed", () => {
   const groups = [group(1, 0, [["Wolf", 3]]), group(2, 100, [["Bear", 1], ["Wolf", 1]]), group(3, 500, [["Bear", 1]])];
-  expect(groupOf(groups, [10, 0], "Bear")?.number).toBe(2);
-  expect(groupOf(groups, [10, 0], "Wolf")?.number).toBe(1);
-  expect(groupOf(groups, [10, 0], null)).toBeNull();
+  expect(groupOf(groups, [10, 0], ["Bear"])?.number).toBe(2);
+  expect(groupOf(groups, [10, 0], ["Wolf"])?.number).toBe(1);
+  expect(groupOf(groups, [10, 0], [null])).toBeNull();
 });
 
 test("the group with the most deaths is the first danger, with what it hit the party with", () => {
@@ -67,14 +68,21 @@ test("only a map where everybody stays alive and foes are left is recorded in pa
   expect(sumOfMap(1, 8, [played("a", [stuck, stuck, run()])], [], nameOf).isPart).toBeUndefined();
 });
 
-test("a skill helps if the teams with it clear the map more often", () => {
-  const teams = [
-    ...[1, 2, 3, 4].map((it) => played(`good ${it}`, [run(), run()], ["Good", "With the good one", "Everybody"])),
-    ...[1, 2, 3].map((it) => played(`fair ${it}`, [run(), lost()], ["Seldom", "Everybody"])),
-    played("bad", [lost()], ["Everybody"]),
+test("a team that nobody kills still gets to know which groups hurt it the most", () => {
+  const groups = [group(1, 0, [["Wolf", 3]]), group(2, 1_000, [["Bear", 2]]), group(3, 2_000, [["Crab", 1]])];
+  const at = (x: number, name: string, taken: number, deaths: Death[] = []) => ({ ...fight([x, 0], deaths), taken, killed: { [name]: 1 } });
+  const kinds: Kept["kinds"] = [
+    { name: "Wolf", to_party: 80, kills: 0, skills: { 0: 60, 7: 20 } },
+    { name: "Bear", to_party: 900, kills: 0, skills: { 8: 900 } },
   ];
-  // (0.5 + 0.5 + 0.5 + 0) / 4. "Seldom" is in only three teams, and the second skill says the same again
-  expect(helpsOf(teams)).toEqual([{ skill: "Good", with: 1, without: 0.38 }]);
+  const runs = [run({ fights: [at(0, "Wolf", 100), at(1_000, "Bear", 700)], kinds }), run({ fights: [at(0, "Wolf", 60), at(1_000, "Bear", 200), at(2_000, "Crab", 0)], kinds })];
+  const { dangers } = sumOfMap(1, 8, [played("a", runs)], groups, nameOf);
+  // (700 + 200) / 2 and (100 + 60) / 2, and the crab has done nothing
+  expect(dangers.map((it) => [it.group, it.deaths, it.harm])).toEqual([[2, 0, 450], [1, 0, 80]]);
+  expect(dangers[1]).toMatchObject({ by: [["Wolf", 1]], skills: [["", 0.75], ["skill 7", 0.25]] });
+  // One death counts more than any harm
+  const [first] = sumOfMap(1, 8, [played("a", [...runs, run({ fights: [at(0, "Wolf", 10, [died("Wolf")])] })])], groups, nameOf).dangers;
+  expect(first).toMatchObject({ group: 1, deaths: 1 });
 });
 
 test("the way keeps its corners", () => {

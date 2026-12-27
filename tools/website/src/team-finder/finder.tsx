@@ -3,9 +3,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { playersHere, playJobs } from "../build-editor/browser";
-import type { Game } from "../build-editor/numbers";
-import { linkTo as linkToEditor } from "../build-editor/link";
-import { lastTeam, savedTeams } from "../build-editor/store";
 import type { Mode, Team } from "../build-editor/team";
 import { Check, Part } from "../database/frame";
 import { readOwned } from "../database/owned";
@@ -24,10 +21,12 @@ import { Bar as SkillBar, BuildLines, ChooseBuild, ClassButtons } from "./choose
 import { hashOf } from "./hash";
 import type { LeftOut } from "./fit";
 import { inAddress, isOwned, keepHave, MOST_MERCENARIES, readHave, toggled, type Have } from "./have";
-import type { Known } from "./main";
+import type { Known } from "./known";
 import { leftIn, leftInAll, leftOfYours, ranked, ROUNDS, totalOf, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Trying } from "./search";
+import { OpenButton } from "./open";
 import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
-import { entriesOf, teamsFor, waysToPlay, yourTeams } from "./teams";
+import { entriesOf, teamsFor, waysToPlay } from "./teams";
+import { useYours } from "./yours";
 
 /** Lines of the list before "Show the others". */
 const SHOWN = 20;
@@ -54,7 +53,7 @@ export function TeamFinder({ maps, known }: { maps: MapOf[]; known: Known }) {
     return (
       <>
         {bar}
-        <MeasuredMaps name="Team finder" maps={maps} tool="team-finder">
+        <MeasuredMaps name="Team finder" maps={maps}>
           {map ? `${map.name} cannot be played in the simulation yet, because nobody has recorded its foes. ` : ""}
           Choose a map, and see which team clears it best with the heroes and skills you have.
         </MeasuredMaps>
@@ -92,18 +91,8 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const teams = useMemo(() => teamsFor(known, place, mode), []);
   const players = useMemo(() => waysToPlay(known), []);
 
-  // What the build editor keeps in this browser. Somebody may go there and come back
-  const readYours = () => yourTeams(savedTeams(game.basics), lastTeam(game.basics), teams);
-  const [yours, setYours] = useState(readYours);
-  useEffect(() => {
-    const look = () => void (running.current || setYours(readYours()));
-    addEventListener("focus", look);
-    addEventListener("pageshow", look);
-    return () => {
-      removeEventListener("focus", look);
-      removeEventListener("pageshow", look);
-    };
-  }, []);
+  const running = useRef<AbortController | null>(null);
+  const yours = useYours(game, teams, running);
   const build = useMemo(() => buildAt(game, have.build, players), [have.build]);
   /** Where to go back to on a phone. */
   const [isChoosing, setChoosing] = useState<Tab | null>(null);
@@ -120,7 +109,6 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const [now, setProgress] = useState<Now | null>(null);
   const [failed, setFailed] = useState("");
   const [isChanging, setChanging] = useState(false);
-  const running = useRef<AbortController | null>(null);
   useEffect(() => {
     if (measured === undefined) return;
     played.current = readPlayed(kept, sign);
@@ -590,22 +578,6 @@ function HaveList({ have, build, change, choose, known: { game } }: { have: Have
 
 /** Heroes whose first word is not the one that people know them by. */
 const SHORT: Record<string, string> = { "Master of Whispers": "Whispers", "Acolyte Jin": "Jin", "Acolyte Sousuke": "Sousuke", "General Morgahn": "Morgahn", "Ghost of Althea": "Althea" };
-
-/** The build editor gets the whole team in the link, and maybe a simulation to play. */
-function OpenButton({ game, team, runs = null, text }: { game: Game; team: Team; runs?: number | null; text: string }) {
-  const [failed, setFailed] = useState(false);
-  const open = () =>
-    linkToEditor(game, { team, simulation: runs === null ? null : { runs, seed: 1 } }).then(
-      (hash) => location.assign(`/build-editor${hash}`),
-      () => setFailed(true),
-    );
-  return (
-    <button type="button" class={runs === null ? "button is-main" : "button"} onClick={() => void open()}>
-      {runs !== null && <Sign of="play" size={13} />}
-      {failed ? "This team does not fit into a link" : text}
-    </button>
-  );
-}
 
 function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entry; isBest: boolean; map: MapOf; measured: MeasuredMap | null; known: Known }) {
   const total = totalOf(entry);

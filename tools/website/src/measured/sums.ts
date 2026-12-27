@@ -1,8 +1,9 @@
-// What the runs of all teams on a map come to.
+// What the runs on a map come to: those of one team in the vanquish guide, and those of all known teams in scripts/measure.
 
-import type { Death } from "../../src/build-editor/runs";
-import { better } from "../../src/measured/results";
-import type { Danger, Help, MeasuredFoe, MeasuredMap, MeasuredTeam, Share } from "../../src/measured/measured";
+import type { Death, OfSkill, Run } from "../build-editor/runs";
+import type { Group } from "../site/data";
+import type { Danger, MeasuredFoe, MeasuredMap, MeasuredTeam, Share } from "./measured";
+import { better } from "./results";
 
 /** What is kept of a simulated run. */
 export interface Kept {
@@ -14,7 +15,8 @@ export interface Kept {
   /** How often the whole party died. */
   wipes: number;
   members: { deaths: number; damage: number; healing: number }[];
-  fights: { from: number; to: number; at: [number, number]; taken: number; deaths: Death[] }[];
+  /** Those from before 2026-12-27 do not know which foes died there. */
+  fights: { from: number; to: number; at: [number, number]; taken: number; killed?: Record<string, number>; deaths: Death[] }[];
   kinds: { name: string; to_party: number; kills: number; skills: Record<string, number> }[];
   way: [number, number][];
 }
@@ -23,19 +25,36 @@ export interface PlayedTeam {
   key: string;
   name: string;
   classes: string[];
-  /** The names of all skills in the team. */
-  skills: string[];
   /** Of a team that was made smaller: the one it is from, and who is left of it. */
   from?: { key: string; members: number[] };
   runs: Kept[];
 }
 
-/** Foes that stand together, with their average number. */
-export interface Group {
-  number: number;
-  x: number;
-  y: number;
-  foes: { name: string; count: number; boss: boolean }[];
+const pointsOf = (skills: Record<string, OfSkill>, what: (it: OfSkill) => number) => Object.values(skills).reduce((sum, it) => sum + what(it), 0);
+
+/** Without all that only a page about one run shows. */
+export function keptOf({ seed, error, seconds, killed, left, members, fights, kinds, shrines, looks }: Run): Kept {
+  return {
+    seed,
+    error,
+    seconds,
+    killed,
+    left,
+    wipes: shrines.length,
+    members: members.map((it) => ({
+      deaths: it.deaths,
+      damage: pointsOf(it.skills, (skill) => skill.damage + skill.worn_down),
+      healing: pointsOf(it.skills, (skill) => skill.healing),
+    })),
+    fights: fights.map(({ from, to, at, killed, deaths, taken }) => ({ from, to, at, taken, killed, deaths })),
+    kinds: kinds.map(({ name, to_party, kills, skills }) => ({
+      name,
+      to_party,
+      kills,
+      skills: Object.fromEntries(Object.entries(skills).map(([id, it]) => [id, it.damage + it.worn_down])),
+    })),
+    way: looks.at.map(([x, y]) => [Math.round(x), Math.round(y)]),
+  };
 }
 
 const DANGERS = 8;
@@ -50,6 +69,9 @@ const mean = (all: number[]) => sum(all) / Math.max(1, all.length);
 const digits = (value: number, digits: number) => Number(value.toFixed(digits));
 const isCleared = (run: Kept) => run.error === null && run.left === 0;
 const deathsIn = (run: Kept) => sum(run.members.map((it) => it.deaths));
+
+/** Runs that ended because the player was dead and nobody could help, although not all have died. */
+export const strandedIn = (runs: readonly Kept[]) => runs.filter((it) => it.error?.includes("wiped") && it.members[0]!.deaths > 0 && deathsIn(it) < it.members.length).length;
 
 class Counter {
   readonly all = new Map<string, number>();
@@ -78,66 +100,67 @@ export function sumOfTeam({ key, name, classes, from, runs }: PlayedTeam): Measu
   };
 }
 
-/** The group with this kind of foe that is the nearest to the fight. Without one, somebody has followed the party from far away. */
-export function groupOf(groups: readonly Group[], [x, y]: [number, number], by: string | null): Group | null {
-  const fitting = groups.filter((it) => it.foes.some(({ name }) => name === by));
+/** The group with one of these kinds of foes that is the nearest to the fight. Without one, somebody has followed the party from far away. */
+export function groupOf(groups: readonly Group[], [x, y]: [number, number], kinds: readonly (string | null)[]): Group | null {
+  const fitting = groups.filter((it) => it.foes.some(({ name }) => kinds.includes(name)));
   const away = (it: Group) => Math.hypot(it.x - x, it.y - y);
   return fitting.reduce<Group | null>((best, it) => (best && away(best) <= away(it) ? best : it), null);
 }
 
-/** A skill has to be in so many teams, and missing in so many, to say something about it. */
-const ENOUGH = 4;
-const HELPS = 5;
-
-/** Skills whose teams clear the map much more often than the others. Of those that are always in the same teams only the first. */
-export function helpsOf(teams: readonly PlayedTeam[]): Help[] {
-  const rate = (all: readonly PlayedTeam[]) => mean(all.map(({ runs }) => runs.filter(isCleared).length / runs.length));
-  const seen = new Set<string>();
-  return [...new Set(teams.flatMap((it) => it.skills))]
-    .flatMap((skill): (Help & { teams: string })[] => {
-      const [own, others] = [teams.filter((it) => it.skills.includes(skill)), teams.filter((it) => !it.skills.includes(skill))];
-      if (own.length < ENOUGH || others.length < ENOUGH) return [];
-      return [{ skill, with: digits(rate(own), 2), without: digits(rate(others), 2), teams: own.map((it) => it.key).join() }];
-    })
-    .filter((it) => it.with > it.without)
-    .sort((a, b) => b.with - b.without - (a.with - a.without) || a.skill.localeCompare(b.skill))
-    .filter((it) => !seen.has(it.teams) && seen.add(it.teams))
-    .slice(0, HELPS)
-    .map(({ teams: _, ...it }) => it);
-}
-
-function dangersOf(teams: readonly PlayedTeam[], groups: readonly Group[], nameOf: (skill: number) => string): Danger[] {
-  const found = new Map<Group, { deaths: number; wipes: number; by: Counter; skills: Counter }>();
-  for (const run of teams.flatMap((it) => it.runs)) {
+/** Those that kill come first, and then those that cost the most health. */
+function dangersOf(runs: readonly Kept[], groups: readonly Group[], nameOf: (skill: number) => string): Danger[] {
+  const found = new Map<Group, { deaths: number; wipes: number; harm: number; by: Counter; skills: Counter }>();
+  const of = (group: Group) => {
+    const own = found.get(group) ?? { deaths: 0, wipes: 0, harm: 0, by: new Counter(), skills: new Counter() };
+    found.set(group, own);
+    return own;
+  };
+  const skillOf = (skill: number) => (skill === 0 ? "" : nameOf(skill));
+  for (const run of runs) {
     for (const fight of run.fights) {
+      const here = groupOf(groups, fight.at, Object.keys(fight.killed ?? {}));
+      if (here) of(here).harm += fight.taken;
       const most = new Map<Group, number>();
       for (const death of fight.deaths) {
-        const group = groupOf(groups, fight.at, death.by);
+        const group = groupOf(groups, fight.at, [death.by]);
         if (!group) continue;
-        const own = found.get(group) ?? { deaths: 0, wipes: 0, by: new Counter(), skills: new Counter() };
-        found.set(group, own);
+        const own = of(group);
         own.deaths++;
         own.by.add(death.by!);
-        for (const hit of death.hits) own.skills.add(hit.skill === 0 ? "" : nameOf(hit.skill), hit.points);
+        for (const hit of death.hits) own.skills.add(skillOf(hit.skill), hit.points);
         most.set(group, (most.get(group) ?? 0) + 1);
       }
       const [first] = [...most].sort((a, b) => b[1] - a[1]);
       if (first && fight.deaths.length >= run.members.length * NEARLY_ALL) found.get(first[0])!.wipes++;
     }
   }
+  // Nobody has died there, so it is what such foes do on the whole map
+  const everywhere = (group: Group, { by, skills }: { by: Counter; skills: Counter }) => {
+    for (const kind of runs.flatMap((it) => it.kinds)) {
+      if (kind.to_party <= 0 || !group.foes.some((it) => it.name === kind.name)) continue;
+      by.add(kind.name, kind.to_party);
+      for (const [skill, points] of Object.entries(kind.skills)) if (points > 0) skills.add(skillOf(Number(skill)), points);
+    }
+  };
   return [...found]
-    .sort((a, b) => b[1].deaths - a[1].deaths || a[0].number - b[0].number)
+    .filter(([, it]) => it.deaths > 0 || it.harm > 0)
+    .sort((a, b) => b[1].deaths - a[1].deaths || b[1].harm - a[1].harm || a[0].number - b[0].number)
     .slice(0, DANGERS)
-    .map(([group, { deaths, wipes, by, skills }]) => ({
-      group: group.number,
-      at: [Math.round(group.x), Math.round(group.y)],
-      foes: group.foes.map(({ name, count }): [string, number] => [name, Math.max(1, Math.round(count))]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
-      boss: group.foes.find((it) => it.boss)?.name ?? null,
-      deaths,
-      wipes,
-      by: by.shares(3),
-      skills: skills.shares(SKILLS),
-    }));
+    .map(([group, own]) => {
+      const { deaths, wipes, harm, by, skills } = own;
+      if (deaths === 0) everywhere(group, own);
+      return {
+        group: group.number,
+        at: [Math.round(group.x), Math.round(group.y)],
+        foes: group.foes.map(({ name, count }): [string, number] => [name, Math.max(1, Math.round(count))]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+        boss: group.foes.find((it) => it.boss)?.name ?? null,
+        deaths,
+        wipes,
+        ...(harm > 0 ? { harm: Math.round(harm / runs.length) } : {}),
+        by: by.shares(3),
+        skills: skills.shares(SKILLS),
+      };
+    });
 }
 
 /** Without the points that lie on the line between others. */
@@ -166,8 +189,7 @@ export function sumOfMap(map: number, party: number, played: PlayedTeam[], group
     ...(isPart ? { isPart } : {}),
     teams: teams.map((it) => it.sum),
     way: thinned(whole[0]?.way ?? []),
-    dangers: dangersOf(teams.map((it) => it.team), groups, nameOf),
-    helps: helpsOf(teams.map((it) => it.team)),
+    dangers: dangersOf(runs, groups, nameOf),
   };
 }
 

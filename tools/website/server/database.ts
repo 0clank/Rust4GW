@@ -10,7 +10,7 @@ import { shortName } from "../src/map-viewer/names";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
-import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
+import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
 import { floorOf, outlineOf } from "./outline";
 
 type Row = Record<string, SqlValue>;
@@ -411,6 +411,29 @@ function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start
   ];
 }
 
+/** The groups of foes on each map in hard mode. */
+function groupsOf(db: Database): Map<number, Group[]> {
+  const all = rows(
+    db,
+    `SELECT g.map, g.number, g.x, g.y, f.name, 1.0 * sum(k.count) / g.seen AS count, max(EXISTS (SELECT 1 FROM boss b JOIN foe o ON o.id = b.foe WHERE o.name = f.name)) AS boss
+     FROM spawn_group g JOIN spawn_kind k ON k.spawn_group = g.id JOIN seen_foe f ON f.model = k.seen_foe
+     WHERE g.hard = 1 AND f.name IS NOT NULL GROUP BY g.id, f.name ORDER BY g.map, g.number`,
+  );
+  const maps = by(all, "map");
+  return new Map(
+    [...maps].map(([map, own]) => [
+      map,
+      [...by(own, "number")].map(([number, foes]) => ({
+        number,
+        x: Number(foes[0]!.x),
+        y: Number(foes[0]!.y),
+        foes: foes.map((it) => ({ name: String(it.name), count: Number(it.count), boss: it.boss === 1 })),
+      })),
+    ]),
+  );
+}
+export const readGroups = (home: string) => withWorld(home, async (db) => groupsOf(db));
+
 /** So many cells the longer side of a map has in a picture of a whole continent. */
 const COARSE = 90;
 
@@ -420,6 +443,7 @@ interface All {
   coarse: Map<number, Outline>;
   /** Only of maps on which one can plan a way */
   floors: Map<number, Floor>;
+  groups: Map<number, Group[]>;
 }
 
 /** The same, and the ground of all maps by their numbers, without what cannot be reached. It takes about half a minute. */
@@ -436,5 +460,5 @@ export const readAll = (home: string): Promise<All> =>
       if (small) coarse.set(id, small);
       if (from) floors.set(id, floorOf(inside));
     }
-    return { files, outlines, coarse, floors };
+    return { files, outlines, coarse, floors, groups: groupsOf(db) };
   });

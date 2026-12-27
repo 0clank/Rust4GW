@@ -15,12 +15,11 @@ export interface More {
 export function moreAbout(map: string, own: Overview["maps"][string] | null, all: MeasuredMap | null): More[] {
   const more: More[] = [];
   if (own && all) {
-    const dangers = all.dangers.length;
     const { name, cleared, runs } = own.best;
     const clearing = all.teams.filter((it) => it.cleared === it.runs).length;
     more.push({
       title: "Vanquish guide",
-      about: dangers === 1 ? "The group that kills most teams" : dangers > 1 ? `The ${dangers} groups that kill most teams` : "The best way, and what to bring",
+      about: "Let your team play here and see what is dangerous for it",
       link: linkTo("vanquish-guide", map),
     });
     more.push({

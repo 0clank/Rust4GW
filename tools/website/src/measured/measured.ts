@@ -1,5 +1,5 @@
-// What the known teams did in the simulation on each map in hard mode. scripts/measure makes it, and the vanquish guide, the team finder
-// and the pages of the foes show it.
+// What the known teams did in the simulation on each map in hard mode. scripts/measure makes it, and the team finder and the pages of the
+// foes show it. The vanquish guide has the same for the own team, from its runs in the browser.
 
 /** A part of all, from 0 to 1. */
 export type Share = [name: string, share: number];
@@ -34,17 +34,12 @@ export interface Danger {
   deaths: number;
   /** Fights in which nearly all of them died. */
   wipes: number;
-  /** Who killed them. */
+  /** Health that the party lost in fights there, for each run. */
+  harm?: number;
+  /** Who killed them. If nobody died, who did the harm. */
   by: Share[];
   /** What took their health in the last seconds. "" is an attack without a skill. */
   skills: Share[];
-}
-
-/** A skill, and how often teams with it and without it clear the map: from 0 to 1. */
-export interface Help {
-  skill: string;
-  with: number;
-  without: number;
 }
 
 export interface MeasuredMap {
@@ -61,7 +56,6 @@ export interface MeasuredMap {
   way: [x: number, y: number][];
   /** Those with the most deaths first. */
   dangers: Danger[];
-  helps: Help[];
 }
 
 export interface MeasuredFoe {

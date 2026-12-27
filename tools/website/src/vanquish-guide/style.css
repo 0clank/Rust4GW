@@ -30,12 +30,33 @@
 .dangers .bar { grid-area: bar; grid-column-end: deaths-start; align-self: center; height: 5px; background: linear-gradient(var(--bad), var(--bad)) 0 / var(--part) 100% no-repeat var(--thin); }
 .deaths { grid-area: deaths; color: var(--soft); font-size: inherit; }
 
-.teams a { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding: 9px 12px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--thin); }
-.teams a:hover { background: #2f293c; }
-.teams :is(b, small) { grid-column: 1 / -1; }
-.teams b { font-weight: 500; }
-.teams small { color: var(--soft); font-size: inherit; }
-.teams a > span:not(.party) { font-variant-numeric: tabular-nums; }
+.own-team { display: grid; gap: 7px; width: 100%; padding: 11px 12px; text-align: left; background: none; border: 0; border-radius: 0; }
+.own-team b { font-size: 14px; font-weight: 600; }
+.guide .column .figures { border-block: 1px solid var(--thin); }
+.guide .column .figures li { padding: 9px 12px; }
+.guide .column .figures b { font-size: 19px; }
+.in-game { padding: 9px 12px 0; color: var(--soft); }
+.in-game b { font-weight: 500; color: var(--ink); }
+.team-buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 12px 12px; }
+.team-buttons > button { flex: 1 1 auto; justify-content: center; min-height: 34px; }
+.no-guide { display: grid; justify-items: start; gap: 10px; max-width: 52ch; padding: 24px 18px; color: var(--soft); }
+.no-guide b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.no-guide button { min-height: 40px; padding: 0 18px; }
+.guide .changes { padding: 9px 12px 0; }
+.guide .changes li::before { content: "+ "; color: var(--accent); }
+.guide .progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 12px; padding: 9px 12px; background: var(--chosen); border-bottom: 1px solid var(--line); }
+.guide .progress.wrong { color: var(--bad); }
+.guide .progress .bar { grid-column: 1 / -1; height: 5px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--part) 100% no-repeat var(--thin); }
+.choose-team > .scrolls { flex: 1; min-height: 0; overflow: auto; }
+.choose-team h3 { padding: 14px 12px 7px; font-weight: 400; color: var(--soft); }
+.choose-team p { padding: 0 12px 6px; }
+
+.teams button, .teams .is-out { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; width: 100%; padding: 9px 12px; font-weight: 400; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--thin); border-radius: 0; }
+.teams button:hover { background: #2f293c; }
+.teams button[aria-current] { background: var(--chosen); box-shadow: inset 2px 0 var(--accent); }
+.teams b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.teams small { color: var(--soft); font-size: inherit; text-align: right; }
+.teams .is-out { color: var(--soft); }
 .guide .links .picture { flex: none; width: 30px; }
 
 @media (max-width: 1240px) {
@@ -51,5 +72,15 @@
   .dangers button { grid-template: "pin who tiles" auto "pin does does" auto "pin helps helps" auto / 24px minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px; font-size: 15px; }
   .dangers button :is(.bar, .deaths) { display: none; }
   .who b { display: block; font-size: 16px; }
-  .teams a { padding: 13px 14px; font-size: 15px; }
+  .teams button, .teams .is-out { grid-template-columns: minmax(0, 1fr); padding: 13px 14px; font-size: 15px; }
+  .teams small { text-align: left; }
+  .guide > .choose-team { flex: 1; min-height: 0; border-radius: 0; }
+  .choose-team .head button { min-height: 44px; }
+  .own-team { padding: 14px; }
+  .own-team b { font-size: 17px; }
+  .in-game { padding: 12px 14px 0; font-size: 15px; }
+  .team-buttons { padding: 14px; gap: 9px; }
+  .team-buttons > button { min-height: 48px; font-size: 15px; }
+  .no-guide { font-size: 15px; }
+  .no-guide button { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; }
 }

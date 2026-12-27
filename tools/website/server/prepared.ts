@@ -11,7 +11,7 @@ import { readAll } from "./database.ts";
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 10;
+const VERSION = 11;
 /** Says which databases the files are from. */
 const FROM = "from.txt";
 
@@ -28,10 +28,11 @@ export async function prepare(home: string): Promise<void> {
   const folder = join(home, FOLDER);
   const from = await sourcesOf(home);
   if ((await readFile(join(folder, FROM), "utf8").catch(() => "")) === from) return;
-  const { files, outlines, coarse, floors } = await readAll(home);
+  const { files, outlines, coarse, floors, groups } = await readAll(home);
   const made = new Map<string, unknown>(Object.entries(files));
   for (const [map, outline] of outlines) made.set(`outlines-${map}`, outline);
   for (const [map, floor] of floors) made.set(`floors-${map}`, floor);
+  for (const [map, own] of groups) made.set(`groups-${map}`, own);
   // All maps of a continent at once, by their numbers
   const continents = Map.groupBy(files.maps.maps.filter((it) => coarse.has(it.id)), (it) => it.continent);
   for (const [key, maps] of continents) {

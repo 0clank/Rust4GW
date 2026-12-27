@@ -258,3 +258,12 @@ const accents = /[\u0300-\u036f]/g;
 /** A name as it is in an address: "Sun, the Quivering" is `sun-the-quivering`. */
 export const slugOf = (name: string) =>
   name.normalize("NFD").replace(accents, "").toLowerCase().replace(/['"]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Foes that stand together, with their average number: `groups-239.json`, only of hard mode. */
+export interface Group {
+  /** As in the map viewer. */
+  number: number;
+  x: number;
+  y: number;
+  foes: { name: string; count: number; boss: boolean }[];
+}

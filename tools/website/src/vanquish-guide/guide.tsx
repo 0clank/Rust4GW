@@ -1,94 +1,400 @@
-// What kills teams on a map, what helps against it, and which teams clear it.
+// Lets the own team play on a map, and tells what is dangerous for it there and what helps.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { GameMap } from "../build-editor/facts";
 import { capturesOf } from "../database/captures";
 import { Line, useOutline } from "../database/details";
 import { canCapture, foeRows } from "../database/model";
+import { readOwned } from "../database/owned";
+import { mostOn } from "../measured/known";
+import { shortOf } from "../measured/links";
+import { Classes, clock, minutes } from "../measured/maps";
+import type { MeasuredMap, MeasuredTeam } from "../measured/measured";
 import { Bar } from "../site/bar";
 import { Board } from "../site/board";
 import type { Files, MapOf } from "../site/data";
-import { linkTo, nameOfMap, readNow, setNow } from "../site/now";
+import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
-import { amount, count } from "../site/words";
-import { linkToTeam, shortOf } from "../measured/links";
-import { Classes, clock, MeasuredMaps, minutes } from "../measured/maps";
-import { loadMeasured, type MeasuredMap, type MeasuredTeam } from "../measured/measured";
+import { amount, capital, count } from "../site/words";
+import type { LeftOut } from "../team-finder/fit";
+import { EVERYTHING, readHave } from "../team-finder/have";
+import type { Known } from "../team-finder/known";
+import { OpenButton } from "../team-finder/open";
+import { totalOf, type Entry } from "../team-finder/search";
+import { entriesOf, teamsFor } from "../team-finder/teams";
+import { useYours } from "../team-finder/yours";
 import { adviceOf, namesOf, type Kinds } from "./advice";
+import { RUNS, useGuide, type Doing, type Guide as MadeGuide } from "./play";
+import { keepChoice, keptGuides, lastChoice } from "./store";
 
 type GuideFiles = Pick<Files, "maps" | "foes" | "runs">;
 
-/** Teams that are shown, and skills of each danger. */
-const TEAMS = 5;
+/** Skills of each danger. */
 const SKILLS = 3;
 
-export function Guide({ files, slug }: { files: GuideFiles; slug: string }) {
-  const [measured, setMeasured] = useState<MeasuredMap | null | undefined>(undefined);
+/** Maps to vanquish. A mission has no guide, because there it is not about killing all foes. */
+const placesIn = ({ game }: Known) => game.facts.maps.filter((it) => !it.isMission && !it.farm && it.modes.hard.foes.length > 0);
+
+export function Guide({ files, known, slug }: { files: GuideFiles; known: Known; slug: string }) {
   const map = files.maps.maps.find((it) => it.slug === slug) ?? null;
+  const places = useMemo(() => new Map(placesIn(known).map((it) => [it.id, it])), []);
+  const place = map && places.get(map.id);
   useEffect(() => {
     // The map of the bar, so that the guide is there with one click
-    const now = readNow().map;
-    if (slug === "" && now) {
-      loadMeasured(now).then((it) => (it ? location.replace(linkTo("vanquish-guide", now)) : setMeasured(null)), () => setMeasured(null));
-      return;
-    }
+    const now = files.maps.maps.find((it) => it.slug === readNow().map);
+    if (slug === "" && now && places.has(now.id)) location.replace(linkTo("vanquish-guide", now.slug));
     if (map) setNow({ map: map.slug, mode: "hard" });
-    loadMeasured(slug).then(setMeasured, () => setMeasured(null));
   }, []);
-  const bar = <Bar at="vanquish-guide" choose={(it) => it?.slug !== slug && location.assign(linkTo("vanquish-guide", it?.slug ?? null))} />;
-  if (measured === undefined) return bar;
   return (
     <>
-      {bar}
-      {map && measured ? <OfMap files={files} map={map} measured={measured} /> : <AllMaps files={files} wanted={map} />}
+      <Bar at="vanquish-guide" choose={(it) => it?.slug !== slug && location.assign(linkTo("vanquish-guide", it?.slug ?? null))} />
+      {map && place ? <OfMap files={files} known={known} map={map} place={place} /> : <AllMaps maps={files.maps.maps.filter((it) => places.has(it.id))} wanted={map} />}
     </>
   );
 }
 
 /** What one can read about. `wanted` is a map that cannot be played yet. */
-const AllMaps = ({ files, wanted }: { files: GuideFiles; wanted: MapOf | null }) => (
-  <MeasuredMaps name="Vanquish guide" maps={files.maps.maps} tool="vanquish-guide">
-    {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded all of its foes in hard mode. ` : ""}
-    Choose a map, and see what kills teams there and what helps.
-  </MeasuredMaps>
-);
+function AllMaps({ maps, wanted }: { maps: MapOf[]; wanted: MapOf | null }) {
+  const [guides] = useState(keptGuides);
+  const rows = [...maps].sort((a, b) => (a.region ?? "").localeCompare(b.region ?? "") || a.name.localeCompare(b.name));
+  return (
+    <main class="all-maps">
+      <h1>Vanquish guide</h1>
+      <p class="quiet">
+        {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded its foes in hard mode. ` : ""}
+        Choose a map and a team. It plays there on your own device, and the guide tells what was dangerous for it.
+      </p>
+      <section class="pane list" aria-label="Maps">
+        <ul>
+          {rows.map((map) => {
+            const [team] = guides.find((it) => it.map === map.slug)?.sum.teams ?? [];
+            return (
+              <li key={map.id}>
+                <a href={linkTo("vanquish-guide", map.slug)}>
+                  <span>
+                    <b>{nameOfMap(map)}</b>
+                    <small>{map.region}</small>
+                  </span>
+                  {team ? <Classes of={team.classes} /> : <span />}
+                  <i>{team && `${team.cleared} of ${team.runs}`}</i>
+                  <small class="runs">{team?.seconds ? minutes(team.seconds) : ""}</small>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </main>
+  );
+}
 
-type Tab = "dangers" | "teams" | "bring";
+type Tab = "team" | "dangers" | "elites";
 
-function OfMap({ files, map, measured }: { files: GuideFiles; map: MapOf; measured: MeasuredMap }) {
+function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; map: MapOf; place: GameMap }) {
+  const { game } = known;
   const isNarrow = useNarrow();
-  const [tab, setTab] = useState<Tab>("dangers");
-  const [chosen, choose] = useState<number | null>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const { skills: known, foes } = files.foes;
+
+  // The team: one of the build editor, or a known one
+  const candidates = useMemo(() => teamsFor(known, place, "hard"), []);
+  const busy = useRef<unknown>(null);
+  const yours = useYours(game, candidates, busy);
+  const { entries, leftOut } = useMemo(
+    () => entriesOf(known, candidates, [], { have: EVERYTHING, mine: new Set(), measured: null, played: {}, build: null, yours, place, mode: "hard" }),
+    [yours],
+  );
+  const [key, setKey] = useState(() => new URLSearchParams(location.search).get("team") ?? lastChoice());
+  const chosen = entries.find((it) => it.key === key) ?? entries.find((it) => it.yours === "open") ?? entries[0]!;
+  const [isChoosing, setChoosing] = useState(false);
+  const [about] = useState(() => ({ have: readHave(""), mine: readOwned() }));
+  const { guide, play, tryBetter, stop } = useGuide(known, map, place, chosen, candidates, about);
+  busy.current = guide.doing;
+  const { sum } = guide;
+  const [tab, setTab] = useState<Tab>(sum ? "dangers" : "team");
+  useEffect(() => setAddress({ team: chosen.key }), [chosen.key]);
+  useEffect(() => void (document.title = `${map.name} - Vanquish guide - Rust4GW`), []);
+  const pick = (key: string) => {
+    setKey(key);
+    keepChoice(key);
+    setChoosing(false);
+  };
+  const begin = () => {
+    setTab("dangers");
+    void play().then(() => remember({ tool: "vanquish-guide", title: nameOfMap(map), note: `guide for ${shortOf(chosen.name)}`, link: linkTo("vanquish-guide", map.slug, { team: chosen.key }) }));
+  };
+
   const maps = useMemo(() => new Map(files.maps.maps.map((it) => [it.id, it])), []);
-  const skills = useMemo(() => new Map(known.map((it) => [it.name, it])), []);
-  const kinds = useMemo(() => new Map(foes.map((it): [string, Kinds] => [it.name, { profession: it.profession, skills: it.skills.map(([at]) => known[at]!.name) }])), []);
   const bosses = useMemo(
     () =>
-      foeRows({ ...files.foes, foes: foes.filter((it) => it.boss) }, maps, "hard")
+      foeRows({ ...files.foes, foes: files.foes.foes.filter((it) => it.boss) }, maps, "hard")
         .filter((row) => canCapture(row) && capturesOf(row, maps, true).some((it) => it.map === map))
         .flatMap(({ foe, elites }) => elites.map((skill) => ({ foe, skill }))),
     [],
   );
-  useEffect(() => void (document.title = `${map.name} - Vanquish guide - Rust4GW`), []);
-
-  const { dangers, teams, runs, helps, isPart } = measured;
-  const best = teams[0]!;
-  const good = teams.filter((it) => it.cleared * 2 > it.runs).slice(0, TEAMS);
   const recorded = files.runs.runs.filter((it) => it.map === map.id);
   const inGame = recorded.reduce((sum, it) => sum + it.seconds, 0) / recorded.length;
-  const most = dangers[0]?.deaths ?? 1;
-  const pick = (at: number) => {
-    choose(at);
+
+  const [danger, chooseDanger] = useState<number | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const showDanger = (at: number) => {
+    chooseDanger(at);
     list.current?.children[at]?.scrollIntoView({ block: "nearest" });
   };
+  const board = <DangerMap map={map} dangers={sum?.dangers ?? []} way={sum?.way ?? []} chosen={danger} pick={showDanger} />;
+  const progress = <Progress guide={guide} stop={stop} />;
+  const playButton = (
+    <button type="button" class={sum ? "" : "act"} onClick={begin}>
+      <Sign of="play" size={14} />
+      {!sum ? `Play ${RUNS} runs` : guide.goesOn ? `${RUNS} more runs` : `Play ${RUNS} runs again`}
+    </button>
+  );
+  const dangers = (
+    <>
+      {place.onlyPart && <p class="note">{`Only a part of this map is recorded: ${place.onlyPart}. So nobody can clear it in the simulation, and these are only the dangers of that part.`}</p>}
+      {sum && guide.stranded > 0 && <p class="note is-bad">{`In ${guide.stranded} of ${count(sum.runs, "run")} you died and nobody could bring you back, so the run was over. Give somebody a skill to resurrect.`}</p>}
+      {sum ? (
+        <Dangers files={files} dangers={sum.dangers} list={list} chosen={danger} choose={chooseDanger} />
+      ) : (
+        <div class="no-guide">
+          <p>
+            <b>{guide.doing ? "The first run is on its way." : "This guide is made of your own team."}</b>
+          </p>
+          {!guide.doing && <p>It plays {RUNS} runs on your device, and then you see what hurt it, where, and what helps against that. That takes a few minutes, and longer on a phone.</p>}
+          {!guide.doing && playButton}
+        </div>
+      )}
+    </>
+  );
+  const team = (
+    <Pane
+      title="Your team"
+      more={
+        <button type="button" class="plain" onClick={() => setChoosing(true)}>
+          Change
+        </button>
+      }
+    >
+      <button type="button" class="own-team" title="Take another team" onClick={() => setChoosing(true)}>
+        <b>{shortOf(chosen.name)}</b>
+        <Classes of={chosen.team.members.map((it) => it.profession)} />
+      </button>
+      {sum && <Figures team={sum.teams[0]!} />}
+      {recorded.length > 0 && <p class="in-game">{`${minutes(inGame)} in the game, ${recorded.length === 1 ? "recorded once" : `on average of ${recorded.length} recorded runs`}`}</p>}
+      <div class="team-buttons">
+        {!guide.doing && playButton}
+        <OpenButton game={game} team={chosen.team} text="Open in the build editor" isMain={false} />
+      </div>
+    </Pane>
+  );
+  const helps = sum && !place.onlyPart && (
+    <Pane title="What would help">
+      <Better guide={guide} start={() => void tryBetter()} game={known.game} />
+    </Pane>
+  );
+  const elites = bosses.length > 0 && (
+    <Pane title="Elites here" more={<small>{count(new Set(bosses.map((it) => it.foe)).size, "boss", "bosses")}</small>}>
+      <ul class="links">
+        {bosses.map((it) => (
+          <Line key={`${it.foe.slug} ${it.skill.name}`} href={linkTo("foes", it.foe.slug)} picture={<SkillTile {...it.skill} />} name={it.foe.name} about={it.skill.name} />
+        ))}
+      </ul>
+    </Pane>
+  );
+  const chooser = <ChooseTeam entries={entries} leftOut={leftOut} chosen={chosen} pick={pick} close={() => setChoosing(false)} />;
+
+  if (isNarrow) {
+    if (isChoosing) return <main class="guide is-narrow">{chooser}</main>;
+    return (
+      <main class="guide is-narrow">
+        {tab === "dangers" ? (
+          <div class="scrolls">
+            <div class="map-part">{board}</div>
+            {progress}
+            {sum && <Figures team={sum.teams[0]!} />}
+            {dangers}
+          </div>
+        ) : (
+          <div class="scrolls">
+            {tab === "team" && progress}
+            {tab === "team" ? team : elites || <p class="empty">No boss with an elite skill is on this map.</p>}
+            {tab === "team" && helps}
+          </div>
+        )}
+        <Tabs tabs={[["team", "Your team"], ["dangers", "Dangers"], ["elites", "Elites"]]} at={tab} show={setTab} />
+      </main>
+    );
+  }
+  const most = mostOn(place);
+  return (
+    <main class="guide">
+      <div class="top">
+        <h1>{nameOfMap(map)}</h1>
+        <span class="quiet">{[map.region, `about ${count(map.foes.hard, "foe")}`, most < 8 ? `parties of up to ${most}` : ""].filter(Boolean).join(", ")}</span>
+        <div class="buttons">
+          <a class="button" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })}>
+            <Sign of="map" />
+            Map viewer
+          </a>
+          <a class="button" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
+            <Sign of="cup" />
+            Find a better team
+          </a>
+        </div>
+      </div>
+      <section class="pane" aria-label="Map">
+        {board}
+      </section>
+      {isChoosing ? (
+        chooser
+      ) : (
+        <section class="pane" aria-label="Dangers">
+          <div class="head">
+            <h2>What is dangerous for your team</h2>
+            {sum && <small>{`in ${count(sum.runs, "run")}`}</small>}
+          </div>
+          {progress}
+          {dangers}
+        </section>
+      )}
+      <div class="column">
+        {team}
+        {helps}
+        {elites}
+      </div>
+    </main>
+  );
+}
+
+function Progress({ guide: { doing, failed }, stop }: { guide: MadeGuide; stop: () => void }) {
+  if (!doing && !failed) return null;
+  return (
+    <div class={failed ? "progress wrong" : "progress"} role="status">
+      <span>{failed ? `The simulation failed. ${capital(failed)}` : wordsOf(doing!)}</span>
+      {doing && (
+        <button type="button" onClick={stop}>
+          Stop
+        </button>
+      )}
+      {doing?.of && <i class="bar" style={{ "--part": `${(doing.done / doing.of) * 100}%` }} />}
+    </div>
+  );
+}
+const wordsOf = ({ done, of, trying }: Doing) =>
+  of !== null ? `${done} of ${count(of, "run")} played` : trying ? `${count(trying.tried, "change")} tried. Now: ${trying.words.slice(0, 2).join("; ")}` : `${count(done, "run")} to compare with`;
+
+const died = (deaths: number) => (deaths === 0 ? "0" : deaths >= 10 ? amount(Math.round(deaths)) : deaths.toFixed(1));
+const Figures = ({ team }: { team: MeasuredTeam }) => (
+  <ul class="figures">
+    <li>
+      <b>{`${team.cleared} of ${team.runs}`}</b>
+      clear it
+    </li>
+    <li>
+      <b>{died(team.deaths)}</b>
+      deaths a run
+    </li>
+    <li>
+      <b>{team.seconds ? clock(team.seconds) : amount(team.left)}</b>
+      {team.seconds ? "a run" : "foes left"}
+    </li>
+  </ul>
+);
+
+/** Changes of the team that do better. */
+function Better({ guide: { better, entry, doing }, start, game }: { guide: MadeGuide; start: () => void; game: Known["game"] }) {
+  const told = (it: Entry) => {
+    const { cleared, runs, deaths, seconds } = totalOf(it);
+    return `clears ${cleared} of ${count(runs, "run")}, ${died(deaths)} deaths in each${seconds ? `, ${clock(seconds)}` : ""}`;
+  };
+  return (
+    <>
+      {better ? (
+        <>
+          <ul class="changes">
+            {better.changes.map((it) => (
+              <li key={it}>{it}</li>
+            ))}
+          </ul>
+          <p class="in-game">
+            <b>With that it {told(better)}.</b> Before: {told(entry)}.
+          </p>
+        </>
+      ) : (
+        <p class="in-game">Swap heroes and skills one at a time, and keep what surely helps. Your own bar stays. The longer it runs, the more it finds.</p>
+      )}
+      <div class="team-buttons">
+        {!doing && (
+          <button type="button" onClick={start}>
+            <Sign of="play" size={14} />
+            {better ? "Look for more" : "Try changes"}
+          </button>
+        )}
+        {better && <OpenButton game={game} team={better.team} text="Open it in the build editor" isMain={false} />}
+      </div>
+    </>
+  );
+}
+
+function ChooseTeam({ entries, leftOut, chosen, pick, close }: { entries: Entry[]; leftOut: LeftOut[]; chosen: Entry; pick: (key: string) => void; close: () => void }) {
+  const own = entries.filter((it) => it.yours);
+  const tooLarge = leftOut.filter((it) => it.isYours);
+  const line = ({ key, name, team, yours }: Entry) => (
+    <li key={key}>
+      <button type="button" aria-current={key === chosen.key ? "true" : undefined} onClick={() => pick(key)}>
+        <b>{shortOf(name)}</b>
+        {yours === "open" && <small>Open in the build editor</small>}
+        <Classes of={team.members.map((it) => it.profession)} />
+      </button>
+    </li>
+  );
+  return (
+    <section class="pane choose-team" aria-label="Which team?">
+      <div class="head">
+        <h2>Which team do you take?</h2>
+        <button type="button" class="plain" onClick={close}>
+          Close
+        </button>
+      </div>
+      <div class="scrolls">
+        <h3>Your builds</h3>
+        <ul class="teams">
+          {own.map(line)}
+          {tooLarge.map((it) => (
+            <li key={it.key} class="is-out">
+              <b>{it.name}</b>
+              <small>{capital(it.why)}</small>
+            </li>
+          ))}
+        </ul>
+        {own.length + tooLarge.length === 0 && (
+          <p class="quiet">
+            None yet. Whatever you save in the <a href={linkTo("build-editor", null)}>build editor</a> is here.
+          </p>
+        )}
+        <h3>Known teams</h3>
+        <ul class="teams">{entries.filter((it) => !it.yours).map(line)}</ul>
+      </div>
+    </section>
+  );
+}
+
+function Dangers({ files, dangers, list, chosen, choose }: {
+  files: GuideFiles;
+  dangers: MeasuredMap["dangers"];
+  list: { current: HTMLOListElement | null };
+  chosen: number | null;
+  choose: (at: number | null) => void;
+}) {
+  const { skills: known, foes } = files.foes;
+  const skills = useMemo(() => new Map(known.map((it) => [it.name, it])), []);
+  const kinds = useMemo(() => new Map(foes.map((it): [string, Kinds] => [it.name, { profession: it.profession, skills: it.skills.map(([at]) => known[at]!.name) }])), []);
+  const deaths = Math.max(...dangers.map((it) => it.deaths), 0);
+  const harm = Math.max(...dangers.map((it) => it.harm ?? 0), 1);
   const chip = (name: string) => {
     const skill = skills.get(name);
     return skill && <SkillTile key={name} {...skill} title={name} />;
   };
-
-  const dangerList = (
+  return (
     <ol ref={list} class="dangers">
       {dangers.map((danger, at) => {
         const { name, others } = namesOf(danger);
@@ -104,162 +410,29 @@ function OfMap({ files, map, measured }: { files: GuideFiles; map: MapOf; measur
               <span class="tiles">{danger.skills.filter(([name]) => name !== "").slice(0, SKILLS).map(([name]) => chip(name))}</span>
               <span class="does">{does}</span>
               <span class="helps">{helps}</span>
-              <span class="bar" style={{ "--part": `${(danger.deaths / most) * 100}%` }} />
-              <small class="deaths">{count(danger.deaths, "death")}</small>
+              <span class="bar" style={{ "--part": `${(deaths > 0 ? danger.deaths / deaths : (danger.harm ?? 0) / harm) * 100}%` }} />
+              <small class="deaths">{danger.deaths > 0 ? count(danger.deaths, "death") : `${amount(danger.harm ?? 0)} health a run`}</small>
             </button>
           </li>
         );
       })}
-      {dangers.length === 0 && <li class="empty">Nobody has died here in the simulation.</li>}
+      {dangers.length === 0 && <li class="empty">Nothing here has hurt your team.</li>}
     </ol>
-  );
-  const teamList = (
-    <Pane title="Teams that clear it" more={good.length > 0 ? `${teams.filter((it) => it.cleared * 2 > it.runs).length} of ${teams.length}` : undefined}>
-      {good.length > 0 ? (
-        <ul class="teams">
-          {good.map((it) => (
-            <TeamLine key={it.key} team={it} map={map} />
-          ))}
-        </ul>
-      ) : (
-        <p class="empty">None of the {teams.length} teams clears it more often than not.</p>
-      )}
-    </Pane>
-  );
-  const bring = (
-    <Pane title="What winning teams bring">
-      {helps.length > 0 ? (
-        <ul class="links">
-          {helps.map((it) => (
-            <Line key={it.skill} picture={chip(it.skill) ?? <SkillTile name={it.skill} profession={null} elite={false} />} name={it.skill} about={`${Math.round(it.with * 100)}% clear it with it, ${Math.round(it.without * 100)}% without`} />
-          ))}
-        </ul>
-      ) : (
-        <p class="empty">{isPart ? "Nobody clears it, so there is nothing to compare." : "No skill makes a difference here."}</p>
-      )}
-    </Pane>
-  );
-  const elites = bosses.length > 0 && (
-    <Pane title="Elites here" more={count(new Set(bosses.map((it) => it.foe)).size, "boss", "bosses")}>
-      <ul class="links">
-        {bosses.map((it) => (
-          <Line key={`${it.foe.slug} ${it.skill.name}`} href={linkTo("foes", it.foe.slug)} picture={<SkillTile {...it.skill} />} name={it.foe.name} about={it.skill.name} />
-        ))}
-      </ul>
-    </Pane>
-  );
-  const board = <DangerMap map={map} measured={measured} chosen={chosen} pick={pick} />;
-  const foesHere = map.foes.hard;
-  const part = isPart && <p class="note">Only a part of this map is recorded. So nobody can clear it in the simulation, and these are only the dangers of that part.</p>;
-
-  if (isNarrow) {
-    return (
-      <main class="guide is-narrow">
-        {tab === "dangers" ? (
-          <div class="scrolls">
-            <div class="map-part">{board}</div>
-            <ul class="figures">
-              <li>
-                <b>{best.seconds ? minutes(best.seconds) : "nobody"}</b>
-                {best.seconds ? "best team" : "clears it"}
-              </li>
-              <li>
-                <b>{amount(foesHere)}</b>
-                foes
-              </li>
-              <li>
-                <b>{new Set(bosses.map((it) => it.foe)).size}</b>
-                bosses
-              </li>
-            </ul>
-            {part}
-            {dangerList}
-          </div>
-        ) : (
-          <div class="scrolls">
-            {tab === "teams" ? teamList : bring}
-            {tab === "teams" && elites}
-          </div>
-        )}
-        <Tabs tabs={[["dangers", "Dangers"], ["teams", "Teams"], ["bring", "What to bring"]]} at={tab} show={setTab} />
-      </main>
-    );
-  }
-  return (
-    <main class="guide">
-      <div class="top">
-        <h1>{nameOfMap(map)}</h1>
-        <span class="quiet">{[map.region, `about ${count(foesHere, "foe")}`, measured.party < 8 ? `parties of up to ${measured.party}` : ""].filter(Boolean).join(", ")}</span>
-        <div class="buttons">
-          <a class="button" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })}>
-            <Sign of="map" />
-            Map viewer
-          </a>
-          <a class="button is-main" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
-            <Sign of="cup" />
-            Find a team for my heroes
-          </a>
-        </div>
-      </div>
-      <section class="pane" aria-label="Map">
-        {board}
-      </section>
-      <section class="pane" aria-label="Dangers">
-        <div class="head">
-          <h2>What kills teams here</h2>
-          <small>{`in ${count(runs, "simulated run")}`}</small>
-        </div>
-        {part}
-        {dangerList}
-      </section>
-      <div class="column">
-        <Pane title="How long">
-          <ul class="figures">
-            <li>
-              <b>{best.seconds ? minutes(best.seconds) : "nobody"}</b>
-              {best.seconds ? "best team, simulated" : "clears it in the simulation"}
-            </li>
-            {recorded.length > 0 && (
-              <li>
-                <b>{minutes(inGame)}</b>
-                {recorded.length === 1 ? "recorded once in the game" : `recorded ${recorded.length} times in the game`}
-              </li>
-            )}
-          </ul>
-        </Pane>
-        {teamList}
-        {bring}
-        {elites}
-      </div>
-    </main>
   );
 }
 
-const Pane = ({ title, more, children }: { title: string; more?: string; children: ComponentChildren }) => (
+const Pane = ({ title, more, children }: { title: string; more?: ComponentChildren; children: ComponentChildren }) => (
   <section class="pane">
     <div class="head">
       <h2>{title}</h2>
-      {more && <small>{more}</small>}
+      {more}
     </div>
     {children}
   </section>
 );
 
-function TeamLine({ team, map }: { team: MeasuredTeam; map: MapOf }) {
-  return (
-    <li>
-      <a href={linkToTeam(team, map.slug)} title="Open it in the build editor">
-        <b>{shortOf(team.name)}</b>
-        <Classes of={team.classes} />
-        <span>{team.seconds && clock(team.seconds)}</span>
-        <small>{`${team.cleared} of ${count(team.runs, "run")}, ${team.deaths === 0 ? "nobody died" : `${count(team.deaths, "death")} in each`}`}</small>
-      </a>
-    </li>
-  );
-}
-
-/** The dangers with their numbers, and the way of the fastest run. */
-function DangerMap({ map, measured: { dangers, way }, chosen, pick }: { map: MapOf; measured: MeasuredMap; chosen: number | null; pick: (at: number) => void }) {
+/** The dangers with their numbers, and the way of the fastest run that cleared the map. */
+function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dangers" | "way"> & { map: MapOf; chosen: number | null; pick: (at: number) => void }) {
   const outline = useOutline(map.id, map.hasGround);
   const ground = useMemo(
     () =>
@@ -269,7 +442,7 @@ function DangerMap({ map, measured: { dangers, way }, chosen, pick }: { map: Map
           {way.length > 1 && <path class="way" d={`M${way.map((it) => it.join(" ")).join("L")}`} />}
         </>
       ),
-    [outline],
+    [outline, way],
   );
   if (!outline) return <div class="board" />;
   const press = (x: number, y: number, unit: number) => {
@@ -304,4 +477,3 @@ function DangerMap({ map, measured: { dangers, way }, chosen, pick }: { map: Map
     </Board>
   );
 }
-

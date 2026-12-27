@@ -4,7 +4,6 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
-import type { ToolKey } from "../site/pages";
 import { ClassTile } from "../site/ui";
 import { count } from "../site/words";
 import { loadOverview, type Overview } from "./measured";
@@ -25,7 +24,7 @@ export const Classes = ({ of }: { of: string[] }) => (
   </span>
 );
 
-export function MeasuredMaps({ name, maps, tool, children }: { name: string; maps: MapOf[]; tool: ToolKey; children: ComponentChildren }) {
+export function MeasuredMaps({ name, maps, children }: { name: string; maps: MapOf[]; children: ComponentChildren }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   useEffect(() => void loadOverview().then(setOverview, console.error), []);
   const rows = maps.flatMap((map) => {
@@ -41,7 +40,7 @@ export function MeasuredMaps({ name, maps, tool, children }: { name: string; map
         <ul>
           {rows.map(({ map, runs, best, isPart }) => (
             <li key={map.id}>
-              <a href={tool === "vanquish-guide" ? linkTo(tool, map.slug) : linkTo(tool, null, { map: map.slug, mode: "hard" })}>
+              <a href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
                 <span>
                   <b>{nameOfMap(map)}</b>
                   <small>{map.region}</small>
