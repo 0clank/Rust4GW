@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use gw_core::{MapId, Position};
-use gw_data::connections;
+use gw_data::{connections, outposts};
 use gw_record::world::{self, Spawn};
 use serde_json::{Value, json};
 
@@ -84,7 +84,7 @@ fn playable(
             "about": it.about,
             "map": seen.name,
         })),
-        "party": hard.as_ref().map(|it| it.told.party),
+        "party": outposts::largest_party(id),
         "rewards": { "normal": told(&normal), "hard": told(&hard) },
         "normal": of_mode(false),
         "hard": of_mode(true),
@@ -129,6 +129,9 @@ mod tests {
         // https://wiki.guildwars.com/wiki/Zen_Daijun
         let zen_daijun = all.iter().find(|it| id(it) == Some(213)).unwrap();
         assert_eq!([&shiro["party"], &zen_daijun["party"]], [8, 6]);
+        // Panjiang Peninsula, from Tsumei Village
+        let panjiang = all.iter().find(|it| id(it) == Some(235)).unwrap();
+        assert_eq!(panjiang["party"], 4);
         assert!(shiro["hard"]["foes"].to_string().contains("Shiro Tagachi"));
         // Three groups of mantids, of the many foes in Wajjun Bazaar
         let mantids = all.iter().find(|it| it["name"] == "Mantids").unwrap();

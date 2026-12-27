@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use gw_core::{HeroId, SkillId, WeaponSet};
+use gw_core::{HeroId, MapId, SkillId, WeaponSet};
+use gw_data::{maps, outposts};
 use gw_engine::tactics::{Swap, Use};
 use gw_record::Worn;
 use gw_record::world::{self, SeenBuild};
@@ -117,6 +118,20 @@ impl Team {
             }
         }
         Ok(())
+    }
+
+    /// Refuses more people than can leave together from the outposts next to the map.
+    pub fn check_size(&self, map: MapId) -> Answer<()> {
+        let size = self.members.len();
+        match outposts::largest_party(map) {
+            Some(most) if size > most => {
+                let name = maps::display_name(map).unwrap_or("this map");
+                Err(format!(
+                    "only {most} can go to {name}, and this party has {size}"
+                ))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// When the player takes which of its other weapon sets.
@@ -242,6 +257,21 @@ mod tests {
         for members in wrong {
             assert!(team(&members, "").is_err(), "{members}");
         }
+    }
+
+    #[test]
+    fn no_more_go_to_a_map_than_can_leave_the_outpost_next_to_it() {
+        let of = |heroes: u32| {
+            let heroes = (1..=heroes).map(hero).collect::<Vec<_>>().join(", ");
+            team(&format!("{PLAYER}, {heroes}"), "").unwrap()
+        };
+        // Tsumei Village next to Panjiang Peninsula has parties of 4, and Cavalon next to Archipelagos has 8
+        assert_eq!(of(3).check_size(MapId(235)), Ok(()));
+        assert_eq!(
+            of(4).check_size(MapId(235)),
+            Err("only 4 can go to Panjiang Peninsula, and this party has 5".to_owned())
+        );
+        assert_eq!(of(7).check_size(MapId(198)), Ok(()));
     }
 
     /// Masochism gives 2 ranks while it lasts. Those of a recording have them already, and those that somebody has chosen do not.

@@ -1,5 +1,6 @@
 // The teams that were measured in the simulation: those of the PvX wiki and our own.
 
+import type { GameMap } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import { teamOf, type Experiments } from "../build-editor/experiments";
 import { memberFrom, teamFrom, type Presets } from "../build-editor/presets";
@@ -14,19 +15,8 @@ export interface Candidate {
   from?: { key: string; members: number[] };
 }
 
-/** Numbers of maps, and how many can go there at most. Everywhere else, eight can come from an outpost further away. */
-// https://wiki.guildwars.com/wiki/Vanquisher: "The areas on the Western and Eastern halves of Shing Jea Island can only be vanquished with a
-// maximum party size of 4 or 6, respectively." The recorded parties were as large.
-const SMALL: Record<number, number> = {
-  235: 4, // Panjiang Peninsula
-  236: 4, // Kinya Province
-  238: 4, // Sunqua Vale
-  245: 4, // Minister Cho's Estate
-  196: 6, // Jaya Bluffs
-  237: 6, // Haiju Lagoon
-  313: 6, // Saoshang Trail
-};
-export const mostOn = (map: number) => SMALL[map] ?? 8;
+/** How many can go there at most: as many as leave together from the largest outpost next to it (crates/gw-data/src/outposts.rs). */
+export const mostOn = ({ party }: Pick<GameMap, "party">) => party ?? 8;
 
 /** This page has a build for the player that goes with any heroes. The teams without one get it, so that the heroes are what differs. */
 const PLAYER_OF = "7 Hero Heroic Mesmerway";

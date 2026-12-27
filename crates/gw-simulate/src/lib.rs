@@ -383,6 +383,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         (None, None) => gw_data::maps::by_text(&options.map, SystemTime::now())
             .ok_or_else(|| format!("there is no map {:?}", options.map))?,
     };
+    let chosen = options.party.as_deref().map(Team::read).transpose()?;
+    if let Some(team) = &chosen {
+        team.check_size(id)?;
+    }
     let chosen_bot = options.bot.as_ref().or(farm.as_ref().map(|it| &it.file));
     let bot_file = |usual: &str| {
         let bot = home.join(chosen_bot.map_or(Path::new(usual), PathBuf::as_path));
@@ -404,7 +408,6 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let way = way.filter(|way| way.to == id);
     loader.comes_from = way.as_ref().map(|way| way.from);
     let map = loader.map(id, came_in)?;
-    let chosen = options.party.as_deref().map(Team::read).transpose()?;
     let mut party = match &chosen {
         Some(team) => loader.chosen_party(team)?,
         None => loader.party(options.team.as_deref())?,

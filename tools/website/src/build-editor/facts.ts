@@ -172,7 +172,7 @@ export interface GameMap {
   id: number;
   name: string;
   isMission: boolean;
-  /** So many can go in at most. Only known of missions. */
+  /** So many can go there at most, by the largest outpost next to it. Nothing if no way there is known. */
   party: number | null;
   modes: Record<Mode, OfMode>;
   /** Its bot plays with its own party, and only the foes that it wants to kill are told. */

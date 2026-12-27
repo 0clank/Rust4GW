@@ -42,7 +42,6 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `start`, `leads_to` | Where the party begins, and the map where it is after the mission |
 | `master_below`, `expert_below` | The times in seconds for the rewards in hard mode |
 | `in_normal_mode` | The same two for normal mode, if the wiki has others there |
-| `party` | So many can go in, 8 if it does not say |
 | `bot` | The file of the bot that plays it |
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |

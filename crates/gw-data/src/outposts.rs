@@ -4,6 +4,8 @@ use std::sync::LazyLock;
 
 use gw_core::MapId;
 
+use crate::{connections, maps};
+
 const LIST: &str = include_str!("outposts.txt");
 
 static ALL: LazyLock<Vec<Outpost>> = LazyLock::new(|| {
@@ -24,6 +26,8 @@ pub struct Outpost {
     pub region: &'static str,
     /// The title of its page in the wiki.
     pub name: &'static str,
+    /// So many can be in a party there. Nothing if nobody has looked it up yet.
+    pub party: Option<usize>,
 }
 
 /// Sorted by campaign, and in each by region.
@@ -40,7 +44,39 @@ fn outpost(line: &'static str) -> Option<Outpost> {
         campaign: next()?,
         region: next()?,
         name: next()?,
+        party: next()?.parse().ok(),
     })
+}
+
+/// How many can go to a map at most. That is up to the outpost from which they leave, so it is the largest party of all outposts that
+/// have an exit to it. For the few areas without one, the next outposts on the way count. One can bring more people from further
+/// away, but that is not how the area is usually played. Nothing if no way there is known.
+// https://wiki.guildwars.com/wiki/Vanquisher: "The areas on the Western and Eastern halves of Shing Jea Island can only be vanquished
+// with a maximum party size of 4 or 6, respectively"
+pub fn largest_party(map: MapId) -> Option<usize> {
+    let party_of = |map: MapId| all().iter().find(|it| it.id == map)?.party;
+    let map = maps::without_festival(map);
+    if let Some(party) = party_of(map) {
+        return Some(party);
+    }
+    let mut seen = vec![map];
+    let mut last = 0;
+    while last < seen.len() {
+        let first = last;
+        last = seen.len();
+        for at in first..last {
+            for exit in connections::exits(seen[at]) {
+                if !seen.contains(&exit.to) {
+                    seen.push(exit.to);
+                }
+            }
+        }
+        let parties = seen[last..].iter().filter_map(|it| party_of(*it));
+        if let Some(party) = parties.max() {
+            return Some(party);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -57,7 +93,26 @@ mod tests {
             campaign: "Factions",
             region: "Shing Jea Island",
             name: "Seitung Harbor",
+            party: Some(6),
         };
         assert!(all().contains(&seitung));
+    }
+
+    // The exits and the party sizes are on the pages of the wiki
+    #[test]
+    fn the_largest_outpost_next_to_a_map_says_how_many_can_go_there() {
+        let most = |map| largest_party(MapId(map));
+        // Panjiang Peninsula, from Tsumei Village
+        assert_eq!(most(235), Some(4));
+        // Zen Daijun and Jaya Bluffs, from Seitung Harbor. The mission of Zen Daijun begins in its own outpost
+        assert_eq!([246, 196, 213].map(most), [Some(6); 3]);
+        // Archipelagos, from Cavalon and others
+        assert_eq!(most(198), Some(8));
+        // Diessa Lowlands, from Grendich Courthouse and the outpost of Nolani Academy
+        assert_eq!(most(13), Some(4));
+        // No outpost is next to Cursed Lands. The one behind it is the Temple of the Ages
+        assert_eq!(most(56), Some(8));
+        // The outpost itself, and somewhere without any way there
+        assert_eq!([most(250), most(1)], [Some(6), None]);
     }
 }

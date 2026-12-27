@@ -34,9 +34,6 @@ struct File {
     /// and in normal mode, if that is not the same.
     #[serde(default)]
     in_normal_mode: Option<Rewards>,
-    /// So many can go in at most.
-    #[serde(default = "full_party")]
-    party: usize,
     /// The bot that plays it if no other is named.
     bot: String,
     /// Doors that recordings show closed, but which are open at the beginning.
@@ -56,11 +53,6 @@ struct File {
     #[serde(default)]
     bells: Vec<Bell>,
     steps: Vec<FileStep>,
-}
-
-/// https://wiki.guildwars.com/wiki/Party_size
-fn full_party() -> usize {
-    8
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -339,8 +331,6 @@ pub struct Told {
     pub name: String,
     pub bot: String,
     pub leads_to: MapId,
-    /// So many can go in at most.
-    pub party: usize,
     master_below: Duration,
     expert_below: Duration,
 }
@@ -524,7 +514,6 @@ pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
                 name: file.name.clone(),
                 bot: file.bot.clone(),
                 leads_to: MapId(file.leads_to),
-                party: file.party,
                 master_below: Duration::from_secs(rewards.master_below),
                 expert_below: Duration::from_secs(rewards.expert_below),
             },

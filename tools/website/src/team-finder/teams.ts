@@ -10,7 +10,7 @@ import { waysOf, type OwnBuild } from "./build";
 import { fit, isFitting, type LeftOut } from "./fit";
 import { hashOf } from "./hash";
 import type { Have } from "./have";
-import type { Known } from "./main";
+import type { Known } from "./known";
 import type { Entry } from "./search";
 import { madeHere, type Played } from "./store";
 
@@ -18,7 +18,7 @@ const EVERYBODY = 8;
 
 /** The known teams, in the size that can go there. */
 export function teamsFor({ game, presets, experiments, overview }: Known, place: GameMap, mode: Mode): Candidate[] {
-  const most = place.party ?? mostOn(place.id);
+  const most = mostOn(place);
   return candidates(game, presets, experiments, place.id).map((it) => {
     const own = { ...it, team: { ...it.team, mode } };
     const { length } = own.team.members;
@@ -87,7 +87,7 @@ export function entriesOf({ game }: Known, teams: readonly Candidate[], players:
       return isFitting(fitting) ? [{ ...it, team: fitting.team }] : [];
     });
   // One's own teams play as they are saved, whatever else is chosen
-  const most = place.party ?? mostOn(place.id);
+  const most = mostOn(place);
   const own = yours.map(({ team, where }) => {
     const { name, members } = team;
     const key = `yours-${slugOf(name)}-${hashOf(JSON.stringify([members, team.consumables, team.blessings, team.stones, team.titles]))}`;

@@ -12,7 +12,6 @@
 	"leads_to": 250,
 	"master_below": 1200,
 	"expert_below": 1500,
-	"party": 6,
 	"bot": "bots/missions/factions/zen_daijun.json",
 	"foes": [
 		{"name": "Afflicted Farmer Xeng Jo", "model": 3834, "at": [-11279, 726]}
