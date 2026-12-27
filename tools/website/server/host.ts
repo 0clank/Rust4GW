@@ -56,14 +56,14 @@ export async function host(home: string): Promise<Server> {
   const files = await filesOf(home);
   const answers = answersFrom(home, "browser");
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
-    const { pathname } = new URL(request.url ?? "/", "http://localhost");
+    const { pathname, search } = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("x-content-type-options", "nosniff");
     response.setHeader("x-robots-tag", "noindex");
     // Tells Coolify that it runs, and nothing else
     if (pathname === "/health") return response.end("ok");
     const moved = MOVED[pathname];
     if (moved) return response.writeHead(302, { location: moved }).end();
-    const page = pageAt(pathname);
+    const page = pageAt(pathname, search);
     const path = files.get(page ? `/pages/${page}.html` : pathname);
     if (path && (request.method === "GET" || request.method === "HEAD")) return send(pathname, path, request, response);
     if (await answers(request, response)) return;

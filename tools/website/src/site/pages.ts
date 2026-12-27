@@ -58,11 +58,22 @@ export const START = "start";
 const WITH_DETAILS: readonly string[] = ["foes", "items", "pets", "npcs", "vanquish-guide"] satisfies ToolKey[];
 const KEYS = SHOWN.flatMap((it) => it.tools.map(({ key }): string => key));
 
-/** The keys of all files in `pages`. */
-export const PAGES = [START, ...KEYS];
+/** The map viewer with one question, such as `/map-viewer?drops=plague-idol`: places/sought.ts */
+const PLACES = "map-places";
+export const QUESTIONS = ["drops", "foe", "pet", "npc"] as const;
+export type Question = (typeof QUESTIONS)[number];
 
-/** The key of the page at an address, or `null` if there is none. */
-export function pageAt(path: string): string | null {
+/** The keys of all files in `pages`. */
+export const PAGES = [START, ...KEYS, PLACES];
+
+/** The key of the page at an address, or `null` if there is none. `search` is what is behind the `?`. */
+export function pageAt(path: string, search = ""): string | null {
+  const page = pageOf(path);
+  const asked = new URLSearchParams(search);
+  return page === "map-viewer" && QUESTIONS.some((it) => asked.has(it)) ? PLACES : page;
+}
+
+function pageOf(path: string): string | null {
   const [, key = "", name = "", ...more] = path.split("/");
   if (more.length > 0) return null;
   if (key === "") return path === "/" ? START : null;

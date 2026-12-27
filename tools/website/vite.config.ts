@@ -21,7 +21,7 @@ function server(): Plugin {
         const moved = MOVED[pathname];
         if (moved) return void response.writeHead(302, { location: moved }).end();
         if (DATABASES.has(pathname)) return void createReadStream(resolve(home, DATABASES.get(pathname)!)).on("error", next).pipe(response);
-        const page = pageAt(pathname);
+        const page = pageAt(pathname, search);
         if (page) request.url = `/${pathOf(page)}${search}`;
         answers(request, response).then((isAnswered) => isAnswered || next(), next);
       });

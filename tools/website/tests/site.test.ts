@@ -11,6 +11,16 @@ test("an address leads to its page, with and without a slash at the end", () => 
   for (const path of ["/start", "/nothing", "/build-editor/one", "/map-viewer//", "//", "/pages/start.html"]) expect(pageAt(path)).toBeNull();
 });
 
+test("a question about one thing opens the light page of the map viewer", () => {
+  for (const search of ["?drops=plague-idol", "?mode=hard&foe=am-fah-marksman", "?pet=white-tiger", "?npc=kegai&map=wajjun-bazaar"]) {
+    expect(pageAt("/map-viewer", search)).toBe("map-places");
+  }
+  expect(pageAt("/map-viewer", "?map=wajjun-bazaar")).toBe("map-viewer");
+  // Other pages have such words for their own filters
+  expect(pageAt("/foes", "?drops=plague-idol")).toBe("foes");
+  expect(pageAt("/map-places")).toBeNull();
+});
+
 test("a name becomes a part of an address", () => {
   expect(slugOf("Sun, the Quivering")).toBe("sun-the-quivering");
   expect(slugOf("Rhea's Crater")).toBe("rheas-crater");

@@ -208,3 +208,16 @@ export function Menu(props: { button: ComponentChildren; label?: string; kind?: 
     </>
   );
 }
+
+/** Parts of a page on a phone, one at a time, with buttons at the bottom. */
+export function Tabs<T extends string>({ tabs, at, show }: { tabs: [key: T, name: string][]; at: T; show: (key: T) => void }) {
+  return (
+    <nav class="tabs" aria-label="Parts of this page">
+      {tabs.map(([key, name]) => (
+        <button key={key} type="button" aria-pressed={key === at} onClick={() => show(key)}>
+          {name}
+        </button>
+      ))}
+    </nav>
+  );
+}

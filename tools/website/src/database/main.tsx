@@ -1,4 +1,5 @@
 import "../site/look.css";
+import "../site/lists.css";
 import "./style.css";
 import { render } from "preact";
 import { Bar } from "../site/bar";

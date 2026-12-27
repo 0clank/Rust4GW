@@ -97,7 +97,14 @@ async function open(read: () => Promise<Uint8Array[]>) {
     listContinents(continents);
     hasStory = world.mainQuests().length > 0;
     get("story-open").hidden = get("story-tab").hidden = !hasStory;
+    const isDeep = new URLSearchParams(location.search).get("view") === "3d";
+    setAddress({ view: null });
     await show(wanted() ?? String((maps.find((m) => m.hasGround) ?? maps[0]!).id));
+    // From the page of an item, a foe and so on
+    if (isDeep && view.hasHeights) {
+      view.setDeep(true);
+      listViews();
+    }
   } catch (error) {
     ask(error instanceof Error ? error.message : String(error));
   }

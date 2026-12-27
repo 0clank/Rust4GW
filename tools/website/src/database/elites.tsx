@@ -2,13 +2,13 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { around, Board, Dots, type Area, type Point } from "../site/board";
+import { Board, Dots, type Point } from "../site/board";
+import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { TEAM } from "../site/bar";
-import { slugOf, type MapOf, type Outline, type SkillOf } from "../site/data";
-import { loadOutlines } from "../site/load";
+import { slugOf, type MapOf, type SkillOf } from "../site/data";
 import { keep, linkTo, nameOfMap, readKept, readOpen } from "../site/now";
 import { isThere } from "../site/pages";
-import { SkillTile, useNarrow } from "../site/ui";
+import { SkillTile, Tabs, useNarrow } from "../site/ui";
 import { capital, count } from "../site/words";
 import { capturesOf, COSTS, type Capture } from "./captures";
 import { Classes, Lines, ListPage, modeChip, Part, usePlaces, type Chip, type Chosen } from "./frame";
@@ -63,15 +63,6 @@ function tourOf(groups: Group[]): Stop[] {
       a.map.name.localeCompare(b.map.name),
   );
 }
-
-const CONTINENTS: [key: string, name: string][] = [
-  ["tyria", "Tyria"],
-  ["cantha", "Cantha"],
-  ["elona", "Elona"],
-  ["torment", "Realm of Torment"],
-  ["mists", "The Mists"],
-];
-const nameOfContinent = (key: string | null) => CONTINENTS.find(([it]) => it === key)?.[1] ?? "other places";
 
 type Tab = "list" | "map" | "tour";
 
@@ -264,19 +255,6 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
   );
 }
 
-/** Parts of a page on a phone, one at a time, with buttons at the bottom. */
-export function Tabs<T extends string>({ tabs, at, show }: { tabs: [key: T, name: string][]; at: T; show: (key: T) => void }) {
-  return (
-    <nav class="tabs" aria-label="Parts of this page">
-      {tabs.map(([key, name]) => (
-        <button key={key} type="button" aria-pressed={key === at} onClick={() => show(key)}>
-          {name}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
 const Stopped = ({ number }: { number: number }) => <span class="stop">{number}</span>;
 
 /** More places than these are behind a button. */
@@ -357,12 +335,10 @@ function GroupRows(props: {
   );
 }
 
-/** Where a capture is on its continent. */
-const onContinent = ({ map, at }: Capture, ground: Outline | undefined): Point | null => {
-  if (!map.at) return null;
-  // Without a place of its own it is shown in the middle of its map
-  const [x, y] = at ?? (ground ? [(ground.west + ground.east) / 2, (ground.south + ground.north) / 2] : [0, 0]);
-  return [x + map.at[0], y + map.at[1]];
+/** Where a capture is on its continent. Without a place of its own it is shown in the middle of its map. */
+const placeOf = ({ map, at }: Capture, { lying }: Continent): Point | null => {
+  const own = lying.get(map.id);
+  return own ? inContinent(own, at ?? middleOf(own)) : null;
 };
 
 function ElitesMap(props: {
@@ -376,54 +352,33 @@ function ElitesMap(props: {
   owned: ReadonlySet<string>;
 }) {
   const { groups, all, continent, stops, owned } = props;
-  const [grounds, setGrounds] = useState<Partial<Record<number, Outline>> | null>(null);
-  useEffect(() => {
-    let isGone = false;
-    setGrounds(null);
-    loadOutlines(continent).then((it) => isGone || setGrounds(it), () => isGone || setGrounds({}));
-    return () => {
-      isGone = true;
-    };
-  }, [continent]);
-  const here = useMemo(
-    () => (grounds ? props.maps.filter((it) => it.continent === continent && it.at && grounds[it.id]) : []),
-    [grounds, continent],
-  );
-  const area = useMemo<Area>(
-    () =>
-      around(
-        here.map(({ id, at }) => {
-          const { west, south, east, north } = grounds![id]!;
-          return { west: west + at![0], south: south + at![1], east: east + at![0], north: north + at![1] };
-        }),
-      ) ?? { west: 0, south: 0, east: 1, north: 1 },
-    [here],
-  );
-  const pointsOf = (some: Group[]) => some.flatMap((it) => it.captures.filter(({ map }) => map.continent === continent)).flatMap((it) => [onContinent(it, grounds?.[it.map.id])].filter((at) => at !== null));
-  const others = useMemo(() => pointsOf(all), [all, grounds]);
-  const wanted = useMemo(() => pointsOf(groups.filter((it) => !owned.has(it.slug))), [groups, owned, grounds]);
+  const whole = useContinent(continent, props.maps);
+  const pointsOf = (some: Group[]) => (whole ? some.flatMap((it) => it.captures).flatMap((it) => [placeOf(it, whole)].filter((at) => at !== null)) : []);
+  const others = useMemo(() => pointsOf(all), [all, whole]);
+  const wanted = useMemo(() => pointsOf(groups.filter((it) => !owned.has(it.slug))), [groups, owned, whole]);
   const ground = useMemo(
     () => (
       <>
-        {here.map(({ id, at }) => (
-          <path key={id} class="ground is-dim" transform={`translate(${at![0]} ${at![1]})`} d={grounds![id]!.path} />
+        {[...(whole?.lying.values() ?? [])].map((it) => (
+          <LyingGround key={it.map.id} of={it} kind="is-dim" />
         ))}
         <Dots at={others} kind="other" />
         <Dots at={wanted} kind="white" />
       </>
     ),
-    [here, others, wanted],
+    [whole, others, wanted],
   );
   const pins = stops.flatMap(({ map, groups }, at) => {
     if (map.continent !== continent) return [];
     const [own] = groups.flatMap((it) => it.captures.filter((capture) => capture.map.id === map.id)).sort((a, b) => COSTS[a.when] - COSTS[b.when]);
-    const place = own && onContinent(own, grounds?.[map.id]);
+    const place = own && whole && placeOf(own, whole);
     return place ? [{ number: at + 1, map, place }] : [];
   });
+  if (!whole) return <div class="board" />;
   return (
     <Board
       label={`Where the bosses are in ${nameOfContinent(continent)}`}
-      area={area}
+      area={whole.area}
       ground={ground}
       marks={({ at, width }) =>
         pins.map(({ number, map, place }) => {

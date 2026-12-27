@@ -312,26 +312,3 @@ tr[class="shown"] ~ tr.more > td { background: var(--back); }
   textarea { height: auto; }
   input[type="checkbox"] { width: 20px; height: 20px; background-size: 17px !important; }
 }
-
-/* Maps: board.tsx */
-
-.ground { fill: #544c6a; fill-rule: evenodd; stroke: #cfc8de; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
-.ground.is-far { fill: #2b2538; stroke: #4b4360; }
-.dots path { fill: none; stroke: var(--dot, var(--bad)); stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.dots .edge { stroke: var(--deep); stroke-width: 10; }
-.dots.is-gold { --dot: var(--gold); }
-.dots.is-accent { --dot: var(--accent); }
-.dots.is-white { --dot: #fff; }
-.dots.is-other path { stroke: #8a7fa1; stroke-width: 4; }
-.dots.is-other .edge { display: none; }
-
-.board { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--deep); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.board:active { cursor: grabbing; }
-.board > svg { display: block; position: absolute; inset: 0; }
-.board text { fill: var(--ink); font-size: 13px; font-weight: 500; paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; }
-.board-buttons { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; }
-
-@media (max-width: 900px) {
-  .mini .dots path, .preview .dots path { stroke-width: 7; }
-  .board text { font-size: 14px; }
-}

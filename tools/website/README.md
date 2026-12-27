@@ -50,7 +50,8 @@ Four lists with a page for every entry, made from `world/world.db`. What stands 
 - **Pets**: by type, damage, speed, region and level, with what each one can become.
 - **NPCs**: traders, collectors, trainers and all others, by what they take, what they give, and for which class.
 
-A click on a row opens the map viewer with all its places, and "Details" its page. The pictures and the words about skills and items come
+A click on a row opens the map viewer with one question, such as `/map-viewer?drops=plague-idol`: who drops this item, or where is this foe,
+this pet or this NPC. It shows one map or the whole continent, and all maps with it. "Details" opens the page of the entry. The pictures and the words about skills and items come
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
 does not say how often a foe drops something. Exact places are only known on maps that were recorded.
 
