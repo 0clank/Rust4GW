@@ -129,7 +129,7 @@ function readEffects(db: Database): Map<number, Effect[]> {
   return effects;
 }
 
-/** The same skills as in apps/mcp/src/simulate/pets.rs: needs_pet. */
+/** The same skills as in crates/gw-simulate/src/pets.rs: needs_pet. */
 const NEEDS_PET = `SELECT id FROM skill
   WHERE type LIKE '%pet attack%' OR name IN ('Charm Animal', 'Charm Drake') OR id IN (SELECT skill FROM skill_effect WHERE target = 'pet')`;
 
@@ -283,7 +283,7 @@ function readEvolutions(db: Database): Facts["evolutions"] {
   }));
 }
 
-/** What `mcp playable` tells about a map: apps/mcp/src/simulate/playable.rs. */
+/** What `mcp playable` tells about a map: crates/gw-simulate/src/playable.rs. */
 interface Playable {
   id: number;
   name: string;
@@ -413,7 +413,7 @@ export async function readFacts(home: string): Promise<Facts> {
     source("crates/gw-data/src/generated/skill_info.rs"),
     source("crates/gw-data/src/generated/heroes.rs"),
     source("crates/gw-data/src/generated/attributes.rs"),
-    source("apps/mcp/src/simulate/summons.rs"),
+    source("crates/gw-simulate/src/summons.rs"),
     askForMaps(home),
   ]);
   const db = new sql.Database(data);

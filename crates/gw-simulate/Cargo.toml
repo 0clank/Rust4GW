@@ -1,0 +1,23 @@
+[package]
+name = "gw-simulate"
+description = "Plays a map of the database in the simulated game: for `mcp simulate`, and for the browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gw-api.workspace = true
+gw-core.workspace = true
+gw-data.workspace = true
+gw-engine.workspace = true
+gw-json.workspace = true
+gw-record.workspace = true
+gw-sim.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

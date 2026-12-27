@@ -117,7 +117,7 @@ fn bots_of_missions_get_to_all_their_places() {
         let map = elsewhere.map_or(map.0, |(_, map)| *map);
         let ground = world::ground(&home(), map).unwrap();
         let ground = ground.unwrap_or_else(|| panic!("{name}: the ground of {map} is missing"));
-        let ground = WalkMap::new(&crate::simulate::walkable(&ground));
+        let ground = WalkMap::new(&gw_simulate::walkable(&ground));
         let mut last = None;
         for at in actions.iter().flat_map(places) {
             let is_brought = BROUGHT_TO.contains(&(name.as_str(), at));

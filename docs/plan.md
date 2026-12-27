@@ -125,6 +125,7 @@ Rust4GW/
     gw-python/
     gw-record/     recordings of runs, and the skill file
     gw-sim/        simulated game, for tests and the window
+    gw-simulate/   plays a map of the database in it, for `mcp simulate`
   bots/
     campaign/      JSON
     vanquishes/    JSON

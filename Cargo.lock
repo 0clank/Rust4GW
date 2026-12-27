@@ -2286,6 +2286,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "gw-simulate"
+version = "0.3.0"
+dependencies = [
+ "gw-api",
+ "gw-core",
+ "gw-data",
+ "gw-engine",
+ "gw-json",
+ "gw-record",
+ "gw-sim",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "gw-tools"
 version = "0.3.0"
 dependencies = [
@@ -3119,7 +3134,7 @@ dependencies = [
  "gw-engine",
  "gw-json",
  "gw-record",
- "gw-sim",
+ "gw-simulate",
  "jiff 0.2.46",
  "rmcp",
  "schemars",

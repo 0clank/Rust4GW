@@ -6,19 +6,9 @@ use std::time::SystemTime;
 use gw_core::MapId;
 use gw_data::{connections, maps};
 
-/// The map with this number or name. Names are taken as in the bots, and as the game shows them.
+/// The map with this number or name.
 pub fn map(text: &str) -> Result<MapId, String> {
-    if let Ok(number) = text.parse() {
-        return Ok(MapId(number));
-    }
-    let letters = text.chars().filter(|letter| *letter != '\'');
-    let name: String = letters
-        .map(|letter| match letter {
-            ' ' | '-' => '_',
-            letter => letter.to_ascii_uppercase(),
-        })
-        .collect();
-    let found = maps::by_name(&name, SystemTime::now());
+    let found = maps::by_text(text, SystemTime::now());
     found.ok_or_else(|| format!("there is no map {text:?}"))
 }
 

@@ -22,6 +22,7 @@ gw-json = { path = "crates/gw-json" }
 gw-record = { path = "crates/gw-record" }
 gw-python = { path = "crates/gw-python" }
 gw-sim = { path = "crates/gw-sim" }
+gw-simulate = { path = "crates/gw-simulate" }
 # Packs the ground of the maps. gpui uses it too
 flate2 = "1"
 gpui = "0.3"

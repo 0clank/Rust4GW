@@ -77,7 +77,7 @@ With more than one run, numbers are the mean, and ± is the standard deviation: 
 time in fights in which the member was alive, or in which foes had noticed the party and lived. Damage of spirits, minions and pets counts for
 whoever made them.
 
-`mcp simulate --json` writes down what happened (`apps/mcp/src/simulate/details.rs`), `src/events.ts` reads it, and `src/sums.ts` adds it up.
+`mcp simulate --json` writes down what happened (`crates/gw-simulate/src/details.rs`), `src/events.ts` reads it, and `src/sums.ts` adds it up.
 
 ## Presets
 

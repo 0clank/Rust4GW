@@ -32,7 +32,7 @@ window cannot be built there, only `mcp`.
 The folder `skills` belongs to the bot too. Commits after 0.3.0 that change the bot stay in, unless they are taken out as well: put
 the number of the next version into the script like `newest`.
 
-Of `apps/mcp/src/simulate.rs`, 0.1.0 only goes without the lines that tell the bot where foes are.
+Of `crates/gw-simulate/src/lib.rs`, 0.1.0 only goes without the lines that tell the bot where foes are.
 
 If it says that changes do not fit, somebody has changed the same lines of the bot later. If that commit only made the bot of 0.2.0
 faster, add it to `faster` in the script. If it only added something that no earlier bot does, such as missions, add it to `later`.

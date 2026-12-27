@@ -9,7 +9,7 @@ import { wordsOfSet } from "./words";
 export const MOST_RUNS = 20;
 export const HIGHEST_SEED = 1_000_000;
 
-/** See apps/mcp/src/simulate/statistics.rs. Times are in milliseconds since the start. */
+/** See crates/gw-simulate/src/statistics.rs. Times are in milliseconds since the start. */
 export interface OfSkill {
   used: number;
   failed: number;

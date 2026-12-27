@@ -16,6 +16,21 @@ pub fn by_name(name: &str, now: SystemTime) -> Option<MapId> {
         .or_else(|| MAPS.id(name))
 }
 
+/// The map with this number or name, as somebody types it: names are taken as in the bots, and as the game shows them.
+pub fn by_text(text: &str, now: SystemTime) -> Option<MapId> {
+    if let Ok(number) = text.parse() {
+        return Some(MapId(number));
+    }
+    let letters = text.chars().filter(|letter| *letter != '\'');
+    let name: String = letters
+        .map(|letter| match letter {
+            ' ' | '-' => '_',
+            letter => letter.to_ascii_uppercase(),
+        })
+        .collect();
+    by_name(&name, now)
+}
+
 /// All names of a map, without those that change with the festivals.
 pub fn names(id: MapId) -> impl Iterator<Item = &'static str> {
     MAPS.names(id)

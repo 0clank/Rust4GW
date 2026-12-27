@@ -35,7 +35,7 @@ COPY bots/auto bots/auto
 COPY bots/missions bots/missions
 COPY skills skills
 COPY crates/gw-data/src crates/gw-data/src
-COPY apps/mcp/src/simulate/summons.rs apps/mcp/src/simulate/summons.rs
+COPY crates/gw-simulate/src/summons.rs crates/gw-simulate/src/summons.rs
 COPY --from=pages /src/tools/build-editor/dist tools/build-editor/dist
 COPY --from=pages /src/tools/build-editor/dist-server tools/build-editor/dist-server
 COPY --from=pages /src/tools/build-editor/node_modules tools/build-editor/node_modules

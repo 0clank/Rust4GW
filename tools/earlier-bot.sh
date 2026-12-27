@@ -19,10 +19,13 @@ to=579660fdc25b
 # Later commits that only made the bot of 0.2.0 faster, the newest first. They are taken out before
 faster=(96894428df65)
 # Later commits for what no earlier bot does and that change the same lines, the newest first. They are taken out before everything else
-later=(f3c03501258d 7ff11f3b34c3 b5e99bc3cc88 225829a69031 ff6063d40cda)
+later=(b7765d50fdc8 f3c03501258d 7ff11f3b34c3 b5e99bc3cc88 225829a69031 ff6063d40cda)
 folder=${1:-../Rust4GW-$version}
 # What the simulated bot consists of. The simulated game is not in here, so it stays as it is now
 bot=(crates/gw-engine crates/gw-json apps/mcp/src/simulate.rs skills)
+# Where the third of them is now. All of these commits are from before it was moved
+moved_from=apps/mcp/src/simulate.rs
+moved_to=crates/gw-simulate/src/lib.rs
 
 fail() {
     echo "$*" >&2
@@ -49,7 +52,7 @@ cp "$(git rev-parse --git-path index)" "$scratch/index"
 export GIT_INDEX_FILE=$scratch/index
 git add --all
 take_out() {
-    git diff --binary "$1" "$2" -- "${bot[@]}" >"$scratch/change"
+    git diff --binary "$1" "$2" -- "${bot[@]}" | sed -E "/^(diff --git|---|\+\+\+) /s#$moved_from#$moved_to#g" >"$scratch/change"
     if ! git apply --cached --reverse --3way "$scratch/change" 2>"$scratch/said"; then
         grep -v "cleanly" "$scratch/said" >&2
         fail "The bot has changed since then, and these changes do not fit to $version."
@@ -69,11 +72,11 @@ if [ "$version" = 0.1.0 ]; then
     for commit in "${faster[@]}"; do
         take_out "$commit^" "$commit"
     done
-    # Of what this changed in simulate.rs, only the lines that tell the bot where foes are belong to the bot. The others are about where
+    # Of what this changed in the simulation, only the lines that tell the bot where foes are belong to the bot. The others are about where
     # a party comes in, so they are the simulated game
     bot=(crates/gw-engine crates/gw-json skills)
     take_out "$from" "$to"
-    change apps/mcp/src/simulate.rs "/^ *let known_foes = /d; /^ *choices.known_foes = /d"
+    change "$moved_to" "/^ *let known_foes = /d; /^ *choices.known_foes = /d"
 fi
 change Cargo.toml "s/^version = \".*\"$/version = \"$version\"/"
 tree=$(git write-tree)

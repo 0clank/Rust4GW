@@ -212,8 +212,9 @@ pub fn limits(name: &str, mut skill: SimSkill) -> SimSkill {
 mod tests {
     use std::path::Path;
 
-    use crate::simulate::{effects, id_of};
-    use crate::world;
+    use gw_record::world;
+
+    use crate::{effects, id_of};
 
     /// Numbers of the wiki, by the name of the skill. What is recorded says so.
     #[test]

@@ -8,7 +8,6 @@ mod builds;
 mod mission_ways;
 mod runs;
 mod server;
-mod simulate;
 mod way;
 
 use std::fs::{self, File};
@@ -100,7 +99,7 @@ enum Task {
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
-    Simulate(simulate::Options),
+    Simulate(gw_simulate::Options),
     Playable,
     /// With so many skills of which something is missing.
     Simulated(usize),
@@ -144,7 +143,7 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
         return arguments.next().is_none().then_some(task);
     }
     if name == "simulate" {
-        return simulate::Options::read(arguments).map(Task::Simulate);
+        return gw_simulate::Options::read(arguments).map(Task::Simulate);
     }
     if name == "playable" {
         return arguments.next().is_none().then_some(Task::Playable);
@@ -273,13 +272,13 @@ fn main() -> ExitCode {
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
-        Task::Simulated(most) => simulate::report(Path::new("."), most)
+        Task::Simulated(most) => gw_simulate::report(Path::new("."), most)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
-        Task::Playable => simulate::maps(Path::new("."))
+        Task::Playable => gw_simulate::maps(Path::new("."))
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
-        Task::Simulate(options) => simulate::run(Path::new("."), &options)
+        Task::Simulate(options) => gw_simulate::run(Path::new("."), &options)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::World(folder, which, is_saved) => {

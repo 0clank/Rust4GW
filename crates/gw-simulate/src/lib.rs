@@ -1,4 +1,7 @@
-//! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
+//! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party. `mcp simulate` starts it
+//! on the computer, and `tools/web-simulation` in the browser.
+
+#![warn(clippy::disallowed_methods)]
 
 mod bonuses;
 mod boss_skills;
@@ -47,6 +50,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::Builder;
 use std::time::{Duration, SystemTime};
 
 use gw_api::travel::Districts;
@@ -370,7 +374,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = match missions::named(home, &options.map)? {
         Some(mission) => mission,
-        None => crate::way::map(&options.map)?,
+        None => gw_data::maps::by_text(&options.map, SystemTime::now())
+            .ok_or_else(|| format!("there is no map {:?}", options.map))?,
     };
     let database = world::keep_open(home)?;
     let mut loader = Loader::new(home)?;
@@ -570,8 +575,12 @@ fn all_at_once<T: Sync, R: Send>(all: &[T], each: impl Fn(&T) -> R + Sync) -> Ve
             }
         };
         let threads: Vec<_> = (0..at_once.min(all.len()))
-            .map(|_| scope.spawn(work))
+            .map_while(|_| Builder::new().spawn_scoped(scope, work).ok())
             .collect();
+        // In the browser there are no threads: the page starts the program several times instead
+        if threads.is_empty() {
+            work();
+        }
         // One that has failed is missing among the results, and all others go on
         for thread in threads {
             let _ = thread.join();
@@ -964,7 +973,7 @@ struct Loader<'a> {
 }
 
 /// The ground without its exits, as [`portals`] adds them.
-pub(crate) fn walkable(ground: &gw_record::Ground) -> Walkable {
+pub fn walkable(ground: &gw_record::Ground) -> Walkable {
     let edge = |[y, left, right]: [i32; 3]| Edge {
         y: y as f32,
         left: left as f32,

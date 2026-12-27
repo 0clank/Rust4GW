@@ -250,7 +250,7 @@ export class Game {
     return numbers.ranks[attribute]?.total ?? team.titles[attribute] ?? 0;
   }
 
-  /** A party file for `mcp simulate --party`, see apps/mcp/src/simulate/team.rs. */
+  /** A party file for `mcp simulate --party`, see crates/gw-simulate/src/team.rs. */
   partyFile(team: Team): object {
     return {
       consumables: team.consumables,

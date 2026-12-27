@@ -104,8 +104,8 @@ If it says that another version has modified the client, restart Guild Wars.
 
 | Folder | Holds |
 |---|---|
-| `apps` | The programs: `bot` is the window, `mcp` has the simulation, the database commands and the MCP server |
-| `crates` | What the programs share. `gw-sim` is the simulated game, `gw-memory` the only part that reaches into the real one |
+| `apps` | The programs: `bot` is the window, `mcp` has the commands for the simulation and the database, and the MCP server |
+| `crates` | What the programs share. `gw-sim` is the simulated game, `gw-simulate` plays a map of the database in it, `gw-memory` the only part that reaches into the real one |
 | `tools` | Build editor, map viewer, and scripts for releases |
 | `world` | The databases: `world.db` for facts, `ground.db` for the ground of all maps, `props.db` for walls and rocks |
 | `bots`, `skills` | The bots, and the rules by which they use skills |

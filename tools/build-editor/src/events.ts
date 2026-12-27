@@ -1,5 +1,5 @@
 // Everything that happened in a simulated run, with everybody known by whom they count for. The simulation writes it down in
-// apps/mcp/src/simulate/details.rs.
+// crates/gw-simulate/src/details.rs.
 
 import type { Fight, Run } from "./runs";
 
@@ -130,7 +130,7 @@ interface Told {
 
 const known = new WeakMap<Run, Told>();
 
-/** Milliseconds. What happens so long before or after a fight still belongs to it: `CALM` in apps/mcp/src/simulate.rs. */
+/** Milliseconds. What happens so long before or after a fight still belongs to it: `CALM` in crates/gw-simulate/src/lib.rs. */
 export const CALM = 8_000;
 
 function told(run: Run): Told {
