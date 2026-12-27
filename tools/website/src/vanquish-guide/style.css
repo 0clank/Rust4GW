@@ -84,3 +84,4 @@
   .no-guide { font-size: 15px; }
   .no-guide button { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; }
 }
+.note.bad { color: var(--bad); }
