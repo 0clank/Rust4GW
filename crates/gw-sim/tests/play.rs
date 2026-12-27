@@ -7,6 +7,7 @@
 use std::time::Duration;
 
 use gw_core::*;
+use gw_sim::fight::Fighter;
 use gw_sim::*;
 
 const TOWN: MapId = MapId(1);
@@ -341,6 +342,35 @@ fn a_foe_runs_away_when_hurt_and_heals() -> Result<()> {
     let back = session.agent(foe)?.unwrap();
     assert!(back.distance_to(&session.player()?) < 200.0);
     assert!(session.player()?.health < 1.0);
+    Ok(())
+}
+
+/// Bots keep some shouts and stances for when the player fights, and see it from this.
+#[test]
+fn whoever_attacks_looks_like_it_until_it_stops_but_not_on_the_way() -> Result<()> {
+    let foe = Foe::at(2_000.0, 0.0).notices(0.0).health(10_000);
+    let fighter = || Character::new().fighter(Fighter::new(20));
+    let sim = Scenario::new(field().foe(foe))
+        .player(fighter())
+        .hero(HeroId(24), fighter())
+        .start();
+    let session = play(&sim);
+    let foe = foes(&session)[0].id;
+    session.send(Command::Attack(foe))?;
+    session.sleep(ms(2_000))?;
+    let player = session.player()?;
+    assert!(player.is_moving() && !player.is_attacking());
+
+    session.sleep(ms(8_000))?;
+    let hero = session.party()?.heroes[0].agent.unwrap();
+    for _ in 0..30 {
+        session.sleep(ms(100))?;
+        assert!(session.player()?.is_attacking());
+        assert!(session.agent(hero)?.unwrap().is_attacking());
+    }
+    session.send(Command::CancelAction)?;
+    session.sleep(ms(2_000))?;
+    assert!(!session.player()?.is_attacking());
     Ok(())
 }
 

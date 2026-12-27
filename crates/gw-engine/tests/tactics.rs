@@ -1237,15 +1237,16 @@ fn whoever_shoots_from_afar_counts_as_attacking() {
     let rule = json!({
         "type": "skill", "target": "self", "requires_any": [{"foes_near_self": 1}, {"self": "attacking"}],
     });
-    // In reach of a bow
-    let foe = || dummy(1_000.0);
-    assert_eq!(uses_on_itself(rule.clone(), foe(), |_| {}), 0);
-    let shoots = |world: &mut World| {
-        let me = world.player().unwrap().id;
-        // Utils-Agents.au3: GetIsAttacking
-        world.change(me, |me| me.model_state = 0x460);
+    let uses = |reach| {
+        let eye = SimSkill::new(CRITICAL_EYE, Effect::Nothing).activation(ms(0));
+        let player = Character::new().energy(1_000).reach(reach).skill(eye);
+        let sim = scenario(field().foe(dummy(1_200.0))).player(player).start();
+        fight_for(&sim, &by(json!({"Critical Eye": rule})), 2);
+        times(&sim, CRITICAL_EYE)
     };
-    assert!(uses_on_itself(rule, foe(), shoots) > 0);
+    assert!(uses(range::LONGBOW) > 0);
+    // Still on its way there after 2 seconds
+    assert_eq!(uses(range::ADJACENT), 0);
 }
 
 #[test]

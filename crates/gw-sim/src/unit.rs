@@ -1154,8 +1154,14 @@ impl Unit {
     /// As it is read from outside.
     pub fn shown(&self, now: Duration) -> Agent {
         let mut agent = self.agent.clone();
-        if now < self.poses_until && agent.model_state == 0 && self.is_up() {
-            agent.model_state = Agent::STATES_CASTING[0];
+        if agent.model_state == 0 && self.is_up() {
+            // From the beginning of an attack to its end, but not on the way to the target
+            let attacks = matches!(self.doing, Doing::Attack(_)) && now < self.next_hit;
+            agent.model_state = match now < self.poses_until {
+                true => Agent::STATES_CASTING[0],
+                false if attacks && agent.velocity == (0.0, 0.0) => Agent::STATES_ATTACKING[0],
+                false => 0,
+            };
         }
         (agent.rotation, agent.velocity) = self.heading();
         agent.health = self.health_part().max(0.0);
