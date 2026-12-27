@@ -1891,7 +1891,10 @@ dialog::backdrop {
   font-weight: 700;
 }
 
-.tag.good { color: var(--jade); }
+.tag.good,
+.tag.strong,
+.tag.healer { color: var(--jade); }
+.tag.funny { color: var(--soft); }
 .tag.bad { color: var(--cinnabar); }
 
 .library {
@@ -1914,8 +1917,44 @@ dialog::backdrop {
   font-size: 14px;
 }
 
+.library .idea,
+.library .wide {
+  grid-column: 1 / -1;
+}
+
+.results {
+  overflow-x: auto;
+}
+
+.results table {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.results th,
+.results td {
+  padding: 3px 8px 3px 0;
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.results th:first-child {
+  text-align: left;
+}
+
+.results thead th {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.results tbody tr {
+  border-top: 1px solid var(--line);
+}
+
 .of-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
