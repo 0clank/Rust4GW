@@ -38,8 +38,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 # The same folders as in the repository, with only what is read. No picture of the game is in here: see .dockerignore
 COPY world world
-COPY bots/auto bots/auto
-COPY bots/missions bots/missions
+COPY bots bots
 COPY skills skills
 COPY crates/gw-data/src crates/gw-data/src
 COPY crates/gw-simulate/src/summons.rs crates/gw-simulate/src/summons.rs
@@ -49,6 +48,8 @@ COPY --from=pages /src/tools/build-editor/node_modules tools/build-editor/node_m
 COPY --from=pages /src/tools/build-editor/package.json tools/build-editor/package.json
 COPY --from=pages /src/tools/map-viewer/dist tools/map-viewer/dist
 COPY --from=simulation /simulation.wasm target/wasm32-wasip1/release/simulation.wasm
+# Without a file that the simulation needs, nothing is built, and the old pages stay
+RUN ["node", "tools/build-editor/dist-server/main.js", "check"]
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

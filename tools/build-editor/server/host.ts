@@ -76,7 +76,7 @@ export async function host(home: string): Promise<Server> {
     answer(request, response).catch((error: unknown) => {
       console.error(error);
       if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
-      response.end();
+      response.end("The server could not read this. Its log says why.");
     });
   });
 }

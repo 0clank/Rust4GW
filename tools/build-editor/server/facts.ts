@@ -286,7 +286,7 @@ function readEvolutions(db: Database): Facts["evolutions"] {
 }
 
 /** Lets the program for the browsers say what `mcp playable` says. */
-async function askProgramForBrowser(home: string): Promise<string> {
+export async function askProgramForBrowser(home: string): Promise<string> {
   const program = await WebAssembly.compile(await readFile(programForBrowser(home)));
   const texts = Object.entries(await readTexts(home)).map(([path, text]) => [path, Buffer.from(text)]);
   const databases = ["world/world.db", "world/ground.db"].map(async (path) => [path, await readFile(join(home, path))]);

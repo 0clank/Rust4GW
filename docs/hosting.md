@@ -10,7 +10,8 @@
    `/docker-compose.yaml`.
 3. Under **Domains**, give the service `pages` your address with the port of the container behind it, such as `https://builds.example.com:8080`.
    The port is only for Coolify: the page is opened without it. Coolify makes an address up if you have a wildcard domain.
-4. **Deploy**. The first time takes some minutes, because the simulation is compiled there for the browsers.
+4. **Deploy**. The first time takes some minutes, because the simulation is compiled there for the browsers. At the
+   end it checks that all files for a simulation are there. If one is missing, the deployment fails and the old pages stay.
 
 Steps and names are those of the [Coolify documentation](https://coolify.io/docs/applications/build-packs/docker-compose).
 

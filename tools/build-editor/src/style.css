@@ -1092,7 +1092,7 @@ dialog::backdrop { background: rgb(15 12 21 / 0.7); }
   .app { grid-template-rows: auto minmax(0, 1fr) auto; }
   footer { display: none; }
   .top { padding: var(--gap); }
-  .top .teamname { flex: 1; }
+  .top .teamname { flex: 1; min-width: 0; }
   .teamname input { width: 100%; max-width: none; height: 40px; font-size: 17px; }
   button, a.button { min-height: 40px; }
   button.icon-only { width: 40px; }

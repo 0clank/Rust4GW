@@ -21,9 +21,15 @@ export const playersFor = (runs: number, cores: number, isPhone: boolean) =>
 /** What was read before, for as long as the server says that it is still the same. */
 const kept = new Map<string, { tag: string; made: Promise<unknown> }>();
 
+/** The server says why as plain text. What stands before it, such as a proxy, sends a page or nothing. */
+async function whyNot(answer: Response, name: string): Promise<string> {
+  const isText = answer.headers.get("content-type")?.startsWith("text/plain");
+  return (isText && (await answer.text())) || `The server did not send ${name} (${answer.status}).`;
+}
+
 async function load<T>(name: string, make: (answer: Response) => Promise<T>, signal: AbortSignal): Promise<T> {
   const answer = await fetch(FILES + name, { signal });
-  if (!answer.ok) throw new Error(await answer.text());
+  if (!answer.ok) throw new Error(await whyNot(answer, name));
   const tag = answer.headers.get("etag") ?? "";
   const known = kept.get(name);
   if (tag && known?.tag === tag) {
