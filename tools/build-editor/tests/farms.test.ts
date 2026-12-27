@@ -4,7 +4,7 @@ import { placeOf } from "../src/places";
 import { mistakes, templateOf } from "../src/rules";
 import { endOf, findings, isSuccess } from "../src/runs";
 import { readTemplate } from "../src/template";
-import { fight, game, mod, run, skill } from "./facts";
+import { fight, game, member, mod, run, skill } from "./facts";
 
 const place = game.facts.maps.find((it) => it.farm && it.name === "Mantids")!;
 const team = teamOfFarm(game, place, place.farm!);
@@ -45,7 +45,8 @@ test("a farm went well if its bot came to the end, and only its own foes are mis
   expect(isSuccess(died)).toBe(false);
   expect(endOf(died)).toBe("Died");
   const death = { t: 5_000, member: 0, by: "Mantid Drone", skill: 0, hits: [] };
-  const why = findings(game, team, { ...died, fights: [{ ...fight(0), deaths: [death] }] });
+  const you = member({ deaths: 1, taken: 455, was_healed: 611 });
+  const why = findings(game, team, { ...died, members: [you], fights: [{ ...fight(0), deaths: [death] }] });
   expect(why.map((it) => it.text)).toContain('The bot stopped at "Picking up the loot": the player died.');
   expect(why.filter((it) => it.is === "good")).toEqual([]);
   expect(endOf({ ...done, killed: 0, left: 20 })).toBe("Nobody killed");

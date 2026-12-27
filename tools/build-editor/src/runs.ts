@@ -328,7 +328,7 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
   } else if (wipes === 0 && !mission?.lost && !stopped) {
     add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
   }
-  if (healed >= taken && taken > 0) {
+  if (healed >= taken && taken > 0 && !stopped) {
     add("good", `Healing made up for all ${number(taken)} health that hits took from the party.`);
   }
   const best = run.members.map((own, at) => ({ own, at, damage: damageBy(own) })).sort((a, b) => b.damage - a.damage)[0];
