@@ -2,7 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useErrorBoundary, useMemo, useRef, useState } from "preact/hooks";
-import { simulateHere } from "./browser";
+import { isPhone, simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
 import { capital } from "../site/words";
@@ -39,6 +39,8 @@ export interface Session {
   took: number | null;
 }
 
+/** Runs that are read again when the page is opened. */
+const RUNS_BROUGHT = { phone: 10, computer: 60 };
 const WORDS_OF_MODE: Record<Mode, string> = { normal: "normal mode", hard: "hard mode" };
 
 export interface Simulations {
@@ -60,7 +62,7 @@ export function useSimulations(game: Game): Simulations {
   useEffect(() => {
     let isGone = false;
     const bring = async () => {
-      for await (const session of keptSessions(game.basics)) {
+      for await (const session of keptSessions(game.basics, isPhone() ? RUNS_BROUGHT.phone : RUNS_BROUGHT.computer)) {
         if (isGone) return;
         written.current.set(session.number, stateOf(session));
         setSessions((all) => (all.some((it) => it.number === session.number) ? all : [...all, session].sort((a, b) => b.number - a.number).slice(0, MOST_SESSIONS)));

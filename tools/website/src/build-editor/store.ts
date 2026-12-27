@@ -51,12 +51,16 @@ const SESSIONS = new Shelf<Session>("build-editor.sessions", { most: MOST_SESSIO
 
 export const keepSession = (session: Session) => SESSIONS.keep(String(session.number), { ...session, playing: {} });
 
-/** One after the other, because each of them may be large. The newest one comes first. */
-export async function* keptSessions(basics: Basics): AsyncGenerator<Session> {
+/** The newest one first, and no more of them once there are `most` runs: a long run takes more than a megabyte, and a phone closes a page
+ *  that has too many. */
+export async function* keptSessions(basics: Basics, most: number): AsyncGenerator<Session> {
+  let runs = 0;
   for (const key of await SESSIONS.keys()) {
+    if (runs >= most) return;
     const session = await SESSIONS.read(key);
     const team = readTeam(basics, session?.team);
     if (!session || !team) continue;
+    runs += session.runs.length;
     const isCut = !session.isOver;
     yield { ...session, team, isOver: true, isLoading: false, error: session.error ?? (isCut ? `The page was closed after ${session.runs.length} of ${session.wanted} runs.` : null) };
   }

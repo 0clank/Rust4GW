@@ -128,7 +128,8 @@ const orderFor = (team: Team, party: number, seed: number): Order => {
   return team.mode === "normal" ? [...order, "--normal"] : order;
 };
 /** How many of so many runs play at the same time on this device. */
-export const playersHere = (runs: number) => playersFor(runs, navigator.hardwareConcurrency || 2, matchMedia("(pointer: coarse)").matches);
+export const isPhone = () => matchMedia("(pointer: coarse)").matches;
+export const playersHere = (runs: number) => playersFor(runs, navigator.hardwareConcurrency || 2, isPhone());
 
 /** The same as `simulate` in runs.ts, on this device. */
 export async function simulateHere(

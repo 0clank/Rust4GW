@@ -3,6 +3,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
+import { game, player, run, team } from "./facts";
 
 /** The page is opened again: nothing is left of it but what the browser has kept. */
 async function opened() {
@@ -66,4 +67,24 @@ test("a browser that keeps nothing still lets the page work", async () => {
   await shelf.keep("a", { runs: [1] });
   expect(await shelf.read("a")).toBeNull();
   expect(await shelf.keys()).toEqual([]);
+});
+
+test("only as many simulations are read again as a page has room for, the newest first", async () => {
+  vi.resetModules();
+  const { keepSession, keptSessions } = await import("../src/build-editor/store");
+  const session = (number: number, runs: number, isOver = true) => ({ number, team: team([player("warrior")]), map: "Jaya Bluffs in hard mode", wanted: 4, first: 0, ground: null, runs: Array.from({ length: runs }, () => run({})), playing: {}, missing: null, error: null, isLoading: false, isOver, took: null });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  for (const [at, it] of [session(1, 4), session(2, 4), session(3, 1, false)].entries()) {
+    vi.setSystemTime(1_000 * (at + 1));
+    await keepSession(it);
+  }
+  vi.useRealTimers();
+  const read = async (most: number) => {
+    const all = [];
+    for await (const { number, isOver, error } of keptSessions(game.basics, most)) all.push([number, isOver, error]);
+    return all;
+  };
+  const cut = [3, true, "The page was closed after 1 of 4 runs."];
+  expect(await read(5)).toEqual([cut, [2, true, null]]);
+  expect(await read(60)).toEqual([cut, [2, true, null], [1, true, null]]);
 });
