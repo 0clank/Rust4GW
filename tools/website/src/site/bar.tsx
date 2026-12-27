@@ -45,6 +45,9 @@ export interface BarProps {
 const SEARCH = "site-search";
 /** Opens the search from somewhere else on the page. */
 export const openSearch = () => dispatchEvent(new Event(SEARCH));
+const MAPS = "site-maps";
+/** Opens the list of maps from somewhere else on the page. */
+export const openMaps = () => dispatchEvent(new Event(MAPS));
 /** Is sent when another team was chosen in the bar. */
 export const TEAM = "site-team";
 
@@ -71,11 +74,14 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
       show("search");
     };
     const open = () => show("search");
+    const pick = () => show("map");
     addEventListener("keydown", press);
     addEventListener(SEARCH, open);
+    addEventListener(MAPS, pick);
     return () => {
       removeEventListener("keydown", press);
       removeEventListener(SEARCH, open);
+      removeEventListener(MAPS, pick);
     };
   }, []);
 

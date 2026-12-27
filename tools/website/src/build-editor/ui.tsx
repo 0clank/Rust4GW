@@ -2,12 +2,12 @@
 
 import type { ComponentChildren, TargetedFocusEvent, TargetedPointerEvent } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SkillTile, useSeen } from "../site/ui";
+import { SkillTile, useSeen, useWiki } from "../site/ui";
 import type { Effect, Grows, Skill } from "./facts";
 import { type Game, type Numbers, type Sum } from "./numbers";
 import { capital } from "../site/words";
 import type { Team } from "./team";
-import { askWiki, atRank, COSTS, piecesOf, type Cost, type Described } from "../site/wiki";
+import { atRank, COSTS, piecesOf, type Cost } from "../site/wiki";
 
 const SIGNS = {
   energy: "M8 1.5C5.5 5.2 3.6 7.6 3.6 10a4.4 4.4 0 0 0 8.8 0C12.4 7.6 10.500 5.200 8 1.500Z",
@@ -25,22 +25,6 @@ export function Sign({ of }: { of: Cost }) {
       <path d={SIGNS[of]} fill-rule="evenodd" />
     </svg>
   );
-}
-
-/** What the wiki says about a skill, as soon as it is there. It is only asked once `isSeen`. */
-export function useWiki(name: string, isSeen = true): Described | null {
-  const [known, setKnown] = useState<{ name: string; said: Described | null } | null>(null);
-  useEffect(() => {
-    if (!isSeen) return;
-    let isGone = false;
-    void askWiki(name).then((said) => {
-      if (!isGone) setKnown({ name, said });
-    });
-    return () => {
-      isGone = true;
-    };
-  }, [name, isSeen]);
-  return known?.name === name ? known.said : null;
 }
 
 const WORDS: Record<Cost, string> = {
@@ -293,4 +277,4 @@ export function Amount({ value, most, text }: { value: number; most: number; tex
   );
 }
 
-export { Icon, Menu, useNarrow } from "../site/ui";
+export { Icon, Menu, useNarrow, useWiki } from "../site/ui";

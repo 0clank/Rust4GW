@@ -1,10 +1,10 @@
 // The small pieces that all pages are made of: signs, menus, and pictures from the wiki.
 
-import type { ComponentChildren, RefObject } from "preact";
+import type { ComponentChildren, RefObject, TargetedEvent } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { GLYPHS, type Glyph } from "./glyphs";
 import { capital, LETTERS } from "./words";
-import { pictureAddress } from "./wiki";
+import { askWiki, fileAddress, itemAddress, pictureAddress, type Described } from "./wiki";
 
 /** A sign in lines, `size` pixels wide and high. */
 export function Sign({ of, size = 16 }: { of: Glyph; size?: number }) {
@@ -65,7 +65,8 @@ export function Picture({ address }: { address: string }) {
     setShown(false);
     setFailed(failed + 1);
   };
-  return isShown && <img src={address} alt="" loading="lazy" draggable={false} onError={fail} />;
+  const show = (event: TargetedEvent<HTMLImageElement>) => event.currentTarget.classList.add("is-there");
+  return isShown && <img src={address} alt="" loading="lazy" draggable={false} onError={fail} onLoad={show} />;
 }
 
 const initials = (name: string) => {
@@ -73,11 +74,48 @@ const initials = (name: string) => {
   return words.slice(0, 2).map((it) => it.charAt(0)).join("");
 };
 
+/** What the wiki says about a skill, as soon as it is there. It is only asked once `isSeen`. */
+export function useWiki(name: string, isSeen = true): Described | null {
+  const [known, setKnown] = useState<{ name: string; said: Described | null } | null>(null);
+  useEffect(() => {
+    if (!isSeen) return;
+    let isGone = false;
+    void askWiki(name).then((said) => {
+      if (!isGone) setKnown({ name, said });
+    });
+    return () => {
+      isGone = true;
+    };
+  }, [name, isSeen]);
+  return known?.name === name ? known.said : null;
+}
+
 /** The letters of a class in its color. */
 export function ClassTile({ of }: { of: string | null }) {
   return (
     <span class={`class-tile of-${of ?? "nobody"}`} title={of ? capital(of) : "No class"}>
       {of ? LETTERS[of] : ""}
+    </span>
+  );
+}
+
+/** The picture of an item, or a sign of its kind until there is one. */
+export function ItemTile({ name, kind }: { name: string; kind?: string | null }) {
+  const sign: Glyph = kind === "unique" || kind === "weapon" ? "swords" : kind === "material" || kind === "rare material" ? "gem" : "bag";
+  return (
+    <span class={`item-tile ${kind ? `is-${kind.replace(" ", "-")}` : ""}`}>
+      <Sign of={sign} />
+      <Picture key={name} address={itemAddress(name)} />
+    </span>
+  );
+}
+
+/** The picture of somebody, or a sign on the color of the class until there is one. */
+export function Portrait({ file, sign, of }: { file: string | null; sign: Glyph; of?: string | null }) {
+  return (
+    <span class={`portrait of-${of ?? "nobody"}`}>
+      <Sign of={sign} />
+      {file && <Picture key={file} address={fileAddress(file)} />}
     </span>
   );
 }

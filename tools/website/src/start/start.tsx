@@ -9,7 +9,7 @@ import { lastDone, linkTo } from "../site/now";
 import { SHOWN, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { MapPreview, TeamPreview } from "./previews";
+import { MapPreview, SYMBOLS, TeamPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof SHOWN)[number]["tools"][number];
@@ -69,6 +69,7 @@ function DataTile({ tool, shown }: { tool: Tool; shown: Shown | null }) {
         {counted && shown && <small>{`${amount(shown.start.counts[counted.of])} ${counted.many}`}</small>}
       </h3>
       <p>{tool.what}</p>
+      <div class="symbols" aria-hidden="true">{SYMBOLS[tool.key]?.()}</div>
     </a>
   );
 }

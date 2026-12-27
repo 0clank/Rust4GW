@@ -1,0 +1,39 @@
+import "../site/look.css";
+import "./style.css";
+import { render } from "preact";
+import { Bar } from "../site/bar";
+import type { Files } from "../site/data";
+import type { ToolKey } from "../site/pages";
+import { FoePage } from "./foe";
+import { FoesPage } from "./foes";
+import { useChosen, useFiles, Waiting, type Chosen } from "./frame";
+import { ItemPage } from "./item";
+import { ItemsPage } from "./items";
+import { NpcPage } from "./npc";
+import { NpcsPage } from "./npcs";
+import { PetPage } from "./pet";
+import { PetsPage } from "./pets";
+
+type Shown = "foes" | "items" | "pets" | "npcs";
+
+const PAGES: Record<Shown, { files: (keyof Files)[]; Page: (props: { files: Files; chosen: Chosen; slug: string }) => preact.ComponentChildren }> = {
+  foes: { files: ["maps", "foes", "items", "start"], Page: (it) => (it.slug ? <FoePage {...it} /> : <FoesPage {...it} />) },
+  items: { files: ["maps", "foes", "items", "npcs"], Page: (it) => (it.slug ? <ItemPage {...it} /> : <ItemsPage {...it} />) },
+  pets: { files: ["maps", "pets", "npcs"], Page: (it) => (it.slug ? <PetPage {...it} /> : <PetsPage {...it} />) },
+  npcs: { files: ["maps", "npcs", "items", "foes"], Page: (it) => (it.slug ? <NpcPage {...it} /> : <NpcsPage {...it} />) },
+};
+
+function Database({ at, slug }: { at: Shown; slug: string }) {
+  const { files: names, Page } = PAGES[at];
+  const chosen = useChosen();
+  const { files, failed } = useFiles(...names);
+  return (
+    <>
+      <Bar at={at satisfies ToolKey} choose={chosen.choose} withTeam={at === "foes" && chosen.address.has("elite")} />
+      {files ? <Page files={files as Files} chosen={chosen} slug={slug} /> : <Waiting failed={failed} what="database" />}
+    </>
+  );
+}
+
+const [, at = "", slug = ""] = location.pathname.split("/");
+render(<Database at={at in PAGES ? (at as Shown) : "foes"} slug={slug} />, document.getElementById("page")!);

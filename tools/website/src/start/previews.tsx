@@ -1,12 +1,15 @@
 // The pictures on the tiles of the start page.
 
+import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import type { Outline, Start } from "../site/data";
+import type { Glyph } from "../site/glyphs";
 import { readOpen } from "../site/now";
-import { SkillTile } from "../site/ui";
+import type { ToolKey } from "../site/pages";
+import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
 
 /** The ground of a map with north at the top, and what is put on it in the X and Y of the map. */
-function Ground({ ground, children }: { ground: Outline; children?: preact.ComponentChildren }) {
+function Ground({ ground, children }: { ground: Outline; children?: ComponentChildren }) {
   const { west, south, east, north } = ground;
   return (
     <svg viewBox={`${west} ${-north} ${east - west} ${north - south}`} preserveAspectRatio="xMidYMid slice">
@@ -65,3 +68,26 @@ export function TeamPreview({ skills }: { skills: Start["skills"] }) {
     </div>
   );
 }
+
+const CLASSES = ["ranger", "assassin", "monk", "necromancer", "warrior", "elementalist"];
+const ITEMS: [name: string, kind: string | null][] = [["Plague Idol", null], ["Jade Bracelet", null], ["Sapphire", "rare material"], ["Warden Horn", null], ["Naga Skin", null], ["Putrid Cyst", null]];
+const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];
+const NPCS: [kind: string, sign: Glyph][] = [["collector", "swap"], ["merchant", "bag"], ["weapons", "swords"], ["armor", "cloth"], ["dyes", "flesh"], ["materials", "gem"]];
+
+/** A few symbols of what each part of the database has. */
+export const SYMBOLS: Partial<Record<ToolKey, () => ComponentChildren>> = {
+  foes: () => CLASSES.map((it) => <ClassTile key={it} of={it} />),
+  items: () => ITEMS.map(([name, kind]) => <ItemTile key={name} name={name} kind={kind} />),
+  pets: () =>
+    PETS.map((it) => (
+      <span key={it} class={`pet-tile is-${it}`}>
+        <Portrait file={null} sign="paw" />
+      </span>
+    )),
+  npcs: () =>
+    NPCS.map(([kind, sign]) => (
+      <span key={kind} class={`npc-tile is-${kind}`}>
+        <Sign of={sign} />
+      </span>
+    )),
+};

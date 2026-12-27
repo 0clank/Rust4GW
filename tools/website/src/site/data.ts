@@ -17,6 +17,8 @@ export interface MapOf {
   /** How many foes were recorded in each mode. */
   foes: { normal: number; hard: number };
   hasGround: boolean;
+  /** What to add to the X and Y of the map to get those of its continent. */
+  at: [east: number, north: number] | null;
 }
 
 export interface Maps {
@@ -27,6 +29,8 @@ export interface Maps {
 export interface PlaceOf {
   name: string;
   map: number | null;
+  region: string | null;
+  campaign: string | null;
 }
 
 export interface SkillOf {
@@ -73,6 +77,8 @@ export interface FoeOf {
   /** Its most usual health from recordings, for each level in hard mode. */
   health: [level: number, health: number][];
   note: string | null;
+  /** The name of its picture in the wiki. */
+  picture: string | null;
   source: string;
 }
 
@@ -126,6 +132,7 @@ export interface NpcOf {
   spots: [map: number, x: number, y: number][];
   wares: Ware[];
   quests: [name: string, gives: boolean][];
+  picture: string | null;
   source: string | null;
 }
 
@@ -148,6 +155,7 @@ export interface PetOf {
   fourthAttack: string | null;
   places: [place: number, level: number][];
   spots: [map: number, level: number, x: number, y: number][];
+  picture: string | null;
   source: string;
 }
 

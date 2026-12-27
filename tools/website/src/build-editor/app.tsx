@@ -17,8 +17,8 @@ import { Supplies, Used } from "./supplies";
 import { newTeam, readTeam, SLOTS, type Member, type Team } from "./team";
 import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
 import { Bar, useMaps } from "../site/bar";
-import type { MapOf } from "../site/data";
-import { nameOfMap, readNow, remember, setNow, type Mode } from "../site/now";
+import { slugOf, type MapOf } from "../site/data";
+import { nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
 
 /** What a phone shows. With more room, only the supplies and the simulation make a difference. */
 const VIEWS = { party: "Team", skills: "Skills", member: "Gear", supplies: "Buffs", simulation: "Results" } as const;
@@ -197,6 +197,18 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     if (map && !isPlayed) setSaid(`${nameOfMap(map)} cannot be simulated yet.`);
     change(isPlayed && map.id !== team.map ? { ...team, map: map.id, farm: null, mode } : { ...team, mode });
   };
+  // "Give it to my team" on the page of a pet
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("pet");
+    const pet = game.facts.animals.find((it) => slugOf(it.name) === asked);
+    setAddress({ pet: null });
+    if (!pet) return;
+    const owners = team.members.filter((it) => game.petOf(it));
+    if (owners.length === 0) return setSaid(`Nobody in this team has a pet. Put Charm Animal or Comfort Animal on a bar first, then choose the ${pet.name} in the gear.`);
+    change({ ...team, members: team.members.map((it) => (owners.includes(it) ? { ...it, pet: { ...it.pet, kind: pet.name } } : it)) });
+    const names = owners.map((it) => (it === team.members[0] ? "You" : it.name));
+    setSaid(`${names.join(" and ")} ${names.length === 1 && names[0] !== "You" ? "has" : "have"} the ${pet.name} now.`);
+  }, []);
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get("map");
     const map = maps?.find((it) => it.slug === asked);

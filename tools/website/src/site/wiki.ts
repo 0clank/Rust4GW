@@ -17,12 +17,18 @@ const PAUSE = 60_000;
 const encoded = (text: string) =>
   encodeURIComponent(text).replace(/[!'()*]/g, (it) => `%${it.charCodeAt(0).toString(16).toUpperCase()}`);
 
-/** PvP, Luxon and Kurzick versions have the picture of the normal skill. */
-export function pictureAddress(name: string): string {
-  const file = `${name.replace(/ \((?:PvP|Luxon|Kurzick)\)$/, "").replaceAll(" ", "_")}.jpg`;
+/** Where the wiki has a file, such as `Am Fah Ranger.jpg`. */
+export function fileAddress(name: string): string {
+  const file = name.replaceAll(" ", "_");
   const folder = md5(file).slice(0, 2);
   return `${PICTURES}${folder[0]}/${folder}/${encoded(file)}`;
 }
+
+/** The picture of a skill. PvP, Luxon and Kurzick versions have that of the normal one. */
+export const pictureAddress = (name: string) => fileAddress(`${name.replace(/ \((?:PvP|Luxon|Kurzick)\)$/, "")}.jpg`);
+
+/** The picture of an item is called like the item. */
+export const itemAddress = (name: string) => fileAddress(`${name}.png`);
 
 /** Replaces everything between these marks, the innermost first. A mark without its other half stays. */
 function replaced(text: string, open: string, close: string, by: (inside: string) => string): string {
@@ -126,18 +132,51 @@ export function piecesOf(description: string): Piece[] {
 export const atRank = ({ low, high }: { low: number; high: number }, rank: number) =>
   Math.round(low + ((high - low) * rank) / 15);
 
+/** What the page of an item says, in short. */
+export interface AboutItem {
+  /** Such as `["Rarity", "Gold"]`. */
+  facts: [name: string, value: string][];
+  words: string;
+}
+
+/** Fields of the box of an item that say something by themselves, with our names for them. */
+const ITEM_FIELDS = { type: "Kind", rarity: "Rarity", value: "Worth", damage: "Damage", requirement: "Needs", salvage: "Salvages to", rare: "Seldom salvages to" };
+/** What is longer was meant for the page of the wiki only. */
+const LONGEST_FACT = 90;
+
+export function describeItem(page: string): AboutItem | null {
+  const facts = Object.entries(ITEM_FIELDS).flatMap(([name, own]): [string, string][] => {
+    const value = field(page, name);
+    return value && value.length <= LONGEST_FACT ? [[own, value]] : [];
+  });
+  // Boxes and pictures stand before the words
+  const words = replaced(page, "{{", "}}", (inside) => (inside.includes("\n") ? "" : `{{${inside}}}`.replaceAll("{{", "\u0001").replaceAll("}}", "\u0002")))
+    .replaceAll("\u0001", "{{")
+    .replaceAll("\u0002", "}}")
+    .split("\n")
+    .filter((line) => !/^\s*(?:\[\[(?:File|Image):|[|{}*#:;=!])/i.test(line))
+    .map(plain)
+    .find((line) => line.length > 20);
+  return facts.length > 0 || words ? { facts, words: words ?? "" } : null;
+}
+
 const described = new Map<string, Promise<Described | null>>();
 let waiting: { name: string; done: (page: string | null) => void }[] = [];
 let failedAt = -Infinity;
+
+/** The text at the top of a page. `null` if the wiki cannot be reached, and nothing if there is no such page. */
+function askPage(name: string): Promise<string | null> {
+  return new Promise((done) => {
+    waiting.push({ name, done });
+    if (waiting.length === 1) setTimeout(askForAll, GATHERED);
+  });
+}
 
 /** What the wiki says about a skill. `null` if it has no page or cannot be reached. */
 export function askWiki(name: string): Promise<Described | null> {
   const known = described.get(name);
   if (known) return known;
-  const asked = new Promise<string | null>((done) => {
-    waiting.push({ name, done });
-    if (waiting.length === 1) setTimeout(askForAll, GATHERED);
-  }).then((page) => {
+  const asked = askPage(name).then((page) => {
     // What could not be had can be asked for again
     if (page === null) described.delete(name);
     return page === null ? null : describe(page);
@@ -145,6 +184,8 @@ export function askWiki(name: string): Promise<Described | null> {
   described.set(name, asked);
   return asked;
 }
+
+export const askItem = async (name: string): Promise<AboutItem | null> => describeItem((await askPage(name)) ?? "");
 
 async function askForAll() {
   const all = waiting;

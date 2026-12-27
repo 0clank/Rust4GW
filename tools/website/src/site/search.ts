@@ -27,7 +27,7 @@ export function addressOf([kind, slug]: Found): string {
   switch (kind) {
     case "map": return linkTo("map-viewer", null, { map: slug });
     case "foe": return linkTo("foes", slug);
-    case "elite": return linkTo("foes", null, { show: "elites", skill: slug });
+    case "elite": return linkTo("foes", null, { elite: "all", skill: slug });
     case "item": return linkTo("items", slug);
     case "pet": return linkTo("pets", slug);
     case "npc": return linkTo("npcs", slug);

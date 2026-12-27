@@ -28,6 +28,7 @@ export const GLYPHS = {
   bag: '<path d="M6 9h12l1.5 10.500h-15zM9 9V7a3 3 0 0 1 6 0v2"/>',
   swords: '<path d="M5 5l9.5 9.500M19 5l-9.5 9.500M12.5 16.500l4-4M16 16l3 3M7.5 12.500l4 4M8 16l-3 3"/>',
   hand: '<path d="M5 12h12M13 7.500l4.5 4.5-4.5 4.5"/>',
+  swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
   spark: '<path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>',
   warn: '<path d="M12 4.5 21 19.500H3zM12 10v4.500M12 17v.4"/>',
   bot: '<path d="M5 9h14v10H5zM12 5v4M9 13.500v1.500M15 13.500v1.5"/>',

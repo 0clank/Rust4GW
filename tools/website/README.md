@@ -9,6 +9,7 @@ them. The map, the mode and all filters are in the address, so everything can be
 | `/` | The start page, with one search for everything |
 | `/build-editor` | [Build editor](#build-editor) |
 | `/map-viewer` | [Map viewer](src/map-viewer/README.md) |
+| `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
 
@@ -38,6 +39,20 @@ npm run types
 npm run build   # what the container shows
 npm test
 ```
+
+## Database
+
+Four lists with a page for every entry, made from `world/world.db`. What stands in the wiki and what was recorded are both in there.
+
+- **Foes**: where each kind stands, its level, health and armor, its skills, and what it drops. With "Elite to capture" the list goes by
+  elite skills: which boss has it, when it is there, and the shortest tour for all that your team needs. You can tick those you have.
+- **Items**: who drops it, on which map the most of them are, and which collector gives what for it.
+- **Pets**: by type, damage, speed, region and level, with what each one can become.
+- **NPCs**: traders, collectors, trainers and all others, by what they take, what they give, and for which class.
+
+A click on a row opens the map viewer with all its places, and "Details" its page. The pictures and the words about skills and items come
+straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
+does not say how often a foe drops something. Exact places are only known on maps that were recorded.
 
 ## Build editor
 

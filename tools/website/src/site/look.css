@@ -251,6 +251,34 @@ kbd { font: inherit; font-size: 12px; color: var(--ink); background: var(--raise
   font-weight: 600;
 }
 
+.item-tile, .portrait { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; aspect-ratio: 1; border-radius: 3px; overflow: hidden; }
+.item-tile { color: #c9b28a; background: var(--raised); box-shadow: inset 0 0 0 1px var(--field); }
+.item-tile.is-unique { color: var(--gold); }
+.item-tile.is-rare-material { color: #6fa8ff; }
+.portrait { color: #fff; background: color-mix(in oklab, var(--of) 56%, #1c1826); }
+:is(.item-tile, .portrait) > svg { width: 60%; height: 60%; }
+:is(.item-tile, .portrait):has(> .is-there) > svg { visibility: hidden; }
+.item-tile > img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; }
+.portrait > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+
+.npc-tile { display: inline-grid; place-items: center; flex: none; width: 26px; aspect-ratio: 1; color: var(--soft); background: var(--raised); border-radius: 3px; }
+.npc-tile.is-collector { color: var(--accent); }
+.npc-tile:is(.is-merchant, .is-materials, .is-crafters) { color: var(--gold); }
+.npc-tile:is(.is-weapons, .is-dyes) { color: var(--bad); }
+.npc-tile:is(.is-armor, .is-clothes, .is-runes) { color: #8db7ff; }
+.npc-tile:is(.is-skills, .is-scrolls, .is-pets) { color: #d79bea; }
+
+.pet-tile { --of: #8a7fa1; display: inline-grid; }
+.pet-tile.is-cat { --of: #d08a3c; }
+.pet-tile.is-bear { --of: #a07a55; }
+.pet-tile.is-wolf-or-dog { --of: #6f8fb0; }
+.pet-tile.is-bird { --of: #3fa8b8; }
+.pet-tile.is-reptile { --of: #6fae3f; }
+.pet-tile.is-rat-or-boar { --of: #c27a8a; }
+.pet-tile.is-bug-or-crab { --of: #b5a03f; }
+/* The portrait has the color of its type here */
+.pet-tile > .portrait { --of: inherit; background: color-mix(in oklab, var(--of) 56%, #1c1826); }
+
 /* All tables */
 
 table { width: 100%; border-collapse: collapse; }
@@ -283,4 +311,27 @@ tr[class="shown"] ~ tr.more > td { background: var(--back); }
   input:not([type="checkbox"], [type="range"]), select, textarea { height: 40px; font-size: 16px; }
   textarea { height: auto; }
   input[type="checkbox"] { width: 20px; height: 20px; background-size: 17px !important; }
+}
+
+/* Maps: board.tsx */
+
+.ground { fill: #544c6a; fill-rule: evenodd; stroke: #cfc8de; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+.ground.is-far { fill: #2b2538; stroke: #4b4360; }
+.dots path { fill: none; stroke: var(--dot, var(--bad)); stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dots .edge { stroke: var(--deep); stroke-width: 10; }
+.dots.is-gold { --dot: var(--gold); }
+.dots.is-accent { --dot: var(--accent); }
+.dots.is-white { --dot: #fff; }
+.dots.is-other path { stroke: #8a7fa1; stroke-width: 4; }
+.dots.is-other .edge { display: none; }
+
+.board { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--deep); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.board:active { cursor: grabbing; }
+.board > svg { display: block; position: absolute; inset: 0; }
+.board text { fill: var(--ink); font-size: 13px; font-weight: 500; paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; }
+.board-buttons { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; }
+
+@media (max-width: 900px) {
+  .mini .dots path, .preview .dots path { stroke-width: 7; }
+  .board text { font-size: 14px; }
 }

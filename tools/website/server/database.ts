@@ -48,12 +48,14 @@ function readMaps(db: Database, world: World): MapOf[] {
     rows(db, "SELECT m.id, r.name, r.campaign FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region ORDER BY a.id"),
     "id",
   );
-  const continents = new Map(rows(db, "SELECT map, continent FROM map_place").map((it) => [Number(it.map), Number(it.continent)]));
+  const lies = new Map(rows(db, "SELECT * FROM map_place").map((it) => [Number(it.map), it]));
   const foes = by(rows(db, "SELECT g.map, g.hard, count(*) AS count FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group GROUP BY 1, 2"), "map");
   const give = slugs();
   return world.maps().map(({ id, name, what, hasGround }) => {
     const outpost = OUTPOSTS.get(id);
     const [region] = regions.get(id) ?? [];
+    const place = lies.get(id);
+    const { east, north } = place ? areaOf(id, [], place as Row & Placed) : { east: 0, north: 0 };
     const count = (hard: number) => Number(foes.get(id)?.find((it) => it.hard === hard)?.count ?? 0);
     return {
       id,
@@ -62,9 +64,10 @@ function readMaps(db: Database, world: World): MapOf[] {
       what,
       region: text(region?.name) ?? outpost?.region ?? null,
       campaign: text(region?.campaign) ?? outpost?.campaign ?? null,
-      continent: CONTINENTS.find((it) => it.number === continents.get(id))?.key ?? null,
+      continent: CONTINENTS.find((it) => it.number === place?.continent)?.key ?? null,
       foes: { normal: count(0), hard: count(1) },
       hasGround,
+      at: place ? [Math.round(east), Math.round(north)] : null,
     };
   });
 }
@@ -73,6 +76,7 @@ function readMaps(db: Database, world: World): MapOf[] {
 function placesFrom(db: Database, maps: MapOf[]) {
   const names = new Map(rows(db, "SELECT id, name FROM location").map((it) => [Number(it.id), shortName(String(it.name)).replace(/ \(outpost\)$/, "")]));
   const mapsOf = by(rows(db, "SELECT id, location FROM map WHERE location IS NOT NULL"), "location");
+  const regions = by(rows(db, "SELECT a.location, r.name, r.campaign FROM area a JOIN region r ON r.id = a.region ORDER BY a.id"), "location");
   const known = new Map(maps.map((it) => [it.id, it]));
   const byName = Map.groupBy(maps, (it) => it.name.toLowerCase());
   const places: PlaceOf[] = [];
@@ -85,7 +89,13 @@ function placesFrom(db: Database, maps: MapOf[]) {
       const name = names.get(id) ?? "Unknown";
       const own = (mapsOf.get(id) ?? []).flatMap((it) => known.get(Number(it.id)) ?? []);
       const map = most(own) ?? most(byName.get(name.toLowerCase()) ?? []);
-      place = places.push({ name, map: map?.id ?? null }) - 1;
+      const [region] = regions.get(id) ?? [];
+      place = places.push({
+        name,
+        map: map?.id ?? null,
+        region: text(region?.name) ?? map?.region ?? null,
+        campaign: text(region?.campaign) ?? map?.campaign ?? null,
+      }) - 1;
       at.set(id, place);
     }
     return place;
@@ -93,7 +103,11 @@ function placesFrom(db: Database, maps: MapOf[]) {
   return { places, placeAt };
 }
 
+/** The names of the pictures by the pages that they are on. */
+const readPictures = (db: Database) => new Map(rows(db, "SELECT * FROM wiki_picture").map((it) => [String(it.source), String(it.file)]));
+
 function readFoes(db: Database, maps: MapOf[]): Foes {
+  const pictures = readPictures(db);
   const { places, placeAt } = placesFrom(db, maps);
   const known = new Map<number, number>();
   const skills = rows(db, "SELECT * FROM skill WHERE id IN (SELECT skill FROM foe_skill UNION SELECT elite FROM boss_spawn) ORDER BY id").map((it, index) => {
@@ -169,6 +183,7 @@ function readFoes(db: Database, maps: MapOf[]): Foes {
       ranks: { normal: ranksIn(0), hard: ranksIn(1) },
       health: [...usual].map(([level, [first]]) => [level, Number(first!.value)]),
       note: text(it.note),
+      picture: pictures.get(String(it.source)) ?? null,
       source: String(it.source),
     };
   });
@@ -182,6 +197,7 @@ function readFoes(db: Database, maps: MapOf[]): Foes {
 }
 
 function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
+  const pictures = readPictures(db);
   const { places, placeAt } = placesFrom(db, maps);
   const of = (sql: string) => by(rows(db, sql), "npc");
   const kinds = new Map(rows(db, "SELECT * FROM wiki_npc_is").map((it) => [Number(it.wiki_npc), String(it.kind)]));
@@ -211,6 +227,7 @@ function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
         costs: (paid.get(Number(row.place)) ?? []).map((cost) => [String(cost.item), Number(cost.amount)]),
       })),
       quests: (quests.get(id) ?? []).map((row) => [String(row.quest), row.gives === 1]),
+      picture: pictures.get(String(it.source)) ?? null,
       source: String(it.source),
     };
   });
@@ -229,6 +246,7 @@ function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
     spots: all.map((row) => [Number(row.map), Number(row.x), Number(row.y)]),
     wares: [],
     quests: [],
+    picture: null,
     source: null,
   }));
   return { places, npcs: [...known, ...seen].sort((a, b) => a.name.localeCompare(b.name)) };
@@ -257,6 +275,7 @@ function readItems(db: Database, npcs: NpcOf[]): ItemOf[] {
 }
 
 function readPets(db: Database, maps: MapOf[]): Files["pets"] {
+  const pictures = readPictures(db);
   const { places, placeAt } = placesFrom(db, maps);
   const stands = by(rows(db, "SELECT w.animal, w.level, a.location FROM area_animal w JOIN area a ON a.id = w.area ORDER BY w.level, a.location"), "animal");
   const spots = Map.groupBy(rows(db, "SELECT * FROM animal_on_map WHERE tameable IS NOT NULL ORDER BY map, id"), (it) => String(it.tameable));
@@ -272,6 +291,7 @@ function readPets(db: Database, maps: MapOf[]): Files["pets"] {
     fourthAttack: text(it.fourth),
     places: (stands.get(Number(it.id)) ?? []).map((row) => [placeAt(row.location), Number(row.level)]),
     spots: (spots.get(String(it.name)) ?? []).map((row) => [Number(row.map), Number(row.level), Number(row.x), Number(row.y)]),
+    picture: pictures.get(String(it.source)) ?? null,
     source: String(it.source),
   }));
   const evolutions = rows(db, "SELECT * FROM evolution ORDER BY name").map((it) => ({
@@ -332,16 +352,21 @@ function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start
   ];
 }
 
+/** So many cells the longer side of a map has in a picture of a whole continent. */
+const COARSE = 90;
+
 /** The same, and the ground of all maps by their numbers, without what cannot be reached. It takes about half a minute. */
-export const readAll = (home: string): Promise<{ files: Files; outlines: Map<number, Outline> }> =>
+export const readAll = (home: string): Promise<{ files: Files; outlines: Map<number, Outline>; coarse: Map<number, Outline> }> =>
   withWorld(home, async (db, world) => {
     const files = filesFrom(db, world);
-    const outlines = new Map<number, Outline>();
+    const [outlines, coarse] = [new Map<number, Outline>(), new Map<number, Outline>()];
     for (const { id, hasGround } of files.maps.maps) {
       if (!hasGround) continue;
       const { pieces, beyond } = await world.load(id);
-      const outline = outlineOf([...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece));
+      const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
+      const [outline, small] = [outlineOf(inside), outlineOf(inside, COARSE)];
       if (outline) outlines.set(id, outline);
+      if (small) coarse.set(id, small);
     }
-    return { files, outlines };
+    return { files, outlines, coarse };
   });
