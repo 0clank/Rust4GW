@@ -819,7 +819,8 @@ impl World {
         if self.has_lost_its_target(index) {
             let (one, other) = (self.dice.roll(), self.dice.roll());
             let unit = &mut self.units[index];
-            (unit.aim, unit.swing) = (None, None);
+            unit.breaks_off_attack();
+            unit.aim = None;
             unit.free_at = now + SEES_DEATH_AFTER + LOOKS_AROUND.mul_f32(one + other);
             unit.attacks_until = unit.free_at;
             return Doing::Nothing;
@@ -898,7 +899,7 @@ impl World {
         unit.aim = Some(id);
         // It does not finish an attack on somebody else, and begins the new one at once
         if unit.swing.is_some_and(|swing| swing.target != id) {
-            unit.swing = None;
+            unit.breaks_off_attack();
             unit.next_hit = now;
         }
         // First it attacks whom it has turned to, unless that is only whom it will attack after its skills

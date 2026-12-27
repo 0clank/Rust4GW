@@ -18,6 +18,10 @@ const BEFORE_HALF: Duration = ms(100);
 /// Until the next attack of a spirit that was interrupted. Of 49 recorded ones 42 came after 0.95 to 1.2 s, whether the shot had left or
 /// not. The wiki has nothing about it.
 const SPIRIT_AFTER_INTERRUPT: Duration = ms(1_100);
+/// Between the end of half of the time of an attack and the next one, after an interruption. The wiki only says that all attacks can be
+/// interrupted. In recordings that was so at each moment of their time, also after they had landed. The next one of 520 foes, heroes and
+/// minions began after half of its time and this: 0.6 s with 0.89 s for an attack, 0.8 s with 1.17 s, 0.9 s with 1.4 s, 1.05 s with 1.75 s.
+const AFTER_STOPPED_ATTACK: (Duration, Duration) = (ms(100), ms(250));
 /// Way per second of the shots of wands, staves and spirits, of nearly all that were recorded.
 const USUAL_SPEED: f32 = 1_600.0;
 /// The attribute of bows.
@@ -217,9 +221,18 @@ impl World {
         math::powf(2.0, higher / TWICE_FROM).min(MOST_FROM_ABOVE)
     }
 
-    /// An attack that is neither a skill nor has left the hand comes to nothing.
+    /// An attack that is not a skill comes to nothing, or only ends if it has landed already.
     pub(super) fn stop_attack(&mut self, index: usize) -> bool {
-        self.units[index].spirit.is_none() && self.units[index].swing.take().is_some()
+        let (now, late) = (self.now, self.dice.roll());
+        let unit = &mut self.units[index];
+        if unit.spirit.is_some() || !unit.is_mid_attack(now) {
+            return false;
+        }
+        unit.breaks_off_attack();
+        let (least, most) = AFTER_STOPPED_ATTACK;
+        let half = Duration::from_secs_f32(unit.agent.attack_time / 2.0);
+        unit.next_hit = now + half + least + (most - least).mul_f32(late);
+        true
     }
 
     /// The attack of a spirit does, which is a skill. What has been shot already still arrives.

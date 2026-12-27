@@ -330,6 +330,7 @@ impl World {
             false => now,
         };
         unit.next_hit = begins + time + late;
+        unit.attack_ends = begins + time;
         if unit.is_foe() && begins_to_attack(unit, now) && !unit.used_skill_last {
             unit.attacks_until = now + time.mul_f32(part);
         }
@@ -1706,7 +1707,7 @@ impl World {
         let time = time.max(at_least(&self.units[index]));
         self.stop_skill(index);
         let unit = &mut self.units[index];
-        unit.swing = None;
+        unit.breaks_off_attack();
         unit.agent.velocity = (0.0, 0.0);
         unit.down_until = now + time;
         unit.free_at = unit.free_at.max(unit.down_until);
@@ -3839,7 +3840,8 @@ impl World {
         let is_kept_off = unit.is_immune(Immune::Interrupt) && !is_sure;
         let Some(cast) = unit.cast else {
             // https://wiki.guildwars.com/wiki/Interrupt: "any skill with an activation time and all attacks"
-            let attacks = !only_spells && (unit.swing.is_some() || unit.shoots_as_spirit(self.now));
+            let is_mid_attack = unit.is_mid_attack(self.now) || unit.shoots_as_spirit(self.now);
+            let attacks = !only_spells && is_mid_attack;
             let can_stop = attacks && !is_kept_off;
             let is_stopped = can_stop && (self.stop_attack(index) || self.stop_shooting(index));
             if is_stopped {

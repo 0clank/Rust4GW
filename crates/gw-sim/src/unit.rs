@@ -232,6 +232,8 @@ pub(crate) struct Unit {
     pub is_fleshy: bool,
     /// An attack that has begun and not landed yet.
     pub swing: Option<Swing>,
+    /// End of its last attack, with the weapon or a skill, which lands about halfway.
+    pub attack_ends: Duration,
     /// Since the last one that was a skill, for those who use one by themselves.
     pub attacks_begun: u32,
     /// Whom a foe has chosen.
@@ -634,6 +636,7 @@ impl Unit {
             more_corpses: 0,
             is_fleshy: true,
             swing: None,
+            attack_ends: Duration::ZERO,
             attacks_begun: 0,
             aim: None,
             skill_aim: None,
@@ -1127,8 +1130,20 @@ impl Unit {
     pub fn stop(&mut self) {
         self.doing = Doing::Nothing;
         self.stop_cast();
-        self.swing = None;
+        self.breaks_off_attack();
         self.agent.velocity = (0.0, 0.0);
+    }
+
+    /// The attack is over, whether it has landed or not.
+    pub fn breaks_off_attack(&mut self) {
+        self.swing = None;
+        self.attack_ends = Duration::ZERO;
+    }
+
+    /// It is in the middle of an attack with the weapon, before or after that has landed, or after a skill that is an attack has landed.
+    pub fn is_mid_attack(&self, now: Duration) -> bool {
+        let is_free = self.cast.is_none() && self.down_until <= now && !self.is_moving();
+        self.swing.is_some() || is_free && self.attack_ends > now
     }
 
     pub fn stop_cast(&mut self) {

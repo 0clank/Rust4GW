@@ -652,6 +652,60 @@ fn the_attack_of_a_spirit_can_be_interrupted_also_after_its_shot() {
     assert!((1_990..=2_020).contains(&next.as_millis()), "{next:?}");
 }
 
+/// https://wiki.guildwars.com/wiki/Interrupt: "all attacks". In recordings that was so for all of their time, also after they had landed.
+/// The next one began about 0.15 s more than half of the time of an attack after the interruption.
+#[test]
+fn an_attack_can_be_interrupted_until_its_time_is_over() {
+    // How long after the interruption the foe attacks again, which attacks every 1.75 s and hits after 0.775 s
+    let try_out = |after: u64, only_spells: bool| {
+        let stops = at_foe(1, Does::Interrupt { only_spells }).activation(ms(0));
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        let sim = start([foe.fighter(unarmed())], [stops]);
+        let attacks = || -> Vec<Duration> {
+            let log = sim.log().into_iter();
+            let of_foe =
+                |it: &Entry| matches!(it.what, Happened::Attacks { by, .. } if by != AgentId(1));
+            log.filter(of_foe).map(|it| it.at).collect()
+        };
+        while attacks().is_empty() {
+            wait(&sim, 50);
+        }
+        wait(&sim, after);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 4_000);
+        let mut log = sim.log().into_iter();
+        let stopped = log.find(|it| matches!(it.what, Happened::Interrupted { .. }))?;
+        let next = attacks().into_iter().find(|at| *at > stopped.at)?;
+        Some((next - stopped.at).as_millis())
+    };
+    for after in [200, 1_300] {
+        let next = try_out(after, false);
+        let next = next.unwrap_or_else(|| panic!("not interrupted after {after} ms"));
+        assert!((970..=1_230).contains(&next), "{after}: {next}");
+        assert_eq!(try_out(after, true), None);
+    }
+}
+
+/// The same page: skills that are attacks count as attacks. 21 of 25 recorded ones that had landed were still interrupted by Panic.
+#[test]
+fn an_attack_skill_can_be_interrupted_after_it_has_landed() {
+    let stops = at_foe(1, Does::Interrupt { only_spells: false }).activation(ms(0));
+    let blow = skill(2, SkillKind::Attack, Aim::Foe, Does::Damage(1, None));
+    let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe
+        .fighter(unarmed())
+        .skill(blow.activation(ms(0)).recharge(LONG));
+    let sim = start([foe], [stops]);
+    while times_used(&sim, 2) == 0 {
+        wait(&sim, 50);
+    }
+    wait(&sim, 200);
+    use_skill(&sim, 1, 0);
+    wait(&sim, 100);
+    let stopped = |it: &Entry| matches!(it.what, Happened::Interrupted { .. });
+    assert!(sim.log().iter().any(stopped));
+}
+
 /// Cry of Frustration, for one: https://wiki.guildwars.com/wiki/Cry_of_Frustration. 6 of 24 recorded uses were on a spirit.
 #[test]
 fn foes_interrupt_the_attacks_of_spirits() {

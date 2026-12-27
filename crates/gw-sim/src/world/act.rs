@@ -807,7 +807,8 @@ impl World {
         });
         if lost.is_some() {
             let unit = &mut self.units[index];
-            (unit.aim, unit.swing, unit.doing) = (None, None, Doing::Nothing);
+            unit.breaks_off_attack();
+            (unit.aim, unit.doing) = (None, Doing::Nothing);
             unit.leg = None;
             let (least, most) = match self.whom_minions_attack(index) {
                 Some(_) => MINIONS_LOOK_AROUND,
@@ -1994,6 +1995,7 @@ impl World {
         if unit.swing.take_if(|it| it.lands > dies_at).is_some() {
             unit.next_hit = dies_at;
         }
+        unit.attack_ends = unit.attack_ends.min(dies_at);
         if unit.is_hero() {
             let until = fell_at + least + (most - least).mul_f32(self.dice.roll());
             unit.free_at = nearest_thought(until.max(self.now));
@@ -2360,7 +2362,7 @@ impl World {
         // An attack that has not landed yet is lost, but not by a shout or a stance. In recordings 62% of the attacks of heroes landed
         // during which they used one, and 41% of the others
         if !time.is_zero() {
-            unit.swing = None;
+            (unit.swing, unit.attack_ends) = (None, Duration::ZERO);
         }
         // Recorded times are the exact ones, such as 0.6 s
         let time = ms((time.as_secs_f64() * 1_000.0).round() as u64);
@@ -2555,6 +2557,9 @@ impl World {
         // It can have been stolen or disabled in the meantime
         slot.ready_at = slot.ready_at.max(now + recharge);
         unit.free_at = now + rest;
+        if is_attack {
+            unit.attack_ends = unit.free_at;
+        }
         // A shout in between does not end it
         unit.poses_until = unit.poses_until.max(now + slot.skill.pose());
         if index == 0 && has_rules && now > cast.begun_at {
