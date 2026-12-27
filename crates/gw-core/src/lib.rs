@@ -6,6 +6,8 @@
 //! - [`Control`] is the other end, held by the window: stop, take over, release.
 //! - [`Clients`] lists the game clients and opens one, and [`Bot`] is something that can be played on it.
 
+#![warn(clippy::disallowed_methods)]
+
 pub mod agent;
 pub mod build;
 pub mod command;
@@ -17,6 +19,7 @@ pub mod fight;
 pub mod game;
 pub mod ids;
 pub mod item;
+pub mod math;
 pub mod party;
 pub mod position;
 pub mod quest;

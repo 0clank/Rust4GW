@@ -28,6 +28,8 @@ gpui = "0.3"
 # x11 only counts on Linux, for trying the window there
 gpui_platform = { version = "0.3", features = ["x11"] }
 iced-x86 = "1.22"
+# Sines and powers that are the same on each computer and in the browser
+libm = "0.2"
 # The MCP server
 rmcp = { version = "3.17", features = ["server", "macros", "transport-io"] }
 # With SQLite in it, so that nobody has to install it
@@ -48,4 +50,6 @@ unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
 todo = "warn"
+# Only where a simulated run depends on it: those crates switch it on, see clippy.toml
+disallowed_methods = "allow"
 unimplemented = "warn"

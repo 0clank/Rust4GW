@@ -4,7 +4,7 @@
 use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
-use gw_core::{AgentId, Position, SkillId, range};
+use gw_core::{AgentId, Position, SkillId, math, range};
 
 use super::fight::full_seconds;
 use super::units::Mark;
@@ -164,10 +164,10 @@ impl World {
     fn flee(&mut self, index: usize, area: Area) {
         let at = self.units[index].agent.position;
         let (x, y) = (at.x - area.middle.x, at.y - area.middle.y);
-        let away = if x.hypot(y) < 1.0 {
+        let away = if math::hypot(x, y) < 1.0 {
             self.dice.roll() * std::f32::consts::TAU
         } else {
-            y.atan2(x)
+            math::atan2(y, x)
         };
         let (least, most) = BEHIND_EDGE;
         let far = area.range + least + (most - least) * self.dice.roll();
@@ -220,7 +220,7 @@ impl World {
         };
         let unit = &mut self.units[index];
         let at = unit.agent.position;
-        let way = (at.y - from.y).atan2(at.x - from.x) + side * aside;
+        let way = math::atan2(at.y - from.y, at.x - from.x) + side * aside;
         unit.flight = Some(Flight {
             to: at.towards(way, far),
             until: self.now + Duration::from_secs_f32(far / unit.speed_now().max(1.0)),

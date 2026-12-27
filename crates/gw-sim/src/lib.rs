@@ -102,6 +102,8 @@
 //! - Which skills and second professions are unlocked: all are.
 //! - Districts: travelling to the outpost one is in loads it again.
 
+#![warn(clippy::disallowed_methods)]
+
 mod clients;
 pub mod demo;
 pub mod fight;

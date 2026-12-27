@@ -2198,6 +2198,7 @@ dependencies = [
 name = "gw-core"
 version = "0.3.0"
 dependencies = [
+ "libm",
  "thiserror",
 ]
 

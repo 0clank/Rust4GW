@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{AgentId, Profession, SkillId, range};
+use gw_core::{AgentId, Profession, SkillId, math, range};
 
 use super::act::NOBODY_IS_HURT;
 use super::eager::eagerness;
@@ -762,7 +762,7 @@ impl World {
                 let worth = likes.distance * unit.distance_to(own)
                     + likes.armor * armor as f32
                     + likes.company * company.min(MOST_COMPANY) as f32
-                    + likes.wounds.0 * lost.powf(likes.wounds.1)
+                    + likes.wounds.0 * math::powf(lost, likes.wounds.1)
                     + what_it_is.map(|(_, worth)| worth).sum::<f32>();
                 (index, worth)
             })
@@ -789,7 +789,7 @@ impl World {
         let kind = usize::from(of_minions);
         if self.units[index].favors[kind].until <= self.now {
             // With this, the best one is chosen as often as by `one_of`: https://en.wikipedia.org/wiki/Gumbel_distribution
-            let worth = -(-self.dice.roll().max(f32::EPSILON).ln()).ln();
+            let worth = -math::ln(-math::ln(self.dice.roll().max(f32::EPSILON)));
             let until = self.now + THINK_SO_FOR;
             self.units[index].favors[kind] = Favor { until, worth };
         }
@@ -801,7 +801,7 @@ impl World {
         let most = targets
             .iter()
             .fold(f32::MIN, |most, (_, worth)| most.max(*worth));
-        let often = |(_, worth): &(usize, f32)| (worth - most).exp();
+        let often = |(_, worth): &(usize, f32)| math::exp(worth - most);
         let mut left = self.dice.roll() * targets.iter().map(often).sum::<f32>();
         let chosen = targets.iter().find(|target| {
             left -= often(target);

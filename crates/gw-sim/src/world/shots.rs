@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use gw_core::{AgentId, FightMessage, Position, Told, range};
+use gw_core::{AgentId, FightMessage, Position, Told, math, range};
 
 use super::{Happened, Lost, World};
 use crate::fight::{Fighter, Gives, SkillKind};
@@ -214,7 +214,7 @@ impl World {
     /// What the damage of a shot is multiplied by for the height that it comes from.
     pub(super) fn part_by_height(&self, index: usize, target: usize) -> f32 {
         let higher = self.stands_higher(index, target);
-        2f32.powf(higher / TWICE_FROM).min(MOST_FROM_ABOVE)
+        math::powf(2.0, higher / TWICE_FROM).min(MOST_FROM_ABOVE)
     }
 
     /// An attack that is neither a skill nor has left the hand comes to nothing.

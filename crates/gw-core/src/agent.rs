@@ -1,6 +1,6 @@
 //! Everything on the map: players, heroes, foes, NPCs, chests, items.
 
-use crate::{AgentId, ItemId, ModelId, Position, Profession, SkillId};
+use crate::{AgentId, ItemId, ModelId, Position, Profession, SkillId, math};
 
 /// What an agent is.
 // GWA2_ID.au3: region Agents Types
@@ -218,7 +218,7 @@ impl Agent {
 
     /// Way per second.
     pub fn speed(&self) -> f32 {
-        self.velocity.0.hypot(self.velocity.1)
+        math::hypot(self.velocity.0, self.velocity.1)
     }
 
     pub fn is_moving(&self) -> bool {

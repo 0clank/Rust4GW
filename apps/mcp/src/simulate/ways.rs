@@ -1,5 +1,6 @@
 //! Where a foe walked, in as few places as needed to draw it.
 
+use gw_core::math;
 use serde::Serialize;
 
 /// A foe may have been so far from where its way says it was. The map of the editor shows about twice that as one dot.
@@ -20,7 +21,7 @@ impl Step {
         let between = |a: i32, b: i32| f64::from(a) + f64::from(b - a) * part;
         let x = f64::from(self.1) - between(from.1, to.1);
         let y = f64::from(self.2) - between(from.2, to.2);
-        x.hypot(y)
+        math::hypot_f64(x, y)
     }
 }
 

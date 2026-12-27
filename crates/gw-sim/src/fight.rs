@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use gw_core::{Position, range};
+use gw_core::{Position, math, range};
 
 use crate::ms;
 use crate::summons::CalledAlly;
@@ -726,7 +726,7 @@ impl Fighter {
         let power =
             8.0 * own - 15.0 * level as f32 + 4.0 * rank + 6.0 * rank.min((own + 4.0) / 2.0)
                 - 100.0;
-        let misses = (1.0 - rank / 100.0) * (1.0 - 1.0 / (1.0 + 2.0f32.powf(-power / 30.0)));
+        let misses = (1.0 - rank / 100.0) * (1.0 - 1.0 / (1.0 + math::powf(2.0, -power / 30.0)));
         1.0 - misses * (1.0 - more.min(100) as f32 / 100.0)
     }
 

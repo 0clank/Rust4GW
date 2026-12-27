@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use gw_core::math;
+
 use super::grid::{CellId, WalkMap};
 use super::known::Known;
 use super::search::STEP;
@@ -145,7 +147,7 @@ impl<'a> Plan<'a> {
             let added = self.put_in(left, random);
             self.leave_out(self.around(&added));
             let new = self.length();
-            let allowed = WARMTH * (1.0 - done) * -random.part().max(1e-9).ln();
+            let allowed = WARMTH * (1.0 - done) * -math::ln_f64(random.part().max(1e-9));
             if new <= length + allowed as i64 {
                 length = new;
                 now.0.clone_from(&self.stops);
@@ -434,7 +436,7 @@ impl<'a> Plan<'a> {
             if !sees_it {
                 continue;
             }
-            let worth = f64::from(worth).powf(weight);
+            let worth = math::powf_f64(f64::from(worth), weight);
             let wall = self.at_wall(place);
             for &(_, at) in &closest {
                 let more = self.detour(&legs[at], place) + wall;

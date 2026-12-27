@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use gw_core::{Edge, Position, Trapezoid, Walkable};
+use gw_core::{Edge, Position, Trapezoid, Walkable, math};
 
 use blocks::Blocks;
 use index::Index;
@@ -102,7 +102,7 @@ impl Terrain {
 
     /// Which part of the line between two points is free, until the land is higher than it. `None` if it nowhere is.
     fn stops(&self, [x, y, first]: [f32; 3], [to_x, to_y, last]: [f32; 3]) -> Option<f32> {
-        let looks = ((to_x - x).hypot(to_y - y) / LOOK) as u32;
+        let looks = (math::hypot(to_x - x, to_y - y) / LOOK) as u32;
         let mut parts = (1..looks).map(|look| look as f32 / looks as f32);
         parts.find(|part| {
             let at = Position::new(x + (to_x - x) * part, y + (to_y - y) * part);

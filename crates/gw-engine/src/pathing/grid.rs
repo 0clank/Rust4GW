@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use gw_core::{Position, Walkable};
+use gw_core::{Position, Walkable, math};
 use gw_data::connections::EarlyExit;
 
 use super::cells::CellSet;
@@ -688,7 +688,7 @@ impl WalkMap {
         let mut columns = most;
         let mut reach = Vec::new();
         for row in 0..=most {
-            while f64::from(columns).hypot(f64::from(row)) > radius {
+            while math::hypot_f64(f64::from(columns), f64::from(row)) > radius {
                 let Some(less) = columns.checked_sub(1) else {
                     return reach;
                 };
@@ -791,7 +791,7 @@ impl WalkMap {
         let (column, row) = self.column_and_row(self.cell(a).square);
         let (other_column, other_row) = self.column_and_row(self.cell(b).square);
         let (x, y) = (column.abs_diff(other_column), row.abs_diff(other_row));
-        (x as f64).hypot(y as f64)
+        math::hypot_f64(x as f64, y as f64)
     }
 
     /// Where to walk to for a cell: its center, or if that is in a wall, the nearest point of its piece.

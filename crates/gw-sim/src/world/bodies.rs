@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use gw_core::{AgentId, AgentKind, Allegiance, Instance, Position};
+use gw_core::{AgentId, AgentKind, Allegiance, Instance, Position, math};
 
 use super::World;
 use crate::ms;
@@ -100,7 +100,7 @@ fn leads_into(from: Position, next: Position, body: Position) -> bool {
 /// A step around a body, with the same distance to it.
 fn step_around(from: Position, body: Position, step: f32, is_left: bool) -> Position {
     let away = from.distance_to(body);
-    let angle = (from.y - body.y).atan2(from.x - body.x);
+    let angle = math::atan2(from.y - body.y, from.x - body.x);
     let turn = step / away.max(1.0);
     let turn = if is_left { turn } else { -turn };
     body.towards(angle + turn, away.max(TOUCHING.min(away + ROUNDING)))
@@ -180,7 +180,7 @@ impl World {
             return Some(next);
         };
         let away = from.distance_to(*body);
-        let direction = |to: Position| (to.y - body.y).atan2(to.x - body.x);
+        let direction = |to: Position| math::atan2(to.y - body.y, to.x - body.x);
         let own = direction(from);
         let turn = (direction(goal) - own + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
             - std::f32::consts::PI;

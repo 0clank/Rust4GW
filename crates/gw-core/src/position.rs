@@ -1,5 +1,7 @@
 //! Places on a map.
 
+use crate::math;
+
 /// A point on the current map.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Position {
@@ -22,8 +24,8 @@ impl Position {
     /// The point this far away in a direction, given in radians.
     pub fn towards(self, angle: f32, distance: f32) -> Self {
         Self::new(
-            self.x + distance * angle.cos(),
-            self.y + distance * angle.sin(),
+            self.x + distance * math::cos(angle),
+            self.y + distance * math::sin(angle),
         )
     }
 }

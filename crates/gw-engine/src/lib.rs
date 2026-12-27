@@ -14,6 +14,8 @@
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
 //! went. Values that cannot be read for a moment and lost commands end nothing, a map change always does.
 
+#![warn(clippy::disallowed_methods)]
+
 pub mod buying;
 pub mod cinematics;
 pub mod combat;

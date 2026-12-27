@@ -1,6 +1,6 @@
 //! The exits of a simulated map, and where a party stands that comes in through one.
 
-use gw_core::{MapId, Position, Trapezoid, Walkable};
+use gw_core::{MapId, Position, Trapezoid, Walkable, math};
 use gw_data::connections;
 use gw_engine::pathing::WalkMap;
 use gw_sim::{Map, Scenario};
@@ -97,7 +97,7 @@ pub fn comes_in(exit: Position, ground: &Walkable) -> Position {
     let around: Vec<_> = (0..DIRECTIONS)
         .map(|number| {
             let turn = number as f32 / DIRECTIONS as f32 * std::f32::consts::TAU;
-            let (x, y) = (turn.cos() * COMES_IN, turn.sin() * COMES_IN);
+            let (x, y) = (math::cos(turn) * COMES_IN, math::sin(turn) * COMES_IN);
             Position::new(exit.x + x, exit.y + y)
         })
         .collect();

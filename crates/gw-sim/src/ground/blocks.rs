@@ -106,7 +106,7 @@ mod tests {
                 roll(500.0),
             ];
             let [(st, ct), (su, cu), (sr, cr)] = [0, 1, 2].map(|way| match number % 4 > way {
-                true => roll(TAU).sin_cos(),
+                true => gw_core::math::sin_cos(roll(TAU)),
                 false => (0.0, 1.0),
             });
             let normals = [

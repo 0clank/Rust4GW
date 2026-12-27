@@ -4,7 +4,7 @@ use std::f32::consts::TAU;
 use std::ops::Range;
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
+use gw_core::{Agent, AgentId, FightMessage, Position, Told, math, range};
 
 use super::choose::{Looked, SAME_FIGHT, begins_to_attack};
 use super::contagion::is_of_same_kind;
@@ -1257,7 +1257,7 @@ impl World {
             _ => None,
         });
         let through = through as f32 / 100.0;
-        points * (through + (1.0 - through) * 2f32.powf((strike - armor) / 40.0))
+        points * (through + (1.0 - through) * math::powf(2.0, (strike - armor) / 40.0))
     }
 
     /// Takes health, with all that makes it less. The armor has been counted already.

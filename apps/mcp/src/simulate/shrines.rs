@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gw_core::{Position, Trapezoid, Walkable, range::exact};
+use gw_core::{Position, Trapezoid, Walkable, math, range::exact};
 
 /// A shrine stands on ground that is at most this far from its middle: it was 87 to 106 for all on the maps that were recorded.
 const STANDS_WITHIN: f32 = 200.0;
@@ -96,7 +96,7 @@ pub(super) fn distance(piece: &Trapezoid, at: Position) -> f32 {
     let left = bottom.left + (top.left - bottom.left) * part;
     let right = bottom.right + (top.right - bottom.right) * part;
     let aside = (left - at.x).max(at.x - right).max(0.0);
-    aside.hypot(at.y - y)
+    math::hypot(aside, at.y - y)
 }
 
 #[cfg(test)]

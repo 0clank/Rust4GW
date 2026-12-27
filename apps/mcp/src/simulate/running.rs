@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use gw_core::math;
 use gw_record::world::{Group, MapSeen, Running, Spawn};
 
 use super::camps::Camp;
@@ -23,7 +24,7 @@ pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>, is_hard: bool) -> Vec
         _ => false,
     };
     for foe in of_only_visit(seen, is_hard) {
-        let away = |it: &Spawn| ((it.x - foe.x) as f32).hypot((it.y - foe.y) as f32);
+        let away = |it: &Spawn| math::hypot((it.x - foe.x) as f32, (it.y - foe.y) as f32);
         let near = groups.iter_mut().filter_map(|group| {
             let away = group.foes.iter().map(away).min_by(f32::total_cmp)?;
             let fits = !group.foes.iter().any(|it| fight(it.model, foe.model));

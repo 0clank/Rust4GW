@@ -1,6 +1,6 @@
 //! What attributes give besides stronger skills. That of the primary ones is from https://wiki.guildwars.com/wiki/Primary_attribute
 
-use gw_core::{Profession, SkillId};
+use gw_core::{Profession, SkillId, math};
 use gw_record::world::Skill;
 use gw_sim::fight::{Deed, Does, Fighter, MoreArmor, SkillKind, To, While};
 use gw_sim::{SimSkill, skills};
@@ -84,7 +84,7 @@ pub fn of_skill(id: u32, skill: SimSkill, known: &Skill, rank: impl Fn(&str) -> 
         // The description says 3% for each rank with signets, but they follow the same formula: 0.4 s of 1 s with 15 and what makes it
         // 20% faster in recordings
         // https://wiki.guildwars.com/wiki/Fast_Casting
-        kind if kind.is_spell() || kind == SkillKind::Signet => 0.5f32.powf(fast / 15.0),
+        kind if kind.is_spell() || kind == SkillKind::Signet => math::powf(0.5, fast / 15.0),
         _ => 1.0,
     };
     let sooner = if kind.is_spell() && known.list == "mesmer" {

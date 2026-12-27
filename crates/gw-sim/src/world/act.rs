@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 use std::ops::Range;
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
+use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, math, range};
 
 use super::bodies::{LOOKS, TOUCHING};
 use super::choose::{
@@ -645,7 +645,7 @@ impl World {
                 Some((_, far)) => *far,
                 None => {
                     let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
-                    ALERTS.0 - part.ln() * ALERTS.1
+                    ALERTS.0 - math::ln(part) * ALERTS.1
                 }
             };
             hears.push((it, far));
@@ -704,7 +704,7 @@ impl World {
             return;
         }
         let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
-        let wait = Duration::from_secs_f32(-part.ln() * COMES_LATER);
+        let wait = Duration::from_secs_f32(-math::ln(part) * COMES_LATER);
         let at = self.now + wait;
         self.units[index].told.push(ToldOf { side, at, from });
     }
@@ -936,7 +936,7 @@ impl World {
             matches!(&own.role, Role::Foe { kind, .. } if own.health_part() < kind.flees_below);
         self.units[index].doing = match nearest {
             Some((_, _, from)) if flees => {
-                let angle = (at.y - from.y).atan2(at.x - from.x);
+                let angle = math::atan2(at.y - from.y, at.x - from.x);
                 Doing::Walk(at.towards(angle, 500.0))
             }
             Some((_, id, _)) => Doing::Attack(id),
@@ -954,7 +954,7 @@ impl World {
         let (often, least, more) = STOPS;
         if is_on_its_way && self.comes_true(often * THINK.as_secs_f32()) {
             let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
-            self.units[index].rests_until = self.now + least + more.mul_f32(-part.ln());
+            self.units[index].rests_until = self.now + least + more.mul_f32(-math::ln(part));
         }
     }
 
@@ -1644,7 +1644,7 @@ impl World {
             Some((_, from)) => from,
             None => {
                 let (least, more) = FAR_FOR_MINIONS;
-                let from = least + more * self.dice.roll().powf(1.5);
+                let from = least + more * math::powf(self.dice.roll(), 1.5);
                 self.units[foe].far_from = Some((self.now + THINK_SO_FOR, from));
                 from
             }
@@ -1767,7 +1767,7 @@ impl World {
             let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
             let beside = self.point_beside(target);
             let unit = &mut self.units[index];
-            unit.leg = Some(self.now + least + more.mul_f32(-part.ln()));
+            unit.leg = Some(self.now + least + more.mul_f32(-math::ln(part)));
             unit.goes_beside = beside;
         }
         let to = self.units[target].agent.position;
@@ -1961,7 +1961,10 @@ impl World {
             } else {
                 1.0
             };
-            of_nearest * of_other * of_fighting * OWN_FOE_IS_HURT.powf(1.0 - foe.health_part())
+            of_nearest
+                * of_other
+                * of_fighting
+                * math::powf(OWN_FOE_IS_HURT, 1.0 - foe.health_part())
         };
         let foes = foes.into_iter().map(|foe| (foe.id(), worth(foe)));
         let foes: Vec<_> = foes.collect();
@@ -2989,7 +2992,7 @@ impl World {
         (x, y): (f32, f32),
     ) -> Option<(Position, (usize, u32), f32)> {
         SLIDES.iter().find_map(|degrees| {
-            let (sin, cos) = degrees.to_radians().sin_cos();
+            let (sin, cos) = math::sin_cos(degrees.to_radians());
             let (left, up) = (x * cos - y * sin, x * sin + y * cos);
             let next = Position::new(from.x + left * cos, from.y + up * cos);
             let footing = self.next_footing(next).ok()??;
