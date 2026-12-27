@@ -332,31 +332,67 @@ fn heroes_cure_the_player_first_and_else_anybody() {
     assert!(second > 8 && third > 8, "{of_heroes:?}");
 }
 
-/// With the skill ready, 29% of 348 recorded hexes were taken off within 2.5 s from the beginning of the hex spell, 47% within 4 s, and
-/// 63% within 15 s. The others ended before, or somebody else did it.
+/// Shatter Hex "will prioritize targets with foes in range", https://wiki.guildwars.com/wiki/Shatter_Hex. With the skill ready recorded
+/// heroes began it within 2 s for 28% of 601 hexes on somebody without a foe nearby, and for 52% of 149 with one. Remove Hex is for
+/// hexes only, and was as quick for both.
 #[test]
-fn heroes_take_a_moment_to_notice_a_hex() {
-    let hex = || on_party(1, SkillKind::Hex, Stay::new(LONG));
-    let removes = || {
-        skill(
-            5,
-            SkillKind::Spell,
-            Aim::Ally,
-            [Deed::new(Does::RemoveHex, To::Target)],
-        )
+fn heroes_take_a_moment_to_notice_a_hex_that_harms_no_foe_when_it_goes() {
+    let within = |foe_at: f32, shatters: bool, time: u64| {
+        let waits = (0..100).map(|seed| {
+            let hex = on_party(1, SkillKind::Hex, Stay::new(LONG));
+            let mut deeds = vec![Deed::new(Does::RemoveHex, To::Target)];
+            if shatters {
+                let foes = To::FoesAround {
+                    range: 252.0,
+                    with_target: true,
+                    most: None,
+                };
+                deeds.push(Deed::new(Does::Damage(1, None), foes));
+            }
+            let removes = skill(5, SkillKind::Spell, Aim::Ally, deeds).recharge(LONG);
+            let foe = foe(foe_at, 0.0).moves(Moves::Never);
+            let sim = party([foe], member([hex]), [member([removes])], seed);
+            use_skill(&sim, 1);
+            wait(&sim, 15_000);
+            let (hexed, removed) = (uses(&sim, 1), uses(&sim, 5));
+            removed.first().map_or(LONG, |it| it.0 - hexed[0].0)
+        });
+        waits.filter(|it| *it <= ms(time)).count()
     };
-    let waits = (0..100).map(|seed| {
-        let heroes = [member([removes().recharge(LONG)])];
-        let sim = party([foe(900.0, 0.0)], member([hex()]), heroes, seed);
-        use_skill(&sim, 1);
-        wait(&sim, 15_000);
-        let (hexed, removed) = (uses(&sim, 1), uses(&sim, 5));
-        removed.first().map_or(LONG, |it| it.0 - hexed[0].0)
-    });
-    let waits: Vec<_> = waits.collect();
-    let within = |time| waits.iter().filter(|it| **it <= ms(time)).count();
-    let (soon, at_last) = (within(2_500), within(15_000));
+    let (soon, at_last) = (within(900.0, true, 2_500), within(900.0, true, 15_000));
     assert!(soon < 40 && at_last > 80, "{soon} {at_last}");
+    let with_foe = within(150.0, true, 2_500);
+    assert!(with_foe > 80, "{with_foe}");
+    let only_hexes = within(900.0, false, 2_500);
+    assert!(only_hexes > 80, "{only_hexes}");
+}
+
+/// Of 348 recorded Remove Hex 90 were for minions, and simulated heroes used as many for them as for the party when they saw their hexes
+/// as quickly.
+#[test]
+fn heroes_leave_a_hex_on_a_minion_for_longer_than_one_on_the_party() {
+    let soon = |to: To| {
+        let removed = |seed: &u64| {
+            let minion = Minion::new(Fighter::new(10), 400, 144.0);
+            let raises = Deed::new(Does::Spawn(minion), To::Own);
+            let raises = skill(2, SkillKind::Spell, Aim::Own, [raises]);
+            let hex = Deed::new(Does::Leaves(Stay::new(LONG)), to);
+            let hex = skill(1, SkillKind::Hex, Aim::Own, [hex]);
+            let removes = Deed::new(Does::RemoveHex, To::Target);
+            let removes = skill(5, SkillKind::Spell, Aim::Ally, [removes]).recharge(LONG);
+            let foes = [foe(900.0, 0.0).moves(Moves::Never)];
+            let sim = party(foes, member([hex, raises]), [member([removes])], *seed);
+            use_skill(&sim, 2);
+            wait(&sim, 1_500);
+            use_skill(&sim, 1);
+            wait(&sim, 5_000);
+            !uses(&sim, 5).is_empty()
+        };
+        (0..100).filter(removed).count()
+    };
+    let (of_party, of_minion) = (soon(To::Party(5_000.0)), soon(To::Minions(5_000.0)));
+    assert!(of_party > 70, "{of_party}");
+    assert!((3..40).contains(&of_minion), "{of_minion}");
 }
 
 /// https://wiki.guildwars.com/wiki/Soul_Leech: "Unlike Backfire, the AI will cast until death while under the effects of this hex." In
@@ -684,7 +720,9 @@ fn heroes_first_take_a_hex_off_the_player() {
     for seed in 0..20 {
         let more = Deed::new(Does::Leaves(Stay::new(LONG)), To::Target);
         let more = skill(2, SkillKind::Hex, Aim::OtherAlly, [more]);
-        let player = member([on_party(1, SkillKind::Hex, Stay::new(LONG)), more]);
+        let more = more.activation(ms(0)).aftercast(ms(0));
+        let all = on_party(1, SkillKind::Hex, Stay::new(LONG)).activation(ms(0));
+        let player = member([all, more]);
         let takes = [Deed::new(Does::RemoveHex, To::Target)];
         let takes = skill(5, SkillKind::Spell, Aim::Ally, takes).recharge(LONG);
         let sim = party(
@@ -697,12 +735,12 @@ fn heroes_first_take_a_hex_off_the_player() {
         let slot = SkillSlot::new(2).unwrap();
         let target = Some(party[2].id);
         sim.send(&Command::UseSkill { slot, target }).unwrap();
-        wait(&sim, 400);
+        wait(&sim, 50);
         use_skill(&sim, 1);
         wait(&sim, 15_000);
         let (hexed, used) = (uses(&sim, 1)[0].0, uses(&sim, 5));
-        // Now and then it sees the first hex before there is a second one
-        if let Some((at, whom)) = used.first().filter(|it| it.0 > hexed + ms(500)) {
+        // Now and then it begins before there is a second hex
+        if let Some((at, whom)) = used.first().filter(|it| it.0 > hexed + ms(300)) {
             assert_eq!(*whom, party[0].id, "{at:?}");
             removed += 1;
         }

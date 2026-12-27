@@ -173,9 +173,13 @@ const STOPS_ENTERING_COMBAT: (f32, f32) = (0.9, 0.25);
 /// Heroes enter combat again when none of them has begun with a foe for so long. After 8 to 12 s in recordings as many skills came in that
 /// moment as after minutes, 34% of 35 that were ready, and after 5 to 8 s none of 13.
 const COMBAT_ENDS_AFTER: Duration = Duration::from_secs(8);
-/// How often in a second a hero notices that somebody has a hex. In recordings Shatter Hex and Remove Hex were begun within 2.5 s
-/// for 29% of 348 hexes, within 4 s for 47% and later for 16%, with the skill ready. Without this it was 53, 59 and 6%.
+/// How often in a second a hero with Shatter Hex notices that somebody has a hex, if no foe stands beside that one. In recordings it was
+/// begun within 1 s for 15% of 601 such hexes, within 2 s for 28% and within 4 s for 44%, and with a foe there for 36, 52 and 66% of 149.
+/// Remove Hex was as quick with a foe there as without.
 const NOTICES_HEX: f32 = 0.3;
+/// How often a hero with Remove Hex notices the hex of a minion. It was used 90 times on minions and 258 times on the party, and without
+/// this 195 and 176 times.
+const NOTICES_HEXED_MINION: f32 = 0.055;
 /// The same for a minion with little health. There was one in half of the recorded time, in fights and between them, and two heroes
 /// used Mend Body and Soul on it 1.6 times in a minute, no matter how much health it had left.
 const NOTICES_HURT_MINION: f32 = 0.0065;
@@ -1296,8 +1300,12 @@ impl World {
             self.units.quietly(index).last_foe = Some((self.now, self.now + after));
         }
         let second = THINK.as_secs_f32();
-        if self.comes_true(NOTICES_HEX * second) {
-            self.units[index].noticed.hex = self.is_somebody_hexed(index);
+        let seldom = self.dice.roll();
+        if seldom < NOTICES_HEX * second {
+            self.units[index].noticed.hex = self.is_somebody_hexed(index, false);
+        }
+        if seldom < NOTICES_HEXED_MINION * second {
+            self.units[index].noticed.hexed_minion = self.is_somebody_hexed(index, true);
         }
         let often = match self.is_party_in_fight() {
             true => NOTICES_HURT_MINION,

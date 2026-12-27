@@ -644,3 +644,51 @@ fn heroes_run_with_dodge_without_a_foe() {
     sim.sleep(ms(25_000));
     assert!(used() > before);
 }
+
+/// https://wiki.guildwars.com/wiki/Splinter_Weapon: points for a melee weapon and for each foe beside it, others for one that shoots, and
+/// none for a wand or staff. Minions get it too, although only members of the party have points.
+#[test]
+fn splinter_weapon_goes_by_the_weapon_of_the_ally() {
+    let splinters = || blocks(792, SkillKind::Weapon, Aim::Ally);
+    let armed = |mastery: &str, reach: f32| {
+        let fighter = unarmed().weapon_rank(mastery, 12);
+        member([]).fighter(fighter).reach(reach)
+    };
+    let (shoots, strikes) = (
+        || armed("Marksmanship", 1_000.0),
+        || armed("Swordsmanship", 100.0),
+    );
+    let on = |others: Vec<Character>| {
+        let all = || others.clone().into_iter().chain([member([splinters()])]);
+        used_on(|| party(1, foe(true), all()), &vec![1.0; others.len() + 1])
+    };
+    let of_all = on(vec![member([]), shoots(), strikes()]);
+    assert!(
+        !of_all.is_empty() && of_all.iter().all(|it| *it == 2),
+        "{of_all:?}"
+    );
+    let without = on(vec![member([]), shoots()]);
+    assert!(
+        !without.is_empty() && without.iter().all(|it| *it == 1),
+        "{without:?}"
+    );
+    assert_eq!(on(vec![member([]), member([])]), []);
+
+    let minion = Minion::new(unarmed(), 400, 144.0);
+    let raises = skill(
+        1,
+        SkillKind::Spell,
+        Aim::Own,
+        [Deed::new(Does::Spawn(minion), To::Own)],
+    );
+    let sim = party(1, foe(true), [member([raises]), member([splinters()])]).start();
+    let slot = SkillSlot::new(1).unwrap();
+    sim.send(&Command::UseSkill { slot, target: None }).unwrap();
+    sim.sleep(ms(20_000));
+    let minion = sim.world(|world| {
+        let mut all = world.who_fights().filter(|(who, _)| *who == Who::Minion);
+        all.next().unwrap().1
+    });
+    let is_it = |it: &Entry| matches!(it.what, Happened::SkillUsed { skill, target, .. } if skill.0 == 792 && target == minion);
+    assert!(sim.log().iter().any(is_it));
+}

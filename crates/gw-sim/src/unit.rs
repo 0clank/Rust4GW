@@ -30,8 +30,10 @@ use crate::world::units::{SlotNote, StayNote};
 /// Heroes react to some things only after a while.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Noticed {
-    /// Somebody on its side has a hex.
+    /// Somebody on its side has a hex,
     pub hex: bool,
+    /// or a minion has one.
+    pub hexed_minion: bool,
     /// A minion has little health.
     pub hurt_minion: bool,
 }

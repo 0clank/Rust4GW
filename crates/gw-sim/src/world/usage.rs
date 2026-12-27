@@ -52,6 +52,15 @@ type Moment = fn(&World, &Unit, &Unit) -> bool;
 const PROTECTS: u8 = 3;
 const HELPS: u8 = 5;
 
+/// The places of Splinter Weapon, after everybody with a melee weapon.
+const SHOOTS: u8 = 100;
+const NOT_IN_PARTY: u8 = 101;
+
+/// Whether a skill for one ally is also for minions and pets.
+pub(super) fn is_for_minions_too(skill: SkillId) -> bool {
+    skill.0 == 792
+}
+
 /// The rule of a skill that goes on one ally, if it has one, and how urgent it is.
 pub(super) fn rank_of_allies(skill: SkillId) -> Option<(u8, Rank)> {
     let protects = matches!(skill.0, 258 | 259 | 793 | 260 | 1683 | 1504 | 1390);
@@ -80,6 +89,21 @@ pub(super) fn rank_of_allies(skill: SkillId) -> Option<(u8, Rank)> {
         1781 | 3240 => {
             |world, _, ally| (ally.has_mastery() && world.is_fighting(ally)).then_some(0)
         }
+        // Splinter Weapon goes by points: most for a melee weapon and more for each foe beside it, fewer for one that shoots, and none
+        // for a wand or staff. Minions and pets get it too, but only members of the party have points
+        792 => |world, _, ally| {
+            if !world.is_party_in_fight() || ally.holds_item() {
+                return None;
+            }
+            match ally.minion.is_some() {
+                true => Some(NOT_IN_PARTY),
+                false if ally.fights_hand_to_hand() => {
+                    let foes = world.foes_within(ally, range::exact::ADJACENT).count();
+                    Some(SHOOTS.saturating_sub(1 + foes as u8))
+                }
+                false => ally.has_mastery().then_some(SHOOTS),
+            }
+        },
         // Weapon of Fury
         1749 => |world, _, ally| {
             let attacks = ally.has_mastery() && world.has_just_attacked(ally);

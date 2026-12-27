@@ -1507,7 +1507,12 @@ impl World {
             let can_have = |unit: &Unit| {
                 let has_weapon = skill.kind == SkillKind::Weapon && unit.has_weapon_spell();
                 let is_free = !has_weapon || usage::replaces_weapon(skill.data.id, unit);
-                can_get(unit) && !has_it(unit) && is_free
+                let is_minion = unit.minion.is_some()
+                    && usage::is_for_minions_too(skill.data.id)
+                    && unit.is_up()
+                    && !unit.is_against(own)
+                    && unit.distance_to(own) <= within;
+                (can_get(unit) || is_minion) && !has_it(unit) && is_free
             };
             let those = near().filter(|(_, unit)| can_have(unit));
             let those: Vec<_> = those.map(|(target, _)| target).collect();
@@ -1645,14 +1650,9 @@ impl World {
                     .map(|target| (3, target));
             }
             if does(removes_hexes) {
-                if own.is_party() && !own.noticed.hex {
-                    return None;
-                }
                 // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will prioritize targets with foes in range. The AI will only use
                 // this on party members, not other allies"
                 if does(|does| matches!(does, Does::Damage(..))) {
-                    let hexed =
-                        near().filter(|(_, unit)| can_get(unit) && unit.staying.iter().any(is_hex));
                     // Of 85 recorded ones for one of several with foes near somebody 89% were on the one with the most of them, and
                     // the player got 5 of 80 although it was hexed too
                     let foes_beside = |unit: &Unit| {
@@ -1661,12 +1661,16 @@ impl World {
                         foes.filter(|(_, it)| it.distance_to(unit) <= range::exact::NEARBY)
                             .count()
                     };
+                    let hexed = near().filter(|(_, unit)| {
+                        let is_hexed = unit.staying.iter().any(is_hex);
+                        let sees = !own.is_party() || own.noticed.hex || foes_beside(unit) > 0;
+                        can_get(unit) && is_hexed && sees
+                    });
                     let chosen = hexed.min_by_key(|(target, unit)| {
                         (std::cmp::Reverse(foes_beside(unit)), *target == 0)
                     });
                     return chosen.map(|(target, _)| (3, target));
                 }
-                // 86 of 363 recorded ones were on minions
                 let on_minion = || {
                     let mut minions = self.units.with(Mark::Minion);
                     let hexed = minions.find(|(_, unit)| {
@@ -1676,7 +1680,11 @@ impl World {
                     });
                     hexed.map(|(index, _)| index)
                 };
-                let hexed = with_one(is_hex, false).or_else(on_minion);
+                let member = || with_one(is_hex, false);
+                let hexed = member().or_else(|| {
+                    let sees = !own.is_party() || own.noticed.hexed_minion;
+                    sees.then(on_minion).flatten()
+                });
                 return hexed.map(|target| (3, target));
             }
             let gives_energy = does(|does| {
@@ -2241,12 +2249,16 @@ impl World {
         minions.min_by(|a, b| health(a).total_cmp(&health(b)))
     }
 
-    /// Whether somebody on its side, near enough to be helped, has a hex.
-    pub(super) fn is_somebody_hexed(&self, index: usize) -> bool {
+    /// Whether a minion or somebody else on its side, near enough to be helped, has a hex.
+    pub(super) fn is_somebody_hexed(&self, index: usize, is_minion: bool) -> bool {
         let own = &self.units[index];
         self.units.iter().any(|unit| {
-            let is_ours = (unit.is_somebody() || unit.minion.is_some()) && !unit.is_against(own);
-            is_ours
+            let is_wanted = match is_minion {
+                true => unit.minion.is_some(),
+                false => unit.is_somebody(),
+            };
+            is_wanted
+                && !unit.is_against(own)
                 && unit.is_up()
                 && unit.distance_to(own) <= range::SPIRIT
                 && unit.staying.iter().any(is_hex)
@@ -2260,7 +2272,10 @@ impl World {
         let own = &mut self.units[index];
         let skill = &own.skills[slot].skill;
         if skill.deeds.iter().any(|deed| removes_hexes(&deed.what)) {
-            own.noticed.hex = false;
+            match is_minion {
+                true => own.noticed.hexed_minion = false,
+                false => own.noticed.hex = false,
+            }
         }
         if is_minion && skill.aim.is_ally() {
             own.noticed.hurt_minion = false;
