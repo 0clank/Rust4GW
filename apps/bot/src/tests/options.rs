@@ -95,7 +95,11 @@ fn the_storage_opens_only_while_no_bot_sends_commands() {
     assert!(!sim.world(|world| world.shows_storage()));
 
     window.hub.open_storage();
-    let sent = window.next_message();
+    let mut sent = window.next_message();
+    // The map of the bot is drawn on a thread of its own, and may only be there now
+    while matches!(sent, Message::Drawn { .. }) {
+        sent = window.next_message();
+    }
     assert!(matches!(sent, Message::Sent { .. }), "{sent:?}");
     window.hub.receive(sent);
     sim.sleep(ms(500));

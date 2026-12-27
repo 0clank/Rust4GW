@@ -4,22 +4,26 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Bounds, ContentMask, Context, Div, FillOptions, FillRule, PathBuilder, PathStyle,
-    Pixels, Point, Role, Window, canvas, div, point, prelude::*, px, quad, rgb, rgba, size,
+    AnyElement, App, Bounds, ContentMask, Context, Div, FillOptions, FillRule, PathBuilder,
+    PathStyle, Pixels, Point, Role, TextAlign, TextRun, Window, canvas, div, point, prelude::*, px,
+    quad, rgb, rgba, size,
 };
 use gw_core::Position;
 use gw_data::maps;
 use gw_record::Side;
 
+use crate::deaths::{Story, Strike};
 use crate::landscape::{Kind, Landscape, Layer};
 use crate::lookout::{Foe, Seen};
-use crate::replay::{Moment, Replay};
+use crate::replay::{MemberNow, Moment, Replay};
 use crate::steps::Route;
 use crate::style::{self, Look, button, pane, pane_head, small};
 use crate::view::HubView;
 
 /// So much of the map is shown around the player, in units of the game.
 const AROUND: f32 = 11_000.;
+/// And around those who died.
+const CLOSE: f32 = 3_200.;
 /// How wide the line around the ground is, at least and at most.
 const EDGE: (f32, f32) = (0.8, 1.8);
 const FOE: u32 = 0xff8f79;
@@ -39,6 +43,13 @@ enum Shown {
         moment: Box<Moment>,
         way: Vec<Position>,
         is_close: bool,
+    },
+    /// Out of a recording, the moment when somebody died.
+    Death {
+        /// Without the player and the heroes.
+        foes: Vec<Foe>,
+        party: Vec<MemberNow>,
+        strike: Option<Strike>,
     },
 }
 
@@ -79,7 +90,7 @@ impl HubView {
             .child(zoom);
         let shown = ground.zip(seen).map(|(ground, seen)| {
             let said = said(name.unwrap_or("this map"), &seen);
-            let around = (!self.whole_map).then_some(seen.player);
+            let around = (!self.whole_map).then_some((seen.player, AROUND));
             draw(ground, Shown::Run(Box::new(seen)), around, said)
         });
         pane().child(head).child(field(shown, why_not))
@@ -134,7 +145,7 @@ impl HubView {
         let shown = shown.zip(replay).map(|((moment, ground), replay)| {
             let name = maps::display_name(moment.seen.map).unwrap_or("this map");
             let said = said(name, &moment.seen);
-            let around = (!self.whole_map).then_some(moment.seen.player);
+            let around = (!self.whole_map).then_some((moment.seen.player, AROUND));
             let scene = self.hub.playback().map(|it| replay.scene_at(it.at(now)));
             let scene = scene.and_then(|place| replay.scenes.get(place));
             let shown = Shown::Replay {
@@ -150,6 +161,37 @@ impl HubView {
             .flex_col()
             .child(head)
             .child(field(shown, why_not))
+    }
+}
+
+impl HubView {
+    /// Where everybody stood when somebody died.
+    pub fn death_map(&self, replay: &Replay, story: &Story) -> Div {
+        let ground = self.hub.moment(Instant::now());
+        let ground = ground.and_then(|(_, ground)| ground.map(|it| it.picture.clone()));
+        let Some((moment, ground)) = replay.at(story.to).zip(ground) else {
+            return field(None, Some("Drawing the map...".into()));
+        };
+        let dead = moment.members.iter();
+        let dead = dead.filter(|it| story.dead.contains(&it.number));
+        let dead: Vec<_> = dead.filter_map(|it| it.at).collect();
+        let count = dead.len().max(1) as f32;
+        let middle = Position::new(
+            dead.iter().map(|at| at.x).sum::<f32>() / count,
+            dead.iter().map(|at| at.y).sum::<f32>() / count,
+        );
+        let middle = match &story.strike {
+            Some(strike) => strike.at,
+            None if dead.is_empty() => moment.seen.player,
+            None => middle,
+        };
+        let said = format!("The map of this moment: {}", story.title);
+        let shown = Shown::Death {
+            foes: moment.seen.foes,
+            party: moment.members,
+            strike: story.strike.clone(),
+        };
+        field(Some(draw(ground, shown, Some((middle, CLOSE)), said)), None)
     }
 }
 
@@ -188,12 +230,12 @@ fn said(name: &str, seen: &Seen) -> String {
 fn draw(
     ground: Arc<Landscape>,
     shown: Shown,
-    around: Option<Position>,
+    around: Option<(Position, f32)>,
     said: String,
 ) -> AnyElement {
     let drawn = canvas(
         |_, _, _| (),
-        move |bounds, (), window, _| {
+        move |bounds, (), window, cx| {
             let whole = lay(&ground, bounds, around);
             // From far away the small islands would be nothing but line
             let edge = f32::from(whole.size.width) / ground.size().0 * 25.;
@@ -209,6 +251,14 @@ fn draw(
                 match &shown {
                     Shown::Run(seen) => paint_run(seen, at, window),
                     Shown::Route(points) => paint_route(points, at, window),
+                    Shown::Death {
+                        foes,
+                        party,
+                        strike,
+                    } => {
+                        let unit = f32::from(whole.size.width) / ground.size().0;
+                        paint_death(foes, party, strike.as_ref(), unit, at, window, cx);
+                    }
                     Shown::Replay {
                         moment,
                         way,
@@ -241,16 +291,20 @@ fn draw(
 }
 
 /// Where the whole picture has to be, so that all of it is in these bounds, or the part around a place.
-fn lay(ground: &Landscape, bounds: Bounds<Pixels>, around: Option<Position>) -> Bounds<Pixels> {
+fn lay(
+    ground: &Landscape,
+    bounds: Bounds<Pixels>,
+    around: Option<(Position, f32)>,
+) -> Bounds<Pixels> {
     let (width, height) = ground.size();
     let (wide, high) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     let all = (wide / width).min(high / height);
     let scale = match around {
-        Some(_) => (wide.max(high) / AROUND).max(all),
+        Some((_, units)) => (wide.max(high) / units).max(all),
         None => all,
     };
     let (picture_wide, picture_high) = (width * scale, height * scale);
-    let place = around.map(|it| ground.place(it));
+    let place = around.map(|(it, _)| ground.place(it));
     let shift = |room: f32, picture: f32, place: Option<f32>| match place {
         // Nothing beside the picture is shown as long as there is enough of it
         Some(place) if picture > room => (room / 2. - picture * place).clamp(room - picture, 0.),
@@ -404,6 +458,98 @@ fn paint_run(seen: &Seen, at: impl Fn(Position) -> Point<Pixels>, window: &mut W
         window.paint_path(nose, rgb(style::ACCENT));
     }
     dot(player, 13., style::ACCENT, 2., window);
+}
+
+/// Hollow ones are dead. `unit` is how wide one unit of the game is on the screen.
+fn paint_death(
+    foes: &[Foe],
+    party: &[MemberNow],
+    strike: Option<&Strike>,
+    unit: f32,
+    at: impl Fn(Position) -> Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if let Some(strike) = strike {
+        let (middle, reach) = (at(strike.at), strike.reach * unit);
+        let around = |angle: usize| {
+            let (up, right) = (angle as f32 * std::f32::consts::TAU / 48.).sin_cos();
+            middle + point(px(reach * right), px(reach * up))
+        };
+        let circle: Vec<_> = (0..48).map(around).collect();
+        let mut inside = PathBuilder::fill();
+        inside.add_polygon(&circle, true);
+        if let Ok(inside) = inside.build() {
+            window.paint_path(inside, rgba(FOE << 8 | 0x40));
+        }
+        let mut edge = PathBuilder::stroke(px(1.5)).dash_array(&[px(5.), px(4.)]);
+        edge.add_polygon(&circle, true);
+        if let Ok(edge) = edge.build() {
+            window.paint_path(edge, rgb(FOE));
+        }
+    }
+    for foe in foes.iter().filter(|foe| foe.is_dead) {
+        dot(at(foe.at), 5., KILLED, 0., window);
+    }
+    let of = |is_dead: bool| party.iter().filter(move |it| it.is_dead == is_dead);
+    for spot in of(true).filter_map(|it| it.at) {
+        hollow(at(spot), window);
+    }
+    for foe in foes.iter().filter(|foe| !foe.is_dead) {
+        let wide = if foe.is_boss { 14. } else { 11. };
+        dot(at(foe.at), wide, FOE, 2., window);
+    }
+    for spot in of(false).filter_map(|it| it.at) {
+        dot(at(spot), 14., style::ACCENT, 2., window);
+    }
+    if let Some(strike) = strike {
+        let beside = at(strike.at) + point(px(strike.reach * unit + 8.), px(-17.));
+        let hits = format!("hits {} of you at once", strike.on);
+        words(strike.name.clone(), beside, FOE, window, cx);
+        words(
+            hits,
+            beside + point(px(0.), px(17.)),
+            style::TEXT,
+            window,
+            cx,
+        );
+    }
+}
+
+/// Somebody of the party who is dead.
+fn hollow(at: Point<Pixels>, window: &mut Window) {
+    window.paint_quad(quad(
+        Bounds::centered_at(at, size(px(14.), px(14.))),
+        px(7.),
+        rgb(style::MAP),
+        px(2.),
+        rgb(FOE),
+        Default::default(),
+    ));
+}
+
+/// On the map, with something dark behind them. They stay on it.
+fn words(text: String, at: Point<Pixels>, color: u32, window: &mut Window, cx: &mut App) {
+    let run = TextRun {
+        len: text.len(),
+        font: window.text_style().font(),
+        color: rgb(color).into(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let high = px(17.);
+    let line = window
+        .text_system()
+        .shape_line(text.into(), px(13.), &[run], None);
+    let right = window.content_mask().bounds.right() - px(8.);
+    let at = point(at.x.min(right - line.width), at.y);
+    let behind = Bounds {
+        origin: at - point(px(4.), px(0.)),
+        size: size(line.width + px(8.), high),
+    };
+    window.paint_quad(gpui::fill(behind, rgba(style::MAP << 8 | 0xb0)));
+    let _ = line.paint(at, high, TextAlign::Left, None, window, cx);
 }
 
 fn paint_route(points: &[Position], at: impl Fn(Position) -> Point<Pixels>, window: &mut Window) {

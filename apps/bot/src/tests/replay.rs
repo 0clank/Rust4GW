@@ -268,6 +268,35 @@ fn foes_and_the_party_are_as_they_were_then() {
     assert_eq!(party(69_000), [me(), hero(false)]);
 }
 
+/// The game gives the numbers of the dead to others.
+#[test]
+fn a_foe_with_the_number_of_a_dead_one_lives() {
+    let mut lines = run();
+    lines.pop();
+    lines.extend([
+        // The dead one comes into sight again
+        (70_000, seen(FOE, Side::Foe)),
+        (150_000, seen(FOE, Side::Foe)),
+        (150_000, places(&[place(FOE, 1_200, 60)])),
+        (160_000, died(FOE)),
+        (170_000, end(None)),
+    ]);
+    let file = File::with(&lines);
+    let replay = file.replay();
+    let foes = |t| {
+        let foes = at(&replay, t).seen.foes.into_iter();
+        let mut foes: Vec<_> = foes.map(|foe| (foe.at.x, foe.is_dead)).collect();
+        foes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        foes
+    };
+    let corpse = (9., true);
+    assert_eq!(foes(75_000), [corpse, (1_500., true)]);
+    assert_eq!(foes(155_000), [corpse, (1_200., false), (1_500., true)]);
+    assert_eq!(at(&replay, 155_000).wounded.len(), 1);
+    assert_eq!(foes(165_000), [corpse, (1_200., true), (1_500., true)]);
+    assert_eq!(file.summary().killed, 2);
+}
+
 #[test]
 fn a_foe_out_of_sight_stays_on_the_map_only_if_it_is_far_away() {
     let gone_from = |x| {

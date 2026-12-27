@@ -1,7 +1,7 @@
 //! Reads the recordings of runs, for the list of them and to play them back. No GPUI in here, and no game: only the files that
 //! `gw-record` has written on this computer.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{Error, Level, MapId, Position, Vanquish, range};
 use gw_data::maps;
-use gw_record::{Entry, Place, Side, What};
+use gw_record::{Entry, Place, Playing, Side, What};
 use serde::Deserialize;
 
 use crate::landscape::Landscape;
@@ -19,6 +19,8 @@ use crate::lookout::{Foe, STEP, SURELY_SEEN, Seen};
 /// Places are written only when somebody has moved. So who stands for long and then walks has begun at most this long before the
 /// next place.
 const LAST_LOOK: u64 = 1_000;
+/// The game gives the number of somebody who has died to another one, but not at once.
+const NEW_ONE: u64 = 30_000;
 /// Nobody walks so far between two places: the game has put them there.
 const JUMP: f32 = 2_000.;
 
@@ -99,6 +101,10 @@ pub fn name_of(map: MapId) -> String {
     maps::display_name(map).map_or_else(|| format!("Map {}", map.0), str::to_owned)
 }
 
+pub fn name_of_member(member: &Playing) -> String {
+    member.hero.clone().unwrap_or_else(|| "You".into())
+}
+
 /// Calls it with the time, the kind and the text of each line. What cannot be understood is left out, such as the last line if
 /// the computer was switched off.
 fn for_each_line(path: &Path, mut each: impl FnMut(u64, &str, &str)) -> io::Result<()> {
@@ -144,18 +150,47 @@ struct Visit {
     map: MapId,
     is_out: bool,
     from: u64,
-    /// The side of everybody, and when they were seen first.
-    sides: HashMap<u32, (Side, u64)>,
-    killed: BTreeSet<u32>,
+    known: HashMap<u32, Known>,
+    /// Foes that were killed, and those whose numbers others have by now.
+    killed: BTreeMap<u32, u64>,
+    killed_before: usize,
     /// What the game says, which also counts those that nobody saw dying.
     vanquish: Option<Vanquish>,
+}
+
+struct Known {
+    side: Side,
+    model: u32,
+    /// When it came into sight last.
+    seen: u64,
 }
 
 impl Visit {
     fn killed(&self) -> usize {
         let counted = self.vanquish.map_or(0, |it| it.killed as usize);
-        counted.max(self.killed.len())
+        counted.max(self.killed_before + self.killed.len())
     }
+
+    fn sees(&mut self, t: u64, agent: u32, side: Side, model: u32) {
+        let died = self.killed.get(&agent).copied();
+        let last = self.known.insert(
+            agent,
+            Known {
+                side,
+                model,
+                seen: t,
+            },
+        );
+        if last.is_some_and(|it| is_another(it.side, it.model, died, model, t)) {
+            self.killed_before += usize::from(self.killed.remove(&agent).is_some());
+        }
+    }
+}
+
+/// Whether the number of an agent belongs to somebody else now. Nobody gets that of somebody of the party.
+fn is_another(side: Side, old: u32, died: Option<u64>, new: u32, t: u64) -> bool {
+    let is_long_dead = died.is_some_and(|died| t > died + NEW_ONE);
+    !matches!(side, Side::Me | Side::Hero | Side::Party) && (old != new || is_long_dead)
 }
 
 /// Who has died.
@@ -184,14 +219,17 @@ impl Told {
                 map: MapId(*id as _),
                 is_out: *explorable,
                 from: t,
-                sides: HashMap::new(),
-                killed: BTreeSet::new(),
+                known: HashMap::new(),
+                killed: BTreeMap::new(),
+                killed_before: 0,
                 vanquish: None,
             }),
             What::Party { hard_mode, .. } => self.hard_mode = *hard_mode,
-            What::Seen { agent, side, .. } => {
+            What::Seen {
+                agent, side, model, ..
+            } => {
                 if let Some(visit) = self.visits.last_mut() {
-                    visit.sides.insert(*agent, (*side, t));
+                    visit.sees(t, *agent, *side, *model);
                 }
             }
             What::Died { agent } => {
@@ -218,11 +256,12 @@ impl Told {
         let Some(visit) = self.visits.last_mut() else {
             return Death::Other;
         };
-        match visit.sides.get(&agent) {
+        let known = visit.known.get(&agent);
+        match known.map(|it| (it.side, it.seen)) {
             // docs/recordings.md: it was dead before, and is no kill
-            Some((_, seen)) if *seen == t => Death::Other,
+            Some((_, seen)) if seen == t => Death::Other,
             Some((Side::Foe, _)) => {
-                visit.killed.insert(agent);
+                visit.killed.insert(agent, t);
                 Death::Foe
             }
             Some((Side::Me | Side::Hero | Side::Party, _)) => {
@@ -284,17 +323,21 @@ pub struct Scene {
     pub from: u64,
     pub to: u64,
     actors: BTreeMap<u32, Actor>,
+    /// Those whose numbers others have by now.
+    former: Vec<Actor>,
     player: Option<u32>,
     /// Where the player went, with a point after each [`STEP`].
     way: Vec<(u64, Position)>,
     vanquish: Vec<(u64, Vanquish)>,
-    /// The party from this time on: agent, name and profession.
-    party: Vec<(u64, Vec<(u32, String)>)>,
+    /// The party from this time on.
+    party: Vec<(u64, Vec<Playing>)>,
     targets: Vec<(u64, Option<u32>)>,
 }
 
 #[derive(Debug)]
 struct Actor {
+    agent: u32,
+    model: u32,
     side: Side,
     is_boss: bool,
     spots: Vec<Spot>,
@@ -327,9 +370,13 @@ pub struct Moment {
     pub target: Option<Position>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MemberNow {
     pub name: String,
+    /// 0 for the player, and then the place of the hero.
+    pub number: usize,
+    /// `None` as long as it was not seen.
+    pub at: Option<Position>,
     /// In percent.
     pub health: u8,
     pub energy: Option<u8>,
@@ -406,6 +453,35 @@ impl Replay {
             .filter(move |&at| is_shown(&lines[at]))
     }
 
+    /// What everybody played then, the player first.
+    pub fn party(&self, t: u64) -> &[Playing] {
+        let scene = self.scenes.get(self.scene_at(t));
+        scene.map(|scene| scene.party(t)).unwrap_or_default()
+    }
+
+    /// The health in percent of somebody who is in the party at the end of this time, each time that it was told.
+    pub fn health(&self, member: usize, from: u64, to: u64) -> Vec<(u64, u8)> {
+        let agent = self.party(to).iter().find(|it| it.member == member);
+        let scene = self.scenes.get(self.scene_at(to));
+        let actor = agent.and_then(|it| scene?.actors.get(&it.agent?));
+        let Some(actor) = actor else {
+            return Vec::new();
+        };
+        let now = |t| {
+            actor
+                .at(t)
+                .map(|it| (t, if actor.is_dead(t) { 0 } else { it.health }))
+        };
+        let told = actor.spots.iter().map(|spot| spot.t);
+        let told = told.chain(actor.deaths.iter().map(|(t, _)| *t));
+        let mut times: Vec<_> = told
+            .filter(|t| (from..to).contains(t))
+            .chain([from, to])
+            .collect();
+        times.sort_unstable();
+        times.into_iter().filter_map(now).collect()
+    }
+
     /// `None` as long as nobody has seen the player.
     pub fn at(&self, t: u64) -> Option<Moment> {
         self.scenes.get(self.scene_at(t))?.at(t)
@@ -413,6 +489,19 @@ impl Replay {
 }
 
 impl Scene {
+    /// Who had this number then.
+    fn who(&self, agent: u32, t: u64) -> Option<&Actor> {
+        let former = self.former.iter().filter(|it| it.agent == agent);
+        let mut all = self.actors.get(&agent).into_iter().chain(former.rev());
+        all.find(|actor| actor.at(t).is_some())
+    }
+
+    fn party(&self, t: u64) -> &[Playing] {
+        let place = self.party.partition_point(|(at, _)| *at <= t).max(1) - 1;
+        let party = self.party.get(place);
+        party.map(|(_, all)| all.as_slice()).unwrap_or_default()
+    }
+
     /// The whole way of the player on this map.
     pub fn way(&self) -> impl Iterator<Item = Position> {
         self.way.iter().map(|(_, at)| *at)
@@ -425,8 +514,9 @@ impl Scene {
         let mut wounded = Vec::new();
         let mut others = Vec::new();
         let mut party = Vec::new();
-        for (id, actor) in &self.actors {
-            let Some(spot) = actor.at(t).filter(|_| Some(*id) != self.player) else {
+        for actor in self.former.iter().chain(self.actors.values()) {
+            let is_player = Some(actor.agent) == self.player;
+            let Some(spot) = actor.at(t).filter(|_| !is_player) else {
                 continue;
             };
             let (is_dead, is_gone) = (actor.is_dead(t), actor.is_gone(t));
@@ -459,21 +549,21 @@ impl Scene {
             after.checked_sub(1).map(|place| list[place].1)
         };
         let walked = self.way.partition_point(|(at, _)| *at <= t);
-        let members = self.party.partition_point(|(at, _)| *at <= t).max(1) - 1;
-        let members = self.party.get(members).map(|(_, all)| all.as_slice());
-        let members = members.unwrap_or_default().iter().map(|(id, name)| {
-            let actor = self.actors.get(id);
+        let members = self.party(t).iter().filter_map(|member| {
+            let actor = self.actors.get(&member.agent?);
             let spot = actor.and_then(|actor| actor.at(t).or(actor.spots.first().copied()));
-            MemberNow {
-                name: name.clone(),
+            Some(MemberNow {
+                name: name_of_member(member),
+                number: member.member,
+                at: spot.map(|spot| spot.at),
                 health: spot.map_or(0, |spot| spot.health),
                 energy: spot.and_then(|spot| spot.energy),
                 is_dead: actor.is_some_and(|actor| actor.is_dead(t)),
-            }
+            })
         });
         let aims = self.targets.partition_point(|(at, _)| *at <= t);
         let target = aims.checked_sub(1).and_then(|place| self.targets[place].1);
-        let target = target.and_then(|id| self.actors.get(&id));
+        let target = target.and_then(|id| self.who(id, t));
         let target = target.filter(|actor| !actor.is_dead(t) && !actor.is_gone(t));
         let looks = here.looks.to_radians();
         Some(Moment {
@@ -649,6 +739,7 @@ impl Reader {
                     from: t,
                     to: t,
                     actors: BTreeMap::new(),
+                    former: Vec::new(),
                     player: None,
                     way: Vec::new(),
                     vanquish: Vec::new(),
@@ -699,13 +790,12 @@ impl Reader {
         };
         match what {
             What::Party { members, .. } => {
-                let all = members.into_iter().filter_map(|member| {
-                    let name = member.hero.unwrap_or_else(|| "You".into());
+                let names = members.iter().filter_map(|member| {
+                    let name = name_of_member(member);
                     Some((member.agent?, name))
                 });
-                let all: Vec<_> = all.collect();
-                self.members.extend(all.iter().cloned());
-                scene.party.push((t, all));
+                self.members.extend(names);
+                scene.party.push((t, members));
             }
             What::Seen {
                 agent,
@@ -733,13 +823,26 @@ impl Reader {
                     }
                 };
                 self.kinds.insert(agent, (model, what));
-                scene.actors.entry(agent).or_insert(Actor {
+                let is_new = scene.actors.get(&agent).is_none_or(|it| {
+                    let died = it.deaths.last().filter(|(_, is_dead)| *is_dead);
+                    is_another(it.side, it.model, died.map(|(t, _)| *t), model, t)
+                });
+                if !is_new {
+                    return;
+                }
+                let actor = Actor {
+                    agent,
+                    model,
                     side,
                     is_boss: boss,
                     spots: Vec::new(),
                     gone: Vec::new(),
                     deaths: Vec::new(),
-                });
+                };
+                if let Some(mut last) = scene.actors.insert(agent, actor) {
+                    last.gone.push(t);
+                    scene.former.push(last);
+                }
             }
             What::Gone { agents } => {
                 for agent in agents {
@@ -804,6 +907,10 @@ impl Playback {
             speed: 1,
             length,
         }
+    }
+
+    pub fn length(&self) -> u64 {
+        self.length
     }
 
     pub fn at(&self, now: Instant) -> u64 {

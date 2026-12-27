@@ -1,13 +1,17 @@
 //! The recordings on this computer: the list, the one that is played back, and recording what the user plays without any bot.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gw_core::{ClientId, Control, Error, Result};
 use gw_record::FOLDER;
+use gw_record::deaths::Report;
 
 use super::{Client, Hub};
+use crate::again::{self, AgainNews, Trials, Wish};
+use crate::deaths::{self, Story};
 use crate::landscape::Landscape;
 use crate::log::clock;
 use crate::notes::Notes;
@@ -23,6 +27,17 @@ pub enum RecordingNews {
     Opened {
         path: PathBuf,
         result: Result<Arc<Replay>>,
+    },
+    /// Why somebody died in it.
+    Deaths {
+        path: PathBuf,
+        result: Result<Arc<Report>>,
+    },
+    /// One of its fights is played again, the one with this place in the report.
+    Again {
+        path: PathBuf,
+        fight: usize,
+        news: AgainNews,
     },
     Ground {
         path: PathBuf,
@@ -85,6 +100,28 @@ struct Opened {
     ground: Option<(usize, Ground)>,
     /// The scene whose ground is being drawn.
     asked: Option<usize>,
+    /// `None` until it was read.
+    report: Option<Result<Arc<Report>>>,
+    stories: Vec<Story>,
+    /// The place of the one that is shown.
+    story: usize,
+    /// What came of playing its fights again, by their places in the report.
+    trials: BTreeMap<usize, Trials>,
+}
+
+impl Opened {
+    fn tell_stories(&mut self) {
+        if let (Some(Ok(report)), Some(Ok(replay))) = (&self.report, &self.replay) {
+            self.stories = deaths::stories(report, replay);
+        }
+    }
+}
+
+/// Nobody waits for them any more.
+impl Drop for Opened {
+    fn drop(&mut self) {
+        self.trials.values().for_each(Trials::stop);
+    }
 }
 
 struct Now {
@@ -131,7 +168,19 @@ impl Hub {
                         opened.playback = Playback::new(replay.length());
                     }
                     opened.replay = Some(result);
+                    opened.tell_stories();
                     self.draw_scene(Instant::now());
+                }
+            }
+            RecordingNews::Deaths { path, result } => {
+                if let Some(opened) = page.opened.as_mut().filter(|it| it.path == path) {
+                    opened.report = Some(result);
+                    opened.tell_stories();
+                }
+            }
+            RecordingNews::Again { path, fight, news } => {
+                if let Some(opened) = page.opened.as_mut().filter(|it| it.path == path) {
+                    opened.trials.entry(fight).or_default().hear(news);
                 }
             }
             RecordingNews::Ground {
@@ -265,8 +314,105 @@ impl Hub {
             playback: Playback::new(0),
             ground: None,
             asked: None,
+            report: None,
+            stories: Vec::new(),
+            story: 0,
+            trials: BTreeMap::new(),
         });
         self.workers.open_recording(path.to_owned());
+        let home = self.parts.home.clone();
+        self.workers.find_deaths(home, path.to_owned());
+    }
+
+    // Why somebody died in it
+
+    /// What was found out about it. `None` until it was read.
+    pub fn deaths(&self) -> Option<&Result<Arc<Report>>> {
+        self.recordings.opened.as_ref()?.report.as_ref()
+    }
+
+    pub fn stories(&self) -> &[Story] {
+        let opened = self.recordings.opened.as_ref();
+        opened.map(|it| it.stories.as_slice()).unwrap_or_default()
+    }
+
+    /// The one that is shown, with its place.
+    pub fn story(&self) -> Option<(usize, &Story)> {
+        let opened = self.recordings.opened.as_ref()?;
+        Some((opened.story, opened.stories.get(opened.story)?))
+    }
+
+    /// The playback goes there too, so that it shows the same map.
+    pub fn show_story(&mut self, place: usize) {
+        let Some(opened) = &mut self.recordings.opened else {
+            return;
+        };
+        let Some(story) = opened.stories.get(place) else {
+            return;
+        };
+        opened.story = place;
+        let (to, length) = (story.to, opened.playback.length());
+        opened.playback = Playback::new(length);
+        self.change_playback(|it, now| it.go_to(to, now));
+    }
+
+    /// Plays the recording from where this fight began.
+    pub fn play_story(&mut self) {
+        if let Some((from, _)) = self.story().map(|(_, story)| story.shown) {
+            self.change_playback(|it, now| {
+                it.go_to(from, now);
+                if !it.is_playing(now) {
+                    it.play_or_pause(now);
+                }
+            });
+        }
+    }
+
+    /// What came of playing this fight again.
+    pub fn trials(&self) -> Option<&Trials> {
+        let fight = self.story()?.1.fight?;
+        self.recordings.opened.as_ref()?.trials.get(&fight)
+    }
+
+    /// Plays the fight of the shown death again. Only one thing at a time.
+    pub fn play_again(&mut self, wish: Wish) {
+        let Some(fight) = self.story().and_then(|(_, story)| story.fight) else {
+            return;
+        };
+        let Some(opened) = &mut self.recordings.opened else {
+            return;
+        };
+        let Some(Ok(report)) = &opened.report else {
+            return;
+        };
+        let trials = opened.trials.entry(fight).or_default();
+        if let Some(control) = trials.begin(&wish) {
+            let job = again::Job {
+                home: self.parts.home.clone(),
+                path: opened.path.clone(),
+                report: Arc::clone(report),
+                fight,
+                has_as_it_was: trials.as_it_was.is_some(),
+                control,
+            };
+            self.workers.play_again(job, wish);
+        }
+    }
+
+    pub fn stop_playing_again(&self) {
+        if let Some(trials) = self.trials() {
+            trials.stop();
+        }
+    }
+
+    /// An address that opens the party of this moment in the build editor.
+    pub fn team_link(&self, now: Instant) -> Option<String> {
+        let opened = self.recordings.opened.as_ref()?;
+        let replay = opened.replay.as_ref()?.as_ref().ok()?;
+        let at = opened.playback.at(now);
+        let map = replay.scenes.get(replay.scene_at(at))?.map;
+        let name = format!("From {}", crate::replay::name_of(map));
+        deaths::link(replay.party(at), map.0, replay.summary.hard_mode, &name)
     }
 
     /// The next one in the list, or the one before.

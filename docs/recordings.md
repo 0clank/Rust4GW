@@ -18,6 +18,11 @@ time bar. It only reads the files on this computer, and nothing is sent anywhere
 "Map on compass" is how much of the walkable ground was within 5,000 of the player. A bot that searches a map writes "of the map seen" into
 the log, which is less: it counts only what was closer.
 
+"Deaths" in a recording where somebody died shows each time one or several died: what killed them, where everybody stood, their health before it, and
+who did the damage. "Find out" lets the simulation play this fight again with other skills, other heroes, or heroes that stand further apart, first a
+few times and the best ones 30 times, and "Try another change" plays one that you choose. The numbers are of the simulation, so take them as a hint.
+"Open the team in the build editor" opens the website with the skills and heroes of the party. Nothing else of a recording leaves the computer.
+
 The files are in `logs/recordings`, which git ignores: the names of heroes and the times can show who plays. The name of the
 character is left out.
 

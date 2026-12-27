@@ -474,6 +474,11 @@ impl HubView {
     /// The keys that work without the mouse.
     pub fn footer(&self) -> Div {
         let keys: &[_] = match self.page {
+            Page::Recordings if self.shows_deaths() => &[
+                ("Space", "Play this fight"),
+                ("Up, down", "Another death"),
+                ("Esc", "Back to the playback"),
+            ],
             Page::Recordings => &[
                 ("Space", "Play, pause"),
                 ("Left, right", "10 seconds"),

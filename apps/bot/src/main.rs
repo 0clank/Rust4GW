@@ -3,10 +3,13 @@
 // No console window next to it on Windows
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod again;
 mod bots;
 mod builds;
 mod builds_view;
 mod by_hand;
+mod deaths;
+mod deaths_view;
 mod hub;
 mod import;
 mod landscape;

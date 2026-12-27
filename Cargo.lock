@@ -641,6 +641,7 @@ dependencies = [
  "gw-python",
  "gw-record",
  "gw-sim",
+ "gw-simulate",
  "jiff 0.2.46",
  "md-5",
  "serde",

@@ -8,7 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use gw_core::{ClientId, Command, Control, Error, MapId, Result};
-use gw_record::FOLDER;
+use gw_record::deaths::{self, Report};
+use gw_record::{FOLDER, world};
 
 use crate::hub::{Ground, RecordingNews};
 use crate::landscape::Landscape;
@@ -54,6 +55,19 @@ impl Workers {
             };
             let result = caught(read);
             Message::Recordings(RecordingNews::Opened { path, result })
+        });
+    }
+
+    pub fn find_deaths(&self, home: PathBuf, path: PathBuf) {
+        self.work("deaths", move || {
+            let read = || {
+                let failed = |error: std::io::Error| Error::Failed(error.to_string());
+                let mut report = deaths::read(&path).map_err(failed)?;
+                name_foes(&home, &mut report);
+                Ok(Arc::new(report))
+            };
+            let result = caught(read);
+            Message::Recordings(RecordingNews::Deaths { path, result })
         });
     }
 
@@ -128,7 +142,22 @@ impl Workers {
     }
 }
 
-fn caught<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
+/// The game tells the name of a foe only when the player aims at it.
+fn name_foes(home: &Path, report: &mut Report) {
+    let foes = report.fights.iter_mut().flat_map(|it| &mut it.foes);
+    let mut unnamed: Vec<_> = foes.filter(|foe| foe.name.is_none()).collect();
+    if unnamed.is_empty() {
+        return;
+    }
+    // Without the database they are only called by their professions
+    let known = world::kinds(home).unwrap_or_default().into_iter();
+    let names: HashMap<_, _> = known.filter_map(|it| Some((it.model, it.name?))).collect();
+    for foe in &mut unnamed {
+        foe.name = names.get(&foe.model).cloned();
+    }
+}
+
+pub fn caught<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| Err(crashed(&*panic)))
 }
 

@@ -2,6 +2,7 @@
 //! decides when a button is pressed.
 
 mod by_hand;
+mod deaths;
 mod loot;
 mod stats;
 

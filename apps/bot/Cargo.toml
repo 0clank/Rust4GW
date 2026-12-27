@@ -27,6 +27,8 @@ gw-json.workspace = true
 gw-python.workspace = true
 gw-record.workspace = true
 gw-sim.workspace = true
+# Plays fights of a recording again
+gw-simulate.workspace = true
 # The time zone. GPUI uses it too
 jiff = "0.2"
 # Where the wiki keeps its pictures

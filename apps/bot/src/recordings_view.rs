@@ -39,7 +39,11 @@ pub struct RecordingsPage {
     edits_note: bool,
     rows: UniformListScrollHandle,
     /// The map has the place of the list too.
-    is_large: bool,
+    pub is_large: bool,
+    /// Why somebody died, instead of the playback.
+    pub shows_deaths: bool,
+    /// Whose skill the user wants to change, and its place on the bar. `None` if that is closed.
+    pub wish: Option<(usize, usize)>,
     /// Without room for both, the recording is shown and not the list.
     pub shows_replay: bool,
     tab: Tab,
@@ -75,6 +79,8 @@ impl RecordingsPage {
             edits_note: false,
             rows: UniformListScrollHandle::new(),
             is_large: false,
+            shows_deaths: false,
+            wish: None,
             shows_replay: false,
             tab: Tab::Log,
             lines: ListState::new(0, ListAlignment::Top, px(200.)),
@@ -156,7 +162,7 @@ impl HubView {
                 .children(beside.map(|it| it.flex_1().h_full())),
         };
         // A small window needs the room for the map
-        let shows_head = shows_list || self.is_wide;
+        let shows_head = shows_list || self.is_wide && !self.shows_deaths();
         div()
             .flex_1()
             .min_w_0()
@@ -436,6 +442,8 @@ impl HubView {
     /// Of what was just selected.
     fn show_replay(&mut self) {
         self.recordings.shows_replay = true;
+        self.recordings.shows_deaths = false;
+        self.recordings.wish = None;
         self.recordings.edits_note = false;
     }
 
@@ -449,6 +457,16 @@ impl HubView {
         }
         let at = self.hub.playback().map_or(0, |it| it.at(now));
         let head = self.replay_head(now, cx);
+        if self.shows_deaths() {
+            let deaths = self.deaths_pane(cx);
+            return div()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(GAP))
+                .child(head)
+                .child(deaths);
+        }
         let replay = match self.hub.replay() {
             None => None,
             Some(Ok(replay)) => Some(replay.clone()),
@@ -579,7 +597,11 @@ impl HubView {
                     this.recordings.is_large ^= true;
                 }
                 this.recordings.shows_replay = false;
+                this.recordings.shows_deaths = false;
             }));
+        let shows_deaths = self.shows_deaths();
+        let which = (one.deaths > 0).then(|| self.replay_choices(one.deaths, cx));
+        let team = shows_deaths.then(|| self.open_team_button(cx)).flatten();
         let path = one.path.clone();
         let file = button("show-file", "Show file", Look::Plain, true)
             .tooltip(hint("Opens the folder with this recording"))
@@ -599,8 +621,13 @@ impl HubView {
                     .child(about)
                     .children(failed),
             )
-            .child(file)
+            .children(which)
+            .children(team)
+            .children((!shows_deaths).then_some(file))
             .child(size);
+        if shows_deaths {
+            return pane().flex_none().child(line);
+        }
         let mut numbers = Vec::new();
         match moment {
             Some((moment, _)) => {
@@ -925,10 +952,24 @@ impl HubView {
             .into_any_element()
     }
 
+    /// Not for one in which nobody died.
+    pub fn shows_deaths(&self) -> bool {
+        let has_any = self.hub.recording().is_some_and(|one| one.deaths > 0);
+        self.recordings.shows_deaths && has_any
+    }
+
     /// Only if no field and no button has the focus: those have the keys for themselves.
     pub fn replay_key(&mut self, key: &str, window: &Window) -> bool {
         let is_free = self.focus.is_focused(window);
         match key {
+            "space" if is_free && self.shows_deaths() => {
+                self.hub.play_story();
+                self.recordings.shows_deaths = false;
+            }
+            "left" | "right" | "up" | "down" if is_free && self.shows_deaths() => {
+                self.next_death(matches!(key, "left" | "up"));
+            }
+            "escape" if self.shows_deaths() => self.recordings.shows_deaths = false,
             "space" if is_free => self.hub.change_playback(|it, now| it.play_or_pause(now)),
             "left" | "right" if is_free => {
                 let is_back = key == "left";
