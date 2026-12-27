@@ -3131,6 +3131,8 @@ fn a_form_has_its_own_skills_and_ends_by_itself_or_by_its_totem() {
     // All effects are lost, and the health is just that of the form
     assert_eq!(most(&sim), 700);
     assert_eq!(bar(&sim)[..3], [(11, true), (12, false), (0, true)]);
+    // A bot looks up what is on the bar
+    assert_eq!(sim.skill(SkillId(11)).unwrap().id, SkillId(11));
     use_skill(&sim, 1);
     wait(&sim, 1_000);
     assert_eq!(hurt(&sim, Who::Foe), [33.0]);

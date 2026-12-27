@@ -135,6 +135,13 @@ impl World {
             .flat_map(|character| &character.skills)
             // Those of a transformation too
             .chain(&self.known_skills)
+            // And those of a form that one of the party has for a while
+            .chain(
+                self.units
+                    .iter()
+                    .take(self.party_size())
+                    .flat_map(|unit| unit.skills.iter().map(|slot| &*slot.skill)),
+            )
             .find(|skill| skill.data.id == id && id.0 != 0)
             .map(|skill| skill.data.clone())
             .ok_or_else(|| Error::Unreadable(format!("skill {id}")))
