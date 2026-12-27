@@ -9,6 +9,7 @@ import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import { putBar } from "../site/bar";
 import type { MapOf } from "../site/data";
 import { load as loadData } from "../site/load";
+import { loadMeasured, loadOverview } from "../measured/measured";
 import { linkTo, readNow, remember, setAddress, setNow } from "../site/now";
 import { LETTERS } from "../site/words";
 import { inMap, isIn, type Area } from "./continent";
@@ -18,6 +19,7 @@ import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
 import { FOES, foeLayerOf, foeLayers, isMission } from "./missions";
 import { foeKinds, type FoeKind } from "./foes";
 import { Loading, download } from "./loading";
+import { moreAbout } from "./more";
 import { aboutMap, foesElsewhere, titleOfMap, type MapEntry } from "./names";
 import { Picker } from "./picker";
 import { COLORS, HEXAGON, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
@@ -170,6 +172,7 @@ async function show(key: string) {
   choose(undefined);
   listLayers(next);
   listPlaces(next);
+  void listMore(next);
   keepTitle(next.name);
   if (!continent) {
     get("unpacking").hidden = true;
@@ -475,6 +478,24 @@ function listPlaces(map: GameMap) {
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
+}
+
+/** The other pages about this map. The website knows them, and a page that only has a file does not. */
+async function listMore(of: GameMap) {
+  const slug = known.find(({ id, foes }) => id === of.id && foes.normal + foes.hard > 0)?.slug;
+  const pane = get("more");
+  pane.hidden = true;
+  if (!slug || of.pieces.size === 0) return;
+  const [overview, all] = await Promise.all([loadOverview(), loadMeasured(slug)]).catch(() => [null, null] as const);
+  if (map !== of) return;
+  const links = moreAbout(slug, overview?.maps[slug] ?? null, all).map(({ title, about, link }) => {
+    const leads = element("a") as HTMLAnchorElement;
+    leads.href = link;
+    leads.append(element("b", title), element("small", about));
+    return leads;
+  });
+  pane.replaceChildren(element("h2", "More about this map", "head"), ...links);
+  pane.hidden = false;
 }
 
 /** Longer lists than this are closed at first. */
