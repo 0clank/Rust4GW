@@ -193,6 +193,9 @@ function Teams(props: {
 
 const KINDS: Record<Kind, string> = { strong: "Strong", healer: "Healer", funny: "For fun" };
 
+/** "A, B and C" */
+const listed = (names: string[]) => [names.slice(0, -1).join(", "), ...names.slice(-1)].filter((it) => it).join(" and ");
+
 function Result({ name, measured }: { name: string; measured: Measured }) {
   const { cleared, runs, deaths, damage, taken } = measured;
   return (
@@ -246,12 +249,13 @@ function Tried(props: {
   const found = teams.filter((it) => fits(search, it.name, KINDS[it.kind], ...skillsOf(it)));
   const single = builds.filter((it) => fits(search, it.name, KINDS[it.kind], ...it.build.skills));
   const you = team.members.findIndex((it) => it.hero === null);
-  const about = (it: { name: string; kind: Kind; idea: string; play?: string }) => (
+  const about = (it: { name: string; kind: Kind; idea: string; play?: string; measured: Measured }) => (
     <>
       <b>{it.name}</b>
       <span class={`tag ${it.kind}`}>{KINDS[it.kind]}</span>
       <span class="idea">{it.idea}</span>
       {it.play && <span class="idea">{it.play}</span>}
+      {it.measured.loses.length > 0 && <span class="idea">Mostly fails on {listed(it.measured.loses)}.</span>}
     </>
   );
   const barOf = (build: Wanted) => <Skills game={game} skills={memberFrom(game, build).skills} />;

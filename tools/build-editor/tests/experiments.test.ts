@@ -45,6 +45,25 @@ test("no page of the PvX wiki has these builds", () => {
   expect(all).toEqual([]);
 });
 
+const eliteOf = (own: Wanted) => own.skills.find((name) => game.facts.skills.find((it) => it.name === name)?.elite);
+
+test("no team is another one with a few other heroes", () => {
+  const all = teams.flatMap((one, at) =>
+    teams.slice(at + 1).flatMap((other) => {
+      const shared = one.heroes.filter((own) => other.heroes.some((it) => it.hero === own.hero && eliteOf(it) === eliteOf(own)));
+      return shared.length > 3 ? [`${one.name} and ${other.name} share ${shared.map((it) => it.hero).join(", ")}`] : [];
+    }),
+  );
+  expect(all).toEqual([]);
+});
+
+test("at most one team has mesmers, and none a ritualist who heals", () => {
+  const all = teams.map(({ name, player: own, heroes }) => ({ name, bars: [own, ...heroes] }));
+  expect(all.filter(({ bars }) => bars.some((it) => it.profession === "mesmer")).length).toBeLessThanOrEqual(1);
+  const healing = ["Preservation", "Mend Body and Soul", "Spirit Light", "Life"];
+  expect(all.filter(({ bars }) => bars.some((it) => it.skills.some((name) => healing.includes(name)))).map((it) => it.name)).toEqual([]);
+});
+
 test("there is a strong, a funny and a healing build for the player", () => {
   expect(new Set(builds.map((it) => it.kind))).toEqual(new Set(["strong", "healer", "funny"]));
 });

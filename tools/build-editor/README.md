@@ -95,7 +95,8 @@ them, `scripts/pvx/sets.ts` which other weapon sets and pets the pages name, and
 check that the game would take every preset.
 
 `src/experiments.json` has the teams and builds under "Experimental & for fun". They are written by hand. The tests check that they have no
-mercenary heroes, no elite skill that a page of the PvX wiki uses, and no more than four skills in common with any bar there. Their numbers are
+mercenary heroes, no elite skill that a page of the PvX wiki uses, and no more than four skills in common with any bar there. Two teams may share
+three of their seven heroes at most, only one team may have mesmers, and none a ritualist who heals. Their numbers are
 from `mcp simulate` in hard mode: every team played the same maps with the same chance, and so did Mesmerway. After a change of the
 simulation or of a bar, all of them have to be measured again.
 

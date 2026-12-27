@@ -16,6 +16,8 @@ export interface Measured {
   /** Of the whole party, per second of fighting. */
   damage: number;
   taken: number;
+  /** Maps that it did not clear in half of the runs. */
+  loses: string[];
 }
 
 interface Tried {
