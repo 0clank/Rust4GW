@@ -2954,9 +2954,16 @@ impl World {
         }
         // Planes lie over each other: whoever stands there says which one it is
         let mut others = self.units.near(to, 0.0).map(|(_, unit)| &unit.agent);
-        let plane = others.find(|other| other.position == to).map(|it| it.plane);
-        let end = plane
-            .and_then(|plane| ground.nearest(to, Some(plane)))
+        let there = others.find(|other| other.position == to);
+        // Where nobody stands, a hero wants to be beside the player, and a minion beside its master
+        let leader = match (&self.units[index].role, &self.units[index].minion) {
+            (Role::Hero { .. }, _) => self.units.first(),
+            (_, Some(minion)) => self.find(minion.master).map(|it| &self.units[it]),
+            _ => None,
+        };
+        let known = there.or_else(|| leader.map(|unit| &unit.agent));
+        let end = known
+            .and_then(|other| ground.nearest(to, Some(other.plane)))
             .filter(|place| ground.is_on(place.piece, to))
             .or_else(|| ground.nearest(to, None))?;
         let mut points = VecDeque::from(ground.way(start, end).unwrap_or_default());

@@ -213,3 +213,31 @@ fn heroes_do_not_walk_around_a_wall_to_stand_beside_the_player() {
     let away = sim.world(player).distance_to(place);
     assert!(away < 30.0, "{away}");
 }
+
+/// The street under the bridge is reached only at the left end. As in Wajjun Bazaar at 15436, 5074, where the heroes went down there
+/// while the player was on the bridge, and let it die alone.
+#[test]
+fn heroes_go_with_the_player_onto_a_bridge_and_not_below_it() {
+    let ground = Ground::drawn(&["####################", "#", "####################"])
+        .plane(&[".............###", ".............###", ""])
+        .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)));
+    let map = Map::explorable(MapId(1), at(2_900.0, 50.0)).ground(ground);
+    let hero = || Character::new().fighter(Fighter::new(20));
+    let mut scenario = Scenario::new(map.foe(post(100.0, 100.0))).player(hero());
+    for number in 1..=3 {
+        scenario = scenario.hero(HeroId(number), hero());
+    }
+    let sim = scenario.start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    for _ in 0..10 {
+        nearest(&sim, at(2_900.0, 550.0), 500, None);
+        for hero in session.party().unwrap().heroes {
+            let hero = session.agent(hero.agent.unwrap()).unwrap().unwrap();
+            let away = sim.world(player).distance_to(hero.position);
+            assert!(away < 400.0, "{away}, {:?}", hero.position);
+            let is_under = hero.position.y > 400.0 && hero.plane == 0;
+            assert!(!is_under, "{:?}", hero.position);
+        }
+    }
+    assert_eq!(session.player().unwrap().plane, 1);
+}
