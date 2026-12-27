@@ -1,17 +1,16 @@
 // The map of a run: the ground, the way of the party, the foes, and who died where, at the time of the replay.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { memo } from "preact/compat";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useNow, type Clock } from "./clock";
-import { sceneryOf, type Scenery } from "./land";
 import type { Game } from "./numbers";
+import { outlineOf } from "./outline";
 import { clock as timeOf, count, type Death, type Fight, type Foe, type Ground as Shape, isKilledByFoes, placeOf, type Run } from "./runs";
 import type { Team } from "./team";
 import { Icon } from "./ui";
 
 const WIDTH = 1_000;
 const EDGE = 24;
-/** The picture of the ground is so much finer than the lines on it. */
-const FINER = 2;
 const CLOSEST = 60;
 
 type Place = [x: number, y: number];
@@ -23,43 +22,26 @@ interface View {
   height: number;
 }
 
-/** The ground that one can walk on, as a picture. */
-function usePicture(ground: Shape, height: number, at: (place: Place) => Place): string | null {
-  const [address, setAddress] = useState<string | null>(null);
-  useEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = WIDTH * FINER;
-    canvas.height = height * FINER;
-    const pen = canvas.getContext("2d");
-    if (!pen) return;
-    pen.scale(FINER, FINER);
-    pen.fillStyle = pen.strokeStyle = "#ece2cc";
-    // Without a line around them there are gaps between the pieces
-    pen.lineWidth = 0.6;
-    for (const [top, topLeft, topRight, bottom, bottomLeft, bottomRight] of ground.pieces) {
-      pen.beginPath();
-      pen.moveTo(...at([topLeft, top]));
-      pen.lineTo(...at([topRight, top]));
-      pen.lineTo(...at([bottomRight, bottom]));
-      pen.lineTo(...at([bottomLeft, bottom]));
-      pen.closePath();
-      pen.fill();
-      pen.stroke();
-    }
-    let made: string | null = null;
-    let isGone = false;
-    canvas.toBlob((picture) => {
-      if (!picture || isGone) return;
-      made = URL.createObjectURL(picture);
-      setAddress(made);
-    });
-    return () => {
-      isGone = true;
-      if (made) URL.revokeObjectURL(made);
+/** The ground that one can walk on, and where it ends. It is drawn again only when something else is seen of it. */
+const Land = memo(function Land({ ground, view, at }: { ground: Shape; view: View; at: (place: Place) => Place }) {
+  const { pieces, edges } = useMemo(() => {
+    const to = (x: number, y: number) => at([x, y]).map((it) => it.toFixed(2)).join(" ");
+    return {
+      pieces: ground.pieces
+        .map(([top, topLeft, topRight, bottom, bottomLeft, bottomRight]) => {
+          return `M${to(topLeft, top)}L${to(topRight, top)} ${to(bottomRight, bottom)} ${to(bottomLeft, bottom)}Z`;
+        })
+        .join(""),
+      edges: outlineOf(ground.pieces).map(({ x1, y1, x2, y2 }) => `M${to(x1, y1)}L${to(x2, y2)}`).join(""),
     };
-  }, [ground, height, at]);
-  return address;
-}
+  }, [ground, at]);
+  return (
+    <svg class="land" viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} aria-hidden="true">
+      <path class="pieces" d={pieces} />
+      <path class="edges" d={edges} />
+    </svg>
+  );
+});
 
 export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run; fight: Fight | null; clock: Clock }) {
   const { game, team, ground, run, fight, clock } = props;
@@ -69,7 +51,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
   /** The foe whose way is shown. */
   const [over, setOver] = useState<Foe | null>(null);
 
-  const { whole, at, scale } = useMemo(() => {
+  const { whole, at } = useMemo(() => {
     const xs = ground.pieces.flatMap((it) => [it[1], it[2], it[4], it[5]]);
     const ys = ground.pieces.flatMap((it) => [it[0], it[3]]);
     const most = (all: number[], than: (a: number, b: number) => number) => all.reduce((a, b) => than(a, b));
@@ -78,16 +60,8 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
     return {
       whole: { x: 0, y: 0, width: WIDTH, height: Math.round((high - low) * scale + 2 * EDGE) } satisfies View,
       at: ([x, y]: Place): Place => [EDGE + (x - left) * scale, EDGE + (high - y) * scale],
-      scale,
     };
   }, [ground]);
-  const picture = usePicture(ground, whole.height, at);
-  const [scenery, setScenery] = useState<Scenery | null>(null);
-  useEffect(() => {
-    let isGone = false;
-    void sceneryOf(ground.id).then((it) => isGone || setScenery(it));
-    return () => void (isGone = true);
-  }, [ground.id]);
 
   const { view, svg, pixel, zoom, reset, isWhole, moving } = useView(whole);
 
@@ -106,7 +80,6 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
   };
   const textOf = ({ member, t, by, skill }: Death) =>
     `${team.members[member]?.name} died at ${timeOf(t)}, killed by ${by ?? "nobody"}${skill === 0 ? "" : ` with ${game.skillName(skill)}`}`;
-  const corner = scenery && at([scenery.west, scenery.north]);
 
   return (
     <section class="pane ground" aria-label="Map">
@@ -127,6 +100,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
         </button>
       </div>
       <div class="map">
+        <Land ground={ground} view={view} at={at} />
         <svg
           ref={svg}
           class={isWhole ? "" : "is-near"}
@@ -135,17 +109,6 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
           aria-label={`The way of the party until ${timeOf(now)}. ${alive} foes are alive.`}
           {...moving}
         >
-          {scenery && corner && (
-            <image
-              href={scenery.address}
-              x={corner[0]}
-              y={corner[1]}
-              width={scenery.width * scale}
-              height={scenery.height * scale}
-              preserveAspectRatio="none"
-            />
-          )}
-          {picture && <image class={scenery ? "walkable" : "walkable alone"} href={picture} width={whole.width} height={whole.height} />}
           {withWay && <polyline class="way under" points={line(run.looks.at)} />}
           {withWay && <polyline class="way" points={line(run.looks.at.slice(0, look + 1))} />}
           {over && (

@@ -1,21 +1,17 @@
-// Draws the ground of a continent: pictures of the mountains and of what one can walk on, made once for each landscape.
+// Draws the ground of a continent: a picture of what one can walk on, made once for each landscape.
 
 import { isIn, type Area } from "./continent";
 import { walls } from "./ground";
-import { STEP, type Landscape } from "./landscape";
-import { mountains } from "./terrain";
-import { RIM, edgeWidth } from "./view";
+import type { Landscape } from "./landscape";
+import { edgeWidth, GROUND, UPPER } from "./view";
 import type { Point } from "./world";
 
-/** The ground one can walk on is laid over the mountains, so that they shine through. */
-const WALKABLE = "rgba(236, 226, 204, 0.5)";
-const UPPER = "rgba(157, 184, 255, 0.55)";
-const BEYOND = "rgba(236, 232, 243, 0.1)";
+/** Ground that nobody gets to. */
+const BEYOND = "rgba(236, 232, 243, 0.08)";
 /** So many pixels for one unit of the game has a picture. Seen from closer, the ground is drawn anew. */
 const FINE = 1 / 96;
 
 interface Picture {
-  terrain: OffscreenCanvas;
   walkable: OffscreenCanvas;
   paths: [Path2D, string][];
   edges: Path2D;
@@ -29,15 +25,10 @@ export class Pictures {
     const seen = areas.flatMap((area) => {
       const [x, y] = toScreen({ x: area.x - area.width / 2, y: area.y + area.height / 2 });
       const [wide, high] = [area.width * zoom, area.height * zoom];
-      return area.land && x < width && y < height && x + wide > 0 && y + high > 0 ? [{ x, y, wide, high, picture: this.of(area, area.land), terrain: area.land.terrain }] : [];
+      return area.land && x < width && y < height && x + wide > 0 && y + high > 0 ? [{ x, y, wide, high, picture: this.of(area, area.land) }] : [];
     });
     pen.save();
     pen.imageSmoothingQuality = "high";
-    // First all mountains: where maps overlap, those of one would hide the ground of the other
-    const half = (STEP * zoom) / 2;
-    for (const { x, y, picture, terrain } of seen) {
-      pen.drawImage(picture.terrain, x - half, y - half, terrain.columns * STEP * zoom, terrain.rows * STEP * zoom);
-    }
     for (const { x, y, wide, high, picture } of seen) {
       if (zoom < FINE) {
         pen.drawImage(picture.walkable, x, y, wide, high);
@@ -59,9 +50,9 @@ export class Pictures {
       const walkable = new OffscreenCanvas(Math.max(1, Math.round(area.width * FINE)), Math.max(1, Math.round(area.height * FINE)));
       const pen = walkable.getContext("2d");
       pen?.scale(FINE, FINE);
-      // One pixel, so that narrow ways stay light when the picture gets small
-      if (pen) paint(pen, drawn, 1 / FINE);
-      picture = { terrain: mountains(land.terrain), walkable, ...drawn };
+      // Wider than a pixel, so that narrow ways stay light when the picture gets small
+      if (pen) paint(pen, drawn, 1.5 / FINE);
+      picture = { walkable, ...drawn };
       this.made.set(land, picture);
     }
     return picture;
@@ -74,7 +65,7 @@ function paint(pen: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
     pen.fill(path);
   }
   pen.lineJoin = pen.lineCap = "round";
-  pen.strokeStyle = RIM;
+  pen.strokeStyle = GROUND.edge;
   pen.lineWidth = edge;
   pen.stroke(edges);
 }
@@ -100,7 +91,7 @@ function pathsOf(area: Area, { west, north, pieces }: Landscape): [Path2D, strin
     path.lineTo(p.bottomLeft - west, north - p.bottom);
     path.closePath();
   }
-  return [[beyond, BEYOND], [ground, WALKABLE], [upper, UPPER]];
+  return [[beyond, BEYOND], [ground, GROUND.fill], [upper, UPPER.fill]];
 }
 
 /** The area at a point of the continent. Where some overlap, the one with ground there that can be reached. */

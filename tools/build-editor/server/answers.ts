@@ -4,7 +4,7 @@ import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Facts, Where } from "../src/facts.ts";
-import { ADDRESS, filesForBrowser, LAND, programForBrowser, sendFile } from "./browser.ts";
+import { ADDRESS, filesForBrowser, programForBrowser, sendFile } from "./browser.ts";
 import { readFacts } from "./facts.ts";
 import { programIn, simulate } from "./simulate.ts";
 
@@ -33,10 +33,8 @@ export function answersFrom(home: string, plays: Where): Answers {
       const text = JSON.stringify(await facts());
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(text);
     } else if (plays === "server" && pathname === "/simulate") await simulate(home, request, response);
-    else if (pathname.startsWith(ADDRESS) && (plays === "browser" || pathname.endsWith(LAND))) {
-      // The terrain is for the picture of the map, whoever plays
-      await sendFile(files, pathname.slice(ADDRESS.length), request, response);
-    } else return false;
+    else if (plays === "browser" && pathname.startsWith(ADDRESS)) await sendFile(files, pathname.slice(ADDRESS.length), request, response);
+    else return false;
     return true;
   };
 }

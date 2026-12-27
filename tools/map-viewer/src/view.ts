@@ -4,14 +4,12 @@ import { Camera } from "./camera";
 import type { Area } from "./continent";
 import { walls, type Line } from "./ground";
 import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, type QuestLayer } from "./kinds";
-import { STEP } from "./landscape";
 import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
 import { foeLayerOf, foeLayers, type FoeLayer } from "./missions";
 import type { OutpostKind } from "./outposts";
-import { mountains } from "./terrain";
 import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./world";
 
 /** Each kind can be hidden by itself. */
@@ -36,23 +34,18 @@ export const COLORS = {
 
 /** Around the map, and the edge of dark marks. */
 const SOLID = "#15121c";
-/** Of ground without hills under it. */
-const GROUND = "#8b8478";
-const UPPER = "#8398cc";
+/** The ground that one can walk on, and its edge. Bridges and stairs are blue. */
+export const GROUND = { fill: "#544c6a", edge: "#ece8f3" };
+export const UPPER = { fill: "#4d5c91", edge: "#b9caff" };
+/** Nobody gets there on this map. */
+const BEYOND = { fill: "#33202b", edge: "#a03a46" };
 const LIGHT = "#ece8f3";
 /** Letters on light marks. */
 const INK = "#1d1926";
-/** Where the ground ends. */
-export const RIM = "#0f0c15";
 const FONT = '"IBM Plex Sans", sans-serif';
-/** How much of the hills is left where one cannot walk. */
-const DIM = 0.42;
-/** Undoes that where one can: each color is divided by what is missing to white. Bridges and stairs get some blue. */
-const LIT = "rgb(156, 150, 144)";
-const LIT_UPPER = "rgb(130, 148, 190)";
 
 /** How wide the edge of the ground is drawn, in pixels: wider from closer, and never too thin to see. */
-export const edgeWidth = (zoom: number) => Math.min(4, Math.max(1.2, zoom * 30));
+export const edgeWidth = (zoom: number) => Math.min(3, Math.max(1.2, zoom * 25));
 
 export const LAYERS: Layer[] = [
   ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", ...foeLayers, "patrols", "notes", "bosses", "shrines", "animals", "beyond",
@@ -103,6 +96,8 @@ export const exitName = ({ number, to }: GameMap["exits"][number]) => `Exit ${nu
 
 /** From this zoom on, the marks of a continent have names. */
 const CLOSE = 0.012;
+/** Below this one, it only has the marks of its towns and dots for foes. All others would cover the ground. */
+const OVERVIEW = 0.005;
 
 /** The name of the land, because its towns are small. World lists it first if the wiki knows it. */
 export function areaName({ maps }: Area): string {
@@ -117,8 +112,6 @@ interface Drawing {
   groundEdge: Path2D;
   upperEdge: Path2D;
   beyondEdge: Path2D;
-  /** One pixel for each height */
-  hills: OffscreenCanvas | null;
 }
 
 export class View {
@@ -180,7 +173,7 @@ export class View {
   setDeep(deep: boolean) {
     const map = this.map;
     if (deep && map) {
-      this.scene ??= new Scene(this.back, { solid: SOLID, ground: "#b5ab9b", upper: UPPER, beyond: COLORS.beyond, edge: RIM });
+      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND.fill, upper: UPPER.fill, beyond: "#6b3540", edge: "#a79fbc" });
       if (!this.relief) {
         this.relief = new Relief(map.pieces, map.links, map.heights, map.beyond);
         this.scene.show(this.relief);
@@ -427,10 +420,16 @@ export class View {
     return { reach, high, all: Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * (2 * reach + 1)) };
   }
 
+  private get isOverview() {
+    return (this.map?.areas.length ?? 0) > 0 && this.zoom < OVERVIEW;
+  }
+
   private marks(): Place[] {
     const map = this.map;
     if (!map) return [];
     const on = <T>(layer: Layer, all: T[]) => (this.shown.has(layer) ? all : []);
+    const outposts = map.outposts.filter(({ kind }) => this.shown.has(OUTPOST_LAYERS[kind])).map((at) => ({ kind: "outpost", at }) as const);
+    if (this.isOverview) return outposts;
     // The last ones are drawn on top
     return [
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
@@ -441,7 +440,7 @@ export class View {
       ...this.npcs().map((at) => ({ kind: "npc", at }) as const),
       ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
-      ...map.outposts.filter(({ kind }) => this.shown.has(OUTPOST_LAYERS[kind])).map((at) => ({ kind: "outpost", at }) as const),
+      ...outposts,
     ];
   }
 
@@ -465,30 +464,20 @@ export class View {
       return;
     }
 
-    if (map.land && drawing.hills) {
-      const [x, y] = this.toScreen({ x: map.land.west - STEP / 2, y: map.land.north + STEP / 2 });
-      pen.globalAlpha = DIM;
-      pen.imageSmoothingQuality = "high";
-      pen.drawImage(drawing.hills, x, y, drawing.hills.width * STEP * zoom, drawing.hills.height * STEP * zoom);
-      pen.globalAlpha = 1;
-    }
     // The ground is drawn in units of the game, where y grows to the north
     pen.save();
     pen.translate(this.width / 2, this.height / 2);
     pen.scale(zoom, -zoom);
     pen.translate(-this.center.x, -this.center.y);
     pen.lineWidth = edgeWidth(zoom) / zoom;
-    const hasHills = drawing.hills !== null;
-    for (const [area, edge, color, line] of [
-      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, "rgba(160, 58, 70, 0.4)", COLORS.beyond] as const] : []),
-      [drawing.ground, drawing.groundEdge, hasHills ? LIT : GROUND, "rgba(236, 232, 243, 0.7)"],
-      [drawing.upper, drawing.upperEdge, hasHills ? LIT_UPPER : UPPER, "rgba(157, 184, 255, 0.9)"],
+    for (const [area, edge, look] of [
+      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, BEYOND] as const] : []),
+      [drawing.ground, drawing.groundEdge, GROUND],
+      [drawing.upper, drawing.upperEdge, UPPER],
     ] as const) {
-      pen.globalCompositeOperation = hasHills && area !== drawing.beyond ? "color-dodge" : "source-over";
-      pen.fillStyle = color;
+      pen.fillStyle = look.fill;
       pen.fill(area);
-      pen.globalCompositeOperation = "source-over";
-      pen.strokeStyle = line;
+      pen.strokeStyle = look.edge;
       pen.stroke(edge);
     }
     pen.restore();
@@ -496,9 +485,10 @@ export class View {
   }
 
   private drawMarks(zoom: number) {
-    const together = this.groups();
+    if (this.isOverview) this.dots();
+    const together = this.isOverview ? [] : this.groups();
     for (const group of together) this.outline(group);
-    if (this.shown.has("patrols")) {
+    if (this.shown.has("patrols") && !this.isOverview) {
       for (const npc of this.npcs()) this.patrol(npc.patrol, `color-mix(in srgb, ${lookOf(npc.kind).color} 50%, white)`);
       for (const group of together) this.patrol(group.patrol, COLORS.foes);
     }
@@ -512,6 +502,16 @@ export class View {
     if (this.chosen?.kind === "foe" || this.chosen?.kind === "group") this.cameFrom(this.chosen);
     this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
     this.drawn(zoom);
+  }
+
+  /** Where foes are, from far away. */
+  private dots() {
+    const { pen } = this;
+    pen.fillStyle = COLORS.foes;
+    for (const foe of this.groups().flatMap((group) => group.foes)) {
+      const [x, y] = this.toScreen(foe);
+      pen.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
+    }
   }
 
   private isSeen(at: Point) {
@@ -909,7 +909,6 @@ function prepare(map: GameMap): Drawing {
   const drawing = {
     ground: new Path2D(), upper: new Path2D(), beyond: new Path2D(),
     groundEdge: new Path2D(), upperEdge: new Path2D(), beyondEdge: new Path2D(),
-    hills: map.land && mountains(map.land.terrain),
   };
   for (const [place, p] of map.pieces) {
     const path = map.beyond.has(place) ? drawing.beyond : p.plane === 0 ? drawing.ground : drawing.upper;

@@ -249,8 +249,6 @@ export interface GameMap {
   areas: Area[];
   /** Whether the ground was recorded, or comes from the files of the game */
   recorded: boolean;
-  /** The hills under the ground of a map. Null for a continent, or if ground.db does not have them */
-  land: Pick<Landscape, "west" | "north" | "terrain"> | null;
 }
 
 /** The exits of each map by its number, as [x, y]. From GWToolboxpp, see NOTICE.md. */
@@ -404,7 +402,7 @@ export class World {
     }
     return {
       id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
-      doors: [], npcs, groups, notes, shrines, outposts, animals, tameable: [], areas, recorded: false, land: null,
+      doors: [], npcs, groups, notes, shrines, outposts, animals, tameable: [], areas, recorded: false,
       bosses: this.bosses("p.continent = ?", bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
     };
   }
@@ -591,7 +589,6 @@ export class World {
       tameable: this.tameable(id),
       areas: [],
       recorded: true,
-      land: null,
     };
     const recorded = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
     // A mission is on other ground than its outpost, where the NPCs are
@@ -620,7 +617,6 @@ export class World {
     const doors = this.doors(id, map.pieces, out);
     const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
     const land = place && (await this.landscape(Number(place.landscape)));
-    if (land) map.land = land;
     if (land) map.outposts = this.outposts(Number(place.landscape), land).filter((outpost) => outpost.map !== id);
     const shrines = (place ? this.shrines(Number(place.landscape)) : []).map((at) => ({ ...at, beyond: out.size > 0 && !isNear(near, at, BESIDE_SHRINE) }));
     return { ...map, beyond: out, doors, shrines, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit), to: this.behind(id, exit) })) };

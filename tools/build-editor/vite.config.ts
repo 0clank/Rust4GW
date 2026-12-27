@@ -18,6 +18,6 @@ export default defineConfig({
   plugins: [server()],
   appType: "mpa",
   // The map viewer has 5173
-  // The picture of the terrain is made as in there
+  // The outline of the ground is found as in there
   server: { port: 5180, strictPort: true, fs: { allow: [".", "../map-viewer/src"] } },
 });

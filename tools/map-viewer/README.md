@@ -16,8 +16,8 @@ and Escape stops it.
 The field at the top left finds a map by its name, its number or what it is, such as `nahpui`, `265` or `mission`. Layers are on the
 left, and what is on the map is on the right. On a phone, they open below the map with the buttons at the bottom.
 
-The buttons below the field show all maps of a continent beside each other, with mountains, recorded foes
-and the bosses with an elite skill:
+The buttons below the field show all maps of a continent beside each other. From far away they have their towns, and small dots for
+recorded foes. From closer there are also NPCs, shrines, and the bosses with an elite skill:
 
 - `#cantha` at the end of the address opens Cantha. The others are `#tyria`, `#elona`, `#torment` and `#mists`.
 - A click shows which map is there, its own X and Y for a bot, and buttons that open the map.
@@ -42,7 +42,7 @@ is one whose mission has another number, or is not in the database. On a map tha
 A map without foes has a button to the one on the same ground that has some.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map, `3` for 3D, Escape, and `Ctrl F` to find a map.
-- The hills of `ground.db` are drawn below the ground, and what can be walked on is lit. "Foes" on the right counts each kind, and
+- What can be walked on is one plain color with a light outline, and bridges and stairs are blue. "Foes" on the right counts each kind, and
   each click on one goes to the next that stands on the map.
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
   turns the map, as do Q, E, R and F. Without recorded

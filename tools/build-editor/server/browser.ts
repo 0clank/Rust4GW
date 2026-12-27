@@ -9,12 +9,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import initSqlJs, { type Database } from "sql.js";
-import type { Land } from "../src/land.ts";
 
 /** All of them are below this address. */
 export const ADDRESS = "/simulation/";
-/** Behind the number of a map: its terrain. */
-export const LAND = "/land.json";
 const BUILD = "tools/web-simulation/build.sh";
 /** What `BUILD` makes. `home` is the folder of the repository. */
 export const programForBrowser = (home: string) => join(home, "target/wasm32-wasip1/release/simulation.wasm");
@@ -71,14 +68,6 @@ export async function readTexts(home: string): Promise<Record<string, string>> {
   return texts;
 }
 
-/** The terrain of a map, for the picture under a simulation. `null` if it is not known. */
-function landOf(db: Database, map: number): Land | null {
-  const [row] = db.exec(`SELECT l.west, l.north, columns, terrain FROM landscape l JOIN map_place ON landscape = file WHERE map = ${map}`)[0]?.values ?? [];
-  if (!row) return null;
-  const [west, north, columns, terrain] = row;
-  return { west: Number(west), north: Number(north), columns: Number(columns), terrain: Buffer.from(terrain as Uint8Array).toString("base64") };
-}
-
 /** The files by their names, or `null` if there is none with this name. `maps` gives the IDs of those that can be played. */
 export function filesForBrowser(home: string, maps: () => Promise<number[]>): (name: string) => Promise<Packed | null> {
   const world = (name: string) => join(home, "world", name);
@@ -104,17 +93,11 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
       const changes = RECORDED_GROUND.map((table) => `DELETE FROM ${table} WHERE map NOT IN (${known})`);
       return keep(`${name} with ${known}`, [world(name)], () => smaller(world(name), ...changes));
     }
-    const [, map, of] = /^(\d{1,6})\/(ground\.db|props\.db|land\.json)$/.exec(name) ?? [];
+    const [, map, of] = /^(\d{1,6})\/(ground|props)\.db$/.exec(name) ?? [];
     if (!map || !(await maps()).includes(Number(map))) return null;
-    if (of === "land.json") {
-      return keep(name, [world("ground.db")], async () => {
-        const land = await withCopy(world("ground.db"), (db) => landOf(db, Number(map)));
-        return packed("application/json", Buffer.from(JSON.stringify(land)));
-      });
-    }
     return keep(name, [world("ground.db"), world("props.db")], async () => {
       const place = `SELECT landscape FROM map_place WHERE map = ${map}`;
-      if (of === "ground.db") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${place})`);
+      if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${place})`);
       const landscape = await withCopy(world("ground.db"), (db) => Number(db.exec(place)[0]?.values[0]?.[0] ?? -1));
       return smaller(world("props.db"), `DELETE FROM props WHERE landscape <> ${landscape}`);
     });

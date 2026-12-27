@@ -10,8 +10,7 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears a map or plays a mission, in normal or hard mode, once or up to 20 times. The statistics show how it ended
   and why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
-  On the map with its terrain foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes
-  killed look different.
+  On the map foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes killed look different.
   [Everything in detail](#everything-in-detail) has a page of its own.
 - **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
   the own computer there are also some teams that fail, to try the simulation. "Experimental & for fun" has teams and builds for the player
@@ -67,8 +66,8 @@ Pictures, costs and descriptions of skills are shown as the Guild Wars Wiki has 
 they are kept neither in this repository nor by the server of the page. Until the wiki has answered, or without it, the page shows initials,
 and costs and effects as the database has them. Searching, sorting and the simulation always go by the database.
 
-The terrain under the results is from `world/ground.db`. The server sends that of one map (`server/browser.ts`), and it is drawn with the code
-of the map viewer (`src/land.ts`), so that both look the same.
+The map under the results is drawn as in the map viewer: plain ground with an outline. The simulation tells which pieces of ground there are, and
+`src/outline.ts` finds out where they end.
 
 Which maps and missions can be chosen, `mcp playable` says: those with recorded foes, and those with a file in `world/missions`. A new one is
 there when the page is loaded again. While the program is not built, the page has the maps of the database, but no missions.

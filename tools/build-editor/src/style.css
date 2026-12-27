@@ -510,8 +510,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 .map svg:not(.icon) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 .map .is-near { cursor: grab; touch-action: none; }
 .map .is-near:active { cursor: grabbing; }
-.map .walkable { opacity: 0.4; }
-.map .walkable.alone { opacity: 0.26; }
+/* As in the map viewer */
+.map .land { pointer-events: none; }
+.map .pieces { fill: #544c6a; }
+.map .edges { fill: none; stroke: #ece8f3; stroke-width: 1.3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .map :is(.way, .foe, .party, .shrine, .death, .here) { vector-effect: non-scaling-stroke; }
 .map .way { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linejoin: round; pointer-events: none; }
 .map .way.under { stroke-width: 1.6; opacity: 0.55; }

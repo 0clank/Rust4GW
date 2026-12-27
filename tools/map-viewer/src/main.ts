@@ -166,7 +166,7 @@ function showWhat(entry: MapEntry | undefined) {
 }
 
 function aboutOf(map: GameMap): string {
-  if (map.areas.length > 0) return "Click on a map to open it. Foes are drawn where a visit was recorded, bosses from a list.";
+  if (map.areas.length > 0) return "Click on a map to open it. Come closer to see NPCs, shrines and all others. Foes are drawn where a visit was recorded, bosses from a list.";
   const about = [map.region ? `${map.region}.` : ""];
   if (map.pieces.size === 0) about.push("The ground of this map is not known, so only places are drawn.");
   else if (map.heights.size === 0) about.push("Its heights are not recorded, so there is no 3D view. Go there once with Record on.");
