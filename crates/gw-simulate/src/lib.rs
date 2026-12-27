@@ -18,6 +18,7 @@ mod effects;
 mod events;
 mod farms;
 mod few_effects;
+pub mod fight;
 mod gear;
 mod ground;
 mod last_effects;
@@ -408,12 +409,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         Some(team) => loader.chosen_party(team)?,
         None => loader.party(options.team.as_deref())?,
     };
-    let titles = loader.title_stays()?;
-    let food = loader.food()?;
-    let feast = gw_data::ITEMS.id(FEAST).ok_or("there is no feast")?;
-    let feast = food.iter().fold(Stuff::new(feast), |feast, (effect, _)| {
-        feast.own_effect(*effect, FEAST_LASTS)
-    });
+    let table = Table::of(&loader)?;
     let given = options.with.iter().map(|name| loader.given(name));
     let given = given.collect::<Answer<Vec<_>>>()?;
     let stones = options.stones.iter();
@@ -451,32 +447,16 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         choices.skill_rules = rules.clone();
         choices.known_foes = known_foes.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
-        choices.allowed.feast = !food.is_empty();
+        choices.allowed.feast = table.has_food();
         let bot = match &way {
             Some(_) => JsonBot::on_its_map(&file, choices),
             None => JsonBot::new(&file, choices),
         };
         let bot = bot.map_err(|it| format!("{it:?}"))?;
-        let scenario = Scenario::new(map.build()).player(party.0.clone());
-        let scenario = scenario
-            .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
-            .sleeps_longer(SLEEPS_LONGER)
-            .ping_varies(PING_VARIES)
-            .shows_ready_after(SHOWS_READY_AFTER);
-        let mut scenario = portals::behind(&map.portals, scenario);
+        let mut scenario = table.scenario(&map, &party, !options.normal);
         if let Some((told, _)) = &map.mission {
             scenario = scenario.map(Map::outpost(told.leads_to, Position::default()));
         }
-        for (hero, character) in &party.1 {
-            scenario = scenario.hero(*hero, character.clone());
-        }
-        for (title, skill, stay) in &titles {
-            scenario = scenario.title_gives(*title, *skill, stay.clone());
-        }
-        for (effect, stay) in &food {
-            scenario = scenario.food_gives(*effect, stay.clone());
-        }
-        scenario = scenario.carries(feast.clone().stack(FEASTS));
         for skill in &given {
             scenario = scenario.party_begins_with(skill.clone());
         }
@@ -486,10 +466,6 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         if let Some(ghost) = &ghost {
             scenario = scenario.ghost(ghost.clone());
         }
-        let scenario = match options.normal {
-            true => scenario,
-            false => scenario.hard_mode(),
-        };
         let sim = scenario.seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
         let walked = Arc::new(Mutex::new(Vec::new()));
@@ -894,6 +870,60 @@ impl Place {
             true => map.shrine(*at),
             false => map.sleeping_shrine(*at, self.shrines_wake),
         })
+    }
+}
+
+/// The player and the heroes.
+type Party = (Character, Vec<(HeroId, Character)>);
+
+/// What everybody begins with, on any map.
+struct Table {
+    titles: Vec<(TitleId, SkillId, Stay)>,
+    food: Vec<(SkillId, Stay)>,
+    feast: Stuff,
+}
+
+impl Table {
+    fn of(loader: &Loader) -> Answer<Self> {
+        let titles = loader.title_stays()?;
+        let food = loader.food()?;
+        let feast = gw_data::ITEMS.id(FEAST).ok_or("there is no feast")?;
+        let feast = food.iter().fold(Stuff::new(feast), |feast, (effect, _)| {
+            feast.own_effect(*effect, FEAST_LASTS)
+        });
+        Ok(Self {
+            titles,
+            food,
+            feast,
+        })
+    }
+
+    fn has_food(&self) -> bool {
+        !self.food.is_empty()
+    }
+
+    fn scenario(&self, map: &Place, party: &Party, is_hard: bool) -> Scenario {
+        let scenario = Scenario::new(map.build()).player(party.0.clone());
+        let scenario = scenario
+            .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
+            .sleeps_longer(SLEEPS_LONGER)
+            .ping_varies(PING_VARIES)
+            .shows_ready_after(SHOWS_READY_AFTER);
+        let mut scenario = portals::behind(&map.portals, scenario);
+        for (hero, character) in &party.1 {
+            scenario = scenario.hero(*hero, character.clone());
+        }
+        for (title, skill, stay) in &self.titles {
+            scenario = scenario.title_gives(*title, *skill, stay.clone());
+        }
+        for (effect, stay) in &self.food {
+            scenario = scenario.food_gives(*effect, stay.clone());
+        }
+        let scenario = scenario.carries(self.feast.clone().stack(FEASTS));
+        match is_hard {
+            true => scenario.hard_mode(),
+            false => scenario,
+        }
     }
 }
 
@@ -1740,11 +1770,15 @@ impl<'a> Loader<'a> {
     }
 
     /// The player and the heroes of a recording, or without one those with the builds that were seen most in all recordings.
-    fn party(&mut self, team: Option<&Path>) -> Answer<(Character, Vec<(HeroId, Character)>)> {
-        let (builds, heroes) = match team {
-            Some(recording) => (world::team(self.home, recording)?, usize::MAX),
-            None => (world::builds(self.home)?, HEROES),
-        };
+    fn party(&mut self, team: Option<&Path>) -> Answer<Party> {
+        match team {
+            Some(recording) => self.party_of(&world::team(self.home, recording)?, usize::MAX),
+            None => self.party_of(&world::builds(self.home)?, HEROES),
+        }
+    }
+
+    /// The first player among them, and so many of the heroes.
+    fn party_of(&mut self, builds: &[SeenBuild], heroes: usize) -> Answer<Party> {
         let consumables = self.used()?;
         let player = builds.iter().find(|build| !build.is_hero);
         let player = player.ok_or("no party was recorded yet")?;
