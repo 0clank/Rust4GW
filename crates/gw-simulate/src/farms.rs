@@ -107,6 +107,8 @@ pub fn switch_off(file: &File, heroes: &mut [(HeroId, Character)]) {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use gw_data::connections;
 
     use super::super::{Loader, Options, run};
@@ -146,16 +148,39 @@ mod tests {
          "ranks": {"Command": 12, "Leadership": 8, "Restoration Magic": 10}, "health": 505, "energy": 30,
          "energy_without_weapon": null, "bow": null, "worn": []}]}"#;
 
+    /// What `mcp simulate Mantids` prints about so many runs with this party.
+    fn played(party: &str, runs: u32) -> String {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = (std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let file = std::env::temp_dir().join(format!("mantids-{}-{}.json", number.0, number.1));
+        std::fs::write(&file, party).unwrap();
+        let runs = runs.to_string();
+        let order = [
+            "Mantids",
+            "--runs",
+            &runs,
+            "--party",
+            file.to_str().unwrap(),
+        ];
+        let options = Options::read(order.map(str::to_owned).into_iter()).unwrap();
+        let told = run(&home(), &options);
+        std::fs::remove_file(&file).unwrap();
+        told.unwrap()
+    }
+
+    /// Whoever takes Shadow Form off the bar in the build editor wants to see what happens then.
+    #[test]
+    fn a_farm_ends_with_the_death_of_the_player() {
+        let told = played(&PARTY.replace("456, 826,", "456, 0,"), 1);
+        assert!(told.contains("the player died"), "{told}");
+        assert!(told.contains(" 0 foes killed, 20 left"), "{told}");
+        assert!(told.contains(" 1 of the party died"), "{told}");
+    }
+
     /// In ten recorded runs 11 to 20 of the 20 mantids were killed, and the player lived.
     #[test]
     fn a_farm_kills_the_foes_that_it_pulls() {
-        let party = std::env::temp_dir().join(format!("mantids-{}.json", std::process::id()));
-        std::fs::write(&party, PARTY).unwrap();
-        let order = ["Mantids", "--runs", "6", "--party", party.to_str().unwrap()];
-        let options = Options::read(order.map(str::to_owned).into_iter()).unwrap();
-        let told = run(&home(), &options);
-        std::fs::remove_file(&party).unwrap();
-        let told = told.unwrap();
+        let told = played(PARTY, 6);
         let runs = told.lines().filter(|it| it.starts_with("Run "));
         let runs = runs.map(|run| {
             let mut numbers = run.split(' ').filter_map(|it| it.parse::<u32>().ok());

@@ -369,6 +369,8 @@ impl Options {
     }
 }
 
+const UNTIL_DEAD: Duration = Duration::from_secs(2);
+
 /// Runs of different versions cannot be compared, see `docs/versions.md`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -506,6 +508,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         });
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
+        // Some bots stop as soon as the player has no health, a moment before it is dead
+        if session
+            .player()
+            .is_ok_and(|me| me.has_no_health() && !me.is_dead())
+        {
+            let _ = session.sleep(UNTIL_DEAD);
+        }
         let mut run = Run::read(&sim.log(), size);
         let walked = walked.lock().map_err(|error| error.to_string())?;
         run.add_way(&walked);
