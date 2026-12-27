@@ -342,6 +342,11 @@ struct Places {
     all: Vec<Place>,
 }
 
+/// Somebody has begun to use a skill. There are so many of them that they are hidden at first.
+pub fn is_skill(line: &Line) -> bool {
+    line.kind == Kind::Message(Level::Debug)
+}
+
 impl Replay {
     pub fn read(path: &Path) -> io::Result<Self> {
         let mut reader = Reader::default();
@@ -378,12 +383,27 @@ impl Replay {
         after.saturating_sub(1)
     }
 
-    /// The last line that has happened by then.
-    pub fn line_at(&self, t: u64) -> Option<usize> {
+    /// The last line that has happened by then. Skills count only if they are shown.
+    pub fn line_at(&self, t: u64, with_skills: bool) -> Option<usize> {
         let after = self
             .lines
             .partition_point(|line| line.at.as_millis() as u64 <= t);
-        after.checked_sub(1)
+        self.shown_before(after, with_skills).next()
+    }
+
+    /// The first of the `most` shown lines above this one, or this one if there are none.
+    pub fn line_above(&self, line: usize, most: usize, with_skills: bool) -> usize {
+        let above = self.shown_before(line, with_skills).take(most);
+        above.last().unwrap_or(line)
+    }
+
+    /// Backwards.
+    fn shown_before(&self, end: usize, with_skills: bool) -> impl Iterator<Item = usize> {
+        let lines = self.lines.get(..end).unwrap_or_default();
+        let is_shown = move |line: &Line| with_skills || !is_skill(line);
+        (0..lines.len())
+            .rev()
+            .filter(move |&at| is_shown(&lines[at]))
     }
 
     /// `None` as long as nobody has seen the player.

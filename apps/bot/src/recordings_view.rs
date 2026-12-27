@@ -8,17 +8,16 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, Div, Entity, FontWeight, KeyDownEvent,
-    ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels,
-    Role, SharedString, Stateful, UniformListScrollHandle, Window, canvas, div, list, point,
-    prelude::*, px, relative, rgb, rgba, uniform_list,
+    ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
+    Pixels, Role, SharedString, Stateful, UniformListScrollHandle, Window, canvas, div, list,
+    point, prelude::*, px, relative, rgb, rgba, uniform_list,
 };
-use gw_core::Level;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::hub::{Column, Hub};
-use crate::log::{Kind, clock};
-use crate::replay::{End, MemberNow, Replay, SPEEDS, Summary};
+use crate::log::{Line, clock};
+use crate::replay::{End, MemberNow, Replay, SPEEDS, Summary, is_skill};
 use crate::search::Search;
 use crate::style::{
     self, GAP, Look, button, choice, choices, hint, named_switch, number, pane, pane_head,
@@ -28,6 +27,8 @@ use crate::view::{HubView, log_line};
 
 /// The panes beside a large map.
 const SIDE: f32 = 300.;
+/// So many lines of the log stand above the one of this moment.
+const ABOVE: usize = 4;
 /// The keys and buttons that go back and forth.
 pub const SKIP: Duration = Duration::from_secs(10);
 
@@ -865,6 +866,7 @@ impl HubView {
             Self::on_replay(cx, |this| {
                 this.recordings.shows_skills ^= true;
                 this.recordings.lines.remeasure();
+                this.recordings.reached.1 = None;
             }),
         )
     }
@@ -877,12 +879,16 @@ impl HubView {
             page.lines.reset(replay.map_or(0, |it| it.lines.len()));
             page.reached = (path, None);
         }
-        let line = replay.and_then(|it| it.line_at(at));
+        let Some(replay) = replay else { return };
+        let line = replay.line_at(at, page.shows_skills);
         if line != page.reached.1 {
             page.reached.1 = line;
-            if let Some(line) = line {
-                page.lines.scroll_to_reveal_item(line);
-            }
+            // How high the lines in between are is not known if they were never on the screen, so it counts them
+            let item_ix = line.map_or(0, |it| replay.line_above(it, ABOVE, page.shows_skills));
+            page.lines.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(0.),
+            });
         }
     }
 
@@ -893,9 +899,8 @@ impl HubView {
                 let Some(Ok(replay)) = this.hub.replay() else {
                     return div().into_any_element();
                 };
-                let is_shown =
-                    |kind| this.recordings.shows_skills || kind != Kind::Message(Level::Debug);
-                let Some(line) = replay.lines.get(place).filter(|line| is_shown(line.kind)) else {
+                let is_shown = |line: &&Line| this.recordings.shows_skills || !is_skill(line);
+                let Some(line) = replay.lines.get(place).filter(is_shown) else {
                     return div().into_any_element();
                 };
                 let t = line.at.as_millis() as u64;

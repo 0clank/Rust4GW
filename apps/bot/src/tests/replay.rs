@@ -305,10 +305,34 @@ fn the_log_uses_names_that_came_later() {
         (replay.kills.as_slice(), replay.deaths.as_slice()),
         (&[68_000][..], &[67_000][..])
     );
-    assert_eq!(replay.line_at(67_500), Some(2));
+    assert_eq!(replay.line_at(67_500, true), Some(2));
 
     let unnamed = File::with(&run()).replay();
     assert_eq!(texts(&unnamed)[3], "A level 20 Ranger was killed");
+}
+
+#[test]
+fn the_log_goes_on_from_line_to_line_without_the_hidden_skills() {
+    let casts = || What::Casts {
+        agent: HERO,
+        skill: 1,
+        name: None,
+    };
+    let mut lines = run();
+    // Olias dies at 67 seconds, and the foe at 68
+    lines.insert(15, (68_500, casts()));
+    lines.insert(15, (68_500, casts()));
+    let replay = File::with(&lines).replay();
+    let killed = 3;
+    assert_eq!(texts(&replay)[killed], "A level 20 Ranger was killed");
+    assert_eq!(replay.line_at(68_500, false), Some(killed));
+    assert_eq!(replay.line_at(68_500, true), Some(killed + 2));
+
+    let finished = replay.lines.len() - 1;
+    assert_eq!(replay.line_above(finished, 2, false), killed - 1);
+    assert_eq!(replay.line_above(finished, 2, true), killed + 1);
+    // Nothing is above the first one
+    assert_eq!(replay.line_above(0, 2, false), 0);
 }
 
 #[test]
