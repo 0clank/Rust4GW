@@ -3,7 +3,7 @@
 import type { Skill } from "./facts";
 import { readTemplate, writeTemplate } from "./template";
 import { capital, type Game, type Numbers } from "./numbers";
-import { noArmor, PIECES, withSet, type Held, type Member, type OtherSet, type Use } from "./team";
+import { noArmor, PIECES, withSet, type Held, type Member, type OtherSet, type Team, type Use } from "./team";
 
 const MOST_PVE_ONLY = 3;
 
@@ -147,4 +147,23 @@ export function weakness(game: Game, held: Held, ranks: Numbers["ranks"]): strin
   ];
   const has = ranks[held.attribute!]?.total ?? 0;
   return `The ${held.weapon} ${changes.filter(Boolean).join(" and ")}. It needs ${held.needs} ${held.attribute}, and the rank is ${has}.`;
+}
+
+export interface Warnings {
+  /** What the game would not allow. */
+  wrong: string[];
+  /** What is weaker than it could be. */
+  less: string[];
+}
+
+export function warningsOf(game: Game, team: Team): Warnings {
+  const map = game.facts.maps.find((it) => it.id === team.map);
+  const tooMany =
+    map?.party && team.members.length > map.party ? [`Only ${map.party} can go into ${map.name}, and this team has ${team.members.length}`] : [];
+  const wrong = team.members.flatMap((it) => mistakes(game, it).map((text) => `${it.name}: ${text}`));
+  const less = team.members.flatMap((it) => {
+    const { ranks } = game.numbers(team, it);
+    return [it.main, it.off].flatMap((held) => (held && weakness(game, held, ranks)) ?? []).map((text) => `${it.name}: ${text}`);
+  });
+  return { wrong: [...tooMany, ...wrong], less };
 }

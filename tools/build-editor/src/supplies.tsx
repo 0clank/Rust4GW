@@ -22,7 +22,43 @@ function Check(props: { name: string; words: string; checked: boolean; toggle: (
   );
 }
 
-export function Supplies({ game, team, change }: { game: Game; team: Team; change: (team: Team) => void }) {
+interface Props {
+  game: Game;
+  team: Team;
+  change: (team: Team) => void;
+}
+
+/** Only what is used, beside the member. */
+export function Used({ game, team, change, edit }: Props & { edit: () => void }) {
+  const all = [
+    ...team.consumables.map((it) => ({
+      name: game.consumables.get(it)?.item ?? `Effect ${it}`,
+      without: { ...team, consumables: toggled(team.consumables, it) },
+    })),
+    ...team.blessings.map((it) => ({ name: blessingName(it), without: { ...team, blessings: toggled(team.blessings, it) } })),
+    ...team.stones.map((it) => ({ name: nameOfStone(it), without: { ...team, stones: toggled(team.stones, it) } })),
+  ];
+  return (
+    <section class="pane used" aria-label="Food and buffs">
+      <div class="head">
+        <h2>Food and buffs</h2>
+        <small>{all.length > 0 ? "used all the time" : "none"}</small>
+        <button type="button" class="ghost last" onClick={edit}>
+          Edit
+        </button>
+      </div>
+      {all.length > 0 && (
+        <ul class="body">
+          {all.map(({ name, without }) => (
+            <Check key={name} name={name} words="" checked toggle={() => change(without)} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function Supplies({ game, team, change, close }: Props & { close: () => void }) {
   const consumable = (it: Consumable) => (
     <Check
       key={it.effect}
@@ -34,9 +70,14 @@ export function Supplies({ game, team, change }: { game: Game; team: Team; chang
   );
   const { basics, consumables, stones } = game.facts;
   return (
-    <div class="supplies">
-      <h2>Food and buffs</h2>
-      <p>The team uses them again as soon as they run out. The numbers of the members already count them.</p>
+    <section class="pane supplies" aria-label="Food and buffs">
+      <div class="head">
+        <h2>Food and buffs</h2>
+        <button type="button" class="ghost last" onClick={close}>
+          Back to the skills
+        </button>
+      </div>
+      <p class="quiet">The team uses them again as soon as they run out. The numbers of the members already count them.</p>
       <div class="columns">
         <section>
           <h3>For the whole party</h3>
@@ -97,6 +138,6 @@ export function Supplies({ game, team, change }: { game: Game; team: Team; chang
           </ul>
         </section>
       </div>
-    </div>
+    </section>
   );
 }

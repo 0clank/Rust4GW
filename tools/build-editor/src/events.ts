@@ -222,7 +222,7 @@ export interface Part {
 }
 
 /** The fight at this time, also a little before it and after it, as in statistics.rs. */
-function fightAt(fights: Fight[], t: number): Fight | undefined {
+export function fightAt(fights: Fight[], t: number): Fight | undefined {
   const next = fights.findIndex((it) => it.to >= t);
   const comes = next < 0 ? undefined : fights[next]!;
   const last = next < 0 ? fights.at(-1) : fights[next - 1];
@@ -284,6 +284,16 @@ export function aliveIn(part: Part, member: number): Span[] {
       since = Math.max(since, again);
     }
     if (since < to) all.push([since, to]);
+  }
+  return all;
+}
+
+/** What each member did in each fight: points of damage, by the place of the member and then of the fight. */
+export function damageInFights(run: Run): number[][] {
+  const all = run.members.map(() => run.fights.map(() => 0));
+  for (const { t, by, points, isOnMember } of told(run).blows) {
+    const fight = by.is === "member" && !isOnMember ? fightAt(run.fights, t) : undefined;
+    if (fight) all[by.member]![run.fights.indexOf(fight)]! += points;
   }
   return all;
 }

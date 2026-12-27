@@ -1,7 +1,7 @@
 // The small pieces that the whole page is made of: skills with their pictures, costs, bars, and the card beside the mouse.
 
-import type { ComponentChildren, TargetedFocusEvent, TargetedPointerEvent } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren, RefObject, TargetedFocusEvent, TargetedPointerEvent } from "preact";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Effect, Grows, Skill } from "./facts";
 import { capital, type Game, type Numbers, type Sum } from "./numbers";
 import type { Team } from "./team";
@@ -59,10 +59,9 @@ const WORDS: Record<Cost, string> = {
   recharge: "Seconds to recharge",
 };
 
-/** What it costs to use a skill, and how long it takes. From the wiki, and until it has answered from the database. */
-export function Costs({ skill }: { skill: Skill }) {
+/** Becomes true once this is near the visible part of the page. */
+export function useSeen(box: RefObject<Element | null>): boolean {
   const [isSeen, setSeen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const own = box.current!;
     watched.set(own, () => {
@@ -72,18 +71,33 @@ export function Costs({ skill }: { skill: Skill }) {
     watcher.observe(own);
     return () => watcher.unobserve(own);
   }, []);
-  const costs: Partial<Record<Cost, string | number | null>> = useWiki(skill.name, isSeen)?.costs ?? skill;
+  return isSeen;
+}
+
+/** From the wiki, and until it has answered from the database. */
+export type Prices = Partial<Record<Cost, string | number | null>>;
+
+export function CostList({ prices, of = COSTS }: { prices: Prices; of?: readonly Cost[] }) {
+  return of
+    .filter((it) => prices[it])
+    .map((it) => {
+      const value = `${prices[it]}${it === "sacrifice" ? "%" : ""}`;
+      return (
+        <span key={it} title={`${WORDS[it]}: ${value}`}>
+          <Sign of={it} />
+          {value}
+        </span>
+      );
+    });
+}
+
+/** What it costs to use a skill, and how long it takes. */
+export function Costs({ skill }: { skill: Skill }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const isSeen = useSeen(box);
   return (
     <span class="costs" ref={box}>
-      {COSTS.filter((it) => costs[it]).map((it) => {
-        const value = `${costs[it]}${it === "sacrifice" ? "%" : ""}`;
-        return (
-          <span key={it} title={`${WORDS[it]}: ${value}`}>
-            <Sign of={it} />
-            {value}
-          </span>
-        );
-      })}
+      <CostList prices={useWiki(skill.name, isSeen)?.costs ?? skill} />
     </span>
   );
 }
@@ -190,6 +204,9 @@ interface Hint {
 }
 let show: (hint: Hint | null) => void = () => {};
 
+/** What it was about may be gone. */
+export const closeHint = () => show(null);
+
 /** Shows more about something while the mouse is on it or while it has the focus. */
 export function hint(content: () => ComponentChildren) {
   const open = (on: EventTarget) => show({ beside: (on as Element).getBoundingClientRect(), content: content() });
@@ -199,6 +216,10 @@ export function hint(content: () => ComponentChildren) {
     },
     onPointerLeave: () => show(null),
     onPointerDown: () => show(null),
+    // A finger cannot stay on it. Buttons do something else then
+    onPointerUp: (event: TargetedPointerEvent<Element>) => {
+      if (event.pointerType !== "mouse" && !(event.currentTarget instanceof HTMLButtonElement)) open(event.currentTarget);
+    },
     onFocus: (event: TargetedFocusEvent<Element>) => {
       if (event.currentTarget.matches(":focus-visible")) open(event.currentTarget);
     },
@@ -215,7 +236,11 @@ export function HintLayer() {
   useEffect(() => {
     const close = () => setNow(null);
     addEventListener("scroll", close, true);
-    return () => removeEventListener("scroll", close, true);
+    addEventListener("pointerdown", close, true);
+    return () => {
+      removeEventListener("scroll", close, true);
+      removeEventListener("pointerdown", close, true);
+    };
   }, []);
   useLayoutEffect(() => {
     const own = box.current;
@@ -316,5 +341,82 @@ export function Amount({ value, most, text }: { value: number; most: number; tex
       <span class="bar" style={{ width: `${most > 0 ? Math.max(0, Math.min(100, (100 * value) / most)) : 0}%` }} />
       <span class="value">{text}</span>
     </span>
+  );
+}
+
+const ICONS = {
+  back: "M10 3 5 8l5 5",
+  check: "M2.500 8.500 6.500 12 13.500 4",
+  close: "M3.500 3.500l9 9m0-9-9 9",
+  down: "M3.500 6 8 10.500 12.500 6",
+  file: "M4 1.500h5l3.500 3.500v9.500H4ZM9 1.500V5h3.500",
+  flag: "M4 14.500V2h8l-2 3 2 3H4",
+  link: "M7 4.500 8.500 3a3 3 0 0 1 4.500 4.500L11.500 9M9 11.500 7.500 13A3 3 0 0 1 3 8.500L4.500 7M6 10l4-4",
+  menu: "M3 8h.01M8 8h.01M13 8h.01",
+  minus: "M3 8h10",
+  pause: "M5.500 3v10M10.500 3v10",
+  play: "M5 3v10l8-5Z",
+  plus: "M8 3v10M3 8h10",
+  redo: "M13 7H6a3.500 3.500 0 0 0 0 7h3M10 3.500 13.500 7 10 10.500",
+  save: "M8 2v8M4.500 6.500 8 10l3.500-3.500M2.500 13.500h11",
+  undo: "M3 7h7a3.500 3.500 0 0 1 0 7H7M6 3.500 2.500 7 6 10.500",
+  whole: "M2.500 6V2.500H6M10 2.500h3.500V6M13.500 10v3.500H10M6 13.500H2.500V10",
+} as const;
+
+export function Icon({ of }: { of: keyof typeof ICONS }) {
+  return (
+    <svg class={`icon icon-${of}`} viewBox="0 0 16 16" aria-hidden="true">
+      <path d={ICONS[of]} />
+    </svg>
+  );
+}
+
+/** Whether there is only room for one part of the page at a time, as on a phone. style.css has the same width. */
+export function useNarrow(): boolean {
+  const [wanted] = useState(() => matchMedia("(max-width: 900px)"));
+  const [isNarrow, setNarrow] = useState(wanted.matches);
+  useEffect(() => {
+    const change = () => setNarrow(wanted.matches);
+    wanted.addEventListener("change", change);
+    return () => wanted.removeEventListener("change", change);
+  }, []);
+  return isNarrow;
+}
+
+/** A button that opens a small window under it. A click on a button in there closes it, unless it `stays`. */
+export function Menu(props: { button: ComponentChildren; label?: string; kind?: string; stays?: boolean; children: ComponentChildren }) {
+  const id = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const place = () => {
+    const { left, right, bottom, top } = opener.current!.getBoundingClientRect();
+    const { style } = box.current!;
+    const isLeft = left < innerWidth / 2;
+    style.left = isLeft ? `${Math.max(GAP, left)}px` : "auto";
+    style.right = isLeft ? "auto" : `${Math.max(GAP, innerWidth - right)}px`;
+    // Below the button, or above it if it is far down
+    const isBelow = bottom < innerHeight * 0.6;
+    style.top = isBelow ? `${bottom + 4}px` : "auto";
+    style.bottom = isBelow ? "auto" : `${innerHeight - top + 4}px`;
+    style.maxHeight = `${(isBelow ? innerHeight - bottom : top) - 4 - GAP}px`;
+  };
+  return (
+    <>
+      <button ref={opener} type="button" class={props.kind} aria-label={props.label} title={props.label} popovertarget={id}>
+        {props.button}
+      </button>
+      <div
+        ref={box}
+        id={id}
+        popover="auto"
+        class="popup"
+        onBeforeToggle={(event) => event.newState === "open" && place()}
+        onClick={(event) => {
+          if (!props.stays && (event.target as Element).closest("button, a")) box.current?.hidePopover();
+        }}
+      >
+        {props.children}
+      </div>
+    </>
   );
 }

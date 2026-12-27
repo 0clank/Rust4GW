@@ -5,12 +5,13 @@ import type { Area } from "./continent";
 import { walls, type Line } from "./ground";
 import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, type QuestLayer } from "./kinds";
 import { STEP } from "./landscape";
-import { Pictures, mountains } from "./picture";
+import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
 import { foeLayerOf, foeLayers, type FoeLayer } from "./missions";
 import type { OutpostKind } from "./outposts";
+import { mountains } from "./terrain";
 import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./world";
 
 /** Each kind can be hidden by itself. */

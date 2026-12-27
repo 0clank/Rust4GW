@@ -37,7 +37,11 @@ beforeAll(async () => {
   await write("world/world.db", database(`CREATE TABLE foe (name); INSERT INTO foe VALUES ('Mantis'); ${ground.join("")}`));
   // Two maps can be parts of the same landscape
   const places = "CREATE TABLE map_place (map, landscape); INSERT INTO map_place VALUES (1, 70), (2, 80), (3, 80);";
-  await write("world/ground.db", database(`${places} CREATE TABLE landscape (file); INSERT INTO landscape VALUES (70), (80);`));
+  const landscapes = "(70, -100, 200, 2, x'0102'), (80, -300, 400, 3, x'030405')";
+  await write(
+    "world/ground.db",
+    database(`${places} CREATE TABLE landscape (file, west, north, columns, terrain); INSERT INTO landscape VALUES ${landscapes};`),
+  );
   await write("world/props.db", database("CREATE TABLE props (landscape, box); INSERT INTO props VALUES (70, 'wall'), (80, 'rock');"));
   await write("world/missions/zen_daijun.json", '{"bot": "bots/missions/factions/zen_daijun.json"}');
   await write("bots/missions/factions/zen_daijun.json", "the mission");
@@ -46,7 +50,7 @@ beforeAll(async () => {
   await write("skills/monk.json", "the monk");
   await write("skills/builds/tank.json", "the tank");
   await write("logs/secret.json", "who plays");
-  const files = filesForBrowser(home, async () => [1, 2]);
+  const files = filesForBrowser(home, async () => [1, 2, 4]);
   server = createServer((request, response) => void sendFile(files, request.url!.slice(1), request, response));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -64,6 +68,13 @@ test("the browser gets the ground of one map, and everything else from the datab
   for (const table of ["ground_link", "ground_height", "ground_piece"]) {
     expect(await ask("world.db", `SELECT map FROM ${table} ORDER BY map`)).toEqual([1, 2]);
   }
+});
+
+test("the picture of a map gets its terrain, and nothing if that is not known", async () => {
+  expect(await (await get("2/land.json")).json()).toEqual({ west: -300, north: 400, columns: 3, terrain: "AwQF" });
+  // A map can be known from recordings alone
+  expect(await (await get("4/land.json")).json()).toBeNull();
+  expect((await get("3/land.json")).status).toBe(404);
 });
 
 test("only what the simulation reads can be asked for", async () => {

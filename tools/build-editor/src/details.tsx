@@ -50,10 +50,10 @@ import {
   type EffectRow,
 } from "./tables";
 import type { Team } from "./team";
-import { Amount, Choose, hint } from "./ui";
+import { Amount, Choose, hint, Icon } from "./ui";
 import { kindOfEffect } from "./words";
 
-const TABS = {
+export const TABS = {
   party: "Party",
   skills: "Skills and recharge",
   rotation: "Rotation",
@@ -66,17 +66,25 @@ const TABS = {
 } as const;
 export type Tab = keyof typeof TABS;
 
-export function Details(props: { game: Game; session: Session; tab: Tab; who: number | null; seed: number | null; close: () => void }) {
+export function Details(props: {
+  game: Game;
+  session: Session;
+  tab: Tab;
+  who: number | null;
+  /** The run and one of its fights, or nothing for all. */
+  seed: number | null;
+  fight: number | null;
+  close: () => void;
+}) {
   const { game, session, close } = props;
   const { team, runs } = session;
   const [tab, setTab] = useState(props.tab);
   const [who, setWho] = useState(props.who);
   const [seed, setSeed] = useState(props.seed);
-  const [fight, setFight] = useState<number | null>(null);
+  const [fight, setFight] = useState(props.fight);
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     top.current?.focus();
-    top.current?.scrollIntoView();
   }, []);
   const run = runs.length === 1 ? runs[0]! : runs.find((it) => it.seed === seed);
   const chosen = run && fight !== null ? run.fights[fight] : undefined;
@@ -95,14 +103,18 @@ export function Details(props: { game: Game; session: Session; tab: Tab; who: nu
   };
   const names = parts.length > 1 ? `the mean of ${parts.length} runs, and after ± how far a run usually is from it` : null;
   return (
-    <div class="details results">
-      <div class="line">
-        <h2 ref={top} tabIndex={-1}>
-          {team.name} on {session.map} in detail
-        </h2>
+    <section class="pane details" aria-labelledby="details-title">
+      <div class="head">
         <button type="button" onClick={close}>
-          Back to the short overview
+          <Icon of="back" />
+          Overview
         </button>
+        <h2 id="details-title" ref={top} tabIndex={-1}>
+          In detail
+        </h2>
+        <small>
+          {team.name} on {session.map}
+        </small>
       </div>
       <div class="which">
         {runs.length > 1 && (
@@ -140,9 +152,11 @@ export function Details(props: { game: Game; session: Session; tab: Tab; who: nu
           </button>
         ))}
       </div>
-      {names && <p class="quiet">Numbers are {names}.</p>}
-      {pages[tab]()}
-    </div>
+      <div class="body">
+        {names && <p class="quiet">Numbers are {names}.</p>}
+        {pages[tab]()}
+      </div>
+    </section>
   );
 }
 
@@ -845,7 +859,7 @@ function LastSeconds({ game, part, death }: DeathIn & { game: Game }) {
     return [...new Set(own)].join(", ") || "nothing";
   };
   return (
-    <div class="last">
+    <div class="last-seconds">
       <Lines
         label="Health in percent"
         lines={[{ name: "Health", values: health.map((it) => it[death.member] ?? 0) }]}

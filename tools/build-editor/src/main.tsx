@@ -1,7 +1,7 @@
-import "@fontsource/zen-antique/latin-400.css";
-import "@fontsource/zen-kaku-gothic-new/latin-400.css";
-import "@fontsource/zen-kaku-gothic-new/latin-500.css";
-import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
 import "./style.css";
 import { render } from "preact";
 import { App } from "./app";

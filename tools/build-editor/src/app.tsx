@@ -1,21 +1,24 @@
-// The page: the party on the left, and beside it the chosen member, food and buffs, or the simulation.
+// The page: the team as a table, and below it the skills, the chosen member and its gear. The simulation takes the place of all that.
+// A phone shows one of these at a time.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Hero } from "./facts";
 import { examples } from "./examples";
-import { Armor, Attributes, PetOf, Weapons } from "./gear";
-import { Library, professionsOf } from "./library";
+import { Library } from "./library";
 import { linkTo, readLink, type Shared } from "./link";
-import { capital, type Game, type Sum } from "./numbers";
-import { mistakes, templateOf, withProfession, withSecondary, withTemplate } from "./rules";
-import { Simulation, useSimulations } from "./simulation";
-import { Bar, SkillList } from "./skills";
+import type { Game } from "./numbers";
+import { Party } from "./party";
+import { OneMember } from "./member";
+import { Setup, Simulation, useSimulations, WarningList } from "./simulation";
+import { warningsOf, type Warnings as WarningsOf } from "./rules";
+import { SkillList } from "./skills";
 import { forgetTeam, keepOpen, savedTeams, saveTeam } from "./store";
-import { Supplies } from "./supplies";
-import { MOST_HEROES, newMember, newTeam, readTeam, withSet, type Member, type Team } from "./team";
-import { Choose, hint, HintLayer, SkillPicture, SumCard } from "./ui";
+import { Supplies, Used } from "./supplies";
+import { newTeam, readTeam, SLOTS, type Member, type Team } from "./team";
+import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
 
-type View = number | "supplies" | "simulation";
+/** What a phone shows. With more room, only the supplies and the simulation make a difference. */
+const VIEWS = { party: "Team", skills: "Skills", member: "Gear", supplies: "Buffs", simulation: "Results" } as const;
+type View = keyof typeof VIEWS;
 
 const MOST_UNDONE = 100;
 
@@ -33,16 +36,21 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     now: first ?? all[0]!.team,
     after: [],
   }));
-  const [view, setView] = useState<View>(0);
+  const [view, setView] = useState<View>("party");
+  const [chosen, setChosen] = useState(0);
   const [slot, setSlot] = useState(0);
   const [said, setSaid] = useState("");
   const [saved, setSaved] = useState(() => savedTeams(game.basics));
   const dialog = useRef<HTMLDialogElement>(null);
   const library = useRef<HTMLDialogElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
   const simulations = useSimulations(game);
-  /** How many simulations of others were opened. */
-  const [opened, setOpened] = useState(0);
+  const [runs, setRuns] = useState(3);
+  const [seed, setSeed] = useState(0);
+  /** The simulation that is shown, or nothing for the newest one. */
+  const [shown, setShown] = useState<number | null>(null);
+  const isNarrow = useNarrow();
 
   const change = (next: Team) =>
     setHistory((it) => ({ before: [...it.before, it.now].slice(-MOST_UNDONE), now: next, after: [] }));
@@ -58,10 +66,23 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     });
   const open = (next: Team) => {
     change(next);
-    setView(0);
+    setView("party");
+    setChosen(0);
     setSlot(0);
     dialog.current?.close();
     library.current?.close();
+  };
+  const play = (team: Team, runs: number, seed: number) => {
+    setShown(null);
+    setView("simulation");
+    simulations.start(team, runs, seed);
+  };
+  const simulate = () => {
+    if (!simulations.running) play(team, runs, seed);
+  };
+  const save = () => {
+    setSaved(saveTeam(game.basics, team));
+    setSaid(`${team.name} is saved in this browser.`);
   };
 
   useEffect(() => keepOpen(team), [team]);
@@ -75,9 +96,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
       const { team, simulation } = shared;
       open(team);
       if (!simulation) return;
-      setView("simulation");
-      setOpened((it) => it + 1);
-      simulations.start(team, simulation.runs, simulation.seed);
+      setRuns(simulation.runs);
+      setSeed(simulation.seed);
+      play(team, simulation.runs, simulation.seed);
       setSaid("This simulation was shared with you, and is played again now. Undo brings back the team that was open before.");
     };
     const read = () => void openLink();
@@ -90,23 +111,49 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     const timer = setTimeout(() => setSaid(""), 6_000);
     return () => clearTimeout(timer);
   }, [said]);
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      const isWriting = event.target instanceof HTMLInputElement && event.target.type !== "checkbox";
-      if (!(event.ctrlKey || event.metaKey) || isWriting) return;
-      const key = event.key.toLowerCase();
-      if (key === "z") (event.shiftKey ? redo : undo)();
-      else if (key === "y") redo();
-      else return;
-      event.preventDefault();
-    };
-    addEventListener("keydown", press);
-    return () => removeEventListener("keydown", press);
-  }, []);
 
-  const at = typeof view === "number" ? Math.min(view, team.members.length - 1) : null;
+  // On a phone each part begins at its top
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    page.current?.scrollTo(0, 0);
+    closeHint();
+  }, [view]);
+
+  const at = Math.min(chosen, team.members.length - 1);
+  const member = team.members[at]!;
   const taken = new Set(team.members.map((it) => it.hero));
   const free = game.facts.heroes.filter((it) => !taken.has(it.id));
+  const isEditing = view !== "simulation";
+  const saving = saved.find((it) => it.name === team.name);
+  const isSaved = useMemo(() => saving !== undefined && JSON.stringify(saving) === JSON.stringify(team), [saving, team]);
+
+  const press = useRef((_: KeyboardEvent) => {});
+  press.current = (event) => {
+    if (document.querySelector("dialog[open]")) return;
+    const { target } = event;
+    const isWriting =
+      target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !["checkbox", "range"].includes(target.type));
+    const key = event.key.toLowerCase();
+    const digit = Number(/^(?:Digit|Numpad)([1-8])$/.exec(event.code)?.[1] ?? 0);
+    if (event.ctrlKey || event.metaKey) {
+      if (key === "s") save();
+      else if (key === "enter") simulate();
+      else if (isWriting) return;
+      else if (key === "z") (event.shiftKey ? redo : undo)();
+      else if (key === "y") redo();
+      else return;
+    } else if (isWriting || !isEditing || digit === 0) return;
+    else if (event.altKey) {
+      if (digit > team.members.length) return;
+      setChosen(digit - 1);
+    } else if (digit <= SLOTS) setSlot(digit - 1);
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const hear = (event: KeyboardEvent) => press.current(event);
+    addEventListener("keydown", hear);
+    return () => removeEventListener("keydown", hear);
+  }, []);
 
   const copyLink = async (shared: Shared) => {
     const link = `${location.origin}${location.pathname}${await linkTo(game, shared)}`;
@@ -137,130 +184,273 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     else setSaid(`${file.name} is no team of the build editor.`);
   };
 
-  return (
+  const put = (index: number, next: Member) => change({ ...team, members: team.members.map((it, own) => (own === index ? next : it)) });
+
+  const presets = () => {
+    setLibraryOpen(true);
+    library.current?.showModal();
+  };
+  const session = simulations.sessions.find((it) => it.number === shown) ?? simulations.sessions[0];
+  const share = () =>
+    void copyLink(
+      isEditing || !session ? { team, simulation: null } : { team: session.team, simulation: { runs: session.wanted, seed: session.first } },
+    );
+  const warnings = useMemo(() => warningsOf(game, team), [game, team]);
+  const setup = <Setup game={game} team={team} change={change} runs={runs} setRuns={setRuns} seed={seed} setSeed={setSeed} />;
+  const map = game.facts.maps.find((it) => it.id === team.map);
+  const steps = (
     <>
+      <button type="button" class="icon-only" aria-label="Undo" title="Undo" disabled={before.length === 0} onClick={undo}>
+        <Icon of="undo" />
+      </button>
+      <button type="button" class="icon-only" aria-label="Redo" title="Redo" disabled={after.length === 0} onClick={redo}>
+        <Icon of="redo" />
+      </button>
+    </>
+  );
+  const files = (
+    <>
+      <button type="button" onClick={download}>
+        Download this team
+      </button>
+      <button type="button" onClick={() => file.current?.click()}>
+        Open a downloaded team
+      </button>
+    </>
+  );
+  // On the own computer the map viewer is a program of its own
+  const maps = import.meta.env.PROD && (
+    <a class="button" href="maps/">
+      Map viewer
+    </a>
+  );
+  const act = (
+    <button type="button" class="act" disabled={simulations.running} onClick={simulate}>
+      <Icon of="play" />
+      {simulations.running ? "Simulating" : "Simulate"}
+    </button>
+  );
+
+  return (
+    <div
+      class="app"
+      data-view={view}
+      onClick={(event) => {
+        // Space plays a run. A button that was clicked with the mouse would take it, and one that was pressed with a key may
+        if (!isEditing && event.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      }}
+    >
       <header class="top">
-        <h1>Build editor</h1>
+        <h1 class="unseen">Build editor</h1>
         <label class="teamname">
           <span class="unseen">Name of the team</span>
           <input value={team.name} onChange={(event) => change({ ...team, name: event.currentTarget.value.trim() || "Team" })} />
         </label>
-        <div class="tools">
-          <button type="button" onClick={() => dialog.current?.showModal()}>
-            Open
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setLibraryOpen(true);
-              library.current?.showModal();
-            }}
-          >
-            Presets
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSaved(saveTeam(game.basics, team));
-              setSaid(`${team.name} is saved in this browser.`);
-            }}
-          >
-            Save
-          </button>
-          <button type="button" onClick={() => void copyLink({ team, simulation: null })}>
-            Copy link
-          </button>
-          <button type="button" onClick={download}>
-            Download
-          </button>
-          <button type="button" disabled={before.length === 0} onClick={undo}>
-            Undo
-          </button>
-          <button type="button" disabled={after.length === 0} onClick={redo}>
-            Redo
-          </button>
-          {/* On the own computer the map viewer is a program of its own */}
-          {import.meta.env.PROD && <a href="maps/">Map viewer</a>}
-        </div>
+        {isNarrow ? (
+          <>
+            {steps}
+            <Menu button={<Icon of="menu" />} label="More" kind="icon-only">
+              <button type="button" onClick={() => dialog.current?.showModal()}>
+                Open
+              </button>
+              <button type="button" onClick={presets}>
+                Presets
+              </button>
+              <button type="button" onClick={save}>
+                Save
+              </button>
+              <button type="button" onClick={share}>
+                {isEditing ? "Copy link" : "Copy link to this simulation"}
+              </button>
+              {files}
+              {maps}
+            </Menu>
+            {act}
+          </>
+        ) : isEditing ? (
+          <>
+            <button type="button" onClick={() => dialog.current?.showModal()}>
+              Open
+            </button>
+            <button type="button" onClick={presets}>
+              Presets
+            </button>
+            {steps}
+            <button type="button" onClick={save}>
+              <Icon of="save" />
+              Save
+            </button>
+            <button type="button" onClick={share}>
+              <Icon of="link" />
+              Copy link
+            </button>
+            <Menu
+              button={
+                <>
+                  <Icon of="file" />
+                  File
+                </>
+              }
+            >
+              {files}
+            </Menu>
+            <span class="gap" />
+            <Warnings warnings={warnings} />
+            {maps}
+            <Menu
+              stays
+              kind="field"
+              button={
+                <>
+                  {map?.name ?? `Map ${team.map}`}, {team.mode} mode, {runs === 1 ? "1 run" : `${runs} runs`}
+                  <Icon of="down" />
+                </>
+              }
+            >
+              {setup}
+            </Menu>
+            {act}
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setView("party")}>
+              <Icon of="back" />
+              Edit the team
+            </button>
+            <span class="gap" />
+            {setup}
+            {act}
+            <button type="button" onClick={share}>
+              <Icon of="link" />
+              Copy link
+            </button>
+          </>
+        )}
+      </header>
+      {said && (
         <p class="said" role="status">
           {said}
         </p>
-      </header>
-      <div class="frame">
-        <nav aria-label="Team">
-          <ol class="party">
-            {team.members.map((member, index) => (
-              <Row key={member.hero ?? "you"} game={game} member={member} isShown={at === index} show={() => setView(index)} />
-            ))}
-          </ol>
-          {team.members.length <= MOST_HEROES && (
-            <Choose
-              label="Add a hero"
-              hidden
-              value={null}
-              none="Add a hero"
-              groups={heroGroups(free)}
-              choose={(id) => {
-                const hero = free.find((it) => String(it.id) === id);
-                if (!hero) return;
-                const member = newMember(hero.id, hero.name, hero.profession ?? "warrior");
-                change({ ...team, members: [...team.members, member] });
-                setView(team.members.length);
-                setSlot(0);
+      )}
+      {isEditing ? (
+        <main class="edit" ref={page}>
+          <Party
+            game={game}
+            team={team}
+            at={at}
+            slot={slot}
+            free={free}
+            change={change}
+            choose={(index, slot) => {
+              setChosen(index);
+              if (slot === undefined) return;
+              setSlot(slot);
+              // Its skills are not beside the team there
+              if (isNarrow) setView("skills");
+            }}
+            preset={(index) => {
+              setChosen(index);
+              presets();
+            }}
+            say={setSaid}
+          />
+          {view === "supplies" ? (
+            <Supplies game={game} team={team} change={change} close={() => setView("party")} />
+          ) : (
+            <SkillList
+              game={game}
+              team={team}
+              member={member}
+              at={at}
+              numbers={game.numbers(team, member)}
+              slot={slot}
+              change={(next) => put(at, next)}
+              choose={(slot, index) => {
+                setSlot(slot);
+                if (index !== undefined) setChosen(index);
               }}
             />
           )}
-          <button type="button" class="view" aria-current={view === "supplies"} onClick={() => setView("supplies")}>
-            Food and buffs
-            <span class="quiet">
-              {team.consumables.length + team.blessings.length + team.stones.length || "none"}
-            </span>
-          </button>
-          <button type="button" class="view" aria-current={view === "simulation"} onClick={() => setView("simulation")}>
-            Simulation
-            <span class="quiet">{simulations.running ? "running" : game.facts.maps.find((it) => it.id === team.map)?.name}</span>
-          </button>
-          <label class="notes">
-            <span>Notes</span>
-            <textarea rows={4} value={team.notes} onChange={(event) => change({ ...team, notes: event.currentTarget.value })} />
-          </label>
-        </nav>
-        <main>
-          {at !== null && (
+          <div class="side">
             <OneMember
-              key={team.members[at]!.hero ?? "you"}
+              key={member.hero ?? "you"}
               game={game}
               team={team}
               at={at}
               free={free}
-              slot={slot}
-              chooseSlot={setSlot}
-              change={change}
-              remove={() => {
-                change({ ...team, members: team.members.filter((_, index) => index !== at) });
-                setView(at - 1);
-              }}
+              choose={setChosen}
+              change={(next) => put(at, next)}
             />
-          )}
-          {view === "supplies" && <Supplies game={game} team={team} change={change} />}
-          {view === "simulation" && (
-            <Simulation
-              key={opened}
-              game={game}
-              team={team}
-              change={change}
-              simulations={simulations}
-              open={open}
-              share={({ team, wanted, first }) => void copyLink({ team, simulation: { runs: wanted, seed: first } })}
-            />
-          )}
+            <Used game={game} team={team} change={change} edit={() => setView("supplies")} />
+            <section class="pane notes">
+              <div class="head">
+                <h2 id="notes">Notes</h2>
+              </div>
+              <textarea
+                rows={3}
+                aria-labelledby="notes"
+                placeholder="What this team is for"
+                value={team.notes}
+                onChange={(event) => change({ ...team, notes: event.currentTarget.value })}
+              />
+            </section>
+          </div>
         </main>
-      </div>
-      <footer class="quiet">
-        Your browser loads the pictures and descriptions of skills from the{" "}
-        <a href="https://wiki.guildwars.com/wiki/Main_Page">Guild Wars Wiki</a>. They and Guild Wars belong to ArenaNet, which has nothing to do
-        with this page.
+      ) : (
+        <Simulation
+          game={game}
+          team={team}
+          simulations={simulations}
+          session={session}
+          show={setShown}
+          open={open}
+          setup={isNarrow && setup}
+          warnings={warnings}
+        />
+      )}
+      {isNarrow && (
+        <nav class="tabbar" aria-label="Parts of the page">
+          {(Object.keys(VIEWS) as View[]).map((it) => (
+            <button key={it} type="button" aria-current={view === it} onClick={() => setView(it)}>
+              {VIEWS[it]}
+            </button>
+          ))}
+        </nav>
+      )}
+      <footer>
+        {isEditing ? (
+          <p class="keys">
+            <Key keys="Ctrl S" does="Save" />
+            <Key keys="Ctrl Z" does="Undo" />
+            <Key keys="1 to 8" does="Choose a place" />
+            <Key keys="Alt 1 to 8" does="Choose a member" />
+            <Key keys="Ctrl Enter" does="Simulate" />
+          </p>
+        ) : (
+          <p class="keys">
+            <Key keys="Space" does="Play" />
+            <Key keys="Left, right" does="Fight before, next fight" />
+            <Key keys="1 to 9" does="Choose a run" />
+          </p>
+        )}
+        <p class="credit">
+          Pictures and descriptions of skills are from the <a href="https://wiki.guildwars.com/wiki/Main_Page">Guild Wars Wiki</a>. They and Guild
+          Wars belong to ArenaNet, which has nothing to do with this page.
+        </p>
+        <p class="state">
+          {isEditing ? (isSaved ? "Saved" : "Not saved") : session?.took ? `Simulated in ${Math.round(session.took / 100) / 10} seconds` : ""}
+        </p>
       </footer>
+      <input
+        ref={file}
+        type="file"
+        hidden
+        accept=".json,application/json"
+        onChange={(event) => {
+          void upload(event.currentTarget.files?.[0]);
+          event.currentTarget.value = "";
+        }}
+      />
       <dialog
         ref={dialog}
         aria-labelledby="open-title"
@@ -294,17 +484,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             <button type="button" onClick={() => open(newTeam(game.basics))}>
               Begin with an empty team
             </button>
-            <label class="file">
+            <button type="button" onClick={() => file.current?.click()}>
               Open a downloaded team
-              <input
-                type="file"
-                accept=".json,application/json"
-                onChange={(event) => {
-                  void upload(event.currentTarget.files?.[0]);
-                  event.currentTarget.value = "";
-                }}
-              />
-            </label>
+            </button>
           </div>
         </div>
       </dialog>
@@ -328,12 +510,12 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             <Library
               game={game}
               team={team}
-              at={at ?? 0}
+              at={at}
               own={all}
               open={open}
               take={(index, member) => {
                 change({ ...team, members: team.members.map((it, own) => (own === index ? member : it)) });
-                setView(index);
+                setChosen(index);
                 setSlot(0);
                 library.current?.close();
               }}
@@ -342,196 +524,39 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
         </div>
       </dialog>
       <HintLayer />
-    </>
-  );
-}
-
-const asChoice = (hero: Hero) => ({ value: String(hero.id), text: hero.name });
-
-function heroGroups(heroes: Hero[]) {
-  const professions = [...new Set(heroes.map((it) => it.profession))].filter((it) => it !== null).sort();
-  return [
-    ...professions.map((name) => ({
-      name: capital(name),
-      choices: heroes.filter((it) => it.profession === name).map(asChoice),
-    })),
-    { name: "Any profession", choices: heroes.filter((it) => it.profession === null).map(asChoice) },
-  ];
-}
-
-function Row(props: { game: Game; member: Member; isShown: boolean; show: () => void }) {
-  const { game, member, isShown, show } = props;
-  const wrong = mistakes(game, member).length;
-  return (
-    <li>
-      <button type="button" class={`row of-${member.profession}`} aria-current={isShown} onClick={show}>
-        <span class="line">
-          <b>{member.name}</b>
-          <span class="quiet">{professionsOf(member)}</span>
-          {wrong > 0 && (
-            <span class="flag" title="The game would not allow it">
-              {wrong}
-              <span class="unseen"> {wrong === 1 ? "mistake" : "mistakes"}</span>
-            </span>
-          )}
-        </span>
-        <span class="mini">
-          {member.skills.map((id, at) => (
-            <SkillPicture key={at} game={game} id={id} />
-          ))}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function OneMember(props: {
-  game: Game;
-  team: Team;
-  at: number;
-  free: Hero[];
-  slot: number;
-  chooseSlot: (slot: number) => void;
-  change: (team: Team) => void;
-  remove: () => void;
-}) {
-  const { game, team, at, free, slot, chooseSlot, remove } = props;
-  const member = team.members[at]!;
-  const [chosenSet, chooseSet] = useState(0);
-  // Undo and another build can take it away
-  const set = Math.min(chosenSet, member.otherSets.length);
-  const numbers = useMemo(() => game.numbers(team, withSet(member, set)), [game, team, member, set]);
-  const wrong = mistakes(game, member);
-  const change = (next: Member) =>
-    props.change({ ...team, members: team.members.map((it, index) => (index === at ? next : it)) });
-  const hero = game.facts.heroes.find((it) => it.id === member.hero);
-  const professions = game.facts.professions.map(({ name }) => ({ value: name, text: capital(name) }));
-  const shared = { game, team, member, numbers, change, slot, choose: chooseSlot };
-  const total = (name: string, sum: Sum) => (
-    <div tabIndex={0} {...hint(() => <SumCard name={name} sum={sum} />)}>
-      <dt>{name}</dt>
-      <dd>{sum.total}</dd>
-    </div>
-  );
-
-  return (
-    <div class={`member of-${member.profession}`}>
-      <div class="who">
-        {member.hero === null ? (
-          <h2>{member.name}</h2>
-        ) : (
-          <Choose
-            label="Hero"
-            hidden
-            value={String(member.hero)}
-            groups={heroGroups([...(hero ? [hero] : []), ...free])}
-            choose={(id) => {
-              const other = free.find((it) => String(it.id) === id);
-              if (!other) return;
-              const renamed = { ...member, hero: other.id, name: other.name };
-              change(other.profession ? withProfession(game, renamed, other.profession) : renamed);
-            }}
-          />
-        )}
-        {hero?.profession ? (
-          <p class="fixed">{capital(member.profession)}</p>
-        ) : (
-          <Choose
-            label="Profession"
-            value={member.profession}
-            groups={[{ choices: professions }]}
-            choose={(name) => name && change(withProfession(game, member, name))}
-          />
-        )}
-        <Choose
-          label="Second profession"
-          value={member.secondary}
-          none="None"
-          groups={[{ choices: professions.filter((it) => it.value !== member.profession) }]}
-          choose={(name) => change(withSecondary(game, member, name))}
-        />
-        <dl class="totals">
-          {total("Health", numbers.health)}
-          {total("Energy", numbers.energy)}
-          {total("Energy regeneration", numbers.energyArrows)}
-          {total("Armor", numbers.armor)}
-        </dl>
-        {set > 0 && <p class="with-set">with weapon set {set + 1}</p>}
-        {member.hero !== null && (
-          <button type="button" class="plain" onClick={remove}>
-            Remove {member.name}
-          </button>
-        )}
-      </div>
-      <Bar {...shared} />
-      <TemplateCode game={game} member={member} change={change} />
-      {wrong.length > 0 && (
-        <ul class="mistakes">
-          {wrong.map((it) => (
-            <li key={it}>{it}</li>
-          ))}
-        </ul>
-      )}
-      <div class="halves">
-        <SkillList {...shared} />
-        <div class="gear">
-          <Attributes {...shared} />
-          <Armor {...shared} />
-          <Weapons {...shared} set={set} chooseSet={chooseSet} />
-          <PetOf {...shared} />
-        </div>
-      </div>
     </div>
   );
 }
 
-/** The code by which the game shares skills and attributes. A new one is taken over as soon as it is complete. */
-function TemplateCode({ game, member, change }: { game: Game; member: Member; change: (member: Member) => void }) {
-  const code = templateOf(game, member);
-  const [written, setWritten] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
-  const read = (text: string) => {
-    const wanted = text.trim();
-    setWritten(text);
-    setSaid("");
-    if (wanted === "" || wanted === code) return;
-    try {
-      change(withTemplate(game, member, wanted));
-      setWritten(null);
-    } catch (error) {
-      setSaid(error instanceof Error ? `${error.message}.` : "This is no template code.");
-    }
-  };
+const Key = ({ keys, does }: { keys: string; does: string }) => (
+  <span>
+    <kbd>{keys}</kbd> {does}
+  </span>
+);
+
+/** What the game would not allow, and what is worth less than it could be. */
+function Warnings({ warnings: { wrong, less } }: { warnings: WarningsOf }) {
+  if (wrong.length + less.length === 0) {
+    return (
+      <span class="fine">
+        <Icon of="check" />
+        No mistakes
+      </span>
+    );
+  }
+  const name = wrong.length === 0 ? `${less.length} could be better` : wrong.length === 1 ? "1 mistake" : `${wrong.length} mistakes`;
   return (
-    <div class="code">
-      <label>
-        <span>Template code</span>
-        <input
-          spellcheck={false}
-          autocomplete="off"
-          value={written ?? code}
-          onFocus={(event) => event.currentTarget.select()}
-          onInput={(event) => read(event.currentTarget.value)}
-          onBlur={() => {
-            setWritten(null);
-            setSaid("");
-          }}
-        />
-      </label>
-      <button
-        type="button"
-        onClick={() => {
-          navigator.clipboard.writeText(code).then(
-            () => setSaid("Copied. Paste it in the game to load it."),
-            () => setSaid("The browser did not let it be copied."),
-          );
-        }}
-      >
-        Copy
-      </button>
-      <p class="quiet" role="status">
-        {said || "Paste a code from the game here to use it."}
-      </p>
-    </div>
+    <Menu
+      kind={wrong.length > 0 ? "ghost wrong" : "ghost fair"}
+      stays
+      button={
+        <>
+          <Icon of="flag" />
+          {name}
+        </>
+      }
+    >
+      <WarningList wrong={wrong} less={less} />
+    </Menu>
   );
 }

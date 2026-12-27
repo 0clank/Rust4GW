@@ -35,8 +35,15 @@ async function unzip(bytes: Uint8Array): Promise<DataView> {
   return new DataView(await new Response(stream).arrayBuffer());
 }
 
+export async function unpackTerrain(packed: Uint8Array, columns: number): Promise<Terrain> {
+  const numbers = await unzip(packed);
+  const heights = new Int16Array(numbers.byteLength / 2);
+  for (let i = 0; i < heights.length; i++) heights[i] = (i % columns === 0 ? 0 : heights[i - 1]!) + numbers.getInt16(i * 2, true);
+  return { columns, rows: heights.length / columns, heights };
+}
+
 export async function unpack({ west, north, columns, ground, terrain }: Packed): Promise<Landscape> {
-  const [numbers, heights] = await Promise.all([unzip(ground), unzip(terrain)]);
+  const [numbers, heights] = await Promise.all([unzip(ground), unpackTerrain(terrain, columns)]);
   let at = 0;
   const take = (count: number) => {
     const list = new Int32Array(count);
@@ -49,8 +56,6 @@ export async function unpack({ west, north, columns, ground, terrain }: Packed):
     Int32Array, Int32Array, Int32Array, Int32Array, Int32Array, Int32Array, Int32Array,
   ];
   const [one, other, x, y] = [take(linkCount), take(linkCount), take(exitCount), take(exitCount)];
-  const all = new Int16Array(heights.byteLength / 2);
-  for (let i = 0; i < all.length; i++) all[i] = (i % columns === 0 ? 0 : all[i - 1]!) + heights.getInt16(i * 2, true);
   return {
     west,
     north,
@@ -60,7 +65,7 @@ export async function unpack({ west, north, columns, ground, terrain }: Packed):
     }])),
     links: Array.from(one, (first, i) => [first, other[i]!]),
     exits: Array.from(x, (east, i) => ({ x: east, y: y[i]! })),
-    terrain: { columns, rows: all.length / columns, heights: all },
+    terrain: heights,
   };
 }
 

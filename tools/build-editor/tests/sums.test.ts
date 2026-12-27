@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { partOf, type Details, type Seen, type SideOf } from "../src/events";
+import { damageInFights, partOf, type Details, type Seen, type SideOf } from "../src/events";
 import type { Fight, Run } from "../src/runs";
 import {
   across,
@@ -164,6 +164,21 @@ test("what happens shortly before or after a fight belongs to it", () => {
   const damage = (at: number | null) => ofMembers(partOf(played_, at === null ? null : fights[at]!))[0]!.values.damage;
   // 20 is more than eight seconds away from both
   expect([damage(0), damage(1), damage(null)]).toEqual([10, 10, 30]);
+});
+
+test("damage in each fight counts for whoever did it, and not what was done to the party", () => {
+  const hits: Details["hurt"] = [
+    [1_000, FIRST, YETI, STRIKE, 10, 0, 0],
+    [2_000, SPIRIT, YETI, 0, 5, 0, 0],
+    [31_000, SECOND, CLAW, STRIKE, 7, 0, 0],
+    [32_000, YETI, FIRST, 0, 100, 0, 0],
+    // Between the fights
+    [20_000, FIRST, YETI, STRIKE, 50, 0, 0],
+  ];
+  expect(damageInFights(played({ hurt: hits }, [fight(0), fight(30_000)]))).toEqual([
+    [15, 0],
+    [0, 7],
+  ]);
 });
 
 test("the order of skills, in which only those count that worked", () => {

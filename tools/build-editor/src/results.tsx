@@ -1,12 +1,15 @@
-// The statistics of some runs: how they ended, what stands out, who did what, and each fight.
+// The statistics of some runs side by side: how they ended, what stands out, the map, each fight, who did what, and the foes.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Details, type Tab } from "./details";
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { Clock, useNow, usePlays } from "./clock";
+import { Details, TABS, type Tab } from "./details";
+import { damageInFights } from "./events";
 import { Ground } from "./ground";
 import { capital, type Game } from "./numbers";
 import {
   capitalRun,
-  clock,
+  clock as timeOf,
   count,
   damageBy,
   damageOf,
@@ -30,7 +33,7 @@ import {
 } from "./runs";
 import type { Session } from "./simulation";
 import type { Member, Team } from "./team";
-import { Amount, hint, SkillPicture } from "./ui";
+import { Amount, hint, Icon, SkillPicture } from "./ui";
 import { wordsOfSet } from "./words";
 
 /** What the page with the details begins with. */
@@ -39,6 +42,7 @@ interface Wanted {
   who: number | null;
   /** Of the run, or nothing for all of them. */
   seed: number | null;
+  fight: number | null;
 }
 
 interface Shown {
@@ -47,106 +51,196 @@ interface Shown {
   run: Run;
 }
 
+/** Short names for the row of links under the result. */
+const LINKS: [Tab, string][] = [
+  ["party", "Party"],
+  ["skills", "Skills"],
+  ["rotation", "Rotation"],
+  ["effects", "Buffs"],
+  ["damage", "Damage"],
+  ["healing", "Healing"],
+  ["energy", "Energy"],
+  ["deaths", "Deaths"],
+  ["foes", "Foes"],
+];
+
 export function Results(props: {
   game: Game;
   session: Session;
+  /** Whether its team is the one that is being edited. */
+  isOpen: boolean;
   open: (team: Team) => void;
-  share: (session: Session) => void;
+  /** How far it is, above everything else, and earlier simulations below. */
+  before: ComponentChildren;
+  after: ComponentChildren;
 }) {
-  const { game, session, open, share } = props;
+  const { game, session, isOpen, open, before, after } = props;
   const [details, setDetails] = useState<Wanted | null>(null);
+  const page = useRef<HTMLElement>(null);
   /** Where the page was before the details, to come back to it. */
   const scrolled = useRef(0);
-  const detail = (wanted: Wanted) => {
-    scrolled.current = scrollY;
-    setDetails(wanted);
+  const detail = (wanted: Partial<Wanted> & Pick<Wanted, "tab">) => {
+    scrolled.current = page.current?.scrollTop ?? 0;
+    setDetails({ who: null, seed: runs.length > 1 ? seed : null, fight: null, ...wanted });
   };
   useLayoutEffect(() => {
-    if (!details && scrolled.current > 0) scrollTo(0, scrolled.current);
+    if (!details) page.current?.scrollTo(0, scrolled.current);
   }, [details]);
   const { runs, team, map, ground } = session;
   const [seed, setSeed] = useState<number | null>(null);
   // The first run that failed tells more than one that went well
   const run = runs.find((it) => it.seed === seed) ?? runs.find((it) => !isSuccess(it)) ?? runs[0]!;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const fight = chosen === null ? null : (run.fights[chosen] ?? null);
+  const clock = useMemo(() => new Clock(run.looks.at.length * run.looks.every), [run]);
+  useEffect(() => () => clock.stop(), [clock]);
+  const chooseRun = (it: Run) => {
+    setSeed(it.seed);
+    setChosen(null);
+  };
+  const chooseFight = (at: number | null) => {
+    setChosen(at);
+    if (at !== null) clock.set(run.fights[at]!.from);
+  };
+
+  const press = useRef((_: KeyboardEvent) => {});
+  press.current = (event) => {
+    const { target } = event;
+    const isBusy = target instanceof HTMLInputElement || target instanceof HTMLSelectElement || document.querySelector("dialog[open]");
+    if (isBusy || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (details) {
+      if (event.key === "Escape") setDetails(null);
+      return;
+    }
+    const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1] ?? 0);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (event.key === " ") {
+      // It presses what has the focus
+      if (target instanceof HTMLElement && target.matches("button, summary, a")) return;
+      clock.toggle();
+    } else if (step !== 0 && run.fights.length > 0) {
+      const from = chosen ?? (step > 0 ? -1 : run.fights.length);
+      chooseFight(Math.min(run.fights.length - 1, Math.max(0, from + step)));
+    } else if (runs[digit - 1]) chooseRun(runs[digit - 1]!);
+    else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const hear = (event: KeyboardEvent) => press.current(event);
+    addEventListener("keydown", hear);
+    return () => removeEventListener("keydown", hear);
+  }, []);
+
   const found = useMemo(() => findings(game, team, run), [game, team, run]);
   const cleared = runs.filter(isSuccess).length;
   const shown = { game, team, run };
-  const [did, didNot] = run.mission ? ["won", "did not win"] : ["cleared", "did not clear"];
-  const headline =
-    runs.length === 1
-      ? `${team.name} ${cleared === 1 ? did : didNot} ${map}`
-      : `${team.name} ${did} ${map} in ${cleared === runs.length ? `all ${runs.length}` : `${cleared} of ${runs.length}`} runs`;
+  const isMission = run.mission !== null;
+  const how = cleared === runs.length ? "good" : cleared === 0 ? "bad" : "fair";
+  const did = cleared > 0 ? (isMission ? "Won" : "Cleared") : isMission ? "Not won" : "Not cleared";
+  const often =
+    runs.length === 1 ? "" : cleared === runs.length ? ` in all ${runs.length} runs` : ` in ${cleared || "any"} of ${runs.length} runs`;
+  const withShrines = runs.some((it) => it.shrines.length > 0);
 
-  if (details) return <Details game={game} session={session} {...details} close={() => setDetails(null)} />;
+  if (details) {
+    return (
+      <main class="results in-detail">
+        <Details game={game} session={session} {...details} close={() => setDetails(null)} />
+      </main>
+    );
+  }
   return (
-    <div class="results">
-      <div class="line">
-        <h2 class={cleared === runs.length ? "good" : cleared === 0 ? "bad" : ""}>{headline}</h2>
-        <div class="tools">
-          <button type="button" class="act" onClick={() => detail({ tab: "party", who: null, seed: runs.length > 1 ? seed : null })}>
-            Everything in detail
-          </button>
-          <button type="button" onClick={() => share(session)}>
-            Copy link to this simulation
-          </button>
-          <button type="button" onClick={() => open(team)}>
-            Go back to this team
-          </button>
-        </div>
-      </div>
-      <section>
-        <table class="runs">
-          <caption class="unseen">All runs</caption>
-          <thead>
-            <tr>
-              <th>Run</th>
-              <th>End</th>
-              <th class="number">Time</th>
-              <th class="number">In fights</th>
-              <th class="number">Killed</th>
-              <th class="number">Alive</th>
-              <th class="number">Deaths</th>
-              <th class="number">Back at a shrine</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((it) => (
-              <tr key={it.seed} class={it === run ? "shown" : ""}>
-                <td>
-                  <button type="button" class="plain" aria-pressed={it === run} onClick={() => setSeed(it.seed)}>
-                    {capitalRun(it, session.first)}
-                  </button>
-                </td>
-                <td>{endOf(it)}</td>
-                <td class="number">{clock(lengthOf(it) * 1_000)}</td>
-                <td class="number">{clock(secondsInFights(it) * 1_000)}</td>
-                <td class="number">{it.killed}</td>
-                <td class="number">{it.left}</td>
-                <td class="number">{deathsIn(it)}</td>
-                <td class="number">{it.shrines.length}</td>
+    <main class="results" ref={page}>
+      <section class="pane result" aria-label="Result">
+        <div class="body">
+          {before}
+          <h2>
+            <span class={how}>{did}</span>
+            {often}
+          </h2>
+          <p class="quiet">
+            {team.name} on {map}
+            {!isOpen && (
+              <button type="button" class="plain" onClick={() => open(team)}>
+                Open this team
+              </button>
+            )}
+          </p>
+          <table class="runs">
+            <caption class="unseen">All runs</caption>
+            <thead>
+              <tr>
+                <th>Run</th>
+                <th>End</th>
+                <th class="number">Time</th>
+                <th class="number">In fights</th>
+                <th class="number">Killed</th>
+                <th class="number">Deaths</th>
+                {withShrines && (
+                  <th class="number" title="How often the party was back at a shrine">
+                    Shrine
+                  </th>
+                )}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-      <section class="findings">
-        <h3>What stands out{runs.length > 1 && ` in ${capitalRun(run, session.first).toLowerCase()}`}</h3>
-        <ul>
-          {found.map((it) => (
-            <li key={it.text} class={it.is}>
-              <span class="unseen">{{ bad: "Bad: ", fair: "Could be better: ", good: "Good: " }[it.is]}</span>
-              {it.text}
-            </li>
+            </thead>
+            <tbody>
+              {runs.map((it) => (
+                <tr key={it.seed} class={it === run ? "shown" : ""} onClick={() => chooseRun(it)}>
+                  <td>
+                    <button type="button" class="bare" aria-pressed={it === run} aria-label={capitalRun(it, session.first)}>
+                      {it.seed - session.first + 1}
+                    </button>
+                  </td>
+                  <td class={isSuccess(it) ? "good" : "bad"} title={it.error ?? undefined}>
+                    {endOf(it)}
+                  </td>
+                  <td class="number">{timeOf(lengthOf(it) * 1_000)}</td>
+                  <td class="number">{timeOf(secondsInFights(it) * 1_000)}</td>
+                  <td class="number" title={it.left > 0 ? `${count(it.left, "foe")} still alive` : "No foe is left"}>
+                    {it.left > 0 ? `${it.killed} of ${it.killed + it.left}` : it.killed}
+                  </td>
+                  <td class="number">{deathsIn(it)}</td>
+                  {withShrines && <td class="number">{it.shrines.length}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <section class="findings">
+            <h3>What stands out{runs.length > 1 && ` in ${capitalRun(run, session.first).toLowerCase()}`}</h3>
+            <ul>
+              {found.map((it) => (
+                <li key={it.text} class={it.is}>
+                  <Icon of={it.is === "good" ? "check" : it.is === "fair" ? "flag" : "close"} />
+                  <span>
+                    <span class="unseen">{{ bad: "Bad: ", fair: "Could be better: ", good: "Good: " }[it.is]}</span>
+                    {it.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {run.mission && <Course mission={run.mission} />}
+          {after}
+          <NotSimulated session={session} />
+        </div>
+        <div class="links" role="group" aria-label="Everything in detail">
+          {LINKS.map(([tab, name]) => (
+            <button key={tab} type="button" class="ghost" title={`${TABS[tab]} in detail`} onClick={() => detail({ tab })}>
+              {name}
+            </button>
           ))}
-        </ul>
+        </div>
       </section>
-      {run.mission && <Course mission={run.mission} />}
-      {ground && <Ground key={run.seed} game={game} team={team} ground={ground} run={run} />}
-      <Members {...shown} detail={(tab, who) => detail({ tab, who, seed: run.seed })} />
-      <Fights {...shown} />
+      {ground && <Ground key={run.seed} game={game} team={team} ground={ground} run={run} fight={fight} clock={clock} />}
+      <Fights run={run} chosen={chosen} choose={chooseFight} />
+      <Replay
+        {...shown}
+        clock={clock}
+        chosen={chosen}
+        choose={chooseFight}
+        detail={(tab, who, fight) => detail({ tab, who, seed: run.seed, fight })}
+      />
       <Foes {...shown} />
-      <NotSimulated session={session} />
-    </div>
+    </main>
   );
 }
 
@@ -168,7 +262,7 @@ function Course({ mission }: { mission: Mission }) {
             {goals.map((it) => (
               <tr key={it.name}>
                 <td>{it.name}</td>
-                <td class="number">{it.reached === null ? "Not reached" : clock(it.reached * 1_000)}</td>
+                <td class="number">{it.reached === null ? "Not reached" : timeOf(it.reached * 1_000)}</td>
               </tr>
             ))}
           </tbody>
@@ -184,7 +278,7 @@ function Course({ mission }: { mission: Mission }) {
             {steps.map((it) => (
               <tr key={it.name}>
                 <td>{capital(it.name)}</td>
-                <td class="number">{clock(it.at * 1_000)}</td>
+                <td class="number">{timeOf(it.at * 1_000)}</td>
               </tr>
             ))}
           </tbody>
@@ -196,80 +290,229 @@ function Course({ mission }: { mission: Mission }) {
 
 const perSecond = (value: number, seconds: number) => (seconds > 0 ? value / seconds : 0);
 
+/** What each member did when: fights over the time of the run, with the numbers of all of them below, or one fight with each skill. */
+function Replay(
+  props: Shown & {
+    clock: Clock;
+    chosen: number | null;
+    choose: (fight: number | null) => void;
+    detail: (tab: Tab, who: number | null, fight: number | null) => void;
+  },
+) {
+  const { run, clock, chosen, choose, detail } = props;
+  const fight = chosen === null ? undefined : run.fights[chosen];
+  return (
+    <section class="pane replay" aria-label="Members">
+      <div class="head">
+        <PlayButton clock={clock} />
+        <small>
+          <Time clock={clock} /> of {timeOf(clock.end)}
+          {!fight && <span class="does">, damage of each member over time</span>}
+        </small>
+        <div class="tabs last" role="group" aria-label="What to look at">
+          <button type="button" class="ghost" aria-pressed={!fight} onClick={() => choose(null)}>
+            All fights
+          </button>
+          {fight && (
+            <button type="button" class="ghost" aria-pressed>
+              Fight at {timeOf(fight.from)}
+            </button>
+          )}
+        </div>
+      </div>
+      {fight ? (
+        <OneFight {...props} fight={fight} detail={() => detail("rotation", null, chosen)} />
+      ) : (
+        <div class="body">
+          <Strips {...props} />
+          <Members {...props} detail={(tab, who) => detail(tab, who, null)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PlayButton({ clock }: { clock: Clock }) {
+  const plays = usePlays(clock);
+  return (
+    <button type="button" class="act" onClick={() => clock.toggle()}>
+      <Icon of={plays ? "pause" : "play"} />
+      {plays ? "Pause" : "Play"}
+    </button>
+  );
+}
+
+const Time = ({ clock }: { clock: Clock }) => <output>{timeOf(useNow(clock))}</output>;
+
+function Strips({ game, team, run, clock, choose }: Shown & { clock: Clock; choose: (fight: number) => void }) {
+  const place = (from: number, to: number) => ({ left: `${(100 * from) / clock.end}%`, width: `${(100 * (to - from)) / clock.end}%` });
+  const { damage, most } = useMemo(() => {
+    const damage = damageInFights(run);
+    const each = damage.flatMap((all) => all.map((it, at) => perSecond(it, lengthInSeconds(run.fights[at]!))));
+    return { damage, most: Math.max(1, ...each) };
+  }, [run]);
+  return (
+    <div class="strips">
+      <div class="strip of-time">
+        <span class="name">Time</span>
+        <span class="health">Health</span>
+        <Slider run={run} clock={clock} />
+      </div>
+      {team.members.map((member, at) => (
+        <div key={at} class={`strip of-${member.profession}`}>
+          <span class="name">{member.name}</span>
+          <Health run={run} clock={clock} member={at} />
+          <div class="track">
+            {run.fights.map((fight, index) => {
+              const all = damage[at]?.[index] ?? 0;
+              const each = perSecond(all, lengthInSeconds(fight));
+              const died = fight.deaths.filter((it) => it.member === at);
+              return (
+                <i
+                  key={index}
+                  class="fight"
+                  style={{ ...place(fight.from, fight.to), "--part": `${Math.round(18 + (82 * each) / most)}%` }}
+                  onClick={() => choose(index)}
+                  {...hint(() => (
+                    <div class="card">
+                      <h4>{member.name}</h4>
+                      <p>
+                        {number(all)} damage in the fight at {timeOf(fight.from)}, {tenths(each)} a second
+                      </p>
+                      {died.map((it) => (
+                        <p key={it.t}>
+                          Died at {timeOf(it.t)}
+                          {it.by && `, killed by ${it.by} with ${it.skill === 0 ? "an attack" : game.skillName(it.skill)}`}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                />
+              );
+            })}
+            {run.fights.flatMap((fight) =>
+              fight.deaths.filter((it) => it.member === at).map((it) => <i key={it.t} class="died-here" style={{ left: place(it.t, it.t).left }} />),
+            )}
+          </div>
+        </div>
+      ))}
+      <Cursor clock={clock} />
+    </div>
+  );
+}
+
+const lengthInSeconds = (fight: Fight) => Math.max(1, (fight.to - fight.from) / 1_000);
+
+function Slider({ run, clock }: { run: Run; clock: Clock }) {
+  const now = useNow(clock);
+  return (
+    <input
+      type="range"
+      aria-label="Time"
+      aria-valuetext={timeOf(now)}
+      min={0}
+      max={clock.end}
+      step={run.looks.every}
+      value={now}
+      onInput={(event) => clock.set(Number(event.currentTarget.value))}
+    />
+  );
+}
+
+function Cursor({ clock }: { clock: Clock }) {
+  return (
+    <div class="cursor" aria-hidden="true">
+      <i style={{ left: `${(100 * useNow(clock)) / clock.end}%` }} />
+    </div>
+  );
+}
+
+function Health({ run, clock, member }: { run: Run; clock: Clock; member: number }) {
+  const { looks } = run;
+  const percent = looks.health[Math.min(looks.at.length - 1, Math.floor(useNow(clock) / looks.every))]?.[member] ?? 0;
+  if (percent <= 0) return <span class="health bad">dead</span>;
+  return (
+    <span class="health" title={`${Math.round(percent)}% health`}>
+      <span class="meter">
+        <span style={{ width: `${percent}%` }} />
+      </span>
+    </span>
+  );
+}
+
 function Members({ game, team, run, detail }: Shown & { detail: (tab: Tab, who: number) => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const seconds = secondsInFights(run);
-  const rows = run.members.map((own, at) => ({ own, at, damage: damageBy(own), healing: healingBy(own) }));
-  const most = {
-    damage: Math.max(1, ...rows.map((it) => it.damage)),
-    healing: Math.max(1, ...rows.map((it) => it.healing)),
-    taken: Math.max(1, ...rows.map((it) => it.own.taken)),
-  };
+  const all = run.members;
+  const rows: { name: string; title?: string; values: number[]; show: (value: number, at: number) => string }[] = [
+    { name: "Damage", title: "Also that of its spirits, minions and hexes", values: all.map(damageBy), show: number },
+    { name: "A second in fights", values: all.map((it) => perSecond(damageBy(it), seconds)), show: tenths },
+    { name: "Healing", values: all.map(healingBy), show: number },
+    { name: "Damage taken", values: all.map((it) => it.taken), show: number },
+    { name: "Deaths", values: all.map((it) => it.deaths), show: String },
+    { name: "Mean energy", values: all.map((it) => it.mean_energy), show: (it, at) => `${Math.round(it)} of ${Math.round(all[at]!.most_energy)}` },
+    { name: "Without energy", title: "Part of the time in fights", values: all.map((it) => it.without_energy), show: (it) => `${Math.round(it)}%` },
+  ];
+  /** Those whose highest number says something. */
+  const compared = 4;
+  const own = open === null ? undefined : all[open];
   return (
-    <section>
-      <h3>What each member did</h3>
-      <p class="quiet">Damage also counts that of its spirits, minions and hexes. Choose a name to see each skill.</p>
-      <table class="members">
-        <thead>
-          <tr>
-            <th>Member</th>
-            <th>Damage</th>
-            <th class="number">A second in fights</th>
-            <th>Healing</th>
-            <th>Damage taken</th>
-            <th class="number">Deaths</th>
-            <th class="number">Mean energy</th>
-            <th class="number">Without energy</th>
-          </tr>
-        </thead>
-        {rows.map(({ own, at, damage, healing }) => (
-          <tbody key={at}>
-            <tr class={open === at ? "shown" : ""}>
-              <td>
-                <button type="button" class="plain" aria-expanded={open === at} onClick={() => setOpen(open === at ? null : at)}>
-                  {team.members[at]?.name}
-                </button>
-              </td>
-              <td>
-                <Amount value={damage} most={most.damage} text={number(damage)} />
-              </td>
-              <td class="number">{tenths(perSecond(damage, seconds))}</td>
-              <td>
-                <Amount value={healing} most={most.healing} text={number(healing)} />
-              </td>
-              <td>
-                <Amount value={own.taken} most={most.taken} text={number(own.taken)} />
-              </td>
-              <td class="number">{own.deaths}</td>
-              <td class="number">
-                {Math.round(own.mean_energy)} of {Math.round(own.most_energy)}
-              </td>
-              <td class="number">{Math.round(own.without_energy)}%</td>
+    <>
+      <div class="wide">
+        <table class="members">
+          <thead>
+            <tr>
+              <th>Member</th>
+              {all.map((_, at) => (
+                <th key={at} class="number">
+                  <button type="button" class="bare" aria-expanded={open === at} title="See each skill" onClick={() => setOpen(open === at ? null : at)}>
+                    {team.members[at]?.name}
+                  </button>
+                </th>
+              ))}
             </tr>
-            {open === at && (
-              <tr class="more">
-                <td colSpan={8}>
-                  <p class="tools">
-                    <button type="button" onClick={() => detail("skills", at)}>
-                      Recharge and use of each skill
-                    </button>
-                    <button type="button" onClick={() => detail("rotation", at)}>
-                      Rotation over time
-                    </button>
-                    <button type="button" onClick={() => detail("effects", at)}>
-                      Buffs, hexes and conditions
-                    </button>
-                  </p>
-                  <Skills game={game} skills={own.skills} bar={team.members[at]?.skills ?? []} seconds={seconds} />
-                  <Effects game={game} effects={own.effects} />
-                  <Sets member={team.members[at]} sets={own.sets} />
-                </td>
-              </tr>
-            )}
+          </thead>
+          <tbody>
+            {rows.map(({ name, title, values, show }, row) => {
+              const most = Math.max(...values);
+              return (
+                <tr key={name}>
+                  <th scope="row" title={title}>
+                    {name}
+                  </th>
+                  {values.map((it, at) => (
+                    <td key={at} class={`number ${open === at ? "shown" : ""} ${row < compared && it > 0 && it === most ? "most" : ""}`}>
+                      {show(it, at)}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
-        ))}
-      </table>
-    </section>
+        </table>
+      </div>
+      {open !== null && own ? (
+        <section class="one-member">
+          <div class="line">
+            <h3>{team.members[open]?.name}</h3>
+            <button type="button" class="plain" onClick={() => detail("skills", open)}>
+              Recharge and use of each skill
+            </button>
+            <button type="button" class="plain" onClick={() => detail("rotation", open)}>
+              Rotation over time
+            </button>
+            <button type="button" class="plain" onClick={() => detail("effects", open)}>
+              Buffs, hexes and conditions
+            </button>
+          </div>
+          <Skills game={game} skills={own.skills} bar={team.members[open]?.skills ?? []} seconds={seconds} />
+          <Effects game={game} effects={own.effects} />
+          <Sets member={team.members[open]} sets={own.sets} />
+        </section>
+      ) : (
+        <p class="quiet">Choose a name to see each skill, and a fight above to see who used what.</p>
+      )}
+    </>
   );
 }
 
@@ -372,74 +615,103 @@ function Effects({ game, effects }: { game: Game; effects: Record<string, number
   );
 }
 
-function Fights(shown: Shown) {
-  const { run } = shown;
-  const [open, setOpen] = useState<number | null>(null);
+type SortOfFights = "From" | "Seconds" | "Killed" | "Dealt" | "Taken" | "Healed";
+const killedIn = (fight: Fight) => Object.values(fight.killed).reduce((sum, it) => sum + it, 0);
+const NUMBERS: Record<SortOfFights, (fight: Fight) => number> = {
+  From: (it) => -it.from,
+  Seconds: (it) => it.to - it.from,
+  Killed: killedIn,
+  Dealt: (it) => it.dealt,
+  Taken: (it) => it.taken,
+  Healed: (it) => it.healed,
+};
+/** Taken by the party in a second. */
+const MUCH_DAMAGE = 10;
+
+function Fights({ run, chosen, choose }: { run: Run; chosen: number | null; choose: (fight: number | null) => void }) {
   const [onlyDeaths, setOnlyDeaths] = useState(false);
-  const most = {
-    dealt: Math.max(1, ...run.fights.map((it) => it.dealt)),
-    taken: Math.max(1, ...run.fights.map((it) => it.taken)),
-  };
-  const rows = run.fights.map((fight, at) => ({ fight, at })).filter(({ fight }) => !onlyDeaths || fight.deaths.length > 0);
+  const [sort, setSort] = useState<SortOfFights>("From");
+  const rows = run.fights
+    .map((fight, at) => ({ fight, at }))
+    .filter(({ fight }) => !onlyDeaths || fight.deaths.length > 0)
+    .sort((a, b) => NUMBERS[sort](b.fight) - NUMBERS[sort](a.fight));
+  const shown = useRef<HTMLTableRowElement>(null);
+  // It can also be chosen with the keyboard
+  useEffect(() => {
+    if (chosen !== null && matchMedia("(min-width: 901px)").matches) shown.current?.scrollIntoView({ block: "nearest" });
+  }, [chosen]);
   return (
-    <section>
-      <div class="line">
-        <h3>{count(run.fights.length, "fight")}</h3>
+    <section class="pane fights" aria-label="Fights">
+      <div class="head">
+        <h2>{count(run.fights.length, "fight")}</h2>
         {run.fights.some((it) => it.deaths.length > 0) && (
-          <label class="check">
+          <label class="check last">
             <input type="checkbox" checked={onlyDeaths} onChange={(event) => setOnlyDeaths(event.currentTarget.checked)} />
-            Only those in which somebody died
+            Only with deaths
           </label>
         )}
       </div>
-      <p class="quiet">Choose a time to see who used which skill, and how somebody died.</p>
-      <div class="tall">
-        <table class="fights">
+      <div class="body">
+        <table>
           <thead>
             <tr>
-              <th>From</th>
-              <th class="number">Seconds</th>
-              <th>Killed</th>
-              <th>Damage</th>
-              <th>Damage taken</th>
-              <th class="number">Healed</th>
-              <th class="number">Deaths</th>
+              {(Object.keys(NUMBERS) as SortOfFights[]).map((it) => (
+                <th key={it} class="number">
+                  <button type="button" class="bare" aria-pressed={it === sort} title={`Sort by ${it.toLowerCase()}`} onClick={() => setSort(it)}>
+                    {it}
+                  </button>
+                </th>
+              ))}
             </tr>
           </thead>
-          {rows.map(({ fight, at }) => (
-            <tbody key={at}>
-              <tr class={open === at ? "shown" : ""}>
-                <td>
-                  <button type="button" class="plain" aria-expanded={open === at} onClick={() => setOpen(open === at ? null : at)}>
-                    {clock(fight.from)}
+          <tbody>
+            {rows.map(({ fight, at }) => (
+              <tr
+                key={at}
+                ref={at === chosen ? shown : undefined}
+                class={at === chosen ? "shown" : ""}
+                title={`${capital(listOf(fight.killed))} killed`}
+                onClick={() => choose(at === chosen ? null : at)}
+              >
+                <td class="number">
+                  <button type="button" class="bare" aria-pressed={at === chosen}>
+                    {timeOf(fight.from)}
                   </button>
                 </td>
                 <td class="number">{Math.round((fight.to - fight.from) / 1_000)}</td>
-                <td>{capital(listOf(fight.killed))}</td>
-                <td>
-                  <Amount value={fight.dealt} most={most.dealt} text={number(fight.dealt)} />
-                </td>
-                <td>
-                  <Amount value={fight.taken} most={most.taken} text={number(fight.taken)} />
+                <td class="number">{killedIn(fight)}</td>
+                <td class="number">{number(fight.dealt)}</td>
+                <td class={`number ${fight.deaths.length > 0 || fight.taken / lengthInSeconds(fight) > MUCH_DAMAGE ? "bad" : ""}`}>
+                  {fight.deaths.length > 0 && <span title={count(fight.deaths.length, "death")}>{"✕".repeat(Math.min(3, fight.deaths.length))} </span>}
+                  {number(fight.taken)}
                 </td>
                 <td class="number">{number(fight.healed)}</td>
-                <td class="number">{fight.deaths.length || ""}</td>
               </tr>
-              {open === at && (
-                <tr class="more">
-                  <td colSpan={7}>
-                    <Timeline {...shown} fight={fight} />
-                    {fight.deaths.map((death, index) => (
-                      <Died key={index} {...shown} death={death} />
-                    ))}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          ))}
+            ))}
+          </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+function OneFight(props: Shown & { fight: Fight; clock: Clock; detail: () => void }) {
+  const { fight, detail } = props;
+  return (
+    <div class="body">
+      <div class="line">
+        <p>
+          {capital(listOf(fight.killed, 5))} killed in {Math.round(lengthInSeconds(fight))} seconds.
+        </p>
+        <button type="button" class="plain" onClick={detail}>
+          This fight in detail
+        </button>
+      </div>
+      <Timeline {...props} />
+      {fight.deaths.map((death, index) => (
+        <Died key={index} {...props} death={death} />
+      ))}
+    </div>
   );
 }
 
@@ -508,7 +780,7 @@ function Died({ game, team, death }: Shown & { death: Death }) {
   return (
     <div class="died">
       <h4>
-        {team.members[death.member]?.name} died at {clock(death.t)}
+        {team.members[death.member]?.name} died at {timeOf(death.t)}
         {death.by && `, killed by ${death.by} with ${how(death.skill)}`}
       </h4>
       <ul>
@@ -533,20 +805,27 @@ function Foes({ game, run }: Shown) {
     const all = run.foes.filter((it) => it.kind === at);
     return { ...kind, at, all: all.length, dead: all.filter((it) => it.died !== null).length, byFoes: all.filter(isKilledByFoes).length };
   });
-  const most = Math.max(1, ...kinds.map((it) => it.to_party));
   const isWar = kinds.some((it) => it.byFoes > 0);
   return (
-    <section>
-      <h3>The foes</h3>
-      <table class="members">
+    <section class="pane foes" aria-label="Foes">
+      <div class="head">
+        <h2>Foes</h2>
+        <small>{run.killed} killed</small>
+      </div>
+      <div class="body">
+      <table>
         <thead>
           <tr>
-            <th>Foe</th>
+            <th>Name</th>
             <th class="number">Level</th>
             <th class="number">Killed</th>
-            {isWar && <th class="number">By other foes</th>}
-            <th>Damage to the party</th>
-            <th class="number">Members killed</th>
+            {isWar && <th class="number">By foes</th>}
+            <th class="number" title="To the party">
+              Damage
+            </th>
+            <th class="number" title="Members of the party that it killed">
+              Kills
+            </th>
           </tr>
         </thead>
         {kinds
@@ -563,7 +842,7 @@ function Foes({ game, run }: Shown) {
                   <td>
                     <button
                       type="button"
-                      class="plain"
+                      class="bare"
                       aria-expanded={open === key}
                       disabled={skills.length === 0}
                       onClick={() => setOpen(open === key ? null : key)}
@@ -576,10 +855,8 @@ function Foes({ game, run }: Shown) {
                     {kind.dead} of {kind.all}
                   </td>
                   {isWar && <td class="number">{kind.byFoes || ""}</td>}
-                  <td>
-                    <Amount value={kind.to_party} most={most} text={number(kind.to_party)} />
-                  </td>
-                  <td class="number">{kind.kills || ""}</td>
+                  <td class="number">{number(kind.to_party)}</td>
+                  <td class={`number ${kind.kills > 0 ? "bad" : ""}`}>{kind.kills}</td>
                 </tr>
                 {open === key && (
                   <tr class="more">
@@ -590,7 +867,7 @@ function Foes({ game, run }: Shown) {
                             <th>Skill</th>
                             <th class="number">Used</th>
                             <th class="number">Hits</th>
-                            <th>Damage, also to spirits and minions</th>
+                            <th title="Also to spirits and minions">Damage</th>
                             <th class="number">Healing</th>
                           </tr>
                         </thead>
@@ -615,6 +892,7 @@ function Foes({ game, run }: Shown) {
             );
           })}
       </table>
+      </div>
     </section>
   );
 }
@@ -623,8 +901,8 @@ function NotSimulated({ session }: { session: Session }) {
   const all = Object.entries(session.missing ?? {}).filter(([, names]) => names.length > 0);
   if (all.length === 0) return null;
   return (
-    <section>
-      <h3>What the simulation does not know yet</h3>
+    <details class="missing">
+      <summary>What the simulation does not know yet</summary>
       <ul>
         {all.map(([what, names]) => (
           <li key={what}>
@@ -632,6 +910,6 @@ function NotSimulated({ session }: { session: Session }) {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }

@@ -186,7 +186,7 @@ export function endOf(run: Run): string {
   if (mission?.won) return `Won, ${mission.reward?.toLowerCase()}`;
   if (mission?.lost) return `Lost, because ${mission.lost.why}`;
   if (isSuccess(run)) return "Cleared";
-  if (run.error?.includes("wiped")) return "Gave up after the party died again and again";
+  if (run.error?.includes("wiped")) return "Gave up";
   if (run.error) return `Stopped: ${run.error}`;
   return mission ? "Not won" : `${count(run.left, "foe")} not reached`;
 }

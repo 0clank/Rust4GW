@@ -1,10 +1,11 @@
 // Lets the team play on a map, and shows how far it is.
 
+import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { simulateHere } from "./browser";
 import { capital, type Game } from "./numbers";
 import { Results } from "./results";
-import { mistakes, weakness } from "./rules";
+import type { Warnings } from "./rules";
 import type { GameMap } from "./facts";
 import { clock, count, HIGHEST_SEED, isSuccess, lengthOf, listOf, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
 import { MODES, type Mode, type Team } from "./team";
@@ -112,16 +113,14 @@ export function useSimulations(game: Game): Simulations {
 function Playing({ session, stop }: { session: Session; stop: () => void }) {
   const now = Object.entries(session.playing);
   return (
-    <section class="playing" aria-live="polite">
+    <div class="playing" aria-live="polite">
       <div class="line">
-        <h3>
-          {session.team.name} plays on {session.map}
-        </h3>
+        <h3>Playing on {session.map}</h3>
         <button type="button" onClick={stop}>
           Stop
         </button>
       </div>
-      <p>
+      <p class="quiet">
         {session.isLoading
           ? "The browser gets the simulation ready. The first time it downloads about 8 MB."
           : `${session.runs.length} of ${count(session.wanted, "run")} done.`}
@@ -129,163 +128,185 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
       <ul>
         {now.map(([seed, { seconds, killed, left }]) => (
           <li key={seed}>
+            <span>Run {Number(seed) - session.first + 1}</span>
             <progress max={killed + left} value={killed} aria-label={`Foes killed in run ${Number(seed) - session.first + 1}`} />
-            <span>
+            <span class="number">
               {killed} of {killed + left} foes after {clock(seconds * 1_000)}
             </span>
           </li>
         ))}
       </ul>
-    </section>
+    </div>
+  );
+}
+
+/** What to play: the map or mission, the mode, how often, and with which chance. */
+export function Setup(props: {
+  game: Game;
+  team: Team;
+  change: (team: Team) => void;
+  runs: number;
+  setRuns: (runs: number) => void;
+  seed: number;
+  setSeed: (seed: number) => void;
+}) {
+  const { game, team, change, runs, setRuns, seed, setSeed } = props;
+  const { maps } = game.facts;
+  const map = maps.find((it) => it.id === team.map);
+  const choices = (isMission: boolean) =>
+    maps.filter((it) => it.isMission === isMission).map(({ id, name }) => ({ value: String(id), text: name }));
+  return (
+    <div class="setup">
+      <Choose
+        label="Map or mission"
+        value={String(team.map)}
+        groups={[
+          { name: "Missions", choices: choices(true) },
+          { name: "Maps to clear", choices: choices(false) },
+        ]}
+        choose={(id) => change({ ...team, map: Number(id) })}
+      />
+      <Choose
+        label="Mode"
+        value={team.mode}
+        groups={[{ choices: MODES.map((it) => ({ value: it, text: capital(WORDS_OF_MODE[it]) })) }]}
+        choose={(mode) => change({ ...team, mode: mode as Mode })}
+      />
+      <label class="choose">
+        <span>Runs</span>
+        <input
+          type="number"
+          min={1}
+          max={MOST_RUNS}
+          value={runs}
+          onChange={(event) => setRuns(Math.min(MOST_RUNS, Math.max(1, Math.round(Number(event.currentTarget.value)) || 1)))}
+        />
+      </label>
+      <label class="choose" title="The same number always gives the same runs. Another one gives others.">
+        <span>Chance</span>
+        <input
+          type="number"
+          min={0}
+          max={HIGHEST_SEED}
+          value={seed}
+          onChange={(event) => setSeed(Math.min(HIGHEST_SEED, Math.max(0, Math.round(Number(event.currentTarget.value)) || 0)))}
+        />
+      </label>
+      {map ? (
+        <About map={map} mode={team.mode} />
+      ) : (
+        <p class="quiet">This map cannot be simulated, because too little is known about it. Choose another one.</p>
+      )}
+    </div>
+  );
+}
+
+export function WarningList({ wrong, less }: Warnings) {
+  const list = (all: string[]) => (
+    <ul>
+      {all.map((it) => (
+        <li key={it}>{it}</li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {wrong.length > 0 && (
+        <div class="mistakes">
+          <p>The game would not allow this team. The simulation plays it all the same.</p>
+          {list(wrong)}
+        </div>
+      )}
+      {less.length > 0 && (
+        <div class="less">
+          <p>
+            {count(less.length, "thing")} in the hands of this team {less.length === 1 ? "is" : "are"} weaker, because a rank is missing.
+          </p>
+          {list(less)}
+        </div>
+      )}
+    </>
   );
 }
 
 export function Simulation(props: {
   game: Game;
   team: Team;
-  change: (team: Team) => void;
   simulations: Simulations;
+  /** The one that is shown. */
+  session: Session | undefined;
+  show: (session: number) => void;
   open: (team: Team) => void;
-  share: (session: Session) => void;
+  /** The fields, where there is no room for them in the head of the page. */
+  setup: ComponentChildren;
+  warnings: Warnings;
 }) {
-  const { game, team, change, simulations, open, share } = props;
-  const [runs, setRuns] = useState(simulations.sessions[0]?.wanted ?? 3);
-  const [seed, setSeed] = useState(simulations.sessions[0]?.first ?? 0);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const { maps } = game.facts;
-  const map = maps.find((it) => it.id === team.map);
-  const choices = (isMission: boolean) =>
-    maps.filter((it) => it.isMission === isMission).map(({ id, name }) => ({ value: String(id), text: name }));
-  const wrong = team.members.flatMap((it) => mistakes(game, it).map((text) => `${it.name}: ${text}`));
-  const less = team.members.flatMap((it) => {
-    const { ranks } = game.numbers(team, it);
-    return [it.main, it.off].flatMap((held) => (held && weakness(game, held, ranks)) ?? []).map((text) => `${it.name}: ${text}`);
-  });
-  const { sessions, running } = simulations;
-  const session = sessions.find((it) => it.number === chosen) ?? sessions[0];
-
-  return (
-    <div class="simulation">
-      <h2>Simulation</h2>
-      <form
-        class="begin"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setChosen(null);
-          simulations.start(team, runs, seed);
-        }}
-      >
-        <Choose
-          label="Map or mission"
-          value={String(team.map)}
-          groups={[
-            { name: "Missions", choices: choices(true) },
-            { name: "Maps to clear", choices: choices(false) },
-          ]}
-          choose={(id) => change({ ...team, map: Number(id) })}
-        />
-        <div class="modes" role="group" aria-label="Mode">
-          {MODES.map((it) => (
-            <button key={it} type="button" aria-pressed={team.mode === it} onClick={() => change({ ...team, mode: it })}>
-              {capital(WORDS_OF_MODE[it])}
-            </button>
-          ))}
-        </div>
-        <label>
-          <span>Runs</span>
-          <input
-            type="number"
-            min={1}
-            max={MOST_RUNS}
-            value={runs}
-            onChange={(event) => setRuns(Math.min(MOST_RUNS, Math.max(1, Math.round(Number(event.currentTarget.value)) || 1)))}
-          />
-        </label>
-        <label title="The same number always gives the same runs. Another one gives others.">
-          <span>Chance</span>
-          <input
-            type="number"
-            min={0}
-            max={HIGHEST_SEED}
-            value={seed}
-            onChange={(event) => setSeed(Math.min(HIGHEST_SEED, Math.max(0, Math.round(Number(event.currentTarget.value)) || 0)))}
-          />
-        </label>
-        <button type="submit" class="act" disabled={running}>
-          {running ? "Simulating" : "Simulate"}
-        </button>
-        {map ? (
-          <About map={map} mode={team.mode} />
-        ) : (
-          <p class="quiet">This map cannot be simulated, because too little is known about it. Choose another one.</p>
-        )}
-      </form>
-      {map?.party && team.members.length > map.party && (
-        <div class="mistakes">
-          <p>
-            Only {map.party} can go into {map.name}, and this team has {team.members.length}. The simulation plays it all the same.
-          </p>
-        </div>
-      )}
-      {wrong.length > 0 && (
-        <div class="mistakes">
-          <p>The game would not allow this team. The simulation plays it all the same.</p>
-          <ul>
-            {wrong.map((it) => (
-              <li key={it}>{it}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {less.length > 0 && (
-        <details class="less">
-          <summary>{count(less.length, "thing")} in the hands of this team {less.length === 1 ? "is" : "are"} weaker, because a rank is missing</summary>
-          <ul>
-            {less.map((it) => (
-              <li key={it}>{it}</li>
-            ))}
-          </ul>
+  const { game, team, simulations, session, show, open, setup, warnings } = props;
+  const { sessions } = simulations;
+  const map = game.facts.maps.find((it) => it.id === team.map);
+  const isPlaying = session && !session.isOver;
+  const before = (
+    <>
+      {setup && (
+        <details key={`${session === undefined}`} class="again" open={!session}>
+          <summary>
+            {map?.name ?? `Map ${team.map}`} in {WORDS_OF_MODE[team.mode]}
+          </summary>
+          {setup}
         </details>
       )}
-      {sessions.length > 1 && (
-        <section class="earlier">
-          <h3>Compare</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Team</th>
-                <th>Map</th>
-                <th class="number">Success</th>
-                <th class="number">Time</th>
-                <th class="number">Killed</th>
-                <th class="number">Deaths</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((it) => (
-                <Earlier key={it.number} session={it} isShown={it === session} show={() => setChosen(it.number)} />
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-      {session && !session.isOver && <Playing session={session} stop={simulations.stop} />}
+      {isPlaying && <Playing session={session} stop={simulations.stop} />}
       {session?.error && (
         <p class="wrong" role="alert">
           {session.error}
         </p>
       )}
-      {session?.took && session.runs.length > 0 && (
-        <p class="quiet">Played in {Math.round(session.took / 100) / 10} seconds.</p>
-      )}
-      {session && session.runs.length > 0 && <Results key={session.number} game={game} session={session} open={open} share={share} />}
-      {sessions.length === 0 && (
-        <p class="empty">
-          Press Simulate to see how {team.name} does here: whether it {map?.isMission ? "wins the mission" : "clears the map"}, what
-          each skill is good for, who dies and why.
-        </p>
-      )}
-    </div>
+    </>
+  );
+  const after = sessions.length > 1 && (
+    <section class="earlier">
+      <h3>Compare</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Team and map</th>
+            <th class="number">Success</th>
+            <th class="number">Time</th>
+            <th class="number">Killed</th>
+            <th class="number">Deaths</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sessions.map((it) => (
+            <Earlier key={it.number} session={it} isShown={it === session} show={() => show(it.number)} />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+  if (session && session.runs.length > 0) {
+    return <Results key={session.number} game={game} session={session} isOpen={session.team === team} open={open} before={before} after={after} />;
+  }
+  return (
+    <main class="results is-empty">
+      <section class="pane result">
+        <div class="body">
+          {before}
+          {!session && (
+            <>
+              <h2>No simulation yet</h2>
+              <p>
+                Press Simulate to see how {team.name} does on {map?.name ?? "a map"}: whether it{" "}
+                {map?.isMission ? "wins the mission" : "clears the map"}, what each skill is good for, who dies and why.
+              </p>
+              {!setup && map && <About map={map} mode={team.mode} />}
+            </>
+          )}
+          <WarningList {...warnings} />
+          {after}
+        </div>
+      </section>
+    </main>
   );
 }
 
@@ -328,15 +349,15 @@ function Earlier({ session, isShown, show }: { session: Session; isShown: boolea
   const mean = (of: (run: Run) => number) => (runs.length > 0 ? runs.reduce((sum, it) => sum + of(it), 0) / runs.length : 0);
   const deaths = mean((run) => run.members.reduce((sum, it) => sum + it.deaths, 0));
   return (
-    <tr class={isShown ? "shown" : ""}>
+    <tr class={isShown ? "shown" : ""} onClick={show}>
       <td>
-        <button type="button" class="plain" aria-pressed={isShown} onClick={show}>
+        <button type="button" class="bare" aria-pressed={isShown} onClick={show}>
           {session.team.name}
         </button>
+        <span class="quiet">{session.map}</span>
       </td>
-      <td>{session.map}</td>
       <td class="number">
-        {runs.length > 0 ? `${runs.filter(isSuccess).length} of ${runs.length}` : "Not over yet"}
+        {runs.length > 0 ? `${runs.filter(isSuccess).length} of ${runs.length}` : "Not yet"}
       </td>
       <td class="number">{runs.length > 0 ? clock(mean(lengthOf) * 1_000) : ""}</td>
       <td class="number">{runs.length > 0 ? `${Math.round(mean((it) => (100 * it.killed) / Math.max(1, it.killed + it.left)))}%` : ""}</td>

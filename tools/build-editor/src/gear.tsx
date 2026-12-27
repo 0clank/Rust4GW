@@ -4,7 +4,7 @@ import type { Upgrade, UpgradeKind, Weapon } from "./facts";
 import { capital, type Game, type Numbers } from "./numbers";
 import { weakness, withUses } from "./rules";
 import { MOST_SETS, PIECES, USES, withSet, type Held, type Member, type Piece, type Team } from "./team";
-import { Choose, hint, SkillCard, SkillPicture, SumCard } from "./ui";
+import { Choose, hint, Icon, SkillCard, SkillPicture, SumCard } from "./ui";
 import { wordsOfSet, wordsOfUpgrade, WORDS_OF_USE } from "./words";
 
 interface Props {
@@ -20,8 +20,8 @@ export function Attributes({ game, member, numbers, change }: Props) {
   const primary = game.profession(member.profession).attributes[0]?.name;
   const set = (name: string, rank: number) => change({ ...member, points: { ...member.points, [name]: rank } });
   return (
-    <section>
-      <div class="line">
+    <>
+      <div class="line of-points">
         <h3>Attributes</h3>
         <p class={left < 0 ? "wrong" : "quiet"}>{left < 0 ? `${-left} points too many` : `${left} of ${all} points left`}</p>
       </div>
@@ -67,7 +67,7 @@ export function Attributes({ game, member, numbers, change }: Props) {
           })}
         </tbody>
       </table>
-    </section>
+    </>
   );
 }
 
@@ -290,8 +290,11 @@ export function Weapons(props: SetProps) {
   const needsBoth = (held: Held | null) => (held ? (game.weapons.get(held.weapon)?.hands ?? 1) > 1 : false);
   return (
     <section>
-      <h3>Weapons</h3>
-      {member.hero === null && <Sets {...props} />}
+      <h3>{member.otherSets.length > 0 ? `Weapon set ${set + 1}: ${wordsOfSet(now)}` : "Weapons"}</h3>
+      {set > 0 && <Uses {...props} />}
+      {set === 0 && member.otherSets.length > 0 && (
+        <p class="quiet">You attack with this set, and hold it whenever no other set is for the moment.</p>
+      )}
       <div class="hands">
         <InHand
           {...props}
@@ -310,32 +313,26 @@ export function Weapons(props: SetProps) {
   );
 }
 
-/** The weapon sets that the player changes between, and what the shown one is for. */
-function Sets(props: SetProps) {
-  const { member, change, set, chooseSet } = props;
+/** The weapon sets that the player changes between. */
+export function SetTabs({ member, change, set, chooseSet }: Pick<SetProps, "member" | "change" | "set" | "chooseSet">) {
   const { otherSets } = member;
   const add = () => {
     change({ ...member, otherSets: [...otherSets, { main: null, off: null, uses: [], skills: [] }] });
     chooseSet(otherSets.length + 1);
   };
   return (
-    <>
-      <div class="sets">
-        {[member, ...otherSets].map((it, at) => (
-          <button key={at} type="button" aria-pressed={at === set} onClick={() => chooseSet(at)}>
-            <b>Set {at + 1}</b>
-            <span>{wordsOfSet(it)}</span>
-          </button>
-        ))}
-        {otherSets.length < MOST_SETS - 1 && (
-          <button type="button" class="plain" onClick={add}>
-            Add a weapon set
-          </button>
-        )}
-      </div>
-      {set > 0 && <Uses {...props} />}
-      {set === 0 && otherSets.length > 0 && <p class="quiet">You attack with this set, and hold it whenever no other set is for the moment.</p>}
-    </>
+    <div class="sets">
+      {[member, ...otherSets].map((it, at) => (
+        <button key={at} type="button" class="ghost" aria-pressed={at === set} title={wordsOfSet(it)} onClick={() => chooseSet(at)}>
+          Set {at + 1}
+        </button>
+      ))}
+      {otherSets.length < MOST_SETS - 1 && (
+        <button type="button" class="ghost" aria-label="Add a weapon set" title="Add a weapon set" onClick={add}>
+          <Icon of="plus" />
+        </button>
+      )}
+    </div>
   );
 }
 

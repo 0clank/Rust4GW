@@ -18,5 +18,6 @@ export default defineConfig({
   plugins: [server()],
   appType: "mpa",
   // The map viewer has 5173
-  server: { port: 5180, strictPort: true },
+  // The picture of the terrain is made as in there
+  server: { port: 5180, strictPort: true, fs: { allow: [".", "../map-viewer/src"] } },
 });

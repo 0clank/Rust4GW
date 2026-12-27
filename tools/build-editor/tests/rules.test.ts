@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { examples } from "../src/examples";
-import { mistakes, putSkill, templateOf, weakness, withProfession, withSecondary, withTemplate, withUses } from "../src/rules";
+import { mistakes, putSkill, templateOf, warningsOf, weakness, withProfession, withSecondary, withTemplate, withUses } from "../src/rules";
 import type { Held, Member, Use } from "../src/team";
 import { readTemplate, writeTemplate } from "../src/template";
 import { game, held, hero, mod, player, runes, skill, team } from "./facts";
@@ -115,4 +115,16 @@ test("the examples are teams that the game allows", () => {
     expect(game.facts.maps.some((it) => it.id === own.map)).toBe(true);
     for (const member of own.members) expect([own.name, member.name, mistakes(game, member)]).toEqual([own.name, member.name, []]);
   }
+});
+
+test("a team that is too large for its map, and what is wrong with a member", () => {
+  const map = game.facts.maps.find((it) => it.party === 8)!;
+  const heroes = game.facts.heroes.slice(0, 7).map((it) => hero(it.name));
+  const full = team([player("warrior"), ...heroes], { map: map.id });
+  expect(warningsOf(game, full).wrong).toEqual([]);
+
+  const elites = [skill("Energy Surge").id, skill("Panic").id];
+  const ninth = player("mesmer", { name: "Ninth", skills: [...elites, 0, 0, 0, 0, 0, 0] });
+  const { wrong } = warningsOf(game, { ...full, members: [...full.members, ninth] });
+  expect(wrong).toEqual([`Only 8 can go into ${map.name}, and this team has 9`, "Ninth: Only one elite skill is allowed, and there are 2."]);
 });

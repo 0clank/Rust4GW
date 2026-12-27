@@ -10,12 +10,29 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears a map or plays a mission, in normal or hard mode, once or up to 20 times. The statistics show how it ended
   and why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
-  On the map foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes killed look different.
+  On the map with its terrain foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes
+  killed look different.
   [Everything in detail](#everything-in-detail) has a page of its own.
 - **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
   the own computer there are also some teams that fail, to try the simulation. "Experimental & for fun" has teams and builds for the player
   that no page has, with what they did in the simulation next to Mesmerway.
 - **Open** has the teams that were saved in this browser.
+
+## The page
+
+The whole team is the table at the top, with one row for each member and all skills in it. Below it are the place on the bar that is chosen,
+the list of skills for it, and the member with its attributes and gear. Drag a skill to another place, or to another member to copy it. A right
+click takes it off. "Simulate" is always at the top right, and next to it is what is simulated. The results take the place of the team.
+
+On a phone the parts of the page are behind the buttons at the bottom: "Team", "Skills", "Gear", "Buffs" and "Results". What the
+mouse shows where it points, a tap shows there, except on buttons.
+
+| Keys | |
+|---|---|
+| `Ctrl S`, `Ctrl Z`, `Ctrl Y` | Save the team, undo, redo |
+| `1` to `8`, `Alt 1` to `Alt 8` | Choose a place on the bar, choose a member |
+| `Ctrl Enter` | Simulate |
+| Space, left and right, `1` to `9` | In the results: play the replay, the fight before and the next one, choose a run |
 
 ## Start it
 
@@ -37,7 +54,7 @@ npm run build && node dist-server/main.js   # then open http://localhost:8080
 ```
 
 Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
-"Copy link to this simulation" also takes the map, the mode, the number of runs and the chance along. The link holds all of that and the server
+In the results it also takes the map, the mode, the number of runs and the chance along. The link holds all of that and the server
 stores nothing, so whoever opens it sees the same runs played again. After an update of the simulation they can end in another way.
 
 ## Where it has its facts from
@@ -49,6 +66,9 @@ tables of `gw-data`. Nothing about the game is written down here a second time.
 Pictures, costs and descriptions of skills are shown as the Guild Wars Wiki has them. The browser loads them from there (`src/wiki.ts`), and
 they are kept neither in this repository nor by the server of the page. Until the wiki has answered, or without it, the page shows initials,
 and costs and effects as the database has them. Searching, sorting and the simulation always go by the database.
+
+The terrain under the results is from `world/ground.db`. The server sends that of one map (`server/browser.ts`), and it is drawn with the code
+of the map viewer (`src/land.ts`), so that both look the same.
 
 Which maps and missions can be chosen, `mcp playable` says: those with recorded foes, and those with a file in `world/missions`. A new one is
 there when the page is loaded again. While the program is not built, the page has the maps of the database, but no missions.
@@ -62,7 +82,7 @@ with all runes, weapons and food in them. So the numbers on the page are those t
 
 The first set is for everything that no other set is for. The others are taken for chosen skills, enchantments, all spells, when the energy
 is not enough for a skill, in danger (from 50% health down until 75% is reached again), or when a foe is out of reach. Enchantments count as
-spells unless another set is for them. Each use and each skill belongs to one set only. "Attributes and gear" shows the numbers with the set
+spells unless another set is for them. Each use and each skill belongs to one set only. "Gear" shows the numbers with the set
 that is chosen, and the results of a simulation show how often and how long each one was in the hands.
 
 Heroes have one set, because nothing in the wiki says that they change it. The real bot does not swap yet either, only the simulated player.
