@@ -1,0 +1,9 @@
+{
+	"format": "Rust4GW build",
+	"version": 1,
+	"name": "Conductor",
+	"when": ["\"Save Yourselves!\"", "Anthem of Fury"],
+	"skills": {
+		"\"Save Yourselves!\"": {"priority": 95, "requires_any": [{"foes_near_self": 1}, {"self": "attacking"}]}
+	}
+}
