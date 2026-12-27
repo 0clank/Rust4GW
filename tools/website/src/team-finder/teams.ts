@@ -41,6 +41,7 @@ export interface YourTeam {
 }
 
 const playOf = ({ members }: Team) => members.map(waysOf).join();
+export const playsAs = (one: Team, other: Team) => playOf(one) === playOf(other);
 
 /** Those that are saved, and the open one if it is neither one of them nor a known one. Teams without any skill are not worth a run. */
 export function yourTeams(saved: readonly Team[], open: Team | null, known: readonly Candidate[]): YourTeam[] {

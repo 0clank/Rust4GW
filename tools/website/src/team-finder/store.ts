@@ -3,7 +3,7 @@
 import type { Basics } from "../build-editor/facts";
 import { readTeam } from "../build-editor/team";
 import { NOTHING, type Result } from "../measured/results";
-import { keep, readKept } from "../site/now";
+import { Shelf } from "../site/kept";
 import type { Entry } from "./search";
 
 /** The own runs of an entry, and the whole team only of those that were made here. */
@@ -16,34 +16,24 @@ interface Kept {
 }
 export type Played = Record<string, Kept>;
 
-/** More places than this would fill what a page may keep. */
-const MOST_PLACES = 12;
-const KEY = "team-finder";
-
 interface Place {
   /** Changes when the known teams were measured again: then the simulation is another one. */
   of: string;
   played: Played;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const readAll = (): Record<string, Place> => {
-  const kept = readKept(KEY);
-  return isObject(kept) ? (kept as Record<string, Place>) : {};
-};
+/** A place is a map and a mode. */
+const PLACES = new Shelf<Place>("team-finder", { most: 200, version: 1 });
 
-export function readPlayed(place: string, of: string): Played {
-  const kept = readAll()[place];
-  return isObject(kept) && kept.of === of && isObject(kept.played) ? kept.played : {};
+export async function readPlayed(place: string, of: string): Promise<Played> {
+  const kept = await PLACES.read(place);
+  return kept?.of === of ? kept.played : {};
 }
+
+export const keepPlayed = (place: string, of: string, played: Played) => PLACES.keep(place, { of, played });
 
 /** What is kept of an entry. */
 export const keptOf = ({ own, costs, name, team, changes }: Entry): Kept => (changes.length > 0 ? { own, costs, name, team, changes } : { own, costs });
-
-export function keepPlayed(place: string, of: string, played: Played) {
-  const { [place]: _, ...others } = readAll();
-  keep(KEY, Object.fromEntries([[place, { of, played }], ...Object.entries(others)].slice(0, MOST_PLACES)));
-}
 
 /** The teams that were made here. */
 export const madeHere = (basics: Basics, played: Played): Entry[] =>

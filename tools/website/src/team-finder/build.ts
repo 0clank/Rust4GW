@@ -4,7 +4,7 @@ import type { Game } from "../build-editor/numbers";
 import { templateOf, withTemplate } from "../build-editor/rules";
 import { newMember, readMember, type Member, type Team } from "../build-editor/team";
 import type { PlayerBuild } from "../measured/known";
-import { keep, readKept } from "../site/now";
+import { keep, readKept } from "../site/kept";
 import { hashOf } from "./hash";
 
 export interface OwnBuild extends PlayerBuild {

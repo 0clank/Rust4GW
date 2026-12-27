@@ -14,7 +14,7 @@ import { OneMember } from "./member";
 import { Setup, Simulation, useSimulations, WarningList } from "./simulation";
 import { warningsOf, type Warnings as WarningsOf } from "./rules";
 import { SkillList } from "./skills";
-import { forgetTeam, keepOpen, savedTeams, saveTeam } from "./store";
+import { forgetTeam, keepOpen, keepOrder, lastOrder, savedTeams, saveTeam } from "./store";
 import { Supplies, Used } from "./supplies";
 import { newTeam, readTeam, SLOTS, type Member, type Team } from "./team";
 import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
@@ -54,8 +54,10 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const file = useRef<HTMLInputElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
   const simulations = useSimulations(game);
-  const [runs, setRuns] = useState(3);
-  const [seed, setSeed] = useState(0);
+  const [{ runs, seed }, setOrder] = useState(lastOrder);
+  const setRuns = (runs: number) => setOrder((it) => ({ ...it, runs }));
+  const setSeed = (seed: number) => setOrder((it) => ({ ...it, seed }));
+  useEffect(() => void keepOrder({ runs, seed }), [runs, seed]);
   /** The simulation that is shown, or nothing for the newest one. */
   const [shown, setShown] = useState<number | null>(null);
   const isNarrow = useNarrow();
@@ -90,12 +92,14 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     if (!simulations.running) play(team, runs, seed);
   };
   const save = () => {
-    setSaved(saveTeam(game.basics, team));
+    const all = saveTeam(game.basics, team);
+    if (!all) return setSaid(`${team.name} could not be saved, because this browser keeps nothing. Copy its link instead.`);
+    setSaved(all);
     setSaid(`${team.name} is saved in this browser.`);
     remember({ tool: "build-editor", title: team.name, note: "build editor, saved", link: "/build-editor" });
   };
 
-  useEffect(() => keepOpen(team), [team]);
+  useEffect(() => void keepOpen(team), [team]);
   useEffect(() => {
     const openLink = async () => {
       const shared = await readLink(game, location.hash);
@@ -370,6 +374,11 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               >
                 {setup}
               </Menu>
+              {session && (
+                <button type="button" title="Show the last simulations again" onClick={() => setView("simulation")}>
+                  Results
+                </button>
+              )}
               {act}
             </>
           ) : (

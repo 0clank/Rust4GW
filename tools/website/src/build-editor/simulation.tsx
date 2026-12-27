@@ -1,7 +1,7 @@
 // Lets the team play on a map, and shows how far it is.
 
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useErrorBoundary, useMemo, useRef, useState } from "preact/hooks";
 import { simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
@@ -11,11 +11,13 @@ import { Results } from "./results";
 import type { Warnings } from "./rules";
 import type { GameMap } from "./facts";
 import { clock, count, HIGHEST_SEED, isSuccess, lengthOf, listOf, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
+import { keepSession, keptSessions, MOST_SESSIONS } from "./store";
 import { MODES, type Mode, type Team } from "./team";
 import { Choose } from "./ui";
 
 /** One press of the button: some runs of one team on one map. */
 export interface Session {
+  /** Milliseconds since 1970, so that a later one is always higher, also after the page was closed. */
   number: number;
   team: Team;
   /** "Jaya Bluffs in normal mode". */
@@ -37,7 +39,6 @@ export interface Session {
   took: number | null;
 }
 
-const MOST_KEPT = 12;
 const WORDS_OF_MODE: Record<Mode, string> = { normal: "normal mode", hard: "hard mode" };
 
 export interface Simulations {
@@ -50,8 +51,32 @@ export interface Simulations {
 export function useSimulations(game: Game): Simulations {
   const [sessions, setSessions] = useState<Session[]>([]);
   const playing = useRef<AbortController | null>(null);
-  const next = useRef(1);
+  const last = useRef(0);
   const running = sessions[0] !== undefined && !sessions[0].isOver;
+
+  // Those from before the page was opened
+  const written = useRef(new Map<number, string>());
+  const stateOf = ({ runs, isOver }: Session) => `${runs.length} ${isOver}`;
+  useEffect(() => {
+    let isGone = false;
+    const bring = async () => {
+      for await (const session of keptSessions(game.basics)) {
+        if (isGone) return;
+        written.current.set(session.number, stateOf(session));
+        setSessions((all) => (all.some((it) => it.number === session.number) ? all : [...all, session].sort((a, b) => b.number - a.number).slice(0, MOST_SESSIONS)));
+      }
+    };
+    void bring();
+    return () => (isGone = true);
+  }, []);
+  // Each run that is over is kept at once
+  useEffect(() => {
+    for (const session of sessions) {
+      if (session.runs.length === 0 || written.current.get(session.number) === stateOf(session)) continue;
+      written.current.set(session.number, stateOf(session));
+      void keepSession(session);
+    }
+  }, [sessions]);
 
   const isHere = game.facts.plays === "browser";
 
@@ -59,7 +84,8 @@ export function useSimulations(game: Game): Simulations {
     playing.current?.abort();
     const stop = new AbortController();
     playing.current = stop;
-    const number = next.current++;
+    const number = Math.max(Date.now(), last.current + 1);
+    last.current = number;
     const map = `${placeOf(game, team)?.farm?.map ?? nameOfPlace(game, team)} in ${WORDS_OF_MODE[team.mode]}`;
     const begun: Session = {
       number,
@@ -77,7 +103,7 @@ export function useSimulations(game: Game): Simulations {
       took: null,
     };
     const pressed = performance.now();
-    setSessions((all) => [begun, ...all].slice(0, MOST_KEPT));
+    setSessions((all) => [begun, ...all].slice(0, MOST_SESSIONS));
     const change = (how: (session: Session) => Partial<Session>) =>
       setSessions((all) => all.map((it) => (it.number === number ? { ...it, ...how(it) } : it)));
     const over = (error: string | null) =>
@@ -258,6 +284,8 @@ export function Simulation(props: {
   const { game, team, simulations, session, show, open, setup, warnings } = props;
   const { sessions } = simulations;
   const map = placeOf(game, team);
+  // A team that was kept is the same one, but not the same object
+  const isOpen = useMemo(() => session !== undefined && (session.team === team || JSON.stringify(session.team) === JSON.stringify(team)), [session?.team, team]);
   const isPlaying = session && !session.isOver;
   const before = (
     <>
@@ -299,7 +327,11 @@ export function Simulation(props: {
     </section>
   );
   if (session && session.runs.length > 0) {
-    return <Results key={session.number} game={game} session={session} isOpen={session.team === team} open={open} before={before} after={after} />;
+    return (
+      <Shown key={session.number} instead={(why) => <Broken why={why} before={before} after={after} />}>
+        <Results game={game} session={session} isOpen={isOpen} open={open} before={before} after={after} />
+      </Shown>
+    );
   }
   return (
     <main class="results is-empty">
@@ -317,6 +349,28 @@ export function Simulation(props: {
             </>
           )}
           <WarningList {...warnings} />
+          {after}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/** A result that was kept may be from a page that was made differently. Then only the result is missing, and not the whole page. */
+function Shown({ children, instead }: { children: ComponentChildren; instead: (why: string) => ComponentChildren }) {
+  const [error] = useErrorBoundary();
+  return <>{error ? instead(error instanceof Error ? error.message : String(error)) : children}</>;
+}
+
+function Broken({ why, before, after }: { why: string; before: ComponentChildren; after: ComponentChildren }) {
+  return (
+    <main class="results is-empty">
+      <section class="pane result">
+        <div class="body">
+          {before}
+          <p class="wrong" role="alert">
+            This result cannot be shown any more. Simulate again to get a new one. {why}
+          </p>
           {after}
         </div>
       </section>

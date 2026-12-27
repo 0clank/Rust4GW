@@ -11,6 +11,7 @@ import { Classes, clock, MeasuredMaps } from "../measured/maps";
 import { loadMeasured, type MeasuredMap } from "../measured/measured";
 import { Bar } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
+import { keep, readKept } from "../site/kept";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { ClassTile, Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
 import { amount, capital, CLASSES, count } from "../site/words";
@@ -28,6 +29,8 @@ import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
 import { entriesOf, teamsFor, waysToPlay } from "./teams";
 import { useYours } from "./yours";
 
+/** Whether to change the known teams as well. */
+const CHANGING = "team-finder.changing";
 /** Lines of the list before "Show the others". */
 const SHOWN = 20;
 
@@ -108,11 +111,14 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const [version, setVersion] = useState(0);
   const [now, setProgress] = useState<Now | null>(null);
   const [failed, setFailed] = useState("");
-  const [isChanging, setChanging] = useState(false);
+  const [isChanging, setChanging] = useState(() => readKept(CHANGING) === true);
+  useEffect(() => void keep(CHANGING, isChanging), [isChanging]);
   useEffect(() => {
     if (measured === undefined) return;
-    played.current = readPlayed(kept, sign);
-    setVersion((it) => it + 1);
+    void readPlayed(kept, sign).then((before) => {
+      played.current = { ...before, ...played.current };
+      setVersion((it) => it + 1);
+    });
   }, [measured]);
   useEffect(() => () => running.current?.abort(), []);
   useEffect(() => {

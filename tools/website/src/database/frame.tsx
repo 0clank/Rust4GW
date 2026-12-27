@@ -145,8 +145,9 @@ export interface Chosen {
   choose: (map: MapOf | null, mode: Mode) => void;
 }
 
-export function useChosen(): Chosen {
-  const address = useAddress();
+/** `name` is that of a list. The page of one entry has none. */
+export function useChosen(name?: string): Chosen {
+  const address = useAddress(name);
   const { mode } = useNow();
   const set = (values: Values) => address.set(values);
   return {

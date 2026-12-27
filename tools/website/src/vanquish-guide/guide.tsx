@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GameMap } from "../build-editor/facts";
+import { lastTeam } from "../build-editor/store";
 import { capturesOf } from "../database/captures";
 import { Line, useOutline } from "../database/details";
 import { canCapture, foeRows } from "../database/model";
@@ -22,7 +23,7 @@ import { EVERYTHING, readHave } from "../team-finder/have";
 import type { Known } from "../team-finder/known";
 import { OpenButton } from "../team-finder/open";
 import { totalOf, type Entry } from "../team-finder/search";
-import { entriesOf, teamsFor } from "../team-finder/teams";
+import { entriesOf, playsAs, teamsFor } from "../team-finder/teams";
 import { useYours } from "../team-finder/yours";
 import { adviceOf, namesOf, type Kinds } from "./advice";
 import { RUNS, useGuide, type Doing, type Guide as MadeGuide } from "./play";
@@ -104,7 +105,9 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
     [yours],
   );
   const [key, setKey] = useState(() => new URLSearchParams(location.search).get("team") ?? lastChoice());
-  const chosen = entries.find((it) => it.key === key) ?? entries.find((it) => it.yours === "open") ?? entries[0]!;
+  // The one that is open in the build editor may be a known one
+  const [open] = useState(() => lastTeam(game.basics));
+  const chosen = entries.find((it) => it.key === key) ?? entries.find((it) => it.yours === "open") ?? entries.find((it) => open && playsAs(it.team, open)) ?? entries[0]!;
   const [isChoosing, setChoosing] = useState(false);
   const [about] = useState(() => ({ have: readHave(""), mine: readOwned() }));
   const { guide, play, tryBetter, stop } = useGuide(known, map, place, chosen, candidates, about);
@@ -145,7 +148,7 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   const playButton = (
     <button type="button" class={sum ? "" : "act"} onClick={begin}>
       <Sign of="play" size={14} />
-      {!sum ? `Play ${RUNS} runs` : guide.goesOn ? `${RUNS} more runs` : `Play ${RUNS} runs again`}
+      {sum ? `${RUNS} more runs` : `Play ${RUNS} runs`}
     </button>
   );
   const dangers = (

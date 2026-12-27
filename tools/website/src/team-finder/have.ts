@@ -1,7 +1,7 @@
 // What somebody has: classes to play, heroes, and skills. It is in the address, and stays in this browser.
 
 import { slugOf } from "../site/data";
-import { keep, readKept } from "../site/now";
+import { keep, readKept } from "../site/kept";
 
 export const MOST_MERCENARIES = 8;
 

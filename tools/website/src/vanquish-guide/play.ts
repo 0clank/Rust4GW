@@ -14,7 +14,7 @@ import { changed, randomFrom, type Pool } from "../team-finder/change";
 import type { Have } from "../team-finder/have";
 import type { Known } from "../team-finder/known";
 import { jobsFor, tryChanges, withRun, type Entry, type Trying } from "../team-finder/search";
-import { guideFor, keepGuide } from "./store";
+import { guideFor, keepBetter, keepGuide, runsOf } from "./store";
 
 /** A run differs from the next one, and after so many the dangers stay the same. */
 export const RUNS = 10;
@@ -38,16 +38,14 @@ export interface Guide {
   stranded: number;
   doing: Doing | null;
   failed: string;
-  /** Whether more runs would add to those that are there. After the page was loaded again they begin anew. */
-  goesOn: boolean;
 }
 
 export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry, teams: readonly Candidate[], { have, mine }: { have: Have; mine: ReadonlySet<string> }) {
   const { game } = known;
   const start = (): Guide => {
-    const kept = guideFor(map.slug, chosen.key);
+    const kept = guideFor(game.basics, map.slug, chosen.key);
     const entry = { ...chosen, known: NOTHING, hint: NOTHING, own: kept?.own ?? NOTHING, costs: kept?.costs ?? [] };
-    return { sum: kept?.sum ?? null, entry, better: null, stranded: kept?.stranded ?? 0, doing: null, failed: "", goesOn: false };
+    return { sum: kept?.sum ?? null, entry, better: kept?.better ?? null, stranded: kept?.stranded ?? 0, doing: null, failed: "" };
   };
   const [guide, setGuide] = useState(start);
   const runs = useRef<Kept[]>([]);
@@ -85,10 +83,13 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
     }
   };
 
-  const play = () => {
-    // The runs behind a kept guide are gone, so it is made again
-    let entry: Entry = runs.current.length > 0 ? guide.entry : { ...guide.entry, own: NOTHING, costs: [] };
-    return work({ done: 0, of: RUNS, trying: null }, async (signal) => {
+  const play = () =>
+    work({ done: 0, of: RUNS, trying: null }, async (signal) => {
+      if (runs.current.length === 0) runs.current = await runsOf(map.slug, chosen.key);
+      signal.throwIfAborted();
+      const isWhole = runs.current.length === guide.entry.own.runs;
+      if (!isWhole) runs.current = [];
+      let entry: Entry = isWhole ? guide.entry : { ...guide.entry, own: NOTHING, costs: [] };
       const groups: Group[] = await loadGroups(map.id);
       signal.throwIfAborted();
       const jobs = jobsFor([entry], () => RUNS);
@@ -102,13 +103,12 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
           const played = { key, name: shortOf(name), classes: team.members.map((it) => it.profession), runs: runs.current };
           const sum = sumOfMap(map.id, mostOn(place), [played], groups, (skill) => game.skillName(skill));
           const stranded = strandedIn(runs.current);
-          keepGuide({ map: map.slug, team: key, sum, own: entry.own, costs: entry.costs, stranded });
-          change(({ doing }) => ({ sum, entry, stranded, goesOn: true, better: null, doing: doing && { ...doing, done: doing.done + 1 } }));
+          keepGuide({ map: map.slug, team: key, sum, own: entry.own, costs: entry.costs, stranded, better: null }, runs.current);
+          change(({ doing }) => ({ sum, entry, stranded, better: null, doing: doing && { ...doing, done: doing.done + 1 } }));
         },
         signal,
       );
     });
-  };
 
   const tryBetter = () =>
     work({ done: 0, of: null, trying: null }, (signal) => {
@@ -126,7 +126,10 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
           play: (jobs, hear, signal) => playJobs(game, jobs, hear, signal),
           hear: () => change(({ doing }) => ({ doing: doing && { ...doing, done: doing.done + 1 } })),
           tell: (trying) => change(({ doing }) => ({ doing: doing && { ...doing, trying } })),
-          found: (better) => change(() => ({ better })),
+          found: (better) => {
+            keepBetter(map.slug, chosen.key, better);
+            change(() => ({ better }));
+          },
           atOnce: playersHere(MOST_PLAYERS),
         },
         signal,

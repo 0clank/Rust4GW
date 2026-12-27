@@ -10,6 +10,7 @@ import { putBar } from "../site/bar";
 import type { MapOf } from "../site/data";
 import { load as loadData } from "../site/load";
 import { loadMeasured, loadOverview } from "../measured/measured";
+import { keep, readKept } from "../site/kept";
 import { linkTo, readNow, remember, setAddress, setNow } from "../site/now";
 import { LETTERS } from "../site/words";
 import { inMap, isIn, type Area } from "./continent";
@@ -218,13 +219,10 @@ function listViews() {
   get("turning").hidden = !view.isDeep;
 }
 
+const SETTINGS = "map-viewer";
 /** Kept in this browser, so that the page looks the same the next time. */
 const settings: { hidden: string[]; closed: string[]; profession: string | null; title: string | null } = { hidden: [], closed: [], profession: null, title: null };
-try {
-  Object.assign(settings, JSON.parse(localStorage.getItem("map-viewer") ?? "{}"));
-} catch {
-  // Without them, everything is shown
-}
+Object.assign(settings, readKept(SETTINGS));
 for (const layer of LAYERS) if (settings.hidden.includes(layer)) view.setShown(layer, false);
 view.profession = CLASSES.find((one) => one === settings.profession) ?? null;
 
@@ -236,11 +234,7 @@ function keepTitle(title: string) {
 
 function keepSettings() {
   settings.hidden = LAYERS.filter((layer) => !view.shown.has(layer));
-  try {
-    localStorage.setItem("map-viewer", JSON.stringify(settings));
-  } catch {
-    // They only last until the page is closed
-  }
+  keep(SETTINGS, settings);
 }
 
 function switchLayers(layers: Layer[], on: boolean) {

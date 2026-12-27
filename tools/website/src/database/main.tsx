@@ -29,7 +29,7 @@ const PAGES: Record<Shown, { files: (keyof Files)[]; Page: (props: { files: File
 
 function Database({ at, slug }: { at: Shown; slug: string }) {
   const { files: names, Page } = PAGES[at];
-  const chosen = useChosen();
+  const chosen = useChosen(slug === "" ? at : undefined);
   const { files, failed } = useFiles(...names);
   const [team, setTeam] = useState(() => openTeam() ?? "Choose a team");
   const pick = (saved: string | null) => {

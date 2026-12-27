@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import type { MapOf } from "./data";
+import { keep, readKept } from "./kept";
 import type { ToolKey } from "./pages";
 
 export type Mode = "normal" | "hard";
@@ -18,22 +19,6 @@ const LAST = "site.last";
 /** The pages of the build editor write these: build-editor/store.ts. */
 const OPEN = "build-editor.open";
 const SAVED = "build-editor.saved";
-
-export function readKept(key: string): unknown {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "null");
-  } catch {
-    return null;
-  }
-}
-
-export function keep(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Without a place to keep it, the page still works until it is closed
-  }
-}
 
 const isMode = (it: unknown): it is Mode => it === "normal" || it === "hard";
 

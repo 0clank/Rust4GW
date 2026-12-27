@@ -33,7 +33,7 @@ const some = (value: number) => (Number.isInteger(value) || value >= 10 ? amount
 type Tab = "farms" | "filter" | "chosen";
 
 export function FarmFinder({ files }: { files: FarmFiles }) {
-  const address = useAddress();
+  const address = useAddress("farm-finder");
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("farms");
   const maps = useMemo(() => new Map(files.maps.maps.map((it) => [it.id, it])), []);

@@ -21,7 +21,7 @@ import { Plan } from "./map";
 import { gridOf, isGround, until, wayBetween, type Grid } from "./path";
 import { usualRun } from "./result";
 import { Panel, StepList } from "./steps";
-import { forgetWay, keepOpen, linkOf, openWay, savedWays, saveWay } from "./store";
+import { forgetWay, keepOpen, keepPlayed, lastPlayed, linkOf, openWay, savedWays, saveWay } from "./store";
 import { Health, Verdict, type Played } from "./verdict";
 import { drawn, placesOf, toBot, type Part, type Point, type Step, type Way } from "./way";
 
@@ -280,7 +280,10 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   const [failed, setFailed] = useState("");
   const [watched, setWatched] = useState<{ run: Run; clock: Clock } | null>(null);
   const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => {
+    void lastPlayed(game, map.id).then((last) => setPlayed((it) => it ?? last));
+    return () => running.current?.abort();
+  }, []);
   const sameAs = (one: Way, other: Way) => JSON.stringify({ ...one, name: "" }) === JSON.stringify({ ...other, name: "" });
   const isOld = useMemo(() => played !== null && !sameAs(played.way, way), [played, way]);
   const isPlaying = progress !== null;
@@ -299,7 +302,9 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
       if (line.is === "map") setStarts((it) => ({ ...it, [entrance.outpost]: line.start }));
       if (line.is !== "run") return;
       runs.push(line);
-      setPlayed({ way, stepOf, runs: runs.toSorted((a, b) => a.seed - b.seed), first: seed });
+      const played = { way, stepOf, runs: runs.toSorted((a, b) => a.seed - b.seed), first: seed };
+      setPlayed(played);
+      void keepPlayed(played);
       setProgress({ done: runs.length, of: RUNS });
     };
     try {

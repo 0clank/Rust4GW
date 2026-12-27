@@ -59,6 +59,13 @@ this pet or this NPC. It shows one map or the whole continent, and all maps with
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
 does not say how often a foe drops something. Exact places are only known on maps that were recorded.
 
+## What stays in the browser
+
+Teams, simulations, ways, guides and filters are there again the next time. `src/site/kept.ts` keeps all of it, and is the only file that knows where:
+`keep` and `readKept` for small things, and a `Shelf` for what the simulation has made. Change the `version` of a shelf when what is on it changes,
+such as a line of the simulation. Nothing of it is sent to the server. Browsers may throw it away, for example Safari if
+[nobody uses the page for a week](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/), and another device has its own.
+
 ## Team finder
 
 Which team clears a map best, of those that somebody can put together: `/team-finder?map=wajjun-bazaar&play=mesmer&without=miku`. The classes one

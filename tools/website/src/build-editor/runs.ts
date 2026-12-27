@@ -95,6 +95,7 @@ export interface Mission {
   steps: { name: string; at: number }[];
 }
 
+/** Browsers keep these. If something in it changes, so does the `version` of everything that has runs: site/kept.ts. */
 export interface Run {
   is: "run";
   seed: number;
