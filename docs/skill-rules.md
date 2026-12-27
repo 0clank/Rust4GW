@@ -10,8 +10,8 @@ bot, so a change needs no new program.
 | `skills/assassin.json` | The skills of one profession. One file for each |
 | `skills/builds/*.json` | Changes for skill bars with certain skills, also your own. Can be left out. Two come with the program, for the healer with Light of Deliverance and the touch ranger of the [build editor](../tools/build-editor/README.md) |
 
-All ten professions have a file. It is used if a skill of a profession on the bar has a rule. Otherwise the skills are used from 1
-to 8, as before. Skills without a rule on a bar that has some are used on the foe when nothing else can be used.
+All ten professions have a file. It is used if a skill of a profession on the bar has a rule, or if every skill on it has one, like
+on the bar that Ursan Blessing gives. Otherwise the skills are used from 1 to 8, as before. Skills without a rule on a bar that has some are used on the foe when nothing else can be used.
 Python bots do not use the rules yet.
 
 There are no combos in the files. Each attack says which combo point it needs, and the engine reads from the game which one is on

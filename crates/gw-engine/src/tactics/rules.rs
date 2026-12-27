@@ -787,10 +787,13 @@ impl RuleBook {
         self.rules.contains_key(&id)
     }
 
-    /// Whether to fight by rules with this bar: only if there are some for a skill of a profession on it. Otherwise its skills
-    /// are used from 1 to 8, so that a profession without a file fights as before.
+    /// Whether to fight by rules with this bar: only if there are some for a skill of a profession on it, or for every skill on
+    /// it, like on the bar that Ursan Blessing gives. Otherwise its skills are used from 1 to 8, so that a profession without a
+    /// file fights as before.
     pub fn is_for(&self, bar: &Skillbar) -> bool {
-        self.of_classes.iter().any(|id| has(bar, *id))
+        let mut on_bar = bar.slots.iter().filter_map(|slot| slot.skill).peekable();
+        let is_known = on_bar.peek().is_some() && on_bar.all(|id| self.has_rule(id));
+        is_known || self.of_classes.iter().any(|id| has(bar, *id))
     }
 
     pub fn build_for(&self, bar: &Skillbar) -> Option<&BuildRules> {

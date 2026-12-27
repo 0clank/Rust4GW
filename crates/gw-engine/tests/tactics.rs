@@ -27,6 +27,8 @@ const DISRUPTING_DAGGER: u32 = 571;
 const SIGNET_OF_MALICE: u32 = 1036;
 const RESURRECTION_SIGNET: u32 = 2;
 const HEALING_SIGNET: u32 = 1;
+const URSAN_STRIKE: u32 = 2375;
+const TOTEM_OF_MAN: u32 = 2389;
 const BLIND: SkillId = SkillId(479);
 
 fn rule(rule: Value) -> SkillRule {
@@ -372,6 +374,31 @@ fn a_bar_without_rules_is_used_from_1_to_8_as_before() {
     let ended = kill_foes(&session(&sim), &by(daggers()), None);
     assert_eq!(ended, Ok(Ended::Done));
     assert_eq!(used_slots(&sim)[..3], [1, 2, 1]);
+}
+
+/// Ursan Blessing puts skills on the bar that belong to no profession. The last one ends the form.
+#[test]
+fn the_bar_of_a_form_is_used_by_its_rules() {
+    let of_form = json!({
+        "Ursan Strike": {"type": "skill", "priority": 60},
+        "Totem of Man": {"type": "skill", "use": false},
+    });
+    let player = Character::new()
+        .energy(1_000)
+        .skill(SimSkill::damage(URSAN_STRIKE, 10).recharge(ms(3_000)))
+        .skill(SimSkill::damage(TOTEM_OF_MAN, 0).recharge(ms(3_000)));
+    let sim = scenario(field().foe(dummy(100.0))).player(player).start();
+    let options = FightOptions {
+        rules: Some(Arc::new(RuleBook::new(
+            rules(of_form),
+            rules(daggers()),
+            Vec::new(),
+        ))),
+        ..FightOptions::default()
+    };
+    fight_for(&sim, &options, 15);
+    assert!(times(&sim, URSAN_STRIKE) >= 3, "{:?}", used(&sim));
+    assert_eq!(times(&sim, TOTEM_OF_MAN), 0);
 }
 
 #[test]
