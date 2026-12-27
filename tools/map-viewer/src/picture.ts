@@ -6,21 +6,22 @@ import { STEP, type Landscape, type Terrain } from "./landscape";
 import { RIM, edgeWidth } from "./view";
 import type { Point } from "./world";
 
-/** Heights and their colors from the lowest to the highest, in between they mix. Most ground lies between 0 and 4500. */
+/** Heights and their colors from the lowest to the highest, in between they mix. The map in the window of the bots has the same. */
 const TINTS: [number, number, number, number][] = [
-  [-1500, 34, 58, 72],
-  [0, 58, 84, 88],
-  [1500, 86, 102, 88],
-  [3500, 122, 118, 96],
-  [6000, 156, 144, 128],
-  [10000, 214, 210, 204],
+  [-3000, 22, 49, 58],
+  [-200, 31, 68, 74],
+  [0, 51, 80, 63],
+  [1500, 77, 91, 60],
+  [3500, 108, 98, 66],
+  [6000, 138, 122, 92],
+  [10000, 194, 182, 156],
 ];
 /** Slopes are shaded as if they were this much steeper. */
-const STEEPER = 1.6;
+const STEEPER = 1.8;
 /** The ground one can walk on is laid over the mountains, so that they shine through. */
-const WALKABLE = "rgba(255, 255, 255, 0.72)";
-const UPPER = "rgba(190, 220, 232, 0.8)";
-const BEYOND = "rgba(244, 246, 244, 0.13)";
+const WALKABLE = "rgba(236, 226, 204, 0.5)";
+const UPPER = "rgba(157, 184, 255, 0.55)";
+const BEYOND = "rgba(236, 232, 243, 0.1)";
 /** So many pixels for one unit of the game has a picture. Seen from closer, the ground is drawn anew. */
 const FINE = 1 / 96;
 
@@ -114,7 +115,7 @@ function pathsOf(area: Area, { west, north, pieces }: Landscape): [Path2D, strin
 }
 
 /** The heights as colors, lit from the north-west. */
-function mountains({ columns, rows, heights }: Terrain): OffscreenCanvas {
+export function mountains({ columns, rows, heights }: Terrain): OffscreenCanvas {
   const picture = new OffscreenCanvas(columns, rows);
   const pen = picture.getContext("2d");
   if (!pen) return picture;

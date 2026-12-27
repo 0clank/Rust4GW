@@ -10,14 +10,18 @@ npm run dev
 ```
 
 It shows `world/world.db` of the repository, and the ground of the maps nobody recorded from `world/ground.db`. Other
-files can be chosen on the page or dropped on it.
+files can be chosen on the page or dropped on it. While the files are on their way, the page shows how far each of them is,
+and Escape stops it.
 
-"Whole continents" at the top of the list shows all maps of a continent beside each other, with mountains, recorded foes
+The field at the top left finds a map by its name, its number or what it is, such as `nahpui`, `265` or `mission`. Layers are on the
+left, and what is on the map is on the right. On a phone, they open below the map with the buttons at the bottom.
+
+The buttons below the field show all maps of a continent beside each other, with mountains, recorded foes
 and the bosses with an elite skill:
 
 - `#cantha` at the end of the address opens Cantha. The others are `#tyria`, `#elona`, `#torment` and `#mists`.
 - A click shows which map is there, its own X and Y for a bot, and buttons that open the map.
-- White ground can be walked on. The faint one is out of reach on all maps with this ground, worked out as on a
+- Light ground can be walked on. The faint one is out of reach on all maps with this ground, worked out as on a
   single map.
 - Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
@@ -37,7 +41,9 @@ In the list, "area", "mission", "town" and "outpost" say what a map is, and the 
 is one whose mission has another number, or is not in the database. On a map that is a mission, this also stands above its region.
 A map without foes has a button to the one on the same ground that has some.
 
-- Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
+- Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map, `3` for 3D, Escape, and `Ctrl F` to find a map.
+- The hills of `ground.db` are drawn below the ground, and what can be walked on is lit. "Foes" on the right counts each kind, and
+  each click on one goes to the next that stands on the map.
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
   turns the map, as do Q, E, R and F. Without recorded
   heights, those of `ground.db` are used, in which bridges and stairs have none.
@@ -65,7 +71,7 @@ A map without foes has a button to the one on the same ground that has some.
   group are dead. If the other foes are hidden, the groups with a switched on triangle stay on the map.
 - A white cross on blue is a resurrection shrine. Only those of Factions and Nightfall are known, and a few of them may be missing.
 - A paw is an animal that nobody owns, where it was first seen. A click tells whether it can be tamed. Where none is
-  recorded, the list on the left names those that the wiki knows on the map.
+  recorded, the list on the right names those that the wiki knows on the map.
 - A brown door is ground that a recording had as closed. It can be open at another time.
 - Dark red ground is out of reach: the game keeps ground behind the exits that one cannot get to on this map. It is worked
   out from where NPCs and foes stand, and can be hidden under "Ground out of reach".

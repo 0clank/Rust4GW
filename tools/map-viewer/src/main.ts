@@ -1,14 +1,19 @@
-import "@fontsource/zen-kaku-gothic-new/latin-400.css";
-import "@fontsource/zen-kaku-gothic-new/latin-500.css";
-import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
 import "./style.css";
 import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
 import { FOES, foeLayerOf, foeLayers, isMission } from "./missions";
-import { foesElsewhere, titleOfMap, type MapEntry } from "./names";
-import { COLORS, HEXAGON, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
+import { foeKinds, type FoeKind } from "./foes";
+import { Loading, download } from "./loading";
+import { aboutMap, foesElsewhere, titleOfMap, type MapEntry } from "./names";
+import { Picker } from "./picker";
+import { COLORS, HEXAGON, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, PROFESSIONS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { OUTPOSTS, OUTPOST_KINDS, type OutpostKind } from "./outposts";
 import { questsOf, type Told } from "./quests";
@@ -18,12 +23,18 @@ import { World, type Foe, type GameMap, type Group, type Point } from "./world";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = get<HTMLCanvasElement>("view");
-const choice = get<HTMLSelectElement>("map");
 const tip = get("tip");
 const details = get("details");
 
 let world: World | undefined;
 let map: GameMap | undefined;
+
+/** The key of what is open or opening: the number of a map or the key of a continent. */
+let current = "";
+const picker = new Picker(get<HTMLInputElement>("map"), get("maps"), (key) => {
+  openSheet("none");
+  void show(key);
+});
 
 /** Text from the database is only ever set as text, never as HTML. */
 function element(tag: string, text = "", name = ""): HTMLElement {
@@ -48,39 +59,55 @@ let maps: MapEntry[] = [];
 /** All files opened so far. A new one takes the place of an older one of the same kind. */
 let files: Uint8Array[] = [];
 
-async function open(read: () => Promise<ArrayBuffer[]>) {
+const loading = new Loading(get("loading"));
+
+/** `read` gives the new files. While there is no map yet, `loading` shows how far it is. */
+async function open(read: () => Promise<Uint8Array[]>) {
   try {
-    const added = (await read()).map((bytes) => new Uint8Array(bytes));
+    get("open").hidden = true;
+    const added = await read();
     const all = [...files, ...added];
+    await loading.start("unpack");
     world = await World.open(all);
     files = all;
     maps = world.maps();
     if (maps.length === 0) throw new Error("There is no map in this database yet.");
-    const group = (label: string, options: [string, string][]) => {
-      const made = document.createElement("optgroup");
-      made.label = label;
-      made.append(...options.map(([name, value]) => new Option(name, value)));
-      return made;
-    };
-    const single = (hasGround: boolean) =>
-      maps.filter((m) => m.hasGround === hasGround).map((m): [string, string] => [titleOfMap(m), String(m.id)]);
-    get("story-open").hidden = world.mainQuests().length === 0;
-    choice.replaceChildren(...[
-      group("Whole continents", world.continents().map(({ name, key }) => [name, key])),
-      group("With ground", single(true)),
-      group("Only places", single(false)),
-    ].filter((g) => g.children.length > 0));
+    loading.finish("unpack");
+    await loading.start("draw");
+    const single = (hasGround: boolean, group: string) =>
+      maps.filter((m) => m.hasGround === hasGround).map((m) => ({ key: String(m.id), name: m.name, about: aboutMap(m), group }));
+    const continents = world.continents();
+    picker.set([
+      ...continents.map(({ name, key }) => ({ key, name, about: "whole continent", group: "Whole continents" })),
+      ...single(true, "With ground"),
+      ...single(false, "Only places"),
+    ]);
+    listContinents(continents);
+    hasStory = world.mainQuests().length > 0;
+    get("story-open").hidden = get("story-tab").hidden = !hasStory;
     await show(wanted() ?? String((maps.find((m) => m.hasGround) ?? maps[0]!).id));
-    get("open").hidden = true;
   } catch (error) {
     ask(error instanceof Error ? error.message : String(error));
   }
+  loading.end();
+}
+
+let hasStory = false;
+
+function listContinents(continents: { name: string; key: string }[]) {
+  get("continents").replaceChildren(...continents.map(({ name, key }) => {
+    const button = element("button", name, "button") as HTMLButtonElement;
+    button.type = "button";
+    button.dataset.key = key;
+    button.addEventListener("click", () => void show(key));
+    return button;
+  }));
 }
 
 /** What the address asks for, if there is such a map or continent. */
 function wanted(): string | undefined {
   const key = decodeURIComponent(location.hash.slice(1));
-  return [...choice.options].find(({ value }) => value === key)?.value;
+  return picker.has(key) ? key : undefined;
 }
 
 function ask(why: string) {
@@ -94,12 +121,14 @@ function ask(why: string) {
 async function show(key: string) {
   const from = world;
   if (!from) return;
-  choice.value = key;
+  current = key;
+  picker.show(key);
+  for (const button of get("continents").querySelectorAll<HTMLElement>("button")) button.setAttribute("aria-pressed", String(button.dataset.key === key));
   history.replaceState(null, "", `#${key}`);
   const continent = from.continents().find((c) => c.key === key);
   const next = continent ? from.loadContinent(continent) : await from.load(Number(key));
   // Another one was chosen in the meantime
-  if (world !== from || choice.value !== key) return;
+  if (world !== from || current !== key) return;
   map = next;
   view.show(next);
   const elsewhere = next.id === null ? [] : foesElsewhere(next.id, maps);
@@ -110,11 +139,21 @@ async function show(key: string) {
   choose(undefined);
   listLayers(next);
   listPlaces(next);
-  if (!continent) return;
+  keepTitle(next.name);
+  if (!continent) {
+    get("unpacking").hidden = true;
+    return;
+  }
+  // The marks are there at once, and the ground comes one piece after the other
+  loading.end();
+  let count = 0;
   await from.unpackAreas(next, () => {
     view.redraw();
+    get("unpacking").textContent = `Ground: ${count++} of ${next.areas.length} pieces`;
+    get("unpacking").hidden = false;
     return map === next;
   });
+  if (map === next) get("unpacking").hidden = true;
   view.redraw();
 }
 
@@ -146,7 +185,7 @@ function listViews() {
 }
 
 /** Kept in this browser, so that the page looks the same the next time. */
-const settings: { hidden: string[]; closed: string[]; profession: string | null } = { hidden: [], closed: [], profession: null };
+const settings: { hidden: string[]; closed: string[]; profession: string | null; title: string | null } = { hidden: [], closed: [], profession: null, title: null };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem("map-viewer") ?? "{}"));
 } catch {
@@ -154,6 +193,12 @@ try {
 }
 for (const layer of LAYERS) if (settings.hidden.includes(layer)) view.setShown(layer, false);
 view.profession = CLASSES.find((one) => one === settings.profession) ?? null;
+
+/** The loading screen names the map that was open the last time. */
+function keepTitle(title: string) {
+  settings.title = title;
+  keepSettings();
+}
 
 function keepSettings() {
   settings.hidden = LAYERS.filter((layer) => !view.shown.has(layer));
@@ -257,42 +302,53 @@ function listLayers(map: GameMap) {
     .filter(({ count }) => count > 0);
   const hasQuests = map.npcs.some((npc) => marksOf(npc, null).layers.length > 0);
   const used = rows.filter(([, , count]) => count > 0);
-  const every = element("div", "", "layer-all");
-  every.append(...([["Show all", true], ["Hide all", false]] as const).map(([name, on]) => {
-    const button = element("button", name, "button") as HTMLButtonElement;
+  const every = element("h2", "Layers", "head");
+  every.append(...([["All", true], ["None", false]] as const).map(([name, on]) => {
+    const button = element("button", name) as HTMLButtonElement;
+    button.setAttribute("aria-label", on ? "Show all layers" : "Hide all layers");
     button.type = "button";
     button.addEventListener("click", () => switchLayers(LAYERS, on));
     return button;
   }));
-  const picked = document.createElement("select");
-  picked.append(new Option("For all classes", ""), ...CLASSES.map((one) => new Option(`Only for a ${one}`, one, false, one === view.profession)));
-  picked.setAttribute("aria-label", "For which class quests are marked");
-  picked.addEventListener("change", () => {
-    settings.profession = view.profession = picked.value || null;
-    keepSettings();
-    view.redraw();
-    listLayers(map);
-  });
+  const picked = element("div", "", "classes");
+  picked.setAttribute("role", "group");
+  picked.setAttribute("aria-label", "Signs only for one class");
+  picked.append(...CLASSES.map((one) => {
+    const button = element("button", PROFESSIONS[one] ?? one, "button") as HTMLButtonElement;
+    button.type = "button";
+    button.title = `Only quests that a ${one} can do`;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(one === view.profession));
+    // A second click shows those of all classes again
+    button.addEventListener("click", () => {
+      settings.profession = view.profession = one === view.profession ? null : one;
+      keepSettings();
+      view.redraw();
+      listLayers(map);
+    });
+    return button;
+  }));
   // The list is made new after each change, and should stay where it is
-  const top = get("layers").scrollTop;
-  get("layers").replaceChildren(
-    every,
+  const top = get("layers").querySelector(".body")?.scrollTop ?? 0;
+  const body = element("div", "", "body");
+  body.append(
     ...group("Towns and outposts", usedOutposts.map(({ layer }) => layer), usedOutposts.map(({ kind, layer, count }) =>
       row(layer, OUTPOST_KINDS[kind].name, String(count), iconOfOutpost(kind)))),
     ...group("NPCs", usedKinds.map(([kind]) => kind), usedKinds.map(([kind, count]) => row(kind, lookOf(kind).name, String(count), iconOf(lookOf(kind))))),
-    ...group("NPCs with quests", hasQuests ? questLayers : [], [picked, ...questLayers.map((layer) => {
+    ...group("NPCs with quests", hasQuests ? questLayers : [], [...questLayers.map((layer) => {
       const { name, sign, color, ink } = QUESTS[layer];
       const badge = element("i", sign, "sign quest-sign");
       badge.style.background = color;
       badge.style.color = ink;
       return row(layer, name, String(quests.get(layer)), badge);
-    })]),
+    }), element("p", view.profession ? `Only for a ${view.profession}` : "Signs for one class"), picked]),
     ...group("Map", [...used.map(([layer]) => layer), "names"], [
       ...used.map(([layer, name, count, sign, written]) => row(layer, name, written ?? String(count), element("i", AMBUSHES[layer as keyof typeof AMBUSHES]?.sign ?? "", `sign ${sign}`))),
       row("names", "Names", "", element("i", "Aa", "sign names-sign")),
     ]),
   );
-  get("layers").scrollTop = top;
+  get("layers").replaceChildren(every, body);
+  body.scrollTop = top;
 }
 
 /** How a foe came that was not there from the beginning. */
@@ -315,11 +371,26 @@ function shareBeyond({ pieces, beyond }: GameMap): number {
 }
 
 function listPlaces(map: GameMap) {
+  const part = (title: string, count: number, ...content: HTMLElement[]) => {
+    const all = element("details") as HTMLDetailsElement;
+    const summary = element("summary", title);
+    if (count > 0) summary.append(element("b", String(count)));
+    // The long lists open with a click
+    all.open = settings.closed.includes(`+${title}`) || (count <= LONG && !settings.closed.includes(title));
+    all.addEventListener("toggle", () => {
+      settings.closed = settings.closed.filter((one) => one !== title && one !== `+${title}`).concat(all.open ? (count > LONG ? [`+${title}`] : []) : [title]);
+      keepSettings();
+    });
+    all.append(summary, ...content);
+    return all;
+  };
   const list = (title: string, places: Place[], after?: string) => {
     if (places.length === 0) return [];
     const items = element("ul");
     for (const place of places) {
-      const button = element("button", titleOf(place)) as HTMLButtonElement;
+      const button = element("button") as HTMLButtonElement;
+      const about = shortOf(place);
+      button.append(element("span", titleOf(place)), ...(about ? [element("small", about)] : []));
       button.type = "button";
       button.addEventListener("click", () => {
         if (place.kind === "area") view.frame(place.at);
@@ -330,39 +401,85 @@ function listPlaces(map: GameMap) {
       item.append(button);
       items.append(item);
     }
-    return [element("h2", title), ...(after ? [element("p", after)] : []), items];
+    return [part(title, places.length, ...(after ? [element("p", after)] : []), items)];
+  };
+  const put = (about: string, ...parts: HTMLElement[]) => {
+    const head = element("h2", map.areas.length > 0 ? "On this continent" : "On this map", "head");
+    head.append(element("small", about));
+    const body = element("div", "", "body");
+    body.append(...parts);
+    get("places").replaceChildren(head, body);
   };
   const outposts = [...map.outposts].sort((a, b) => a.name.localeCompare(b.name)).map((at) => ({ kind: "outpost", at }) as const);
   if (map.areas.length > 0) {
     // Towns are in a list of their own
     const isLand = ({ maps }: Area) => maps.some(({ id }) => (OUTPOSTS.get(id)?.kind ?? "mission") === "mission");
     const byName = map.areas.filter(isLand).sort((a, b) => areaName(a).localeCompare(areaName(b)));
-    get("places").replaceChildren(
+    put(
+      times(byName.length, "map"),
       ...list("Maps", byName.map((at) => ({ kind: "area", at }))),
       ...list("Towns and outposts", outposts),
       ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
     );
-    get("places").scrollTop = 0;
     return;
   }
   const leads = map.neighbours.length > 0 && map.exits.some((exit) => !exit.to && !exit.beyond)
     ? `Not every exit is known. By the wiki, this map borders on ${sentence(map.neighbours)}.`
     : undefined;
   const tamed = map.tameable.length > 0 ? `By the wiki, these can be tamed here: ${sentence(map.tameable)}.` : undefined;
-  get("places").replaceChildren(
+  const kinds = foeKinds(map.groups);
+  const foes = kinds.reduce((sum, { foes }) => sum + foes.length, 0);
+  put(
+    foes > 0 ? times(foes, "foe") : "",
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
+    ...(kinds.length > 0 ? [part("Foes", 0, foeTable(kinds))] : []),
     ...list("Towns and outposts on this ground", outposts),
     ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
     ...list("Resurrection shrines", map.shrines.map((at) => ({ kind: "shrine", at })), "After a wipe, the party comes back at the nearest one it has been close to."),
-    ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
+    ...(map.groups.length === 0 && map.pieces.size > 0 ? [part("Foes", 0, element("p", "No foes are stored for this map."))] : []),
     ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
     ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
-    ...(map.animals.length === 0 && map.tameable.length > 0 ? [element("h2", "Animals"), element("p", `${tamed} Nobody has recorded where they stand.`)] : []),
+    ...(map.animals.length === 0 && map.tameable.length > 0 ? [part("Animals", 0, element("p", `${tamed} Nobody has recorded where they stand.`))] : []),
     ...list("Animals", map.animals.map((at) => ({ kind: "animal", at })), tamed),
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
-  get("places").scrollTop = 0;
+}
+
+/** Longer lists than this are closed at first. */
+const LONG = 40;
+
+/** A click goes to one of the kind, and the next click to the next one. */
+function foeTable(kinds: FoeKind[]): HTMLElement {
+  const items = element("ul", "", "foes");
+  for (const { name, levels, isBoss, foes } of kinds) {
+    const button = element("button", "", isBoss ? "is-boss" : "") as HTMLButtonElement;
+    button.type = "button";
+    button.title = foes.length > 1 ? "Shows one after the other" : "";
+    button.append(element("span", name), element("small", levels), element("b", String(foes.length)));
+    let next = 0;
+    button.addEventListener("click", () => {
+      const at = foes[next++ % foes.length]!;
+      view.goTo(at);
+      choose({ kind: "foe", at });
+    });
+    const item = element("li");
+    item.append(button);
+    items.append(item);
+  }
+  return items;
+}
+
+/** What a list says beside the name. */
+function shortOf(place: Place): string {
+  switch (place.kind) {
+    case "group": return times(place.at.foes.length, "foe");
+    case "npc": return place.at.kind === "others" ? "" : lookOf(place.at.kind).name;
+    case "outpost": return OUTPOST_KINDS[place.at.kind].one;
+    case "boss": return place.at.elite ?? "";
+    case "animal": return `level ${place.at.level}`;
+    default: return "";
+  }
 }
 
 const sentence = (names: string[]) => new Intl.ListFormat("en").format(names);
@@ -497,7 +614,11 @@ function choose(place: Place | undefined) {
   view.chosen = place;
   view.redraw();
   details.hidden = !place;
-  if (!place) return;
+  if (!place) {
+    if (document.body.dataset.sheet === "details") openSheet("none");
+    return;
+  }
+  openSheet("details");
   const facts = element("dl");
   for (const [name, value] of factsOf(place)) facts.append(element("dt", name), element("dd", value));
   // A bot counts from the middle of each map
@@ -522,9 +643,34 @@ function choose(place: Place | undefined) {
   const behind = place.kind === "outpost" ? place.at.map : place.kind === "exit" ? place.at.to?.id : undefined;
   const page = place.kind === "outpost" ? [pageOf(`https://wiki.guildwars.com/wiki/${encodeURIComponent(place.at.page.replaceAll(" ", "_"))}`)] : [];
   const buttons = behind !== undefined ? maps.filter(({ id }) => id === behind).map(opener) : area ? opens(area) : [];
-  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...wares, ...buttons, ...page);
-  details.scrollTop = 0;
+  const head = element("h2", "", "head");
+  const close = element("button", "×") as HTMLButtonElement;
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", () => choose(undefined));
+  const about = shortOf(place);
+  head.append(element("span", title), ...(about ? [element("small", about)] : []), close);
+  const body = element("div", "", "body");
+  body.append(facts, ...(isOutside ? [] : [copy]), ...wares, ...buttons, ...page);
+  details.replaceChildren(head, body);
 }
+
+/** On a small screen only one of the panes is open, below the map. On a large one all of them are. */
+function openSheet(which: "none" | "layers" | "places" | "story" | "details") {
+  document.body.dataset.sheet = which;
+  for (const button of get("tabs").querySelectorAll<HTMLElement>("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.sheet === which));
+  }
+}
+get("tabs").addEventListener("click", (event) => {
+  const which = (event.target as HTMLElement).dataset.sheet as Parameters<typeof openSheet>[0] | undefined;
+  if (!which) return;
+  // A second click closes it
+  const next = document.body.dataset.sheet === which ? "none" : which;
+  openStory(next === "story");
+  openSheet(next);
+});
+openSheet("none");
 
 /** More rows than this are only shown after a click. */
 const SHORT = 4;
@@ -587,11 +733,10 @@ const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 /** Takes the place of what is on the map while it is open. */
 function openStory(isOpen: boolean) {
   get("story").hidden = !isOpen;
-  get("layers").hidden = isOpen;
   get("places").hidden = isOpen;
   const button = get("story-open");
   button.setAttribute("aria-expanded", String(isOpen));
-  button.textContent = isOpen ? "Back to the map's places" : "Main quests";
+  button.textContent = isOpen ? "Back to the map" : "Main quests";
   if (!isOpen) return;
   choose(undefined);
   tellStory();
@@ -615,7 +760,8 @@ function tellStory() {
   const chapters = wayOf(world?.mainQuests() ?? [], campaign, profession, began);
   const count = chapters.reduce((sum, { quests }) => sum + quests.length, 0);
   let number = 0;
-  get("story").replaceChildren(
+  const body = element("div", "", "body");
+  body.append(
     pick("Class", CLASSES, profession, (value) => { story.profession = value; }),
     pick("Campaign", CAMPAIGNS, campaign, (value) => { story.campaign = value; }),
     ...(isBeginner ? [pick("Began in", ["this campaign", "another campaign"], began ? "this campaign" : "another campaign", (value) => { story.began = value === "this campaign"; })] : []),
@@ -638,6 +784,7 @@ function tellStory() {
       }),
     ]),
   );
+  get("story").replaceChildren(element("h2", "Main quests", "head"), body);
 }
 
 /** Opens the map where the NPC was recorded. The list stays open. */
@@ -649,7 +796,11 @@ async function showNpc(id: number, npc: number) {
   choose({ kind: "npc", at });
 }
 
-get("story-open").addEventListener("click", () => openStory(get("story").hidden !== false));
+get("story-open").addEventListener("click", () => {
+  const isOpen = get("story").hidden !== false;
+  openStory(isOpen);
+  openSheet(isOpen ? "story" : "none");
+});
 
 function pageOf(source: string): HTMLElement {
   const link = element("a", "Its page in the wiki") as HTMLAnchorElement;
@@ -780,6 +931,9 @@ const KEYS: Record<string, () => void> = {
   e: () => view.turn(0.2, 0),
   r: () => view.turn(0, 0.1),
   f: () => view.turn(0, -0.1),
+  "3": () => {
+    if (!get("deep").hidden) get("deep").click();
+  },
   Escape: () => choose(undefined),
 };
 canvas.addEventListener("keydown", (event) => {
@@ -804,17 +958,29 @@ get("zoom").addEventListener("click", (event) => {
   }
 });
 
-choice.addEventListener("change", () => void show(choice.value));
+// Those that work wherever the focus is, except while one types
+window.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "f") {
+    event.preventDefault();
+    get("map").focus();
+    return;
+  }
+  if (event.key === "Escape" && !get("loading").hidden) stop.abort();
+  const isTyping = event.target instanceof HTMLInputElement && event.target.type === "text";
+  if (isTyping || event.target === canvas || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (["+", "=", "-", "0", "3", "Escape"].includes(event.key)) KEYS[event.key]!();
+});
+
 window.addEventListener("hashchange", () => {
   const key = wanted();
   if (key !== undefined) void show(key);
 });
 
-get<HTMLInputElement>("file").addEventListener("change", (event) => {
-  openAll((event.target as HTMLInputElement).files);
-});
+for (const field of document.querySelectorAll<HTMLInputElement>("input.file")) {
+  field.addEventListener("change", () => openAll(field.files));
+}
 function openAll(chosen: FileList | null | undefined) {
-  if (chosen && chosen.length > 0) void open(() => Promise.all([...chosen].map((file) => file.arrayBuffer())));
+  if (chosen && chosen.length > 0) void open(() => Promise.all([...chosen].map(async (file) => new Uint8Array(await file.arrayBuffer()))));
 }
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => {
@@ -824,10 +990,21 @@ window.addEventListener("drop", (event) => {
 
 for (const [name, color] of Object.entries(COLORS)) document.documentElement.style.setProperty(`--${name}`, color);
 void document.fonts.ready.then(() => view.redraw());
+
+/** Escape stops the download. */
+const stop = new AbortController();
+loading.begin(settings.title);
 void open(async () => {
-  const [answer, ground] = await Promise.all([fetch("world.db"), fetch("ground.db")]);
+  const fetchFile = async (step: "world" | "ground") => {
+    await loading.start(step);
+    const file = await download(`${step}.db`, (progress) => loading.tell(step, progress), stop.signal);
+    loading.finish(step, file !== null);
+    return file;
+  };
+  const [places, ground] = await Promise.all([fetchFile("world"), fetchFile("ground")]).catch((error: unknown) => {
+    throw stop.signal.aborted ? new Error("Loading was stopped. Reload the page to try again.") : error;
+  });
+  if (!places) throw new Error("There is no world/world.db in the repository.");
   // The ground of the maps that were not recorded. The others can be shown without it
-  if (ground.ok) files.push(new Uint8Array(await ground.arrayBuffer()));
-  if (!answer.ok) throw new Error("There is no world/world.db in the repository.");
-  return [await answer.arrayBuffer()];
+  return ground ? [ground, places] : [places];
 });

@@ -40,10 +40,10 @@ export const lookOf = (kind: Kind): Look => KINDS[kind];
 // Quests
 
 export const QUESTS = {
-  questsMain: { name: "Main quests", sign: "!", color: "#f0b400", ink: "#26343b" },
-  questsSide: { name: "Side quests", sign: "!", color: "#2458a6", ink: "#ffffff" },
-  questsClass: { name: "Quests of a class", sign: "★", color: "#2458a6", ink: "#ffffff" },
-  questsOn: { name: "Goes on or ends here", sign: "?", color: "#ffffff", ink: "#26343b" },
+  questsMain: { name: "Main quests", sign: "!", color: "#f0b400", ink: "#1d1926" },
+  questsSide: { name: "Side quests", sign: "!", color: "#2f6fce", ink: "#ffffff" },
+  questsClass: { name: "Quests of a class", sign: "★", color: "#2f6fce", ink: "#ffffff" },
+  questsOn: { name: "Goes on or ends here", sign: "?", color: "#ffffff", ink: "#1d1926" },
 } as const;
 
 export type QuestLayer = keyof typeof QUESTS;

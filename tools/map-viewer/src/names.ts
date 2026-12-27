@@ -43,9 +43,14 @@ export interface MapEntry {
   landscape: number | null;
 }
 
-/** Such as `Nahpui Quarter (265), area, 111 foes`. The list cuts off the end if it is too long. */
-export const titleOfMap = ({ id, name, what, foes }: MapEntry): string =>
-  [`${name} (${id})`, ...(what ? [what] : []), ...(foes > 0 ? [`${foes} foe${foes === 1 ? "" : "s"}`] : [])].join(", ");
+/** What it is and what is recorded, such as `area, 111 foes`. */
+const factsOf = ({ what, foes }: MapEntry): string[] => [...(what ? [what] : []), ...(foes > 0 ? [`${foes} foe${foes === 1 ? "" : "s"}`] : [])];
+
+/** Such as `Nahpui Quarter (265), area, 111 foes`. */
+export const titleOfMap = (map: MapEntry): string => [`${map.name} (${map.id})`, ...factsOf(map)].join(", ");
+
+/** The same without its name. */
+export const aboutMap = (map: MapEntry): string => [...factsOf(map), String(map.id)].join(", ");
 
 const RANK = ["area", "mission", "town", "mission outpost", "outpost", null];
 

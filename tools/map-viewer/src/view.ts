@@ -4,7 +4,8 @@ import { Camera } from "./camera";
 import type { Area } from "./continent";
 import { walls, type Line } from "./ground";
 import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, type QuestLayer } from "./kinds";
-import { Pictures } from "./picture";
+import { STEP } from "./landscape";
+import { Pictures, mountains } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
@@ -19,28 +20,38 @@ type OutpostLayer = (typeof OUTPOST_LAYERS)[OutpostKind];
 export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | FoeLayer | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond" | OutpostLayer;
 
 export const COLORS = {
-  exits: "#d99a00",
-  doors: "#8a4b16",
-  foes: "#c22f3d",
-  ambush: "#6d28b8",
+  exits: "#ece8f3",
+  doors: "#d08a4a",
+  foes: "#ff8f79",
+  ambush: "#b08cff",
   missions: "#ffb700",
-  notes: "#7b3fa0",
-  bosses: "#8a1c2b",
-  animals: "#2458a6",
-  shrines: "#0b7fab",
-  outposts: "#14532d",
-  beyond: "#7d2b2f",
+  notes: "#c78be8",
+  bosses: "#ff5d6c",
+  animals: "#3f7fd6",
+  shrines: "#2b93c2",
+  outposts: "#1f7a4d",
+  beyond: "#a03a46",
 };
 
-const SOLID = "#4d5f68";
-const GROUND = "#ffffff";
-const UPPER = "#cddde3";
-const EDGE = "#26343b";
+/** Around the map, and the edge of dark marks. */
+const SOLID = "#15121c";
+/** Of ground without hills under it. */
+const GROUND = "#8b8478";
+const UPPER = "#8398cc";
+const LIGHT = "#ece8f3";
+/** Letters on light marks. */
+const INK = "#1d1926";
 /** Where the ground ends. */
-export const RIM = "#0f171b";
+export const RIM = "#0f0c15";
+const FONT = '"IBM Plex Sans", sans-serif';
+/** How much of the hills is left where one cannot walk. */
+const DIM = 0.42;
+/** Undoes that where one can: each color is divided by what is missing to white. Bridges and stairs get some blue. */
+const LIT = "rgb(156, 150, 144)";
+const LIT_UPPER = "rgb(130, 148, 190)";
 
 /** How wide the edge of the ground is drawn, in pixels: wider from closer, and never too thin to see. */
-export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
+export const edgeWidth = (zoom: number) => Math.min(4, Math.max(1.2, zoom * 30));
 
 export const LAYERS: Layer[] = [
   ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", ...foeLayers, "patrols", "notes", "bosses", "shrines", "animals", "beyond",
@@ -73,7 +84,7 @@ export type Place =
   | { kind: "point"; at: Point };
 
 /** As the game writes them, such as W/Mo. */
-const PROFESSIONS: Record<string, string> = {
+export const PROFESSIONS: Record<string, string> = {
   warrior: "W", ranger: "R", monk: "Mo", necromancer: "N", mesmer: "Me",
   elementalist: "E", assassin: "A", ritualist: "Rt", paragon: "P", dervish: "D",
 };
@@ -105,6 +116,8 @@ interface Drawing {
   groundEdge: Path2D;
   upperEdge: Path2D;
   beyondEdge: Path2D;
+  /** One pixel for each height */
+  hills: OffscreenCanvas | null;
 }
 
 export class View {
@@ -166,7 +179,7 @@ export class View {
   setDeep(deep: boolean) {
     const map = this.map;
     if (deep && map) {
-      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, beyond: COLORS.beyond, edge: RIM });
+      this.scene ??= new Scene(this.back, { solid: SOLID, ground: "#b5ab9b", upper: UPPER, beyond: COLORS.beyond, edge: RIM });
       if (!this.relief) {
         this.relief = new Relief(map.pieces, map.links, map.heights, map.beyond);
         this.scene.show(this.relief);
@@ -451,20 +464,30 @@ export class View {
       return;
     }
 
+    if (map.land && drawing.hills) {
+      const [x, y] = this.toScreen({ x: map.land.west - STEP / 2, y: map.land.north + STEP / 2 });
+      pen.globalAlpha = DIM;
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(drawing.hills, x, y, drawing.hills.width * STEP * zoom, drawing.hills.height * STEP * zoom);
+      pen.globalAlpha = 1;
+    }
     // The ground is drawn in units of the game, where y grows to the north
     pen.save();
     pen.translate(this.width / 2, this.height / 2);
     pen.scale(zoom, -zoom);
     pen.translate(-this.center.x, -this.center.y);
-    pen.strokeStyle = RIM;
     pen.lineWidth = edgeWidth(zoom) / zoom;
-    for (const [area, edge, color] of [
-      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, COLORS.beyond] as const] : []),
-      [drawing.ground, drawing.groundEdge, GROUND],
-      [drawing.upper, drawing.upperEdge, UPPER],
+    const hasHills = drawing.hills !== null;
+    for (const [area, edge, color, line] of [
+      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, "rgba(160, 58, 70, 0.4)", COLORS.beyond] as const] : []),
+      [drawing.ground, drawing.groundEdge, hasHills ? LIT : GROUND, "rgba(236, 232, 243, 0.7)"],
+      [drawing.upper, drawing.upperEdge, hasHills ? LIT_UPPER : UPPER, "rgba(157, 184, 255, 0.9)"],
     ] as const) {
+      pen.globalCompositeOperation = hasHills && area !== drawing.beyond ? "color-dodge" : "source-over";
       pen.fillStyle = color;
       pen.fill(area);
+      pen.globalCompositeOperation = "source-over";
+      pen.strokeStyle = line;
       pen.stroke(edge);
     }
     pen.restore();
@@ -475,7 +498,7 @@ export class View {
     const together = this.groups();
     for (const group of together) this.outline(group);
     if (this.shown.has("patrols")) {
-      for (const npc of this.npcs()) this.patrol(npc.patrol, lookOf(npc.kind).color);
+      for (const npc of this.npcs()) this.patrol(npc.patrol, `color-mix(in srgb, ${lookOf(npc.kind).color} 50%, white)`);
       for (const group of together) this.patrol(group.patrol, COLORS.foes);
     }
     const marks = this.marks();
@@ -512,7 +535,7 @@ export class View {
   private cameFrom(place: Place & { kind: "foe" | "group" }) {
     const { pen } = this;
     pen.save();
-    pen.strokeStyle = EDGE;
+    pen.strokeStyle = LIGHT;
     pen.lineWidth = 2;
     pen.setLineDash([2, 4]);
     for (const foe of place.kind === "foe" ? [place.at] : place.at.foes) {
@@ -522,7 +545,7 @@ export class View {
       pen.moveTo(...this.toScreen(foe));
       pen.lineTo(x, y);
       pen.stroke();
-      pen.fillStyle = "#fff";
+      pen.fillStyle = INK;
       pen.fillRect(x - 5, y - 5, 10, 10);
       pen.strokeRect(x - 5, y - 5, 10, 10);
     }
@@ -539,7 +562,7 @@ export class View {
     pen.beginPath();
     for (const at of around(rim)) pen.lineTo(at.x, at.y);
     pen.closePath();
-    pen.fillStyle = group.mission === null ? "rgba(194, 47, 61, 0.24)" : "rgba(255, 183, 0, 0.36)";
+    pen.fillStyle = group.mission === null ? "rgba(255, 143, 121, 0.2)" : "rgba(255, 183, 0, 0.26)";
     pen.fill();
   }
 
@@ -559,23 +582,26 @@ export class View {
     pen.beginPath();
     if (place.kind === "exit") {
       const half = Math.max(8, size);
+      pen.strokeStyle = SOLID;
       pen.fillStyle = COLORS.exits;
-      pen.rect(-half, -half, 2 * half, 2 * half);
+      pen.roundRect(-half, -half, 2 * half, 2 * half, 2.5);
       pen.fill();
       pen.stroke();
-      this.letters(String(place.at.number), half, "#1d1600");
+      this.letters(String(place.at.number), half, INK);
     } else if (place.kind === "door") {
       const half = Math.max(9, size);
+      pen.strokeStyle = SOLID;
       pen.fillStyle = COLORS.doors;
       pen.roundRect(-half * 0.7, -half, half * 1.4, 2 * half, [half * 0.7, half * 0.7, 0, 0]);
       pen.fill();
       pen.stroke();
-      pen.fillStyle = "#fff";
+      pen.fillStyle = INK;
       pen.beginPath();
       pen.arc(half * 0.3, half * 0.15, half * 0.16, 0, 2 * Math.PI);
       pen.fill();
     } else if (place.kind === "note") {
       const half = Math.max(6, size);
+      pen.strokeStyle = SOLID;
       pen.fillStyle = COLORS.notes;
       pen.moveTo(0, -half);
       pen.lineTo(half, 0);
@@ -586,6 +612,7 @@ export class View {
       pen.stroke();
     } else if (place.kind === "boss") {
       const half = Math.max(4.5, size * 1.2);
+      pen.strokeStyle = SOLID;
       pen.fillStyle = COLORS.bosses;
       pen.moveTo(0, -half);
       pen.lineTo(half, half * 0.8);
@@ -636,6 +663,7 @@ export class View {
       const half = place.kind === "npc" ? this.npcSize(place.at) : place.at.boss ? size * 1.4 : size;
       const isAmbush = place.kind === "foe" && ambushOf(place.at) !== null;
       pen.fillStyle = kind ? lookOf(kind).color : isAmbush ? COLORS.ambush : COLORS.foes;
+      if (!kind) pen.strokeStyle = SOLID;
       if (place.kind === "foe" && place.at.group.mission !== null) this.missionRing(half);
       // Seen from closer, a tip shows where it looks
       if (half > 6) {
@@ -653,24 +681,24 @@ export class View {
       pen.stroke();
       // Hollow: it is not there from the beginning
       if (isAmbush) {
-        pen.fillStyle = "#fff";
+        pen.fillStyle = SOLID;
         pen.beginPath();
         pen.arc(0, 0, half * 0.5, 0, 2 * Math.PI);
         pen.fill();
       } else if (icon) {
         if (half >= 8) this.icon(icon, half);
-      } else if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, "#fff");
+      } else if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, place.kind === "foe" ? INK : "#fff");
       if (place.kind === "npc") this.drawSigns(place.at);
     }
     pen.restore();
   }
 
-  /** Around the mark of a foe in a mission, and of a mission itself. The white edge of the mark is between them. */
+  /** Around the mark of a foe in a mission, and of a mission itself. The edge of the mark is between them. */
   private missionRing(half: number) {
     const { pen } = this;
     pen.save();
     pen.fillStyle = COLORS.missions;
-    pen.strokeStyle = EDGE;
+    pen.strokeStyle = SOLID;
     pen.lineWidth = 1;
     pen.beginPath();
     pen.arc(0, 0, half + 3.5, 0, 2 * Math.PI);
@@ -691,7 +719,7 @@ export class View {
       pen.lineTo(half, half * 0.8);
       pen.lineTo(-half, half * 0.8);
       pen.closePath();
-      pen.strokeStyle = "#fff";
+      pen.strokeStyle = SOLID;
       pen.lineWidth = 4;
       pen.stroke();
       pen.fillStyle = pen.strokeStyle = COLORS.ambush;
@@ -699,7 +727,7 @@ export class View {
       pen.fill();
       pen.stroke();
       pen.translate(0, half * 0.2);
-      this.letters(AMBUSHES[layer].sign, half, "#fff");
+      this.letters(AMBUSHES[layer].sign, half, INK);
       pen.restore();
     }
   }
@@ -727,7 +755,7 @@ export class View {
       pen.beginPath();
       pen.arc(0, 0, reach, 0, 2 * Math.PI);
       pen.fillStyle = color;
-      pen.strokeStyle = color === "#ffffff" ? EDGE : "#fff";
+      pen.strokeStyle = SOLID;
       pen.lineWidth = 1.2;
       pen.fill();
       pen.stroke();
@@ -739,7 +767,7 @@ export class View {
   private letters(what: string, half: number, color: string) {
     const { pen } = this;
     pen.fillStyle = color;
-    pen.font = `700 ${half * 1.25}px "Zen Kaku Gothic New", sans-serif`;
+    pen.font = `600 ${half * 1.3}px ${FONT}`;
     pen.textAlign = "center";
     pen.textBaseline = "alphabetic";
     pen.fillText(what, 0, half * 0.45);
@@ -750,7 +778,7 @@ export class View {
     const at = place.at;
     const [x, y] = this.toScreen(at);
     pen.save();
-    for (const [color, width] of [["#fff", 6], [EDGE, 2.5]] as const) {
+    for (const [color, width] of [[SOLID, 6], [LIGHT, 2.5]] as const) {
       pen.strokeStyle = color;
       pen.lineWidth = width;
       pen.beginPath();
@@ -803,7 +831,7 @@ export class View {
     if (near) for (const { at } of marks.filter((m) => m.kind === "foe")) wanted.push({ text: at.name, at, gap, of: [at], owner: at.group });
 
     pen.save();
-    pen.font = '500 13px "Zen Kaku Gothic New", sans-serif';
+    pen.font = `500 13px ${FONT}`;
     pen.textBaseline = "middle";
     const height = 20;
     const marked = wanted.map(({ of, owner }) => ({ owner, of: of.map((at) => this.toScreen(at)) }));
@@ -836,11 +864,10 @@ export class View {
       if (!free) return;
       const [left, top] = free;
       taken.push([left, top, left + width, top + height]);
-      pen.fillStyle = "rgba(255, 255, 255, 0.92)";
-      pen.beginPath();
-      pen.roundRect(left, top, width, height, 3);
-      pen.fill();
-      pen.fillStyle = EDGE;
+      pen.strokeStyle = "rgba(21, 18, 28, 0.85)";
+      pen.lineWidth = 4;
+      pen.strokeText(text, left + 5, top + height / 2 + 0.5);
+      pen.fillStyle = LIGHT;
       pen.fillText(text, left + 5, top + height / 2 + 0.5);
     };
     // Those of a continent in their order: its towns, the maps and all others
@@ -855,7 +882,7 @@ export class View {
     }
     pen.textAlign = "center";
     pen.lineWidth = 4;
-    pen.strokeStyle = "rgba(28, 40, 46, 0.85)";
+    pen.strokeStyle = "rgba(21, 18, 28, 0.85)";
     // Where there is nothing but a town, its own name is enough
     const named = new Set(settled.map(({ map }) => map));
     for (const area of areas.filter(({ maps }) => !maps.every(({ id }) => named.has(id)))) {
@@ -881,6 +908,7 @@ function prepare(map: GameMap): Drawing {
   const drawing = {
     ground: new Path2D(), upper: new Path2D(), beyond: new Path2D(),
     groundEdge: new Path2D(), upperEdge: new Path2D(), beyondEdge: new Path2D(),
+    hills: map.land && mountains(map.land.terrain),
   };
   for (const [place, p] of map.pieces) {
     const path = map.beyond.has(place) ? drawing.beyond : p.plane === 0 ? drawing.ground : drawing.upper;

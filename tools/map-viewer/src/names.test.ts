@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { foesElsewhere, inOrder, titleOfMap, whatOf, whatOutpost, type MapEntry } from "./names";
+import { aboutMap, foesElsewhere, inOrder, titleOfMap, whatOf, whatOutpost, type MapEntry } from "./names";
 
 const map = (id: number, name: string, what: MapEntry["what"], foes: number, landscape: number | null = 1): MapEntry =>
   ({ id, name, what, foes, landscape, hasGround: true });
@@ -33,6 +33,7 @@ test("of maps with the same name the one with foes comes first", () => {
   expect(all.sort(inOrder).map(titleOfMap)).toEqual([
     "Jaya Bluffs (31), area", "Nahpui Quarter (265), area, 111 foes", "Nahpui Quarter (216), mission",
   ]);
+  expect(all.map(aboutMap)).toEqual(["area, 31", "area, 111 foes, 265", "mission, 216"]);
   // Here the visit was one of the mission
   expect([map(246, "Zen Daijun", "area", 0), map(213, "Zen Daijun", "mission", 5)].sort(inOrder)[0]!.id).toBe(213);
 });
