@@ -17,7 +17,6 @@ use crate::bots::BotFile;
 use crate::hub::{Client, Hub};
 use crate::list::{BotList, Group};
 use crate::log::{Kind, Line, clock};
-use crate::map_view::Picture;
 use crate::recordings_view::RecordingsPage;
 use crate::search::Search;
 use crate::settings::GameChoice;
@@ -124,7 +123,6 @@ pub struct HubView {
     pub looks_at_bot: bool,
     /// And not only what is around the player.
     pub whole_map: bool,
-    pub picture: Option<Picture>,
     /// By the width of the window: see [`WIDE`] and [`NARROW`].
     pub is_wide: bool,
     pub is_narrow: bool,
@@ -240,7 +238,6 @@ impl HubView {
             bot_name,
             looks_at_bot: false,
             whole_map: true,
-            picture: None,
             is_wide: true,
             is_narrow: false,
             recordings: RecordingsPage::new(cx),
@@ -723,7 +720,7 @@ impl HubView {
                 let loot = pane().flex_1().min_h_0().child(self.loot_page(cx));
                 return loot.into_any_element();
             }
-            Page::Bot => (format!("bot page {}", bot()), self.bot_page(window, cx)),
+            Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
             Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
             Page::Steps => {
                 let bot = self.hub.stepping();

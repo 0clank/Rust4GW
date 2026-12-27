@@ -4,15 +4,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, Context, Corners, Div, PathBuilder, Pixels, Point,
-    RenderImage, Role, Window, canvas, div, point, prelude::*, px, quad, rgb, rgba, size,
+    AnyElement, Bounds, ContentMask, Context, Div, FillOptions, FillRule, PathBuilder, PathStyle,
+    Pixels, Point, Role, Window, canvas, div, point, prelude::*, px, quad, rgb, rgba, size,
 };
 use gw_core::Position;
 use gw_data::maps;
 use gw_record::Side;
-use image::{Frame, RgbaImage};
 
-use crate::landscape::Landscape;
+use crate::landscape::{Kind, Landscape, Layer};
 use crate::lookout::{Foe, Seen};
 use crate::replay::{Moment, Replay};
 use crate::steps::Route;
@@ -21,6 +20,8 @@ use crate::view::HubView;
 
 /// So much of the map is shown around the player, in units of the game.
 const AROUND: f32 = 11_000.;
+/// How wide the line around the ground is, at least and at most.
+const EDGE: (f32, f32) = (0.8, 1.8);
 const FOE: u32 = 0xff8f79;
 const KILLED: u32 = 0xb3aac6;
 const HERO: u32 = 0xe9e4f2;
@@ -41,15 +42,9 @@ enum Shown {
     },
 }
 
-/// The picture that was handed to the graphics card, and what it was made from.
-pub struct Picture {
-    of: Arc<Landscape>,
-    image: Arc<RenderImage>,
-}
-
 impl HubView {
     /// The map of the selected client, while a bot plays and after that.
-    pub fn run_map(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub fn run_map(&self, cx: &Context<Self>) -> Div {
         let Some(client) = self.hub.client() else {
             return pane();
         };
@@ -84,33 +79,25 @@ impl HubView {
             .child(zoom);
         let shown = ground.zip(seen).map(|(ground, seen)| {
             let said = said(name.unwrap_or("this map"), &seen);
-            let image = self.picture(&ground, window, cx);
             let around = (!self.whole_map).then_some(seen.player);
-            draw(ground, image, Shown::Run(Box::new(seen)), around, said)
+            draw(ground, Shown::Run(Box::new(seen)), around, said)
         });
         pane().child(head).child(field(shown, why_not))
     }
 
     /// The way that the selected bot will go. `None` if its file does not say it.
-    pub fn route_map(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
+    pub fn route_map(&self) -> Option<Div> {
         let (Route { map, points }, ground) = self.hub.route()?;
         let (map, points, ground) = (*map, points.clone(), ground.clone());
         let name = maps::display_name(map).unwrap_or("The map of this bot");
-        let image = self.picture(&ground, window, cx);
         let said = format!("The way of this bot through {name}");
-        let shown = draw(ground, image, Shown::Route(points), None, said);
+        let shown = draw(ground, Shown::Route(points), None, said);
         let head = pane_head("Its way").child(small(name).flex_1().min_w_0().truncate());
         Some(pane().child(head).child(field(Some(shown), None)))
     }
 
     /// A recording at this moment. `None` while it is read.
-    pub fn replay_map(
-        &mut self,
-        replay: Option<&Replay>,
-        now: Instant,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    pub fn replay_map(&self, replay: Option<&Replay>, now: Instant, cx: &Context<Self>) -> Div {
         let moment = self.hub.moment(now);
         let moment = moment.map(|(moment, ground)| (moment, ground.cloned()));
         let (why_not, note) = match (replay, &moment) {
@@ -147,7 +134,6 @@ impl HubView {
         let shown = shown.zip(replay).map(|((moment, ground), replay)| {
             let name = maps::display_name(moment.seen.map).unwrap_or("this map");
             let said = said(name, &moment.seen);
-            let image = self.picture(&ground.picture, window, cx);
             let around = (!self.whole_map).then_some(moment.seen.player);
             let scene = self.hub.playback().map(|it| replay.scene_at(it.at(now)));
             let scene = scene.and_then(|place| replay.scenes.get(place));
@@ -156,7 +142,7 @@ impl HubView {
                 way: scene.map(|it| it.way().collect()).unwrap_or_default(),
                 is_close: around.is_some(),
             };
-            draw(ground.picture, image, shown, around, said)
+            draw(ground.picture, shown, around, said)
         });
         let why_not = why_not.map(str::to_owned);
         div()
@@ -164,33 +150,6 @@ impl HubView {
             .flex_col()
             .child(head)
             .child(field(shown, why_not))
-    }
-
-    /// Only one is kept: the last one leaves the graphics card.
-    fn picture(
-        &mut self,
-        ground: &Arc<Landscape>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Arc<RenderImage> {
-        if let Some(picture) = &self.picture
-            && Arc::ptr_eq(&picture.of, ground)
-        {
-            return picture.image.clone();
-        }
-        let pixels = ground.pixels.as_flattened().to_vec();
-        let (columns, rows) = (ground.columns as u32, ground.rows as u32);
-        // There is a pixel for each place, so this never falls back to the empty one
-        let pixels = RgbaImage::from_raw(columns, rows, pixels).unwrap_or_default();
-        let image = Arc::new(RenderImage::new(vec![Frame::new(pixels)]));
-        let picture = Picture {
-            of: ground.clone(),
-            image: image.clone(),
-        };
-        if let Some(old) = self.picture.replace(picture) {
-            cx.drop_image(old.image, Some(window));
-        }
-        image
     }
 }
 
@@ -228,7 +187,6 @@ fn said(name: &str, seen: &Seen) -> String {
 
 fn draw(
     ground: Arc<Landscape>,
-    image: Arc<RenderImage>,
     shown: Shown,
     around: Option<Position>,
     said: String,
@@ -237,30 +195,37 @@ fn draw(
         |_, _, _| (),
         move |bounds, (), window, _| {
             let whole = lay(&ground, bounds, around);
-            let _ = window.paint_image(bounds, whole, Corners::default(), image, 0, false);
+            // From far away the small islands would be nothing but line
+            let edge = f32::from(whole.size.width) / ground.size().0 * 25.;
+            let edge = edge.clamp(EDGE.0, EDGE.1);
             let at = |place: Position| {
                 let (right, down) = ground.place(place);
                 whole.origin + point(whole.size.width * right, whole.size.height * down)
             };
-            window.with_content_mask(Some(ContentMask { bounds }), |window| match &shown {
-                Shown::Run(seen) => paint_run(seen, at, window),
-                Shown::Route(points) => paint_route(points, at, window),
-                Shown::Replay {
-                    moment,
-                    way,
-                    is_close,
-                } => {
-                    line(way.iter().map(|it| at(*it)), 2., HERO << 8 | 0x50, window);
-                    for (place, side) in &moment.others {
-                        let wide = if *side == Side::Animal { 4. } else { 5. };
-                        dot(at(*place), wide, OTHER, 1., window);
-                    }
-                    if let Some(target) = moment.target {
-                        ring(at(target), 17., window);
-                    }
-                    paint_run(&moment.seen, at, window);
-                    for (place, health) in moment.wounded.iter().filter(|_| *is_close) {
-                        health_bar(at(*place), *health, window);
+            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                for layer in &ground.layers {
+                    paint_layer(layer, bounds, edge, at, window);
+                }
+                match &shown {
+                    Shown::Run(seen) => paint_run(seen, at, window),
+                    Shown::Route(points) => paint_route(points, at, window),
+                    Shown::Replay {
+                        moment,
+                        way,
+                        is_close,
+                    } => {
+                        line(way.iter().map(|it| at(*it)), 2., HERO << 8 | 0x50, window);
+                        for (place, side) in &moment.others {
+                            let wide = if *side == Side::Animal { 4. } else { 5. };
+                            dot(at(*place), wide, OTHER, 1., window);
+                        }
+                        if let Some(target) = moment.target {
+                            ring(at(target), 17., window);
+                        }
+                        paint_run(&moment.seen, at, window);
+                        for (place, health) in moment.wounded.iter().filter(|_| *is_close) {
+                            health_bar(at(*place), *health, window);
+                        }
                     }
                 }
             });
@@ -297,6 +262,54 @@ fn lay(ground: &Landscape, bounds: Bounds<Pixels>, around: Option<Position>) -> 
         origin: bounds.origin + point(px(left), px(up)),
         size: size(px(picture_wide), px(picture_high)),
     }
+}
+
+/// The ground in one colour, and a line where it ends.
+fn paint_layer(
+    layer: &Layer,
+    bounds: Bounds<Pixels>,
+    wide: f32,
+    at: impl Fn(Position) -> Point<Pixels>,
+    window: &mut Window,
+) {
+    let (inside, edge) = match layer.kind {
+        Kind::Beyond => (style::BEYOND, style::BEYOND),
+        Kind::Ground => style::GROUND,
+        Kind::Upper => style::UPPER,
+    };
+    // Pieces lie on each other at their sides, and must not cancel each other out there
+    let mut ground = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
+        fill_rule: FillRule::NonZero,
+    }));
+    for piece in &layer.pieces {
+        let corners = piece.map(&at);
+        if is_seen(&corners, bounds) {
+            ground.add_polygon(&corners, true);
+        }
+    }
+    if let Ok(ground) = ground.build() {
+        window.paint_path(ground, rgb(inside));
+    }
+    let mut edges = PathBuilder::stroke(px(wide));
+    for line in &layer.edges {
+        let line: Vec<_> = line.iter().map(|it| at(*it)).collect();
+        if is_seen(&line, bounds) {
+            edges.add_polygon(&line, false);
+        }
+    }
+    if let Ok(edges) = edges.build() {
+        window.paint_path(edges, rgb(edge));
+    }
+}
+
+/// Whether something between these points can be within the bounds.
+fn is_seen(points: &[Point<Pixels>], bounds: Bounds<Pixels>) -> bool {
+    let (from, to) = (bounds.origin, bounds.bottom_right());
+    let any = |is: &dyn Fn(&Point<Pixels>) -> bool| points.iter().any(is);
+    any(&|it| it.x >= from.x)
+        && any(&|it| it.x <= to.x)
+        && any(&|it| it.y >= from.y)
+        && any(&|it| it.y <= to.y)
 }
 
 fn dot(at: Point<Pixels>, wide: f32, color: u32, line: f32, window: &mut Window) {

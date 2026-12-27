@@ -277,7 +277,7 @@ impl HubView {
     /// The map and the log of a run. They share the height that is left.
     pub fn run_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let is_low = window.viewport_size().height < px(LOW);
-        let map = self.run_map(window, cx);
+        let map = self.run_map(cx);
         let map = match is_low {
             true => map.flex_none().h(px(170.)),
             false => map.flex_1().min_h_0(),

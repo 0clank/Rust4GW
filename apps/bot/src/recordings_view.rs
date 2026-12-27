@@ -138,7 +138,7 @@ impl HubView {
         let beside = match (shows_replay, has_live) {
             (true, _) => Some(self.replay_pane(!both && self.is_wide, window, cx)),
             // What is recorded just now
-            (false, true) => Some(self.run_map(window, cx)),
+            (false, true) => Some(self.run_map(cx)),
             (false, false) => None,
         };
         let list = shows_list.then(|| self.recordings_list(cx));
@@ -459,7 +459,7 @@ impl HubView {
             }
         };
         self.follow_lines(replay.as_deref(), at);
-        let map = self.replay_map(replay.as_deref(), now, window, cx);
+        let map = self.replay_map(replay.as_deref(), now, cx);
         let controls = replay
             .as_deref()
             .map(|replay| self.controls(replay, now, cx));

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use gpui::{Context, Div, PathPromptOptions, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, PathPromptOptions, div, prelude::*, px, rgb};
 use gw_json::{Allowed, FactionPoints, ItemChoices, Mistake, Status as GeneralStatus};
 
 use crate::bots::{BotFile, BotState};
@@ -18,8 +18,8 @@ use crate::view::{HubView, Page};
 impl HubView {
     // The selected bot
 
-    pub fn bot_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let route = self.route_map(window, cx);
+    pub fn bot_page(&mut self, cx: &mut Context<Self>) -> Div {
+        let route = self.route_map();
         let Some(bot) = self.hub.bot() else {
             return self.first_steps();
         };

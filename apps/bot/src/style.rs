@@ -27,6 +27,11 @@ pub const CHOSEN: u32 = 0x34404d;
 const ON_ACCENT: u32 = 0x102a23;
 /// Behind a map.
 pub const MAP: u32 = 0x15121c;
+/// The ground of a map and the line around it, and the same for bridges. The map viewer has the same colours, in `view.ts`.
+pub const GROUND: (u32, u32) = (0x544c6a, 0xece8f3);
+pub const UPPER: (u32, u32) = (0x4d5c91, 0xb9caff);
+/// Ground where nobody gets on this map.
+pub const BEYOND: u32 = 0x211a26;
 /// The border of an elite skill, as in the game.
 // BotsHub-Builds.au3: BUILDS_ELITE_COLOUR
 pub const ELITE: u32 = 0xf2c94c;
