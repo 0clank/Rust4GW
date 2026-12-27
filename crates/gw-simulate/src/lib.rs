@@ -56,8 +56,8 @@ use std::time::{Duration, SystemTime};
 
 use gw_api::travel::Districts;
 use gw_core::{
-    AgentId, Bot as _, Control, Difficulty, Edge, HeroId, MapId, ModelId, Position, Profession,
-    Session, SkillId, TitleId, Trapezoid, Walkable, range,
+    AgentId, Bot as _, Control, Difficulty, Edge, Event, HeroId, MapId, ModelId, Position,
+    Profession, Session, SkillId, TitleId, Trapezoid, Walkable, range,
 };
 use gw_data::connections;
 use gw_engine::tactics::RuleBook;
@@ -506,7 +506,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             let sums = statistics::watch(&sim, seed, size, wanted.clone());
             (sums, details::watch(&sim, size))
         });
-        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let session = Session::new(&sim, Control::new(), 1, |event| {
+            if let (Event::Step { number, .. }, Some((sums, _))) = (event, &watched) {
+                statistics::begins(&sim, sums, number);
+            }
+        });
         let ended = bot.run(&session);
         // Some bots stop as soon as the player has no health, a moment before it is dead
         if session
@@ -534,12 +538,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         });
         (run.left, run.hidden) = (living as u32, hidden as u32);
         let error = ended.err().map(|error| error.to_string());
-        if let Some((sums, all)) = watched {
-            let all = details::read(&sim, &all, &map.effects)?;
+        if let Some((sums, all)) = &watched {
+            let all = details::read(&sim, all, &map.effects)?;
             let told = map.mission.as_ref().map(|(told, _)| told.numbers(&run));
             println!(
                 "{}",
-                statistics::tell(&sim, &sums, &run, told, &names, &error, &all)?
+                statistics::tell(&sim, sums, &run, told, &names, &error, &all)?
             );
         }
         Ok((run, error))

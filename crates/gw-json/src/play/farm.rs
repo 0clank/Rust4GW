@@ -9,13 +9,15 @@ use gw_engine::farm::{self, WayOut};
 use gw_engine::{Ended, MoveOptions};
 
 use super::stage::Stage;
-use crate::format::SkillTarget;
+use crate::format::{Heal, SkillTarget};
 
 /// For a skill on which everything depends.
 const FORCE_LIMIT: Duration = Duration::from_secs(20);
 /// For a foe to notice the player.
 const PULL_LIMIT: Duration = Duration::from_secs(20);
 const LOOK_FOR_FOES: Duration = Duration::from_secs(1);
+/// Foes that are together do not stay so for long.
+const LOOK_WHILE_THEY_COME: Duration = Duration::from_millis(250);
 /// So close it goes to an item before it looks around again.
 const AT_ITEM: f32 = 150.;
 
@@ -63,7 +65,12 @@ impl Stage<'_> {
         farm::leave_outpost(self.session, &WayOut { way, map, back })
     }
 
-    pub(super) fn run_past(&mut self, points: &[Position], precision: f32) -> Result<()> {
+    pub(super) fn run_past(
+        &mut self,
+        points: &[Position],
+        precision: f32,
+        heal: Option<Heal>,
+    ) -> Result<()> {
         for point in points {
             let limit = MoveOptions::default().timeout;
             let options = MoveOptions {
@@ -72,8 +79,21 @@ impl Stage<'_> {
             };
             farm::run_to(self.session, *point, &options, &mut || {
                 self.keep_up_always()?;
-                self.do_what_is_due()
+                self.do_what_is_due()?;
+                self.heal_if_needed(heal)
             })?;
+        }
+        Ok(())
+    }
+
+    /// Nothing happens while the skill is not recharged.
+    fn heal_if_needed(&mut self, heal: Option<Heal>) -> Result<()> {
+        let Some(Heal { slot, below }) = heal else {
+            return Ok(());
+        };
+        let me = self.read("the player", || self.session.player())?;
+        if me.health < below && !me.is_dead() {
+            farm::use_skill(self.session, slot, None, None)?;
         }
         Ok(())
     }
@@ -81,7 +101,7 @@ impl Stage<'_> {
     pub(super) fn run_among(&mut self, at: Position, range: f32) -> Result<()> {
         let middle = farm::middle_of_foes(self.session, at, range)?;
         let middle = middle.ok_or_else(|| Error::Failed("no foes are left".into()))?;
-        self.run_past(&[middle], MoveOptions::default().precision)
+        self.run_past(&[middle], MoveOptions::default().precision, None)
     }
 
     pub(super) fn pull(&mut self, at: Position, range: f32) -> Result<()> {
@@ -121,7 +141,19 @@ impl Stage<'_> {
         Ok(())
     }
 
-    pub(super) fn pause(&mut self, time: Duration, while_foes: Option<f32>) -> Result<()> {
+    /// Whether everybody around the player has come this close. Nobody is around: nobody has come.
+    fn have_come(&self, range: f32) -> Result<bool> {
+        let around = farm::foes(self.session, Some(range::EARSHOT), None)?;
+        let close = farm::foes(self.session, Some(range), None)?;
+        Ok(!around.is_empty() && close.len() >= around.len())
+    }
+
+    pub(super) fn pause(
+        &mut self,
+        time: Duration,
+        while_foes: Option<f32>,
+        until_foes: Option<f32>,
+    ) -> Result<()> {
         let session = self.session;
         let end = session.now() + self.at_most(time);
         loop {
@@ -131,12 +163,20 @@ impl Stage<'_> {
                 Some(range) => farm::foes(session, Some(range), None)?.is_empty(),
                 None => false,
             };
-            if left.is_zero() || is_calm {
+            let have_come = match until_foes {
+                Some(range) => self.have_come(range)?,
+                None => false,
+            };
+            if left.is_zero() || is_calm || have_come {
                 return Ok(());
             }
             let next = self.later.iter().map(|later| later.due).min();
             let next = next.map_or(left, |due| due.saturating_sub(session.now()));
-            let look = while_foes.map_or(left, |_| LOOK_FOR_FOES);
+            let look = match (while_foes, until_foes) {
+                (_, Some(_)) => LOOK_WHILE_THEY_COME,
+                (Some(_), None) => LOOK_FOR_FOES,
+                (None, None) => left,
+            };
             session.sleep(left.min(next).min(look))?;
         }
     }
@@ -167,7 +207,7 @@ impl Stage<'_> {
             let Some(item) = left.first() else {
                 break;
             };
-            self.run_past(&[item.position], AT_ITEM)?;
+            self.run_past(&[item.position], AT_ITEM, None)?;
         }
         Ok(Ended::Done)
     }

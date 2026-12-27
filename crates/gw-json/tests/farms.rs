@@ -13,6 +13,7 @@ use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::{Choices, JsonBot};
+use gw_sim::fight::Fighter;
 use gw_sim::*;
 
 const NAHPUI_QUARTER: MapId = MapId(216);
@@ -143,4 +144,72 @@ fn a_farm_can_begin_on_its_map() {
     let played = play(&bot, &sim);
     assert_eq!(played.result, Ok(()));
     assert_eq!((map_of(&sim), is_dead(&sim)), (WAJJUN_BAZAAR, 9));
+}
+
+/// A bot that is on its map already, with these actions.
+fn on_the_map(actions: &str) -> JsonBot {
+    let text = format!(
+        r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Tests", "duration": 1, "start": "here",
+            "mode": "user", "party": {{"team": "keep"}}, "actions": [{actions}]}}"#
+    );
+    let file = gw_json::read_text(&text, Path::new("test.json"), june()).unwrap();
+    JsonBot::new(&file, Choices::new(Districts::Europe, Difficulty::Hard)).unwrap()
+}
+
+/// When the player used this skill, each time.
+fn times_of(sim: &Sim, id: u32) -> Vec<Duration> {
+    let is_it =
+        |entry: &Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+    let log = sim.log().into_iter();
+    log.filter(is_it).map(|entry| entry.at).collect()
+}
+
+const HEAL: u32 = 281;
+
+/// The player walks 6,000 far, which takes 21 s, and loses 20 of its 600 health each second.
+fn runs_bleeding(heal: &str) -> Vec<Duration> {
+    let skill = SimSkill::heal(HEAL, 100).recharge(ms(4_000));
+    let player = Character::new().energy(100).skill(skill);
+    let player = player
+        .fighter(Fighter::new(20).health_pips(-10.0))
+        .health(600);
+    let field = Map::explorable(WAJJUN_BAZAAR, at(0.0, 0.0));
+    let sim = Scenario::new(field).player(player).start();
+    let run = format!(r#"{{"do": "run_past", "points": [[6000, 0]], "heal": {heal}}}"#);
+    assert_eq!(play(&on_the_map(&run), &sim).result, Ok(()));
+    times_of(&sim, HEAL)
+}
+
+#[test]
+fn a_run_heals_the_player_only_when_it_has_lost_enough() {
+    // 300 are left after 15 s. Then it takes 1 s to get 100, which last for 5 s
+    let used = runs_bleeding(r#"{"slot": 1, "below": 50}"#);
+    assert!(used[0] > ms(14_000) && used[0] < ms(17_500), "{used:?}");
+    assert_eq!(used.len(), 2, "{used:?}");
+    // At the end it still has 180
+    assert_eq!(runs_bleeding(r#"{"slot": 1, "below": 20}"#), []);
+}
+
+/// Two foes come from 1,000 away. The third one hits from afar and never comes close.
+#[test]
+fn a_pause_ends_once_all_foes_are_close_or_the_time_is_over() {
+    let took = |foes: &[Foe]| {
+        let field = Map::explorable(WAJJUN_BAZAAR, at(0.0, 0.0));
+        let field = foes.iter().cloned().fold(field, Map::foe);
+        let player = Character::new().health(5_000);
+        let sim = Scenario::new(field).player(player).start();
+        let pause = r#"{"do": "pause", "seconds": 20, "until_foes_within": "area"}"#;
+        let played = play(&on_the_map(pause), &sim);
+        assert_eq!(played.result, Ok(()));
+        played.took
+    };
+    let walks = |x, y| Foe::at(x, y).damage(1);
+    let both = took(&[walks(900.0, 0.0), walks(-600.0, 0.0)]);
+    assert!(both > ms(2_000) && both < ms(5_000), "{both:?}");
+    let shoots = walks(0.0, 900.0).reach(1_200.0);
+    let never = took(&[walks(900.0, 0.0), shoots]);
+    assert!(never >= ms(20_000) && never < ms(21_000), "{never:?}");
+    // Nobody is there, so nobody has come
+    let alone = took(&[]);
+    assert!(alone >= ms(20_000) && alone < ms(21_000), "{alone:?}");
 }

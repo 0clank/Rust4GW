@@ -229,10 +229,18 @@ impl Stage<'_> {
                 force,
             } => self.use_skill(*slot, *target, *wait, *force)?,
             ActionKind::LeaveOutpost { way, map, back } => self.leave_outpost(way, *map, back)?,
-            ActionKind::RunPast { points, precision } => self.run_past(points, *precision)?,
+            ActionKind::RunPast {
+                points,
+                precision,
+                heal,
+            } => self.run_past(points, *precision, *heal)?,
             ActionKind::RunAmong { at, range } => self.run_among(*at, *range)?,
             ActionKind::Pull { at, range } => self.pull(*at, *range)?,
-            ActionKind::Pause { time, while_foes } => self.pause(*time, *while_foes)?,
+            ActionKind::Pause {
+                time,
+                while_foes,
+                until_foes,
+            } => self.pause(*time, *while_foes, *until_foes)?,
             ActionKind::OpenChests { range } => self.open_chests(*range)?,
             ActionKind::Skill { skills } => return self.walker()?.wait_for_skill(session, skills),
             ActionKind::Bear { at, timeout } => {

@@ -283,6 +283,14 @@ pub struct Action {
 }
 
 /// What to do. Fights in it go by [`Action::fight`].
+/// A skill that the player uses on the way, whenever it has lost too much health.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Heal {
+    pub slot: SkillSlot,
+    /// Of its health, from 0 to 1.
+    pub below: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ActionKind {
     /// Go to the points one after the other, fighting on the way.
@@ -460,6 +468,7 @@ pub enum ActionKind {
         points: Vec<Position>,
         /// This close is there.
         precision: f32,
+        heal: Option<Heal>,
     },
     /// Go into the middle of the group of foes that is nearest to a point.
     RunAmong { at: Position, range: f32 },
@@ -470,6 +479,8 @@ pub enum ActionKind {
         time: Duration,
         /// Done as soon as no foe is this close.
         while_foes: Option<f32>,
+        /// Done as soon as all foes in earshot are this close, for foes that come together around the player.
+        until_foes: Option<f32>,
     },
     /// Open the chests around, and pick up what falls out.
     OpenChests { range: f32 },

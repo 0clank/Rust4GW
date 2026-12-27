@@ -211,11 +211,11 @@ For farms that pull foes together and kill them at once, see `bots/farms/mantids
 | `do` | What it does | Keys |
 |---|---|---|
 | `leave_outpost` | Leave the outpost on foot, once through the area and `back`, so that the next runs begin at the exit. The run ends with resigning | `way`, `map`, `back` |
-| `run_past` | Go straight past all foes. Where something is in the way, it goes on from there | `points`, `precision`: this close is there |
+| `run_past` | Go straight past all foes. Where something is in the way, it goes on from there. With `heal`, the player uses a skill on the way whenever it has less than so many percent of its health and the skill is recharged | `points`, `precision`: this close is there, `heal`: `{"slot": 3, "below": 50}` |
 | `run_among` | Go into the middle of the group of foes nearest to a point | `at`, `range` |
 | `pull` | Go towards the foe that is nearest to the player, of those in `range` around `at`, until it has noticed the player. Fails if there is none | `at`, `range` |
 | `use_skill` | The player uses a skill now. With `foe_near`, on the foe nearest to that point, and not at all if there is none. With `wait`, it waits up to so many seconds until the skill is recharged. With `force`, again and again until it has worked | `slot`, `foe_near`, `wait`, `force` |
-| `pause` | Stand still, also while foes attack. With `while_foes_within`, only as long as a foe is that close | `seconds`, `while_foes_within` |
+| `pause` | Stand still, also while foes attack. With `while_foes_within`, only as long as a foe is that close. With `until_foes_within`, only until all foes in earshot are that close, for those that come together around the player | `seconds`, `while_foes_within`, `until_foes_within` |
 | `open_chests` | Open the chests around, and pick up what falls out | `range` |
 
 Changed for bots, but not in campaign steps:

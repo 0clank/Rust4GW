@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
-    Action, ActionKind, Behaviour, Expect, Faction, Fight, HeroTarget, Heroes, SkillTarget,
+    Action, ActionKind, Behaviour, Expect, Faction, Fight, Heal, HeroTarget, Heroes, SkillTarget,
 };
 
 /// In both kinds of file.
@@ -473,9 +473,20 @@ impl Reader<'_> {
             "run_past" => {
                 let points = self.need(fields, "points", Self::points);
                 let precision = self.maybe(fields, "precision", Self::distance);
+                let heal = self.maybe(fields, "heal", |r, node| {
+                    let mut fields = r.object(node)?;
+                    let slot = r.need(&mut fields, "slot", Self::slot);
+                    let percent = r.need(&mut fields, "below", |r, node| r.small(node, 1, 99));
+                    r.finish(fields);
+                    Some(Heal {
+                        slot: slot?,
+                        below: f32::from(percent?) / 100.0,
+                    })
+                });
                 ActionKind::RunPast {
                     points: points?,
                     precision: precision.unwrap_or(MoveOptions::default().precision),
+                    heal,
                 }
             }
             // The range is where the foes are, not where to fight
@@ -491,9 +502,11 @@ impl Reader<'_> {
             "pause" => {
                 let time = self.need(fields, "seconds", Self::seconds);
                 let while_foes = self.maybe(fields, "while_foes_within", Self::fight_range);
+                let until_foes = self.maybe(fields, "until_foes_within", Self::fight_range);
                 ActionKind::Pause {
                     time: time?,
                     while_foes,
+                    until_foes,
                 }
             }
             "open_chests" => ActionKind::OpenChests {

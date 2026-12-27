@@ -69,6 +69,8 @@ pub struct Watched {
     /// Of each foe.
     ways: BTreeMap<AgentId, Way>,
     looks: Vec<Look>,
+    /// When the bot began which of its actions, counted from 1.
+    actions: Vec<(Duration, usize)>,
 }
 
 impl Watched {
@@ -90,6 +92,14 @@ pub fn watch(sim: &Sim, seed: u64, members: u32, wanted: Option<BTreeSet<AgentId
     let own = watched.clone();
     sim.world(|world| look(world, own));
     watched
+}
+
+/// The bot begins this action now.
+pub fn begins(sim: &Sim, watched: &Shared, action: usize) {
+    let now = sim.world(|world| world.now());
+    if let Ok(mut watched) = watched.lock() {
+        watched.actions.push((now, action));
+    }
 }
 
 fn whole(at: gw_core::Position) -> (i32, i32) {
@@ -389,6 +399,7 @@ pub fn tell(
         "kinds": told.kinds,
         "foes": told.foes,
         "shrines": told.shrines,
+        "actions": watched.actions.iter().map(|(at, action)| (at.as_millis() as u64, action)).collect::<Vec<_>>(),
         "looks": {
             "every": (EVERY * APART as u32).as_millis() as u64,
             "at": looks().map(|it| it.at).collect::<Vec<_>>(),

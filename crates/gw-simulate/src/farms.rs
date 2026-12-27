@@ -18,8 +18,8 @@ const FOLDER: &str = "bots/farms";
 pub struct Way {
     pub from: MapId,
     pub to: MapId,
-    /// Where it pulls foes, and from how far around.
-    pulls: Vec<(Position, f32)>,
+    /// Where it pulls foes or fights them, and from how far around.
+    aims: Vec<(Position, f32)>,
 }
 
 impl Way {
@@ -33,21 +33,23 @@ impl Way {
             ActionKind::LeaveOutpost { map, .. } => Some(map),
             _ => None,
         });
-        let pulls = actions.iter().filter_map(|action| match action.kind {
+        let aims = actions.iter().filter_map(|action| match action.kind {
             ActionKind::Pull { at, range } => Some((at, range)),
+            ActionKind::Clear { at } => Some((at, action.fight.range)),
             _ => None,
         });
         Some(Self {
             from: bot.start?,
             to: ways.next()?,
-            pulls: pulls.collect(),
+            aims: aims.collect(),
         })
     }
 
-    /// Whether the bot wants to kill the foe that stands here at the beginning. It leaves all others alone.
+    /// Whether the bot wants to kill the foe that stands here at the beginning. It leaves all others alone. One that never says whom it
+    /// is after wants all of them.
     pub fn is_for(&self, at: Position) -> bool {
-        let mut pulls = self.pulls.iter();
-        pulls.any(|(place, range)| place.distance_to(at) <= *range)
+        let mut aims = self.aims.iter();
+        self.aims.is_empty() || aims.any(|(place, range)| place.distance_to(at) <= *range)
     }
 }
 
@@ -132,6 +134,30 @@ mod tests {
         let exit = exits.find(|it| it.to == farm.way.from).unwrap();
         let away = place.start.distance_to(exit.begins());
         assert!(away < 1_500.0, "{away}");
+    }
+
+    /// A bot of Wajjun Bazaar that does this there.
+    fn way_of(actions: &str) -> Way {
+        let text = format!(
+            r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Farms", "duration": 1, "start": "NAHPUI_QUARTER",
+                "actions": [{{"do": "leave_outpost", "map": "WAJJUN_BAZAAR", "way": [[0, 0]]}}, {actions}]}}"#
+        );
+        let file = gw_json::read_text(&text, Path::new("test.json"), SystemTime::now()).unwrap();
+        Way::of(&file).unwrap()
+    }
+
+    #[test]
+    fn a_bot_wants_the_foes_that_it_pulls_or_fights_and_otherwise_all() {
+        let place = |x: f32| Position::new(x, 0.0);
+        let wants = |way: &Way| [0.0, 900.0, 5_000.0, 6_100.0].map(|x| way.is_for(place(x)));
+        let way = way_of(
+            r#"{"do": "pull", "at": [0, 0], "range": 1000}, {"do": "clear", "at": [5000, 0], "range": 1200}"#,
+        );
+        assert_eq!(wants(&way), [true, true, true, true]);
+        let way = way_of(r#"{"do": "clear", "at": [5000, 0], "range": 1000}"#);
+        assert_eq!(wants(&way), [false, false, true, false]);
+        let way = way_of(r#"{"do": "run_past", "points": [[0, 0]]}"#);
+        assert_eq!(wants(&way), [true; 4]);
     }
 
     /// The party that `bots/farms/mantids.json` asks for. The weapon has energy +5 and makes enchantments 20% longer, and the shield has
