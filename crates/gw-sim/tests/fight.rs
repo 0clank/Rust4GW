@@ -3022,6 +3022,37 @@ fn an_enchantment_gains_and_loses_whole_seconds() {
     }
 }
 
+/// Recorded under Vocal Was Sogolon with 40% more and another 50%: "Fall Back!" of 10 s lasted 21 s, "Make Haste!" of 13 s 27 s, and "Brace
+/// Yourself!" of 17 s 36 s, but Enduring Harmony its usual 23 s. https://wiki.guildwars.com/wiki/Echo_(skill_type): it is no shout.
+#[test]
+fn a_shout_gains_each_part_of_what_it_already_has_and_an_echo_nothing() {
+    let longer = |percent| Gives::Longer(Which::Kind(SkillKind::Shout), percent);
+    let lasts = |kind, seconds| {
+        let stay = Stay::new(Duration::from_secs(seconds));
+        let own = Deed::new(Does::Leaves(stay), To::Own);
+        let skill = SimSkill::new(1, Effect::Nothing).activation(ms(0));
+        let fighter =
+            [(547, 40), (548, 50)]
+                .into_iter()
+                .fold(Fighter::new(20), |fighter, (id, percent)| {
+                    fighter.always(SkillId(id), Stay::new(LONG).gives(longer(percent)))
+                });
+        let player = Character::new().energy(100).fighter(fighter);
+        let player = player.skill(skill.energy(0).does(kind, Aim::Own, [own]));
+        let map = field().foe(target(Fighter::new(20)));
+        let sim = Scenario::new(map).player(player).start();
+        use_skill(&sim, 1);
+        wait(&sim, 200);
+        let effects = sim.effects(Member::Player).unwrap();
+        let left = effects.iter().find(|it| it.skill == SkillId(1)).unwrap();
+        left.duration.unwrap().as_secs()
+    };
+    assert_eq!(lasts(SkillKind::Shout, 10), 21);
+    assert_eq!(lasts(SkillKind::Shout, 13), 27);
+    assert_eq!(lasts(SkillKind::Shout, 17), 36);
+    assert_eq!(lasts(SkillKind::Echo, 23), 23);
+}
+
 #[test]
 fn hexes_stay_shorter_on_somebody_with_such_insignias() {
     let fighter = Fighter::new(20).shorter_hexes(20);
@@ -3863,4 +3894,27 @@ fn those_far_from_the_first_foe_come_as_soon_as_those_near_it() {
         let part = (0..200).filter(|&seed| comes_in_time(away, seed)).count() as f32 / 200.0;
         assert!((0.75..0.99).contains(&part), "{away}: {part}");
     }
+}
+
+/// "Auto attacking can be cancelled by moving": https://wiki.guildwars.com/wiki/Auto_attack
+#[test]
+fn the_player_ends_an_attack_that_has_not_hit_yet_by_moving() {
+    let hits = |walks: bool| {
+        let weapon = Fighter::new(20).weapon((50, 50), DamageKind::Physical, ms(2_000));
+        let player = Character::new().reach(1_000.0).fighter(weapon);
+        let map = field().foe(target(Fighter::new(20)));
+        let sim = Scenario::new(map).player(player).start();
+        let foe = sim.world(|world| world.foes()[0].id);
+        sim.send(&Command::Attack(foe)).unwrap();
+        wait(&sim, 200);
+        if walks {
+            sim.send(&Command::Move(Position::new(0.0, 300.0))).unwrap();
+        }
+        wait(&sim, 1_500);
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::Hurt { who: Who::Foe, .. }))
+            .count()
+    };
+    assert_eq!(hits(false), 1);
+    assert_eq!(hits(true), 0);
 }

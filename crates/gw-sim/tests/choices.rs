@@ -395,6 +395,44 @@ fn the_armor_of_a_spirit_does_not_keep_foes_away() {
     assert!(on_strong > 0.13, "{on_strong}");
 }
 
+/// In two recordings of the bot Mantids up to 20 mantids stood beside the player and its Edge of Extinction of level 6. All 191 attacks were
+/// on the player.
+#[test]
+fn foes_leave_the_spirit_of_a_nature_ritual_alone() {
+    let mut on_player = 0;
+    let mut on_spirit = 0;
+    for seed in 1..=5 {
+        let foes = (0..15).map(|_| {
+            let foe = Foe::at(80.0, 0.0).health(100_000).reach(1_000.0);
+            foe.fighter(unarmed())
+        });
+        let zone = Stay::new(LONG).gives(Gives::MoreHealing(-1));
+        let spirit = Spirit::new(6, LONG).zone(ZoneFor::All, zone);
+        let deed = Deed::new(Does::Summon(spirit), To::Own);
+        let ritual = skill(1, SkillKind::Ritual, Aim::Own, [deed]);
+        let sim = start(foes, player([ritual]).health(445), seed);
+        attack(&sim);
+        wait(&sim, 3_000);
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        attack(&sim);
+        wait(&sim, 18_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let attacked = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::Attacks { by, target } if by != player && it.at > ms(4_000) => target,
+            _ => None,
+        });
+        for target in attacked {
+            match target == player {
+                true => on_player += 1,
+                false => on_spirit += 1,
+            }
+        }
+    }
+    assert!(on_player > 200, "{on_player}");
+    assert!(on_spirit * 100 <= on_player, "{on_spirit} of {on_player}");
+}
+
 /// In 3,843 recorded choices the target of the last skill counted for more than whom the foe attacked between them.
 #[test]
 fn a_foe_who_casts_from_afar_goes_on_with_the_target_of_its_last_skill() {

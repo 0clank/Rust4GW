@@ -1207,6 +1207,7 @@ fn is_steady(when: While) -> bool {
         | While::Hexed
         | While::Suffering
         | While::Has(_)
+        | While::HasHeard
         | While::Attacking
         | While::UsingSkill
         | While::HealthBelow(_)

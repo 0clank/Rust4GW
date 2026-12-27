@@ -408,7 +408,7 @@ fn when(only_if: Option<&str>, wearer: &Wearer) -> Option<While> {
         Some("in a stance") => While::Has(SkillKind::Stance),
         Some("with a preparation") => While::Has(SkillKind::Preparation),
         Some("with a weapon spell") => While::Has(SkillKind::Weapon),
-        Some("with a shout, echo or chant") => While::Has(SkillKind::Shout),
+        Some("with a shout, echo or chant") => While::HasHeard,
         Some("with a condition") => While::Suffering,
         Some("while holding an item") => While::Has(SkillKind::Item),
         Some(other) => {

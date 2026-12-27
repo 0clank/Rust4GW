@@ -39,6 +39,9 @@ impl World {
                 let player = self.living_player()?;
                 // Walking ends a skill, but not its aftercast
                 player.stop_cast();
+                // "Auto attacking can be cancelled by moving": https://wiki.guildwars.com/wiki/Auto_attack. In six recordings the player
+                // walked on right after Death's Charge, and "Make Haste!", which ends with an attack, stayed on it
+                player.breaks_off_attack();
                 player.doing = Doing::Walk(to);
                 self.is_blocked = false;
                 self.attacked = None;

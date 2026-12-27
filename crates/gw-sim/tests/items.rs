@@ -201,12 +201,16 @@ fn drops_for_player(heroes: u32) -> (usize, usize) {
     drops
 }
 
-/// https://wiki.guildwars.com/wiki/Assign: every member of the party is as likely to get what a foe drops.
+/// https://wiki.guildwars.com/wiki/Assign: every member of the party is as likely to get what a foe drops. But
+/// https://wiki.guildwars.com/wiki/Loot_scaling: those of a small party do not get more. With one hero 23 of 104 recorded foes dropped
+/// something for the player, a fifth.
 #[test]
 fn what_foes_drop_is_shared_in_the_party() {
-    let (swords, gold) = drops_for_player(0);
-    assert_eq!(swords + gold, 400);
-    assert!((200..=280).contains(&swords), "{swords}");
     let (swords, gold) = drops_for_player(3);
     assert!((70..=130).contains(&(swords + gold)), "{swords} {gold}");
+    assert!(swords > gold, "{swords} {gold}");
+    for heroes in [0, 1] {
+        let (swords, gold) = drops_for_player(heroes);
+        assert!((55..=105).contains(&(swords + gold)), "{swords} {gold}");
+    }
 }

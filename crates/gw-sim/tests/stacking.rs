@@ -268,3 +268,40 @@ fn several_skills_together_have_a_limit_that_one_by_itself_does_not() {
     assert_eq!(heals(&[-50, -20]), [50.0]);
     assert_eq!(heals(&[-20, 50]), [120.0]);
 }
+
+/// Each of them has only so much health left that it dies when one more than for the last one is dead. In four recordings of the bot
+/// Mantids all that had come together died like this, up to 20 of them within a second.
+#[test]
+fn a_death_can_kill_the_next_one_and_so_on() {
+    const LOSES: u32 = 43;
+    let hurts = Deed::new(damage(LOSES), To::LikeHolder).against([Against::HealthBelow(90)]);
+    let zone = Stay::new(LONG).on(When::Dies, hurts);
+    let spirit = Spirit::new(8, LONG).zone(ZoneFor::All, zone);
+    let all = To::FoesAround {
+        range: 2_000.0,
+        with_target: true,
+        most: None,
+    };
+    // The player kills the first one, and the last one is the next to die
+    let deaths = std::iter::once(0).chain((1..10).rev());
+    let foes = deaths.map(|deaths| {
+        let left = (LOSES * deaths).max(10) - 5;
+        rooted(500.0 + 40.0 * deaths as f32).health(200 + left)
+    });
+    let foes: Vec<_> = foes.collect();
+    let skills = [
+        for_self(1, Does::Summon(spirit)),
+        skill(2, SkillKind::Spell, Aim::Foe, [Deed::new(damage(200), all)]),
+        at_foe(3, damage(5)),
+    ];
+    let sim = scenario(foes).player(character(skills)).start();
+    let living = || sim.world(|world| world.foes().iter().filter(|foe| !foe.is_dead()).count());
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    use_skill(&sim, 2);
+    wait(&sim, 2_000);
+    assert_eq!(living(), 10);
+    use_skill(&sim, 3);
+    wait(&sim, 2_000);
+    assert_eq!(living(), 0);
+}

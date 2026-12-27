@@ -98,6 +98,9 @@ const LOOK_AGAIN: Duration = ms(500);
 /// The player goes no longer way than this around walls by itself. The wiki names no limit, so this is assumed. Without one, a point
 /// below a bridge made it walk 14,000 away from its party.
 const LONGEST_WAY_AROUND: f32 = range::COMPASS;
+/// To a point further away than that, the way can be this much longer than the straight line. In six recordings of the bot Mantids the
+/// player went around two corners to a point 6,620 away with a single target, and never stopped. The factor is assumed too.
+const LONGER_THAN_STRAIGHT: f32 = 1.5;
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -271,7 +274,15 @@ const LEG_OF_PLAYER: Duration = ms(500);
 /// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
 /// in a second 82% of 99 recorded ways to somebody up to 100 too far away were 140 to 200 long, and longer ones about 365 or 555. The
 /// wiki has nothing about it.
+///
+/// Where the way goes around a wall, a piece ends at the corner, and whoever comes that close to one walks on to it. In six recordings of
+/// the bot Mantids 95 of 110 mantids stood exactly on the same corner, up to 90 further than where they had come into range, from
+/// whichever side they came. With pieces of always the same length it would be about half of them.
 const PIECE_OF_FOES: Duration = ms(500);
+/// Up to so many in the party, and the player gets only what it would get in a party of so many. https://wiki.guildwars.com/wiki/Loot_scaling:
+/// "The number of drops you get are scaled to your party size and to the speed at which enemies are killed", without numbers. In six
+/// recordings of the bot Mantids with one hero 23 of 104 foes dropped something for the player, and with three heroes 30% of 812.
+const SMALL_PARTY: (usize, usize) = (2, 5);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;
 /// Minions without a foe stand in rows behind their master, turned to where it last walked: how far left of it they stand in each row, in
@@ -1743,15 +1754,18 @@ impl World {
             Some(left) => left - speed * TICK.as_secs_f32(),
             None => 0.0,
         };
-        if left <= 0.0 && away <= range {
+        if left > 0.0 {
+            unit.walks_on = Some(left);
+            return range.min(HAND_TO_HAND);
+        }
+        let piece = speed * PIECE_OF_FOES.as_secs_f32();
+        let corner = unit.way.as_ref().and_then(Way::next_corner);
+        let corner = corner.map(|corner| corner.distance_to(unit.agent.position));
+        let corner = corner.filter(|away| *away <= piece);
+        if away <= range && (corner.is_none() || unit.walks_on.is_none()) {
             return range;
         }
-        let next = if left <= 0.0 {
-            speed * PIECE_OF_FOES.as_secs_f32()
-        } else {
-            0.0
-        };
-        unit.walks_on = Some(left + next);
+        unit.walks_on = Some(left + corner.unwrap_or(piece));
         range.min(HAND_TO_HAND)
     }
 
@@ -2394,7 +2408,7 @@ impl World {
             }
         }
         unit.used_skill_last = true;
-        if used_kind == SkillKind::Shout {
+        if used_kind.is_heard() {
             unit.shouted_at = Some(self.now);
         }
         if unit.is_foe() {
@@ -2414,7 +2428,7 @@ impl World {
             }
             // https://wiki.guildwars.com/wiki/Health_regeneration: all but shouts end what comes back by itself, and spells and signets do that
             // for the target too, also if they are stopped later
-            let is_shout = kind == SkillKind::Shout;
+            let is_shout = kind.is_heard();
             let is_aimed = kind.is_spell() || kind == SkillKind::Signet;
             unit.fought_at = Some(self.now);
             if !is_shout {
@@ -2786,7 +2800,7 @@ impl World {
         let is_shown = ground.is_some_and(Ground::shows_ways);
         if footing.is_err() && beside.is_some() && is_shown && !self.is_blocked {
             let way = self.look_for_way(index, to);
-            self.units[index].way = way.filter(|way| way.length_from(from) <= LONGEST_WAY_AROUND);
+            self.units[index].way = way.filter(|way| is_short_enough(way, from));
             if self.is_player_on_its_way(to) && self.walk_player_around(to) {
                 return false;
             }
@@ -2841,7 +2855,7 @@ impl World {
         self.units[0].way = match is_late {
             true => self
                 .look_for_way(0, to)
-                .filter(|way| way.length_from(at) <= LONGEST_WAY_AROUND),
+                .filter(|way| is_short_enough(way, at)),
             false => Some(way),
         };
         self.units[0].way.as_ref().is_some_and(ends_here)
@@ -3150,7 +3164,11 @@ impl World {
                 _ => Default::default(),
             };
             if !may_drop.is_empty() {
-                let mut roll = self.dice.roll() * members as f32;
+                let shares = match members <= SMALL_PARTY.0 {
+                    true => SMALL_PARTY.1,
+                    false => members,
+                };
+                let mut roll = self.dice.roll() * shares as f32;
                 let chosen = may_drop.into_iter().find(|(chance, _)| {
                     roll -= chance;
                     roll < 0.0
@@ -3190,6 +3208,12 @@ impl World {
             unit.stays_dead() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME)
         });
     }
+}
+
+/// Whether the player goes this way around walls by itself.
+fn is_short_enough(way: &Way, from: Position) -> bool {
+    let straight = from.distance_to(way.to);
+    way.length_from(from) <= LONGEST_WAY_AROUND.max(LONGER_THAN_STRAIGHT * straight)
 }
 
 /// Foes give up without one of these. Minions alone do not keep them.

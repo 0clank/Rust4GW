@@ -277,6 +277,12 @@ impl Way {
         !self.is_left && self.to.distance_to(to) <= GOAL_MOVED && !self.points.is_empty()
     }
 
+    /// Where it turns next. `None` if it leads straight to the end.
+    pub fn next_corner(&self) -> Option<Position> {
+        let next = self.points.front().filter(|_| self.points.len() > 1);
+        next.map(|place| place.at)
+    }
+
     pub fn length_from(&self, start: Position) -> f32 {
         let add = |(length, last): (f32, Position), next: &Place| {
             (length + last.distance_to(next.at), next.at)

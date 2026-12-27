@@ -503,7 +503,8 @@ pub fn kind_of(skill_type: &str) -> SkillKind {
         () if is("stance") => SkillKind::Stance,
         () if is("preparation") => SkillKind::Preparation,
         () if is("glyph") => SkillKind::Glyph,
-        () if is("shout") || is("echo") || is("chant") => SkillKind::Shout,
+        () if is("shout") || is("chant") => SkillKind::Shout,
+        () if is("echo") => SkillKind::Echo,
         () => SkillKind::Other,
     }
 }

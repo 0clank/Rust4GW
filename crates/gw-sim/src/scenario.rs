@@ -9,7 +9,8 @@ use std::time::Duration;
 use gw_core::{
     AgentId, AreaInfo, AttributeId, BagIndex, Completion, Continent, DialogId, District,
     ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, Item, MapEdges, MapId,
-    ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
+    ModelId, Position, Profession, Skill, SkillId, SkillSlot, Square, Strike, TitleId,
+    WorldRectangle, range,
 };
 
 use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While, whole_seconds_of};
@@ -883,6 +884,12 @@ impl Character {
     /// those of this one while the player wears it. All others keep their first set.
     pub fn weapon_set(mut self, other: Self) -> Self {
         self.other_sets.push(other);
+        self
+    }
+
+    /// The hero does not use the skill in this place by itself, from 1 to 8.
+    pub fn disabled(mut self, slot: SkillSlot) -> Self {
+        self.disabled[slot.index()] = true;
         self
     }
 

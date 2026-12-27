@@ -2485,3 +2485,20 @@ fn a_hurt_hero_does_not_always_heal_before_it_gives_energy() {
     let part = (0..200).filter(gives_first).count() as f32 / 200.0;
     assert!((0.13..0.3).contains(&part), "{part}");
 }
+
+/// https://wiki.guildwars.com/wiki/Hero_behavior: "Shift+click a skill in the hero control panel to disable it"
+#[test]
+fn a_hero_leaves_out_a_skill_that_is_switched_off() {
+    let second = SkillSlot::new(2).unwrap();
+    let hero = member([hurts(1), hurts(2)]).disabled(second);
+    let sim = party([foe(500.0, 0.0)], member([]), [hero], 1);
+    let first = all_of(&sim, Who::Foe)[0].id;
+    sim.send(&Command::Attack(first)).unwrap();
+    wait(&sim, 20_000);
+    let used = |wanted| {
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == wanted))
+    };
+    assert!(used(1));
+    assert!(!used(2));
+}

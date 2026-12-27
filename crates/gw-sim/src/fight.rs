@@ -190,8 +190,10 @@ pub enum While {
     Hexed,
     /// It has any condition.
     Suffering,
-    /// It has a stance, weapon spell, preparation, or a shout, echo or chant on it.
+    /// It has a stance, weapon spell, preparation, or a shout or chant on it.
     Has(SkillKind),
+    /// It has a shout, echo or chant on it.
+    HasHeard,
     Attacking,
     UsingSkill,
     /// Of its own.
@@ -758,14 +760,22 @@ pub enum SkillKind {
     Stance,
     Preparation,
     Glyph,
-    /// Or an echo or a chant.
+    /// Or a chant.
     Shout,
+    /// It is neither a shout nor a chant: https://wiki.guildwars.com/wiki/Echo_(skill_type). The recorded Enduring Harmony of a hero under
+    /// Vocal Was Sogolon lasted its usual 23 s.
+    Echo,
     Trap,
     Well,
     Ward,
 }
 
 impl SkillKind {
+    /// Shouts, chants and echoes.
+    pub fn is_heard(self) -> bool {
+        matches!(self, Self::Shout | Self::Echo)
+    }
+
     /// Nobody has two of them at the same time.
     // https://wiki.guildwars.com/wiki/Effect_stacking
     pub fn is_only_one(self) -> bool {
@@ -2341,6 +2351,12 @@ impl Spirit {
             reaches: range::exact::SPIRIT,
             around_target: None,
         }
+    }
+
+    /// https://wiki.guildwars.com/wiki/Nature_ritual: it does something to everybody around, whichever side they are on.
+    pub(crate) fn is_for_both_sides(&self) -> bool {
+        let mut zones = self.zones.iter();
+        zones.any(|(whom, _)| *whom == ZoneFor::All)
     }
 
     /// Instead of what others of its level have.

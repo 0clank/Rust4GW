@@ -970,6 +970,25 @@ fn the_player_does_not_walk_far_away_to_get_around_a_wall() {
     assert!(end.distance_to(at(100.0, 200.0)) <= 10.0, "{end:?}");
 }
 
+/// The bot Mantids goes 6,620 far to one point like this, around two corners. The way is longer than the 5,000 that the player goes for a
+/// near point, but little longer than the straight line.
+#[test]
+fn the_player_goes_a_long_way_around_walls_to_a_point_that_is_far_away() {
+    // The gap is 700 beside the player, and the point 4,200 above it. The way that it finds is 5,400 long
+    let open = "#".repeat(10);
+    let wall = format!("{}####", ".".repeat(6));
+    let mut rows = vec![open.as_str(); 22];
+    rows.push(&wall);
+    rows.push(&open);
+    let map = Map::explorable(FIELD, at(500.0, 100.0)).ground(Ground::drawn(&rows));
+    let sim = Scenario::new(map).start();
+    let session = play(&sim);
+    session.send(walk(500.0, 4_300.0)).unwrap();
+    session.sleep(ms(30_000)).unwrap();
+    let end = session.player().unwrap().position;
+    assert!(end.distance_to(at(500.0, 4_300.0)) <= 1.0, "{end:?}");
+}
+
 /// As on Rhea's Crater at -5145, -7612: the player walked back and forth at a wall for minutes, and its heroes fought without it.
 #[test]
 fn the_player_stands_still_as_near_to_a_point_behind_a_wall_as_it_gets() {

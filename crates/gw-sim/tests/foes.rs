@@ -836,6 +836,34 @@ fn a_foe_who_shoots_walks_for_half_a_second_before_it_looks_again() {
     }
 }
 
+/// In six recordings of the bot Mantids 95 of 110 mantids, who had come from different sides, stood exactly on the same corner, up to 90
+/// further than where the player had come into their range.
+#[test]
+fn foes_who_come_into_range_shortly_before_a_corner_walk_on_to_it() {
+    let row = format!("#{}", ".".repeat(15));
+    let ground = Ground::drawn(&[&row, &row, &row, &row, &row, &"#".repeat(16)]);
+    let stands_at = |start: f32| {
+        // The corner is at (200, 200), and the player comes into range on the last 130 before it
+        let map = Map::explorable(MapId(1), Position::new(100.0, 1_100.0)).ground(ground.clone());
+        let fighter = Fighter::new(20).weapon((1, 1), DamageKind::Physical, ms(1_750));
+        let foe = Foe::at(start, 100.0).health(1_000).fighter(fighter);
+        let map = map.foe(foe.reach(929.0).notices(5_000.0));
+        let player = Character::new().health(100_000).fighter(Fighter::new(20));
+        let sim = Scenario::new(map).player(player).start();
+        while attacks(&sim).is_empty() {
+            wait(&sim, 50);
+            assert!(sim.now() < ms(60_000));
+        }
+        foes(&sim)[0].position
+    };
+    let corner = Position::new(200.0, 200.0);
+    for start in [2_000.0, 2_030.0, 2_060.0, 2_090.0, 2_120.0] {
+        let place = stands_at(start);
+        // It can be one step further
+        assert!(place.distance_to(corner) < 25.0, "{place:?}");
+    }
+}
+
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
 #[test]
 fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {

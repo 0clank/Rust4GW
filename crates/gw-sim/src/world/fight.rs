@@ -1737,7 +1737,11 @@ impl World {
 
     /// What was to happen at its death does. It has no health any more, but still has everything on.
     pub(super) fn dies(&mut self, index: usize) {
+        // Everybody dies only once, so this always comes to an end. Edge of Extinction killed up to 12 mantids at the same moment and all
+        // others just after them in four recordings, also those that had lost much less
+        let depth = std::mem::take(&mut self.depth);
         self.react(index, index, When::Dies);
+        self.depth = depth;
         let Some(state) = &self.units[index].spirit else {
             return;
         };
@@ -3106,7 +3110,7 @@ impl World {
             To::Allies(range) => {
                 let me = &self.units[own];
                 // https://wiki.guildwars.com/wiki/Spirit: they are affected by shouts and chants, but not by what else is for allies
-                let is_heard = by.cause.1 == SkillKind::Shout;
+                let is_heard = by.cause.1.is_heard();
                 let near = self.units.iter().enumerate().filter(|(_, unit)| {
                     (unit.spirit.is_none() || is_heard)
                         && unit.can_be_hurt()
@@ -4188,7 +4192,7 @@ impl World {
                 _ => {}
             }
         }
-        stay.lasts = changed_time(stay.lasts, &changes, kind == SkillKind::Enchantment);
+        stay.lasts = changed_time(stay.lasts, &changes, kind);
         // What one use of a skill leaves on somebody is one thing, in how many parts it may come
         let same = unit.staying.iter_mut().find(|it| {
             stay.condition.is_none()
@@ -5448,12 +5452,17 @@ fn is_left_by(which: Which, kind: SkillKind, id: gw_core::SkillId) -> bool {
 }
 
 /// How long something stays if so many percent more and less apply to it, each in whole seconds.
-fn changed_time(time: Duration, changes: &[i32], is_enchantment: bool) -> Duration {
+fn changed_time(time: Duration, changes: &[i32], kind: SkillKind) -> Duration {
+    let is_enchantment = kind == SkillKind::Enchantment;
     let mut now = time;
     for &percent in changes {
         // https://wiki.guildwars.com/wiki/Rune: each part is taken from the whole time, two times 20% of 8 s leave 4 s. Of enchantments
-        // one after the other is taken from what is there: https://wiki.guildwars.com/wiki/Of_Enchanting
-        let of = if is_enchantment { now } else { time };
+        // one after the other is taken from what is there: https://wiki.guildwars.com/wiki/Of_Enchanting. So it is with shouts, of which the
+        // wiki says nothing: with 40% and 50% more, recorded ones of 10, 13 and 17 s lasted 21, 27 and 36 s
+        let of = match is_enchantment || kind.is_heard() {
+            true => now,
+            false => time,
+        };
         let part = percent.unsigned_abs();
         now = match percent {
             0.. => now + whole_seconds_of(of, part),
@@ -5612,6 +5621,7 @@ impl Unit {
             While::Hexed => has(SkillKind::Hex) > 0,
             While::Suffering => self.staying.iter().any(|it| it.stay.condition.is_some()),
             While::Has(kind) => has(kind) > 0,
+            While::HasHeard => has(SkillKind::Shout) + has(SkillKind::Echo) > 0,
             While::Without(kind) => has(kind) == 0,
             While::Attacking => matches!(self.doing, Doing::Attack(_)) || self.uses_attack_skill(),
             While::UsingSkill => self.cast.is_some(),

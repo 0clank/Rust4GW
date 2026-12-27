@@ -1099,10 +1099,7 @@ impl World {
                 None => BETWEEN_SHOUTS.1,
             };
             let has_shouted = |at: Duration| now < at + waits_after_shout;
-            if unit.is_hero()
-                && skill.kind == SkillKind::Shout
-                && unit.shouted_at.is_some_and(has_shouted)
-            {
+            if unit.is_hero() && skill.kind.is_heard() && unit.shouted_at.is_some_and(has_shouted) {
                 continue;
             }
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
@@ -1250,7 +1247,7 @@ impl World {
             let skill = &unit.skills[slot].skill;
             let often = match () {
                 () if unit.is_party() && usual.contains(&slot) => return PREFERS_USUAL_SKILLS,
-                () if unit.is_party() && skill.kind == SkillKind::Shout => return PREFERS_SHOUTS,
+                () if unit.is_party() && skill.kind.is_heard() => return PREFERS_SHOUTS,
                 () if unit.is_party() && skill.data.id == SPIRIT_LIGHT && is_dying(target) => {
                     return PREFERS_SPIRIT_LIGHT_BELOW.1;
                 }

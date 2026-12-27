@@ -84,6 +84,12 @@ const OF_IDLE: (f32, f32, f32) = (-2.4, -1.8, -0.9);
 /// So long after its last skill somebody still counts as doing something, if that was for itself or a friend.
 const IS_IDLE_AFTER: Duration = Duration::from_millis(2_500);
 
+/// More of a spirit of a nature ritual, which works for both sides. Up to 20 mantids of Wajjun Bazaar stood beside the player and its Edge of
+/// Extinction. In two recordings all 191 of their attacks were on the player, and in seven more the spirit lost no health, where one
+/// attack of 25 would have been on it without this. With 3.5 less a few still turned to it, and others followed them. The wiki has nothing
+/// about it.
+const OF_SPIRIT_FOR_BOTH_SIDES: f32 = -6.0;
+
 /// First targets in a fight, and all later ones, of attacks from afar.
 const TO_COMING_SHOOTERS: Worth = Worth {
     way: -0.0067,
@@ -817,8 +823,11 @@ impl World {
             if unit.spirit.is_none() {
                 worth += OF_ARMOR * armor as f32;
             }
-            if unit.spirit.is_some() {
+            if let Some(spirit) = &unit.spirit {
                 worth += of_spirit;
+                if spirit.is.is_for_both_sides() {
+                    worth += OF_SPIRIT_FOR_BOTH_SIDES;
+                }
             } else if let Some(minion) = &unit.minion {
                 let age = self.now.saturating_sub(minion.born).min(OLD_MINION);
                 let part = match minion.is_pet {
