@@ -5528,7 +5528,7 @@ impl Unit {
             && [self.agent.primary, self.agent.secondary].contains(&Some(profession))
     }
 
-    fn is_enchanted(&self) -> bool {
+    pub(super) fn is_enchanted(&self) -> bool {
         let mut staying = self.staying.iter();
         staying.any(|it| it.kind == SkillKind::Enchantment)
     }

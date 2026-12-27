@@ -1,0 +1,262 @@
+//! What single skills wait for in the hands of heroes and henchmen: "Hero Usage" and the notes on the page of each skill in the wiki,
+//! https://wiki.guildwars.com. Skills that are not here have nothing there, or go by the rules in `choose.rs`.
+//!
+//! The numbers of the skills are those of table `skill_game_id` in `world.db`.
+
+use std::time::Duration;
+
+use gw_core::{SkillId, range};
+
+use super::World;
+use super::choose::SAME_FIGHT;
+use crate::fight::{Aim, Condition, Deed, Does, SkillKind, To};
+use crate::scenario::SimSkill;
+use crate::unit::Unit;
+
+/// Whoever was attacked within this time is under attack. The wiki does not say how long it counts. Most weapons strike again sooner.
+const UNDER_ATTACK: Duration = Duration::from_secs(3);
+/// "Critical levels" and "low health", for which the wiki has no number: the same part as in [`super::choose`].
+const CRITICAL: f32 = 0.4;
+/// Weapon spells that keep somebody alive, which none of those that replace others takes away.
+const DEFENSIVE_WEAPONS: [SkillId; 4] = [
+    // Weapon of Warding, Resilient Weapon, Spirit Light Weapon, Vital Weapon
+    SkillId(793),
+    SkillId(787),
+    SkillId(1257),
+    SkillId(1267),
+];
+
+/// Whom of its own side a skill is for: `None` if not for this one, and else the lowest number comes first.
+type Rank = fn(&World, &Unit, &Unit) -> Option<u8>;
+/// Whether now is the moment, for whoever uses the skill and for its target.
+type Moment = fn(&World, &Unit, &Unit) -> bool;
+
+/// The rule of a skill that goes on one ally, if it has one.
+pub(super) fn rank_of_allies(skill: SkillId) -> Option<Rank> {
+    let rank: Rank = match skill.0 {
+        // Guardian
+        258 => {
+            |world, _, ally| (ally.health_part() < 0.8 && world.is_under_attack(ally)).then_some(0)
+        }
+        // Shield of Deflection
+        259 => |world, _, ally| match ally.health_part() < 0.5 {
+            true => Some(0),
+            false => world.is_under_attack(ally).then_some(1),
+        },
+        // Weapon of Warding
+        793 => |world, _, ally| match ally.health_part() < 0.7 {
+            true => Some(0),
+            false => world.is_under_attack(ally).then_some(1),
+        },
+        // Aura of Faith, and Pensive Guardian, for which it does not matter who attacks
+        260 | 1683 => |world, _, ally| world.is_under_attack(ally).then_some(0),
+        // Watchful Intervention
+        1504 => |_, _, ally| (ally.health_part() < 0.5).then_some(0),
+        // Judge's Intervention
+        1390 => |_, _, ally| (ally.health_part() < CRITICAL).then_some(0),
+        // "Find Their Weakness!"
+        1781 | 3240 => {
+            |world, _, ally| (ally.has_mastery() && world.is_fighting(ally)).then_some(0)
+        }
+        _ => return None,
+    };
+    Some(rank)
+}
+
+/// Whom of those who are hurt a healing skill is rather for.
+pub(super) fn heals_first(skill: SkillId, ally: &Unit) -> bool {
+    match skill.0 {
+        // Dwayna's Kiss
+        283 => ally.staying.iter().any(|it| it.kind == SkillKind::Hex) || ally.is_enchanted(),
+        // Words of Comfort
+        1396 => ally.has_condition(),
+        // Wielder's Boon
+        1265 => ally.has_weapon_spell(),
+        _ => true,
+    }
+}
+
+/// Whether a skill that could heal somebody who is hurt is used for that.
+pub(super) fn heals(skill: SkillId, own: &Unit, ally: &Unit, is_calm: bool) -> bool {
+    match skill.0 {
+        // Dismiss Condition
+        1691 => false,
+        // Blessed Light
+        941 => !is_calm || own.energy_part() > 0.75 || ally.health_part() < CRITICAL,
+        _ => true,
+    }
+}
+
+/// The points that somebody has to have lost for a skill that is used as soon as nothing of its healing is wasted.
+pub(super) fn heals_whole(skill: &SimSkill) -> Option<u32> {
+    // Orison of Healing
+    if skill.data.id.0 != 281 {
+        return None;
+    }
+    let points = skill.deeds.iter().filter_map(|deed| match deed.what {
+        Does::Heal(points) => Some(points),
+        _ => None,
+    });
+    Some(points.sum())
+}
+
+/// Whether a skill takes a condition or a hex away from this one.
+pub(super) fn removes_from(skill: SkillId, own: &Unit, ally: &Unit) -> bool {
+    match skill.0 {
+        // Mending Grip
+        2202 => {
+            use Condition::{Bleeding, Burning, Disease, Poison};
+            let mut takes_health = [Bleeding, Burning, Disease, Poison].into_iter();
+            ally.has_weapon_spell() && takes_health.any(|it| ally.has(it))
+        }
+        // Blessed Light
+        941 => own.energy_part() > 0.75,
+        _ => true,
+    }
+}
+
+/// Whether a weapon spell also goes on somebody who has another one.
+pub(super) fn replaces_weapon(skill: SkillId, ally: &Unit) -> bool {
+    // Weapon of Warding, Resilient Weapon, Spirit Light Weapon
+    let replaces = matches!(skill.0, 793 | 787 | 1257);
+    let mut weapons = ally
+        .staying
+        .iter()
+        .filter(|it| it.kind == SkillKind::Weapon);
+    replaces
+        && ally.health_part() < CRITICAL
+        && weapons.all(|it| !DEFENSIVE_WEAPONS.contains(&it.skill))
+}
+
+/// The rule of a skill about what has to be so around whoever uses it, if it has one.
+fn moment_of(skill: SkillId) -> Option<Moment> {
+    let moment: Moment = match skill.0 {
+        // Aegis, Shield Guardian
+        257 | 885 => |world, own, _| {
+            let near = world.party_within(own, range::exact::EARSHOT);
+            near.filter(|it| world.is_under_attack(it)).count() >= 3
+        },
+        // Heaven's Delight and Divine Healing. The pages of Heal Party and Light of Deliverance say nothing, so they go by the same
+        1117 | 279 | 287 | 1397 => |world, own, _| {
+            let far = range::exact::EARSHOT;
+            let hurt = world
+                .party_within(own, far)
+                .filter(|it| it.health_part() < 0.75);
+            own.health_part() < 0.5 || hurt.count() >= 2
+        },
+        // "Never Give Up!", which counts those outside of its range too
+        1593 => |world, own, _| {
+            let mut near = world.party_within(own, 2.0 * range::exact::EARSHOT);
+            near.any(|it| it.health_part() < 0.75 && it.energy_part() < 0.75)
+        },
+        // "Never Surrender!": "roughly twice of earshot"
+        1598 => |world, own, _| {
+            let mut near = world.party_within(own, 2.0 * range::exact::EARSHOT);
+            near.any(|it| it.health_part() < 0.75)
+        },
+        // Angelic Bond
+        1587 => |world, own, _| {
+            let mut near = world.party_within(own, range::exact::EARSHOT);
+            near.any(|it| it.health_part() < CRITICAL)
+        },
+        // Lyric of Purification. Extinguish and Martyr take nothing else away either
+        1772 | 943 | 298 => |world, own, _| {
+            let mut near = world.party_within(own, range::exact::EARSHOT);
+            near.any(Unit::has_condition)
+        },
+        // "Can't Touch This!"
+        1780 => |world, own, _| world.is_foe_touching(own),
+        // Armor of Earth, Disciplined Stance
+        165 | 376 => |_, own, _| own.health_part() < 0.8,
+        // Shroud of Distress
+        1031 => |_, own, _| own.health_part() < 0.3,
+        // Mirage Cloak
+        1500 => |world, own, _| world.is_under_attack(own),
+        // Taste of Death
+        152 => |_, own, _| own.health_part() < 0.5,
+        _ => return None,
+    };
+    Some(moment)
+}
+
+/// How far a skill reaches that does nothing but heal all around whoever uses it.
+fn heals_all_within(skill: &SimSkill) -> Option<f32> {
+    let range = |deed: &Deed| match (&deed.what, deed.to) {
+        (Does::Heal(_), To::Party(far) | To::Allies(far) | To::Others(far)) => Some(far),
+        (Does::Heal(_), To::AlliesAround(far)) => Some(far),
+        (Does::Heal(_), To::Own) => Some(0.0),
+        _ => None,
+    };
+    let ranges: Option<Vec<_>> = skill.deeds.iter().map(range).collect();
+    let far = ranges?.into_iter().reduce(f32::max)?;
+    (skill.aim == Aim::Own && far > 0.0).then_some(far)
+}
+
+impl Unit {
+    pub(super) fn has_condition(&self) -> bool {
+        self.staying.iter().any(|it| it.stay.condition.is_some())
+    }
+
+    pub(super) fn has_weapon_spell(&self) -> bool {
+        self.staying.iter().any(|it| it.kind == SkillKind::Weapon)
+    }
+}
+
+impl World {
+    /// Whether a hero or henchman still waits with this skill, by its page in the wiki.
+    pub(super) fn waits_by_usage(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        let own = &self.units[index];
+        if !own.is_party() {
+            return false;
+        }
+        match moment_of(skill.data.id) {
+            Some(is_now) => !is_now(self, own, &self.units[target]),
+            None => heals_all_within(skill).is_some_and(|far| {
+                let mut near = self.party_within(own, far);
+                near.all(|it| it.health_part() >= own.heals_below())
+            }),
+        }
+    }
+
+    /// The ally that a skill with a rule about allies is for: of those that come first the one with the least health.
+    pub(super) fn ally_by_rank(&self, own: &Unit, those: &[usize], rank: Rank) -> Option<usize> {
+        let ranked = those.iter().filter_map(|&it| {
+            let ally = &self.units[it];
+            Some((rank(self, own, ally)?, ally.health_part(), it))
+        });
+        let first = ranked.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        first.map(|(.., it)| it)
+    }
+
+    /// Whether somebody of the other side has just attacked it, with a weapon or an attack skill. Spells do not count.
+    pub(super) fn is_under_attack(&self, unit: &Unit) -> bool {
+        let is_recent = |at: Duration| self.now.saturating_sub(at) < UNDER_ATTACK;
+        self.units.iter().any(|it| {
+            it.attacked == Some(unit.id()) && it.attacked_at.is_some_and(is_recent) && it.is_up()
+        })
+    }
+
+    /// Whether it has just attacked somebody or used a skill on a foe.
+    fn is_fighting(&self, unit: &Unit) -> bool {
+        unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now)
+    }
+
+    /// Those of the party who are alive, itself too.
+    fn party_within(&self, own: &Unit, far: f32) -> impl Iterator<Item = &Unit> {
+        let party = self.units.iter().filter(|it| it.is_party() && it.is_up());
+        party.filter(move |it| it.distance_to(own) <= far)
+    }
+
+    fn is_foe_touching(&self, own: &Unit) -> bool {
+        let is_touch = |unit: &Unit| {
+            let skill = unit.cast.and_then(|cast| unit.skills.get(cast.slot));
+            skill.is_some_and(|it| {
+                let is_attack = it.skill.kind == SkillKind::Attack;
+                !is_attack && it.skill.aim == Aim::Foe && it.skill.range <= range::exact::TOUCH
+            })
+        };
+        self.units.iter().any(|unit| {
+            unit.is_against(own) && unit.distance_to(own) <= range::exact::EARSHOT && is_touch(unit)
+        })
+    }
+}

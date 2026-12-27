@@ -1037,6 +1037,10 @@ impl Unit {
         self.health / self.most_health()
     }
 
+    pub fn energy_part(&self) -> f32 {
+        self.energy / self.max_energy.max(1) as f32
+    }
+
     /// Overcast takes away from the most energy, even below 0.
     // https://wiki.guildwars.com/wiki/Overcast
     pub fn most_energy(&self) -> f32 {

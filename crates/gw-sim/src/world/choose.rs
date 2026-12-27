@@ -7,7 +7,7 @@ use gw_core::{AgentId, Profession, SkillId, range};
 use super::act::NOBODY_IS_HURT;
 use super::eager::eagerness;
 use super::units::Mark;
-use super::{THINK, World};
+use super::{THINK, World, usage};
 use crate::fight::{
     AddedArmor, Against, Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
     Staying, To, When, Which, ZoneFor,
@@ -1440,10 +1440,18 @@ impl World {
             Some((_, below)) => *below,
             None => own.heals_below(),
         };
+        let heals_whole = usage::heals_whole(skill).filter(|_| own.is_party());
         // Whoever is an ally is so close
         let near = || self.units.near(own.agent.position, within);
         let hurt = |spirits: bool| -> Vec<usize> {
-            let is_hurt = |unit: &Unit| unit.is_up() && unit.health / unit.most_health() < below;
+            let is_hurt = |unit: &Unit| {
+                let lost = unit.most_health() - unit.health;
+                unit.is_up()
+                    && match heals_whole {
+                        Some(points) => lost >= points as f32,
+                        None => unit.health_part() < below,
+                    }
+            };
             let is_own = |unit: &Unit| unit.spirit.as_ref().is_some_and(|it| it.master == me);
             let own_spirits = self.units.with(Mark::Spirit);
             let own_spirits = own_spirits.filter(|(_, it)| spirits && is_own(it));
@@ -1470,13 +1478,26 @@ impl World {
             return self.whom_to_heal(index, &those).map(|it| (2, it));
         }
 
+        if let Some(rank) = usage::rank_of_allies(skill.data.id).filter(|_| own.is_party()) {
+            let can_have = |unit: &Unit| {
+                let has_weapon = skill.kind == SkillKind::Weapon && unit.has_weapon_spell();
+                let is_free = !has_weapon || usage::replaces_weapon(skill.data.id, unit);
+                can_get(unit) && !has_it(unit) && is_free
+            };
+            let those = near().filter(|(_, unit)| can_have(unit));
+            let those: Vec<_> = those.map(|(target, _)| target).collect();
+            return self.ally_by_rank(own, &those, rank).map(|it| (3, it));
+        }
+
         // Those with the most conditions come first: with more on somebody else than on the player none of 22 recorded Mend Body and Soul
         // was for the player. With as many the player gets it, 154 of 160 times. Every Remove Hex was for the player, also 4 while
         // somebody else had more hexes. Else it is anybody: of 272 the first of the party got 122, the nearest 98 and the one with the
         // least health 101, where 100 are by chance
         let with_one = |wanted: fn(&Staying) -> bool, by_count: bool| {
             let count = |unit: &Unit| unit.staying.iter().filter(|it| wanted(it)).count();
-            let all = near().filter(|(_, it)| can_get(it) && count(it) > 0);
+            let is_for =
+                |unit: &Unit| !own.is_party() || usage::removes_from(skill.data.id, own, unit);
+            let all = near().filter(|(_, it)| can_get(it) && count(it) > 0 && is_for(it));
             let mut all: Vec<_> = all.map(|(target, it)| (target, count(it))).collect();
             if own.is_party() && by_count {
                 let most = all.iter().map(|(_, count)| *count).max();
@@ -1572,7 +1593,15 @@ impl World {
                 let (id, often) = FOR_WOUNDS_TOO;
                 let is_seldom = own.is_party() && skill.data.id == id && !is_dying && is_fight();
                 let thinks = !is_seldom || luck < often;
-                let hurt = hurt(false);
+                let mut hurt = hurt(false);
+                if own.is_party() {
+                    let is_calm = !is_fight();
+                    hurt.retain(|&it| usage::heals(skill.data.id, own, &self.units[it], is_calm));
+                    let is_first = |it: usize| usage::heals_first(skill.data.id, &self.units[it]);
+                    if !is_dying && hurt.iter().any(|&it| is_first(it)) {
+                        hurt.retain(|&it| is_first(it));
+                    }
+                }
                 if !hurt.is_empty() && thinks && (has_spirit || !costs_spirit) {
                     return self.whom_to_heal(index, &hurt).map(|it| (HEALING, it));
                 }
@@ -1849,8 +1878,9 @@ impl World {
                 let below = own.heals_below();
                 let is_weapon = skill.kind == SkillKind::Weapon;
                 let is_free = |unit: &Unit| {
-                    let has_weapon =
-                        is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
+                    let has_weapon = is_weapon
+                        && unit.has_weapon_spell()
+                        && !(own.is_party() && usage::replaces_weapon(skill.data.id, unit));
                     can_get(unit) && !has_it(unit) && !has_weapon
                 };
                 if let Some(helps) = Helps::of(skill) {
@@ -2045,6 +2075,7 @@ impl World {
         };
         if self.units[target].distance_to(own) < skill.not_nearer
             || self.waits_for_target(index, skill, target)
+            || self.waits_by_usage(index, skill, target)
             || self.breaks_chain(index, skill, target)
             || self.spoils_chain(index, skill, target)
         {
