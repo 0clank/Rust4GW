@@ -19,7 +19,8 @@ const BUILD = "cargo build -p mcp --release";
 const LONGEST = 20 * 60_000;
 
 interface Wanted {
-  map: number;
+  /** Its number, or the name of a farm. */
+  map: number | string;
   mode: "normal" | "hard";
   runs: number;
   seed: number;
@@ -30,7 +31,8 @@ function read(body: string): Wanted | null {
   try {
     const { map, mode, runs, seed, party } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
     const isWhole = (it: unknown, most: number): it is number => Number.isInteger(it) && Number(it) >= 0 && Number(it) <= most;
-    if (!isWhole(map, 100_000) || !isWhole(runs, MOST_RUNS) || !isWhole(seed, 2 ** 31)) return null;
+    const isFarm = (it: unknown): it is string => typeof it === "string" && /^\w[\w' -]{0,60}$/.test(it);
+    if (!(isWhole(map, 100_000) || isFarm(map)) || !isWhole(runs, MOST_RUNS) || !isWhole(seed, 2 ** 31)) return null;
     if (mode !== "normal" && mode !== "hard") return null;
     return typeof party === "object" && party !== null ? { map, mode, runs: Math.max(1, runs), seed, party } : null;
   } catch {

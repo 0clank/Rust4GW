@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { examples } from "./examples";
+import { nameOfPlace } from "./places";
 import { Library } from "./library";
 import { linkTo, readLink, type Shared } from "./link";
 import type { Game } from "./numbers";
@@ -196,8 +197,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
       isEditing || !session ? { team, simulation: null } : { team: session.team, simulation: { runs: session.wanted, seed: session.first } },
     );
   const warnings = useMemo(() => warningsOf(game, team), [game, team]);
-  const setup = <Setup game={game} team={team} change={change} runs={runs} setRuns={setRuns} seed={seed} setSeed={setSeed} />;
-  const map = game.facts.maps.find((it) => it.id === team.map);
+  const setup = <Setup game={game} team={team} change={change} runs={runs} setRuns={setRuns} seed={seed} setSeed={setSeed} say={setSaid} />;
   const steps = (
     <>
       <button type="button" class="icon-only" aria-label="Undo" title="Undo" disabled={before.length === 0} onClick={undo}>
@@ -302,7 +302,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               kind="field"
               button={
                 <>
-                  {map?.name ?? `Map ${team.map}`}, {team.mode} mode, {runs === 1 ? "1 run" : `${runs} runs`}
+                  {nameOfPlace(game, team)}, {team.mode} mode, {runs === 1 ? "1 run" : `${runs} runs`}
                   <Icon of="down" />
                 </>
               }

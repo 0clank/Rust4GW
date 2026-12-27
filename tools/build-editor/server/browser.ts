@@ -18,6 +18,9 @@ export const programForBrowser = (home: string) => join(home, "target/wasm32-was
 const MISSIONS = "world/missions";
 /** The bot for maps that are no missions is in there, and the rules by which skills are used. */
 const OTHER_TEXTS = ["bots/auto", "skills"];
+const FARMS = "bots/farms";
+/** Only bots that begin with it can be simulated: crates/gw-simulate/src/farms.rs. */
+const OF_SIMULATED = '"leave_outpost"';
 /** Ground that was recorded, in world.db. The later ones belong to the first. */
 const RECORDED_GROUND = ["ground_link", "ground_height", "ground_piece"];
 
@@ -57,10 +60,13 @@ async function smaller(path: string, ...changes: string[]): Promise<Packed> {
 export async function readTexts(home: string): Promise<Record<string, string>> {
   const texts: Record<string, string> = {};
   const add = async (path: string) => (texts[path] = await readFile(join(home, path), "utf8"));
-  for (const folder of [MISSIONS, ...OTHER_TEXTS]) {
+  for (const folder of [MISSIONS, FARMS, ...OTHER_TEXTS]) {
     const all = await readdir(join(home, folder), { recursive: true });
     const files = all.filter((it) => it.endsWith(".json"));
     await Promise.all(files.map((it) => add(`${folder}/${it.replaceAll("\\", "/")}`)));
+  }
+  for (const [path, text] of Object.entries(texts)) {
+    if (path.startsWith(FARMS) && !text.includes(OF_SIMULATED)) delete texts[path];
   }
   // Each mission names the bot that plays it
   const missions = Object.keys(texts).filter((it) => it.startsWith(MISSIONS));

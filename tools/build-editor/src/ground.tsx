@@ -12,6 +12,8 @@ import { Icon } from "./ui";
 const WIDTH = 1_000;
 const EDGE = 24;
 const CLOSEST = 60;
+/** So much of the ground is seen beside the way of a farm. */
+const BESIDE = 600;
 
 type Place = [x: number, y: number];
 /** What is seen of the map. */
@@ -51,9 +53,13 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
   /** The foe whose way is shown. */
   const [over, setOver] = useState<Foe | null>(null);
 
+  // The bot of a farm only goes to a small part of the map
+  const part = run.is_farm ? run : null;
   const { whole, at } = useMemo(() => {
-    const xs = ground.pieces.flatMap((it) => [it[1], it[2], it[4], it[5]]);
-    const ys = ground.pieces.flatMap((it) => [it[0], it[3]]);
+    const places = part && [...part.looks.at, ...part.foes.filter((it) => !it.aside).flatMap((it) => it.way.map(([, x, y]): Place => [x, y]))];
+    const around = (all: number[]) => all.flatMap((it) => [it - BESIDE, it + BESIDE]);
+    const xs = places ? around(places.map((it) => it[0])) : ground.pieces.flatMap((it) => [it[1], it[2], it[4], it[5]]);
+    const ys = places ? around(places.map((it) => it[1])) : ground.pieces.flatMap((it) => [it[0], it[3]]);
     const most = (all: number[], than: (a: number, b: number) => number) => all.reduce((a, b) => than(a, b));
     const [left, right, low, high] = [most(xs, Math.min), most(xs, Math.max), most(ys, Math.min), most(ys, Math.max)];
     const scale = (WIDTH - 2 * EDGE) / Math.max(1, right - left);
@@ -61,7 +67,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
       whole: { x: 0, y: 0, width: WIDTH, height: Math.round((high - low) * scale + 2 * EDGE) } satisfies View,
       at: ([x, y]: Place): Place => [EDGE + (x - left) * scale, EDGE + (high - y) * scale],
     };
-  }, [ground]);
+  }, [ground, part]);
 
   const { view, svg, pixel, zoom, reset, isWhole, moving } = useView(whole);
 
@@ -71,7 +77,8 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
   const graves = run.fights.map(({ at, deaths }) => ({ at, deaths: deaths.filter((it) => it.t <= now) })).filter((it) => it.deaths.length > 0);
   const here = run.looks.at[look];
   const isAlive = (died: number | null) => died === null || died > now;
-  const alive = run.foes.filter((it) => isAlive(it.died)).length;
+  const wanted = run.foes.filter((it) => !it.aside);
+  const alive = wanted.filter((it) => isAlive(it.died)).length;
   const byFoes = run.foes.filter(isKilledByFoes).length;
   const endOfFoe = ({ died, by }: Foe) => {
     if (died === null) return "never killed";
@@ -85,7 +92,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
     <section class="pane ground" aria-label="Map">
       <div class="head">
         <h2>Map</h2>
-        <small>{fight ? `fight ${run.fights.indexOf(fight) + 1} of ${run.fights.length}` : `${alive} of ${run.foes.length} foes alive`}</small>
+        <small>{fight ? `fight ${run.fights.indexOf(fight) + 1} of ${run.fights.length}` : `${alive} of ${wanted.length} foes alive`}</small>
         <label class="check last">
           <input type="checkbox" checked={withWay} onChange={(event) => setWithWay(event.currentTarget.checked)} />
           Way
@@ -96,7 +103,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
         </label>
         <button type="button" class="ghost" disabled={isWhole} onClick={reset}>
           <Icon of="whole" />
-          Whole map
+          {part ? "Whole way" : "Whole map"}
         </button>
       </div>
       <div class="map">
@@ -132,7 +139,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
             run.foes.map((foe, index) => {
               const [x, y] = at(placeOf(foe, now));
               const lives = isAlive(foe.died);
-              const kind = lives ? "foe" : isKilledByFoes(foe) ? "foe by-foes" : "foe dead";
+              const kind = !lives ? (isKilledByFoes(foe) ? "foe by-foes" : "foe dead") : foe.aside ? "foe aside" : "foe";
               return (
                 <circle
                   key={index}
@@ -186,6 +193,11 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
         <li>
           <i class="foe dead" /> Killed
         </li>
+        {wanted.length < run.foes.length && (
+          <li title="The bot leaves them alone.">
+            <i class="foe aside" /> Other foe
+          </li>
+        )}
         {byFoes > 0 && (
           <li
             title={`${count(byFoes, "foe")} ${byFoes === 1 ? "was" : "were"} killed by other foes. Armies at war begin to fight as soon as the party has both on its compass, even where it cannot walk to them.`}

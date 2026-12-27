@@ -27,7 +27,8 @@ test("a team comes back out of a link as it was", async () => {
     hero("Pyre Fierceshot", { pet: raven }),
   ]);
   const easier = { ...full, mode: "normal" as const };
-  for (const shared of [full, own, more, easier, team([player("warrior"), hero("Gwen", { secondary: "monk" })])]) {
+  const farm = { ...lone, map: 239, farm: "Mantids" };
+  for (const shared of [full, own, more, easier, farm, { ...farm, mode: "normal" as const }, team([player("warrior"), hero("Gwen", { secondary: "monk" })])]) {
     const link = await linkTo(game, { team: shared, simulation: null });
     expect(link).toMatch(/^#team=[\w-]+$/);
     expect(await readLink(game, link)).toEqual({ team: shared, simulation: null });

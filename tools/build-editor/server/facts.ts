@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import initSqlJs, { type Database } from "sql.js";
-import type { Effect, Facts, Given, Grows, Hero, OfMode, Side, Skill, UpgradeKind, Where } from "../src/facts";
+import type { Effect, Facts, Farm, FarmMember, Given, Grows, Hero, OfMode, Side, Skill, UpgradeKind, Where } from "../src/facts";
 import { run } from "../src/program.ts";
 import type { Mode } from "../src/team";
 import { programForBrowser, readTexts } from "./browser.ts";
@@ -312,21 +312,45 @@ interface Playable {
   normal: { foes: { name: string; count: number }[]; seen_in_other_mode: boolean };
   hard: Playable["normal"];
   only_part: string | null;
+  /** Nothing in older programs. */
+  farm?: { file: string; about: string | null; map: string | null } | null;
+}
+
+/** What is read of the file of a bot: docs/bot-format.md. */
+interface Bot {
+  mode?: string;
+  player: { profession: string; build: string; equipment?: FarmMember["gear"] }[];
+  party: { heroes: { hero: string; profession: string; build: string }[] };
+}
+
+/** The party that the bot of a farm asks for. */
+async function readFarm(home: string, { file, about, map }: NonNullable<Playable["farm"]>): Promise<Farm> {
+  const { mode, player, party } = JSON.parse(await readFile(join(home, file), "utf8")) as Bot;
+  // There can be builds for several professions
+  const [you] = player;
+  if (!you) throw new Error(`${file} has no build for the player`);
+  const heroes = party.heroes.map(({ hero, profession, build }): FarmMember => ({ hero, profession, build, gear: null }));
+  return {
+    map: map ?? "",
+    about,
+    mode: mode === "hard" ? "hard" : "normal",
+    party: [{ hero: null, profession: you.profession, build: you.build, gear: you.equipment ?? null }, ...heroes],
+  };
 }
 
 /** The maps and missions that the simulation can play, or `null` if it is not built or older than this question. */
 async function askForMaps(home: string, plays: Where): Promise<Facts["maps"] | null> {
   try {
-    return readPlayable(await (plays === "browser" ? askProgramForBrowser(home) : askProgram(home)));
+    return await readPlayable(home, await (plays === "browser" ? askProgramForBrowser(home) : askProgram(home)));
   } catch (error) {
     console.error("The simulation does not say which maps it can play, so the missions are missing.", error);
     return null;
   }
 }
 
-export function readPlayable(lines: string): Facts["maps"] {
+export async function readPlayable(home: string, lines: string): Promise<Facts["maps"]> {
   const all = lines.split("\n").filter((it) => it.trim() !== "").map((it) => JSON.parse(it) as Playable);
-  return all.map((it) => {
+  const read = all.map(async (it) => {
     const ofMode = (mode: Mode): OfMode => {
       const rewards = it.rewards[mode];
       return {
@@ -336,8 +360,10 @@ export function readPlayable(lines: string): Facts["maps"] {
       };
     };
     const modes = { normal: ofMode("normal"), hard: ofMode("hard") };
-    return { id: it.id, name: it.name, isMission: it.is_mission, party: it.party, modes, onlyPart: it.only_part };
+    const farm = it.farm ? await readFarm(home, it.farm) : null;
+    return { id: it.id, name: it.name, isMission: it.is_mission, party: it.party, modes, farm, onlyPart: it.only_part };
   });
+  return Promise.all(read);
 }
 
 /** Without the simulation the page can still show maps. Which of them it can play, only the simulation knows. */
@@ -361,7 +387,7 @@ function readMaps(db: Database): Facts["maps"] {
       normal: { foes, isSeenInOther: true, rewards: null },
       hard: { foes, isSeenInOther: false, rewards: null },
     };
-    found.set(id, { id, name: text(row.name), isMission: false, party: null, modes, onlyPart: null });
+    found.set(id, { id, name: text(row.name), isMission: false, party: null, modes, farm: null, onlyPart: null });
   }
   return [...found.values()];
 }

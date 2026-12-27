@@ -3,7 +3,9 @@
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { simulateHere } from "./browser";
+import { teamOfFarm } from "./farms";
 import { capital, type Game } from "./numbers";
+import { nameOfPlace, placeOf } from "./places";
 import { Results } from "./results";
 import type { Warnings } from "./rules";
 import type { GameMap } from "./facts";
@@ -57,7 +59,7 @@ export function useSimulations(game: Game): Simulations {
     const stop = new AbortController();
     playing.current = stop;
     const number = next.current++;
-    const map = `${game.facts.maps.find((it) => it.id === team.map)?.name ?? `Map ${team.map}`} in ${WORDS_OF_MODE[team.mode]}`;
+    const map = `${placeOf(game, team)?.farm?.map ?? nameOfPlace(game, team)} in ${WORDS_OF_MODE[team.mode]}`;
     const begun: Session = {
       number,
       team,
@@ -140,7 +142,7 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
   );
 }
 
-/** What to play: the map or mission, the mode, how often, and with which chance. */
+/** What to play: the map, mission or farm, the mode, how often, and with which chance. */
 export function Setup(props: {
   game: Game;
   team: Team;
@@ -149,22 +151,33 @@ export function Setup(props: {
   setRuns: (runs: number) => void;
   seed: number;
   setSeed: (seed: number) => void;
+  say: (text: string) => void;
 }) {
-  const { game, team, change, runs, setRuns, seed, setSeed } = props;
+  const { game, team, change, runs, setRuns, seed, setSeed, say } = props;
   const { maps } = game.facts;
-  const map = maps.find((it) => it.id === team.map);
-  const choices = (isMission: boolean) =>
-    maps.filter((it) => it.isMission === isMission).map(({ id, name }) => ({ value: String(id), text: name }));
+  const map = placeOf(game, team);
+  const valueOf = ({ id, name, farm }: GameMap) => (farm ? name : String(id));
+  const choices = (all: GameMap[]) => all.map((it) => ({ value: valueOf(it), text: it.name }));
+  const choose = (value: string | null) => {
+    const next = maps.find((it) => valueOf(it) === value);
+    if (!next) return;
+    if (!next.farm) return change({ ...team, map: next.id, farm: null });
+    // Its bot knows only its own party
+    change(teamOfFarm(game, next, next.farm));
+    say(`This is the party that the bot ${next.name} asks for, and you can change it. Undo brings back the team that was open before.`);
+  };
+  const farms = maps.filter((it) => it.farm);
   return (
     <div class="setup">
       <Choose
-        label="Map or mission"
-        value={String(team.map)}
+        label="What to play"
+        value={team.farm ?? String(team.map)}
         groups={[
-          { name: "Missions", choices: choices(true) },
-          { name: "Maps to clear", choices: choices(false) },
+          ...(farms.length > 0 ? [{ name: "Farms", choices: choices(farms) }] : []),
+          { name: "Missions", choices: choices(maps.filter((it) => it.isMission)) },
+          { name: "Maps to clear", choices: choices(maps.filter((it) => !it.isMission && !it.farm)) },
         ]}
-        choose={(id) => change({ ...team, map: Number(id) })}
+        choose={choose}
       />
       <Choose
         label="Mode"
@@ -243,14 +256,14 @@ export function Simulation(props: {
 }) {
   const { game, team, simulations, session, show, open, setup, warnings } = props;
   const { sessions } = simulations;
-  const map = game.facts.maps.find((it) => it.id === team.map);
+  const map = placeOf(game, team);
   const isPlaying = session && !session.isOver;
   const before = (
     <>
       {setup && (
         <details key={`${session === undefined}`} class="again" open={!session}>
           <summary>
-            {map?.name ?? `Map ${team.map}`} in {WORDS_OF_MODE[team.mode]}
+            {nameOfPlace(game, team)} in {WORDS_OF_MODE[team.mode]}
           </summary>
           {setup}
         </details>
@@ -296,8 +309,8 @@ export function Simulation(props: {
             <>
               <h2>No simulation yet</h2>
               <p>
-                Press Simulate to see how {team.name} does on {map?.name ?? "a map"}: whether it{" "}
-                {map?.isMission ? "wins the mission" : "clears the map"}, what each skill is good for, who dies and why.
+                Press Simulate to see how {team.name} does on {map?.farm?.map ?? map?.name ?? "a map"}: whether it{" "}
+                {map?.isMission ? "wins the mission" : map?.farm ? "kills its foes" : "clears the map"}, what each skill is good for, who dies and why.
               </p>
               {!setup && map && <About map={map} mode={team.mode} />}
             </>
@@ -317,7 +330,12 @@ function About({ map, mode }: { map: GameMap; mode: Mode }) {
   const some = Object.fromEntries(foes.map((it) => [it.name, it.count]));
   return (
     <p class="quiet">
-      {map.isMission ? (
+      {map.farm ? (
+        <>
+          The bot pulls {count(all, "foe")} together in {map.farm.map} and kills them at once: {listOf(some, 5)}. It uses each skill by its place
+          on the bar, so change what you like, but keep the order.
+        </>
+      ) : map.isMission ? (
         <>
           The party plays the mission by its goals. {all > 1 ? `Its foes: ${listOf(some, 5)}.` : ""}{" "}
           {rewards && (

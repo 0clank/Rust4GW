@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Example } from "./examples";
+import { teamOfFarm } from "./farms";
 import { ABOUT_PETS, loadExperiments, teamOf, type Experiment, type Experiments, type Kind, type Measured } from "./experiments";
 import { capital, type Game } from "./numbers";
 import {
@@ -146,6 +147,7 @@ function Teams(props: {
   const found = teams.filter((it) => fits(search, it.name, ...[...(it.player ? [it.player] : []), ...it.heroes].flatMap((own) => own.skills)));
   const pages = [...new Set(found.map((it) => it.page))].map((page) => [page, found.filter((it) => it.page === page)] as const);
   const examples = own.filter((it) => fits(search, it.team.name));
+  const farms = game.facts.maps.filter((it) => it.farm && fits(search, it.name, it.farm.map));
   const works = examples.filter((it) => !it.fails);
   const fails = examples.filter((it) => it.fails);
   const ours = (all: Example[]) =>
@@ -162,6 +164,22 @@ function Teams(props: {
     <>
       <p class="quiet">A team takes the place of the open one. Undo brings that back. Notes say which places the page leaves free.</p>
       {works.length > 0 && <ul class="choices">{ours(works)}</ul>}
+      {farms.length > 0 && (
+        <>
+          <h3>Bots of farms</h3>
+          <ul class="choices">
+            {farms.map((it) => (
+              <li key={it.name}>
+                <button type="button" onClick={() => open(teamOfFarm(game, it, it.farm!))}>
+                  <b>{it.name}</b>
+                  <span class="quiet">{it.farm!.map}</span>
+                  <span>{it.farm!.about}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {pages.map(([page, variants]) => (
         <section key={page} class="of-page">
           <div class="line">

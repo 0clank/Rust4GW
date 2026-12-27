@@ -1,6 +1,7 @@
 // What the game does not allow on a skill bar or on a character. The page says it, and lets the user go on all the same.
 
 import type { Skill } from "./facts";
+import { placeOf } from "./places";
 import { readTemplate, writeTemplate } from "./template";
 import { capital, type Game, type Numbers } from "./numbers";
 import { noArmor, PIECES, withSet, type Held, type Member, type OtherSet, type Team, type Use } from "./team";
@@ -157,7 +158,7 @@ export interface Warnings {
 }
 
 export function warningsOf(game: Game, team: Team): Warnings {
-  const map = game.facts.maps.find((it) => it.id === team.map);
+  const map = placeOf(game, team);
   const tooMany =
     map?.party && team.members.length > map.party ? [`Only ${map.party} can go into ${map.name}, and this team has ${team.members.length}`] : [];
   const wrong = team.members.flatMap((it) => mistakes(game, it).map((text) => `${it.name}: ${text}`));

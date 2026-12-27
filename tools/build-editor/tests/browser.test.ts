@@ -43,6 +43,8 @@ beforeAll(async () => {
   await write("bots/missions/factions/zen_daijun.json", "the mission");
   await write("bots/missions/factions/arborstone.json", "of no use, because nobody can play it");
   await write("bots/auto/auto_vanquish.json", "the bot");
+  await write("bots/farms/mantids.json", '{"do": "leave_outpost"}');
+  await write("bots/farms/raptors.json", '{"script": "raptors.py"}');
   await write("skills/monk.json", "the monk");
   await write("skills/builds/tank.json", "the tank");
   await write("logs/secret.json", "who plays");
@@ -71,6 +73,7 @@ test("only what the simulation reads can be asked for", async () => {
   expect(await (await get("texts.json")).json()).toEqual({
     "world/missions/zen_daijun.json": '{"bot": "bots/missions/factions/zen_daijun.json"}',
     "bots/missions/factions/zen_daijun.json": "the mission",
+    "bots/farms/mantids.json": '{"do": "leave_outpost"}',
     "bots/auto/auto_vanquish.json": "the bot",
     "skills/monk.json": "the monk",
     "skills/builds/tank.json": "the tank",

@@ -93,6 +93,7 @@ export const run = (more: Partial<Run>): Run => ({
   seed: 0,
   error: null,
   mission: null,
+  is_farm: false,
   seconds: 60,
   way: 0,
   killed: 1,

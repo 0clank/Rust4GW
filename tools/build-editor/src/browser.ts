@@ -126,7 +126,7 @@ export async function simulateHere(
   hear({ is: "loading" });
   const equipment = await equip(team.map, game.partyFile(team), signal);
   const orders = Array.from({ length: runs }, (_, at) => {
-    const order = [String(team.map), "--party", PARTY, "--seed", String(seed + at), "--json"];
+    const order = [team.farm ?? String(team.map), "--party", PARTY, "--seed", String(seed + at), "--json"];
     return team.mode === "normal" ? [...order, "--normal"] : order;
   });
   const isPhone = matchMedia("(pointer: coarse)").matches;

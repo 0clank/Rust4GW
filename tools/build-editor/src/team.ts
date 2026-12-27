@@ -92,6 +92,8 @@ export interface Team {
   titles: Record<string, number>;
   /** What the simulation plays: a map or a mission. */
   map: number;
+  /** The name of the farm on this map whose bot plays. `null` for the usual one, which kills all foes or plays the mission. */
+  farm: string | null;
   mode: Mode;
 }
 
@@ -133,6 +135,7 @@ export function newTeam(basics: Basics): Team {
     stones: [],
     titles: readTitles(basics, null),
     map: 196,
+    farm: null,
     mode: "hard",
   };
 }
@@ -221,6 +224,7 @@ export function readTeam(basics: Basics, value: unknown): Team | null {
     stones: list(value.stones).filter((it) => typeof it === "string"),
     titles: readTitles(basics, value.titles),
     map: whole(value.map, 1, 10_000, 196),
+    farm: name(value.farm),
     // Teams from before there was a choice played in hard mode
     mode: value.mode === "normal" ? "normal" : "hard",
   };

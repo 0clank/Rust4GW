@@ -141,7 +141,33 @@ export interface Hero {
   profession: string | null;
 }
 
-/** A map or a mission that the simulation can play. */
+/** Somebody in the party of a farm, as the file of its bot has them: docs/bot-format.md. */
+export interface FarmMember {
+  /** `null` for the player. */
+  hero: string | null;
+  profession: string;
+  /** A template code. */
+  build: string;
+  gear: {
+    items: { item: string; energy?: number; longer_enchantments?: number; armor_against?: Record<string, number> }[];
+    insignias?: string;
+    /** From the head down to the feet. */
+    runes?: string[];
+    /** With runes and headgear. */
+    ranks?: Record<string, number>;
+  } | null;
+}
+
+export interface Farm {
+  /** The name of the map that it is on. */
+  map: string;
+  about: string | null;
+  mode: Mode;
+  /** The player first. */
+  party: FarmMember[];
+}
+
+/** A map, a mission or a farm that the simulation can play. */
 export interface GameMap {
   id: number;
   name: string;
@@ -149,6 +175,8 @@ export interface GameMap {
   /** So many can go in at most. Only known of missions. */
   party: number | null;
   modes: Record<Mode, OfMode>;
+  /** Its bot plays with its own party, and only the foes that it wants to kill are told. */
+  farm: Farm | null;
   /** Which part of it was recorded, if not all. */
   onlyPart: string | null;
 }

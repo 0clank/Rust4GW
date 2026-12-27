@@ -520,6 +520,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .map .way.of-foe { stroke: var(--bad); stroke-dasharray: 5 4; }
 .map .foe { fill: var(--bad); stroke: var(--deep); stroke-width: 1; }
 .map .foe.dead { fill: #b3a8c6; }
+.map .foe.aside { fill: var(--deep); stroke: #b3a8c6; }
 .map .foe.by-foes { fill: var(--deep); stroke: var(--bad); stroke-width: 1.6; }
 .map .shrine { fill: var(--gold); stroke: var(--deep); stroke-width: 1; }
 .map .party { fill: var(--accent); stroke: var(--deep); stroke-width: 3; pointer-events: none; }
@@ -536,6 +537,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .legend i.party { background: var(--accent); }
 .legend i.foe { background: var(--bad); }
 .legend i.foe.dead { background: #b3a8c6; width: 8px; height: 8px; }
+.legend i.foe.aside { background: none; border: 1px solid #b3a8c6; }
 .legend i.foe.by-foes { background: none; border: 2px solid var(--bad); }
 .legend i.shrine { background: var(--gold); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .legend i.death { border-radius: 0; background: #fff; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }

@@ -82,7 +82,7 @@ onlyWithScripts("each line of a simulation leaves at once", async () => {
   expect(lines.join("")).toBe("first\nsecond\n");
 });
 
-test("the page learns from the simulation which maps and missions there are", () => {
+test("the page learns from the simulation which maps and missions there are", async () => {
   const foes = { foes: [{ name: "Shiro Tagachi", count: 1 }], seen_in_other_mode: false };
   const shiro = {
     id: 226,
@@ -95,7 +95,7 @@ test("the page learns from the simulation which maps and missions there are", ()
     only_part: null,
   };
   const trail = { ...shiro, id: 313, is_mission: false, party: null, rewards: { normal: null, hard: null } };
-  const [mission, map] = readPlayable(`${JSON.stringify(shiro)}\n${JSON.stringify(trail)}\n`);
+  const [mission, map] = await readPlayable("", `${JSON.stringify(shiro)}\n${JSON.stringify(trail)}\n`);
   expect(mission).toMatchObject({ isMission: true, party: 8, modes: { normal: { isSeenInOther: true, rewards: { masterBelow: 150 } } } });
   expect(mission!.modes.hard).toEqual({ foes: foes.foes, isSeenInOther: false, rewards: { masterBelow: 180, expertBelow: 360 } });
   expect(map).toMatchObject({ isMission: false, party: null, modes: { hard: { rewards: null } } });

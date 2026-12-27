@@ -17,6 +17,9 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
   that no page has, with what they did in the simulation next to Mesmerway.
 - **Open** has the teams that were saved in this browser.
 
+- **Farms**: choose "Mantids" in what is simulated, or in the presets. The bot from `bots/farms` then plays with the party that its file asks
+  for, and you can change all of it. It uses each skill by its place on the bar, so the order has to stay. Only the foes that it pulls count.
+
 ## The page
 
 The whole team is the table at the top, with one row for each member and all skills in it. Below it are the place on the bar that is chosen,
@@ -69,8 +72,9 @@ and costs and effects as the database has them. Searching, sorting and the simul
 The map under the results is drawn as in the map viewer: plain ground with an outline. The simulation tells which pieces of ground there are, and
 `src/outline.ts` finds out where they end.
 
-Which maps and missions can be chosen, `mcp playable` says: those with recorded foes, and those with a file in `world/missions`. A new one is
-there when the page is loaded again. While the program is not built, the page has the maps of the database, but no missions.
+Which maps, missions and farms can be chosen, `mcp playable` says: those with recorded foes, those with a file in `world/missions`, and bots in
+JSON that begin with `leave_outpost`. `src/farms.ts` makes the party of such a bot from its `player` and `party`. A new one is there when the page
+is loaded again. While the program is not built, the page has the maps of the database, but no missions and farms.
 
 The simulation is `mcp simulate --party FILE --json` on the own computer. On a server it is the same program without its other commands, compiled
 to WebAssembly: `src/browser.ts` starts a worker (`src/player.ts`) for each run that plays at the same time. `plays` in `facts.json` says which of

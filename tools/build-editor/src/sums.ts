@@ -454,9 +454,10 @@ export function foes({ run, told, has, fights }: Part) {
     const foe = told.whoIs(id);
     return table.at(foe.key, () => ({ foe, level: itself.get(id)?.level ?? 0 }));
   };
-  for (const id of itself.keys()) at(id).all += 1;
   const noticed = new Map<number, number>();
   for (const [from, , who] of run.details.awake) noticed.set(who, Math.min(from, noticed.get(who) ?? Infinity));
+  // The bot of a farm never comes to most foes of the map
+  for (const id of itself.keys()) if (!run.is_farm || noticed.has(id)) at(id).all += 1;
   const lived = new Lists<number>();
   // One that was brought back dies again
   for (const [who, t] of new Map(run.details.died.map(([t, who]) => [who, t]))) {
@@ -484,9 +485,11 @@ export function foes({ run, told, has, fights }: Part) {
     const own = table.all.find((it) => it.of.foe.name === death.by);
     if (own) (own.values as Record<string, number>).kills! += 1;
   }
-  return table.done(({ key, values }) => {
+  const all = table.done(({ key, values }) => {
     values.lived = meanOf(lived.of(key));
   });
+  // Others use skills for themselves far away
+  return run.is_farm ? all.filter(({ values }) => values.all || values.to_party || values.taken) : all;
 }
 
 /** How often each skill was the first, second and so on that somebody used in a fight, in parts of the fights that had so many. */

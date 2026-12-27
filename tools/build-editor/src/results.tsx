@@ -136,9 +136,12 @@ export function Results(props: {
   const shown = { game, team, run };
   const isMission = run.mission !== null;
   const how = cleared === runs.length ? "good" : cleared === 0 ? "bad" : "fair";
-  const did = cleared > 0 ? (isMission ? "Won" : "Cleared") : isMission ? "Not won" : "Not cleared";
-  const often =
-    runs.length === 1 ? "" : cleared === runs.length ? ` in all ${runs.length} runs` : ` in ${cleared || "any"} of ${runs.length} runs`;
+  const [well, badly] = isMission ? ["Won", "Not won"] : run.is_farm ? ["Done", "Failed"] : ["Cleared", "Not cleared"];
+  const did = cleared > 0 ? well : badly;
+  const killed = runs.reduce((sum, it) => sum + it.killed, 0) / runs.length;
+  const inAll = ` in all ${runs.length} runs`;
+  const inSome = ` in ${cleared || "any"} of ${runs.length} runs`;
+  const often = runs.length === 1 ? "" : cleared === runs.length || (cleared === 0 && run.is_farm) ? inAll : inSome;
   const withShrines = runs.some((it) => it.shrines.length > 0);
 
   if (details) {
@@ -159,6 +162,7 @@ export function Results(props: {
           </h2>
           <p class="quiet">
             {team.name} on {map}
+            {run.is_farm && `. It killed ${tenths(killed)} of ${count(run.killed + run.left, "foe")}${runs.length > 1 ? " on average" : ""}.`}
             {!isOpen && (
               <button type="button" class="plain" onClick={() => open(team)}>
                 Open this team
@@ -802,9 +806,9 @@ function Died({ game, team, death }: Shown & { death: Death }) {
 function Foes({ game, run }: Shown) {
   const [open, setOpen] = useState<string | null>(null);
   const kinds = run.kinds.map((kind, at) => {
-    const all = run.foes.filter((it) => it.kind === at);
+    const all = run.foes.filter((it) => it.kind === at && (!it.aside || it.died !== null));
     return { ...kind, at, all: all.length, dead: all.filter((it) => it.died !== null).length, byFoes: all.filter(isKilledByFoes).length };
-  });
+  }).filter((it) => it.all > 0 || it.to_party > 0);
   const isWar = kinds.some((it) => it.byFoes > 0);
   return (
     <section class="pane foes" aria-label="Foes">

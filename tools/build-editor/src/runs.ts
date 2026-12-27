@@ -81,6 +81,8 @@ export interface Foe {
   died: number | null;
   /** The member of the party or the kind of foe that killed it. */
   by: { member: number } | { kind: number } | null;
+  /** The bot leaves it alone. */
+  aside?: boolean;
 }
 
 /** How a mission went. Times are in seconds. */
@@ -98,6 +100,8 @@ export interface Run {
   seed: number;
   error: string | null;
   mission: Mission | null;
+  /** Only the foes that the bot wants to kill count, and the run went well if it came to its end. */
+  is_farm: boolean;
   seconds: number;
   way: number;
   killed: number;
@@ -143,7 +147,7 @@ export async function simulate(
   const answer = await fetch("/simulate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ map: team.map, mode: team.mode, runs, seed, party: game.partyFile(team) }),
+    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team) }),
     signal,
   });
   if (!answer.body) throw new Error("The simulation gave no answer.");
@@ -158,8 +162,16 @@ export async function simulate(
   }
 }
 
-/** The mission is won, or the map has no foe left. */
-export const isSuccess = ({ mission, left, error }: Run) => (mission ? mission.won !== null : left === 0 && error === null);
+/** The mission is won, the map has no foe left, or the bot of a farm came to its end and killed somebody. */
+export const isSuccess = ({ mission, is_farm, killed, left, error }: Run) =>
+  mission ? mission.won !== null : error === null && (is_farm ? killed > 0 : left === 0);
+
+/** Where the bot of a farm stopped, and why: "action 39 (Picking up the loot) failed: the player died", as gw-json says it. */
+function stopOf({ error }: Run): string | null {
+  if (error === null) return null;
+  const [, step, why] = /^action \d+ \((.*?)\) failed: (.*)$/s.exec(error) ?? [];
+  return step ? `The bot stopped at "${step}": ${why}.` : `The bot stopped: ${error}.`;
+}
 
 /** "Run 2". `first` is the seed of the first one. */
 export const capitalRun = (run: Run, first: number) => `Run ${run.seed - first + 1}`;
@@ -185,6 +197,7 @@ export function endOf(run: Run): string {
   const { mission } = run;
   if (mission?.won) return `Won, ${mission.reward?.toLowerCase()}`;
   if (mission?.lost) return `Lost, because ${mission.lost.why}`;
+  if (run.is_farm) return isSuccess(run) ? "Done" : run.error?.includes("the player died") ? "Died" : run.error ? "Stopped" : "Nobody killed";
   if (isSuccess(run)) return "Cleared";
   if (run.error?.includes("wiped")) return "Gave up";
   if (run.error) return `Stopped: ${run.error}`;
@@ -252,6 +265,8 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
     const who = Object.keys(last.killed).length > 0 ? `, after it had killed ${listOf(last.killed)}` : ", and it had killed nobody";
     add("bad", `The whole party died ${wipes === 1 ? "once" : `${wipes} times`}. The first time was in the fight at ${clock(last.from)}${who}.`);
   }
+  const stopped = run.is_farm && stopOf(run);
+  if (stopped) add("bad", stopped);
   if (mission?.lost) add("bad", `The mission was lost after ${clock(mission.lost.at * 1_000)}, because ${mission.lost.why}.`);
   if (mission && !mission.won) {
     const missed = mission.goals.filter((it) => it.reached === null).map((it) => it.name);
@@ -261,7 +276,7 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
   // Nobody has to kill all foes of a mission
   if (run.left > 0 && !mission) {
     const left: Record<string, number> = {};
-    for (const foe of run.foes.filter((it) => it.died === null)) {
+    for (const foe of run.foes.filter((it) => it.died === null && !it.aside)) {
       const { name } = run.kinds[foe.kind]!;
       left[name] = (left[name] ?? 0) + 1;
     }
@@ -309,8 +324,8 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
     if (isLong && !isTaken && !isForMoments) add("fair", `${you.name} never took weapon set ${number}, ${wordsOfSet(set)}.`);
   });
   if (deaths.length === 0) {
-    if (mission ? mission.won !== null : run.left === 0) add("good", "Nobody died.");
-  } else if (wipes === 0 && !mission?.lost) {
+    if (isSuccess(run)) add("good", "Nobody died.");
+  } else if (wipes === 0 && !mission?.lost && !stopped) {
     add("good", `The party never died as a whole. ${count(deaths.length, "single death")} did not stop it.`);
   }
   if (healed >= taken && taken > 0) {
