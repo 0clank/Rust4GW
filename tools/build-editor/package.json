@@ -10,6 +10,7 @@
     "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@fontsource/zen-antique": "^6.0.0",
     "@fontsource/zen-kaku-gothic-new": "^5.3.2",
     "preact": "^11.3.0",

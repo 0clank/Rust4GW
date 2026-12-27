@@ -27,6 +27,9 @@ npm install                    # only once
 npm run dev                    # then open http://localhost:5180
 ```
 
+"Simulate in the browser" needs a second program, which `tools/web-simulation/build.sh` makes on Linux or in WSL:
+[docs/hosting.md](../../docs/hosting.md#simulating-in-the-browser). Everything else works without it.
+
 The page stays on this computer: nobody else can open it. For a server there is a container: [docs/hosting.md](../../docs/hosting.md).
 Teams are kept in the browser, and "Download" and "Copy link" take them elsewhere.
 "Copy link to this simulation" also takes the map, the mode, the number of runs and the chance along. The link holds all of that and the server
@@ -45,7 +48,8 @@ and costs and effects as the database has them. Searching, sorting and the simul
 Which maps and missions can be chosen, `mcp playable` says: those with recorded foes, and those with a file in `world/missions`. A new one is
 there when the page is loaded again. While the program is not built, the page has the maps of the database, but no missions.
 
-The simulation is `mcp simulate --party FILE --json`. `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
+The simulation is `mcp simulate --party FILE --json`. In the browser it is the same program without its other commands. `src/browser.ts` starts a
+worker (`src/player.ts`) for each run that plays at the same time, and both ways end in the same lines (`src/runs.ts`). `src/numbers.ts` works out what it is told: ranks, health and energy with all runes,
 weapons and food in them. So the numbers on the page are those that are simulated.
 
 ## Weapon sets and pets

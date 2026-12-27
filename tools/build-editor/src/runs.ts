@@ -128,11 +128,13 @@ export type Line =
   | Run
   // On a server that others use too
   | { is: "waiting" }
+  // Only in the browser, until it has the files
+  | { is: "loading" }
   | { is: "progress"; seed: number; seconds: number; killed: number; left: number }
   | { is: "end"; missing: Record<string, string[]> }
   | { is: "failed"; error: string };
 
-/** Plays the team, and hands over each line as soon as it is there. */
+/** Plays the team on the server, and hands over each line as soon as it is there. */
 export async function simulate(
   game: Game,
   team: Team,

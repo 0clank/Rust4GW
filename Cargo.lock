@@ -5873,6 +5873,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-simulation"
+version = "0.3.0"
+dependencies = [
+ "gw-simulate",
+]
+
+[[package]]
 name = "web-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

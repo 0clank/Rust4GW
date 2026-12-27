@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*", "tools"]
+members = ["apps/*", "crates/*", "tools", "tools/web-simulation"]
 
 [workspace.package]
 # Goes up when the bot walks or fights in another way, see docs/versions.md
