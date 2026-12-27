@@ -78,6 +78,9 @@ const HEALS_BELOW: [(SkillId, f32); 4] = [
     (REJUVENATION, 0.905),
 ];
 const REJUVENATION: SkillId = SkillId(2204);
+/// The same for foes, and [`HURT_FOE`] for all other skills. While the weakest ally had 70 to 75% of its health, Ethereal Light was the next
+/// deed of recorded foes that have it in 7 of 27 cases, at 75 to 80% in 1 of 27 and at 80 to 88% in 7 of 177.
+const FOES_HEAL_BELOW: [(SkillId, f32); 1] = [(SkillId(959), 0.75)];
 /// In a fight Mend Body and Soul waits for a bigger wound. While the lowest of the party had 81 to 92% of its health, recorded heroes used
 /// it 2.8 times in 10 min of fight, and simulated ones 14 times with the part above. Between fights that part fits.
 const HEALS_BELOW_IN_FIGHTS: (SkillId, f32) = (SkillId(1234), 0.805);
@@ -1455,8 +1458,12 @@ impl World {
             is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
         };
         let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestAnySpirit);
-        let mut parts = HEALS_BELOW.iter().filter(|_| own.is_party());
-        let its = parts.find(|(id, _)| *id == skill.data.id);
+        let parts: &[_] = match own.is_foe() {
+            true => &FOES_HEAL_BELOW,
+            false if own.is_party() => &HEALS_BELOW,
+            false => &[],
+        };
+        let its = parts.iter().find(|(id, _)| *id == skill.data.id);
         let is_fight = || aim.is_some() || self.is_party_in_fight();
         let (id, in_fights) = HEALS_BELOW_IN_FIGHTS;
         let below = match its {
@@ -1597,8 +1604,10 @@ impl World {
         // https://wiki.guildwars.com/wiki/Well_spell: "Monsters with a well spell will recklessly use it without a corpse available", and
         // heroes "only if they have over 90% health"
         let can_pay = skill.without_corpse.is_some() && (own.is_foe() || own_part > 0.9);
+        // Recorded Mantid Drones laid the next Well of Weariness as soon as it was ready, 4 s after the last one that lasts far longer
+        let lays_again = own.is_foe() && skill.kind == SkillKind::Well;
         if skill.needs_corpse && !can_pay && self.corpse_for(index).is_none()
-            || self.has_laid(index, skill.data.id)
+            || !lays_again && self.has_laid(index, skill.data.id)
         {
             return None;
         }
@@ -2163,6 +2172,15 @@ impl World {
             // 25 of 30 recorded Wards Against Foes had somebody within 300, and the others were far from the party
             (To::Own, Does::Place(zone)) if zone.is_for == ZoneFor::Foes => {
                 !foe_near(own, zone.range)
+            }
+            // The wiki says that monsters use wells recklessly without a corpse, and nothing about their place. Of 60 recorded Wells of
+            // Weariness without one all had somebody of the party within 353 of the foe, who walks on while it is cast, and of 63 with one
+            // all but one within 324 of the corpse
+            (To::Target, Does::Place(zone))
+                if skill.needs_corpse && zone.is_for == ZoneFor::Foes =>
+            {
+                let corpse = self.corpse_for(index).map(|it| &self.units[it]);
+                !foe_near(corpse.unwrap_or(own), zone.range)
             }
             (To::FoesNear { range, .. }, Does::TakeOver) => !self.units.iter().any(|unit| {
                 unit.is_up()

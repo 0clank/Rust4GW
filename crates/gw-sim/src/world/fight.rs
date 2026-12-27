@@ -4767,6 +4767,28 @@ impl World {
         laid.any(|it| it.by == id && it.cause.0 == skill && matches!(it.what, LaidWhat::Zone(_)))
     }
 
+    /// How many wells of this skill from its foes somebody is in, with those that others beside it have begun.
+    pub(super) fn wells_over(&self, unit: &Unit, skill: gw_core::SkillId) -> usize {
+        let at = unit.agent.position;
+        let is_over = |it: &&Laid| match &it.what {
+            LaidWhat::Zone(zone) => {
+                let by = self.find(it.by).map(|by| &self.units[by]);
+                it.cause.0 == skill
+                    && it.place.distance_to(at) <= zone.range
+                    && by.is_some_and(|by| by.is_against(unit))
+            }
+            LaidWhat::Trap(_) => false,
+        };
+        let begins = |by: &Unit| {
+            let cast = by.cast.filter(|cast| cast.begun_at < self.now);
+            let slot = cast.and_then(|cast| by.skills.get(cast.slot));
+            slot.is_some_and(|it| it.skill.data.id == skill)
+        };
+        let begun = self.units.near(at, range::exact::AREA);
+        let begun = begun.filter(|(_, by)| by.is_against(unit) && begins(by));
+        self.laid.iter().filter(is_over).count() + begun.count()
+    }
+
     /// Each foe that comes near lets a trap wait anew.
     fn tend_trap(&mut self, place: usize, owner: usize) {
         let now = self.now;

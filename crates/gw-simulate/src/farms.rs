@@ -177,10 +177,10 @@ mod tests {
         assert!(told.contains(" 1 of the party died"), "{told}");
     }
 
-    /// In ten recorded runs 11 to 20 of the 20 mantids were killed, and the player lived.
+    /// In seven of ten recorded runs at least 18 of the 20 mantids were killed, and in four of them all.
     #[test]
     fn a_farm_kills_the_foes_that_it_pulls() {
-        let told = played(PARTY, 6);
+        let told = played(PARTY, 10);
         let runs = told.lines().filter(|it| it.starts_with("Run "));
         let runs = runs.map(|run| {
             let mut numbers = run.split(' ').filter_map(|it| it.parse::<u32>().ok());
@@ -189,8 +189,9 @@ mod tests {
             assert_eq!(killed + left, 20, "{told}");
             killed
         });
-        let average = runs.sum::<u32>() / 6;
-        assert!((14..=20).contains(&average), "{told}");
+        let runs: Vec<_> = runs.collect();
+        assert!(runs.iter().filter(|it| **it >= 18).count() >= 7, "{told}");
+        assert!(runs.iter().filter(|it| **it == 20).count() >= 4, "{told}");
         // No skill of the player or the hero is without an effect
         assert!(!told.contains("Not simulated"), "{told}");
     }

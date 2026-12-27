@@ -7,7 +7,7 @@ use gw_core::{SkillId, range};
 use super::World;
 use super::choose::SAME_FIGHT;
 use super::whom::SPIRIT_RIFT;
-use crate::fight::{Against, Aim, Deed, Does, Gives, OnlyIf, SkillKind, Stay, To, When};
+use crate::fight::{Against, Aim, Deed, Does, Gives, OnlyIf, SkillKind, Stay, To, When, ZoneFor};
 use crate::scenario::SimSkill;
 use crate::unit::Unit;
 
@@ -52,6 +52,16 @@ const WITHOUT_EFFECT: f32 = 0.1;
 // of 31 was below this part, and of half of them at 20% or less. The wiki does not say when foes use it
 const SHADOW_FORM: (SkillId, f32) = (SkillId(826), 0.4);
 
+/// How much less often a foe lays a well over the party without a corpse, by how many of these are there already. It was the next deed of
+/// recorded Mantid Drones with all of their health in 28 of 37 cases with none, in 16 of 33 with one or two and in 7 of 32 with more.
+/// The wiki only says that monsters do it recklessly.
+const WELLS_THERE: [f32; 4] = [1.0, 0.65, 0.65, 0.3];
+/// The same with a corpse: 32 of 65, however many were there.
+const WELL_WITH_CORPSE: f32 = 0.65;
+/// The price is 66% of their health. With less than the first part of it none of 36 recorded cases was a well, and up to the second one 4
+/// of 42, so then only this often.
+const PAYS_FOR_WELL: (f32, f32, f32) = (0.75, 0.99, 0.35);
+
 impl World {
     /// Whether a foe thinks that it is the moment for the skill.
     pub(super) fn is_moment_for(&mut self, index: usize, skill: &SimSkill, target: usize) -> bool {
@@ -88,6 +98,10 @@ impl World {
         }
         if id == ETHER_FEAST.0 {
             return part < ETHER_FEAST.1;
+        }
+        if skill.kind == SkillKind::Well && skill.deeds.iter().any(harms_in_it) {
+            let often = self.often_lays_well(index, skill);
+            return self.dice.roll() < often;
         }
         let is_near = |it: &&Unit, far: f32| {
             it.can_be_hurt() && it.is_against(own) && it.distance_to(own) <= far
@@ -128,6 +142,25 @@ impl World {
         !needs_more || self.dice.roll() < WITHOUT_EFFECT
     }
 
+    fn often_lays_well(&self, index: usize, skill: &SimSkill) -> f32 {
+        if self.corpse_for(index).is_some() {
+            return WELL_WITH_CORPSE;
+        }
+        let own = &self.units[index];
+        let (at_least, unhurt, seldom) = PAYS_FOR_WELL;
+        let pays = match own.health_part() {
+            part if part < at_least => return 0.0,
+            part if part < unhurt => seldom,
+            _ => 1.0,
+        };
+        let against = self.units.iter().filter(|it| it.can_be_hurt());
+        let nearest = against
+            .filter(|it| it.is_against(own))
+            .min_by(|a, b| a.distance_to(own).total_cmp(&b.distance_to(own)));
+        let there = nearest.map_or(0, |unit| self.wells_over(unit, skill.data.id));
+        pays * WELLS_THERE[there.min(WELLS_THERE.len() - 1)]
+    }
+
     /// Whether a foe thinks of the skill at all now.
     pub(super) fn thinks_of(&mut self, index: usize, skill: &SimSkill) -> bool {
         let often = eagerness(&self.units[index], skill);
@@ -140,6 +173,10 @@ impl World {
         let often = eagerness(&self.units[index], skill);
         often > 1.0 && self.dice.roll() < 1.0 - 1.0 / often
     }
+}
+
+fn harms_in_it(deed: &Deed) -> bool {
+    matches!(&deed.what, Does::Place(zone) if zone.is_for == ZoneFor::Foes)
 }
 
 /// How eager somebody is to use the skill now, see [`EAGER_TO_HEAL`].

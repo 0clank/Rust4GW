@@ -100,7 +100,7 @@ const EAGERNESS: [(u32, f32); 278] = [
     (784, 1.52),  // Entangling Asp
     (448, 0.69),  // Escape
     (40, 1.35),   // Ether Feast
-    (959, 0.54),  // Ethereal Light
+    (959, 0.85),  // Ethereal Light. Only below 75% of the health, so more often then
     (336, 3.1),   // Executioner's Strike
     (954, 1.29),  // Expel Hexes
     (990, 8.0),   // Expunge Enchantments
@@ -282,7 +282,7 @@ const EAGERNESS: [(u32, f32); 278] = [
     (1268, 0.69), // Weapon of Quickening
     (793, 0.87),  // Weapon of Warding
     (92, 0.07),   // Well of Blood
-    (818, 0.64),  // Well of Weariness
+    (818, 0.76),  // Well of Weariness. 28 of 37 with nothing in its way
     (94, 0.39),   // Well of the Profane
     (1265, 0.27), // Wielder's Boon
     (321, 1.77),  // Wild Blow
@@ -517,7 +517,7 @@ const FIRST: [(u32, f32); 225] = [
     (1268, 60.0), // Weapon of Quickening
     (793, 5.2),   // Weapon of Warding
     (92, 0.04),   // Well of Blood
-    (818, 0.02),  // Well of Weariness
+    (818, 3.2),   // Well of Weariness, see above
     (321, 1.38),  // Wild Blow
     (1022, 0.01), // Wild Strike
     (1137, 0.05), // Yeti Smash

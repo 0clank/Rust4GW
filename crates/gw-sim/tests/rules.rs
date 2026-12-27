@@ -939,6 +939,93 @@ fn foes_lay_a_ward_against_others_only_with_one_inside() {
     assert!(used(200.0) > 0);
 }
 
+/// Well of Weariness, which costs a foe 66% of its health without a corpse.
+fn well() -> SimSkill {
+    let zone = Zone {
+        range: 312.0,
+        lasts: LONG,
+        is_for: ZoneFor::Foes,
+        stay: Stay::new(LONG).gives(Gives::EnergyPips(-1.0)),
+    };
+    let well = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
+        SkillKind::Well,
+        Aim::Own,
+        [Deed::new(Does::Place(zone), To::Target)],
+    );
+    let well = well.recharge(ms(4_000)).energy(0);
+    well.needs_corpse().without_corpse(66)
+}
+
+/// How often foes this far away laid a well in 15 s, after they have lost so many of their 1,000 health.
+fn wells_laid(away: impl IntoIterator<Item = f32>, lost: u32) -> usize {
+    let around = To::FoesNear {
+        range: 1_500.0,
+        most: None,
+    };
+    let hits = SimSkill::new(2, Effect::Nothing).does(
+        SkillKind::Other,
+        Aim::Own,
+        [Deed::new(Does::Damage(lost, None), around)],
+    );
+    let foe = |away| {
+        let foe = Foe::at(away, 0.0).health(1_000).reach(1_000.0);
+        foe.fighter(unarmed()).skill(well())
+    };
+    let sim = start(away.into_iter().map(foe), [hits.activation(ms(0))]);
+    use_skill(&sim, 1, 0);
+    wait(&sim, 15_000);
+    times_used(&sim, 1)
+}
+
+/// 60 recorded Wells of Weariness without a corpse all had somebody of the party within 353 of the foe.
+#[test]
+fn foes_lay_a_well_only_where_somebody_is_in_it() {
+    assert_eq!(wells_laid([700.0], 0), 0);
+    // With the 34% of its health that are left it does not pay for a second one
+    assert_eq!(wells_laid([200.0], 0), 1);
+}
+
+/// None of 36 recorded choices of foes with less than three quarters of their health was one.
+#[test]
+fn foes_do_not_pay_for_a_well_while_they_are_hurt() {
+    assert_eq!(wells_laid([200.0], 300), 0);
+}
+
+/// 11 Mantid Drones who came to the player together laid 3 to 6 in recordings, where each one alone nearly always does it.
+#[test]
+fn foes_lay_fewer_wells_where_others_have_laid_some() {
+    // One arrives after the other
+    let laid = wells_laid((0..11).map(|it| 100.0 + 90.0 * it as f32), 0);
+    assert!((2..=8).contains(&laid), "{laid}");
+}
+
+/// With a corpse it costs nothing, and recorded drones laid the next one every 4 s, long before the last one was gone.
+#[test]
+fn foes_lay_one_well_after_the_other_as_long_as_there_are_corpses() {
+    let dies = |x: f32| Foe::at(x, 100.0).health(1).fighter(unarmed()).notices(0.0);
+    // It comes when they are dead already
+    let lays = Foe::at(500.0, 0.0).health(100_000).reach(1_000.0);
+    let lays = lays.fighter(unarmed()).skill(well());
+    let around = To::FoesNear {
+        range: 1_500.0,
+        most: None,
+    };
+    let kills = SimSkill::new(2, Effect::Nothing).does(
+        SkillKind::Other,
+        Aim::Own,
+        [Deed::new(Does::Damage(10, None), around)],
+    );
+    let corpses = (0..8).map(|it| dies(20.0 * it as f32));
+    let kills = kills.activation(ms(0));
+    let sim = start(corpses.chain([lays]), [kills]);
+    use_skill(&sim, 1, 0);
+    // In this time it can use up seven of the eight corpses
+    wait(&sim, 30_000);
+    assert!(times_used(&sim, 1) >= 2, "{}", times_used(&sim, 1));
+    let health = sim.world(|world| world.foes().last().unwrap().health);
+    assert!(health > 0.9, "{health}");
+}
+
 /// In two recordings the player used Signet of Spirits all the time, and a hero that had it too almost never did.
 #[test]
 fn a_hero_does_not_make_the_spirit_that_the_player_has_there() {

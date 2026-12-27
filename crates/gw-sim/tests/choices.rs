@@ -148,6 +148,21 @@ fn foes_infuse_an_ally_below_80_percent() {
     assert!(infused([1_000, 800, 5_000]).is_empty());
 }
 
+/// In recordings it was the next deed in 7 of 27 cases while the weakest ally had 70 to 75% of its health, and in 8 of 204 at 75 to 88%.
+/// Of 1,850, 73% are left, and of 2,300 78%.
+#[test]
+fn foes_heal_with_ethereal_light_only_below_three_quarters() {
+    let healed = |health| {
+        helped(
+            health,
+            SkillId(959).0,
+            [Deed::new(Does::Heal(1), To::Target)],
+        )
+    };
+    assert_eq!(healed([100_000, 1_850, 100_000]), [1]);
+    assert!(healed([100_000, 2_300, 100_000]).is_empty());
+}
+
 /// So it was in 711 recorded choices of foes, with each of seven skills.
 #[test]
 fn foes_heal_themselves_first_unless_somebody_else_is_much_weaker() {
