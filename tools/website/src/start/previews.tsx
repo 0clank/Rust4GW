@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
+import { Classes } from "../measured/maps";
 import type { MeasuredMap } from "../measured/measured";
 import type { Outline, Start } from "../site/data";
 import type { Glyph } from "../site/glyphs";
@@ -54,6 +55,25 @@ export function GuidePreview({ guide: { ground, measured } }: { guide: { ground:
     </Ground>
   );
 }
+
+/** Some of the teams that played on a map, from the best one down. */
+export function RankingPreview({ guide: { measured } }: { guide: { measured: MeasuredMap } }) {
+  const step = Math.max(1, Math.floor(measured.teams.length / RANKS));
+  return (
+    <div class="ranks">
+      {measured.teams
+        .filter((_, at) => at % step === 0)
+        .slice(0, RANKS)
+        .map(({ key, classes, cleared, runs }) => (
+          <div key={key}>
+            <Classes of={classes} />
+            <i class={cleared < runs * 0.75 ? "is-fair" : ""} style={{ "--part": `${(cleared / runs) * 100}%` }} />
+          </div>
+        ))}
+    </div>
+  );
+}
+const RANKS = 7;
 
 /** Shown until there is a team of one's own. */
 const EXAMPLE: [name: string, skills: string[]][] = [

@@ -10,10 +10,11 @@ import { Board } from "../site/board";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, readNow, setNow } from "../site/now";
 import { isThere } from "../site/pages";
-import { ClassTile, Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
+import { Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
 import { amount, count } from "../site/words";
 import { linkToTeam, shortOf } from "../measured/links";
-import { loadMeasured, loadOverview, type MeasuredMap, type MeasuredTeam, type Overview } from "../measured/measured";
+import { Classes, clock, MeasuredMaps, minutes } from "../measured/maps";
+import { loadMeasured, type MeasuredMap, type MeasuredTeam } from "../measured/measured";
 import { adviceOf, namesOf, type Kinds } from "./advice";
 
 type GuideFiles = Pick<Files, "maps" | "foes" | "runs">;
@@ -21,21 +22,6 @@ type GuideFiles = Pick<Files, "maps" | "foes" | "runs">;
 /** Teams that are shown, and skills of each danger. */
 const TEAMS = 5;
 const SKILLS = 3;
-
-/** "25:00", with hours only if there are some. */
-const clock = (seconds: number) => {
-  const [hours, minutes, rest] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.round(seconds) % 60];
-  return `${hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}` : minutes}:${String(rest).padStart(2, "0")}`;
-};
-const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
-
-export const Classes = ({ of }: { of: string[] }) => (
-  <span class="party">
-    {of.map((it, at) => (
-      <ClassTile key={at} of={it} />
-    ))}
-  </span>
-);
 
 export function Guide({ files, slug }: { files: GuideFiles; slug: string }) {
   const [measured, setMeasured] = useState<MeasuredMap | null | undefined>(undefined);
@@ -61,41 +47,12 @@ export function Guide({ files, slug }: { files: GuideFiles; slug: string }) {
 }
 
 /** What one can read about. `wanted` is a map that cannot be played yet. */
-function AllMaps({ files, wanted }: { files: GuideFiles; wanted: MapOf | null }) {
-  const [overview, setOverview] = useState<Overview | null>(null);
-  useEffect(() => void loadOverview().then(setOverview, console.error), []);
-  const rows = files.maps.maps.flatMap((map) => {
-    const own = overview?.maps[map.slug];
-    return own ? [{ map, ...own }] : [];
-  });
-  rows.sort((a, b) => (a.map.region ?? "").localeCompare(b.map.region ?? "") || a.map.name.localeCompare(b.map.name));
-  return (
-    <main class="all-maps">
-      <h1>Vanquish guide</h1>
-      <p class="quiet">
-        {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded all of its foes in hard mode. ` : ""}
-        Choose a map, and see what kills teams there and what helps.
-      </p>
-      <section class="pane list" aria-label="Maps">
-        <ul>
-          {rows.map(({ map, runs, best, isPart }) => (
-            <li key={map.id}>
-              <a href={linkTo("vanquish-guide", map.slug)}>
-                <span>
-                  <b>{nameOfMap(map)}</b>
-                  <small>{map.region}</small>
-                </span>
-                <Classes of={best.classes} />
-                <i>{best.seconds ? minutes(best.seconds) : isPart ? "only a part" : "nobody clears it"}</i>
-                <small class="runs">{count(runs, "run")}</small>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
-  );
-}
+const AllMaps = ({ files, wanted }: { files: GuideFiles; wanted: MapOf | null }) => (
+  <MeasuredMaps name="Vanquish guide" maps={files.maps.maps} tool="vanquish-guide">
+    {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded all of its foes in hard mode. ` : ""}
+    Choose a map, and see what kills teams there and what helps.
+  </MeasuredMaps>
+);
 
 type Tab = "dangers" | "teams" | "bring";
 

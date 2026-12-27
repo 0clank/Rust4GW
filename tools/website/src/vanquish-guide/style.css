@@ -30,8 +30,6 @@
 .dangers .bar { grid-area: bar; grid-column-end: deaths-start; align-self: center; height: 5px; background: linear-gradient(var(--bad), var(--bad)) 0 / var(--part) 100% no-repeat var(--thin); }
 .deaths { grid-area: deaths; color: var(--soft); font-size: inherit; }
 
-.party { display: inline-flex; gap: 2px; }
-.party .class-tile { width: 17px; font-size: 9.500px; border-radius: 2px; }
 .teams a { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding: 9px 12px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--thin); }
 .teams a:hover { background: #2f293c; }
 .teams :is(b, small) { grid-column: 1 / -1; }
@@ -39,18 +37,6 @@
 .teams small { color: var(--soft); font-size: inherit; }
 .teams a > span:not(.party) { font-variant-numeric: tabular-nums; }
 .guide .links .picture { flex: none; width: 30px; }
-
-.all-maps { width: 100%; max-width: 860px; margin: 0 auto; padding: 20px 14px 40px; }
-.all-maps h1 { font-size: 19px; }
-.all-maps > p { margin: 6px 0 14px; max-width: 70ch; }
-.all-maps li + li { border-top: 1px solid var(--thin); }
-.all-maps li > a { display: grid; grid-template-columns: minmax(0, 1fr) 160px 90px 80px; align-items: center; gap: 12px; min-height: 50px; padding: 6px 14px; color: inherit; text-decoration: none; }
-.all-maps li > a:hover { background: #2f293c; }
-.all-maps :is(b, small) { display: block; }
-.all-maps b { font-weight: 500; }
-.all-maps small { color: var(--soft); font-size: inherit; }
-.all-maps i { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-.all-maps .runs { text-align: right; }
 
 @media (max-width: 1240px) {
   .guide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 260px; }
@@ -66,9 +52,4 @@
   .dangers button :is(.bar, .deaths) { display: none; }
   .who b { display: block; font-size: 16px; }
   .teams a { padding: 13px 14px; font-size: 15px; }
-  .party .class-tile { width: 20px; font-size: 10px; }
-  .all-maps { padding: 14px 0 30px; }
-  .all-maps > :is(h1, p) { margin-inline: 14px; }
-  .all-maps li > a { grid-template-columns: minmax(0, 1fr) auto; }
-  .all-maps .runs, .all-maps .party { display: none; }
 }

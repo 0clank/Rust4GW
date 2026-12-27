@@ -72,14 +72,30 @@ export interface MeasuredFoe {
   skills: Share[];
 }
 
+/** A build for the player with the heroes of the best known team. */
+export interface MeasuredPlayer extends Pick<MeasuredTeam, "runs" | "cleared" | "deaths" | "seconds" | "left"> {
+  /** See `playerBuilds` in known.ts. */
+  key: string;
+  profession: string;
+}
+
+export interface Players {
+  /** The maps that they played, by their parts of the address. */
+  maps: string[];
+  /** Of each class the best one first. */
+  builds: MeasuredPlayer[];
+}
+
 export interface Overview {
   /** By the part of the address of each map. */
   maps: Record<string, { runs: number; party: number; isPart?: boolean; best: MeasuredTeam }>;
+  /** Who is left of a team in a party of four or six, by the key of the team. */
+  smaller: Record<string, Record<string, number[]>>;
   /** By name. */
   foes: Record<string, MeasuredFoe>;
 }
 
-const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json"]);
+const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json", "./players.json"]);
 
 export const isMeasured = (map: string) => `./maps/${map}.json` in files;
 
@@ -89,4 +105,5 @@ const read = async <T,>(name: string) => {
 };
 /** Nothing if nobody can play there yet. */
 export const loadMeasured = (map: string) => read<MeasuredMap>(`./maps/${map}.json`);
+export const loadPlayers = () => read<Players>("./players.json");
 export const loadOverview = () => read<Overview>("./overview.json");

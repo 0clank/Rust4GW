@@ -1,6 +1,7 @@
 // What the runs of all teams on a map come to.
 
 import type { Death } from "../../src/build-editor/runs";
+import { better } from "../../src/measured/results";
 import type { Danger, Help, MeasuredFoe, MeasuredMap, MeasuredTeam, Share } from "../../src/measured/measured";
 
 /** What is kept of a simulated run. */
@@ -76,11 +77,6 @@ export function sumOfTeam({ key, name, classes, from, runs }: PlayedTeam): Measu
     left: Math.round(mean(runs.map((it) => it.left))),
   };
 }
-
-/** Whoever nearly always clears the map comes first, and of those the ones with fewer deaths. One lucky run counts less than ten good ones. */
-// Laplace's rule: https://en.wikipedia.org/wiki/Rule_of_succession
-const chance = ({ cleared, runs }: MeasuredTeam) => (cleared + 1) / (runs + 2);
-export const better = (a: MeasuredTeam, b: MeasuredTeam) => chance(b) - chance(a) || a.left - b.left || a.deaths - b.deaths || (a.seconds ?? 0) - (b.seconds ?? 0) || a.key.localeCompare(b.key);
 
 /** The group with this kind of foe that is the nearest to the fight. Without one, somebody has followed the party from far away. */
 export function groupOf(groups: readonly Group[], [x, y]: [number, number], by: string | null): Group | null {
@@ -159,7 +155,7 @@ export function thinned(way: [number, number][], most = STRAIGHT): [number, numb
 
 export function sumOfMap(map: number, party: number, played: PlayedTeam[], groups: readonly Group[], nameOf: (skill: number) => string): MeasuredMap {
   const teams = played.filter((it) => it.runs.length > 0).map((it) => ({ team: it, sum: sumOfTeam(it) }));
-  teams.sort((a, b) => better(a.sum, b.sum));
+  teams.sort((a, b) => better(a.sum, b.sum) || a.sum.key.localeCompare(b.sum.key));
   const runs = teams.flatMap((it) => it.team.runs);
   const isPart = runs.every((it) => !isCleared(it)) && runs.filter((it) => it.wipes === 0).length * 2 > runs.length;
   const whole = (teams[0]?.team.runs ?? []).filter(isCleared).sort((a, b) => a.seconds - b.seconds);

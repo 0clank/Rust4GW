@@ -21,7 +21,8 @@ import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
 import { candidates, knownTeam } from "../measured/known";
 import { Bar, useMaps } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
-import { nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
+import { linkTo as linkToPage, nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
+import { Sign } from "../site/ui";
 
 /** What a phone shows. With more room, only the supplies and the simulation make a difference. */
 const VIEWS = { party: "Team", skills: "Skills", member: "Gear", supplies: "Buffs", simulation: "Results" } as const;
@@ -259,6 +260,19 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
       </button>
     </>
   );
+  // What the other pages can do for this team
+  const others = (
+    <>
+      <a class="button to-page" href={linkToPage("team-finder", null, { map: maps?.find((it) => it.id === team.map)?.slug, mode: team.mode })} title="Find a better team">
+        <Sign of="cup" />
+        <span>Find a better team</span>
+      </a>
+      <a class="button to-page" href={linkToPage("foes", null, { elite: "my-team", mode: "hard" })} title="Where to get the elites">
+        <Sign of="search" />
+        <span>Where to get the elites</span>
+      </a>
+    </>
+  );
   const files = (
     <>
       <button type="button" onClick={download}>
@@ -310,6 +324,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                   {isEditing ? "Copy link" : "Copy link to this simulation"}
                 </button>
                 {files}
+                {others}
               </Menu>
               {act}
             </>
@@ -340,6 +355,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               >
                 {files}
               </Menu>
+              {others}
               <span class="gap" />
               <Warnings warnings={warnings} />
               <Menu

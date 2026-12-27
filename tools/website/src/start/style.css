@@ -41,6 +41,11 @@ body { min-height: 100dvh; }
 .bars > div > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--condensed); }
 .bars .picture { width: 100%; font-size: 10px; }
 
+.ranks { display: grid; gap: 9px; padding: 16px 14px; }
+.ranks > div { display: grid; grid-template-columns: 156px 1fr; align-items: center; gap: 12px; }
+.ranks i { height: 8px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--part) 100% no-repeat var(--thin); }
+.ranks .is-fair { background-image: linear-gradient(var(--gold), var(--gold)); }
+
 .gold { display: grid; gap: 13px; padding: 18px; }
 .gold > div { display: grid; grid-template-columns: minmax(0, 104px) 1fr; align-items: center; gap: 10px; }
 .gold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--condensed); }

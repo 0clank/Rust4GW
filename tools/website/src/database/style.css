@@ -26,11 +26,6 @@ body { min-height: 100dvh; }
 .lines small { color: var(--soft); font-size: inherit; font-variant-numeric: tabular-nums; }
 .lines button:hover:not(:disabled) { background: #2f293c; }
 .lines button[aria-pressed="true"] { color: var(--accent); background: var(--chosen); box-shadow: inset 2px 0 var(--accent); }
-.classes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-.classes button { justify-content: center; min-height: 26px; padding: 0; font-size: 12px; font-weight: 600; color: #fff; background: color-mix(in oklab, var(--of) 56%, #1c1826); border: 0; }
-.classes button:hover:not(:disabled) { background: color-mix(in oklab, var(--of) 76%, #1c1826); }
-.classes.is-chosen button:not([aria-pressed="true"]) { opacity: 0.4; }
-.classes button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 
 .levels { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .levels > :last-child { text-align: right; }
@@ -115,8 +110,6 @@ tr:hover > td.open .button:first-child:not(:last-child) { color: var(--on-accent
   .lines { grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
   .lines button { min-height: 42px; padding: 0 12px; background: var(--raised); border-radius: 3px; }
   .lines button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
-  .classes { gap: 7px; }
-  .classes button { min-height: 40px; font-size: 14px; }
   .part .check { min-height: 38px; }
   .levels { grid-template-columns: 22px 1fr 22px; }
   .levels > div { height: 40px; }

@@ -6,7 +6,7 @@ import { Board, Dots, type Point } from "../site/board";
 import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { TEAM } from "../site/bar";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
-import { keep, linkTo, nameOfMap, readKept, readOpen } from "../site/now";
+import { keep, linkTo, nameOfMap, readOpen } from "../site/now";
 import { isThere } from "../site/pages";
 import { SkillTile, Tabs, useNarrow } from "../site/ui";
 import { capital, count } from "../site/words";
@@ -16,19 +16,13 @@ import type { FoeFiles } from "./foes";
 import { canCapture, isAt, says, type FoeRow } from "./model";
 import { shortestTour } from "./tour";
 import { listed } from "./words";
+import { OWNED, readOwned } from "./owned";
 
 /** A mission takes longer than a walk from an outpost. */
 const MISSION = 1;
 
 export type EliteChoice = "my-team" | "missing" | "all";
 const NAMES: Record<EliteChoice, string> = { "my-team": "For my team", missing: "I don't have yet", all: "All" };
-
-/** The part of the ticks that other pages read as well: the slugs of the skills. */
-export const OWNED = "site.elites";
-export const readOwned = (): Set<string> => {
-  const kept = readKept(OWNED);
-  return new Set(Array.isArray(kept) ? kept.map(String) : []);
-};
 
 interface Group {
   skill: SkillOf;
@@ -107,11 +101,13 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
   }, [rows, isHard]);
 
   const skill = address.get("skill");
+  // Those of a team in the team finder
+  const only = address.get("skills")?.split(".") ?? null;
   const { wanted } = byPlace;
   const groups = useMemo(() => {
     const isIn = (it: Group) => (which === "my-team" ? ofTeam.has(it.slug) : which === "missing" ? !owned.has(it.slug) : true);
     return all.flatMap((group) => {
-      if (!isIn(group) || (skill !== null && group.slug !== skill)) return [];
+      if (!isIn(group) || (skill !== null && group.slug !== skill) || (only && !only.includes(group.slug))) return [];
       if (profession !== null && group.skill.profession !== profession) return [];
       const captures = group.captures.filter(
         ({ row, map, when }) =>
@@ -121,7 +117,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
       );
       return captures.length > 0 ? [{ ...group, captures }] : [];
     });
-  }, [all, which, ofTeam, owned, skill, profession, most, chosen.text, wanted.campaign, wanted.region, wanted.map]);
+  }, [all, which, ofTeam, owned, skill, address, profession, most, chosen.text, wanted.campaign, wanted.region, wanted.map]);
 
   // One does not go for what one has
   const stops = useMemo(() => tourOf(groups.filter((it) => !owned.has(it.slug))), [groups, owned]);
@@ -141,9 +137,10 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
 
   const bosses = new Set(groups.flatMap((it) => it.captures.map(({ row }) => row.foe.slug))).size;
   const chips: Chip[] = [
-    { name: "Elite to capture", clear: { elite: null, when: null, continent: null, skill: null } },
+    { name: "Elite to capture", clear: { elite: null, when: null, continent: null, skill: null, skills: null } },
     ...(which === "all" ? [] : [{ name: NAMES[which], clear: { elite: "all" } }]),
     ...(skill ? [{ name: all.find((it) => it.slug === skill)?.skill.name ?? skill, clear: { skill: null } }] : []),
+    ...(only ? [{ name: `The ${only.length} of a team`, clear: { skills: null } }] : []),
     ...(profession ? [{ name: capital(profession), clear: { class: null } }] : []),
     ...byPlace.chips,
     ...(most === COSTS.seldom ? [] : [{ name: most === 0 ? "Always there" : "Without seldom ones", clear: { when: null } }]),

@@ -10,7 +10,7 @@ import { lastDone, linkTo, readNow } from "../site/now";
 import { SHOWN, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, GuidePreview, MapPreview, SYMBOLS, TeamPreview } from "./previews";
+import { FarmPreview, GuidePreview, MapPreview, RankingPreview, SYMBOLS, TeamPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof SHOWN)[number]["tools"][number];
@@ -45,6 +45,7 @@ function useShown(): Shown | null {
 
 const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ComponentChildren>> = {
   "build-editor": ({ start }) => <TeamPreview skills={start.skills} />,
+  "team-finder": ({ guide }) => guide && <RankingPreview guide={guide} />,
   "map-viewer": ({ start, ground }) => ground && <MapPreview ground={ground} foes={start.map.foes} />,
   "vanquish-guide": ({ guide }) => guide && <GuidePreview guide={guide} />,
   "farm-finder": ({ start }) => <FarmPreview farms={start.farms} />,

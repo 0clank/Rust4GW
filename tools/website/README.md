@@ -8,6 +8,7 @@ them. The map, the mode and all filters are in the address, so everything can be
 |---|---|
 | `/` | The start page, with one search for everything |
 | `/build-editor` | [Build editor](#build-editor) |
+| `/team-finder` | [Team finder](#team-finder) |
 | `/map-viewer` | [Map viewer](src/map-viewer/README.md) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
@@ -57,6 +58,16 @@ this pet or this NPC. It shows one map or the whole continent, and all maps with
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
 does not say how often a foe drops something. Exact places are only known on maps that were recorded.
 
+## Team finder
+
+Which team clears a map best, of those that somebody can put together: `/team-finder?map=wajjun-bazaar&play=mesmer&without=miku`. The classes one
+plays, the heroes and the skills are in the address, and stay in the browser. A hero that is missing is replaced by another one of its class or by a
+mercenary, and a class that one does not play by the best build for one's own.
+
+The list is there at once, from the runs of the [vanquish guide](#vanquish-guide). "Find the best team" plays more in the browser of the visitor: all
+teams 3 times, the best 24 ten times, and the best 5 fifty times, other runs than those that were measured. "And change them" goes on from the best one
+until somebody stops it: it swaps a build or a skill, and keeps what is surely better. What it played stays in the browser.
+
 ## Vanquish guide
 
 What kills teams on a map in hard mode, what helps against it, and which teams clear it. The numbers are from the simulation: all teams of the
@@ -70,6 +81,7 @@ has nothing else to do. It takes two hours, and goes on where it was stopped:
 ```bash
 cargo build -p mcp --release
 rm -r ../../logs/measured      # the runs from before the change
+npm run measure -- --players   # builds for the player, for the team finder
 npm run measure                # or for some maps only, by number: npm run measure -- 239 198
 ```
 

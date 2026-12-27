@@ -2,8 +2,8 @@
 
 import type { Game } from "../build-editor/numbers";
 import { teamOf, type Experiments } from "../build-editor/experiments";
-import { teamFrom, type Presets } from "../build-editor/presets";
-import { newTeam, type Team } from "../build-editor/team";
+import { memberFrom, teamFrom, type Presets } from "../build-editor/presets";
+import { newTeam, type Member, type Team } from "../build-editor/team";
 import { slugOf } from "../site/data";
 
 export interface Candidate {
@@ -42,8 +42,45 @@ export function candidates(game: Game, presets: Presets, experiments: Experiment
   return all.map((team) => ({ key: slugOf(team.name), team }));
 }
 
+/** A way to play a class oneself, with any heroes. */
+export interface PlayerBuild {
+  /** Such as "vow-of-strength-2" for the second one with this name. It stays the same for as long as the presets do. */
+  key: string;
+  name: string;
+  member: Member;
+}
+
+/** All builds for the player: our own, those of the teams, and those of the PvX wiki. */
+export function playerBuilds(game: Game, presets: Presets, experiments: Experiments): PlayerBuild[] {
+  const all = [
+    ...experiments.builds,
+    ...presets.teams.flatMap(({ name, player }) => (player ? [{ name: `the player of ${name}`, build: player }] : [])),
+    ...presets.builds,
+  ];
+  const times = new Map<string, number>();
+  const seen = new Set<string>();
+  return all.flatMap(({ name, build }) => {
+    const { hero: _, ...own } = build;
+    const member = memberFrom(game, own);
+    const sign = JSON.stringify([member.profession, member.skills, member.points, member.main]);
+    if (seen.has(sign)) return [];
+    seen.add(sign);
+    const slug = slugOf(name);
+    const before = times.get(slug) ?? 0;
+    times.set(slug, before + 1);
+    return [{ key: before === 0 ? slug : `${slug}-${before + 1}`, name, member }];
+  });
+}
+
 /** Only with these members, in the order of the whole team, if there are any. */
 const only = ({ team }: Candidate, members: number[]): Team => ({ ...team, name: `${team.name}, for ${members.length}`, members: members.map((at) => team.members[at]!) });
+
+/** The smaller team with these members. */
+export const shrunk = (candidate: Candidate, members: number[]): Candidate => ({
+  key: `${candidate.key}-for-${members.length}`,
+  team: only(candidate, members),
+  from: { key: candidate.key, members },
+});
 
 /** The team of a link from another page: `linkToTeam` in links.ts. */
 export function knownTeam(all: Candidate[], key: string, members: number[] | null): Team | null {
@@ -67,5 +104,5 @@ export function smaller({ key, team }: Candidate, most: number, worth: Worth[]):
   const healing = [...heroes].sort(by("healing")).slice(0, healers);
   const fighting = heroes.filter((it) => !healing.includes(it)).sort(by("damage")).slice(0, most - 1 - healers);
   const kept = [0, ...healing, ...fighting].sort((a, b) => a - b);
-  return { key: `${key}-for-${most}`, team: only({ key, team }, kept), from: { key, members: kept } };
+  return shrunk({ key, team }, kept);
 }

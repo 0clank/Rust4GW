@@ -1,0 +1,97 @@
+.finder { display: grid; grid-template-columns: 300px minmax(0, 1fr) 356px; gap: var(--gap); height: calc(100dvh - var(--bar)); padding: var(--gap); }
+.finder > .pane { min-height: 0; }
+
+.haves { flex: 1; display: grid; align-content: start; gap: 16px; min-height: 0; padding: 12px; overflow: auto; }
+.with-count { display: flex; justify-content: space-between; }
+.with-count span { font-variant-numeric: tabular-nums; }
+.heroes { display: grid; gap: 4px; }
+.heroes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.heroes .class-tile { width: 24px; }
+.heroes button { min-height: 24px; padding: 0 7px; font-family: var(--condensed); font-weight: 400; background: var(--chosen); border-color: transparent; }
+.heroes button[aria-pressed="false"] { color: var(--soft); text-decoration: line-through; background: none; border-color: var(--field); }
+.mercenaries { display: flex; align-items: center; gap: 6px; }
+.mercenaries > span { flex: 1; }
+.mercenaries button { justify-content: center; width: 28px; min-height: 26px; padding: 0; font-size: 16px; }
+.mercenaries b { width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.tries { display: grid; grid-template-columns: 1fr 1fr; }
+.tries button { justify-content: center; min-height: 34px; }
+.part > a { justify-self: start; margin-left: 23px; }
+.go { flex: none; padding: 10px 12px; border-top: 1px solid var(--line); }
+.go > button { justify-content: center; width: 100%; min-height: 42px; font-size: 14px; }
+
+.finder .intro { display: flex; align-items: center; gap: 12px; padding: 9px 12px; }
+.finder .intro h1 { font-size: 16px; white-space: nowrap; }
+.finder .intro .quiet { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy { margin-left: auto; white-space: nowrap; }
+.rounds { display: flex; border-block: 1px solid var(--line); }
+.rounds li { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 12px; color: var(--soft); white-space: nowrap; overflow: hidden; }
+.rounds li + li { border-left: 1px solid var(--line); }
+.rounds b { color: var(--ink); font-weight: 600; }
+.rounds span { flex: none; display: grid; place-items: center; width: 22px; height: 22px; font-weight: 600; color: var(--ink); background: var(--raised); border-radius: 50%; }
+.rounds .is-done span { color: var(--on-accent); background: var(--accent); }
+.progress { display: grid; gap: 7px; padding: 9px 12px; background: var(--chosen); border-bottom: 1px solid var(--line); }
+.progress.wrong { color: var(--bad); }
+.progress .bar { width: 100%; }
+
+.finder .bar { --of: var(--accent); display: inline-block; vertical-align: middle; width: 52px; height: 5px; margin-right: 9px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
+.finder .bar.is-fair { --of: var(--gold); }
+.finder .share { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.finder td.name { width: 100%; max-width: 0; }
+.finder td.name button { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 500; }
+.finder td.name small { margin-left: 8px; font-weight: 400; color: var(--soft); }
+.finder tr.is-chosen { background: var(--chosen); }
+.finder tr.is-chosen > td:first-child { box-shadow: inset 2px 0 var(--accent); }
+.finder tr.is-out { color: var(--soft); cursor: default; }
+
+.members { flex: 1; min-height: 0; overflow: auto; }
+.members > ul:not(.changes) > li { display: grid; gap: 6px; padding: 8px 12px 9px; border-bottom: 1px solid var(--thin); }
+.members li b { margin-right: 8px; font-weight: 600; }
+.members li small { color: var(--soft); font-size: inherit; }
+.skills { display: flex; gap: 4px; }
+.skills .picture { width: 32px; }
+.changes { padding: 9px 12px; background: var(--chosen); }
+.changes li::before { content: "+ "; color: var(--accent); }
+.finder .line { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--thin); }
+.finder .line > span:not(.skills) { flex: 1; min-width: 0; }
+.finder .line > svg { flex: none; color: var(--bad); }
+.finder .line > a { white-space: nowrap; }
+.finder .line .skills { flex-wrap: wrap; }
+.finder .line .picture { width: 28px; }
+.finder .card-buttons { grid-template-columns: 1.7fr 1fr; border-top: 1px solid var(--line); }
+
+@media (max-width: 1240px) {
+  .finder { grid-template-columns: 260px minmax(0, 1fr) 300px; }
+  .members .skills .picture { width: 28px; }
+}
+@media (max-width: 900px) {
+  .finder { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .finder > .pane { flex: 1; border-radius: 0; }
+  .finder > .scrolls { overflow: auto; }
+  .haves { gap: 20px; padding: 16px 14px 24px; }
+  .heroes { gap: 8px; }
+  .heroes li { gap: 7px; }
+  .heroes .class-tile { width: 32px; }
+  .heroes button { min-height: 40px; padding: 0 11px; font-size: 15px; }
+  .mercenaries button { width: 46px; min-height: 42px; font-size: 20px; }
+  .mercenaries b { width: 34px; font-size: 17px; }
+  .tries button { min-height: 46px; }
+  .part > a { padding: 8px 0; }
+  .go { background: var(--pane); }
+  .go > button { min-height: 48px; font-size: 15px; }
+  .finder .intro { flex-wrap: wrap; gap: 4px 12px; padding: 12px 14px; background: var(--deep); }
+  .finder .intro .quiet { flex-basis: 100%; }
+  .copy { min-height: 44px; }
+  .finder .progress { flex-basis: 100%; background: none; border: 0; padding: 4px 0 0; }
+  .cards button, .cards .is-out { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; width: 100%; padding: 13px 14px; font-weight: 400; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--thin); border-radius: 0; }
+  .cards button.is-chosen { background: var(--chosen); box-shadow: inset 3px 0 var(--accent); }
+  .cards b { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cards b + b { text-align: right; }
+  .cards b.is-good { color: var(--accent); }
+  .cards b.is-fair { color: var(--gold); }
+  .cards small { align-self: center; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .cards .changed { grid-column: 1 / -1; }
+  .scrolls > .plain { display: block; width: 100%; padding: 16px 14px 24px; text-align: center; }
+  .members { overflow: visible; }
+  .members .skills .picture { width: min(38px, 10.500vw); }
+  .finder .card-buttons { grid-template-columns: 1fr; }
+}
