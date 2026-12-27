@@ -5,11 +5,11 @@
 
 use std::time::Duration;
 
-use gw_core::{SkillId, range};
+use gw_core::{Profession, SkillId, range};
 
 use super::World;
-use super::choose::SAME_FIGHT;
-use crate::fight::{Aim, Condition, Deed, Does, SkillKind, To};
+use super::choose::{SAME_FIGHT, is_fighter, is_hex};
+use crate::fight::{Aim, Condition, Deed, Does, Gives, SkillKind, To};
 use crate::scenario::SimSkill;
 use crate::unit::Unit;
 
@@ -61,6 +61,67 @@ pub(super) fn rank_of_allies(skill: SkillId) -> Option<Rank> {
         _ => return None,
     };
     Some(rank)
+}
+
+/// The rule of a skill about which foe it is for, if it has one. Those of Empathy and Mistrust are in [`super::choose`].
+pub(super) fn rank_of_foes(skill: SkillId) -> Option<Rank> {
+    let rank: Rank = match skill.0 {
+        // Clumsiness, Ineptitude, Wandering Eye
+        43 | 47 | 2056 => |_, _, foe| Some(u8::from(!is_fighter(foe))),
+        // Blinding Surge
+        1367 => |world, _, foe| match is_fighter(foe) {
+            true => Some(u8::from(!world.is_attacking(foe))),
+            false => Some(2),
+        },
+        // Backfire: https://wiki.guildwars.com/wiki/Hero_behavior
+        28 => |_, _, foe| match is_healer(foe) {
+            true => Some(0),
+            false => Some(if is_fighter(foe) { 2 } else { 1 }),
+        },
+        // Arcane Conundrum
+        36 => |world, _, foe| match is_healer(foe) {
+            _ if is_fighter(foe) => None,
+            true => Some(0),
+            false => {
+                let mut beside = world.others_near(foe, range::exact::ADJACENT);
+                Some(if beside.next().is_some() { 1 } else { 2 })
+            }
+        },
+        // Wastrel's Worry, Wastrel's Demise, Signet of Weariness
+        50 | 1335 | 59 => |_, _, foe| Some(u8::from(is_fighter(foe))),
+        // Shame: https://wiki.guildwars.com/wiki/Hero_behavior
+        51 => |_, _, foe| {
+            let mut skills = foe.skills.iter();
+            skills
+                .any(|it| it.skill.aim.is_ally() && it.skill.kind.is_spell())
+                .then_some(0)
+        },
+        // Defile Enchantments, Desecrate Enchantments
+        1070 | 112 => |_, _, foe| foe.is_enchanted().then_some(0),
+        // Signet of Twilight
+        1648 => |_, _, foe| foe.staying.iter().any(is_hex).then_some(0),
+        // Teinai's Crystals
+        1099 => |_, _, foe| Some(u8::from(!foe.has_hex_of("Water Magic"))),
+        // Wither
+        125 => |_, _, foe| Some((foe.energy_part().clamp(0.0, 1.0) * 4.0) as u8),
+        // Parasitic Bond and Life Siphon, for as many as possible
+        99 | 109 => |_, _, _| Some(0),
+        _ => return None,
+    };
+    Some(rank)
+}
+
+/// Whether a skill waits until there is nothing better to do.
+pub(super) fn comes_last(skill: SkillId, foe: &Unit) -> bool {
+    match skill.0 {
+        // Cleave, Executioner's Strike, Keen Chop, Mighty Blow, Penetrating Blow, Penetrating Chop
+        335 | 336 | 2009 | 351 | 339 | 1136 => true,
+        // Axe Rake
+        334 => !foe.has(Condition::DeepWound),
+        // Blinding Surge
+        1367 => !is_fighter(foe),
+        _ => false,
+    }
 }
 
 /// Whom of those who are hurt a healing skill is rather for.
@@ -172,6 +233,55 @@ fn moment_of(skill: SkillId) -> Option<Moment> {
         1031 => |_, own, _| own.health_part() < 0.3,
         // Mirage Cloak
         1500 => |world, own, _| world.is_under_attack(own),
+        // Belly Smash, Crushing Blow, Pulverizing Smash, Renewing Smash
+        350 | 352 | 2008 | 994 => |world, _, foe| world.is_down(foe),
+        // Heavy Blow
+        359 => |_, _, foe| foe.has(Condition::Weakness),
+        // Agonizing Chop, Axe Twist
+        1403 | 342 => |_, _, foe| foe.has(Condition::DeepWound),
+        // Dismember
+        337 => |_, _, foe| !foe.has(Condition::DeepWound),
+        // Swift Chop
+        341 => |_, _, foe| {
+            let blocks = |it: &Gives| matches!(it, Gives::Block(_));
+            !(foe.has(Condition::DeepWound) && foe.all_given().any(|it| blocks(&it)))
+        },
+        // Counter Blow, Spiteful Spirit, Lightning Javelin, Signet of Clumsiness
+        357 | 121 | 230 | 1657 => |world, _, foe| world.is_attacking(foe),
+        // Hammer Bash
+        331 => |_, own, _| own.attacks_faster(),
+        // Flurry, Rage of the Ntouka
+        344 | 1408 => |_, _, _| false,
+        // Charging Strike
+        1405 => |_, own, _| own.is_moving(),
+        // Flail
+        1404 => |world, own, _| {
+            let foe = own.attacked.and_then(|it| world.find(it));
+            let foe = foe.map(|it| &world.units[it]);
+            foe.is_some_and(|it| world.is_down(it) || !it.is_moving())
+        },
+        // Rodgort's Invocation
+        189 => |world, _, foe| {
+            foe.health_part() < 0.25 || world.others_near(foe, range::exact::NEARBY).count() > 0
+        },
+        // Earthquake, Dragon's Stomp
+        170 | 1086 => |world, _, foe| {
+            let near = world.others_near(foe, range::exact::NEARBY);
+            world.is_attacking(foe) && near.filter(|it| world.is_attacking(it)).count() >= 2
+        },
+        // Icy Veins
+        821 => |_, _, foe| foe.health_part() < 0.83,
+        // Dark Pact
+        133 => |_, own, foe| foe.health_part() < if own.health_part() > 0.5 { 0.8 } else { 0.15 },
+        // Order of Apostasy
+        863 => |world, own, _| {
+            let mut foes = world.foes_within(own, range::exact::SPELL);
+            foes.any(Unit::is_enchanted)
+        },
+        // Winds of Disenchantment
+        1533 => |world, own, _| world.foes_within(own, range::exact::NEARBY).count() >= 2,
+        // Destructive Was Glaive
+        1732 => |world, own, _| world.foes_within(own, range::exact::ADJACENT).count() > 0,
         // Taste of Death
         152 => |_, own, _| own.health_part() < 0.5,
         _ => return None,
@@ -192,7 +302,18 @@ fn heals_all_within(skill: &SimSkill) -> Option<f32> {
     (skill.aim == Aim::Own && far > 0.0).then_some(far)
 }
 
+/// Healers are monks and ritualists, as the wiki has no list of them.
+fn is_healer(unit: &Unit) -> bool {
+    let of = unit.agent.primary;
+    matches!(of, Some(Profession::Monk | Profession::Ritualist))
+}
+
 impl Unit {
+    fn attacks_faster(&self) -> bool {
+        let is_faster = |it: Gives| matches!(it, Gives::FasterAttack(percent) if percent > 0);
+        self.all_given().any(is_faster)
+    }
+
     pub(super) fn has_condition(&self) -> bool {
         self.staying.iter().any(|it| it.stay.condition.is_some())
     }
@@ -239,6 +360,59 @@ impl World {
     /// Whether it has just attacked somebody or used a skill on a foe.
     fn is_fighting(&self, unit: &Unit) -> bool {
         unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now)
+    }
+
+    fn is_down(&self, unit: &Unit) -> bool {
+        unit.down_until > self.now
+    }
+
+    /// Those on the same side as a foe who are this close to it, but not itself.
+    fn others_near(&self, foe: &Unit, far: f32) -> impl Iterator<Item = &Unit> {
+        let near = self.units.near(foe.agent.position, far).map(|(_, it)| it);
+        let (id, side, at) = (foe.id(), foe.side, foe.agent.position);
+        near.filter(move |it| {
+            let is_near = it.agent.position.distance_to(at) <= far;
+            it.id() != id && it.side == side && is_near && it.can_be_hurt()
+        })
+    }
+
+    /// Those whom it can fight this close to it.
+    fn foes_within(&self, own: &Unit, far: f32) -> impl Iterator<Item = &Unit> {
+        let near = self.units.near(own.agent.position, far).map(|(_, it)| it);
+        near.filter(move |it| it.is_against(own) && it.can_be_hurt() && it.distance_to(own) <= far)
+    }
+
+    /// The foe that a skill with a rule about foes is for. Heroes stay with their target if nobody comes before it, but a hex that waits for
+    /// something goes on anybody, like the recorded ones that [`Self::other_aim`] tells about.
+    pub(super) fn foe_by_rank(
+        &mut self,
+        (index, aim): (usize, usize),
+        skill: &SimSkill,
+        rank: Rank,
+        is_for_anybody: bool,
+    ) -> Option<usize> {
+        let own = &self.units[index];
+        let near = self.units.near(own.agent.position, skill.range);
+        let is_free = |it: usize, unit: &Unit| {
+            (unit.has_joined_fight() || it == aim)
+                && unit.is_against(own)
+                && unit.can_be_hurt()
+                && unit.spirit.is_none()
+                && (it == aim || unit.distance_to(own) <= skill.range)
+                && !(skill.kind == SkillKind::Hex && unit.has_from(skill.data.id, None))
+        };
+        let near = near.filter(|(it, unit)| *it != aim && is_free(*it, unit));
+        let target = Some((aim, &self.units[aim])).filter(|(it, unit)| is_free(*it, unit));
+        let ranked = near.chain(target);
+        let ranked = ranked.filter_map(|(it, unit)| Some((rank(self, own, unit)?, it)));
+        let ranked: Vec<_> = ranked.collect();
+        let first = ranked.iter().map(|it| it.0).min()?;
+        let those: Vec<_> = ranked.into_iter().filter(|it| it.0 == first).collect();
+        if !is_for_anybody && those.iter().any(|it| it.1 == aim) {
+            return Some(aim);
+        }
+        let place = self.dice.roll() * those.len() as f32;
+        those.get(place as usize).map(|it| it.1)
     }
 
     /// Those of the party who are alive, itself too.

@@ -275,3 +275,186 @@ fn orison_of_healing_is_used_as_soon_as_nothing_of_it_is_wasted() {
     assert!(is_used(false, orison.clone(), [0.94, 1.0]));
     assert!(!is_used(false, orison, [0.96, 1.0]));
 }
+
+/// Whom of these foes the only hero used its skill on in ten fights of 15 s. The player attacks the first one, which keeps this part of
+/// its health, and begins with a skill on it that does this.
+fn aimed_at(foes: &[Foe], health: f32, begins: Option<Deed>, own: &SimSkill) -> Vec<usize> {
+    let mut on = Vec::new();
+    for seed in 0..10 {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = foes.iter().cloned().fold(map, Map::foe);
+        let deeds = begins.clone().into_iter();
+        let begins = skill(9_001, SkillKind::Other, Aim::Foe, deeds).recharge(LONG);
+        let scenario = Scenario::new(map).player(member([begins]));
+        let sim = scenario.hero(HeroId(1), member([own.clone()])).seed(seed);
+        let sim = sim.start();
+        let foes: Vec<_> = sim.world(|world| world.foes().iter().map(|it| it.id).collect());
+        let (slot, target) = (SkillSlot::new(1).unwrap(), Some(foes[0]));
+        sim.world(|world| world.set_health(foes[0], health));
+        sim.send(&Command::UseSkill { slot, target }).unwrap();
+        sim.sleep(ms(400));
+        sim.send(&Command::Attack(foes[0])).unwrap();
+        for _ in 0..150 {
+            sim.world(|world| world.set_health(foes[0], health));
+            sim.sleep(ms(100));
+        }
+        let hero = sim.world(|world| {
+            let mut party = world.who_fights().filter(|(who, _)| *who == Who::Party);
+            party.nth(1).unwrap().1
+        });
+        on.extend(sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::SkillUsed { by, target, .. } if by == hero => {
+                foes.iter().position(|it| *it == target)
+            }
+            _ => None,
+        }));
+    }
+    on
+}
+
+fn leaves(condition: Condition) -> Option<Deed> {
+    let stay = Stay::condition(condition, LONG);
+    Some(Deed::new(Does::Leaves(stay), To::Target))
+}
+
+fn strikes(id: u32) -> SimSkill {
+    let deed = Deed::new(Does::StrikeHarder(1), To::Target);
+    skill(id, SkillKind::Attack, Aim::Foe, [deed])
+}
+
+fn hurts(id: u32) -> SimSkill {
+    let hurts = Deed::new(Does::Damage(1, None), To::Target);
+    skill(id, SkillKind::Spell, Aim::Foe, [hurts])
+}
+
+fn hexes(id: u32) -> SimSkill {
+    let stay = Stay::new(ms(500)).gives(Gives::HealthPips(-1.0));
+    let hexes = Deed::new(Does::Leaves(stay), To::Target);
+    skill(id, SkillKind::Hex, Aim::Foe, [hexes])
+}
+
+#[test]
+fn attack_skills_wait_until_the_foe_is_as_they_need_it() {
+    let down = || Some(Deed::new(Does::KnockDown(LONG), To::Target));
+    let is_used = |begins, id| !aimed_at(&[foe(false)], 1.0, begins, &strikes(id)).is_empty();
+    for (name, id, needs) in [
+        ("Belly Smash", 350, down()),
+        ("Crushing Blow", 352, down()),
+        ("Pulverizing Smash", 2008, down()),
+        ("Renewing Smash", 994, down()),
+        ("Heavy Blow", 359, leaves(Condition::Weakness)),
+        ("Agonizing Chop", 1403, leaves(Condition::DeepWound)),
+        ("Axe Twist", 342, leaves(Condition::DeepWound)),
+    ] {
+        assert!(is_used(needs, id), "{name}");
+        assert!(!is_used(None, id), "{name}");
+    }
+    // Dismember
+    assert!(is_used(None, 337));
+    assert!(!is_used(leaves(Condition::DeepWound), 337));
+    // Hammer Bash, without anything that makes attacks faster
+    assert!(!is_used(None, 331));
+}
+
+/// Counter Blow, Spiteful Spirit and Lightning Javelin. The last one also stops attacks, but nobody waits with it for a spell.
+#[test]
+fn some_skills_are_only_for_foes_who_attack() {
+    let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let stops = stops.against([Against::Attacking]);
+    let harms = Deed::new(Does::Damage(1, None), To::Target);
+    let javelin = skill(230, SkillKind::Spell, Aim::Foe, [harms, stops]);
+    for own in [strikes(357), hexes(121), javelin] {
+        assert!(!aimed_at(&[foe(true)], 1.0, None, &own).is_empty());
+        assert!(aimed_at(&[foe(false)], 1.0, None, &own).is_empty());
+    }
+}
+
+#[test]
+fn some_skills_wait_until_the_foe_has_lost_enough_health() {
+    for (name, own, below) in [
+        ("Icy Veins", hexes(821), 0.83),
+        ("Dark Pact", hurts(133), 0.8),
+        ("Rodgort's Invocation", hurts(189), 0.25),
+    ] {
+        let used = |part| aimed_at(&[foe(false)], part, None, &own).len();
+        assert!(used(below - 0.02) > 0, "{name}");
+        assert_eq!(used(below + 0.02), 0, "{name}");
+    }
+}
+
+#[test]
+fn skills_for_several_foes_wait_until_they_stand_together() {
+    let at = |x: f32, attacks| {
+        let reach = if attacks { 1_200.0 } else { 50.0 };
+        let foe = Foe::at(x, 0.0).health(MUCH).notices(5_000.0).reach(reach);
+        foe.fighter(unarmed().speed(0.0))
+    };
+    let rodgorts_invocation = |x| {
+        let foes = [at(800.0, false), at(x, false)];
+        aimed_at(&foes, 1.0, None, &hurts(189)).len()
+    };
+    assert!(rodgorts_invocation(1_000.0) > 0);
+    assert_eq!(rodgorts_invocation(1_100.0), 0);
+    // Earthquake
+    let earthquake = |third, attacks| {
+        let foes = [at(800.0, attacks), at(850.0, attacks), at(third, attacks)];
+        aimed_at(&foes, 1.0, None, &hurts(170)).len()
+    };
+    assert!(earthquake(750.0, true) > 0);
+    assert_eq!(earthquake(1_100.0, true), 0);
+    assert_eq!(earthquake(750.0, false), 0);
+}
+
+#[test]
+fn some_skills_look_for_fighters_and_others_for_casters() {
+    use Profession::{Elementalist, Monk, Warrior};
+    let of = |professions: &[Profession]| -> Vec<Foe> {
+        let foes = professions.iter();
+        foes.map(|it| foe(true).profession(*it)).collect()
+    };
+    for (name, id, wanted, others) in [
+        ("Clumsiness", 43, Warrior, vec![Elementalist, Monk]),
+        ("Blinding Surge", 1367, Warrior, vec![Elementalist]),
+        ("Wastrel's Worry", 50, Elementalist, vec![Warrior]),
+        ("Signet of Weariness", 59, Monk, vec![Warrior]),
+        ("Backfire", 28, Monk, vec![Elementalist, Warrior]),
+    ] {
+        let own = hexes(id);
+        let mut all = others.clone();
+        all.push(wanted);
+        let on = aimed_at(&of(&all), 1.0, None, &own);
+        let is_wanted = |it: &usize| *it == others.len();
+        assert!(!on.is_empty() && on.iter().all(is_wanted), "{name}: {on:?}");
+        // With nobody else there they are used all the same
+        assert!(
+            !aimed_at(&of(&others), 1.0, None, &own).is_empty(),
+            "{name}"
+        );
+    }
+    // But Arcane Conundrum is not for fighters
+    assert!(aimed_at(&of(&[Warrior]), 1.0, None, &hexes(36)).is_empty());
+    assert!(!aimed_at(&of(&[Elementalist]), 1.0, None, &hexes(36)).is_empty());
+}
+
+/// Both hurt as much, but Cleave comes after others: https://wiki.guildwars.com/wiki/Cleave
+#[test]
+fn skills_with_lower_priority_give_way_to_others() {
+    let used = |id: u32| {
+        let mut both = [0, 0];
+        for seed in 0..20 {
+            let hero = member([strikes(id).recharge(LONG), strikes(9_003).recharge(LONG)]);
+            let sim = party(1, foe(false), [member([]), hero]).seed(seed).start();
+            let foe = sim.world(|world| world.foes()[0].id);
+            sim.send(&Command::Attack(foe)).unwrap();
+            sim.sleep(ms(15_000));
+            let first = sim.log().into_iter().find_map(|it| match it.what {
+                Happened::SkillUsed { skill, .. } => Some(skill.0),
+                _ => None,
+            });
+            both[usize::from(first == Some(9_003))] += 1;
+        }
+        both
+    };
+    let [cleave, other] = used(335);
+    assert!(other > 2 * cleave, "{cleave} {other}");
+}

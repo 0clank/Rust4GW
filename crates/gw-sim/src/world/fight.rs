@@ -2213,7 +2213,7 @@ impl World {
             OnlyIf::HexOf(of) => target.is_some_and(|it| self.units[it].has_hex_of(of)),
             OnlyIf::NoHexOf(of) => target.is_some_and(|it| !self.units[it].has_hex_of(of)),
             OnlyIf::NothingRemoved => done.removed == 0,
-            OnlyIf::TargetAttacks => target.is_some_and(|it| self.is_attacking(it)),
+            OnlyIf::TargetAttacks => target.is_some_and(|it| self.is_attacking(&self.units[it])),
             OnlyIf::InterruptedAttack => done.interrupted_attack,
             OnlyIf::LessHealth => target.is_some_and(|it| own.health < self.units[it].health),
             OnlyIf::Critical => own.last_critical,
@@ -2334,8 +2334,7 @@ impl World {
         })
     }
 
-    fn is_attacking(&self, index: usize) -> bool {
-        let unit = &self.units[index];
+    pub(super) fn is_attacking(&self, unit: &Unit) -> bool {
         matches!(unit.doing, Doing::Attack(_)) && unit.next_hit > self.now
             || unit.uses_attack_skill()
     }
@@ -2346,7 +2345,7 @@ impl World {
         let has_kind = |kind| unit.staying.iter().any(|it| it.kind == kind);
         let is = |against: &Against| match *against {
             Against::Casting => unit.uses_skill(self.now),
-            Against::Attacking => self.is_attacking(target),
+            Against::Attacking => self.is_attacking(unit),
             Against::Moving => unit.is_moving(),
             Against::NearCorpse(range) => self
                 .units

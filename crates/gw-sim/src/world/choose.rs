@@ -411,7 +411,13 @@ const PREFERS_SPIRIT_LIGHT_BELOW: (f32, f32) = (0.5, 2.0);
 /// And two that they often do not think of although they are of use. With Lamentation ready and a foe in reach it was 15% of what they did
 /// next, 3,101 times, and 30% without this. https://wiki.guildwars.com/wiki/Lamentation only says that a spirit has to be near. Blood is
 /// Power was used 17.5 times in a minute with somebody below half of the energy, and 20 times without this.
-const THINKS_SELDOM_OF: [(SkillId, f32); 2] = [(SkillId(916), 0.38), (SkillId(119), 0.7)];
+const THINKS_SELDOM_OF: [(SkillId, f32); 4] = [
+    (SkillId(916), 0.38),
+    (SkillId(119), 0.7),
+    // Crude Swing and Elemental Resistance: "rarely" on their pages
+    (SkillId(353), 0.1),
+    (SkillId(72), 0.1),
+];
 /// Reviving and interrupting do not wait for that.
 const AT_ONCE: u8 = 1;
 /// Nor do these that often on a foe below half of its health: Signet of Lost Souls, for which
@@ -427,6 +433,7 @@ const HEALING: u8 = 2;
 // Stab: "The AI will use this skill to start an attack chain, without regard to its interruption effect"
 const NOT_TO_INTERRUPT: [SkillId; 2] = [SkillId(409), SkillId(1025)];
 // "Normal mode foe AI will only use this skill to interrupt spells", https://wiki.guildwars.com/wiki/Savage_Shot
+const DISRUPTING_CHOP: SkillId = SkillId(340);
 const SAVAGE_SHOT: SkillId = SkillId(426);
 
 /// Which skills somebody thinks about.
@@ -541,6 +548,9 @@ impl Unit {
                 && matches!(deed.what, Does::Interrupt { .. })
                 && !deed.against.iter().any(of_the_ill)
         };
+        // Lightning Javelin and Signet of Clumsiness stop attacks, for which heroes do not wait like that
+        let of_attacks = |deed: &Deed| deed.against.contains(&Against::Attacking);
+        let stops_attacks = self.is_party() && skill.deeds.iter().any(of_attacks);
         // Foes do not keep those for it that leave a condition too: Broad Head Arrow was their second skill in 20% of the cases.
         // Nor those for adrenaline: 19 of 27 recorded uses of Disrupting Chop were on somebody who used no skill
         let leaves = |deed: &Deed| match &deed.what {
@@ -551,7 +561,9 @@ impl Unit {
             && (skill.data.adrenaline > 0
                 || skill.deeds.iter().any(leaves)
                 || NOT_TO_INTERRUPT.contains(&skill.data.id));
-        !is_for_all && skill.deeds.iter().any(interrupts)
+        // https://wiki.guildwars.com/wiki/Disrupting_Chop: "Heroes will use this skill on recharge"
+        let is_at_once = self.is_party() && skill.data.id == DISRUPTING_CHOP;
+        !is_for_all && !is_at_once && !stops_attacks && skill.deeds.iter().any(interrupts)
     }
 }
 
@@ -660,7 +672,7 @@ fn is_usual(skill: &SimSkill, target: Option<&Unit>) -> bool {
         && (skill.aim != Aim::Foe || target.is_some_and(does_more))
 }
 
-fn is_hex(it: &Staying) -> bool {
+pub(super) fn is_hex(it: &Staying) -> bool {
     it.kind == SkillKind::Hex && it.stay.condition.is_none()
 }
 
@@ -1563,8 +1575,9 @@ impl World {
         if skill.sacrifice > 0 && !is_spared && own_part < ENOUGH_TO_SACRIFICE {
             return None;
         }
-        // https://wiki.guildwars.com/wiki/Well_spell: "Monsters with a well spell will recklessly use it without a corpse available"
-        let can_pay = own.is_foe() && skill.without_corpse.is_some();
+        // https://wiki.guildwars.com/wiki/Well_spell: "Monsters with a well spell will recklessly use it without a corpse available", and
+        // heroes "only if they have over 90% health"
+        let can_pay = skill.without_corpse.is_some() && (own.is_foe() || own_part > 0.9);
         if skill.needs_corpse && !can_pay && self.corpse_for(index).is_none()
             || self.has_laid(index, skill.data.id)
         {
@@ -1947,10 +1960,15 @@ impl World {
                 if skill.kind == SkillKind::Hex && has_it(target) {
                     return None;
                 }
+                let has_rank = usage::rank_of_foes(skill.data.id).is_some();
                 if self.units[index].is_party()
-                    && !(is_right_for(skill, target) && self.can_be_target(index, skill, aim))
+                    && !((has_rank || is_right_for(skill, target))
+                        && self.can_be_target(index, skill, aim))
                 {
                     return None;
+                }
+                if self.units[index].is_party() && usage::comes_last(skill.data.id, target) {
+                    return Some((6, aim));
                 }
                 let often = match only_below(skill) {
                     _ if !self.units[index].is_party() => 0.0,
@@ -2282,6 +2300,10 @@ impl World {
         if let Some(percent) = only_below(skill).filter(|_| is_hero) {
             let is_below = self.units[aim].health_part() * 100.0 < percent as f32;
             return is_below.then_some(aim);
+        }
+        if let Some(rank) = usage::rank_of_foes(skill.data.id).filter(|_| own.is_party()) {
+            let is_for_anybody = is_hex && !skill.deeds.iter().any(is_for_several);
+            return self.foe_by_rank((index, aim), skill, rank, is_for_anybody);
         }
         if is_hero && FOR_THE_WEAKEST.contains(&skill.data.id) {
             return Some(self.weakest(index, skill).unwrap_or(aim));
