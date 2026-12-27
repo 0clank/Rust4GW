@@ -55,6 +55,11 @@ this pet or this NPC. It shows one map or the whole continent, and all maps with
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
 does not say how often a foe drops something. Exact places are only known on maps that were recorded.
 
+## Farm finder
+
+Which vanquish gives the most gold items, coins or foes in an hour, counted in the recorded runs of `world/world.db`: `seen_run`. With "One item" it
+counts the foes that can drop it. Only the sums of a run are on the website, never a recording.
+
 ## Build editor
 
 A page to put a team for Guild Wars together, the player and up to seven heroes, and to let it play in the simulation.

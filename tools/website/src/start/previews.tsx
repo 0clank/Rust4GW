@@ -69,6 +69,20 @@ export function TeamPreview({ skills }: { skills: Start["skills"] }) {
   );
 }
 
+export function FarmPreview({ farms }: { farms: Start["farms"] }) {
+  const most = Math.max(...farms.map(([, gold]) => gold));
+  return (
+    <div class="gold">
+      {farms.map(([name, gold]) => (
+        <div key={name}>
+          <span>{name}</span>
+          <i style={{ "--part": `${(gold / most) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const CLASSES = ["ranger", "assassin", "monk", "necromancer", "warrior", "elementalist"];
 const ITEMS: [name: string, kind: string | null][] = [["Plague Idol", null], ["Jade Bracelet", null], ["Sapphire", "rare material"], ["Warden Horn", null], ["Naga Skin", null], ["Putrid Cyst", null]];
 const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];

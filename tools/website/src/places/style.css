@@ -37,8 +37,6 @@
 .places h3 { padding: 10px 12px 6px; font-weight: 400; color: var(--soft); }
 .places .about .tiles, .places .scrolls .tiles { display: flex; flex-wrap: wrap; padding: 0 12px 6px; }
 .places .tiles .picture { width: 32px; }
-.card-buttons { display: grid; gap: 6px; padding: 10px 12px 12px; }
-.card-buttons .button { justify-content: center; min-height: 36px; }
 
 .person { fill: var(--accent); stroke: var(--deep); stroke-width: 2px; }
 .mark.is-picked circle { fill: none; stroke: #fff; stroke-width: 2px; }
@@ -67,5 +65,4 @@
   .pane.scrolls { flex: 1; overflow: auto; border-radius: 0; }
   .maps { flex: none; overflow: visible; }
   .maps button { min-height: 52px; }
-  .card-buttons .button { min-height: 46px; }
 }

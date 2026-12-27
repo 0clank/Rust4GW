@@ -41,6 +41,12 @@ export interface SkillOf {
   type: string;
   /** Whether players can have it. The others are only for foes. */
   isForPlayers: boolean;
+  /** Seconds. Nothing: at once, or as long as an attack. */
+  cast?: number;
+  /** How far its harm reaches: "adjacent", "nearby" and so on. Nothing: only one. */
+  area?: string;
+  /** What else it does to its foes: `knock_down`, and the names of conditions. */
+  does?: string[];
 }
 
 /** Where it was seen: the map, 1 in hard mode and 0 in normal mode, the level, and X and Y. */
@@ -165,6 +171,26 @@ export interface Pets {
   pets: PetOf[];
 }
 
+export const RARITIES = ["white", "blue", "purple", "gold", "green"] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+/** A recorded run in which the area was vanquished, or nearly. */
+export interface RunOf {
+  map: number;
+  /** How many went there, with the player. */
+  party: number;
+  /** Until the last foe died. */
+  seconds: number;
+  killed: number;
+  coins: number;
+  /** What lay on the ground, by its color. */
+  items: Partial<Record<Rarity, number>>;
+}
+
+export interface Runs {
+  runs: RunOf[];
+}
+
 /** The ground of a map from above. Y grows to the north, so it is upside down in a picture. */
 export interface Outline {
   west: number;
@@ -185,6 +211,8 @@ export interface Start {
   counts: { maps: number; foes: number; items: number; pets: number; npcs: number };
   /** An example for a picture: where its foes stand in hard mode. */
   map: { id: number; slug: string; name: string; foes: [x: number, y: number][] };
+  /** The farms with the most gold items, and how many in an hour. */
+  farms: [name: string, gold: number][];
   /** Those that players can have, by the numbers of the game. */
   skills: [id: number, name: string, profession: string | null, elite: 0 | 1][];
 }
@@ -196,6 +224,7 @@ export interface Files {
   items: Items;
   npcs: Npcs;
   pets: Pets;
+  runs: Runs;
   names: Found[];
   start: Start;
 }

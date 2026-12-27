@@ -23,6 +23,7 @@ export const GLYPHS = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   check: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
   flag: '<path d="M6 21V4M6 5h11l-2.5 3.500L17 12H6"/>',
+  warning: '<path d="M12 4.500 3.5 19.500h17zM12 10v4.500M12 16.800v.4"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
   pull: '<path d="M4 12h9M9.5 8 13.5 12l-4 4"/><path d="M17 5v14"/>',
   bag: '<path d="M6 9h12l1.5 10.500h-15zM9 9V7a3 3 0 0 1 6 0v2"/>',

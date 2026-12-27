@@ -68,6 +68,29 @@ a.button.is-main:hover { background: #8be3cb; }
 .empty { max-width: 46ch; padding: 28px 16px; color: var(--soft); }
 .head .last { white-space: nowrap; font-weight: 500; text-decoration: none; }
 
+/* Parts of a page with a table: what to choose, and its rows */
+
+.search-field { display: flex; align-items: center; gap: 10px; flex: 0 1 330px; min-width: 160px; height: 38px; padding: 0 12px; color: var(--soft); background: var(--deep); border: 1px solid var(--field); border-radius: 3px; }
+.search-field:focus-within { border-color: var(--accent); }
+.search-field > input:not([type="checkbox"], [type="range"]) { flex: 1; height: 34px; padding: 0; font-size: 14px; color: var(--ink); background: none; border: 0; outline: 0; appearance: none; }
+.part { display: grid; gap: 6px; min-width: 0; }
+.part > h3 { font-weight: 400; color: var(--soft); }
+.part .check { min-height: 22px; align-items: center; }
+select.is-set { border-color: var(--accent); }
+.note { padding: 8px 10px; color: var(--soft); border-top: 1px solid var(--line); }
+.rows { flex: 1; min-height: 0; overflow: auto; }
+.list > footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; color: var(--soft); border-top: 1px solid var(--line); }
+.list thead { position: sticky; top: 0; z-index: 1; background: var(--pane); }
+.list th { height: 32px; vertical-align: middle; white-space: nowrap; }
+.list th button { min-height: 0; }
+.list th button:hover { color: var(--ink); }
+.list th button[aria-pressed="true"] { color: var(--accent); }
+.list tbody td { height: 38px; padding-block: 3px; }
+.list tbody tr { cursor: pointer; }
+.list tbody tr:hover { background: #2f293c; }
+.card-buttons { display: grid; gap: 6px; padding: 10px 12px 12px; }
+.card-buttons .button { justify-content: center; min-height: 36px; }
+
 @media (max-width: 900px) {
   .tabs { display: flex; flex: none; padding: 0 0 env(safe-area-inset-bottom); background: var(--deep); border-top: 1px solid var(--line); }
   .tabs button { flex: 1; justify-content: center; min-height: 52px; color: var(--soft); background: none; border-radius: 0; }
@@ -78,4 +101,7 @@ a.button.is-main:hover { background: #8be3cb; }
   .links :is(.item-tile, .npc-tile), .skill-line > .picture { width: 36px; }
   .links small { font-size: 14px; }
   .facts > div { min-height: 42px; padding: 9px 14px; }
+  .search-field { flex: 1 1 0; height: 44px; }
+  .search-field > input:not([type="checkbox"], [type="range"]) { height: 40px; font-size: 16px; }
+  .card-buttons .button { min-height: 46px; }
 }

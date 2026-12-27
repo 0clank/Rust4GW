@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
+import { farmsOf, rowsOf } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
 import { shortName } from "../src/map-viewer/names";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
@@ -110,9 +111,23 @@ function readFoes(db: Database, maps: MapOf[]): Foes {
   const pictures = readPictures(db);
   const { places, placeAt } = placesFrom(db, maps);
   const known = new Map<number, number>();
+  // What is good for the one who uses it does not count
+  const harms = by(
+    rows(db, `
+      SELECT skill, what, of, area FROM skill_effect
+      WHERE what IN ('damage', 'knock_down', 'condition', 'life_stealing', 'health_loss', 'more_attack_damage') AND target IS NOT 'self' ORDER BY skill, place`),
+    "skill",
+  );
+  const harmOf = (skill: number) => {
+    const all = harms.get(skill) ?? [];
+    // Consume Soul takes health from one target, and does damage only to creatures around it
+    const area = all.find((it) => it.area !== null && it.what === all[0]!.what)?.area;
+    const does = [...new Set(all.flatMap((it) => (it.what === "knock_down" ? ["knock_down"] : it.what === "condition" && it.of ? [String(it.of)] : [])))];
+    return { ...(area ? { area: String(area) } : {}), ...(does.length > 0 ? { does } : {}) };
+  };
   const skills = rows(db, "SELECT * FROM skill WHERE id IN (SELECT skill FROM foe_skill UNION SELECT elite FROM boss_spawn) ORDER BY id").map((it, index) => {
     known.set(Number(it.id), index);
-    return { name: String(it.name), profession: text(it.profession), elite: it.elite === 1, type: String(it.type), isForPlayers: it.list !== "monster" };
+    return { name: String(it.name), profession: text(it.profession), elite: it.elite === 1, type: String(it.type), isForPlayers: it.list !== "monster", ...(it.activation ? { cast: Number(it.activation) } : {}), ...harmOf(Number(it.id)) };
   });
   const of = (sql: string) => by(rows(db, sql), "foe");
   const levels = of("SELECT * FROM foe_level ORDER BY foe, place");
@@ -302,6 +317,24 @@ function readPets(db: Database, maps: MapOf[]): Files["pets"] {
   return { places, evolutions, pets };
 }
 
+/** Foes that can be left in a run that still counts as a whole one: some walk away or come later. */
+const MOST_LEFT = 0.02;
+
+function readRuns(db: Database): Files["runs"] {
+  const drops = Map.groupBy(rows(db, "SELECT recording, rarity, count FROM seen_run_drop"), (it) => it.recording);
+  const runs = rows(db, "SELECT * FROM seen_run WHERE dead_before = 0 ORDER BY map, seconds, killed").filter((it) => Number(it.still_left) <= Number(it.killed) * MOST_LEFT);
+  return {
+    runs: runs.map((it) => ({
+      map: Number(it.map),
+      party: Number(it.party),
+      seconds: Number(it.seconds),
+      killed: Number(it.killed),
+      coins: Number(it.coins),
+      items: Object.fromEntries((drops.get(it.recording!) ?? []).map(({ rarity, count }) => [rarity, Number(count)])),
+    })),
+  };
+}
+
 /** Opens both databases for as long as `use` takes. `home` is the folder of the repository. */
 async function withWorld<T>(home: string, use: (db: Database, world: World) => T | Promise<T>): Promise<T> {
   const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
@@ -321,18 +354,20 @@ export const readDatabase = (home: string): Promise<Files> => withWorld(home, fi
 function filesFrom(db: Database, world: World): Files {
   const maps = readMaps(db, world);
   const npcs = readNpcs(db, maps);
-  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps) };
+  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), runs: readRuns(db) };
   return { ...all, names: namesOf(all), start: startOf(db, all) };
 }
 
 /** The map on the start page. */
 const EXAMPLE = "wajjun-bazaar";
 
-function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets }: Omit<Files, "names" | "start">): Files["start"] {
+function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, runs }: Omit<Files, "names" | "start">): Files["start"] {
   const { id, slug, name } = maps.find((it) => it.slug === EXAMPLE) ?? maps[0]!;
+  const byId = new Map(maps.map((it) => [it.id, it]));
   return {
     counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length },
     map: { id, slug, name, foes: foes.foes.flatMap((foe) => foe.spots.filter(([map, hard]) => map === id && hard === 1).map(([, , , x, y]): [number, number] => [x, y])) },
+    farms: rowsOf(farmsOf(runs.runs, byId), byId, "gold", null).slice(0, 5).map((it): [string, number] => [it.map.name, Math.round((it.gold ?? 0) * 10) / 10]),
     skills: rows(db, "SELECT id, name, profession, elite FROM skill WHERE list != 'monster' ORDER BY id").map((it) => [Number(it.id), String(it.name), text(it.profession), it.elite === 1 ? 1 : 0]),
   };
 }
