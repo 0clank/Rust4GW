@@ -16,6 +16,7 @@ mod details;
 mod eagerness;
 mod effects;
 mod events;
+mod farms;
 mod few_effects;
 mod gear;
 mod ground;
@@ -372,10 +373,17 @@ impl Options {
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
-    let id = match missions::named(home, &options.map)? {
-        Some(mission) => mission,
-        None => gw_data::maps::by_text(&options.map, SystemTime::now())
+    let farm = farms::named(home, &options.map)?;
+    let id = match (&farm, missions::named(home, &options.map)?) {
+        (Some(farm), _) => farm.way.to,
+        (None, Some(mission)) => mission,
+        (None, None) => gw_data::maps::by_text(&options.map, SystemTime::now())
             .ok_or_else(|| format!("there is no map {:?}", options.map))?,
+    };
+    let chosen_bot = options.bot.as_ref().or(farm.as_ref().map(|it| &it.file));
+    let bot_file = |usual: &str| {
+        let bot = home.join(chosen_bot.map_or(Path::new(usual), PathBuf::as_path));
+        read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))
     };
     let database = world::keep_open(home)?;
     let mut loader = Loader::new(home)?;
@@ -388,9 +396,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         Some(recording) => world::came_in_at(recording, id.0)?,
         None => None,
     };
+    let chosen_file = chosen_bot.map(|_| bot_file(BOT)).transpose()?;
+    let way = chosen_file.as_ref().and_then(farms::Way::of);
+    let way = way.filter(|way| way.to == id);
+    loader.comes_from = way.as_ref().map(|way| way.from);
     let map = loader.map(id, came_in)?;
     let chosen = options.party.as_deref().map(Team::read).transpose()?;
-    let party = match &chosen {
+    let mut party = match &chosen {
         Some(team) => loader.chosen_party(team)?,
         None => loader.party(options.team.as_deref())?,
     };
@@ -413,8 +425,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     drop(database);
     let size = 1 + party.1.len() as u32;
     let usual = map.mission.as_ref().map_or(BOT, |(told, _)| &told.bot);
-    let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(usual)));
-    let file = read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))?;
+    let file = chosen_file.map_or_else(|| bot_file(usual), Ok)?;
+    if way.is_some() {
+        farms::switch_off(&file, &mut party.1);
+    }
     // As in the window. Without them, the skills would be used from 1 to 8
     let mut choices = Choices::new(Districts::Europe, mode);
     let problems = choices.read_skill_rules(&home.join("skills"));
@@ -436,7 +450,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         choices.known_foes = known_foes.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
         choices.allowed.feast = !food.is_empty();
-        let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
+        let bot = match &way {
+            Some(_) => JsonBot::on_its_map(&file, choices),
+            None => JsonBot::new(&file, choices),
+        };
+        let bot = bot.map_err(|it| format!("{it:?}"))?;
         let scenario = Scenario::new(map.build()).player(party.0.clone());
         let scenario = scenario
             .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
@@ -476,8 +494,14 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let places = walked.clone();
         sim.world(|world| follow(world, places));
         let seen = options.events.as_ref().map(|_| events::watch(&sim));
+        // Nobody expects of a farm that it kills all others too
+        let wanted: Option<BTreeSet<AgentId>> = way.as_ref().map(|way| {
+            let foes = sim.world(|world| world.foes()).into_iter();
+            let foes = foes.filter(|foe| way.is_for(foe.position));
+            foes.map(|foe| foe.id).collect()
+        });
         let watched = options.json.then(|| {
-            let sums = statistics::watch(&sim, seed, size);
+            let sums = statistics::watch(&sim, seed, size, wanted.clone());
             (sums, details::watch(&sim, size))
         });
         let session = Session::new(&sim, Control::new(), 1, |_| {});
@@ -493,7 +517,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             None => {
                 let foes = world.foes();
                 let living = foes.iter().filter(|foe| !foe.is_dead());
-                (living.count(), world.hidden_foes())
+                match &wanted {
+                    Some(all) => (living.filter(|foe| all.contains(&foe.id)).count(), 0),
+                    None => (living.count(), world.hidden_foes()),
+                }
             }
         });
         (run.left, run.hidden) = (living as u32, hidden as u32);
@@ -970,6 +997,8 @@ struct Loader<'a> {
     is_hard: bool,
     /// Whether the map is a mission.
     is_mission: bool,
+    /// The party comes in from this map next to it, and not where it gets to most of the foes.
+    comes_from: Option<MapId>,
 }
 
 /// The ground without its exits, as [`portals`] adds them.
@@ -1021,6 +1050,7 @@ impl<'a> Loader<'a> {
             is_chosen: false,
             is_hard: true,
             is_mission: false,
+            comes_from: None,
         })
     }
 
@@ -1182,7 +1212,7 @@ impl<'a> Loader<'a> {
     }
 
     /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
-    /// it, the party comes in where it gets to most of the foes.
+    /// it, the party comes in from [`Loader::comes_from`], or else where it gets to most of the foes.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
         let mission = missions::of_map(self.home, id, self.is_hard)?;
         self.is_mission = mission.is_some();
@@ -1210,6 +1240,9 @@ impl<'a> Loader<'a> {
         let foes: Vec<_> = foes.collect();
         let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
         let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
+        let from = |map: MapId| connections::exits(id).find(|exit| exit.to == map);
+        let from = self.comes_from.and_then(from);
+        let arrive = arrive.or(from.map(|exit| portals::comes_in(exit.begins(), &walkable)));
         let arrive =
             arrive.or_else(|| portals::best_way_in(&entrances, &foes, &walkable, &portals, &doors));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;

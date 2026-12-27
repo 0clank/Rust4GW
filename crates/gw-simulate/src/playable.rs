@@ -1,17 +1,17 @@
-//! Which maps and missions can be simulated, for a program that lets somebody choose one.
+//! Which maps, missions and farms can be simulated, for a program that lets somebody choose one.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use gw_core::MapId;
+use gw_core::{MapId, Position};
 use gw_data::connections;
-use gw_record::world;
+use gw_record::world::{self, Spawn};
 use serde_json::{Value, json};
 
-use super::{Answer, missions, modes};
+use super::{Answer, farms, missions, modes};
 
 /// One line of JSON for each, in the order of their names: those with a ground, a way in and foes that somebody has recorded. Nobody walks
-/// into a mission, so it needs its file in `world/missions`.
+/// into a mission, so it needs its file in `world/missions`. Farms have the file of their bot, and only the foes that it wants to kill.
 pub fn maps(home: &Path) -> Answer<String> {
     let _open = world::keep_open(home)?;
     let kinds = world::kinds(home)?.into_iter();
@@ -20,7 +20,10 @@ pub fn maps(home: &Path) -> Answer<String> {
         .collect();
     let mut all = Vec::new();
     for map in world::maps_with_foes(home)? {
-        all.extend(playable(home, MapId(map), &names)?);
+        all.extend(playable(home, MapId(map), &names, None)?);
+    }
+    for farm in farms::all(home)? {
+        all.extend(playable(home, farm.way.to, &names, Some(&farm))?);
     }
     all.sort_by(|(one, _), (other, _)| one.cmp(other));
     let lines = all.iter().map(|(_, line)| line.to_string());
@@ -32,6 +35,7 @@ fn playable(
     home: &Path,
     id: MapId,
     names: &BTreeMap<u32, String>,
+    farm: Option<&farms::Farm>,
 ) -> Answer<Option<(String, Value)>> {
     let normal = missions::of_map(home, id, false)?;
     let hard = missions::of_map(home, id, true)?;
@@ -42,12 +46,16 @@ fn playable(
     let Some(seen) = world::map(home, id.0)? else {
         return Ok(None);
     };
+    let is_wanted = |foe: &&Spawn| {
+        farm.is_none_or(|farm| farm.way.is_for(Position::new(foe.x as f32, foe.y as f32)))
+    };
     // Which foes it has in a mode, and whether they were recorded in the other one
     let of_mode = |is_hard: bool| {
         let mode = modes::to_play(&seen, is_hard);
         let groups = seen.groups.iter().filter(|it| it.hard == mode);
         let groups = groups.filter(|_| hard.as_ref().is_none_or(|it| !it.has_only_teams()));
-        let foes = groups.flat_map(|it| &it.foes).map(|foe| foe.model);
+        let foes = groups.flat_map(|it| &it.foes).filter(is_wanted);
+        let foes = foes.map(|foe| foe.model);
         let later = hard.iter().flat_map(missions::Known::models_of_teams);
         let mut count = BTreeMap::<&str, u32>::new();
         for model in foes.chain(later) {
@@ -62,14 +70,20 @@ fn playable(
         json!({ "foes": foes.collect::<Vec<_>>(), "seen_in_other_mode": mode != is_hard })
     };
     let told = |known: &Option<missions::Known>| known.as_ref().map(|it| it.told.times());
-    let name = match &hard {
-        Some(mission) => mission.told.name.clone(),
-        None => seen.name.clone().unwrap_or_else(|| format!("Map {}", id.0)),
+    let name = match (farm, &hard) {
+        (Some(farm), _) => farm.name.clone(),
+        (None, Some(mission)) => mission.told.name.clone(),
+        (None, None) => seen.name.clone().unwrap_or_else(|| format!("Map {}", id.0)),
     };
     let line = json!({
         "id": id.0,
         "name": name,
         "is_mission": hard.is_some(),
+        "farm": farm.map(|it| json!({
+            "file": it.file.to_string_lossy().replace('\\', "/"),
+            "about": it.about,
+            "map": seen.name,
+        })),
         "party": hard.as_ref().map(|it| it.told.party),
         "rewards": { "normal": told(&normal), "hard": told(&hard) },
         "normal": of_mode(false),
@@ -94,12 +108,12 @@ mod tests {
             .lines()
             .map(|it| serde_json::from_str(it).unwrap())
             .collect();
-        let id = |it: &Value| it["id"].as_u64().unwrap();
+        let id = |it: &Value| it["id"].as_u64().filter(|_| it["farm"].is_null());
         let mut loader = super::super::Loader::new(&home).unwrap();
         loader.is_hard = false;
         // Saoshang Trail, only recorded in hard mode, and Imperial Sanctum, recorded in both
         for (map, is_mission, seen_in_other_mode) in [(313, false, true), (226, true, false)] {
-            let listed = all.iter().find(|it| id(it) == map).unwrap();
+            let listed = all.iter().find(|it| id(it) == Some(map)).unwrap();
             assert_eq!(listed["is_mission"], is_mission);
             assert_eq!(listed["normal"]["seen_in_other_mode"], seen_in_other_mode);
             let place = loader.map(MapId(map as u32), None).unwrap();
@@ -107,14 +121,20 @@ mod tests {
         }
         // Nobody knows a way into Monastery Overlook, nor the ground of Verdant Cascades
         for map in [212, 566] {
-            assert!(!all.iter().any(|it| id(it) == map));
+            assert!(!all.iter().any(|it| id(it) == Some(map)));
             assert!(loader.map(MapId(map as u32), None).is_err());
         }
-        let shiro = all.iter().find(|it| id(it) == 226).unwrap();
+        let shiro = all.iter().find(|it| id(it) == Some(226)).unwrap();
         assert_eq!(shiro["rewards"]["normal"]["master_below"], 150);
         // https://wiki.guildwars.com/wiki/Zen_Daijun
-        let zen_daijun = all.iter().find(|it| id(it) == 213).unwrap();
+        let zen_daijun = all.iter().find(|it| id(it) == Some(213)).unwrap();
         assert_eq!([&shiro["party"], &zen_daijun["party"]], [8, 6]);
         assert!(shiro["hard"]["foes"].to_string().contains("Shiro Tagachi"));
+        // Three groups of mantids, of the many foes in Wajjun Bazaar
+        let mantids = all.iter().find(|it| it["name"] == "Mantids").unwrap();
+        assert_eq!(mantids["id"], 239);
+        assert_eq!(mantids["farm"]["file"], "bots/farms/mantids.json");
+        let foes = json!([{ "name": "Mantid Drone", "count": 11 }, { "name": "Mantid Monitor", "count": 9 }]);
+        assert_eq!(mantids["hard"]["foes"], foes);
     }
 }

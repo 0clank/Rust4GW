@@ -1,0 +1,172 @@
+//! The bots of farms. Each begins in an outpost, plays on one map behind it and has its own party, so that all of it is in its file.
+//! The simulation has no outposts: the party begins on the map, where it comes in from there.
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use gw_core::{HeroId, MapId, Position};
+use gw_json::format::{ActionKind, Play};
+use gw_json::{File, read_file};
+use gw_sim::Character;
+
+use super::Answer;
+
+const FOLDER: &str = "bots/farms";
+
+/// What the simulation has to know of a bot that leaves its outpost by itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Way {
+    pub from: MapId,
+    pub to: MapId,
+    /// Where it pulls foes, and from how far around.
+    pulls: Vec<(Position, f32)>,
+}
+
+impl Way {
+    /// `None` for all bots that begin wherever they are, and for those in Python: they are not played in a simulation.
+    pub fn of(file: &File) -> Option<Self> {
+        let bot = file.bot(None).ok()?;
+        let Play::Actions(actions) = &bot.play else {
+            return None;
+        };
+        let mut ways = actions.iter().filter_map(|action| match action.kind {
+            ActionKind::LeaveOutpost { map, .. } => Some(map),
+            _ => None,
+        });
+        let pulls = actions.iter().filter_map(|action| match action.kind {
+            ActionKind::Pull { at, range } => Some((at, range)),
+            _ => None,
+        });
+        Some(Self {
+            from: bot.start?,
+            to: ways.next()?,
+            pulls: pulls.collect(),
+        })
+    }
+
+    /// Whether the bot wants to kill the foe that stands here at the beginning. It leaves all others alone.
+    pub fn is_for(&self, at: Position) -> bool {
+        let mut pulls = self.pulls.iter();
+        pulls.any(|(place, range)| place.distance_to(at) <= *range)
+    }
+}
+
+pub struct Farm {
+    pub name: String,
+    pub about: Option<String>,
+    /// Below the folder of the repository.
+    pub file: PathBuf,
+    pub way: Way,
+}
+
+/// Those that can be played, in the order of their names.
+pub fn all(home: &Path) -> Answer<Vec<Farm>> {
+    let folder = home.join(FOLDER);
+    let entries = std::fs::read_dir(&folder);
+    let entries = entries.map_err(|error| format!("{}: {error}", folder.display()))?;
+    let mut all = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !Path::new(&name).extension().is_some_and(|it| it == "json") {
+            continue;
+        }
+        // The window tells about files with mistakes
+        let Ok(file) = read_file(&entry.path(), SystemTime::now()) else {
+            continue;
+        };
+        if let (Ok(bot), Some(way)) = (file.bot(None), Way::of(&file)) {
+            all.push(Farm {
+                name: bot.name.clone(),
+                about: bot.description.clone(),
+                file: Path::new(FOLDER).join(name),
+                way,
+            });
+        }
+    }
+    all.sort_by(|one, other| one.name.cmp(&other.name));
+    Ok(all)
+}
+
+/// `None` if the text is not the name of one.
+pub fn named(home: &Path, text: &str) -> Answer<Option<Farm>> {
+    let mut all = all(home)?.into_iter();
+    Ok(all.find(|farm| farm.name.eq_ignore_ascii_case(text)))
+}
+
+/// Switches those skills of the heroes off that the bot uses itself. They go by their place in the party, as in the bot.
+pub fn switch_off(file: &File, heroes: &mut [(HeroId, Character)]) {
+    let setups = file.bot(None).map(|bot| bot.party.heroes.as_slice());
+    for ((_, hero), setup) in heroes.iter_mut().zip(setups.unwrap_or_default()) {
+        for slot in &setup.disabled_skills {
+            *hero = hero.clone().disabled(*slot);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use gw_data::connections;
+
+    use super::super::{Loader, Options, run};
+    use super::*;
+
+    fn home() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn a_farm_is_found_by_its_name_and_begins_where_it_comes_from_its_outpost() {
+        let home = home();
+        assert!(named(&home, "Jaya Bluffs").unwrap().is_none());
+        let farm = named(&home, "mantids").unwrap().unwrap();
+        // Nahpui Quarter and Wajjun Bazaar
+        assert_eq!((farm.way.from, farm.way.to), (MapId(216), MapId(239)));
+        let mut loader = Loader::new(&home).unwrap();
+        loader.comes_from = Some(farm.way.from);
+        let place = loader.map(farm.way.to, None).unwrap();
+        let mut exits = connections::exits(farm.way.to);
+        let exit = exits.find(|it| it.to == farm.way.from).unwrap();
+        let away = place.start.distance_to(exit.begins());
+        assert!(away < 1_500.0, "{away}");
+    }
+
+    /// The party that `bots/farms/mantids.json` asks for. The weapon has energy +5 and makes enchantments 20% longer, and the shield has
+    /// armor +10 against piercing damage and health +30.
+    const PARTY: &str = r#"{"members": [
+        {"hero": null, "profession": "ranger", "secondary": "assassin", "skills": [456, 826, 1031, 453, 1028, 952, 450, 464],
+         "ranks": {"Expertise": 14, "Shadow Arts": 12, "Beast Mastery": 8}, "health": 445, "energy": 36,
+         "energy_without_weapon": 36, "bow": null, "worn": [
+            {"model": 2071, "kind": 36, "sets": 1, "damage": [14, 27], "needs": 12, "upgrades": ["5_ENERGY", "MOD_OF_ENCHANTING"],
+             "mods": "0C2598270001B8247B010824F6023025DE0168245C010824B80232250500D82291010824230330251400B8220E1BA8A7000000C0"},
+            {"model": 21293, "kind": 24, "sets": 1, "shield": 16, "needs": 9, "upgrades": ["30_HEALTH", "INSCRIPTION_THROUGH_THICK_AND_THIN"],
+             "mods": "0911982761010824C3023025001E4823C80108240810B8A7900332A50A0118A1000000C0"}]},
+        {"hero": 11, "profession": "paragon", "secondary": "ritualist", "skills": [1731, 1596, 1595, 1572, 1574, 1597, 1591, 1580],
+         "ranks": {"Command": 12, "Leadership": 8, "Restoration Magic": 10}, "health": 505, "energy": 30,
+         "energy_without_weapon": null, "bow": null, "worn": []}]}"#;
+
+    /// In ten recorded runs 11 to 20 of the 20 mantids were killed, and the player lived.
+    #[test]
+    fn a_farm_kills_the_foes_that_it_pulls() {
+        let party = std::env::temp_dir().join(format!("mantids-{}.json", std::process::id()));
+        std::fs::write(&party, PARTY).unwrap();
+        let order = ["Mantids", "--runs", "6", "--party", party.to_str().unwrap()];
+        let options = Options::read(order.map(str::to_owned).into_iter()).unwrap();
+        let told = run(&home(), &options);
+        std::fs::remove_file(&party).unwrap();
+        let told = told.unwrap();
+        let runs = told.lines().filter(|it| it.starts_with("Run "));
+        let runs = runs.map(|run| {
+            let mut numbers = run.split(' ').filter_map(|it| it.parse::<u32>().ok());
+            // Nobody else of the whole map counts
+            let (killed, left) = (numbers.next().unwrap(), numbers.next().unwrap());
+            assert_eq!(killed + left, 20, "{told}");
+            killed
+        });
+        let average = runs.sum::<u32>() / 6;
+        assert!((14..=20).contains(&average), "{told}");
+        // No skill of the player or the hero is without an effect
+        assert!(!told.contains("Not simulated"), "{told}");
+    }
+}

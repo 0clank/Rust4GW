@@ -103,7 +103,10 @@ Every name is checked when the file is read, because a step that waits for someb
 Two missions that were played in normal mode on 2026-12-26 had the same levels, health and speeds. Nobody knows in numbers how else foes behave there. The wiki only says that in hard mode they get out of
 lasting damage sooner, stand further apart and flee longer: https://wiki.guildwars.com/wiki/Hard_mode. What the simulation has of this was measured in hard mode and is the same in both.
 
-`mcp playable` lists the maps and missions that can be simulated, as the build editor does.
+`mcp playable` lists the maps, missions and farms that can be simulated, as the build editor does.
+
+A farm needs no file here: `mcp simulate Mantids --party FILE` plays `bots/farms/mantids.json` on its map, from the exit of its outpost, and only
+the foes that it pulls count. It works for bots in JSON that begin with `leave_outpost`. The build editor writes the party.
 
 ## Add a mission
 

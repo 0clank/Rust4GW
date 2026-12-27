@@ -69,6 +69,7 @@ mcp simulated [N]
                nothing is done
   simulate     lets Auto Vanquish clear a map in hard mode without the game, with the foes, skills and builds of the database,
                and shows how long the fights took and who was hurt. A mission with a file in world/missions is played by its own bot.
+               The name of a farm that is written in JSON, such as Mantids, plays that bot on its map. Its party has to come with --party.
                --normal plays in normal mode, with the levels that the wiki has for the foes there. --runs plays it several times with other luck, and
                --seed begins with other luck. --team takes the party of a recording instead of the builds that were seen
                most. --events writes a file for each run into a folder that is there, with everything that happens. --with gives the
@@ -79,7 +80,7 @@ mcp simulated [N]
                LEGIONNAIRE_SUMMONING_CRYSTAL. --party takes a party with everything it wears and has eaten from a JSON file,
                as the build editor in tools/build-editor writes them. --json prints statistics of each run, one line each, for
                a program. MAP as for way
-  playable     shows which maps and missions can be simulated, with their foes in both modes: one line of JSON each, for a program
+  playable     shows which maps, missions and farms can be simulated, with their foes in both modes: one line of JSON each, for a program
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
   CLIENT       process ID of the game client, needed if several are running";

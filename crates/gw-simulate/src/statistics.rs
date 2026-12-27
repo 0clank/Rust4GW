@@ -63,19 +63,28 @@ struct State {
 pub struct Watched {
     seed: u64,
     members: u32,
+    /// The only foes that the bot wants to kill. `None` for all.
+    wanted: Option<BTreeSet<AgentId>>,
     seen: BTreeMap<AgentId, Seen>,
     /// Of each foe.
     ways: BTreeMap<AgentId, Way>,
     looks: Vec<Look>,
 }
 
+impl Watched {
+    fn wants(&self, foe: AgentId) -> bool {
+        self.wanted.as_ref().is_none_or(|it| it.contains(&foe))
+    }
+}
+
 type Shared = Arc<Mutex<Watched>>;
 
 /// Looks at the party again and again, and tells now and then how far it is.
-pub fn watch(sim: &Sim, seed: u64, members: u32) -> Shared {
+pub fn watch(sim: &Sim, seed: u64, members: u32, wanted: Option<BTreeSet<AgentId>>) -> Shared {
     let watched = Shared::new(Mutex::new(Watched {
         seed,
         members,
+        wanted,
         ..Watched::default()
     }));
     let own = watched.clone();
@@ -129,8 +138,9 @@ fn look(world: &mut World, watched: Shared) {
             members,
         });
         if watched.looks.len().is_multiple_of(TELLS) {
-            let (dead, left): (Vec<_>, Vec<_>) =
-                world.foes().into_iter().partition(|foe| foe.is_dead());
+            let foes = world.foes().into_iter();
+            let foes = foes.filter(|foe| foe.is_dead() || watched.wants(foe.id));
+            let (dead, left): (Vec<_>, Vec<_>) = foes.partition(|foe| foe.is_dead());
             let line = json!({
                 "is": "progress",
                 "seed": watched.seed,
@@ -275,6 +285,9 @@ struct OfFoe {
     died: Option<u64>,
     /// Whoever hit it last before that. Spirits and minions count for their master. Foes of armies that are at war kill each other.
     by: Option<Owner>,
+    /// The bot leaves it alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    aside: bool,
 }
 
 /// All foes with the same name and level.
@@ -365,6 +378,7 @@ pub fn tell(
         "seed": watched.seed,
         "error": error,
         "mission": mission,
+        "is_farm": watched.wanted.is_some(),
         "seconds": run.lasted.as_secs(),
         "way": run.way,
         "killed": run.foes_died,
@@ -611,6 +625,7 @@ impl Told {
                 way: watched.ways.get(id).map(Way::short).unwrap_or_default(),
                 died: died.get(id).map(|it| it.0),
                 by: died.get(id).and_then(|it| it.1),
+                aside: !watched.wants(*id),
             })
             .collect();
         told.read_looks(&watched.looks);
