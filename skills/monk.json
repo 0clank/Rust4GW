@@ -129,7 +129,7 @@
 		"Signet of Judgment": {"type": "signet", "target": "most_grouped_foe", "priority": 58, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
 		"Signet of Rage": {"type": "signet", "priority": 49, "prefer_when": {"target": "martial"}, "prefer_by": 5},
 		"Signet of Mystic Wrath": {"type": "signet", "priority": 50, "requires": {"self": "enchanted"}},
-		"Word of Censure": {"type": "spell", "priority": 53, "requires": {"target_health_above": 0.34}},
+		"Word of Censure": {"type": "spell", "priority": 53, "requires": {"target_health_above": 0.5}},
 		"Judgment Strike": {"type": "attack", "priority": 60, "prefer_when": {"foes_near_target": 2}, "prefer_by": 5},
 		"Symbol of Wrath": {"type": "spell", "target": "self", "priority": 54, "requires": {"foes_near_self": 2}},
 		"Kirin's Wrath": {"type": "spell", "target": "self", "priority": 55, "requires": {"foes_near_self": 2}},
