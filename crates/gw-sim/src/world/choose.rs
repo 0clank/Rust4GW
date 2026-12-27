@@ -1182,7 +1182,10 @@ impl World {
                 _ => aim,
             };
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
-                && can_reach(&self.units[target], skill.range)
+                && can_reach(
+                    &self.units[target],
+                    self.units[index].range_for(&skill, self.units[target].id()),
+                )
                 && !self.would_begin_by_running_up(index, &skill, target)
                 && !self.is_in_vain(index, &skill, target)
                 && (!is_foe || self.is_moment_for(index, &skill, target))
@@ -1206,6 +1209,13 @@ impl World {
         if !self.units[index].is_foe() {
             let unit = &self.units[index];
             let is_attacking = !unit.used_skill_last && matches!(unit.doing, Doing::Attack(_));
+            if unit.is_party() {
+                let skill_of = |slot: usize| &unit.skills[slot].skill;
+                let spells = wishes.iter().map(|(_, slot, _)| skill_of(*slot));
+                let costs = spells.filter(|it| it.kind.is_spell());
+                let most = costs.map(|it| it.data.energy).max().unwrap_or(0);
+                wishes.retain(|(_, slot, _)| usage::is_left_by_glyph(unit, skill_of(*slot), most));
+            }
             if unit.is_party() && !only.is_early() {
                 wishes.retain(|(urgency, slot, _)| {
                     let skill = &unit.skills[*slot].skill;
@@ -1490,7 +1500,8 @@ impl World {
             return self.whom_to_heal(index, &those).map(|it| (2, it));
         }
 
-        if let Some(rank) = usage::rank_of_allies(skill.data.id).filter(|_| own.is_party()) {
+        let of_allies = usage::rank_of_allies(skill.data.id).filter(|_| own.is_party());
+        if let Some((urgency, rank)) = of_allies {
             let can_have = |unit: &Unit| {
                 let has_weapon = skill.kind == SkillKind::Weapon && unit.has_weapon_spell();
                 let is_free = !has_weapon || usage::replaces_weapon(skill.data.id, unit);
@@ -1498,7 +1509,8 @@ impl World {
             };
             let those = near().filter(|(_, unit)| can_have(unit));
             let those: Vec<_> = those.map(|(target, _)| target).collect();
-            return self.ally_by_rank(own, &those, rank).map(|it| (3, it));
+            let ally = self.ally_by_rank(own, &those, rank);
+            return ally.map(|it| (urgency, it));
         }
 
         // Those with the most conditions come first: with more on somebody else than on the player none of 22 recorded Mend Body and Soul
@@ -1776,6 +1788,9 @@ impl World {
                     || heals && hurt && luck < often;
             return is_of_use.then_some((5, index));
         }
+        if own.is_party() && usage::is_for_speed(skill.data.id) {
+            return (own.is_moving() && !has_it(own)).then_some((5, index));
+        }
         // Everything else only in a fight, except for what is always kept up
         let Some(aim) = aim else {
             return self.has_to_renew(index, skill).then_some((4, index));
@@ -1856,6 +1871,13 @@ impl World {
         {
             return None;
         }
+        if own.is_party()
+            && usage::goes_to_foe(skill)
+            && !has_it(own)
+            && self.harms_around_itself(index, skill) == Some(false)
+        {
+            return Some((5, aim));
+        }
         match skill.aim {
             Aim::Own if skill.is_kept_up => {
                 // With one of the party below 80% recorded heroes took up the ashes of Protective Was Kaolai before anything else in 22 of
@@ -1933,6 +1955,10 @@ impl World {
                 without.next().map(|(target, _)| (5, target))
             }
             Aim::DeadAlly => None,
+            // https://wiki.guildwars.com/wiki/Verata's_Gaze: "They only activate this skill if their current target is a minion"
+            Aim::FoeMinion if own.is_party() => {
+                self.fits_aim(index, skill, aim).then_some((4, aim))
+            }
             Aim::FoeMinion | Aim::Summoned | Aim::Spirit => {
                 let fitting = (0..self.units.len()).filter(|&it| self.fits_aim(index, skill, it));
                 let away = |it: usize| self.units[it].distance_to(&self.units[index]);
@@ -2091,7 +2117,13 @@ impl World {
                 unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(to) <= far
             })
         };
-        if self.units[target].distance_to(own) < skill.not_nearer
+        // Foes sometimes do that, see [`HITS_NOBODY`]
+        let hits_nobody = own.is_party()
+            && target == index
+            && !usage::is_for_nobody_too(skill.data.id)
+            && self.harms_around_itself(index, skill) == Some(false);
+        if hits_nobody
+            || self.units[target].distance_to(own) < skill.not_nearer
             || self.waits_for_target(index, skill, target)
             || self.waits_by_usage(index, skill, target)
             || self.breaks_chain(index, skill, target)
@@ -2497,6 +2529,16 @@ fn waits_for_wounds(own: &Unit, skill: &SimSkill) -> Option<f32> {
 }
 
 impl Unit {
+    /// How near it goes to somebody for a skill. A hero goes next to a foe for what only works around itself, see
+    /// [`usage::goes_to_foe`].
+    pub(super) fn range_for(&self, skill: &SimSkill, target: AgentId) -> f32 {
+        let goes_there = skill.aim == Aim::Own && !skill.deeds.is_empty();
+        match self.is_hero() && goes_there && target != self.id() {
+            true => range::exact::TOUCH,
+            false => skill.range,
+        }
+    }
+
     /// The part of the health below which it heals itself or others.
     pub(super) fn heals_below(&self) -> f32 {
         if self.is_foe() { HURT_FOE } else { HURT }

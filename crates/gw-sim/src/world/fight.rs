@@ -5788,7 +5788,7 @@ impl Unit {
     /// The party keeps the ashes in its hands and does not attack. In recordings a necromancer began 153 attacks with a weapon in its
     /// hand, and none in 397 minutes with Protective Was Kaolai. Foes drop them instead, see [`World::drop_item`].
     pub fn cannot_attack(&self) -> bool {
-        self.is_party() && self.holds_item()
+        self.is_party() && self.holds_item() || self.only_runs()
     }
 
     pub fn is_moving(&self) -> bool {

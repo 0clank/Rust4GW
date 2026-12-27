@@ -992,6 +992,7 @@ impl World {
     }
 
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
+        self.lets_go_of_enchantments(index);
         let player = &self.units[0];
         let has_rules = self.units[index].fighter.is_some();
         let is_on_leg = self.is_on_leg(index);
@@ -1087,7 +1088,7 @@ impl World {
         let walks = |unit: &Unit| unit.agent.velocity != (0.0, 0.0);
         let (id, range) = match doing {
             Doing::Attack(id) => (id, hero.reach),
-            Doing::Use(slot, id) => (id, hero.skills[slot].skill.range),
+            Doing::Use(slot, id) => (id, hero.range_for(&hero.skills[slot].skill, id)),
             _ => return doing,
         };
         let follows = walks(hero) && matches!(hero.doing, Doing::Walk(_));
@@ -1160,7 +1161,7 @@ impl World {
         self.units.party().any(fought) || foes.any(|(_, unit)| unit.is_awake_foe() && fought(unit))
     }
 
-    fn is_in_combat(&self) -> bool {
+    pub(super) fn is_in_combat(&self) -> bool {
         self.combat
             .is_some_and(|last| last + COMBAT_ENDS_AFTER >= self.now)
     }
@@ -1617,11 +1618,11 @@ impl World {
         };
         let is_near = target.map(|target| {
             let (range, enough) = match hero.doing {
-                Doing::Use(slot, _) => {
+                Doing::Use(slot, id) => {
                     let skill = &hero.skills[slot].skill;
                     let range = match skill.kind {
                         SkillKind::Attack => self.reach_to(index, target, skill.range),
-                        _ => skill.range,
+                        _ => hero.range_for(skill, id),
                     };
                     (range, range - LEG_ENDS_WITHIN)
                 }
@@ -2153,7 +2154,7 @@ impl World {
                 let skill = &self.units[index].skills[slot].skill;
                 let reach = match skill.kind {
                     SkillKind::Attack => self.reach_to(index, target, skill.range),
-                    _ => skill.range,
+                    _ => self.units[index].range_for(skill, id),
                 };
                 if self.walk_into_range(index, target, reach) && !self.waits_for_blow(index, slot) {
                     self.begin_cast(index, slot, id);

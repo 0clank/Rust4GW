@@ -458,3 +458,189 @@ fn skills_with_lower_priority_give_way_to_others() {
     let [cleave, other] = used(335);
     assert!(other > 2 * cleave, "{cleave} {other}");
 }
+
+/// The skills that the only hero used, one after the other, in ten fights of 15 s with a foe that does nothing.
+fn used_by(hero: &Character, seconds: u64) -> Vec<Vec<u32>> {
+    let fight = |seed| {
+        let sim = party(1, foe(false), [member([]), hero.clone()]);
+        let sim = sim.seed(seed).start();
+        let hero = sim.world(|world| {
+            let mut party = world.who_fights().filter(|(who, _)| *who == Who::Party);
+            party.nth(1).unwrap().1
+        });
+        let foe = sim.world(|world| world.foes()[0].id);
+        sim.send(&Command::Attack(foe)).unwrap();
+        sim.sleep(Duration::from_secs(seconds));
+        let used = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::SkillUsed { by, skill, .. } if by == hero => Some(skill.0),
+            _ => None,
+        });
+        used.collect()
+    };
+    (0..10).map(fight).collect()
+}
+
+/// With 100 points of energy that do not come back.
+fn caster(skills: impl IntoIterator<Item = SimSkill>) -> Character {
+    let fighter = unarmed().energy(100).energy_pips(0.0);
+    let caster = Character::new().health(MUCH).energy(100).reach(1_000.0);
+    skills
+        .into_iter()
+        .fold(caster.fighter(fighter), Character::skill)
+}
+
+fn on_oneself(id: u32, kind: SkillKind, stay: Stay) -> SimSkill {
+    skill(id, kind, Aim::Own, [Deed::new(Does::Leaves(stay), To::Own)])
+}
+
+#[test]
+fn some_skills_for_energy_wait_until_enough_is_gone() {
+    for (name, id, enough, too_much) in [
+        ("Spirit Channeling", 1231, 74, 76),
+        ("Offering of Spirit", 1479, 14, 16),
+    ] {
+        let used = |left: u32| {
+            let costs = hurts(9_001).energy(100 - left).recharge(LONG);
+            let gives = Stay::new(ms(500)).gives(Gives::EnergyPips(1.0));
+            let gives = on_oneself(id, SkillKind::Enchantment, gives);
+            let all = used_by(&caster([costs, gives]), 15);
+            all.concat().contains(&id)
+        };
+        assert!(used(enough), "{name}");
+        assert!(!used(too_much), "{name}");
+    }
+}
+
+#[test]
+fn what_needs_a_spirit_waits_for_one() {
+    // Ghostly Haste, Signet of Ghostly Might, Lamentation
+    let haste = blocks(1244, SkillKind::Enchantment, Aim::Own);
+    let stay = Stay::new(ms(500)).gives(Gives::StrikeHarder(1));
+    let might = Deed::new(Does::Leaves(stay), To::Spirits(1_012.0));
+    let might = skill(1742, SkillKind::Signet, Aim::Own, [might]);
+    for (id, own) in [(1244, haste), (1742, might), (916, hurts(916))] {
+        let without = used_by(&caster([own.clone()]), 15).concat();
+        assert!(without.is_empty(), "{id}: {without:?}");
+        let summons = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let ritual = skill(9_001, SkillKind::Ritual, Aim::Own, [summons]).recharge(LONG);
+        let all = used_by(&caster([own, ritual]), 15);
+        assert!(all.concat().contains(&id), "{id}");
+        for used in all.into_iter().filter(|it| it.contains(&id)) {
+            assert_eq!(used[0], 9_001, "{id}: {used:?}");
+        }
+    }
+}
+
+#[test]
+fn glyphs_and_ritual_lord_let_heroes_leave_out_other_skills() {
+    let used_under = |id: u32, own: [SimSkill; 2]| {
+        let glyph = Stay::new(LONG).gives(Gives::Block(1));
+        let glyph = on_oneself(id, SkillKind::Glyph, glyph).recharge(LONG);
+        let [first, second] = own.map(|it| it.recharge(Duration::ZERO));
+        let hero = member([glyph, first, second]);
+        let after = |used: Vec<u32>| {
+            used.into_iter()
+                .skip_while(|it| *it != id)
+                .skip(1)
+                .collect()
+        };
+        used_by(&hero, 15)
+            .into_iter()
+            .map(after)
+            .collect::<Vec<Vec<u32>>>()
+            .concat()
+    };
+    let only_second = |used: Vec<u32>| !used.is_empty() && used.iter().all(|it| *it == 9_002);
+    let both = || [hurts(9_001).energy(5), hurts(9_002).energy(15)];
+    // Glyph of Lesser Energy, Glyph of Energy
+    assert!(only_second(used_under(200, both())));
+    assert!(only_second(used_under(199, both())));
+    // Of two cheap ones that of Energy lets neither, and that of Lesser Energy both
+    let cheap = || [hurts(9_001).energy(5), hurts(9_002).energy(5)];
+    assert!(used_under(199, cheap()).is_empty());
+    assert!(!used_under(200, cheap()).is_empty());
+    // Glyph of Elemental Power
+    let of = |attribute| hurts(9_001).of(attribute);
+    let elemental = [of("Curses"), hurts(9_002).of("Fire Magic")];
+    assert!(only_second(used_under(198, elemental)));
+}
+
+/// By the page of Frozen Burst they "attempt to move within melee range of their target".
+#[test]
+fn heroes_go_to_a_foe_with_a_spell_that_only_works_around_them() {
+    let around = To::FoesNear {
+        range: 252.0,
+        most: None,
+    };
+    let harms = Deed::new(Does::Damage(1_000, None), around);
+    let spell = skill(212, SkillKind::Hex, Aim::Own, [harms.clone()]).range(0.0);
+    let signet = skill(9_001, SkillKind::Signet, Aim::Own, [harms]).range(0.0);
+    let lost = |own: SimSkill| {
+        let sim = party(1, foe(false), [member([]), member([own])])
+            .seed(1)
+            .start();
+        let foe = |sim: &Sim| sim.world(|world| world.foes()[0].clone());
+        sim.send(&Command::Attack(foe(&sim).id)).unwrap();
+        sim.sleep(ms(15_000));
+        let used = sim.log().into_iter();
+        let used = used.filter(|it| matches!(it.what, Happened::SkillUsed { .. }));
+        (used.count(), foe(&sim).health < 1.0)
+    };
+    let (used, hurt) = lost(spell);
+    assert!(used > 0 && hurt);
+    // Nobody is near the hero for the other one
+    assert_eq!(lost(signet), (0, false));
+}
+
+#[test]
+fn heroes_let_go_of_enchantments_after_a_fight() {
+    let is_enchanted_after = |own: SimSkill| {
+        let sim = party(1, foe(true), [member([]), member([own])])
+            .seed(1)
+            .start();
+        let is_enchanted = || {
+            let party = sim.world(|world| world.fighting());
+            let mut party = party.into_iter().filter(|(who, ..)| *who == Who::Party);
+            party.any(|(_, _, agent, _)| agent.effects & Agent::EFFECT_ENCHANTED != 0)
+        };
+        let foe = sim.world(|world| world.foes()[0].id);
+        sim.send(&Command::Attack(foe)).unwrap();
+        sim.sleep(ms(15_000));
+        assert!(is_enchanted());
+        sim.world(|world| world.kill(foe));
+        sim.sleep(ms(20_000));
+        is_enchanted()
+    };
+    let enchants = || {
+        let stay = Stay::new(LONG).gives(Gives::Block(1)).upkeep(1);
+        let leaves = Deed::new(Does::Leaves(stay), To::Target);
+        skill(9_001, SkillKind::Enchantment, Aim::Ally, [leaves])
+    };
+    assert!(!is_enchanted_after(enchants()));
+    // Blessed Aura and others are kept up all the time
+    assert!(is_enchanted_after(enchants().kept_up()));
+}
+
+/// Dodge: "both in and out of combat as a speed boost"
+#[test]
+fn heroes_run_with_dodge_without_a_foe() {
+    let stay = Stay::new(ms(500)).gives(Gives::FasterMove(33));
+    let dodge = on_oneself(425, SkillKind::Stance, stay).activation(Duration::ZERO);
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let scenario = Scenario::new(map).player(member([]));
+    let sim = scenario.hero(HeroId(1), member([dodge])).seed(1).start();
+    let used = || {
+        let used = sim.log().into_iter();
+        used.filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
+            .count()
+    };
+    // At first it goes to its place
+    sim.sleep(ms(5_000));
+    let before = used();
+    sim.sleep(ms(10_000));
+    assert_eq!(used(), before);
+    sim.send(&Command::Move(Position::new(8_000.0, 0.0)))
+        .unwrap();
+    sim.sleep(ms(25_000));
+    assert!(used() > before);
+}
