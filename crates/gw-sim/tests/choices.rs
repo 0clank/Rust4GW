@@ -898,16 +898,63 @@ fn heroes_use_signet_of_lost_souls_only_on_their_target_below_half_of_its_health
     }
 }
 
+fn ancestors_rage() -> SimSkill {
+    let real = SimSkill::real(SkillId(1246), 12, Effect::Nothing).unwrap();
+    let hurts = Deed::new(Does::Damage(1, None), around(156.0));
+    let later = Does::Leaves(Stay::new(ms(1_000)).on(When::Ends, hurts));
+    real.does(SkillKind::Other, Aim::Ally, [Deed::new(later, To::Target)])
+}
+
+/// "Can be used on allied spirits", https://wiki.guildwars.com/wiki/Ancestors%27_Rage. Of 73 recorded ones with as many foes beside
+/// somebody of the party as beside a spirit or minion 65 were for the party, and with foes only beside spirits all 8 were for these.
+#[test]
+fn heroes_use_ancestors_rage_on_the_first_of_those_with_the_most_foes() {
+    let used_on = |stays: bool| {
+        let calls = |id, does| {
+            let calls = skill(id, SkillKind::Other, Aim::Own, [Deed::new(does, To::Own)]);
+            calls.recharge(LONG)
+        };
+        let spirit = calls(1, Does::Summon(Spirit::new(20, LONG)));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = [(100.0, 0.0), (0.0, 100.0)]
+            .iter()
+            .fold(map, |map, (x, y)| {
+                let foe = Foe::at(*x, *y).health(100_000).reach(144.0);
+                map.foe(foe.fighter(unarmed().speed(0.0)).moves(Moves::Never))
+            });
+        let sim = Scenario::new(map)
+            .player(player([spirit]))
+            .hero(HeroId(1), player([ancestors_rage().energy(0)]))
+            .start();
+        let slot = SkillSlot::new(1).unwrap();
+        sim.send(&Command::UseSkill { slot, target: None }).unwrap();
+        wait(&sim, 1_000);
+        let before = targets(&sim, 1246).len();
+        for _ in 0..200 {
+            sim.world(|world| {
+                let hero = world.heroes()[0].id;
+                world.put(hero, Position::new(-600.0, 0.0));
+                if !stays {
+                    world.put_player(Position::new(-600.0, 100.0));
+                }
+            });
+            wait(&sim, 100);
+        }
+        let player = sim.world(|world| world.player().unwrap().id);
+        let all = targets(&sim, 1246).split_off(before);
+        all.iter().map(|it| *it == player).collect::<Vec<_>>()
+    };
+    let (beside_both, beside_spirit) = (used_on(true), used_on(false));
+    assert!(!beside_both.is_empty() && beside_both.iter().all(|it| *it));
+    assert!(!beside_spirit.is_empty() && !beside_spirit.contains(&true));
+}
+
 /// https://wiki.guildwars.com/wiki/Ancestors%27_Rage: "Heroes will only use Ancestors' Rage if more than one foe is adjacent to the
 /// target."
 #[test]
 fn heroes_keep_ancestors_rage_until_two_foes_are_beside_somebody() {
     let uses = |foes: &[(f32, f32)]| {
-        let real = SimSkill::real(SkillId(1246), 12, Effect::Nothing).unwrap();
-        let later = Does::Leaves(
-            Stay::new(ms(1_000)).on(When::Ends, Deed::new(Does::Damage(1, None), around(156.0))),
-        );
-        let rage = real.does(SkillKind::Other, Aim::Ally, [Deed::new(later, To::Target)]);
+        let rage = ancestors_rage();
         let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
         let foes = foes.iter().map(|(x, y)| {
             let foe = Foe::at(*x, *y).health(100_000).reach(144.0);

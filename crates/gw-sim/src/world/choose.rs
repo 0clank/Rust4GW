@@ -379,8 +379,11 @@ const PREFERS_SHOUTS: f32 = 10.0;
 /// what 419 recorded deeds were, and 25% without this and [`THINKS_OF_HEALING`]. Shelter was the first skill of its hero in 40% of 353 fights, and the
 /// other three rituals in 7 to 15%. Spirit Light was used 15% less often with somebody to use it on than without this. Protective Was Kaolai
 /// was what came next in 55% of 369 choices with it ready and nobody hurt, however many others came before, and in 38 to 44% without this
-/// once another one had come before.
-const PREFERS: [(SkillId, f32); 6] = [
+/// once another one had come before. Shatter Enchantment was used 0.29 times in a second with it ready and an enchanted foe in reach, for
+/// half an hour in all, and 0.21 times without this.
+const PREFERS: [(SkillId, f32); 7] = [
+    // Shatter Enchantment
+    (SkillId(69), 1.6),
     // Blood of the Master
     (SkillId(120), 1.9),
     (SPIRIT_LIGHT, 0.65),
@@ -2032,20 +2035,19 @@ impl World {
             Does::Leaves(stay) => strengthens_attacks(stay),
             _ => false,
         });
+        // The notes on its page: "Can be used on allied spirits"
+        let is_rage = own.is_party() && skill.data.id == ANCESTORS_RAGE;
         let is_ally = |unit: &Unit| {
+            let is_spirit = unit.spirit.is_some();
             unit.is_up()
                 && !unit.is_against(own)
-                && unit.spirit.is_none()
-                && (unit.is_somebody() || unit.minion.is_some() && !only_near)
+                && (!is_spirit || is_rage)
+                && (unit.is_somebody() || is_spirit || unit.minion.is_some() && !only_near)
                 && unit.distance_to(own) <= skill.range
                 && (skill.aim != Aim::OtherAlly || unit.id() != own.id())
                 && !unit.has_from(skill.data.id, None)
         };
-        let least = if own.is_party() && skill.data.id == ANCESTORS_RAGE {
-            2
-        } else {
-            1
-        };
+        let least = if is_rage { 2 } else { 1 };
         let foes_beside = |unit: &Unit| {
             let foes = self.units.near(unit.agent.position, range::exact::ADJACENT);
             foes.map(|(_, it)| it)
@@ -2062,8 +2064,13 @@ impl World {
             let foes = foes_beside(unit);
             (foes >= least).then_some((foes, is_near, index))
         });
+        // Of 123 recorded Ancestors' Rage of heroes with several to choose from 71 were for the first of them, where 35 are by chance. So
+        // members of the party come before spirits and minions, 65 of 73 times
         fitting
-            .max_by_key(|&(foes, is_near, _)| (foes, is_near))
+            .max_by_key(|&(foes, is_near, index)| {
+                let is_first = is_rage.then_some(std::cmp::Reverse(index));
+                (foes, is_near || is_rage, is_first)
+            })
             .map(|(.., index)| index)
     }
 
