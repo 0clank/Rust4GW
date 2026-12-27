@@ -694,6 +694,39 @@ fn slots_heroes_and_weapon_sets_have_limits() {
 }
 
 #[test]
+fn what_a_farm_does_at_a_moment_is_checked() {
+    let is_right = |action| assert_eq!(read(&bot_with_action(action)).err(), None);
+    is_right(r#"{"do": "hero_skill", "hero": 1, "slot": 1, "after": 0}"#);
+    is_right(r#"{"do": "loot", "rounds": 8}"#);
+    is_right(r#"{"do": "use_skill", "slot": 6, "foe_near": [-450, -14400], "force": true}"#);
+    is_right(r#"{"do": "pull", "at": [0, 0], "range": "earshot"}"#);
+    let is_wrong =
+        |action: &str, place, part| assert_mistake(&bot_with_action(action), place, part);
+    is_wrong(
+        r#"{"do": "loot", "rounds": 0}"#,
+        "actions[0].rounds",
+        "from 1 to 20",
+    );
+    is_wrong(
+        r#"{"do": "use_skill", "slot": 9}"#,
+        "actions[0].slot",
+        "from 1 to 8",
+    );
+    is_wrong(
+        r#"{"do": "pull", "at": [0, 0]}"#,
+        "actions[0].range",
+        "missing",
+    );
+    is_wrong(
+        r#"{"do": "leave_outpost", "way": [[0, 0]]}"#,
+        "actions[0].map",
+        "missing",
+    );
+    let step = step_with_action(r#"{"do": "pause", "seconds": 1}"#);
+    assert_mistake(&step, "actions[0].do", "not for this kind of file");
+}
+
+#[test]
 fn an_action_is_known_and_made_for_the_kind_of_file() {
     assert_mistake(
         &bot_with_action(r#"{"do": "claer"}"#),

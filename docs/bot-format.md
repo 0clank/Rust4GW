@@ -51,6 +51,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run. Not needed for what is only listed, see `planned` |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
 | `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |
+| `ends_with_death` | no | `true`: the run fails as soon as the player is dead. For farms where nobody can revive, so that the next run begins at once |
 | `free_slots` | no | Empty inventory slots needed to start. Default: 5. With fewer, the bags are cleared first, as far as the user permits it. `0`: the bags are left alone |
 
 ### Before the run
@@ -198,17 +199,30 @@ New:
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
 | `check_vanquished` | The run fails if foes are left | |
 | `weapon` | Change weapon set | `set` |
-| `hero_skill` | A hero uses a skill once | `hero`, `slot`, `target` |
+| `hero_skill` | A hero uses a skill once. With `after`, so many seconds from now, while the bot goes on, and nobody looks whether it worked | `hero`, `slot`, `target`, `after` |
 | `behaviour` | Change hero behaviour | `heroes`, `behaviour` |
 | `abandon` | Take a quest out of the log. Nothing happens if it is not there | `quest` |
 | `buy` | Buy a basic material from the trader of the town, see below | `material`, `amount`, `gold` |
 | `resign` | Give up and return to the outpost | |
 
+For farms that pull foes together and kill them at once, see `bots/farms/mantids.json`. They do not fight back, and can be simulated with
+`mcp simulate Mantids` and in the build editor:
+
+| `do` | What it does | Keys |
+|---|---|---|
+| `leave_outpost` | Leave the outpost on foot, once through the area and `back`, so that the next runs begin at the exit. The run ends with resigning | `way`, `map`, `back` |
+| `run_past` | Go straight past all foes. Where something is in the way, it goes on from there | `points`, `precision`: this close is there |
+| `run_among` | Go into the middle of the group of foes nearest to a point | `at`, `range` |
+| `pull` | Go towards the foe that is nearest to the player, of those in `range` around `at`, until it has noticed the player. Fails if there is none | `at`, `range` |
+| `use_skill` | The player uses a skill now. With `foe_near`, on the foe nearest to that point, and not at all if there is none. With `wait`, it waits up to so many seconds until the skill is recharged. With `force`, again and again until it has worked | `slot`, `foe_near`, `wait`, `force` |
+| `pause` | Stand still, also while foes attack. With `while_foes_within`, only as long as a foe is that close | `seconds`, `while_foes_within` |
+| `open_chests` | Open the chests around, and pick up what falls out | `range` |
+
 Changed for bots, but not in campaign steps:
 
 | `do` | New key | Meaning |
 |---|---|---|
-| `loot` | no `model` | Pick up now all that the user's loot settings want, as far as the compass shows. For the chest at the end. The chest needs a moment: put a `wait` before it |
+| `loot` | no `model` | Pick up now all that the user's loot settings want, as far as the compass shows. For the chest at the end. The chest needs a moment: put a `wait` before it. With `rounds`, it goes to what still lies there and looks again, up to so many times |
 | `loot` | `at` | Pick up the nearest item at this place, whatever it is: what came out of a chest, or what somebody dropped. With `model` too, only one of that kind. Waits up to `seconds` for it, 10 if it is left out |
 | `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs an answer with `take` or `reward`, see below |
 | `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
@@ -478,4 +492,4 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 | 2 | About the bot, `start`, `mode`, `fight` without loot and chests, `party.team: "keep"`, the actions of Mount Qinkai, `resign`, `wait`, `travel` |
 | 3 | `player`, `party`, `title`, `hero_skill`, `behaviour`, `weapon`, `use`, `faction`, `gold`, loot, chests, campaign actions |
 | 4 | `script` |
-| 5 | `variants`, and whatever the remaining bots turn out to need |
+| 5 | `variants`, and whatever the remaining bots turn out to need: `ends_with_death` and the actions of farms |

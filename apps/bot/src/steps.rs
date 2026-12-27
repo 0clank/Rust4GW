@@ -1,6 +1,6 @@
 //! The steps of a bot: which ones it has, and how far a run is.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -12,6 +12,8 @@ use gw_json::format::{ActionKind, Bot, Play};
 pub struct Plan {
     /// By number, counted from 1. Some can be missing.
     names: BTreeMap<usize, String>,
+    /// Those that have the note of the one before, so that both are shown as one step.
+    parts: BTreeSet<usize>,
     /// `None` if only the running bot can say it.
     total: Option<usize>,
 }
@@ -36,19 +38,27 @@ impl Route {
         };
         for action in actions {
             let next = match &action.kind {
-                ActionKind::Route { points, .. } | ActionKind::Run { points, .. } => {
+                ActionKind::Route { points, .. }
+                | ActionKind::Run { points, .. }
+                | ActionKind::RunPast { points, .. } => {
                     here.points.extend(points);
                     None
                 }
                 ActionKind::Clear { at }
                 | ActionKind::Blessing { at, .. }
                 | ActionKind::Hold { at, .. }
+                | ActionKind::Pull { at, .. }
+                | ActionKind::RunAmong { at, .. }
                 | ActionKind::Talk { at: Some(at), .. } => {
                     here.points.push(*at);
                     None
                 }
                 ActionKind::Exit { at, map, .. } => {
                     here.points.push(*at);
+                    Some(*map)
+                }
+                ActionKind::LeaveOutpost { way, map, .. } => {
+                    here.points.extend(way);
                     Some(*map)
                 }
                 ActionKind::WaitMap { map, .. }
@@ -87,6 +97,23 @@ pub struct Row {
     pub took: Option<Duration>,
 }
 
+impl Row {
+    /// The next part of the same step.
+    fn add(&mut self, next: Self) {
+        self.state = match (self.state, next.state) {
+            (one, other) if one == other => one,
+            (State::Open | State::LeftOut, State::LeftOut | State::Open) => State::Open,
+            // Between two of its parts as well
+            (State::Done | State::LeftOut, State::Done | State::LeftOut) => State::Done,
+            _ => State::Now,
+        };
+        self.took = match self.state {
+            State::Done => Some(self.took.unwrap_or_default() + next.took.unwrap_or_default()),
+            _ => None,
+        };
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Open,
@@ -103,7 +130,11 @@ impl Plan {
         match &bot.play {
             Play::Actions(actions) => {
                 let names = actions.iter().map(gw_json::step_name);
+                let pairs = (2..).zip(actions.iter().zip(actions.iter().skip(1)));
+                let parts =
+                    pairs.filter(|(_, (one, next))| next.note.is_some() && one.note == next.note);
                 Self {
+                    parts: parts.map(|(number, _)| number).collect(),
                     names: (1..).zip(names).collect(),
                     total: Some(actions.len()),
                 }
@@ -152,7 +183,25 @@ impl Plan {
                 took,
             }
         };
-        (1..=self.total.or(last).unwrap_or(0)).map(row).collect()
+        let mut rows: Vec<Row> = Vec::new();
+        for next in (1..=self.total.or(last).unwrap_or(0)).map(row) {
+            match rows
+                .last_mut()
+                .filter(|_| self.parts.contains(&next.number))
+            {
+                Some(shown) => shown.add(next),
+                None => rows.push(Row {
+                    number: rows.len() + 1,
+                    ..next
+                }),
+            }
+        }
+        rows
+    }
+
+    /// The number under which it is shown.
+    fn shown(&self, number: usize) -> usize {
+        number - self.parts.range(..=number).count()
     }
 }
 
@@ -195,7 +244,8 @@ impl Walk {
     pub fn now(&self) -> Option<(usize, usize, String)> {
         let now = self.now?;
         let name = self.plan.names.get(&now)?;
-        Some((now, self.plan.total?, readable(name)))
+        let shown = |number| self.plan.shown(number);
+        Some((shown(now), shown(self.plan.total?), readable(name)))
     }
 
     pub fn is_complete(&self) -> bool {
@@ -275,6 +325,40 @@ mod tests {
         let next = walk.again();
         assert_eq!(names(&next), ["Running there", "Round 1", "Step 3"]);
         assert_eq!(states(&next), [State::Open; 3]);
+    }
+
+    /// It has more than forty actions.
+    #[test]
+    fn a_farm_shows_few_steps_and_its_way_on_the_map_behind_the_outpost() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots/farms");
+        let file = gw_json::read_file(&folder.join("mantids.json"), std::time::UNIX_EPOCH).unwrap();
+        let bot = file.bot(None).unwrap();
+        let mut walk = Walk::new(Plan::of(bot, &folder));
+        let rows = walk.rows();
+        let shown = |at: usize| (rows[at].number, rows[at].name.as_str());
+        assert_eq!(shown(1), (2, "The shouts that make faster"));
+        assert_eq!(shown(2), (3, "Running to the mantids"));
+        // Four actions have the note of the shouts
+        for number in 1..=4 {
+            walk.begin(
+                number,
+                41,
+                "The shouts that make faster",
+                seconds(10 * number as u64),
+            );
+        }
+        let rows = walk.rows();
+        assert_eq!(rows[1].state, State::Now);
+        assert_eq!(walk.now().unwrap().0, 2);
+        walk.begin(6, 41, "Running to the mantids", seconds(50));
+        let shouts = walk.rows().swap_remove(1);
+        assert_eq!(
+            (shouts.state, shouts.took),
+            (State::Done, Some(seconds(30)))
+        );
+        let route = Route::of(bot).unwrap();
+        assert_eq!(route.map, MapId(239));
+        assert_eq!(route.points[0], Position::new(3_150.0, -16_350.0));
     }
 
     #[test]

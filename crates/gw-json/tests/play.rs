@@ -277,6 +277,38 @@ fn an_action_during_which_the_player_dies_is_done_again() {
     assert!(sim.commands().iter().any(after));
 }
 
+/// Where nobody can revive the player, waiting for it only costs time.
+#[test]
+fn a_bot_that_ends_with_the_death_of_the_player_does_not_wait_for_help() {
+    let pause = r#"{"do": "pause", "seconds": 10}"#;
+    let dies_with = |fields| {
+        let sim = scenario(field()).at(ms(20_000), |world| world.kill_player());
+        let played = play(
+            &bot_with(fields, &[EXIT, pause, pause, pause, CLEAR]),
+            &sim.start(),
+        );
+        assert!(played.result.is_err());
+        played
+    };
+    let ends = dies_with(r#", "ends_with_death": true"#);
+    assert!(ends.error().contains("the player died"), "{}", ends.error());
+    assert!(ends.took < ms(40_000), "{:?}", ends.took);
+    let waits = dies_with("");
+    assert!(waits.took > ends.took + ms(30_000), "{:?}", waits.took);
+}
+
+/// A farm cannot go on without a group: the others would come at another time than they should.
+#[test]
+fn nobody_is_pulled_where_no_foes_are() {
+    let sim = || scenario(field().group(3, Foe::at(3_000.0, 0.0))).start();
+    let pull = |x: u32| format!(r#"{{"do": "pull", "at": [{x}, 0], "range": "earshot"}}"#);
+    let there = play(&bot(&[EXIT, &pull(3_000)]), &sim());
+    assert_eq!(there.result, Ok(()));
+    let elsewhere = play(&bot(&[EXIT, &pull(9_000)]), &sim());
+    let error = elsewhere.error();
+    assert!(error.contains("there are no foes near 9000, 0"), "{error}");
+}
+
 /// Seen in House zu Heltzer: the straight line to the point led into a wall, and the run failed.
 #[test]
 fn a_run_goes_around_a_wall() {

@@ -4,11 +4,13 @@ use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{Answer, DialogId, Gold, SkillId, range};
-use gw_engine::{ItemFilter, MissionFoe, MissionGoal};
+use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MoveOptions};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
-use crate::format::{Action, ActionKind, Behaviour, Expect, Faction, Fight, HeroTarget, Heroes};
+use crate::format::{
+    Action, ActionKind, Behaviour, Expect, Faction, Fight, HeroTarget, Heroes, SkillTarget,
+};
 
 /// In both kinds of file.
 // CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones. `walk_to` is new
@@ -17,7 +19,7 @@ const COMMON: [&str; 15] = [
     "flag", "unflag", "follow", "walk_to",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
-const ONLY_IN_BOTS: [&str; 12] = [
+const ONLY_IN_BOTS: [&str; 19] = [
     "clear",
     "sweep",
     "enter_mission",
@@ -26,6 +28,13 @@ const ONLY_IN_BOTS: [&str; 12] = [
     "check_vanquished",
     "weapon",
     "hero_skill",
+    "use_skill",
+    "leave_outpost",
+    "run_past",
+    "run_among",
+    "pull",
+    "pause",
+    "open_chests",
     "behaviour",
     "abandon",
     "buy",
@@ -249,7 +258,10 @@ impl Reader<'_> {
                     self.report(&place, reason);
                     fields.left.remove("seconds");
                 }
-                ActionKind::LootAll
+                let rounds = self.maybe(fields, "rounds", |r, node| r.whole(node, 1, 20));
+                ActionKind::LootAll {
+                    rounds: rounds.unwrap_or(1),
+                }
             }
             "loot" => {
                 let at = if is_bot {
@@ -428,12 +440,67 @@ impl Reader<'_> {
                 let target = self.maybe(fields, "target", |r, node| {
                     r.one_of(node, &[("player", HeroTarget::Player)])
                 });
+                let after = self.maybe(fields, "after", Self::seconds_or_none);
                 ActionKind::HeroSkill {
                     hero: hero?,
                     slot: slot?,
                     target: target.unwrap_or(HeroTarget::Hero),
+                    after,
                 }
             }
+            "use_skill" => {
+                let slot = self.need(fields, "slot", Self::slot);
+                let foe = self.maybe(fields, "foe_near", Self::point);
+                let wait = self.maybe(fields, "wait", Self::seconds);
+                let force = self.maybe(fields, "force", Self::flag);
+                ActionKind::UseSkill {
+                    slot: slot?,
+                    target: foe.map_or(SkillTarget::Player, SkillTarget::FoeNear),
+                    wait,
+                    force: force.unwrap_or(false),
+                }
+            }
+            "leave_outpost" => {
+                let way = self.need(fields, "way", Self::points);
+                let map = self.need(fields, "map", Self::map);
+                let back = self.maybe(fields, "back", Self::points);
+                ActionKind::LeaveOutpost {
+                    way: way?,
+                    map: map?,
+                    back: back.unwrap_or_default(),
+                }
+            }
+            "run_past" => {
+                let points = self.need(fields, "points", Self::points);
+                let precision = self.maybe(fields, "precision", Self::distance);
+                ActionKind::RunPast {
+                    points: points?,
+                    precision: precision.unwrap_or(MoveOptions::default().precision),
+                }
+            }
+            // The range is where the foes are, not where to fight
+            "run_among" | "pull" => {
+                let at = self.need(fields, "at", Self::point);
+                let range = self.need(fields, "range", Self::fight_range);
+                let (at, range) = (at?, range?);
+                match name {
+                    "pull" => ActionKind::Pull { at, range },
+                    _ => ActionKind::RunAmong { at, range },
+                }
+            }
+            "pause" => {
+                let time = self.need(fields, "seconds", Self::seconds);
+                let while_foes = self.maybe(fields, "while_foes_within", Self::fight_range);
+                ActionKind::Pause {
+                    time: time?,
+                    while_foes,
+                }
+            }
+            "open_chests" => ActionKind::OpenChests {
+                range: self
+                    .maybe(fields, "range", Self::fight_range)
+                    .unwrap_or(range::EARSHOT),
+            },
             "behaviour" => {
                 let heroes = self.need(fields, "heroes", |r, node| r.some(node, Self::hero_index));
                 let behaviour =

@@ -86,7 +86,7 @@ struct ListBots {
 
 #[derive(Deserialize, JsonSchema)]
 struct ReadBot {
-    /// As list_bots shows it, such as "farms/mantids.json". Its script is "farms/mantids.py".
+    /// As list_bots shows it, such as "farms/warden.json". Its script is "farms/warden.py".
     path: String,
     offset: Option<usize>,
 }

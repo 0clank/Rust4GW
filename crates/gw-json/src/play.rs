@@ -4,6 +4,7 @@
 //! when the run is given up. What an action does is in `action`.
 
 mod action;
+mod farm;
 pub(crate) mod party;
 pub(crate) mod stage;
 pub(crate) mod step;
@@ -11,12 +12,12 @@ mod talk;
 
 use std::time::Duration;
 
-use gw_api::travel::travel_to;
+use gw_api::travel::{resign_and_return, travel_to};
 use gw_api::vanquish::{VanquishState, vanquish_state};
 use gw_core::{Difficulty, Error, Event, Instance, MapId, MapState, Result, Session};
 use gw_engine::{Ended, RunLimit, is_defeated_alive, is_party_wiped};
 
-use crate::format::{Action, ActionKind, Play};
+use crate::format::{Action, ActionKind, Bot, Mode, PartySetup, Play, Team};
 use crate::setup::{Choices, Setup, tell_skill_rules};
 use crate::{File, Mistake};
 use stage::{Stage, Supplies};
@@ -25,6 +26,7 @@ use stage::{Stage, Supplies};
 pub struct JsonBot {
     setup: Setup,
     max_duration: Duration,
+    ends_with_death: bool,
     actions: Vec<Action>,
 }
 
@@ -37,10 +39,35 @@ impl JsonBot {
             Play::Actions(actions) if missing.is_empty() => Ok(Self {
                 setup: Setup::new(bot, choices),
                 max_duration: bot.max_duration,
+                ends_with_death: bot.ends_with_death,
                 actions: actions.clone(),
             }),
             _ => Err(missing),
         }
+    }
+
+    /// The same for a party that is on the map of the bot already, with what it has: for simulated fights. Nothing is done that
+    /// needs an outpost, and at the end it stays where it is.
+    pub fn on_its_map(file: &File, choices: Choices) -> std::result::Result<Self, Vec<Mistake>> {
+        let bot = file.bot(choices.variant.as_deref())?;
+        let there = Bot {
+            start: None,
+            mode: Mode::User,
+            title: None,
+            faction: None,
+            gold: None,
+            free_slots: 0,
+            player: Vec::new(),
+            party: PartySetup {
+                team: Team::Keep,
+                ..PartySetup::default()
+            },
+            ..bot.clone()
+        };
+        Ok(Self {
+            setup: Setup::new(&there, choices.clone()),
+            ..Self::new(file, choices)?
+        })
     }
 }
 
@@ -216,6 +243,7 @@ impl<'a> Run<'a> {
             // LuxonMountQinkai.au3: CheckStuck before every point
             self.limit.check(self.session, &place)?;
             self.stage.keep_up()?;
+            self.stage.do_what_is_due()?;
             let error = match self.stage.act(action) {
                 Ok(Ended::PartyWiped) => Some(Error::PartyWiped),
                 Ok(Ended::TimeLimit) => {
@@ -228,6 +256,9 @@ impl<'a> Run<'a> {
                 Err(error) => Some(error),
             };
 
+            if self.bot.ends_with_death && self.stage.is_dead()? {
+                return Err(Error::Failed(format!("{place} failed: the player died")));
+            }
             // Also if that made something else fail first
             if error.is_some() && self.is_lost()? {
                 return Err(lost_at(&place));
@@ -377,6 +408,16 @@ impl<'a> Run<'a> {
         };
         if self.stage.loaded_map()?.instance == Instance::Outpost {
             return Ok(());
+        }
+        if self.stage.resigns {
+            // All farms in src/farms: ResignAndReturnToOutpost
+            match resign_and_return(self.session, start) {
+                Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+                Err(error) => self
+                    .session
+                    .warn(format!("Resigning did not work, so we travel: {error}")),
+                Ok(()) => return Ok(()),
+            }
         }
         travel_to(self.session, start, self.bot.setup.districts)
     }

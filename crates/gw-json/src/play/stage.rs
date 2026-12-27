@@ -11,6 +11,7 @@ use gw_engine::cinematics::wait_loaded;
 use gw_engine::tactics::RuleBook;
 use gw_engine::{Ended, Journey, Looter, MissionGoal, Sweep, Walker};
 
+use super::farm::Later;
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
@@ -29,6 +30,10 @@ pub(crate) struct Stage<'a> {
     pub limit: Option<(Duration, Duration)>,
     /// Pieces that the bot has bought. `None` if it did not try to.
     pub bought: Option<u32>,
+    /// Set by leaving the outpost on foot: after resigning, the next run begins at the exit.
+    pub resigns: bool,
+    /// Skills of heroes for later.
+    pub later: Vec<Later>,
     /// `None` for a bot.
     pub step: Option<StepStage<'a>>,
     walker: Option<(MapState, Walker)>,
@@ -82,6 +87,8 @@ impl<'a> Stage<'a> {
             previous: None,
             limit: None,
             bought: None,
+            resigns: false,
+            later: Vec::new(),
             step: None,
             walker: None,
             looter: Some(supplies.looter),

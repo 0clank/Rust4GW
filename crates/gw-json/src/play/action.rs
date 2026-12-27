@@ -12,14 +12,13 @@ use gw_api::quests::abandon_quest;
 use gw_api::teams::set_behaviour;
 use gw_api::travel::{enter_challenge, exit_to, exit_to_part, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{
-    Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet, range,
-};
+use gw_core::{Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet};
 use gw_engine::{
     Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, ItemFilter, KegBoss, MoveOptions,
     Purchase, Sweep, Talked, buy_material, is_defeated_alive, kill_foes, move_to, walk_and_fight,
 };
 
+use super::farm::Later;
 use super::stage::Stage;
 use super::{LOOK_AGAIN, ends_run, map_name};
 use crate::format::{self, Action, ActionKind, Fight, HeroTarget, Heroes};
@@ -115,13 +114,7 @@ impl Stage<'_> {
                 let walker = self.walker_for(&action.fight)?;
                 return walker.pick_up_item(session, item, limit, &options);
             }
-            ActionKind::LootAll => {
-                if let Some(looter) = self.looter() {
-                    // Whatever the bot says about the loot of its fights
-                    looter.loot = true;
-                    return looter.pick_up_items(session, range::exact::PARTY);
-                }
-            }
+            ActionKind::LootAll { rounds } => return self.loot_all(*rounds),
             ActionKind::Drop => {
                 drop_bundle(session)?;
                 session.sleep_about(Duration::from_secs(1))?;
@@ -206,15 +199,41 @@ impl Stage<'_> {
                 let bought = buy_material(session, &purchase)?;
                 self.bought = Some(self.bought.unwrap_or(0) + bought);
             }
-            ActionKind::HeroSkill { hero, slot, target } => {
+            ActionKind::HeroSkill {
+                hero,
+                slot,
+                target,
+                after,
+            } => {
                 let missing = || Error::Failed(format!("hero {} is not there", hero.number()));
                 let target = match target {
                     HeroTarget::Hero => None,
                     HeroTarget::Player => Some(self.read("the player", || session.player_id())?),
                 };
+                if let Some(after) = after {
+                    self.later.push(Later {
+                        due: session.now() + *after,
+                        hero: *hero,
+                        slot: *slot,
+                        target,
+                    });
+                    return self.do_what_is_due().map(|()| Ended::Done);
+                }
                 let hero = self.places.find(session, *hero)?.ok_or_else(missing)?;
                 use_hero_skill(session, hero, *slot, target)?;
             }
+            ActionKind::UseSkill {
+                slot,
+                target,
+                wait,
+                force,
+            } => self.use_skill(*slot, *target, *wait, *force)?,
+            ActionKind::LeaveOutpost { way, map, back } => self.leave_outpost(way, *map, back)?,
+            ActionKind::RunPast { points, precision } => self.run_past(points, *precision)?,
+            ActionKind::RunAmong { at, range } => self.run_among(*at, *range)?,
+            ActionKind::Pull { at, range } => self.pull(*at, *range)?,
+            ActionKind::Pause { time, while_foes } => self.pause(*time, *while_foes)?,
+            ActionKind::OpenChests { range } => self.open_chests(*range)?,
             ActionKind::Skill { skills } => return self.walker()?.wait_for_skill(session, skills),
             ActionKind::Bear { at, timeout } => {
                 let limit = self.at_most(*timeout);

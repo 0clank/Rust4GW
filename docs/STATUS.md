@@ -423,6 +423,11 @@ The live map and the recordings in the window, so far only tried with the simula
 - Whether "Record" on the page "Recordings" writes a file while you play yourself, with hits and skills, and opens it at the end.
 - How long the list takes with all your files. 35 of them with 477 MB took about 3 seconds in a debug build.
 
+The bot Mantids as a JSON bot (decision 942), so far only tried with the simulated game:
+
+- Whether a whole run goes as before: the way out and back in, the shouts of the hero, the three groups, Shadow Form without a gap, the kill, loot and chests.
+- Whether the next run begins at once after the player has died.
+
 ## Open questions
 
 See the end of `plan.md`.

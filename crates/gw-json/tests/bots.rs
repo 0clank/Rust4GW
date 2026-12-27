@@ -313,7 +313,7 @@ fn the_dungeons_have_the_way_of_the_original() {
         let uses = count(&|kind| matches!(kind, ActionKind::Use { .. }));
         assert_eq!(uses, way.uses, "{name}");
         let loots = (
-            count(&|kind| matches!(kind, ActionKind::LootAll)),
+            count(&|kind| matches!(kind, ActionKind::LootAll { .. })),
             count(&|kind| matches!(kind, ActionKind::Loot { .. })),
         );
         assert_eq!(loots, way.loots, "{name}");

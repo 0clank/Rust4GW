@@ -19,5 +19,52 @@
 			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKODbe8OmEbi7x3YWMA", "disabled_skills": "all"}
 		]
 	},
-	"script": "mantids.py"
+	"ends_with_death": true,
+	"actions": [
+		{"do": "leave_outpost", "map": "WAJJUN_BAZAAR", "way": [[-22000, 12500], [-21750, 14500]], "back": [[9100, -19600], [9100, -20500]]},
+
+		{"do": "hero_skill", "hero": 1, "slot": 1, "after": 0, "note": "The shouts that make faster"},
+		{"do": "pause", "seconds": 1.5, "note": "The shouts that make faster"},
+		{"do": "hero_skill", "hero": 1, "slot": 2, "after": 0, "note": "The shouts that make faster"},
+		{"do": "hero_skill", "hero": 1, "slot": 3, "after": 8, "note": "The shouts that make faster"},
+		{"do": "run_past", "points": [[3150, -16350]], "precision": 2, "note": "Running to the mantids"},
+
+		{"do": "pause", "seconds": 1.5, "note": "Getting ready"},
+		{"do": "hero_skill", "hero": 1, "slot": 5, "target": "player", "after": 0, "note": "Getting ready"},
+		{"do": "pause", "seconds": 1.5, "note": "Getting ready"},
+		{"do": "hero_skill", "hero": 1, "slot": 6, "after": 0, "note": "Getting ready"},
+		{"do": "hero_skill", "hero": 1, "slot": 7, "target": "player", "after": 0, "note": "Getting ready"},
+		{"do": "use_skill", "slot": 1, "note": "Getting ready"},
+		{"do": "hero_skill", "hero": 1, "slot": 8, "target": "player", "after": 0, "note": "Getting ready"},
+		{"do": "use_skill", "slot": 3, "note": "Getting ready"},
+		{"do": "use_skill", "slot": 2, "note": "Shadow Form"},
+		{"do": "hero_skill", "hero": 1, "slot": 4, "target": "player", "after": 0, "note": "The hero stays behind"},
+		{"do": "flag", "at": [9000, -19500], "note": "The hero stays behind"},
+
+		{"do": "pull", "at": [700, -16700], "range": "earshot", "note": "Pulling the first group"},
+		{"do": "run_past", "points": [[-800, -15800]], "note": "Pulling the first group"},
+		{"do": "pull", "at": [-1350, -16250], "range": "earshot", "note": "Pulling the second group"},
+		{"do": "run_past", "points": [[-700, -14800]], "note": "Pulling the second group"},
+		{"do": "pull", "at": [-1600, -14500], "range": "earshot", "note": "Pulling the third group"},
+		{"do": "run_past", "points": [[0, -14300]], "note": "Pulling the third group"},
+		{"do": "run_past", "points": [[1050, -14950]], "precision": 2, "note": "To where the monks come close too"},
+		{"do": "use_skill", "slot": 2, "wait": 60, "note": "Shadow Form again"},
+		{"do": "use_skill", "slot": 4, "note": "Shadow Form again"},
+		{"do": "use_skill", "slot": 5, "note": "Shadow Form again"},
+		{"do": "pause", "seconds": 2, "note": "Shadow Form again"},
+
+		{"do": "use_skill", "slot": 6, "foe_near": [-450, -14400], "force": true, "note": "Bringing them together"},
+		{"do": "run_past", "points": [[-230, -14100], [-800, -14750]], "note": "Bringing them together"},
+		{"do": "pause", "seconds": 1.5, "note": "Bringing them together"},
+		{"do": "run_past", "points": [[-230, -14100]], "note": "Bringing them together"},
+		{"do": "run_among", "at": [-250, -14250], "range": "area", "note": "Killing them"},
+		{"do": "use_skill", "slot": 7, "force": true, "note": "Killing them"},
+		{"do": "pause", "seconds": 1.5, "note": "Killing them"},
+		{"do": "use_skill", "slot": 8, "note": "Killing them"},
+		{"do": "pause", "seconds": 3, "while_foes_within": "nearby", "note": "Killing them"},
+		{"do": "pause", "seconds": 1, "note": "Killing them"},
+
+		{"do": "loot", "rounds": 8, "note": "Picking up the loot"},
+		{"do": "open_chests", "note": "Opening chests"}
+	]
 }

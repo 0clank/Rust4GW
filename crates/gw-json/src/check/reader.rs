@@ -204,6 +204,14 @@ impl<'a> Reader<'a> {
         self.time(node, 1, "seconds")
     }
 
+    /// 0 is at once.
+    pub fn seconds_or_none(&mut self, node: Node) -> Option<Duration> {
+        match node.value.as_f64() {
+            Some(0.0) => Some(Duration::ZERO),
+            _ => self.seconds(node),
+        }
+    }
+
     pub fn minutes(&mut self, node: Node) -> Option<Duration> {
         self.time(node, 60, "minutes")
     }

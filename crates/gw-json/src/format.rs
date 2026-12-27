@@ -49,6 +49,8 @@ pub struct Bot {
     pub fight: Fight,
     /// Each run is recorded, whatever the user has set.
     pub record: bool,
+    /// The run fails as soon as the player is dead, as for farms where nobody can revive.
+    pub ends_with_death: bool,
     pub variants: Vec<Variant>,
     pub play: Play,
 }
@@ -337,7 +339,10 @@ pub enum ActionKind {
         timeout: Duration,
     },
     /// Pick up everything around that the user wants. Only in bots.
-    LootAll,
+    LootAll {
+        /// How often it goes to what still lies there and looks again.
+        rounds: u32,
+    },
     /// Drop what is carried.
     Drop,
     /// Wait, fighting back.
@@ -431,7 +436,43 @@ pub enum ActionKind {
         hero: HeroIndex,
         slot: SkillSlot,
         target: HeroTarget,
+        /// So long from now, while the bot goes on. Nobody looks whether the hero did it.
+        after: Option<Duration>,
     },
+    /// The player uses a skill at this moment.
+    UseSkill {
+        slot: SkillSlot,
+        target: SkillTarget,
+        /// The longest time to wait until it is recharged. `None`: nothing happens if it is not.
+        wait: Option<Duration>,
+        /// Again and again until it has worked, also while the energy is missing.
+        force: bool,
+    },
+    /// Leave the outpost on foot, and once in again, so that the next runs begin at the exit.
+    LeaveOutpost {
+        way: Vec<Position>,
+        map: MapId,
+        /// From where the player arrives, back to the outpost.
+        back: Vec<Position>,
+    },
+    /// Go straight past all foes. Where something is in the way, the bot goes on from there.
+    RunPast {
+        points: Vec<Position>,
+        /// This close is there.
+        precision: f32,
+    },
+    /// Go into the middle of the group of foes that is nearest to a point.
+    RunAmong { at: Position, range: f32 },
+    /// Go towards a foe of the group around a point until it has noticed the player.
+    Pull { at: Position, range: f32 },
+    /// Stand still, also while foes attack.
+    Pause {
+        time: Duration,
+        /// Done as soon as no foe is this close.
+        while_foes: Option<f32>,
+    },
+    /// Open the chests around, and pick up what falls out.
+    OpenChests { range: f32 },
     /// Take a quest out of the log, if it is there.
     Abandon { quest: QuestId },
     /// Buy a basic material from the trader of the town.
@@ -464,7 +505,7 @@ impl ActionKind {
             Self::Travel { .. } => "travel",
             Self::Talk { .. } => "talk",
             Self::Use { .. } => "use",
-            Self::Loot { .. } | Self::LootAll => "loot",
+            Self::Loot { .. } | Self::LootAll { .. } => "loot",
             Self::Drop => "drop",
             Self::Wait { .. } => "wait",
             Self::Hold { .. } => "hold",
@@ -484,6 +525,13 @@ impl ActionKind {
             Self::CheckVanquished => "check_vanquished",
             Self::Weapon { .. } => "weapon",
             Self::HeroSkill { .. } => "hero_skill",
+            Self::UseSkill { .. } => "use_skill",
+            Self::LeaveOutpost { .. } => "leave_outpost",
+            Self::RunPast { .. } => "run_past",
+            Self::RunAmong { .. } => "run_among",
+            Self::Pull { .. } => "pull",
+            Self::Pause { .. } => "pause",
+            Self::OpenChests { .. } => "open_chests",
             Self::Abandon { .. } => "abandon",
             Self::Buy { .. } => "buy",
             Self::Behaviour { .. } => "behaviour",
@@ -498,6 +546,7 @@ impl ActionKind {
             | Self::WaitMap { map, .. }
             | Self::WalkTo { map }
             | Self::EnterMission { map, .. }
+            | Self::LeaveOutpost { map, .. }
             | Self::Travel { map } => Some(*map),
             Self::Mission { map, .. } => *map,
             _ => None,
@@ -518,6 +567,14 @@ pub enum Heroes {
     All,
     /// Never empty. May name more than are in the party: those are left out.
     Some(Vec<HeroIndex>),
+}
+
+/// Who the player uses a skill on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SkillTarget {
+    Player,
+    /// The foe nearest to a point. The skill is left out if there is none.
+    FoeNear(Position),
 }
 
 /// Who a hero uses a skill on.

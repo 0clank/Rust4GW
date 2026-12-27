@@ -116,6 +116,7 @@ impl Reader<'_> {
         });
         let fight = fight.unwrap_or_default();
         let record = self.maybe(f, "record", Self::flag);
+        let ends_with_death = self.maybe(f, "ends_with_death", Self::flag);
         let play = self.play(f, fight);
         if start == Some(None) {
             let team = party.as_ref().map(|party| party.team).unwrap_or_default();
@@ -156,6 +157,7 @@ impl Reader<'_> {
             party: party.unwrap_or_default(),
             fight,
             record: record.unwrap_or_default(),
+            ends_with_death: ends_with_death.unwrap_or_default(),
             variants: Vec::new(),
             play: play?,
         })
