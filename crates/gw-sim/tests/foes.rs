@@ -859,8 +859,8 @@ fn foes_who_come_into_range_shortly_before_a_corner_walk_on_to_it() {
     let corner = Position::new(200.0, 200.0);
     for start in [2_000.0, 2_030.0, 2_060.0, 2_090.0, 2_120.0] {
         let place = stands_at(start);
-        // It can be one step further
-        assert!(place.distance_to(corner) < 25.0, "{place:?}");
+        // Ways keep 1 away from walls
+        assert!(place.distance_to(corner) < 1.5, "{place:?}");
     }
 }
 

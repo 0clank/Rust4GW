@@ -10,8 +10,10 @@ use gw_core::{Position, Trapezoid};
 
 use super::{Ground, edges_at};
 
-/// How far from the end of an opening somebody goes through it, if it is wide enough.
-const BESIDE: f32 = 20.0;
+/// How far from the end of an opening somebody goes through it, if it is wide enough. Recorded foes turn exactly at the end: of the bot
+/// Mantids 141 mantids stood at -255, -14369, and on three other maps foes stood within 1 of such a corner in 75 cases, where it would
+/// be one by chance. The wiki has nothing about it. The rest is for rounding.
+const BESIDE: f32 = 1.0;
 /// Between two points of a straight line that are looked at.
 const LOOK: f32 = 40.0;
 /// So many rings of cells are looked at around a point, before all pieces are.

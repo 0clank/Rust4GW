@@ -219,6 +219,8 @@ pub(crate) struct Unit {
     pub lost_foe: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
+    /// The corner of its way on which it stops, because a piece of it ends there.
+    pub stops_at: Option<Position>,
     /// Until when a hero, minion or foe walks towards its target before it decides anew.
     pub leg: Option<Duration>,
     /// How far beside its target it walks to on this leg.
@@ -634,6 +636,7 @@ impl Unit {
             too_far: None,
             lost_foe: false,
             walks_on: None,
+            stops_at: None,
             leg: None,
             goes_beside: (0.0, 0.0),
             staying: Vec::new().into(),

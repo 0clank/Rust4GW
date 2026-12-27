@@ -1759,13 +1759,15 @@ impl World {
             return range.min(HAND_TO_HAND);
         }
         let piece = speed * PIECE_OF_FOES.as_secs_f32();
+        let at = unit.agent.position;
         let corner = unit.way.as_ref().and_then(Way::next_corner);
-        let corner = corner.map(|corner| corner.distance_to(unit.agent.position));
-        let corner = corner.filter(|away| *away <= piece);
+        let corner = corner.filter(|corner| corner.distance_to(at) <= piece);
         if away <= range && (corner.is_none() || unit.walks_on.is_none()) {
             return range;
         }
-        unit.walks_on = Some(left + corner.unwrap_or(piece));
+        unit.stops_at = corner;
+        // To the corner it takes as many steps as it needs, and the last one is shorter
+        unit.walks_on = Some(corner.map_or(left + piece, |corner| corner.distance_to(at)));
         range.min(HAND_TO_HAND)
     }
 
@@ -2913,6 +2915,12 @@ impl World {
                 left -= far;
                 (at, way.piece) = (next.at, next.piece);
                 way.points.pop_front();
+                let unit = self.units.quietly(index);
+                if unit.walks_on.is_some() && unit.stops_at.take_if(|it| *it == at).is_some() {
+                    // The next step decides anew
+                    unit.walks_on = Some(0.0);
+                    left = 0.0;
+                }
                 continue;
             }
             let part = left / far;
