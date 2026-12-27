@@ -1,9 +1,8 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer, request, type Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGunzip } from "node:zlib";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { readPlayable } from "../server/facts";
 import { simulate } from "../server/simulate";
@@ -69,27 +68,18 @@ onlyWithScripts("normal mode is asked for, and a program that does not know it h
   expect(await post("normal")).not.toContain("cargo build");
 });
 
-onlyWithScripts("each line of a simulation is packed and leaves at once", async () => {
+onlyWithScripts("each line of a simulation leaves at once", async () => {
   const go = join(home, "go");
   await program(`echo first\nwhile [ ! -e "${go}" ]; do sleep 0.01; done\necho second`);
-  const headers = { "content-type": "application/json", "accept-encoding": "gzip" };
-  const said = await new Promise<string[]>((done, fail) => {
-    const sent = request(address, { method: "POST", headers }, (answer) => {
-      expect(answer.headers["content-encoding"]).toBe("gzip");
-      const lines: string[] = [];
-      const read = answer.pipe(createGunzip());
-      read.on("data", (text: Buffer) => {
-        lines.push(text.toString());
-        // It only goes on after the first line has arrived
-        if (lines.length === 1) void writeFile(go, "");
-      });
-      read.on("end", () => done(lines));
-      read.on("error", fail);
-    });
-    sent.on("error", fail);
-    sent.end(JSON.stringify({ map: 196, mode: "hard", runs: 1, seed: 0, party: {} }));
-  });
-  expect(said.join("")).toBe("first\nsecond\n");
+  const body = JSON.stringify({ map: 196, mode: "hard", runs: 1, seed: 0, party: {} });
+  const answer = await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, body });
+  const lines: string[] = [];
+  for await (const part of answer.body!.pipeThrough(new TextDecoderStream())) {
+    lines.push(part);
+    // It only goes on after the first line has arrived
+    if (lines.length === 1) await writeFile(go, "");
+  }
+  expect(lines.join("")).toBe("first\nsecond\n");
 });
 
 test("the page learns from the simulation which maps and missions there are", () => {

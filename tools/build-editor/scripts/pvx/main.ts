@@ -42,7 +42,7 @@ interface Page {
 }
 
 const home = process.cwd() + "/../..";
-const game = new Game(await readFacts(home));
+const game = new Game(await readFacts(home, "server"));
 const notes: string[] = [];
 
 function pagesOf(xml: string): Page[] {

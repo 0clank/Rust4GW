@@ -5,7 +5,7 @@ import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
 import { wordsOfSet } from "./words";
 
-/** As many as the server plays for one press of the button: MOST_RUNS in server/simulate.ts. */
+/** For one press of the button. The server on the own computer plays no more either: MOST_RUNS in server/simulate.ts. */
 export const MOST_RUNS = 20;
 export const HIGHEST_SEED = 1_000_000;
 
@@ -126,15 +126,13 @@ export interface Ground {
 export type Line =
   | Ground
   | Run
-  // On a server that others use too
-  | { is: "waiting" }
   // Only in the browser, until it has the files
   | { is: "loading" }
   | { is: "progress"; seed: number; seconds: number; killed: number; left: number }
   | { is: "end"; missing: Record<string, string[]> }
   | { is: "failed"; error: string };
 
-/** Plays the team on the server, and hands over each line as soon as it is there. */
+/** Plays the team on the own computer, by the server of the page, and hands over each line as soon as it is there. */
 export async function simulate(
   game: Game,
   team: Team,

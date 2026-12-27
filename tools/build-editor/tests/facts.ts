@@ -6,7 +6,7 @@ import type { Fight, OfMember, Run } from "../src/runs";
 import { newMember, newTeam, type Held, type Member, type Team } from "../src/team";
 
 /** The real database: names and numbers of the game are not written down a second time for the tests. */
-export const game = new Game(await readFacts(resolve(import.meta.dirname, "../../..")));
+export const game = new Game(await readFacts(resolve(import.meta.dirname, "../../.."), "server"));
 
 export const mod = (name: string, kind = "runes") => game.facts.upgrades.find((it) => it.kind === kind && it.name === name)!.mod;
 export const skill = (name: string) => game.facts.skills.find((it) => it.name === name)!;

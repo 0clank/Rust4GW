@@ -1,7 +1,13 @@
 # The build editor with its simulation, and the map viewer, for a server. Built from the folder of the repository by
 # docker-compose.yaml. How to use it: docs/hosting.md
 
-FROM rust:1.100-slim-trixie AS simulation
+# The simulation, for the browsers of the visitors. SQLite in it is written in C, and for that Ubuntu has what was tried
+FROM ubuntu:24.04 AS simulation
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates clang llvm wasi-libc \
+    && rm -rf /var/lib/apt/lists/*
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+COPY --from=rust:1.100-slim-trixie /usr/local/rustup /usr/local/rustup
+COPY --from=rust:1.100-slim-trixie /usr/local/cargo/bin /usr/local/cargo/bin
 WORKDIR /src
 COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY apps apps
@@ -13,19 +19,6 @@ COPY tools/src tools/src
 COPY tools/web-simulation tools/web-simulation
 # Two tables of gw-data are made from it: crates/gw-data/build.rs
 COPY world/world.db world/world.db
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
-    cargo build --locked --release -p mcp && cp target/release/mcp /mcp
-
-# The same program for the browsers of the visitors. SQLite in it is written in C, and for that Ubuntu has what was tried
-FROM ubuntu:24.04 AS browser
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates clang llvm wasi-libc \
-    && rm -rf /var/lib/apt/lists/*
-ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
-COPY --from=simulation /usr/local/rustup /usr/local/rustup
-COPY --from=simulation /usr/local/cargo/bin /usr/local/cargo/bin
-# Not before the other one is done, so that a small server does not run out of memory
-COPY --from=simulation /src /src
-WORKDIR /src
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=browser,target=/src/target \
     tools/web-simulation/build.sh --locked && cp target/wasm32-wasip1/release/simulation.wasm /simulation.wasm
 
@@ -55,8 +48,7 @@ COPY --from=pages /src/tools/build-editor/dist-server tools/build-editor/dist-se
 COPY --from=pages /src/tools/build-editor/node_modules tools/build-editor/node_modules
 COPY --from=pages /src/tools/build-editor/package.json tools/build-editor/package.json
 COPY --from=pages /src/tools/map-viewer/dist tools/map-viewer/dist
-COPY --from=simulation /mcp target/release/mcp
-COPY --from=browser /simulation.wasm target/wasm32-wasip1/release/simulation.wasm
+COPY --from=simulation /simulation.wasm target/wasm32-wasip1/release/simulation.wasm
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

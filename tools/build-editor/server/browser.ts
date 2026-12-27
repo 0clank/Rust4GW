@@ -14,7 +14,7 @@ import initSqlJs, { type Database } from "sql.js";
 export const ADDRESS = "/simulation/";
 const BUILD = "tools/web-simulation/build.sh";
 /** What `BUILD` makes. `home` is the folder of the repository. */
-const programIn = (home: string) => join(home, "target/wasm32-wasip1/release/simulation.wasm");
+export const programForBrowser = (home: string) => join(home, "target/wasm32-wasip1/release/simulation.wasm");
 const MISSIONS = "world/missions";
 /** The bot for maps that are no missions is in there, and the rules by which skills are used. */
 const OTHER_TEXTS = ["bots/auto", "skills"];
@@ -54,7 +54,7 @@ async function smaller(path: string, ...changes: string[]): Promise<Packed> {
 }
 
 /** Bots, missions and rules for skills, by their path in the repository. */
-async function readTexts(home: string): Promise<Record<string, string>> {
+export async function readTexts(home: string): Promise<Record<string, string>> {
   const texts: Record<string, string> = {};
   const add = async (path: string) => (texts[path] = await readFile(join(home, path), "utf8"));
   for (const folder of [MISSIONS, ...OTHER_TEXTS]) {
@@ -85,7 +85,7 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
   };
   return async (name) => {
     if (name === "simulation.wasm") {
-      return keep(name, [programIn(home)], async () => packed("application/wasm", await readFile(programIn(home))));
+      return keep(name, [programForBrowser(home)], async () => packed("application/wasm", await readFile(programForBrowser(home))));
     }
     if (name === "texts.json") return packed("application/json", Buffer.from(JSON.stringify(await readTexts(home))));
     if (name === "world.db") {

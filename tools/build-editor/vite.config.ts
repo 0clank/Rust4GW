@@ -6,7 +6,7 @@ function server(): Plugin {
   return {
     name: "rust4gw",
     configureServer({ middlewares }) {
-      const answers = answersFrom(resolve(import.meta.dirname, "../.."));
+      const answers = answersFrom(resolve(import.meta.dirname, "../.."), "server");
       middlewares.use((request, response, next) => {
         answers(request, response).then((isAnswered) => isAnswered || next(), next);
       });

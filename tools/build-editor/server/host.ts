@@ -5,7 +5,6 @@ import { readdir, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { answersFrom } from "./answers.ts";
-import type { Turns } from "./simulate.ts";
 
 const KINDS: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -58,9 +57,9 @@ async function send(address: string, path: string, request: IncomingMessage, res
     .pipe(response);
 }
 
-export async function host(home: string, turns: Turns): Promise<Server> {
+export async function host(home: string): Promise<Server> {
   const files = await filesOf(home);
-  const answers = answersFrom(home, turns);
+  const answers = answersFrom(home, "browser");
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("x-content-type-options", "nosniff");

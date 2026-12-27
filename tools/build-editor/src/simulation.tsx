@@ -10,13 +10,9 @@ import { clock, count, HIGHEST_SEED, isSuccess, lengthOf, listOf, MOST_RUNS, sim
 import { MODES, type Mode, type Team } from "./team";
 import { Choose } from "./ui";
 
-/** Where a simulation is played. Both give the same runs. */
-export type Where = "server" | "browser";
-
 /** One press of the button: some runs of one team on one map. */
 export interface Session {
   number: number;
-  where: Where;
   team: Team;
   /** "Jaya Bluffs in normal mode". */
   map: string;
@@ -30,8 +26,8 @@ export interface Session {
   /** What the simulation does not know, by what it is. Nothing until it is over. */
   missing: Record<string, string[]> | null;
   error: string | null;
-  /** The simulations of others on the same server, or the files that the browser needs. */
-  waitsFor: "others" | "files" | null;
+  /** The browser does not have all files yet. */
+  isLoading: boolean;
   isOver: boolean;
   /** Milliseconds that it took. Nothing until it is over. */
   took: number | null;
@@ -43,7 +39,7 @@ const WORDS_OF_MODE: Record<Mode, string> = { normal: "normal mode", hard: "hard
 export interface Simulations {
   sessions: Session[];
   running: boolean;
-  start: (team: Team, runs: number, seed: number, where?: Where) => void;
+  start: (team: Team, runs: number, seed: number) => void;
   stop: () => void;
 }
 
@@ -53,7 +49,9 @@ export function useSimulations(game: Game): Simulations {
   const next = useRef(1);
   const running = sessions[0] !== undefined && !sessions[0].isOver;
 
-  const start = (team: Team, wanted: number, seed: number, where: Where = "server") => {
+  const isHere = game.facts.plays === "browser";
+
+  const start = (team: Team, wanted: number, seed: number) => {
     playing.current?.abort();
     const stop = new AbortController();
     playing.current = stop;
@@ -61,7 +59,6 @@ export function useSimulations(game: Game): Simulations {
     const map = `${game.facts.maps.find((it) => it.id === team.map)?.name ?? `Map ${team.map}`} in ${WORDS_OF_MODE[team.mode]}`;
     const begun: Session = {
       number,
-      where,
       team,
       map,
       wanted,
@@ -71,7 +68,7 @@ export function useSimulations(game: Game): Simulations {
       playing: {},
       missing: null,
       error: null,
-      waitsFor: null,
+      isLoading: false,
       isOver: false,
       took: null,
     };
@@ -81,15 +78,14 @@ export function useSimulations(game: Game): Simulations {
       setSessions((all) => all.map((it) => (it.number === number ? { ...it, ...how(it) } : it)));
     const over = (error: string | null) =>
       change((it) => ({ isOver: true, playing: {}, error: it.error ?? error, took: performance.now() - pressed }));
-    const play = where === "browser" ? simulateHere : simulate;
+    const play = isHere ? simulateHere : simulate;
     play(
       game,
       team,
       { runs: wanted, seed },
       (line) => {
-        if (line.is === "map") change(() => ({ ground: line, waitsFor: null }));
-        else if (line.is === "waiting") change(() => ({ waitsFor: "others" }));
-        else if (line.is === "loading") change(() => ({ waitsFor: "files" }));
+        if (line.is === "map") change(() => ({ ground: line, isLoading: false }));
+        else if (line.is === "loading") change(() => ({ isLoading: true }));
         else if (line.is === "progress") change((it) => ({ playing: { ...it.playing, [line.seed]: line } }));
         else if (line.is === "run") {
           change((it) => {
@@ -105,7 +101,7 @@ export function useSimulations(game: Game): Simulations {
       (error: unknown) => {
         if (stop.signal.aborted) return over("Stopped.");
         const why = error instanceof Error ? error.message : String(error);
-        if (where === "browser") return over(`The simulation in the browser failed. ${why}`);
+        if (isHere) return over(`The simulation failed. ${why}`);
         over(`The build editor lost its server (${why}). Start it again, and reload this page.`);
       },
     );
@@ -126,9 +122,9 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
         </button>
       </div>
       <p>
-        {session.waitsFor === "others" && "Other simulations are playing on this server. Yours begins when they are over."}
-        {session.waitsFor === "files" && "The browser gets the simulation ready. The first time it downloads about 8 MB."}
-        {session.waitsFor === null && `${session.runs.length} of ${count(session.wanted, "run")} done.`}
+        {session.isLoading
+          ? "The browser gets the simulation ready. The first time it downloads about 8 MB."
+          : `${session.runs.length} of ${count(session.wanted, "run")} done.`}
       </p>
       <ul>
         {now.map(([seed, { seconds, killed, left }]) => (
@@ -176,8 +172,7 @@ export function Simulation(props: {
         onSubmit={(event) => {
           event.preventDefault();
           setChosen(null);
-          const isHere = event.submitter instanceof HTMLButtonElement && event.submitter.value === "browser";
-          simulations.start(team, runs, seed, isHere ? "browser" : "server");
+          simulations.start(team, runs, seed);
         }}
       >
         <Choose
@@ -218,14 +213,6 @@ export function Simulation(props: {
         </label>
         <button type="submit" class="act" disabled={running}>
           {running ? "Simulating" : "Simulate"}
-        </button>
-        <button
-          type="submit"
-          value="browser"
-          disabled={running}
-          title="New, to try it out: this device plays the same runs by itself, and the server does nothing."
-        >
-          Simulate in the browser
         </button>
         {map ? (
           <About map={map} mode={team.mode} />
@@ -289,9 +276,7 @@ export function Simulation(props: {
         </p>
       )}
       {session?.took && session.runs.length > 0 && (
-        <p class="quiet">
-          {session.where === "browser" ? "Played in the browser" : "Played by the server"} in {Math.round(session.took / 100) / 10} seconds.
-        </p>
+        <p class="quiet">Played in {Math.round(session.took / 100) / 10} seconds.</p>
       )}
       {session && session.runs.length > 0 && <Results key={session.number} game={game} session={session} open={open} share={share} />}
       {sessions.length === 0 && (

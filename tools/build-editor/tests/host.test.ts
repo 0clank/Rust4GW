@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { host } from "../server/host";
-import { Turns } from "../server/simulate";
 
 let home: string;
 let server: Server;
@@ -25,7 +24,7 @@ beforeAll(async () => {
     await mkdir(dirname(join(home, name)), { recursive: true });
     await writeFile(join(home, name), text);
   }
-  server = await host(home, new Turns(1, 1));
+  server = await host(home);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   port = (server.address() as AddressInfo).port;
 });
@@ -67,25 +66,8 @@ test("a database is only sent again after it has changed", async () => {
   expect(await (await again()).text()).toBe("another world");
 });
 
-test("simulations wait for their turn, and who has left is passed over", async () => {
-  const turns = new Turns(1, 2);
-  const here = new AbortController().signal;
-  const impatient = new AbortController();
-  expect(await turns.begin(here)).toBe(true);
-  expect([turns.isBusy, turns.isFull]).toEqual([true, false]);
-  const begun: string[] = [];
-  const second = turns.begin(impatient.signal).then((it) => begun.push(`second ${it}`));
-  const third = turns.begin(here).then((it) => begun.push(`third ${it}`));
-  expect(turns.isFull).toBe(true);
-  impatient.abort();
-  await second;
-  expect(begun).toEqual(["second false"]);
-  expect(turns.isFull).toBe(false);
-  turns.end();
-  await third;
-  expect(begun).toEqual(["second false", "third true"]);
-  expect(turns.isBusy).toBe(true);
-  turns.end();
-  expect(turns.isBusy).toBe(false);
-  expect(await turns.begin(here)).toBe(true);
+test("nobody can start a simulation on it", async () => {
+  const body = JSON.stringify({ map: 196, mode: "hard", runs: 1, seed: 0, party: {} });
+  const answer = await fetch(`http://127.0.0.1:${port}/simulate`, { method: "POST", headers: { "content-type": "application/json" }, body });
+  expect(answer.status).toBe(404);
 });

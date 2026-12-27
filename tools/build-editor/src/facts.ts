@@ -189,7 +189,11 @@ export interface Basics {
   blessings: { side: Side; effect: number; health: number; healthRegeneration: number }[];
 }
 
+/** Who plays the simulations: the program on the own computer, or the browser. Both give the same runs. */
+export type Where = "server" | "browser";
+
 export interface Facts {
+  plays: Where;
   basics: Basics;
   professions: Profession[];
   skills: Skill[];

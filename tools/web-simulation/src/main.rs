@@ -1,15 +1,20 @@
-//! `mcp simulate` alone, small enough for a browser: `simulation MAP [OPTIONS]`, with the same options. It is compiled to WebAssembly, and
-//! the page of `tools/build-editor` gives it the files that it reads. See `docs/hosting.md`.
+//! `mcp simulate` and `mcp playable` alone, small enough for a browser: `simulation MAP [OPTIONS]`, with the same options, and
+//! `simulation playable`. It is compiled to WebAssembly, and `tools/build-editor` gives it the files that it reads. See `docs/hosting.md`.
 
 use std::path::Path;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let options = gw_simulate::Options::read(std::env::args().skip(1));
-    let played = options
-        .ok_or_else(|| "simulation MAP [OPTIONS], as for mcp simulate".to_owned())
-        .and_then(|options| gw_simulate::run(Path::new("."), &options));
-    match played {
+    let home = Path::new(".");
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let told = if arguments == ["playable"] {
+        gw_simulate::maps(home)
+    } else {
+        gw_simulate::Options::read(arguments.into_iter())
+            .ok_or_else(|| "simulation MAP [OPTIONS], as for mcp simulate, or playable".to_owned())
+            .and_then(|options| gw_simulate::run(home, &options))
+    };
+    match told {
         Ok(text) => {
             println!("{text}");
             ExitCode::SUCCESS

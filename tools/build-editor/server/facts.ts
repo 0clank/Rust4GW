@@ -6,8 +6,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import initSqlJs, { type Database } from "sql.js";
-import type { Effect, Facts, Given, Grows, Hero, OfMode, Side, Skill, UpgradeKind } from "../src/facts";
+import type { Effect, Facts, Given, Grows, Hero, OfMode, Side, Skill, UpgradeKind, Where } from "../src/facts";
+import { run } from "../src/program.ts";
 import type { Mode } from "../src/team";
+import { programForBrowser, readTexts } from "./browser.ts";
 import { programIn } from "./simulate.ts";
 
 type Row = Record<string, string | number | null>;
@@ -283,6 +285,23 @@ function readEvolutions(db: Database): Facts["evolutions"] {
   }));
 }
 
+/** Lets the program for the browsers say what `mcp playable` says. */
+async function askProgramForBrowser(home: string): Promise<string> {
+  const program = await WebAssembly.compile(await readFile(programForBrowser(home)));
+  const texts = Object.entries(await readTexts(home)).map(([path, text]) => [path, Buffer.from(text)]);
+  const databases = ["world/world.db", "world/ground.db"].map(async (path) => [path, await readFile(join(home, path))]);
+  const files = Object.fromEntries([...texts, ...(await Promise.all(databases))]);
+  const lines: string[] = [];
+  const error = await run({ program, files }, ["playable"], (line) => lines.push(line));
+  if (error !== null) throw new Error(error);
+  return lines.join("\n");
+}
+
+async function askProgram(home: string): Promise<string> {
+  const { stdout } = await promisify(execFile)(programIn(home), ["playable"], { cwd: home, windowsHide: true, maxBuffer: 16_000_000 });
+  return stdout;
+}
+
 /** What `mcp playable` tells about a map: crates/gw-simulate/src/playable.rs. */
 interface Playable {
   id: number;
@@ -296,11 +315,11 @@ interface Playable {
 }
 
 /** The maps and missions that the simulation can play, or `null` if it is not built or older than this question. */
-async function askForMaps(home: string): Promise<Facts["maps"] | null> {
+async function askForMaps(home: string, plays: Where): Promise<Facts["maps"] | null> {
   try {
-    const { stdout } = await promisify(execFile)(programIn(home), ["playable"], { cwd: home, windowsHide: true, maxBuffer: 16_000_000 });
-    return readPlayable(stdout);
-  } catch {
+    return readPlayable(await (plays === "browser" ? askProgramForBrowser(home) : askProgram(home)));
+  } catch (error) {
+    console.error("The simulation does not say which maps it can play, so the missions are missing.", error);
     return null;
   }
 }
@@ -405,7 +424,7 @@ function readWeapons(db: Database): Facts["weapons"] {
 }
 
 /** `home` is the folder of the repository. */
-export async function readFacts(home: string): Promise<Facts> {
+export async function readFacts(home: string, plays: Where): Promise<Facts> {
   const source = (name: string) => readFile(join(home, name), "utf8");
   const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
   const [data, skillInfo, heroes, attributes, summons, maps] = await Promise.all([
@@ -414,13 +433,14 @@ export async function readFacts(home: string): Promise<Facts> {
     source("crates/gw-data/src/generated/heroes.rs"),
     source("crates/gw-data/src/generated/attributes.rs"),
     source("crates/gw-simulate/src/summons.rs"),
-    askForMaps(home),
+    askForMaps(home, plays),
   ]);
   const db = new sql.Database(data);
   try {
     const names = namesOfSkills(skillInfo);
     const ids = [...attributes.matchAll(/\(AttributeId\((\d+)\), "([^"]+)"\)/g)];
     return {
+      plays,
       basics: readBasics(db),
       professions: readProfessions(db, new Map(ids.map(([, id, name]) => [name!, Number(id)]))),
       skills: readSkills(db, names),

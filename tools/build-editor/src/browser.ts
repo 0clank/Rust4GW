@@ -1,7 +1,9 @@
-// Plays simulations in the browser instead of on the server. It is the same program, compiled to WebAssembly, and it says the same.
+// Plays simulations in the browser, so that a server for many has nothing to do. It is the same program as on the own computer, compiled to
+// WebAssembly, and it says the same.
 
 import type { Game } from "./numbers";
-import type { Equipment, Order, Told } from "./player";
+import type { Order, Told } from "./player";
+import type { Equipment } from "./program";
 import type { Line } from "./runs";
 import type { Team } from "./team";
 
