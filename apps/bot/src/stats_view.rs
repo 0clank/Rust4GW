@@ -11,16 +11,16 @@ use crate::view::HubView;
 impl HubView {
     pub fn stats_page(&self, cx: &Context<Self>) -> Div {
         let Some(stats) = self.hub.client().and_then(|client| client.stats()) else {
-            return page().child(small(
+            return page().child(part().child(small(
                 "Nothing yet. After each run this says how it went and what it has brought.",
-            ));
+            )));
         };
         let clear = button("clear-stats", "Start again from 0", Look::Plain, true)
             .on_click(Self::on_press(cx, Hub::clear_stats));
         page()
             .child(
-                div()
-                    .flex()
+                part()
+                    .flex_row()
                     .items_center()
                     .gap_4()
                     .child(div().flex_1().min_w_0().child(small(
@@ -30,11 +30,11 @@ impl HubView {
                     .child(clear),
             )
             .children(stats.groups().into_iter().map(group))
-            .child(small(
+            .child(part().child(small(
                 "Items are those found during the runs: what is stored, sold, salvaged or bought to clear the bags changes \
                  nothing here. Gold is what is more than before, with the storage chest, with what was sold and less what was \
                  spent.",
-            ))
+            )))
     }
 }
 

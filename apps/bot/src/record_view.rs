@@ -23,8 +23,7 @@ impl HubView {
             div().text_color(rgb(color)).child(text.to_owned())
         });
         page()
-            .child(line)
-            .children(said)
+            .child(part().py_1().child(line).children(said))
             .children(self.recorded(stage))
             .when(stage == Stage::None, |page| page.child(help()))
     }

@@ -370,6 +370,52 @@ fn the_steps_of_a_bot_are_known_before_it_plays_and_show_where_it_failed() {
 }
 
 #[test]
+fn the_way_of_a_bot_is_its_longest_one_on_one_map() {
+    let home = Home::new();
+    let bot = |play: &str| {
+        format!(
+            r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Farms", "duration": 1,
+            "start": "ASPENWOOD_GATE_LUXON", "mode": "normal", "party": {{"team": "keep"}}, "actions": [{play}]}}"#
+        )
+    };
+    let walks = r#"{"do": "run", "points": [[1, 1], [2, 2]]}, {"do": "exit", "at": [3, 3], "map": "MOUNT_QINKAI"},
+        {"do": "route", "points": [[5, 5], [6, 6], [7, 7]]}, {"do": "clear", "at": [8, 8]}"#;
+    fs::write(home.0.join("bots/farms/walks.json"), bot(walks)).unwrap();
+    let waits = r#"{"do": "wait", "seconds": 1}"#;
+    fs::write(home.0.join("bots/farms/waits.json"), bot(waits)).unwrap();
+    let sim = field().start();
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
+    window.hear_until(|hub| !hub.bots().is_empty());
+
+    window.select_bot("farms/walks.json");
+    let bot = window.hub.bot().unwrap();
+    assert_eq!(bot.problems, []);
+    let route = bot.route.as_ref().unwrap();
+    // GWA2_ID_Maps.au3: ID_MOUNT_QINKAI
+    assert_eq!(route.map, MapId(200));
+    assert_eq!(
+        route.points,
+        [5., 6., 7., 8.].map(|it| Position::new(it, it))
+    );
+    // Its ground is not in the folder of the test
+    assert!(window.hub.route().is_none());
+
+    window.select_bot("farms/waits.json");
+    assert!(window.hub.bot().unwrap().route.is_none());
+}
+
+#[test]
+fn the_map_shows_where_the_character_is_and_stays_after_the_run() {
+    let sim = field().start();
+    let mut window = Window::open(plays(|_: &Session| Ok(())), &[&sim]);
+    window.hub.start();
+    let seen = |hub: &Hub| hub.client().unwrap().map.seen.clone();
+    window.hear_until(|hub| !hub.is_anything_running() && seen(hub).is_some());
+    let seen = seen(&window.hub).unwrap();
+    assert_eq!((seen.map, seen.player), (MapId(1), Position::new(0.0, 0.0)));
+}
+
+#[test]
 fn a_selected_bot_shows_its_builds_and_loads_their_skills_once() {
     let home = Home::new();
     // JadeBrotherhood.au3: JB_HERO_SKILLBAR

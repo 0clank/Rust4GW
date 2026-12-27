@@ -147,6 +147,7 @@ mod tests {
 
     fn bot(category: &str, name: &str, description: &str) -> BotFile {
         BotFile {
+            route: None,
             path: name.into(),
             name: name.into(),
             category: category.into(),

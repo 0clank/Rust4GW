@@ -18,16 +18,19 @@ Python bots, see `python.md`. Without it, everything else works.
 ```bash
 tools/window.sh start                   # builds and opens the window
 tools/window.sh shot /tmp/window.png
-tools/window.sh click 260 414           # the search field
+tools/window.sh click 260 393           # the search field
 tools/window.sh type mantids
 tools/window.sh scroll 1400 1000 10     # 10 lines down
+tools/window.sh key F5                  # starts the selected bot
+tools/window.sh size 420 800            # as narrow as a phone
 tools/window.sh stop
 ```
 
 - The first build takes about 3 minutes on 4 cores. Give the command that much time, or run `cargo build -p bot` before.
-- X and Y are pixels of the picture, which is 2160 by 1520: twice the size of the window. A viewer may show it smaller.
+- X and Y are pixels of the picture, which is twice the size of the window: 2480 by 1600 at the start. A viewer may show it smaller.
+- The window looks different from 1,100 wide on, below that, and below 700. Check a change to its layout at 1240, 860 and 420.
 - Take a picture after each click. Buttons and tabs move, for example when a bot starts.
-- Each start uses the default settings and a new copy of `bots` and `skills`. After a change, start it again.
+- Each start uses the default settings, a new copy of `bots` and `skills`, and `world` as it is, for the maps. After a change, start it again.
 - The window's settings, logs and error messages are in `/tmp/rust4gw-window`, nothing is written to the repository.
 
 ## Skill pictures
@@ -39,5 +42,4 @@ were shown there until 26 December 2026. They belong to the wiki and the game, s
 
 ## What it cannot show
 
-- The font is one of Linux, so lines can break in other places than on Windows.
 - Anything about the real game: that is still checked by the user, at the gates.

@@ -9,12 +9,16 @@ mod builds_view;
 mod by_hand;
 mod hub;
 mod import;
+mod landscape;
 mod list;
 mod log;
+mod lookout;
 mod loot_tree;
 mod loot_view;
+mod map_view;
 mod options;
 mod options_view;
+mod overview;
 mod pages;
 mod player;
 mod presets;
@@ -37,6 +41,7 @@ mod whispers;
 mod wiki;
 mod worker;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
@@ -55,13 +60,17 @@ fn main() {
     });
     gpui_platform::application().run(|cx: &mut App| {
         view::bind_keys(cx);
+        let fonts = [style::REGULAR, style::SEMIBOLD].map(Cow::Borrowed);
+        if let Err(error) = cx.text_system().add_fonts(fonts.into()) {
+            eprintln!("The font of the window cannot be used: {error}");
+        }
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
-                size(px(1080.), px(760.)),
+                size(px(1240.), px(800.)),
                 cx,
             ))),
-            window_min_size: Some(size(px(760.), px(480.))),
+            window_min_size: Some(size(px(380.), px(480.))),
             titlebar: Some(TitlebarOptions {
                 title: Some(concat!("Rust4GW ", env!("CARGO_PKG_VERSION")).into()),
                 ..Default::default()

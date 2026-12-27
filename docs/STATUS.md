@@ -376,6 +376,8 @@ For phase 4:
 - P33: whether experience is read correctly and still grows at level 20, and whether every opened chest is counted.
 - P34: whether the clicked answer is seen, whether exits are recognised and lead out again when played, and whether levers show up
   as targets. The limits of 1500 units for a kill and 60 units for thinning the path are guesses.
+- Window in the design "Workbench": only seen on Linux. On Windows: whether its font shows up, whether the map follows a real run (place, heroes,
+  foes, killed ones), and whether the ground of a map that is not in `world/ground.db` is read from the game.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

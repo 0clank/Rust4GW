@@ -1,8 +1,8 @@
 //! Colours and the few kinds of elements the window is made from.
 
 use gpui::{
-    AnyView, App, Div, ElementId, PathBuilder, Role, SharedString, Stateful, Toggled, Window,
-    canvas, div, point, prelude::*, px, relative, rgb,
+    AnyView, App, Div, ElementId, FontWeight, PathBuilder, Role, SharedString, Stateful, Toggled,
+    Window, canvas, div, point, prelude::*, px, relative, rgb,
 };
 use gw_core::{Level, Profession};
 
@@ -10,29 +10,42 @@ use crate::bots::BotState;
 use crate::hub::Status;
 use crate::log::Kind;
 
-// Slate blue with the brass of the title tracks in the game. Brass is for what is chosen or pressed next, nothing else
-pub const BACK: u32 = 0x1a1e29;
-pub const PANEL: u32 = 0x222736;
-pub const RAISED: u32 = 0x30374a;
-pub const LINE: u32 = 0x3a4259;
-pub const TEXT: u32 = 0xd9deea;
-pub const STRONG: u32 = 0xf6f8fc;
-pub const MUTED: u32 = 0xa0a9c0;
-pub const BRASS: u32 = 0xe0bd74;
+// Dark aubergine with jade green. Green is for what is chosen or pressed next, and for what goes well
+/// Between the panes.
+pub const BACK: u32 = 0x1d1926;
+pub const PANEL: u32 = 0x272232;
+pub const RAISED: u32 = 0x3a3348;
+pub const LINE: u32 = 0x3b3449;
+/// Around fields and boxes, which have to be seen on a pane.
+pub const FIELD: u32 = 0x5a5070;
+pub const TEXT: u32 = 0xece8f3;
+pub const STRONG: u32 = 0xffffff;
+pub const MUTED: u32 = 0xaba3bc;
+pub const ACCENT: u32 = 0x6fd6bb;
 /// Behind something chosen.
-const BRASS_DARK: u32 = 0x453d2d;
-const ON_BRASS: u32 = 0x231c0d;
+pub const CHOSEN: u32 = 0x34404d;
+const ON_ACCENT: u32 = 0x102a23;
+/// Behind a map.
+pub const MAP: u32 = 0x15121c;
 /// The border of an elite skill, as in the game.
 // BotsHub-Builds.au3: BUILDS_ELITE_COLOUR
 pub const ELITE: u32 = 0xf2c94c;
-const DISABLED: u32 = 0x757e95;
-pub const FOCUS: u32 = 0x8fbcff;
+const DISABLED: u32 = 0x7b7190;
+pub const FOCUS: u32 = 0x9db8ff;
 
-pub const BLUE: u32 = 0x8fbcff;
-const VIOLET: u32 = 0xc3a6ee;
-pub const GREEN: u32 = 0x7fd19b;
-pub const AMBER: u32 = 0xf5a867;
-pub const RED: u32 = 0xf5918c;
+pub const BLUE: u32 = 0x9db8ff;
+const VIOLET: u32 = 0xc9b0f2;
+pub const GREEN: u32 = ACCENT;
+pub const AMBER: u32 = 0xe9b949;
+pub const RED: u32 = 0xff9d8a;
+
+/// The font comes with the program, so that lines are as long on every computer.
+pub const FONT: &str = "IBM Plex Sans";
+pub const REGULAR: &[u8] = include_bytes!("../fonts/IBMPlexSans-Regular.ttf");
+pub const SEMIBOLD: &[u8] = include_bytes!("../fonts/IBMPlexSans-SemiBold.ttf");
+
+/// Between two panes.
+pub const GAP: f32 = 6.;
 
 /// Always shown together with [`Status::label`].
 pub fn status_color(status: &Status) -> u32 {
@@ -80,7 +93,7 @@ pub fn pressable(id: impl Into<ElementId>, role: Role) -> Stateful<Div> {
         .tab_index(0)
         .border_1()
         .border_color(rgb(LINE))
-        .rounded_md()
+        .rounded(px(3.))
         .focus_visible(|style| style.border_color(rgb(FOCUS)).border_2())
 }
 
@@ -103,22 +116,26 @@ pub fn button(
     let (back, line, text) = match look {
         Look::Quiet => (None, None, if enabled { MUTED } else { DISABLED }),
         _ if !enabled => (None, Some(LINE), DISABLED),
-        Look::Plain => (Some(RAISED), Some(LINE), TEXT),
-        Look::Main => (Some(BRASS), Some(BRASS), ON_BRASS),
+        Look::Plain => (Some(RAISED), Some(RAISED), TEXT),
+        Look::Main => (Some(ACCENT), Some(ACCENT), ON_ACCENT),
     };
     let label = label.into();
     pressable(id, Role::Button)
         .aria_label(label.clone())
         .flex_none()
-        .h(px(30.))
-        .px_3()
+        .h(px(28.))
+        .px_2p5()
         .flex()
         .items_center()
         .justify_center()
+        .whitespace_nowrap()
         .border_color(gpui::transparent_black())
         .when_some(line, |this, line| this.border_color(rgb(line)))
         .when_some(back, |this, back| this.bg(rgb(back)))
         .text_color(rgb(text))
+        .when(look == Look::Main && enabled, |this| {
+            this.font_weight(FontWeight::SEMIBOLD)
+        })
         .when(enabled, |this| {
             this.cursor_pointer().hover(|style| match look {
                 Look::Quiet => style.bg(rgb(RAISED)).text_color(rgb(STRONG)),
@@ -145,13 +162,13 @@ pub fn choice(
         .flex()
         .items_center()
         .justify_center()
-        .border_color(rgb(if is_chosen { BRASS } else { LINE }))
+        .border_color(rgb(if is_chosen { ACCENT } else { FIELD }))
         .text_color(rgb(match (is_chosen, enabled) {
-            (true, _) => BRASS,
+            (true, _) => ACCENT,
             (false, true) => TEXT,
             (false, false) => DISABLED,
         }))
-        .when(is_chosen, |this| this.bg(rgb(BRASS_DARK)))
+        .when(is_chosen, |this| this.bg(rgb(CHOSEN)))
         .when(enabled && !is_chosen, |this| {
             this.cursor_pointer().hover(|style| style.bg(rgb(RAISED)))
         })
@@ -184,42 +201,78 @@ fn toggled(is_on: bool) -> Toggled {
     if is_on { Toggled::True } else { Toggled::False }
 }
 
-/// For something that is on or off. Says it in words too, as a colour is easy to miss.
-pub fn switch(id: impl Into<ElementId>, name: &'static str, is_on: bool) -> Stateful<Div> {
-    let knob = div().size(px(14.)).rounded_full();
-    let track = div()
+/// A box with a check mark if something is on.
+pub fn check(is_on: bool) -> Div {
+    mark(Some(is_on), ACCENT)
+}
+
+/// `None`: only a part of a group is on.
+fn mark(state: Option<bool>, color: u32) -> Div {
+    let field = div()
         .flex_none()
-        .w(px(34.))
-        .h(px(18.))
-        .p(px(2.))
-        .flex()
-        .rounded_full();
-    let track = match is_on {
-        true => track
-            .justify_end()
-            .bg(rgb(BRASS))
-            .child(knob.bg(rgb(ON_BRASS))),
-        false => track.bg(rgb(LINE)).child(knob.bg(rgb(MUTED))),
-    };
-    pressable(id, Role::Switch)
-        .aria_label(name)
-        .aria_toggled(toggled(is_on))
-        .flex_none()
-        .h(px(30.))
-        .px_1p5()
+        .size(px(15.))
         .flex()
         .items_center()
-        .gap_2()
+        .justify_center()
+        .rounded(px(2.));
+    match state {
+        Some(false) => field.border_1().border_color(rgb(DISABLED)),
+        Some(true) => field.bg(rgb(color)).child(check_mark()),
+        None => field
+            .border_1()
+            .border_color(rgb(color))
+            .child(div().w(px(9.)).h(px(3.)).bg(rgb(color))),
+    }
+}
+
+fn check_mark() -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        |bounds, (), window, _| {
+            let corner = |x, y| bounds.origin + point(px(x), px(y));
+            let mut path = PathBuilder::stroke(px(2.));
+            path.move_to(corner(3., 7.8));
+            path.line_to(corner(6.2, 11.));
+            path.line_to(corner(12., 4.4));
+            if let Ok(path) = path.build() {
+                window.paint_path(path, rgb(ON_ACCENT));
+            }
+        },
+    )
+    .size(px(15.))
+}
+
+/// For something that is on or off, beside its name.
+pub fn switch(id: impl Into<ElementId>, name: &'static str, is_on: bool) -> Stateful<Div> {
+    box_to_press(id, Role::Switch, name, toggled(is_on)).child(check(is_on))
+}
+
+/// The same with its name on it.
+pub fn named_switch(id: impl Into<ElementId>, name: &'static str, is_on: bool) -> Stateful<Div> {
+    switch(id, name, is_on)
+        .w_auto()
+        .px_2()
+        .gap_1p5()
+        .child(name)
+}
+
+fn box_to_press(
+    id: impl Into<ElementId>,
+    role: Role,
+    name: impl Into<SharedString>,
+    state: Toggled,
+) -> Stateful<Div> {
+    pressable(id, role)
+        .aria_label(name)
+        .aria_toggled(state)
+        .flex_none()
+        .size(px(28.))
+        .flex()
+        .items_center()
+        .justify_center()
         .border_color(gpui::transparent_black())
         .cursor_pointer()
         .hover(|style| style.bg(rgb(RAISED)))
-        .child(track)
-        .child(
-            div()
-                .w(px(22.))
-                .text_color(rgb(if is_on { BRASS } else { MUTED }))
-                .child(if is_on { "On" } else { "Off" }),
-        )
 }
 
 /// A box to tick. `None`: only a part of what is in the group is on. What cannot be undone has another colour.
@@ -229,34 +282,9 @@ pub fn tick(
     state: Option<bool>,
     is_final: bool,
 ) -> Stateful<Div> {
-    let color = if is_final { AMBER } else { BRASS };
-    let mark = match state {
-        Some(true) => div().size(px(10.)).rounded_xs().bg(rgb(color)),
-        Some(false) => div(),
-        None => div().w(px(10.)).h(px(3.)).bg(rgb(color)),
-    };
-    let is_off = state == Some(false);
-    let field = div()
-        .size(px(16.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_xs()
-        .border_1()
-        .border_color(rgb(if is_off { MUTED } else { color }))
-        .child(mark);
-    pressable(id, Role::CheckBox)
-        .aria_label(name)
-        .aria_toggled(state.map_or(Toggled::Mixed, toggled))
-        .flex_none()
-        .size(px(28.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .border_color(gpui::transparent_black())
-        .cursor_pointer()
-        .hover(|style| style.bg(rgb(RAISED)))
-        .child(field)
+    let color = if is_final { AMBER } else { ACCENT };
+    let toggled = state.map_or(Toggled::Mixed, toggled);
+    box_to_press(id, Role::CheckBox, name, toggled).child(mark(state, color))
 }
 
 /// One of the pages.
@@ -268,8 +296,8 @@ pub fn tab(id: &'static str, label: &'static str, is_open: bool) -> Stateful<Div
         .aria_selected(is_open)
         .relative()
         .flex_none()
-        .h(px(36.))
-        .px_3()
+        .h(px(32.))
+        .px_2p5()
         .flex()
         .items_center()
         .border_color(gpui::transparent_black())
@@ -277,7 +305,7 @@ pub fn tab(id: &'static str, label: &'static str, is_open: bool) -> Stateful<Div
         .cursor_pointer()
         .hover(|style| style.text_color(rgb(STRONG)))
         .child(label)
-        .when(is_open, |this| this.child(mark.bg(rgb(BRASS))))
+        .when(is_open, |this| this.child(mark.bg(rgb(ACCENT))))
 }
 
 /// A row in one of the lists.
@@ -285,16 +313,17 @@ pub fn row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
     pressable(id, Role::Button)
         .aria_selected(selected)
         .flex_none()
-        .min_h(px(30.))
+        .min_h(px(26.))
         .px_2()
         .flex()
         .items_center()
         .gap_2()
+        .rounded_none()
         .cursor_pointer()
         .border_color(gpui::transparent_black())
         .when(!selected, |this| this.hover(|style| style.bg(rgb(RAISED))))
         .when(selected, |this| {
-            this.bg(rgb(BRASS_DARK)).text_color(rgb(BRASS))
+            this.bg(rgb(CHOSEN)).text_color(rgb(STRONG))
         })
 }
 
@@ -302,9 +331,54 @@ pub fn row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
 pub fn heading(text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
-        .text_base()
-        .text_color(rgb(STRONG))
+        .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
+}
+
+/// One of the areas that the window is divided into.
+pub fn pane() -> Div {
+    div()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(px(4.))
+        .bg(rgb(PANEL))
+}
+
+/// The line at the top of a pane. What belongs on its right comes after a `div().flex_1()`.
+pub fn pane_head(title: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .min_h(px(32.))
+        // A quiet button at the end brings its own room, so that its word ends where the lines below do
+        .pl_2p5()
+        .flex()
+        .items_center()
+        .gap_2()
+        .border_b_1()
+        .border_color(rgb(LINE))
+        .child(heading(title))
+}
+
+/// A number that is read from further away, and what it says.
+pub fn number(number: impl Into<SharedString>, about: impl Into<SharedString>) -> Div {
+    div()
+        .flex_1()
+        .min_w(px(92.))
+        .px_3()
+        .py_2()
+        .border_r_1()
+        .border_color(rgb(LINE))
+        .child(
+            div()
+                .truncate()
+                .text_size(px(21.))
+                .line_height(px(25.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(number.into()),
+        )
+        .child(small(about))
 }
 
 pub fn small(text: impl Into<SharedString>) -> Div {
@@ -331,8 +405,8 @@ pub fn setting(
         .child(
             div()
                 .flex_1()
-                .min_w(px(220.))
-                .child(div().text_color(rgb(STRONG)).child(name))
+                .min_w(px(200.))
+                .child(name)
                 .child(small(help)),
         )
         .child(control)
@@ -361,21 +435,17 @@ pub fn progress(done: f32) -> Stateful<Div> {
         .aria_label("Progress of the run")
         .aria_numeric_value(f64::from(done) * 100.0)
         .w_full()
-        .h(px(6.))
-        .rounded_full()
-        .overflow_hidden()
+        .h(px(4.))
         .bg(rgb(RAISED))
-        .child(
-            div()
-                .h_full()
-                .w(relative(done))
-                .rounded_full()
-                .bg(rgb(BRASS)),
-        )
+        .child(div().h_full().w(relative(done)).bg(rgb(ACCENT)))
 }
 
 /// A triangle that points down if something is open and to the right if not. Drawn, as not every font has one.
 pub fn arrow(is_open: bool) -> impl IntoElement {
+    arrow_of(is_open, MUTED)
+}
+
+pub fn arrow_of(is_open: bool, color: u32) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
@@ -390,7 +460,7 @@ pub fn arrow(is_open: bool) -> impl IntoElement {
             path.line_to(corner(corners[2]));
             path.close();
             if let Ok(path) = path.build() {
-                window.paint_path(path, rgb(MUTED));
+                window.paint_path(path, rgb(color));
             }
         },
     )
@@ -407,7 +477,7 @@ impl Render for Hint {
             .max_w(px(300.))
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(3.))
             .border_1()
             .border_color(rgb(LINE))
             .bg(rgb(RAISED))

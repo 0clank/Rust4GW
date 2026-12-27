@@ -68,6 +68,13 @@ impl Log {
         self.dropped
     }
 
+    /// All lines, to paste them somewhere.
+    pub fn to_text(&self) -> String {
+        let lines = self.lines.iter();
+        let lines = lines.map(|line| format!("{} {}\n", clock(line.at), line.text));
+        lines.collect()
+    }
+
     #[cfg(test)]
     pub fn texts(&self) -> Vec<&str> {
         self.lines.iter().map(|line| line.text.as_str()).collect()

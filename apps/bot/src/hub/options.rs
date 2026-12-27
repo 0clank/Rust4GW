@@ -37,10 +37,14 @@ impl Hub {
         self.save();
     }
 
-    /// Those that the selected bot uses, in a few words.
+    /// Those that the selected bot uses: its own, or the shared ones.
+    pub fn used_options(&self) -> RunOptions {
+        self.settings.options_of(self.key().as_deref())
+    }
+
+    /// The same in a few words.
     pub fn options_in_words(&self) -> String {
-        let options = self.settings.options_of(self.key().as_deref());
-        options.summary()
+        self.used_options().summary()
     }
 
     /// How many bots do not use the shared ones.

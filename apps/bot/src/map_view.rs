@@ -1,0 +1,291 @@
+//! The map in the window: the ground, the way of the party and the foes that were seen.
+
+use std::sync::Arc;
+
+use gpui::{
+    AnyElement, App, Bounds, ContentMask, Context, Corners, Div, PathBuilder, Pixels, Point,
+    RenderImage, Role, Window, canvas, div, point, prelude::*, px, quad, rgb, rgba, size,
+};
+use gw_core::Position;
+use gw_data::maps;
+use image::{Frame, RgbaImage};
+
+use crate::landscape::Landscape;
+use crate::lookout::{Foe, Seen};
+use crate::steps::Route;
+use crate::style::{self, Look, button, pane, pane_head, small};
+use crate::view::HubView;
+
+/// So much of the map is shown around the player, in units of the game.
+const AROUND: f32 = 11_000.;
+const FOE: u32 = 0xff8f79;
+const KILLED: u32 = 0xb3aac6;
+const HERO: u32 = 0xe9e4f2;
+
+/// What lies on the ground.
+#[derive(Clone)]
+enum Shown {
+    Run(Box<Seen>),
+    /// Where the bot will go.
+    Route(Vec<Position>),
+}
+
+/// The picture that was handed to the graphics card, and what it was made from.
+pub struct Picture {
+    of: Arc<Landscape>,
+    image: Arc<RenderImage>,
+}
+
+impl HubView {
+    /// The map of the selected client, while a bot plays and after that.
+    pub fn run_map(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let Some(client) = self.hub.client() else {
+            return pane();
+        };
+        let map = &client.map;
+        let (ground, seen) = (map.ground.clone(), map.seen.clone());
+        let why_not = match (&map.problem, &seen, &ground) {
+            (Some(problem), ..) => Some(format!("The map cannot be shown: {problem}")),
+            (_, None, _) => Some("Shows up as soon as the character is on a map.".to_owned()),
+            (_, _, None) => Some("The ground of this map is not known yet.".to_owned()),
+            _ => None,
+        };
+        let name = seen.as_ref().and_then(|seen| maps::display_name(seen.map));
+        let (label, about) = match self.whole_map {
+            true => ("Around the player", "Shows the whole map"),
+            false => ("Whole map", "Shows what is around the player"),
+        };
+        let zoom = button("zoom", label, Look::Quiet, why_not.is_none())
+            .aria_description(about)
+            .on_click(Self::on_view(cx, |this| this.whole_map ^= true));
+        let head = pane_head("Map")
+            .child(
+                small(name.unwrap_or_default())
+                    .flex_1()
+                    .min_w_0()
+                    .truncate(),
+            )
+            .when(self.is_wide, |head| {
+                head.child(legend(FOE, "Foe"))
+                    .child(legend(KILLED, "Killed"))
+                    .child(legend(HERO, "Hero"))
+            })
+            .child(zoom);
+        let shown = ground.zip(seen).map(|(ground, seen)| {
+            let said = said(name.unwrap_or("this map"), &seen);
+            let image = self.picture(&ground, window, cx);
+            let around = (!self.whole_map).then_some(seen.player);
+            draw(ground, image, Shown::Run(Box::new(seen)), around, said)
+        });
+        pane().child(head).child(field(shown, why_not))
+    }
+
+    /// The way that the selected bot will go. `None` if its file does not say it.
+    pub fn route_map(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
+        let (Route { map, points }, ground) = self.hub.route()?;
+        let (map, points, ground) = (*map, points.clone(), ground.clone());
+        let name = maps::display_name(map).unwrap_or("The map of this bot");
+        let image = self.picture(&ground, window, cx);
+        let said = format!("The way of this bot through {name}");
+        let shown = draw(ground, image, Shown::Route(points), None, said);
+        let head = pane_head("Its way").child(small(name).flex_1().min_w_0().truncate());
+        Some(pane().child(head).child(field(Some(shown), None)))
+    }
+
+    /// Only one is kept: the last one leaves the graphics card.
+    fn picture(
+        &mut self,
+        ground: &Arc<Landscape>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Arc<RenderImage> {
+        if let Some(picture) = &self.picture
+            && Arc::ptr_eq(&picture.of, ground)
+        {
+            return picture.image.clone();
+        }
+        let pixels = ground.pixels.as_flattened().to_vec();
+        let (columns, rows) = (ground.columns as u32, ground.rows as u32);
+        // There is a pixel for each place, so this never falls back to the empty one
+        let pixels = RgbaImage::from_raw(columns, rows, pixels).unwrap_or_default();
+        let image = Arc::new(RenderImage::new(vec![Frame::new(pixels)]));
+        let picture = Picture {
+            of: ground.clone(),
+            image: image.clone(),
+        };
+        if let Some(old) = self.picture.replace(picture) {
+            cx.drop_image(old.image, Some(window));
+        }
+        image
+    }
+}
+
+fn field(shown: Option<AnyElement>, why_not: Option<String>) -> Div {
+    div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(rgb(style::MAP))
+        .children(shown)
+        .children(why_not.map(|why| small(why).p_3()))
+}
+
+fn legend(color: u32, name: &'static str) -> Div {
+    let dot = div().size(px(7.)).rounded_full().bg(rgb(color));
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .child(dot)
+        .child(small(name))
+}
+
+/// For those who cannot see the map.
+fn said(name: &str, seen: &Seen) -> String {
+    let alive = seen.foes.iter().filter(|foe| !foe.is_dead).count();
+    format!(
+        "{name}: {} foes killed, {alive} others in sight or seen before",
+        seen.killed()
+    )
+}
+
+fn draw(
+    ground: Arc<Landscape>,
+    image: Arc<RenderImage>,
+    shown: Shown,
+    around: Option<Position>,
+    said: String,
+) -> AnyElement {
+    let drawn = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let whole = lay(&ground, bounds, around);
+            let _ = window.paint_image(bounds, whole, Corners::default(), image, 0, false);
+            let at = |place: Position| {
+                let (right, down) = ground.place(place);
+                whole.origin + point(whole.size.width * right, whole.size.height * down)
+            };
+            window.with_content_mask(Some(ContentMask { bounds }), |window| match &shown {
+                Shown::Run(seen) => paint_run(seen, at, window),
+                Shown::Route(points) => paint_route(points, at, window),
+            });
+        },
+    );
+    div()
+        .id("map")
+        .role(Role::Image)
+        .aria_label(said)
+        .size_full()
+        .child(drawn.size_full())
+        .into_any_element()
+}
+
+/// Where the whole picture has to be, so that all of it is in these bounds, or the part around a place.
+fn lay(ground: &Landscape, bounds: Bounds<Pixels>, around: Option<Position>) -> Bounds<Pixels> {
+    let (width, height) = ground.size();
+    let (wide, high) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    let all = (wide / width).min(high / height);
+    let scale = match around {
+        Some(_) => (wide.max(high) / AROUND).max(all),
+        None => all,
+    };
+    let (picture_wide, picture_high) = (width * scale, height * scale);
+    let place = around.map(|it| ground.place(it));
+    let shift = |room: f32, picture: f32, place: Option<f32>| match place {
+        // Nothing beside the picture is shown as long as there is enough of it
+        Some(place) if picture > room => (room / 2. - picture * place).clamp(room - picture, 0.),
+        _ => (room - picture) / 2.,
+    };
+    let left = shift(wide, picture_wide, place.map(|(right, _)| right));
+    let up = shift(high, picture_high, place.map(|(_, down)| down));
+    Bounds {
+        origin: bounds.origin + point(px(left), px(up)),
+        size: size(px(picture_wide), px(picture_high)),
+    }
+}
+
+fn dot(at: Point<Pixels>, wide: f32, color: u32, line: f32, window: &mut Window) {
+    let bounds = Bounds::centered_at(at, size(px(wide), px(wide)));
+    let dark = rgb(style::MAP);
+    window.paint_quad(quad(
+        bounds,
+        px(wide / 2.),
+        rgb(color),
+        px(line),
+        dark,
+        Default::default(),
+    ));
+}
+
+fn line(points: impl Iterator<Item = Point<Pixels>>, wide: f32, color: u32, window: &mut Window) {
+    let mut path = PathBuilder::stroke(px(wide));
+    let mut count = 0;
+    for at in points {
+        match count {
+            0 => path.move_to(at),
+            _ => path.line_to(at),
+        }
+        count += 1;
+    }
+    if count > 1
+        && let Ok(path) = path.build()
+    {
+        window.paint_path(path, rgba(color));
+    }
+}
+
+fn paint_run(seen: &Seen, at: impl Fn(Position) -> Point<Pixels>, window: &mut Window) {
+    let way = || seen.way.iter().chain([&seen.player]).map(|it| at(*it));
+    line(way(), 4., style::MAP << 8 | 0x90, window);
+    line(way(), 2., style::ACCENT << 8 | 0xff, window);
+    // Living ones above the others
+    let (dead, alive): (Vec<&Foe>, Vec<&Foe>) = seen.foes.iter().partition(|foe| foe.is_dead);
+    for foe in dead {
+        dot(at(foe.at), 4., KILLED, 0., window);
+    }
+    for foe in alive {
+        let wide = if foe.is_boss { 11. } else { 7. };
+        dot(at(foe.at), wide, FOE, 1., window);
+    }
+    for hero in &seen.party {
+        dot(at(*hero), 6., HERO, 1., window);
+    }
+    let player = at(seen.player);
+    // The game counts up to the north, and the window down
+    let (east, south) = (seen.looks.0, -seen.looks.1);
+    let corner = |ahead: f32, aside: f32| {
+        player
+            + point(
+                px(ahead * east - aside * south),
+                px(ahead * south + aside * east),
+            )
+    };
+    let mut nose = PathBuilder::fill();
+    nose.move_to(corner(13., 0.));
+    nose.line_to(corner(4., 5.));
+    nose.line_to(corner(4., -5.));
+    nose.close();
+    if let Ok(nose) = nose.build() {
+        window.paint_path(nose, rgb(style::ACCENT));
+    }
+    dot(player, 13., style::ACCENT, 2., window);
+}
+
+fn paint_route(points: &[Position], at: impl Fn(Position) -> Point<Pixels>, window: &mut Window) {
+    line(
+        points.iter().map(|it| at(*it)),
+        2.,
+        style::ACCENT << 8 | 0xb0,
+        window,
+    );
+    for point in points {
+        dot(at(*point), 5., HERO, 1., window);
+    }
+    if let (Some(first), Some(last)) = (points.first(), points.last()) {
+        dot(at(*first), 12., style::ACCENT, 2., window);
+        dot(at(*last), 12., FOE, 2., window);
+    }
+}

@@ -31,11 +31,7 @@ impl HubView {
         if builds.is_none() && !bot.has_own_team {
             return None;
         }
-        let chosen = self.shown_build.get(&bot.path).copied().unwrap_or(0);
-        let player = builds.and_then(|builds| {
-            // A variant can have fewer
-            builds.player.get(chosen).or(builds.player.first())
-        });
+        let player = self.shown_player();
         let misses = self.hub.misses_skills();
         let problem = self.hub.skills().problem.as_ref().filter(|_| misses);
         let problem = problem.map(|problem| {
@@ -69,7 +65,23 @@ impl HubView {
             .child(heading("Heroes"))
             .children(self.own_team(cx))
             .children(self.heroes(builds, player, cx));
-        Some(div().flex().flex_col().gap_5().child(mine).child(heroes))
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(style::GAP))
+                .child(mine)
+                .child(heroes),
+        )
+    }
+
+    /// The build of the character that was chosen on the page, or the first one.
+    pub fn shown_player(&self) -> Option<&Player> {
+        let builds = self.hub.builds()?;
+        let chosen = self.shown_build.get(&self.hub.bot()?.path);
+        let chosen = chosen.and_then(|place| builds.player.get(*place));
+        // A variant can have fewer
+        chosen.or(builds.player.first())
     }
 
     fn professions(&self, all: &[Player], shown: Option<&Player>, cx: &Context<Self>) -> Div {
@@ -261,7 +273,12 @@ impl HubView {
     }
 
     /// The picture of a skill, or its initials as long as there is none.
-    fn tile(&self, id: impl Into<ElementId>, skill: Option<SkillId>, size: f32) -> Stateful<Div> {
+    pub fn tile(
+        &self,
+        id: impl Into<ElementId>,
+        skill: Option<SkillId>,
+        size: f32,
+    ) -> Stateful<Div> {
         let info = skill.and_then(skills::info);
         let is_elite = info.is_some_and(|info| info.is_elite);
         let color = rgb(style::profession(info.and_then(|info| info.profession)));

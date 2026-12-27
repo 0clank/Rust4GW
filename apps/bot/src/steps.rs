@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
-use gw_json::format::{Bot, Play};
+use gw_core::{MapId, Position};
+use gw_json::format::{ActionKind, Bot, Play};
 
 /// What is known about the steps before a bot plays.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -13,6 +14,58 @@ pub struct Plan {
     names: BTreeMap<usize, String>,
     /// `None` if only the running bot can say it.
     total: Option<usize>,
+}
+
+/// The way of a bot on the map where it does the most, as far as its file says it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Route {
+    pub map: MapId,
+    pub points: Vec<Position>,
+}
+
+impl Route {
+    /// `None` for a script, which only knows it while it runs, and for a bot that looks for its way itself.
+    pub fn of(bot: &Bot) -> Option<Self> {
+        let Play::Actions(actions) = &bot.play else {
+            return None;
+        };
+        let mut routes = Vec::new();
+        let mut here = Self {
+            map: bot.start?,
+            points: Vec::new(),
+        };
+        for action in actions {
+            let next = match &action.kind {
+                ActionKind::Route { points, .. } | ActionKind::Run { points, .. } => {
+                    here.points.extend(points);
+                    None
+                }
+                ActionKind::Clear { at }
+                | ActionKind::Blessing { at, .. }
+                | ActionKind::Hold { at, .. }
+                | ActionKind::Talk { at: Some(at), .. } => {
+                    here.points.push(*at);
+                    None
+                }
+                ActionKind::Exit { at, map, .. } => {
+                    here.points.push(*at);
+                    Some(*map)
+                }
+                ActionKind::WaitMap { map, .. }
+                | ActionKind::Travel { map }
+                | ActionKind::WalkTo { map }
+                | ActionKind::EnterMission { map, .. } => Some(*map),
+                _ => None,
+            };
+            if let Some(map) = next {
+                let points = Vec::new();
+                routes.push(std::mem::replace(&mut here, Self { map, points }));
+            }
+        }
+        routes.push(here);
+        let longest = routes.into_iter().max_by_key(|route| route.points.len());
+        longest.filter(|route| route.points.len() > 1)
+    }
 }
 
 /// The steps of one run, filled while the bot reports them.

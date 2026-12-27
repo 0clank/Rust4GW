@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Pixels, Role, ScrollHandle, ScrollStrategy, SharedString, Stateful,
-    UniformListScrollHandle, Window, actions, div, list, prelude::*, px, rgb,
+    AnyElement, App, Context, Div, Entity, FocusHandle, FollowMode, FontWeight, KeyBinding,
+    KeyDownEvent, ListAlignment, ListState, Pixels, Role, ScrollHandle, ScrollStrategy,
+    SharedString, Stateful, UniformListScrollHandle, Window, actions, div, list, prelude::*, px,
+    rgb,
 };
 use gw_core::{ClientId, Level};
 
@@ -16,18 +17,36 @@ use crate::bots::BotFile;
 use crate::hub::{Client, Hub};
 use crate::list::{BotList, Group};
 use crate::log::{Kind, Line, clock};
+use crate::map_view::Picture;
 use crate::search::Search;
 use crate::settings::GameChoice;
-use crate::style::{self, Look, button, choice, heading, hint, pressable, row, small, switch};
+use crate::style::{
+    self, GAP, Look, button, choice, hint, named_switch, pane, pane_head, pressable, row, small,
+};
 use crate::worker::Message;
 
-actions!(rust4gw, [FocusNext, FocusPrevious, FindBot]);
+actions!(
+    rust4gw,
+    [
+        FocusNext,
+        FocusPrevious,
+        FindBot,
+        StartBot,
+        LastRun,
+        StopBot,
+        TakeTurns
+    ]
+);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
         KeyBinding::new("ctrl-f", FindBot, None),
+        KeyBinding::new("f5", StartBot, None),
+        KeyBinding::new("f6", LastRun, None),
+        KeyBinding::new("f7", StopBot, None),
+        KeyBinding::new("f8", TakeTurns, None),
     ]);
 }
 
@@ -36,7 +55,14 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first six belong to the selected character, the others are for all of them.
+/// From this width on there are panes on the right too.
+const WIDE: f32 = 1_100.;
+/// Below it the list with the bots is a page of its own.
+const NARROW: f32 = 700.;
+/// The list with the characters and bots.
+const LIST: f32 = 248.;
+
+/// What the middle shows. The first six belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
@@ -91,6 +117,16 @@ pub struct HubView {
     pub preset_name: Entity<Search>,
     /// The name for what was recorded.
     pub bot_name: Entity<Search>,
+    /// A bot was selected in the list since the last run began, and is shown in place of the run.
+    pub looks_at_bot: bool,
+    /// And not only what is around the player.
+    pub whole_map: bool,
+    pub picture: Option<Picture>,
+    /// By the width of the window: see [`WIDE`] and [`NARROW`].
+    pub is_wide: bool,
+    is_narrow: bool,
+    /// In a narrow window, the list takes the place of the page.
+    shows_list: bool,
     is_closing: bool,
 }
 
@@ -169,6 +205,9 @@ impl HubView {
 
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        // When a pressed button is gone, such as one that led to another page, the keys still have to work
+        cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx))
+            .detach();
         Self {
             hub,
             page: Page::Bot,
@@ -195,6 +234,12 @@ impl HubView {
             hero_search,
             preset_name,
             bot_name,
+            looks_at_bot: false,
+            whole_map: true,
+            picture: None,
+            is_wide: true,
+            is_narrow: false,
+            shows_list: false,
             is_closing: false,
         }
     }
@@ -260,6 +305,7 @@ impl HubView {
 
     fn left_side(&mut self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let bots = self.bot_list(cx);
+        let count = self.hub.bots().len();
         let is_searching =
             self.bots.is_searching() || self.search.read(cx).focus.is_focused(window);
         let reload = button("read", "Reload", Look::Quiet, true)
@@ -271,8 +317,7 @@ impl HubView {
             .on_click(cx.listener(|this, _, _, cx| this.search.update(cx, Search::clear)));
         let search = div()
             .flex_none()
-            .px_3()
-            .pb_2()
+            .p_2()
             // Of the search
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 match event.keystroke.key.as_str() {
@@ -284,48 +329,97 @@ impl HubView {
                 cx.notify();
             }))
             .child(self.search.clone());
+        let head = pane_head("Bots")
+            .child(small(count.to_string()).flex_1())
+            .child(if is_searching { clear } else { reload });
+        let list = div()
+            .id("left")
+            .flex_1()
+            .min_h_0()
+            .pb_2()
+            .flex()
+            .flex_col()
+            .overflow_y_scroll()
+            .track_scroll(&self.left)
+            .children(bots);
         div()
-            .flex_none()
-            .w(px(280.))
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(style::PANEL))
-            .border_r_1()
-            .border_color(rgb(style::LINE))
-            .child(self.games(cx))
+            .gap(px(GAP))
+            .map(|side| match self.is_narrow {
+                true => side.flex_1().min_w_0(),
+                false => side.flex_none().w(px(LIST)),
+            })
             .child(self.characters(cx))
-            .child(section("Bots", if is_searching { clear } else { reload }).mt_3())
-            .child(search)
             .child(
-                div()
-                    .id("left")
+                pane()
                     .flex_1()
                     .min_h_0()
-                    .px_2()
-                    .pb_2()
-                    .flex()
-                    .flex_col()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.left)
-                    .children(bots),
+                    .child(head)
+                    .child(search)
+                    .child(list),
             )
-            .child(
-                div()
-                    .flex_none()
-                    .p_2()
-                    .border_t_1()
-                    .border_color(rgb(style::LINE))
-                    .child(
-                        row("settings", self.shows_shared_settings())
-                            .child("Settings")
-                            .on_click(Self::on_view(cx, |this| {
-                                if !this.shows_shared_settings() {
-                                    this.open_options(false);
-                                }
-                            })),
-                    ),
+    }
+
+    /// The line above everything else: which game, and what is not about the selected bot.
+    fn top(&self, cx: &Context<Self>) -> Div {
+        let list = self.is_narrow.then(|| {
+            let label = if self.shows_list { "Back" } else { "Bots" };
+            button("show-list", label, Look::Plain, true)
+                .on_click(Self::on_view(cx, |this| this.shows_list ^= true))
+        });
+        let settings = match self.page.is_settings() {
+            // Without room for more in a narrow window
+            true => button(
+                "settings",
+                if self.is_narrow {
+                    "Done"
+                } else {
+                    "Back to the bot"
+                },
+                Look::Main,
+                true,
             )
+            .on_click(Self::on_view(cx, |this| {
+                this.leave_settings();
+                this.shows_list = false;
+            })),
+            false => button("settings", "Settings", Look::Plain, true).on_click(Self::on_view(
+                cx,
+                |this| {
+                    this.open_options(false);
+                    this.shows_list = false;
+                },
+            )),
+        };
+        let label = if self.is_narrow {
+            "Record"
+        } else {
+            "Record a bot"
+        };
+        let record = button("page-record", label, Look::Plain, true)
+            .aria_label("Record a bot by playing")
+            .when(self.page == Page::Record, |this| {
+                this.text_color(rgb(style::ACCENT))
+            })
+            .on_click(Self::on_view(cx, |this| {
+                this.leave_settings();
+                this.open_page(Page::Record);
+                this.shows_list = false;
+            }));
+        div()
+            .flex_none()
+            .h(px(40.))
+            .px(px(GAP))
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .children(list)
+            .child(self.games(cx))
+            .child(div().flex_1())
+            .child(record)
+            .child(settings)
     }
 
     fn games(&self, cx: &Context<Self>) -> Div {
@@ -333,7 +427,6 @@ impl HubView {
         let can_choose = self.hub.can_choose_game();
         let game = |id, label, game| {
             choice(id, label, game == chosen, can_choose)
-                .flex_1()
                 .when(!can_choose, |this| {
                     this.tooltip(hint("Can be changed when no bot is running"))
                 })
@@ -341,7 +434,6 @@ impl HubView {
         };
         div()
             .flex_none()
-            .p_3()
             .flex()
             .gap_1()
             .child(game("real", "Guild Wars", GameChoice::Real))
@@ -366,22 +458,21 @@ impl HubView {
                 .on_click(Self::on_view(cx, move |this| {
                     this.hub.select_client(id);
                     this.leave_settings();
+                    this.looks_at_bot = false;
+                    this.shows_list = false;
                 }))
         });
-        div()
-            .flex_none()
-            .child(section("Characters", gpui::Empty))
-            .child(
-                div()
-                    .id("clients")
-                    .max_h(px(180.))
-                    .px_2()
-                    .flex()
-                    .flex_col()
-                    .overflow_y_scroll()
-                    .children(rows)
-                    .children(self.hub.clients_note().map(note)),
-            )
+        pane().flex_none().child(pane_head("Characters")).child(
+            div()
+                .id("clients")
+                .max_h(px(180.))
+                .py_1()
+                .flex()
+                .flex_col()
+                .overflow_y_scroll()
+                .children(rows)
+                .children(self.hub.clients_note().map(note)),
+        )
     }
 
     fn bot_list(&mut self, cx: &Context<Self>) -> Vec<AnyElement> {
@@ -410,11 +501,11 @@ impl HubView {
                 let row = Self::group_row(campaign, cx).pl(px(24.));
                 rows.push(row.into_any_element());
                 for bot in campaign.bots.iter().filter(|_| campaign.is_open) {
-                    add_bot(&mut rows, bot, px(40.));
+                    add_bot(&mut rows, bot, px(42.));
                 }
             }
             for bot in &group.bots {
-                add_bot(&mut rows, bot, px(24.));
+                add_bot(&mut rows, bot, px(26.));
             }
         }
         rows.extend(self.hub.bots_note().map(note));
@@ -430,18 +521,19 @@ impl HubView {
             .aria_label(format!("{name}, {count} bots"))
             .aria_expanded(group.is_open)
             .flex_none()
-            .h(px(30.))
-            .px_2()
+            .h(px(26.))
+            .px_2p5()
             .flex()
             .items_center()
             .gap_2()
+            .rounded_none()
             .border_color(gpui::transparent_black())
-            .text_color(rgb(style::STRONG))
+            .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
             .hover(|style| style.bg(rgb(style::RAISED)))
             .child(style::arrow(group.is_open))
             .child(div().flex_1().min_w_0().truncate().child(name))
-            .child(small(count.to_string()))
+            .child(small(count.to_string()).font_weight(FontWeight::NORMAL))
             .on_click(Self::on_view(cx, move |this| {
                 this.bots.open_or_close(&key, this.hub.bot());
             }))
@@ -454,9 +546,13 @@ impl HubView {
             let label = div().flex_none().text_xs().child(label);
             label.text_color(rgb(color))
         });
+        // How long it takes, if nothing more important is said about it
+        let time = bot.duration.filter(|_| label.is_none());
+        let time = time.map(|time| small(clock(time)).flex_none());
         row(id, is_selected)
             .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
             .children(label)
+            .children(time)
             .on_click(Self::on_view(cx, move |this| {
                 this.hub.select_bot(&path);
                 this.show_bot();
@@ -501,6 +597,8 @@ impl HubView {
 
     /// The builds and the steps stay open, so that those of several bots can be looked through.
     fn show_bot(&mut self) {
+        self.looks_at_bot = true;
+        self.shows_list = false;
         if !matches!(self.page, Page::Build | Page::Steps) {
             self.page = Page::Bot;
         }
@@ -515,193 +613,10 @@ impl HubView {
         }
     }
 
-    // The right side: the selected character, and below it one of the pages
-
-    fn client_header(&self, cx: &Context<Self>) -> Div {
-        let client = self.hub.client();
-        let can = |ask: fn(&Client) -> bool| client.is_some_and(ask);
-        let why_not = self.hub.why_not_start();
-
-        // All three stay where they are, so that a second click never hits another one
-        let start = button("start", "Start", Look::Main, why_not.is_none())
-            .min_w(px(84.))
-            .on_click(Self::on_view(cx, |this| {
-                this.hub.start();
-                if this.hub.client().is_some_and(Client::is_running) {
-                    this.page = Page::Log;
-                }
-            }));
-        let take_over = match can(Client::can_release) {
-            true => button("take-over", "Continue bot", Look::Main, true)
-                .on_click(Self::on_press(cx, |hub| hub.release())),
-            false => {
-                let enabled = can(Client::can_take_over);
-                button("take-over", "Take over", Look::Plain, enabled)
-                    .tooltip(hint(
-                        "The bot waits while you play yourself, until you let it continue",
-                    ))
-                    .on_click(Self::on_press(cx, |hub| hub.take_over()))
-            }
-        }
-        .min_w(px(112.));
-        let stop = button("stop", "Stop", Look::Plain, can(Client::can_stop))
-            .on_click(Self::on_press(cx, |hub| hub.stop()));
-
-        let repeat = div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .child("Repeat")
-            .child(
-                switch("repeat", "Repeat", self.hub.repeats())
-                    .tooltip(hint("Starts the next run when one has ended"))
-                    .on_click(Self::on_press(cx, Hub::switch_repeat)),
-            );
-        let record = div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .child("Record")
-            .child(
-                switch("record", "Record", self.hub.records_runs())
-                    .tooltip(hint(
-                        "Records each run from the next one on: places and numbers of the foes, your build and the skills used",
-                    ))
-                    .on_click(Self::on_press(cx, Hub::switch_recording)),
-            );
-        let last = self.hub.can_end_after_run().then(|| {
-            let is_last = can(Client::is_last_run);
-            let label = match is_last {
-                true => "Stops after this run",
-                false => "Stop after this run",
-            };
-            button("last", label, Look::Plain, true)
-                .aria_selected(is_last)
-                .when(is_last, |this| this.text_color(rgb(style::BRASS)))
-                .on_click(Self::on_press(cx, Hub::switch_last_run))
-        });
-        let remove = self.hub.can_remove().then(|| {
-            button("remove", "Remove from list", Look::Plain, true)
-                .on_click(Self::on_press(cx, Hub::remove_client))
-        });
-
-        let name = client.map_or_else(|| "No character".into(), Client::name);
-        // What was played, and then what can be done next
-        let failed = can(Client::has_failed);
-        let was_played = client.filter(|client| client.is_running() || client.has_played());
-        let details = was_played.map(|client| {
-            let color = if failed { style::RED } else { style::TEXT };
-            let details = match client.is_running() {
-                true => client.details(),
-                false => format!("Last run: {}", client.details()),
-            };
-            div().text_color(rgb(color)).child(details)
-        });
-        let next = match (why_not, self.hub.bot()) {
-            // The status says it already
-            _ if can(Client::is_running) => None,
-            (Some(why), _) => Some(why.to_owned()),
-            (None, Some(bot)) => Some(match self.hub.has_own_options() {
-                true => format!("Start plays {} with its own options", bot.name),
-                false => format!("Start plays {}", bot.name),
-            }),
-            (None, None) => None,
-        };
-        let next = next.map(|next| div().text_color(rgb(style::MUTED)).child(next));
-        let progress = client.and_then(Client::progress);
-        // The place is kept, so that the pages do not jump when a run begins
-        let progress = match progress {
-            Some(done) => style::progress(done).into_any_element(),
-            None => div().h(px(6.)).into_any_element(),
-        };
-
-        let title = div()
-            .flex_1()
-            .min_w(px(260.))
-            .flex()
-            .items_center()
-            .gap_3()
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_xl()
-                    .text_color(rgb(style::STRONG))
-                    .child(name),
-            )
-            .children(client.map(|client| style::status(&client.status())));
-        let buttons = div().flex_none().flex().gap_2();
-        let line = || div().flex().flex_wrap().items_center().gap_x_4().gap_y_2();
-        div()
-            .flex_none()
-            .px_4()
-            .pt_3()
-            .pb_2()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                line()
-                    .child(title)
-                    .child(buttons.child(start).child(take_over).child(stop)),
-            )
-            .child(
-                line()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(200.))
-                            .children(details)
-                            .children(next),
-                    )
-                    .children(last)
-                    .children(remove)
-                    .child(record)
-                    .child(repeat),
-            )
-            .children(self.party_line(cx))
-            .child(progress)
-    }
-
-    /// Following another client, or inviting those who follow this one. `None` if there is nothing to choose.
-    fn party_line(&self, cx: &Context<Self>) -> Option<Div> {
-        let leaders = self.hub.leaders().into_iter().map(|(id, name)| {
-            let label = format!("Follow {name}");
-            button(("follow", u64::from(id.0)), label, Look::Plain, true)
-                .tooltip(hint(
-                    "Joins the party of this character, goes along and fights at its side, until you press Stop",
-                ))
-                .on_click(Self::on_view(cx, move |this| {
-                    this.hub.follow(id);
-                    this.page = Page::Log;
-                }))
-        });
-        let leaders: Vec<_> = leaders.collect();
-        let followers = self.hub.followers();
-        if leaders.is_empty() && followers.is_empty() {
-            return None;
-        }
-        let invite = (!followers.is_empty()).then(|| {
-            button(
-                "invite",
-                "Invite followers",
-                Look::Plain,
-                self.hub.can_invite(),
-            )
-            .tooltip(hint("Only in outposts. JSON bots do it by themselves"))
-            .on_click(Self::on_view(cx, |this| {
-                this.hub.invite();
-                this.page = Page::Log;
-            }))
-        });
-        let names =
-            (!followers.is_empty()).then(|| small(format!("Followed by {}", followers.join(", "))));
-        let line = div().flex().flex_wrap().items_center().gap_2();
-        Some(line.children(leaders).children(invite).children(names))
-    }
+    // The middle: the selected bot or its run, and below it one of the pages
 
     /// The settings have the right side for themselves, as they count for all characters.
-    fn settings_header(&self, cx: &Context<Self>) -> Div {
+    fn settings_header(&self) -> Div {
         let bot = self.hub.bot().filter(|_| self.hub.changes_own_options());
         let (title, about) = match (bot, self.hub.bots_with_own_options()) {
             (Some(bot), _) => (
@@ -719,31 +634,19 @@ impl HubView {
                 ),
             ),
         };
-        let back = button("back", "Back to the bot", Look::Plain, true)
-            .on_click(Self::on_view(cx, Self::leave_settings));
+        let title = div()
+            .truncate()
+            .text_size(px(19.))
+            .line_height(px(26.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(title);
         div()
             .flex_none()
-            .px_4()
-            .pt_3()
-            .pb_2()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap_4()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xl()
-                            .text_color(rgb(style::STRONG))
-                            .child(title),
-                    )
-                    .child(small(about)),
-            )
-            .child(back)
+            .px_3()
+            .pt_2()
+            .pb_1p5()
+            .child(title)
+            .child(small(about))
     }
 
     fn tabs(&self, cx: &Context<Self>) -> Div {
@@ -763,37 +666,37 @@ impl HubView {
                 ("page-games", "Games", Page::Games),
             ],
             false => &[
-                ("page-bot", "Bot", Page::Bot),
+                ("page-bot", "Overview", Page::Bot),
                 ("page-build", "Build", Page::Build),
                 ("page-steps", "Steps", Page::Steps),
                 ("page-log", "Log", Page::Log),
                 ("page-statistics", "Statistics", Page::Statistics),
-                ("page-record", "Record", Page::Record),
             ],
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
             style::tab(id, label, self.page == page)
                 .on_click(Self::on_view(cx, move |this| this.open_page(page)))
         });
-        div()
-            .flex_none()
-            .px_2()
-            .flex()
-            .flex_wrap()
-            .border_b_1()
-            .border_color(rgb(style::LINE))
-            .children(tabs)
+        div().flex_none().px_1().flex().flex_wrap().children(tabs)
     }
 
-    fn page(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let bot = || {
-            let bot = self.hub.bot();
-            bot.map_or(String::new(), |bot| bot.path.display().to_string())
-        };
+    fn page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.page == Page::Bot && self.shows_run() {
+            return self.run_page(window, cx);
+        }
+        let bot = self.hub.bot();
+        let bot = bot.map_or(String::new(), |bot| bot.path.display().to_string());
+        let bot = || bot.clone();
         let (id, page) = match self.page {
-            Page::Log => return self.log_page(cx).into_any_element(),
-            Page::Loot => return self.loot_page(cx).into_any_element(),
-            Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
+            Page::Log => {
+                let log = self.log_pane(cx).flex_1().min_h_0();
+                return log.into_any_element();
+            }
+            Page::Loot => {
+                let loot = pane().flex_1().min_h_0().child(self.loot_page(cx));
+                return loot.into_any_element();
+            }
+            Page::Bot => (format!("bot page {}", bot()), self.bot_page(window, cx)),
             Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
             Page::Steps => {
                 let bot = self.hub.stepping();
@@ -823,9 +726,9 @@ impl HubView {
             .into_any_element()
     }
 
-    fn log_page(&mut self, cx: &mut Context<Self>) -> Div {
+    pub fn log_pane(&mut self, cx: &mut Context<Self>) -> Div {
         self.log.follow(self.hub.client());
-        let debug = switch("debug", "Show details", self.show_debug).on_click(cx.listener(
+        let debug = named_switch("debug", "Details", self.show_debug).on_click(cx.listener(
             |this, _, _, cx| {
                 this.show_debug = !this.show_debug;
                 this.log.state.remeasure();
@@ -843,50 +746,37 @@ impl HubView {
                     .into_any_element()
             }),
         );
-        div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex_none()
-                    .px_4()
-                    .py_1()
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .text_color(rgb(style::MUTED))
-                    .child("Show details")
-                    .child(debug),
-            )
-            .child(
-                pressable("log", Role::Log)
-                    .aria_label("Log")
-                    .border_color(rgb(style::BACK))
-                    .flex_1()
-                    .min_h_0()
-                    .py_1()
-                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                        let state = &this.log.state;
-                        let page = state.viewport_bounds().size.height * 0.9;
-                        match event.keystroke.key.as_str() {
-                            "up" => state.scroll_by(px(-40.)),
-                            "down" => state.scroll_by(px(40.)),
-                            "pageup" => state.scroll_by(-page),
-                            "pagedown" => state.scroll_by(page),
-                            "home" => state.scroll_to(Default::default()),
-                            "end" => state.set_follow_mode(FollowMode::Tail),
-                            _ => return,
-                        }
-                        cx.stop_propagation();
-                        cx.notify();
-                    }))
-                    .child(match is_empty {
-                        true => note("Nothing yet. What the bot does will be written here.".into()),
-                        false => lines.size_full().into_any_element(),
-                    }),
-            )
+        let head = pane_head("Log")
+            .child(div().flex_1())
+            .child(debug)
+            .child(self.copy_log(cx));
+        pane().child(head).child(
+            pressable("log", Role::Log)
+                .aria_label("Log")
+                .border_color(rgb(style::PANEL))
+                .flex_1()
+                .min_h_0()
+                .py_1()
+                .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    let state = &this.log.state;
+                    let page = state.viewport_bounds().size.height * 0.9;
+                    match event.keystroke.key.as_str() {
+                        "up" => state.scroll_by(px(-40.)),
+                        "down" => state.scroll_by(px(40.)),
+                        "pageup" => state.scroll_by(-page),
+                        "pagedown" => state.scroll_by(page),
+                        "home" => state.scroll_to(Default::default()),
+                        "end" => state.set_follow_mode(FollowMode::Tail),
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
+                .child(match is_empty {
+                    true => note("Nothing yet. What the bot does will be written here.".into()),
+                    false => lines.size_full().into_any_element(),
+                }),
+        )
     }
 }
 
@@ -913,14 +803,20 @@ impl LogList {
 
 impl Render for HubView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let width = window.viewport_size().width;
+        (self.is_wide, self.is_narrow) = (width >= px(WIDE), width < px(NARROW));
+        let shows_list = !self.is_narrow || self.shows_list;
+        let shows_page = !self.is_narrow || !self.shows_list;
+        let has_side = self.is_wide && !self.page.is_settings();
         let closing = self
             .is_closing
             .then_some("Stopping the bots before the window closes.");
         let problem = closing.or(self.hub.settings_problem()).map(|problem| {
             div()
                 .flex_none()
-                .px_4()
+                .px_3()
                 .py_2()
+                .rounded(px(4.))
                 .bg(rgb(style::RAISED))
                 .text_color(rgb(style::AMBER))
                 .child(problem.to_owned())
@@ -944,48 +840,89 @@ impl Render for HubView {
                     _ => {}
                 }
             }))
+            .on_action(cx.listener(|this, _: &StartBot, _, cx| {
+                if this.takes_keys() && this.hub.why_not_start().is_none() {
+                    this.start();
+                    cx.notify();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &LastRun, _, cx| {
+                if this.takes_keys() && this.hub.can_end_after_run() {
+                    this.hub.switch_last_run();
+                    cx.notify();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &StopBot, _, cx| {
+                if this.takes_keys() {
+                    this.hub.stop();
+                    cx.notify();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &TakeTurns, _, cx| {
+                if this.takes_keys() {
+                    match this.hub.client().is_some_and(Client::can_release) {
+                        true => this.hub.release(),
+                        false => this.hub.take_over(),
+                    }
+                    cx.notify();
+                }
+            }))
             .size_full()
             .flex()
+            .flex_col()
             .bg(rgb(style::BACK))
             .text_color(rgb(style::TEXT))
-            .text_sm()
-            .child(self.left_side(window, cx))
+            .font_family(style::FONT)
+            .text_size(px(13.))
+            .line_height(px(18.))
+            .child(self.top(cx))
+            .children(problem.map(|problem| problem.mx(px(GAP)).mb(px(GAP))))
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
+                    .min_h_0()
+                    .px(px(GAP))
+                    .pb(px(if has_side { 0. } else { GAP }))
                     .flex()
-                    .flex_col()
-                    .children(problem)
-                    .child(match self.page.is_settings() {
-                        true => self.settings_header(cx),
-                        false => self.client_header(cx),
-                    })
-                    .child(self.tabs(cx))
-                    .child(self.page(cx)),
+                    .gap(px(GAP))
+                    .children(shows_list.then(|| self.left_side(window, cx)))
+                    .children(shows_page.then(|| self.middle(window, cx)))
+                    .children(has_side.then(|| self.side(cx))),
             )
+            .children(has_side.then(|| self.footer()))
     }
 }
 
-/// The line above a list, with a button.
-fn section(title: &'static str, button: impl IntoElement) -> Div {
-    div()
-        .flex_none()
-        .pl_4()
-        .pr_2()
-        .pb_1()
-        .flex()
-        .items_center()
-        .justify_between()
-        .child(heading(title))
-        .child(button)
+impl HubView {
+    fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let head = match self.page.is_settings() {
+            true => pane().child(self.settings_header()),
+            false => self.head(cx),
+        };
+        let head = head
+            .flex_none()
+            .child(self.tabs(cx).border_t_1().border_color(rgb(style::LINE)));
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap(px(GAP))
+            .child(head)
+            .child(self.page(window, cx))
+    }
+
+    /// The settings are not about the bot, so its keys do nothing there.
+    fn takes_keys(&self) -> bool {
+        !self.page.is_settings()
+    }
 }
 
 fn note(text: String) -> AnyElement {
     div()
         .flex_none()
-        .px_2()
+        .px_2p5()
         .py_1()
         .text_color(rgb(style::MUTED))
         .child(text)
@@ -998,8 +935,8 @@ fn log_line(line: &Line) -> Div {
     let is_main = matches!(line.kind, Kind::Begin | Kind::Step | Kind::Finished);
     div()
         .w_full()
-        .px_4()
-        .py_0p5()
+        .px_2p5()
+        .py(px(1.5))
         .border_l_2()
         .border_color(gpui::transparent_black())
         .when(is_problem || is_main, |this| this.border_color(rgb(color)))
@@ -1011,7 +948,7 @@ fn log_line(line: &Line) -> Div {
         .child(
             div()
                 .flex_none()
-                .w(px(56.))
+                .w(px(46.))
                 .text_color(rgb(style::MUTED))
                 .child(clock(line.at)),
         )

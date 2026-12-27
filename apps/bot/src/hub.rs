@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
 use gw_core::{ClientId, ClientInfo, Command, Control, Error, Event, Level, Result, SkillId};
@@ -16,7 +16,9 @@ use gw_record::route::OWN_BOTS;
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
+use crate::landscape::Landscape;
 use crate::log::{Kind, Log};
+use crate::lookout::{MapNews, Pictures, Seen as MapSeen};
 use crate::loot_tree::{LootEditor, Names};
 use crate::player::Player;
 use crate::runlog;
@@ -24,7 +26,7 @@ use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
 };
 use crate::stats::{Gains, Stats};
-use crate::steps::{Plan, Walk};
+use crate::steps::{Plan, Route, Walk};
 use crate::together::TeamJob;
 use crate::whispers::Seen;
 use crate::wiki::{Fetch, Skills};
@@ -85,6 +87,8 @@ pub struct Hub {
     /// The games started from here that are still open.
     started: Vec<(PathBuf, ClientId)>,
     start_problem: Option<String>,
+    /// The bot whose route was drawn last, and the ground for it.
+    drawn: Option<(PathBuf, Option<Arc<Landscape>>)>,
 }
 
 /// A step of the selected campaign, as shown.
@@ -111,6 +115,9 @@ pub struct Client {
     last: Option<(String, Result<()>)>,
     is_closed: bool,
     drawing: Drawing,
+    pub map: ClientMap,
+    /// Time of the run at the last news of it, and when that came.
+    time: Option<(Duration, Instant)>,
     /// Of each character that played here.
     stats: Vec<(Option<String>, Stats)>,
 }
@@ -131,6 +138,14 @@ impl Drawing {
         told: true,
         is_sending: false,
     };
+}
+
+/// What the map of a client shows: that of the run, or of the last one.
+#[derive(Default)]
+pub struct ClientMap {
+    pub ground: Option<Arc<Landscape>>,
+    pub seen: Option<MapSeen>,
+    pub problem: Option<String>,
 }
 
 /// How far a bot came.
@@ -232,6 +247,8 @@ impl Client {
             last: None,
             is_closed: false,
             drawing: Drawing::SHOWN,
+            map: ClientMap::default(),
+            time: None,
             stats: Vec::new(),
         }
     }
@@ -296,6 +313,16 @@ impl Client {
         }
     }
 
+    /// The bot that plays, or played last, with the number of its run.
+    pub fn played_bot(&self) -> String {
+        match (&self.run, &self.last) {
+            (Some(run), _) if run.number > 1 => format!("{}, run {}", run.bot, run.number),
+            (Some(run), _) => run.bot.clone(),
+            (None, Some((bot, _))) => bot.clone(),
+            (None, None) => String::new(),
+        }
+    }
+
     /// One line that explains the status.
     pub fn details(&self) -> String {
         if let Some(run) = &self.run {
@@ -318,6 +345,31 @@ impl Client {
             Some((bot, Ok(()) | Err(Error::Stopped))) => bot.clone(),
             Some((bot, Err(error))) => format!("{bot}: {error}"),
             None => "Nothing played yet".into(),
+        }
+    }
+
+    /// How long the run takes already, or took.
+    pub fn time(&self) -> Option<Duration> {
+        let (at, heard) = self.time?;
+        Some(match self.run.as_ref().is_some_and(|run| run.began) {
+            true => at + heard.elapsed(),
+            false => at,
+        })
+    }
+
+    fn sees_map(&mut self, news: MapNews) {
+        match news {
+            MapNews::Ground(ground) => self.map.ground = ground,
+            MapNews::Seen(seen) => {
+                self.map.seen = Some(*seen);
+                self.map.problem = None;
+            }
+            MapNews::Failed(problem) => {
+                self.map = ClientMap {
+                    problem: Some(problem),
+                    ..ClientMap::default()
+                };
+            }
         }
     }
 
@@ -442,6 +494,7 @@ impl Client {
     /// The result is the run that would follow, if bots are repeated.
     fn hear(&mut self, at: Duration, news: News) -> Option<Next> {
         let run = self.run.as_mut()?;
+        self.time = Some((at, Instant::now()));
         let mut next = None;
         let (kind, text) = match news {
             News::Began => {
@@ -541,6 +594,7 @@ impl Hub {
             workers: Workers {
                 messages,
                 whispers: Seen::default(),
+                pictures: Pictures::default(),
             },
             settings,
             clients: Vec::new(),
@@ -564,6 +618,7 @@ impl Hub {
             starts_game: None,
             started: Vec::new(),
             start_problem: None,
+            drawn: None,
         };
         hub.read_bots();
         hub.look_for_clients();
@@ -597,8 +652,19 @@ impl Hub {
                 self.teams_read(old.teams);
                 self.read_progress();
                 self.load_skills();
+                self.draw_route();
                 if std::mem::take(&mut self.by_hand.read_again) {
                     self.read_bots();
+                }
+            }
+            Message::Map { client, news } => {
+                if let Some(client) = self.client_mut(client) {
+                    client.sees_map(news);
+                }
+            }
+            Message::Drawn { bot, ground } => {
+                if let Some(drawn) = self.drawn.as_mut().filter(|(path, _)| *path == bot) {
+                    drawn.1 = ground;
                 }
             }
             Message::ByHand(news) => self.hear_by_hand(news),
@@ -1042,6 +1108,30 @@ impl Hub {
         self.answer_no();
         self.read_progress();
         self.load_skills();
+        self.draw_route();
+    }
+
+    /// Asks for the ground on which the selected bot plays, if its file says where that is.
+    fn draw_route(&mut self) {
+        let Some(bot) = self.bot() else {
+            return;
+        };
+        let path = bot.path.clone();
+        let Some(route) = bot.route.clone() else {
+            return;
+        };
+        if self.drawn.as_ref().is_none_or(|(drawn, _)| *drawn != path) {
+            self.drawn = Some((path.clone(), None));
+            let home = self.parts.home.clone();
+            self.workers.draw(path, home, route.map, route.points);
+        }
+    }
+
+    /// The way of the selected bot, and the ground below it.
+    pub fn route(&self) -> Option<(&Route, &Arc<Landscape>)> {
+        let bot = self.bot()?;
+        let (_, ground) = self.drawn.as_ref().filter(|(path, _)| *path == bot.path)?;
+        Some((bot.route.as_ref()?, ground.as_ref()?))
     }
 
     /// The bot as the settings call it. Those of the user are named with their folder.

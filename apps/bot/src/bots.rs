@@ -9,7 +9,7 @@ use gw_json::teams::Teams;
 use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
 use crate::builds::Builds;
-use crate::steps::Plan;
+use crate::steps::{Plan, Route};
 
 /// A bot file, in whatever state it is, or a campaign.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +34,8 @@ pub struct BotFile {
     pub builds: Vec<Builds>,
     /// The steps, in the same order.
     pub plans: Vec<Plan>,
+    /// To show it on a map, if the file says it.
+    pub route: Option<Route>,
     pub campaign: Option<Campaign>,
     /// The campaign and the name of its step that plays this mission.
     pub campaign_step: Option<(String, String)>,
@@ -171,6 +173,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             variants: Vec::new(),
             builds: Vec::new(),
             plans: Vec::new(),
+            route: None,
             state: match problems.is_empty() {
                 true => BotState::Ready,
                 false => BotState::Mistakes,
@@ -203,6 +206,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         variants: Vec::new(),
         builds: Vec::new(),
         plans: Vec::new(),
+        route: None,
         campaign: None,
         campaign_step: None,
         state: BotState::Mistakes,
@@ -239,6 +243,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             (bot.builds, bot.plans) = all
                 .map(|one| (Builds::of(one), Plan::of(one, folder)))
                 .unzip();
+            bot.route = Route::of(&content);
             bot.record = content.record;
             bot.name = content.name;
             let variants = content.variants.into_iter();

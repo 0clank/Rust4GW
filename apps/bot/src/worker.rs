@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_channel::Sender;
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Control, Error, Event, Level, Login, MapId,
-    Result, Session, SkillId,
+    Position, Result, Session, SkillId,
 };
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
@@ -26,6 +26,8 @@ use gw_record::world;
 use crate::bots::{self, Found};
 use crate::by_hand::ByHand;
 use crate::import::{Imported, read_party};
+use crate::landscape::Landscape;
+use crate::lookout::{self, Lookout, MapNews, Pictures};
 use crate::player::Player;
 use crate::recording::Recording;
 use crate::runlog::RunLog;
@@ -65,6 +67,16 @@ pub enum Message {
         client: ClientId,
         command: Command,
         result: Result<()>,
+    },
+    /// For the map of this client.
+    Map {
+        client: ClientId,
+        news: MapNews,
+    },
+    /// The ground on which this bot plays, for its route.
+    Drawn {
+        bot: PathBuf,
+        ground: Option<Arc<Landscape>>,
     },
     /// Something about the recording of what the user plays.
     ByHand(ByHand),
@@ -143,6 +155,7 @@ pub struct CampaignJob {
 pub struct Workers {
     pub messages: Sender<Message>,
     pub whispers: Seen,
+    pub pictures: Pictures,
 }
 
 impl Workers {
@@ -221,6 +234,18 @@ impl Workers {
         });
     }
 
+    /// Draws the ground on which these places are.
+    pub fn draw(&self, bot: PathBuf, home: PathBuf, map: MapId, places: Vec<Position>) {
+        self.work("ground", move || {
+            let draw = || Landscape::known(&home, map, &places);
+            let ground = catch_unwind(AssertUnwindSafe(draw)).ok().flatten();
+            Message::Drawn {
+                bot,
+                ground: ground.map(Arc::new),
+            }
+        });
+    }
+
     /// Sends one command, without any bot.
     pub fn send(&self, client: ClientId, clients: SharedClients, command: Command) {
         self.work("command", move || {
@@ -271,6 +296,8 @@ impl Workers {
         };
         let say_failed = say.clone();
         let seen = self.whispers.clone();
+        let pictures = self.pictures.clone();
+        let to_map = self.messages.clone();
         let name = format!("bot on client {}", client.0);
         let started = thread::Builder::new().name(name).spawn(move || {
             // `None` until the bot has begun
@@ -278,6 +305,11 @@ impl Workers {
             let log = RefCell::new(start_log(&job, &say));
             let recording = start_recording(&job, &say);
             let watcher = start_watcher(&job, &seen, &say);
+            let lookout = Lookout::new(job.home.clone(), pictures);
+            let shown = move |news| {
+                let _ = to_map.send_blocking(Message::Map { client, news });
+            };
+            let map = lookout::watch(job.clients.clone(), client, lookout, shown);
             let counter = RefCell::new(None);
             let hears = |at, news| {
                 if let (Some(recording), News::Reported(event)) = (&recording, &news) {
@@ -296,6 +328,7 @@ impl Workers {
                 say(at, news);
             };
             let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &log, &hears)));
+            drop(map);
             let can_repeat = time.get().is_some()
                 && job.team.is_none()
                 // RecordedBots.au3: CampaignFarm. It would begin again with the first step

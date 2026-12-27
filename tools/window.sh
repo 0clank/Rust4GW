@@ -7,6 +7,7 @@
 #   tools/window.sh scroll X Y LINES  scrolls there, up if LINES is below 0
 #   tools/window.sh type TEXT         types into the field that was clicked
 #   tools/window.sh key NAME          presses a key, such as Return or ctrl+a
+#   tools/window.sh size WIDE HIGH    makes the window that size, such as 420 800. It opens with 1240 800
 #   tools/window.sh stop              closes the window
 set -euo pipefail
 
@@ -37,9 +38,11 @@ stop() {
 }
 shot() {
     # The pointer would light up what is below it
-    xdotool mousemove 2159 1519
+    xdotool mousemove 3199 1999
     sleep 0.3
-    import -window root "$1"
+    local wide high
+    read -r wide high <"$folder/size"
+    import -window root -crop "$((wide * 2))x$((high * 2))+0+0" +repage "$1"
 }
 start() {
     for program in Xvfb xdotool import identify; do
@@ -58,13 +61,16 @@ start() {
     rm -rf "$folder/home"
     mkdir -p "$folder/home/data"
     cp -r bots skills "$folder/home/"
+    # It only reads these, and they are large
+    ln -s "$repository/world" "$folder/home/world"
+    echo 1240 800 >"$folder/size"
     if [ -d "$skills" ]; then
         cp -r "$skills/." "$folder/home/data/"
     fi
 
     # Xvfb takes the first number that is free, and says which
     rm -f "$folder/display"
-    nohup Xvfb -displayfd 3 -screen 0 2160x1520x24 3>"$folder/display" >"$folder/screen.log" 2>&1 &
+    nohup Xvfb -displayfd 3 -screen 0 3200x2000x24 3>"$folder/display" >"$folder/screen.log" 2>&1 &
     echo $! >"$folder/screen.pid"
     for _ in {1..50}; do
         [ ! -s "$folder/display" ] || break
@@ -85,6 +91,8 @@ start() {
         local window
         window=$(xdotool search --name Rust4GW 2>/dev/null | tail -1) || continue
         xdotool windowmove "$window" 0 0
+        # Or else keys only arrive while the pointer is over the window
+        xdotool windowfocus "$window"
         shot "$folder/first.png"
         # The empty screen has one colour
         if [ "$(identify -format %k "$folder/first.png")" -gt 1 ]; then
@@ -100,7 +108,7 @@ command=${1:-}
 case $command in
 start) start ;;
 stop) stop ;;
-shot | click | scroll | type | key)
+shot | click | scroll | type | key | size)
     is_open || fail "The window is not open. Open it with: tools/window.sh start"
     export DISPLAY=:$(cat "$folder/display")
     case $command in
@@ -113,6 +121,10 @@ shot | click | scroll | type | key)
         ;;
     type) xdotool type --delay 40 -- "$1" ;;
     key) xdotool key -- "$1" ;;
+    size)
+        xdotool windowsize "$(xdotool search --name Rust4GW | tail -1)" "$(($1 * 2))" "$(($2 * 2))"
+        echo "$1 $2" >"$folder/size"
+        ;;
     esac
     # Time to draw
     sleep 0.5

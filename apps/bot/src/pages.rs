@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use gpui::{Context, Div, PathPromptOptions, div, prelude::*, px, rgb};
+use gpui::{Context, Div, PathPromptOptions, Window, div, prelude::*, px, rgb};
 use gw_json::{Allowed, FactionPoints, ItemChoices, Mistake, Status as GeneralStatus};
 
 use crate::bots::{BotFile, BotState};
@@ -10,22 +10,32 @@ use crate::hub::{GameState, Hub, Status, StepRow};
 use crate::log::clock;
 use crate::settings::{DistrictChoice, GameChoice, LoginChoice, ModeChoice, Side};
 use crate::steps::{self, State};
-use crate::style::{self, Look, button, choice, choices, heading, row, setting, small, switch};
+use crate::style::{
+    self, GAP, Look, button, choice, choices, heading, pane, row, setting, small, switch,
+};
 use crate::view::{HubView, Page};
 
 impl HubView {
     // The selected bot
 
-    pub fn bot_page(&self, cx: &Context<Self>) -> Div {
+    pub fn bot_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let route = self.route_map(window, cx);
         let Some(bot) = self.hub.bot() else {
             return self.first_steps();
         };
+        let side = bot
+            .campaign
+            .is_some()
+            .then(|| part().child(self.side_choice(cx)));
+        let delete = self.delete_bot(cx).map(|line| part().child(line));
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
+            .children(route.map(|map| map.flex_none().h(px(260.))))
+            .children(self.builds(cx))
             .child(self.options_choice(cx))
-            .children(self.delete_bot(cx))
-            .when(bot.campaign.is_some(), |page| page.child(self.side(cx)))
+            .children(side)
+            .children(delete)
     }
 
     pub fn build_page(&self, cx: &Context<Self>) -> Div {
@@ -37,7 +47,6 @@ impl HubView {
             .is_none()
             .then(|| small("No builds are known for this bot."));
         page()
-            .child(title(&bot.name))
             .children(self.variants(bot, cx))
             .children(builds)
             .children(none)
@@ -67,14 +76,12 @@ impl HubView {
                     div()
                         .flex_none()
                         .w(px(16.))
-                        .text_color(rgb(style::BRASS))
+                        .text_color(rgb(style::ACCENT))
                         .child((place + 1).to_string()),
                 )
                 .child(div().flex_1().min_w_0().child(step))
         });
-        page()
-            .child(title("How to start a bot"))
-            .child(div().flex().flex_col().gap_2().children(steps))
+        page().child(part().child(heading("How to start a bot")).children(steps))
     }
 
     fn variants(&self, bot: &BotFile, cx: &Context<Self>) -> Option<Div> {
@@ -98,7 +105,7 @@ impl HubView {
         Some(part().child(heading("Variant")).child(choices))
     }
 
-    fn side(&self, cx: &Context<Self>) -> Div {
+    fn side_choice(&self, cx: &Context<Self>) -> Div {
         let sides = [
             ("no-side", "None", None),
             ("luxon", "Luxon", Some(Side::Luxon)),
@@ -121,7 +128,7 @@ impl HubView {
         let Some(bot) = self.hub.stepping() else {
             return page().child(small("Choose a bot in the list to see its steps."));
         };
-        let page = page().child(title(&bot.name));
+        let page = page();
         let Some(walk) = self.hub.walk() else {
             return page.child(self.campaign(cx));
         };
@@ -138,8 +145,8 @@ impl HubView {
         };
         let status = self.hub.client().map(|client| client.status());
         let rows = rows.into_iter().map(|step| bot_step(step, status.as_ref()));
-        page.child(div().flex().flex_col().children(rows))
-            .children(note.map(small))
+        let note = note.map(|note| small(note).px_3().py_2());
+        page.child(pane().py_1().children(rows).children(note))
     }
 
     fn campaign(&self, cx: &Context<Self>) -> Div {
@@ -177,8 +184,8 @@ impl HubView {
 
     fn step(place: usize, step: StepRow, cx: &Context<Self>) -> Div {
         let (word, color) = match (step.is_next, step.is_done) {
-            (true, true) => ("Done, next", style::BRASS),
-            (true, false) => ("Next", style::BRASS),
+            (true, true) => ("Done, next", style::ACCENT),
+            (true, false) => ("Next", style::ACCENT),
             (false, true) => ("Done", style::GREEN),
             (false, false) => ("", style::MUTED),
         };
@@ -380,48 +387,43 @@ impl HubView {
                 recording,
             ));
 
-        page()
-            .child(
-                settings("Travelling")
-                    .child(setting(
-                        "Mode",
-                        "For bots that do not choose it themselves.",
-                        choices().flex_none().children(modes),
-                    ))
-                    .child(setting("District", "Where bots travel to.", districts))
-                    .children(all_districts.map(|all| all.py_2())),
-            )
-            .child(
-                settings("Bots may use up")
-                    .child(setting("Consets", "Only in hard mode.", conset))
-                    .child(setting("Summoning stones", "If you carry some.", stone))
-                    .child(setting(
-                        "Food and others",
-                        "Those that a bot asks for.",
-                        other,
-                    ))
-                    .children(always),
-            )
-            .child(
-                settings("Weapons and faction points")
-                    .child(setting(
-                        "Weapon set",
-                        "Taken in hand before each run. A bot that asks for another one still gets it.",
-                        choices().flex_none().children(weapons),
-                    ))
-                    .child(setting(
-                        "Faction points",
-                        "What bots do with them when there is no room for more: donate them to your alliance, or buy amber or jade, or \
-                         passage scrolls.",
-                        choices().flex_none().children(points),
-                    ))
-            )
-            .when(!self.hub.changes_own_options(), |page| {
-                page.child(all_bots)
-                    .child(client)
-                    .child(files)
-                    .child(self.reset(cx))
-            })
+        let travelling = settings("Travelling")
+            .child(setting(
+                "Mode",
+                "For bots that do not choose it themselves.",
+                choices().flex_none().children(modes),
+            ))
+            .child(setting("District", "Where bots travel to.", districts))
+            .children(all_districts.map(|all| all.py_2()));
+        let use_up = settings("Bots may use up")
+            .child(setting("Consets", "Only in hard mode.", conset))
+            .child(setting("Summoning stones", "If you carry some.", stone))
+            .child(setting(
+                "Food and others",
+                "Those that a bot asks for.",
+                other,
+            ))
+            .children(always);
+        let weapons = settings("Weapons and faction points")
+            .child(setting(
+                "Weapon set",
+                "Taken in hand before each run. A bot that asks for another one still gets it.",
+                choices().flex_none().children(weapons),
+            ))
+            .child(setting(
+                "Faction points",
+                "What bots do with them when there is no room for more: donate them to your alliance, or buy amber or jade, or \
+                 passage scrolls.",
+                choices().flex_none().children(points),
+            ));
+        let (left, right) = match self.hub.changes_own_options() {
+            true => (vec![travelling, weapons], vec![use_up]),
+            false => (
+                vec![travelling, use_up, self.reset(cx)],
+                vec![weapons, all_bots, client, files],
+            ),
+        };
+        columns(self.is_wide, left, right)
     }
 
     fn reset(&self, cx: &Context<Self>) -> Div {
@@ -630,41 +632,35 @@ impl HubView {
         .on_click(Self::on_view(cx, |this| {
             if this.hub.can_show_items() {
                 this.hub.show_items();
+                this.hub.change_own_options(false);
                 this.page = Page::Log;
             }
         }));
         let change = button("change-loot", "Change them", Look::Plain, true)
             .on_click(Self::on_view(cx, |this| this.open_page(Page::Loot)));
-        page()
+        let full = settings("When the bags are too full, bots may").children(uses);
+        let loot = settings("Loot settings")
             .child(
-                settings("When the bags are too full, bots may").children(uses),
+                small("They say what is picked up, and what is done with each kind of item. The files are in conf/loot.")
+                    .pt_2(),
             )
-            .child(
-                settings("Loot settings")
-                    .child(small(
-                        "They say what is picked up, and what is done with each kind of item. The files are in conf/loot.",
-                    ))
-                    .child(choices().py_2().children(files))
-                    .child(setting(
-                        "What is on in this file",
-                        "All kinds of items, to pick up, salvage, sell, buy and store.",
-                        change,
-                    ))
-                    .child(setting(
-                        "Try it first",
-                        "Says what would happen to each item in your bags, without changing anything.",
-                        show,
-                    )),
-            )
-            .child(
-                settings("More")
-                    .children(more)
-                    .child(setting(
-                        "Bags that may be cleared",
-                        "Counted from the first one. The others are not touched.",
-                        choices().flex_none().children(bags),
-                    )),
-            )
+            .child(choices().py_2().children(files))
+            .child(setting(
+                "What is on in this file",
+                "All kinds of items, to pick up, salvage, sell, buy and store.",
+                change,
+            ))
+            .child(setting(
+                "Try it first",
+                "Says what would happen to each item in your bags, without changing anything.",
+                show,
+            ));
+        let more = settings("More").children(more).child(setting(
+            "Bags that may be cleared",
+            "Counted from the first one. The others are not touched.",
+            choices().flex_none().children(bags),
+        ));
+        columns(self.is_wide, vec![full, more], vec![loot])
     }
 }
 
@@ -673,24 +669,38 @@ const RESET: f32 = 96.;
 
 pub fn page() -> Div {
     // Longer lines are hard to read
-    div().max_w(px(720.)).p_4().flex().flex_col().gap_5()
+    div().max_w(px(900.)).flex().flex_col().gap(px(GAP))
 }
 
 /// Of a page.
 pub fn part() -> Div {
-    div().flex_none().flex().flex_col().gap_2()
+    pane().flex_none().px_3().py_2p5().gap_2()
 }
 
 /// Settings that belong together.
 pub fn settings(name: &'static str) -> Div {
-    div().flex_none().flex().flex_col().child(heading(name))
+    let head = div().min_h(px(32.)).flex().items_center();
+    let head = head.border_b_1().border_color(rgb(style::LINE));
+    pane()
+        .flex_none()
+        .px_3()
+        .pb_1()
+        .child(head.child(heading(name)))
 }
 
-fn title(text: impl Into<gpui::SharedString>) -> Div {
+/// Two next to each other if there is room, or else one below the other.
+fn columns(is_wide: bool, left: Vec<Div>, right: Vec<Div>) -> Div {
+    let column = |parts| {
+        let column = div().flex().flex_col().gap(px(GAP)).children(parts);
+        column.when(is_wide, |column| column.flex_1().min_w_0())
+    };
     div()
-        .text_xl()
-        .text_color(rgb(style::STRONG))
-        .child(text.into())
+        .flex()
+        .when(!is_wide, |both| both.flex_col())
+        .items_stretch()
+        .gap(px(GAP))
+        .child(column(left))
+        .child(column(right))
 }
 
 /// A step of a bot. Unlike those of a campaign, a run cannot begin with it.
@@ -782,7 +792,6 @@ fn about(bot: &BotFile) -> Div {
         problem(one, file.map(Path::new))
     });
     part()
-        .child(title(bot.name.clone()))
         .child(small(facts.join(", ")))
         .children(
             bot.description

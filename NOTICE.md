@@ -56,6 +56,11 @@ Where the game keeps its functions for the messages of the server, and what the 
 (`crates/gw-memory/src/inject/fights.rs`, `crates/gw-core/src/fight.rs`), is from the source of
 [Py4GW_Reforged_Native](https://github.com/apoguita/Py4GW_Reforged_Native), Apache 2.0. No code was taken from it.
 
+## IBM Plex Sans
+
+The font of the window (`apps/bot/fonts`) is [IBM Plex Sans](https://github.com/IBM/plex), © 2017 IBM Corp., under the SIL Open Font
+License 1.1, see `apps/bot/fonts/LICENSE.txt`. The files are those of version 2.0.0 of the npm package `@ibm/plex-sans`, unpacked to TTF.
+
 ## GWToolboxpp
 
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from

@@ -209,17 +209,17 @@ impl Render for Search {
             .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
             .relative()
             .w_full()
-            .h(px(30.))
+            .h(px(28.))
             .px_2()
             .flex()
             .items_center()
             .overflow_hidden()
             .cursor_text()
-            .rounded_md()
+            .rounded(px(3.))
             .border_1()
             .border_color(rgb(match is_focused {
                 true => style::FOCUS,
-                false => style::LINE,
+                false => style::FIELD,
             }))
             .bg(rgb(style::BACK))
             .child(listens.absolute().size_full())

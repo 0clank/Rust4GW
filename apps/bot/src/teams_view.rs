@@ -71,7 +71,7 @@ impl HubView {
                     .child(choices().children(sizes))
                     .children(why_not),
             )
-            .child(self.import(shown, cx))
+            .child(part().py_1().child(self.import(shown, cx)))
             .child(
                 settings("Members").child(setting(
                     "Load the builds of everyone",
@@ -80,7 +80,7 @@ impl HubView {
                     all,
                 ))
                 .children(members)
-                .children(add.map(|add| add.pt_3()))
+                .children(add.map(|add| add.py_3()))
                 .children(is_adding.then(|| self.hero_list(None, can_change, cx))),
             )
     }
