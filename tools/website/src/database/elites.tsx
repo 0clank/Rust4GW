@@ -4,10 +4,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Board, Dots, type Point } from "../site/board";
 import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
-import { TEAM } from "../site/bar";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
 import { keep, linkTo, nameOfMap, readOpen } from "../site/now";
-import { isThere } from "../site/pages";
 import { SkillTile, Tabs, useNarrow } from "../site/ui";
 import { capital, count } from "../site/words";
 import { capturesOf, COSTS, type Capture } from "./captures";
@@ -17,6 +15,9 @@ import { canCapture, isAt, says, type FoeRow } from "./model";
 import { shortestTour } from "./tour";
 import { listed } from "./words";
 import { OWNED, readOwned } from "./owned";
+
+/** Is sent when another team was chosen in the bar. */
+export const TEAM = "site-team";
 
 /** A mission takes longer than a walk from an outpost. */
 const MISSION = 1;
@@ -198,7 +199,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
       chips={chips}
       counted={`${count(bosses, "boss", "bosses")}, ${count(groups.length, "elite skill")}`}
       show={`Show ${count(groups.length, "elite skill")}`}
-      note={isThere("team-finder") ? "The team finder can leave out teams that need an elite you don't have." : "What you tick as yours is kept in this browser."}
+      note="The team finder can leave out teams that need an elite you don't have."
       filters={
         <>
           {props.show}
@@ -417,7 +418,7 @@ function Tour({ stops, wanted }: { stops: Stop[]; wanted: number }) {
       <div class="head">
         <h2>Shortest tour</h2>
         <small>{stops.length > 0 ? `${count(stops.length, "map")} for ${wanted === 1 ? "this elite" : `all ${wanted} elites`}` : "Nothing to get"}</small>
-        {isThere("team-finder") && stops[0] && (
+        {stops[0] && (
           <a class="last" href={linkTo("team-finder", null, { map: stops[0].map.slug })}>
             Find a team for it
           </a>

@@ -29,6 +29,8 @@ RUN npm --prefix tools/website ci
 COPY tools tools
 # The map viewer has the lists of outposts and exits in it
 COPY crates/gw-data/src crates/gw-data/src
+# The route planner has them as examples
+COPY bots/farms bots/farms
 RUN npm --prefix tools/website run build && npm --prefix tools/website prune --omit=dev
 
 FROM node:22-trixie-slim

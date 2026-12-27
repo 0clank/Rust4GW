@@ -1,7 +1,7 @@
 // A small picture of the ground of a map: its shape, traced around cells. The map viewer draws each piece, which is far more.
 
 import type { Piece } from "../src/map-viewer/ground";
-import type { Outline } from "../src/site/data";
+import type { Floor, Outline } from "../src/site/data";
 
 /** So many cells the longer side of a map has. */
 const CELLS = 240;
@@ -92,4 +92,37 @@ function thinned(line: Point[]): Point[] {
     if (away > most) [worst, most] = [at, away];
   }
   return worst === 0 ? [first] : [...thinned(line.slice(0, worst + 1)), ...thinned(line.slice(worst))];
+}
+
+/** The side of a square of a floor. The narrowest ways are about twice as wide. */
+const SQUARE = 60;
+
+/** Where one can walk, more exact than the outline: a square is ground if its middle is on a piece. */
+export function floorOf(pieces: readonly Piece[], size = SQUARE): Floor {
+  const solid = pieces.filter((it) => it.top > it.bottom);
+  const least = (of: (piece: Piece) => number) => solid.reduce((a, it) => Math.min(a, of(it)), Infinity);
+  const west = Math.floor(least((it) => Math.min(it.topLeft, it.bottomLeft)));
+  const south = Math.floor(least((it) => it.bottom));
+  const columns = Math.ceil((-least((it) => -Math.max(it.topRight, it.bottomRight)) - west) / size);
+  const rows = Math.ceil((-least((it) => -it.top) - south) / size);
+  const filled = new Uint8Array(columns * rows);
+  for (const { top, topLeft, topRight, bottom, bottomLeft, bottomRight } of solid) {
+    // From the first middle that is inside to the last one
+    const from = (value: number, start: number) => Math.max(0, Math.ceil((value - start) / size - 0.5));
+    for (let row = from(bottom, south); row < Math.min(rows, from(top, south)); row++) {
+      const up = (south + (row + 0.5) * size - bottom) / (top - bottom);
+      const left = from(bottomLeft + (topLeft - bottomLeft) * up, west);
+      const right = from(bottomRight + (topRight - bottomRight) * up, west);
+      if (right > left) filled.fill(1, row * columns + left, row * columns + Math.min(columns, right));
+    }
+  }
+  const runs: number[] = [0];
+  for (let at = 0, is = 0; at < filled.length; at++) {
+    if (filled[at] !== is) {
+      runs.push(0);
+      is = filled[at]!;
+    }
+    runs[runs.length - 1]! += 1;
+  }
+  return { west, south, size, columns, rows, runs };
 }

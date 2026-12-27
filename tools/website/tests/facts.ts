@@ -104,6 +104,7 @@ export const run = (more: Partial<Run>): Run => ({
   kinds: [],
   foes: [],
   shrines: [],
+  actions: [],
   looks: { every: 1_000, at: [], health: [], energy: [] },
   seen: [],
   details: NOTHING,

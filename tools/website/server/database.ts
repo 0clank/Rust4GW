@@ -8,9 +8,10 @@ import { farmsOf, rowsOf } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
 import { shortName } from "../src/map-viewer/names";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
+import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
-import { slugOf, type Files, type FoeOf, type Foes, type Found, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
-import { outlineOf } from "./outline";
+import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
+import { floorOf, outlineOf } from "./outline";
 
 type Row = Record<string, SqlValue>;
 
@@ -41,6 +42,27 @@ function slugs() {
   };
 }
 
+/** The exits of outposts by the maps that they lead to. In the list, each line counts in both directions. */
+export function entrancesFrom(list: string): Map<number, Entrance[]> {
+  const ends = list
+    .split("\n")
+    .filter((it) => /^\d/.test(it))
+    .map((it) => it.trim().split(" ").map(Number) as [number, number, number, number, number, number])
+    .flatMap(([map, x, y, other, otherX, otherY]) => [
+      { map, out: [x, y] as [number, number], to: other, back: [otherX, otherY] as [number, number] },
+      { map: other, out: [otherX, otherY] as [number, number], to: map, back: [x, y] as [number, number] },
+    ]);
+  const all = new Map<number, Entrance[]>();
+  for (const { map, out, to, back } of ends) {
+    const outpost = OUTPOSTS.get(map);
+    if (!outpost || OUTPOSTS.has(to)) continue;
+    const own = all.get(to) ?? [];
+    // Some outposts have two exits side by side
+    if (!own.some((it) => it.outpost === map)) all.set(to, [...own, { outpost: map, name: outpost.name, out, back }]);
+  }
+  return all;
+}
+
 /** `https://wiki.guildwars.com/wiki/Am_Fah_Marksman` is the page "Am Fah Marksman". */
 const pageOf = (source: SqlValue | undefined) => decodeURIComponent(String(source).split("/wiki/")[1] ?? "").replaceAll("_", " ");
 
@@ -52,6 +74,7 @@ function readMaps(db: Database, world: World): MapOf[] {
   const lies = new Map(rows(db, "SELECT * FROM map_place").map((it) => [Number(it.map), it]));
   const foes = by(rows(db, "SELECT g.map, g.hard, count(*) AS count FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group GROUP BY 1, 2"), "map");
   const give = slugs();
+  const entrances = entrancesFrom(connections);
   return world.maps().map(({ id, name, what, hasGround }) => {
     const outpost = OUTPOSTS.get(id);
     const [region] = regions.get(id) ?? [];
@@ -69,6 +92,7 @@ function readMaps(db: Database, world: World): MapOf[] {
       foes: { normal: count(0), hard: count(1) },
       hasGround,
       at: place ? [Math.round(east), Math.round(north)] : null,
+      ...(foes.has(id) && entrances.has(id) ? { from: entrances.get(id)! } : {}),
     };
   });
 }
@@ -390,18 +414,27 @@ function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start
 /** So many cells the longer side of a map has in a picture of a whole continent. */
 const COARSE = 90;
 
+interface All {
+  files: Files;
+  outlines: Map<number, Outline>;
+  coarse: Map<number, Outline>;
+  /** Only of maps on which one can plan a way */
+  floors: Map<number, Floor>;
+}
+
 /** The same, and the ground of all maps by their numbers, without what cannot be reached. It takes about half a minute. */
-export const readAll = (home: string): Promise<{ files: Files; outlines: Map<number, Outline>; coarse: Map<number, Outline> }> =>
+export const readAll = (home: string): Promise<All> =>
   withWorld(home, async (db, world) => {
     const files = filesFrom(db, world);
-    const [outlines, coarse] = [new Map<number, Outline>(), new Map<number, Outline>()];
-    for (const { id, hasGround } of files.maps.maps) {
+    const [outlines, coarse, floors] = [new Map<number, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];
+    for (const { id, hasGround, from } of files.maps.maps) {
       if (!hasGround) continue;
       const { pieces, beyond } = await world.load(id);
       const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
       const [outline, small] = [outlineOf(inside), outlineOf(inside, COARSE)];
       if (outline) outlines.set(id, outline);
       if (small) coarse.set(id, small);
+      if (from) floors.set(id, floorOf(inside));
     }
-    return { files, outlines, coarse };
+    return { files, outlines, coarse, floors };
   });

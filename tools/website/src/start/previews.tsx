@@ -56,6 +56,40 @@ export function GuidePreview({ guide: { ground, measured } }: { guide: { ground:
   );
 }
 
+/** A run of bots/farms/mantids.json, as the simulation has played it, with how much health the player had. */
+const RUN: [level: "good" | "fair" | "bad", points: string][] = [
+  ["good", "8927 -19343 8361 -18816 7675 -18482 7375 -18024 5122 -17525 5001 -17171 4757 -16899 3150 -16350 2028 -16646 1662 -16612 570 -16252"],
+  ["fair", "570 -16252 -521 -15892 -721 -15656"],
+  ["bad", "-721 -15656 -702 -14890 -259 -14372 93 -14383 1050 -14950 -163 -14410"],
+];
+const RUN_MAP = 239;
+const PINS: [number: number, x: number, y: number][] = [
+  [2, 3150, -16350],
+  [6, 700, -16700],
+  [9, 1050, -14950],
+];
+
+export function RoutePreview({ start, ground }: { start: Start; ground: Outline }) {
+  if (start.map.id !== RUN_MAP) return null;
+  const around = { ...ground, west: -2_300, east: 7_300, south: -19_200, north: -12_100 };
+  return (
+    <Ground ground={around}>
+      {start.map.foes.map(([x, y], at) => (
+        <circle key={at} class="foe" cx={x} cy={y} r={90} />
+      ))}
+      {RUN.map(([level, points]) => (
+        <polyline key={level} class={`way is-${level}`} points={points} />
+      ))}
+      {PINS.map(([number, x, y]) => (
+        <g key={number} class="pin" transform={`translate(${x} ${y}) scale(24 -24)`}>
+          <circle r={9} />
+          <text y={3.5}>{number}</text>
+        </g>
+      ))}
+    </Ground>
+  );
+}
+
 /** Some of the teams that played on a map, from the best one down. */
 export function RankingPreview({ guide: { measured } }: { guide: { measured: MeasuredMap } }) {
   const step = Math.max(1, Math.floor(measured.teams.length / RANKS));

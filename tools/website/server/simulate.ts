@@ -25,16 +25,19 @@ interface Wanted {
   runs: number;
   seed: number;
   party: object;
+  /** What plays instead of the usual bot: docs/bot-format.md. */
+  bot: object | null;
 }
 
 function read(body: string): Wanted | null {
   try {
-    const { map, mode, runs, seed, party } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
+    const { map, mode, runs, seed, party, bot = null } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
     const isWhole = (it: unknown, most: number): it is number => Number.isInteger(it) && Number(it) >= 0 && Number(it) <= most;
     const isFarm = (it: unknown): it is string => typeof it === "string" && /^\w[\w' -]{0,60}$/.test(it);
     if (!(isWhole(map, 100_000) || isFarm(map)) || !isWhole(runs, MOST_RUNS) || !isWhole(seed, 2 ** 31)) return null;
     if (mode !== "normal" && mode !== "hard") return null;
-    return typeof party === "object" && party !== null ? { map, mode, runs: Math.max(1, runs), seed, party } : null;
+    if (typeof party !== "object" || party === null || typeof bot !== "object") return null;
+    return { map, mode, runs: Math.max(1, runs), seed, party, bot };
   } catch {
     return null;
   }
@@ -80,7 +83,7 @@ export async function simulate(home: string, request: IncomingMessage, response:
 async function play(
   home: string,
   program: string,
-  { map, mode, runs, seed, party }: Wanted,
+  { map, mode, runs, seed, party, bot }: Wanted,
   answer: ServerResponse,
   left: AbortSignal,
 ): Promise<string | null> {
@@ -88,10 +91,13 @@ async function play(
   try {
     const file = join(folder, "party.json");
     await writeFile(file, JSON.stringify(party));
+    const botFile = join(folder, "bot.json");
+    if (bot) await writeFile(botFile, JSON.stringify(bot));
     if (left.aborted) return null;
     return await new Promise((done) => {
       const options = ["--party", file, "--runs", String(runs), "--seed", String(seed), "--json"];
       if (mode === "normal") options.push("--normal");
+      if (bot) options.push("--bot", botFile);
       const how = { cwd: home, windowsHide: true, signal: left, timeout: LONGEST };
       const played = spawn(program, ["simulate", String(map), ...options], how);
       let errors = "";

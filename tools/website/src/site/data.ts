@@ -19,6 +19,15 @@ export interface MapOf {
   hasGround: boolean;
   /** What to add to the X and Y of the map to get those of its continent. */
   at: [east: number, north: number] | null;
+  /** The exits of outposts that lead here, only of maps with foes. `out` is the exit in the outpost, and `back` the one here that leads back. */
+  from?: Entrance[];
+}
+
+export interface Entrance {
+  outpost: number;
+  name: string;
+  out: [x: number, y: number];
+  back: [x: number, y: number];
 }
 
 export interface Maps {
@@ -199,6 +208,18 @@ export interface Outline {
   north: number;
   /** For an SVG, in the X and Y of the map. */
   path: string;
+}
+
+/** Where one can walk on a map, as squares from its south-west corner on, one row after the other. */
+export interface Floor {
+  west: number;
+  south: number;
+  /** The side of a square. */
+  size: number;
+  columns: number;
+  rows: number;
+  /** How many squares in a row are no ground, then how many are, and so on. */
+  runs: number[];
 }
 
 export type FoundKind = "map" | "foe" | "elite" | "item" | "pet" | "npc";

@@ -1,6 +1,6 @@
 // Fetches what the server made for the pages of the database, each file once.
 
-import { DATA, type Files, type Outline } from "./data";
+import { DATA, type Files, type Floor, type Outline } from "./data";
 
 const asked = new Map<string, Promise<unknown>>();
 
@@ -22,6 +22,9 @@ export const load = <K extends keyof Files>(name: K): Promise<Files[K]> => fetch
 
 /** The ground of one map. */
 export const loadOutline = (map: number): Promise<Outline> => fetched(`outlines-${map}`);
+
+/** Where one can walk on a map. Only of those that an outpost leads to. */
+export const loadFloor = (map: number): Promise<Floor> => fetched(`floors-${map}`);
 
 /** The ground of all maps of a continent, by their numbers. */
 export const loadOutlines = (continent: string): Promise<Partial<Record<number, Outline>>> => fetched(`outlines-${continent}`);

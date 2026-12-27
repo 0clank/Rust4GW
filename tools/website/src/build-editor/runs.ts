@@ -112,6 +112,8 @@ export interface Run {
   kinds: OfKind[];
   foes: Foe[];
   shrines: [t: number, at: [number, number]][];
+  /** When the bot began which of its actions, counted from 1. */
+  actions: [t: number, action: number][];
   looks: { every: number; at: [number, number][]; health: number[][]; energy: number[][] };
   /** Everybody who was there. */
   seen: Seen[];
@@ -136,18 +138,25 @@ export type Line =
   | { is: "end"; missing: Record<string, string[]> }
   | { is: "failed"; error: string };
 
+export interface Asked {
+  runs: number;
+  seed: number;
+  /** What plays instead of the usual bot of the map, or of the farm: docs/bot-format.md. */
+  bot?: object | undefined;
+}
+
 /** Plays the team on the own computer, by the server of the page, and hands over each line as soon as it is there. */
 export async function simulate(
   game: Game,
   team: Team,
-  { runs, seed }: { runs: number; seed: number },
+  { runs, seed, bot }: Asked,
   hear: (line: Line) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const answer = await fetch("/simulate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team) }),
+    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team), bot }),
     signal,
   });
   if (!answer.body) throw new Error("The simulation gave no answer.");

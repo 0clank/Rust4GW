@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { linkTo } from "../site/now";
-import { isThere } from "../site/pages";
 import { ClassTile, ItemTile, Sign } from "../site/ui";
 import { amount, count } from "../site/words";
 import { askItem, type AboutItem } from "../site/wiki";
@@ -100,7 +99,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
       buttons={
         <>
           {all && <MainButton href={all}>Show on the map</MainButton>}
-          {best && isThere("farm-finder") && (
+          {best && (
             <a class="button" href={linkTo("farm-finder", null, { item: item.slug, mode })}>
               <Sign of="route" size={15} />
               Plan a farm
@@ -158,7 +157,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
                   <b>{`Best map: ${best.map.name}.`}</b>
                   {` ${count(best.count, "foe")} there can drop it.`}
                 </span>
-                {isThere("vanquish-guide") && <a href={linkTo("vanquish-guide", best.map.slug, { mode })}>Vanquish guide</a>}
+                <a href={linkTo("vanquish-guide", best.map.slug, { mode })}>Vanquish guide</a>
               </>
             )
           }

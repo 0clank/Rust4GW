@@ -4,11 +4,12 @@
 import type { Game } from "./numbers";
 import type { Order, Told } from "./player";
 import type { Equipment } from "./program";
-import { simulate, type Line, type Run } from "./runs";
+import { simulate, type Asked, type Line, type Run } from "./runs";
 import type { Team } from "./team";
 
 const FILES = "/simulation/";
 const partyFile = (at: number) => `party-${at}.json`;
+const BOT_FILE = "bot.json";
 /** Each one needs up to about 200 MB. */
 const MOST_PLAYERS = 8;
 /** Phones and tablets have less memory for a page, and close it when that is not enough. */
@@ -44,7 +45,7 @@ async function load<T>(name: string, make: (answer: Response) => Promise<T>, sig
 
 const bytesOf = async (answer: Response) => new Uint8Array(await answer.arrayBuffer());
 
-async function equip(map: number, parties: object[], signal: AbortSignal): Promise<Equipment> {
+async function equip(map: number, parties: object[], signal: AbortSignal, bot?: object): Promise<Equipment> {
   const [program, world, ground, props, texts] = await Promise.all([
     load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), signal),
     load("world.db", bytesOf, signal),
@@ -62,6 +63,7 @@ async function equip(map: number, parties: object[], signal: AbortSignal): Promi
       "world/ground.db": ground,
       "world/props.db": props,
       ...Object.fromEntries(parties.map((it, at) => [partyFile(at), words.encode(JSON.stringify(it))])),
+      ...(bot ? { [BOT_FILE]: words.encode(JSON.stringify(bot)) } : {}),
     },
   };
 }
@@ -132,13 +134,14 @@ export const playersHere = (runs: number) => playersFor(runs, navigator.hardware
 export async function simulateHere(
   game: Game,
   team: Team,
-  { runs, seed }: { runs: number; seed: number },
+  { runs, seed, bot }: Asked,
   hear: (line: Line) => void,
   signal: AbortSignal,
 ): Promise<void> {
   hear({ is: "loading" });
-  const equipment = await equip(team.map, [game.partyFile(team)], signal);
-  const orders = Array.from({ length: runs }, (_, at) => orderFor(team, 0, seed + at));
+  const equipment = await equip(team.map, [game.partyFile(team)], signal, bot);
+  const own = bot ? ["--bot", BOT_FILE] : [];
+  const orders = Array.from({ length: runs }, (_, at) => [...orderFor(team, 0, seed + at), ...own]);
   await playAll({ players: playersHere(runs), orders, equipment }, hear, signal);
 }
 

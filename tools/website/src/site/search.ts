@@ -2,7 +2,7 @@
 
 import type { Found, FoundKind } from "./data";
 import { linkTo } from "./now";
-import { isThere, type ToolKey } from "./pages";
+import type { ToolKey } from "./pages";
 
 /** The name of each kind, and the tool that shows it. */
 export const KINDS: Record<FoundKind, { name: string; one: string; tool: ToolKey }> = {
@@ -13,7 +13,7 @@ export const KINDS: Record<FoundKind, { name: string; one: string; tool: ToolKey
   pet: { name: "Pets", one: "pet", tool: "pets" },
   npc: { name: "NPCs", one: "NPC", tool: "npcs" },
 };
-const shown = Object.values(KINDS).filter((it) => isThere(it.tool));
+const shown = Object.values(KINDS);
 
 const or = new Intl.ListFormat("en-GB", { type: "disjunction" });
 const and = new Intl.ListFormat("en-GB");
@@ -52,7 +52,6 @@ export function find(all: readonly Found[], text: string, most: number): Found[]
   if (wanted.length < 2) return [];
   return all
     .flatMap((it) => {
-      if (!isThere(KINDS[it[0]].tool)) return [];
       const away = far(plain(it[2]), wanted);
       return away === null ? [] : [{ it, away }];
     })

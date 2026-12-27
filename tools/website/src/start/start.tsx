@@ -7,13 +7,13 @@ import { openSearch, SIGNS } from "../site/bar";
 import type { Outline, Start } from "../site/data";
 import { load, loadOutline } from "../site/load";
 import { lastDone, linkTo, readNow } from "../site/now";
-import { SHOWN, type ToolKey } from "../site/pages";
+import { GROUPS, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, GuidePreview, MapPreview, RankingPreview, SYMBOLS, TeamPreview } from "./previews";
+import { FarmPreview, GuidePreview, MapPreview, RankingPreview, RoutePreview, SYMBOLS, TeamPreview } from "./previews";
 import { amount } from "../site/words";
 
-type Tool = (typeof SHOWN)[number]["tools"][number];
+type Tool = (typeof GROUPS)[number]["tools"][number];
 
 /** What the pictures on the tiles are made of. They come a moment later, and the tiles work without them. */
 export interface Shown {
@@ -47,6 +47,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ComponentChildren>> = 
   "build-editor": ({ start }) => <TeamPreview skills={start.skills} />,
   "team-finder": ({ guide }) => guide && <RankingPreview guide={guide} />,
   "map-viewer": ({ start, ground }) => ground && <MapPreview ground={ground} foes={start.map.foes} />,
+  "route-planner": ({ start, ground }) => ground && <RoutePreview start={start} ground={ground} />,
   "vanquish-guide": ({ guide }) => guide && <GuidePreview guide={guide} />,
   "farm-finder": ({ start }) => <FarmPreview farms={start.farms} />,
 };
@@ -100,7 +101,7 @@ export function StartPage() {
         <kbd>Ctrl K</kbd>
       </button>
       <div class="sections">
-        {SHOWN.map(({ name, tools }) => (
+        {GROUPS.map(({ name, tools }) => (
           <section key={name} class={`section with-${tools.length}`} aria-label={name}>
             <h2>{name}</h2>
             <div class="tiles">

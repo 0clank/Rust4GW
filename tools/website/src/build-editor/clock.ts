@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "preact/compat";
 
-/** How much faster than the game the replay goes. */
+/** How much faster than the game the replay of a whole map goes. */
 const FASTER = 40;
 
 export class Clock {
@@ -14,6 +14,7 @@ export class Clock {
   constructor(
     readonly end: number,
     public now = end,
+    private readonly faster = FASTER,
   ) {}
 
   /** Somebody has chosen this time. */
@@ -28,7 +29,7 @@ export class Clock {
     this.plays = true;
     let last = performance.now();
     const step = (time: number) => {
-      const more = (time - last) * FASTER;
+      const more = (time - last) * this.faster;
       last = time;
       this.frame = requestAnimationFrame(step);
       if (this.now + more >= this.end) this.stop();

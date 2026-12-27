@@ -60,7 +60,7 @@ function memberOf(game: Game, { hero, profession, build, gear }: FarmMember): Me
 }
 
 /** The party of a farm, ready to play it. Throws if its file has something that is not in the game, which a test finds out. */
-export function teamOfFarm(game: Game, place: GameMap, farm: Farm): Team {
+export function teamOfFarm(game: Game, place: Pick<GameMap, "id" | "name">, farm: Pick<Farm, "about" | "mode" | "party">): Team {
   return {
     ...newTeam(game.basics),
     name: place.name,

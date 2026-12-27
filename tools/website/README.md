@@ -10,6 +10,7 @@ them. The map, the mode and all filters are in the address, so everything can be
 | `/build-editor` | [Build editor](#build-editor) |
 | `/team-finder` | [Team finder](#team-finder) |
 | `/map-viewer` | [Map viewer](src/map-viewer/README.md) |
+| `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
@@ -67,6 +68,17 @@ mercenary, and a class that one does not play by the best build for one's own.
 The list is there at once, from the runs of the [vanquish guide](#vanquish-guide). "Find the best team" plays more in the browser of the visitor: all
 teams 3 times, the best 24 ten times, and the best 5 fifty times, other runs than those that were measured. "And change them" goes on from the best one
 until somebody stops it: it swaps a build or a skill, and keeps what is surely better. What it played stays in the browser.
+
+## Route planner
+
+Draw a way over a map, say where to pull, fight, use a skill or wait, and see whether a team survives it. A way is the same as a
+[bot](../../docs/bot-format.md) that leaves its outpost: each part of a step is one action of it (`src/route-planner/way.ts`). So "Make it a bot"
+saves a file for the bot window, and the farms of `bots/farms` are the examples. "The file of a bot" opens any other bot that does nothing but
+what the planner knows.
+
+"Try it 20 times" plays the bot in the simulation, in the browser of the visitor. A click far away becomes a walk around the walls
+(`src/route-planner/path.ts`), with the floors that the server makes of `world/ground.db`. Ways are saved in the browser, and a link carries a
+whole way with its team.
 
 ## Vanquish guide
 

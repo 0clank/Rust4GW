@@ -65,6 +65,8 @@ interface View {
 export interface Place {
   /** Where something of the map is in the picture. */
   at: (x: number, y: number) => [left: number, top: number];
+  /** What of the map is at a place in the picture. */
+  from: (left: number, top: number) => [x: number, y: number];
   scale: number;
   width: number;
   height: number;
@@ -80,6 +82,8 @@ export function Board(props: {
   label: string;
   /** What is shown at first, and again with the last button. */
   area: Area;
+  /** The whole map, if that is more. */
+  all?: Area | undefined;
   /** Drawn in the X and Y of the map. It has to stay the same as long as nothing in it changes, so that moving is fast. */
   ground: ComponentChildren;
   /** Drawn in pixels over it, such as names. */
@@ -104,24 +108,23 @@ export function Board(props: {
     return () => watcher.disconnect();
   }, []);
 
-  const whole = useMemo<View>(() => {
-    const scale = Math.min(width / Math.max(1, east - west), height / Math.max(1, north - south)) * 0.92;
-    return { x: (west + east) / 2, y: (south + north) / 2, scale: Math.max(scale, 1e-6) };
-  }, [west, south, east, north, width, height]);
+  const fit = ({ west, south, east, north }: Area) => Math.max(1e-6, Math.min(width / Math.max(1, east - west), height / Math.max(1, north - south)) * 0.92);
+  const whole = useMemo<View>(() => ({ x: (west + east) / 2, y: (south + north) / 2, scale: fit(props.area) }), [west, south, east, north, width, height]);
+  const smallest = Math.min(whole.scale, props.all ? fit(props.all) : Infinity) * 0.6;
   // Another map begins as a whole
   useEffect(() => setView(null), [west, south, east, north]);
   const { x, y, scale } = view ?? whole;
 
-  const now = useRef({ x, y, scale, whole });
-  now.current = { x, y, scale, whole };
+  const now = useRef({ x, y, scale, whole, smallest });
+  now.current = { x, y, scale, whole, smallest };
   const move = (next: View) => {
     now.current = { ...now.current, ...next };
     setView(next);
   };
   /** Larger or smaller around a point of the picture. */
   const zoom = (by: number, left = width / 2, top = height / 2) => {
-    const { x, y, scale, whole } = now.current;
-    const next = Math.min(whole.scale * LARGEST, Math.max(whole.scale * 0.6, scale * by));
+    const { x, y, scale, whole, smallest } = now.current;
+    const next = Math.min(whole.scale * LARGEST, Math.max(smallest, scale * by));
     const [away, up] = [left - width / 2, height / 2 - top];
     move({ x: x + away / scale - away / next, y: y + up / scale - up / next, scale: next });
   };
@@ -173,7 +176,13 @@ export function Board(props: {
     props.press?.(x + (event.clientX - left - width / 2) / scale, y - (event.clientY - top - height / 2) / scale, 1 / scale);
   };
 
-  const place: Place = { at: (east, north) => [width / 2 + (east - x) * scale, height / 2 - (north - y) * scale], scale, width, height };
+  const place: Place = {
+    at: (east, north) => [width / 2 + (east - x) * scale, height / 2 - (north - y) * scale],
+    from: (left, top) => [x + (left - width / 2) / scale, y - (top - height / 2) / scale],
+    scale,
+    width,
+    height,
+  };
   return (
     <div ref={box} class="board" role="group" aria-label={props.label} onPointerDown={start} onPointerMove={drag} onPointerUp={end} onPointerCancel={end}>
       {width > 0 && (

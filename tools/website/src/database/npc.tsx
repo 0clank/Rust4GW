@@ -4,7 +4,6 @@ import { useMemo, useState } from "preact/hooks";
 import { Board, Dots, type Point } from "../site/board";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap, useNow } from "../site/now";
-import { isThere } from "../site/pages";
 import { ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { DetailPage, Line, MainButton, Nobody, Pane, Some, useOutline } from "./details";
@@ -101,8 +100,8 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
       buttons={
         <>
           {all && <MainButton href={all}>Show on the map</MainButton>}
-          {shown && isThere("route-planner") && (
-            <a class="button" href={linkTo("route-planner", null, { map: shown.map.slug, to: npc.slug })}>
+          {shown?.map.from && at[0] && (
+            <a class="button" href={linkTo("route-planner", null, { map: shown.map.slug, to: at[0].map(Math.round).join(",") })}>
               <Sign of="route" size={15} />
               Plan the way
             </a>

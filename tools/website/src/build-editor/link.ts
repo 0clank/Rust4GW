@@ -22,7 +22,7 @@ const MOST_BYTES = 1_000_000;
 /** The part of the address after the page. Many programs cut messages at 2,000 characters, so it is kept short. */
 export async function linkTo(game: Game, { team, simulation }: Shared): Promise<string> {
   const numbers = simulation ? `&runs=${simulation.runs}&chance=${simulation.seed}` : "";
-  return `#team=${await packed(game, team)}${numbers}`;
+  return `#team=${await pack(shortened(game, team))}${numbers}`;
 }
 
 /** `null` if this is no link to a team, and "broken" if it cannot be read. */
@@ -30,7 +30,7 @@ export async function readLink(game: Game, hash: string): Promise<Shared | "brok
   const parts = new URLSearchParams(hash.replace(/^#/, ""));
   const code = parts.get("team");
   if (code === null) return null;
-  const team = await unpacked(game, code);
+  const team = readShort(game, await unpack(code));
   if (!team) return "broken";
   const runs = numberIn(parts.get("runs"), 1, MOST_RUNS);
   const seed = numberIn(parts.get("chance"), 0, HIGHEST_SEED) ?? 0;
@@ -41,14 +41,16 @@ function numberIn(text: string | null, least: number, most: number): number | nu
   return text !== null && /^\d{1,9}$/.test(text) ? Math.min(most, Math.max(least, Number(text))) : null;
 }
 
-async function packed(game: Game, team: Team): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(shortened(game, team)));
+/** Letters for an address. */
+export async function pack(value: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
   const small = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
   const letters = Array.from(new Uint8Array(small), (byte) => String.fromCharCode(byte)).join("");
   return btoa(letters).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-async function unpacked(game: Game, code: string): Promise<Team | null> {
+/** What was packed, or `null` if it cannot be read. */
+export async function unpack(code: string): Promise<unknown> {
   try {
     const letters = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
     const small = new Blob([Uint8Array.from(letters, (it) => it.charCodeAt(0))]).stream();
@@ -63,7 +65,15 @@ async function unpacked(game: Game, code: string): Promise<Team | null> {
       }
       json += decoder.decode(part.value, { stream: true });
     }
-    const value: unknown = JSON.parse(json + decoder.decode());
+    return JSON.parse(json + decoder.decode()) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** A team from a link, or nothing if it cannot be one. */
+export function readShort(game: Game, value: unknown): Team | null {
+  try {
     // The first links had the team just as it is saved
     return readTeam(game.basics, Array.isArray(value) ? lengthened(game, value) : value);
   } catch {
@@ -71,7 +81,8 @@ async function unpacked(game: Game, code: string): Promise<Team | null> {
   }
 }
 
-function shortened(game: Game, team: Team): unknown[] {
+/** The team as it is in links. */
+export function shortened(game: Game, team: Team): unknown[] {
   // The last ones are left out of most links
   const isNormal = team.mode === "normal" ? 1 : 0;
   const last = team.farm ? [isNormal, team.farm] : isNormal ? [1] : [];

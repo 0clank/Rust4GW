@@ -2,10 +2,13 @@ import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
 import { render } from "preact";
+import { useState } from "preact/hooks";
 import { Bar } from "../site/bar";
 import type { Files } from "../site/data";
+import { chooseTeam, openTeam } from "../site/now";
 import type { ToolKey } from "../site/pages";
 import { FoePage } from "./foe";
+import { TEAM } from "./elites";
 import { FoesPage } from "./foes";
 import { useChosen, useFiles, Waiting, type Chosen } from "./frame";
 import { ItemPage } from "./item";
@@ -28,9 +31,16 @@ function Database({ at, slug }: { at: Shown; slug: string }) {
   const { files: names, Page } = PAGES[at];
   const chosen = useChosen();
   const { files, failed } = useFiles(...names);
+  const [team, setTeam] = useState(() => openTeam() ?? "Choose a team");
+  const pick = (saved: string | null) => {
+    if (saved === null) return;
+    chooseTeam(saved);
+    setTeam(saved);
+    dispatchEvent(new Event(TEAM));
+  };
   return (
     <>
-      <Bar at={at satisfies ToolKey} choose={chosen.choose} withTeam={at === "foes" && chosen.address.has("elite")} />
+      <Bar at={at satisfies ToolKey} choose={chosen.choose} team={at === "foes" && chosen.address.has("elite") ? { name: team, pick } : undefined} />
       {files ? <Page files={files as Files} chosen={chosen} slug={slug} /> : <Waiting failed={failed} what="database" />}
     </>
   );

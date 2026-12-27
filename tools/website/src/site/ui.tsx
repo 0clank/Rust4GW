@@ -147,6 +147,7 @@ const ICONS = {
   plus: "M8 3v10M3 8h10",
   redo: "M13 7H6a3.500 3.500 0 0 0 0 7h3M10 3.500 13.500 7 10 10.500",
   save: "M8 2v8M4.500 6.500 8 10l3.500-3.500M2.500 13.500h11",
+  up: "M3.500 10 8 5.500 12.500 10",
   undo: "M3 7h7a3.500 3.500 0 0 1 0 7H7M6 3.500 2.500 7 6 10.500",
   whole: "M2.500 6V2.500H6M10 2.500h3.500V6M13.500 10v3.500H10M6 13.500H2.500V10",
 } as const;
@@ -188,6 +189,14 @@ export function Menu(props: { button: ComponentChildren; label?: string; kind?: 
     style.bottom = isBelow ? "auto" : `${innerHeight - top + 4}px`;
     style.maxHeight = `${(isBelow ? innerHeight - bottom : top) - 4 - GAP}px`;
   };
+  /** How wide it is can only be seen once it is open. */
+  const keepInside = () => {
+    const { style, offsetLeft, offsetWidth } = box.current!;
+    if (offsetLeft < GAP || offsetLeft + offsetWidth > innerWidth - GAP) {
+      style.left = `${Math.max(GAP, innerWidth - GAP - offsetWidth)}px`;
+      style.right = "auto";
+    }
+  };
   return (
     <>
       <button ref={opener} type="button" class={props.kind} aria-label={props.label} title={props.label} popovertarget={id}>
@@ -199,6 +208,7 @@ export function Menu(props: { button: ComponentChildren; label?: string; kind?: 
         popover="auto"
         class="popup"
         onBeforeToggle={(event) => event.newState === "open" && place()}
+        onToggle={(event) => event.newState === "open" && keepInside()}
         onClick={(event) => {
           if (!props.stays && (event.target as Element).closest("button, a")) box.current?.hidePopover();
         }}

@@ -33,6 +33,10 @@ body { min-height: 100dvh; }
 .preview .ground { fill: #544c6a; fill-rule: evenodd; stroke: #cfc8de; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
 .preview .foe { fill: var(--bad); }
 .preview .way { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.preview .way.is-fair { stroke: var(--gold); }
+.preview .way.is-bad { stroke: var(--bad); }
+.preview .pin circle { fill: #f0edf6; stroke: var(--deep); stroke-width: 1.5px; }
+.preview .pin text { font-size: 10px; font-weight: 600; text-anchor: middle; fill: #1d1926; }
 .preview .danger circle { fill: var(--bad); stroke: var(--deep); stroke-width: 2px; }
 .preview .danger text { font-size: 14px; font-weight: 600; text-anchor: middle; fill: #2a0f0a; }
 

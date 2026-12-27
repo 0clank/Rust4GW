@@ -15,7 +15,7 @@ import { around, Board, Dots, type Place, type Point } from "../site/board";
 import { areaOf, CONTINENTS, inContinent, LyingGround, nameOfContinent, useContinent } from "../site/continent";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, setNow, useNow } from "../site/now";
-import { isThere, type Question as Asked } from "../site/pages";
+import type { Question as Asked } from "../site/pages";
 import { ClassTile, Icon, ItemTile, Portrait, SkillTile, Tabs, useNarrow } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { ACCENT, firstShown, placesOfFoe, placesOfNpc, placesOfPet, whoDrops, type Kind, type Sought, type Spot } from "./sought";
@@ -499,7 +499,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
   const buttons = (
     <div class="card-buttons">
       <a class="button is-main" href={question.page}>{`All about ${question.name}`}</a>
-      {asked === "drops" && map && here > 0 && isThere("route-planner") && (
+      {asked === "drops" && map && here > 0 && (
         <a class="button" href={linkTo("route-planner", null, { map: map.slug, mode })}>
           Plan a farm here
         </a>

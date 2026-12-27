@@ -7,12 +7,12 @@ export interface Tool {
   what: string;
 }
 
-export interface Group {
+interface Group {
   name: string;
   tools: Tool[];
 }
 
-export const GROUPS = [
+const ALL = [
   {
     name: "Build tools",
     tools: [
@@ -40,23 +40,15 @@ export const GROUPS = [
   },
 ] as const satisfies Group[];
 
-export type ToolKey = (typeof GROUPS)[number]["tools"][number]["key"];
+export type ToolKey = (typeof ALL)[number]["tools"][number]["key"];
 
-/** Planned, but without a page yet. */
-const LATER: readonly string[] = ["route-planner"] satisfies ToolKey[];
-export const isThere = (tool: ToolKey) => !LATER.includes(tool);
-
-/** What the bar and the start page show. */
-export const SHOWN: { name: string; tools: { key: ToolKey; name: string; what: string }[] }[] = GROUPS.map(({ name, tools }) => ({
-  name,
-  tools: tools.filter((it) => isThere(it.key)),
-})).filter((it) => it.tools.length > 0);
+export const GROUPS: readonly { name: string; tools: readonly { key: ToolKey; name: string; what: string }[] }[] = ALL;
 
 /** The page that opens without anything behind the name of the website. */
 export const START = "start";
 /** These have a page for each of what they list, such as `/items/plague-idol`. */
 const WITH_DETAILS: readonly string[] = ["foes", "items", "pets", "npcs", "vanquish-guide"] satisfies ToolKey[];
-const KEYS = SHOWN.flatMap((it) => it.tools.map(({ key }): string => key));
+const KEYS = GROUPS.flatMap((it) => it.tools.map(({ key }): string => key));
 
 /** The map viewer with one question, such as `/map-viewer?drops=plague-idol`: places/sought.ts */
 const PLACES = "map-places";

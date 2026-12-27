@@ -9,7 +9,6 @@ import { Bar } from "../site/bar";
 import { Board } from "../site/board";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, readNow, setNow } from "../site/now";
-import { isThere } from "../site/pages";
 import { Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
 import { amount, count } from "../site/words";
 import { linkToTeam, shortOf } from "../measured/links";
@@ -196,12 +195,10 @@ function OfMap({ files, map, measured }: { files: GuideFiles; map: MapOf; measur
             <Sign of="map" />
             Map viewer
           </a>
-          {isThere("team-finder") && (
-            <a class="button is-main" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
-              <Sign of="cup" />
-              Find a team for my heroes
-            </a>
-          )}
+          <a class="button is-main" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
+            <Sign of="cup" />
+            Find a team for my heroes
+          </a>
         </div>
       </div>
       <section class="pane" aria-label="Map">

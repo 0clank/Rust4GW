@@ -6,8 +6,8 @@ import "./bar.css";
 import type { Found, MapOf } from "./data";
 import type { Glyph } from "./glyphs";
 import { load } from "./load";
-import { chooseTeam, linkTo, nameOfMap, openTeam, savedTeams, setNow, useNow, type Mode } from "./now";
-import { SHOWN, type ToolKey } from "./pages";
+import { linkTo, nameOfMap, openTeam, savedTeams, setNow, useNow, type Mode } from "./now";
+import { GROUPS, type ToolKey } from "./pages";
 import { addressOf, ALL_KINDS, find, HINT } from "./search";
 import { Sign } from "./ui";
 
@@ -38,8 +38,8 @@ export interface BarProps {
   at?: ToolKey;
   /** What a page does with another map. Without it, only the pages that are opened next know. */
   choose?: (map: MapOf | null, mode: Mode) => void;
-  /** Pages that go on with the team say so, and the others do not show it. */
-  withTeam?: boolean;
+  /** Pages that go on with a team show its name. `null` is the one that is open in the build editor. */
+  team?: { name: string; pick: (saved: string | null) => void } | undefined;
 }
 
 const SEARCH = "site-search";
@@ -48,8 +48,6 @@ export const openSearch = () => dispatchEvent(new Event(SEARCH));
 const MAPS = "site-maps";
 /** Opens the list of maps from somewhere else on the page. */
 export const openMaps = () => dispatchEvent(new Event(MAPS));
-/** Is sent when another team was chosen in the bar. */
-export const TEAM = "site-team";
 
 /** All maps, as soon as they are there. */
 export function useMaps(): MapOf[] | null {
@@ -58,10 +56,10 @@ export function useMaps(): MapOf[] | null {
   return maps;
 }
 
-export function Bar({ at, choose, withTeam = false }: BarProps) {
+export function Bar({ at, choose, team }: BarProps) {
   const now = useNow();
   const maps = useMaps();
-  const [shown, show] = useState<"menu" | "map" | "search" | null>(null);
+  const [shown, show] = useState<"menu" | "map" | "team" | "search" | null>(null);
   const map = maps?.find((it) => it.slug === now.map) ?? null;
   const change = (map: MapOf | null, mode: Mode) => {
     setNow({ map: map?.slug ?? null, mode });
@@ -85,7 +83,7 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
     };
   }, []);
 
-  const tool = SHOWN.flatMap((it) => it.tools).find((it) => it.key === at);
+  const tool = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at);
   const ofMap = map ? `${nameOfMap(map)}, ${now.mode}` : "Choose a map";
   const close = () => show(null);
   return (
@@ -95,7 +93,7 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
         Rust4GW
       </a>
       <nav aria-label="Tools">
-        {SHOWN.map(({ name, tools }) => (
+        {GROUPS.map(({ name, tools }) => (
           <div key={name} class={tools.some((it) => it.key === at) ? "site-group is-here" : "site-group"}>
             <span>{name}</span>
             <div>
@@ -119,7 +117,13 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
         <span>{ofMap}</span>
         <Sign of="down" size={13} />
       </button>
-      {withTeam && <TeamPick />}
+      {team && (
+        <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => show("team")}>
+          <Sign of="team" size={14} />
+          <span>{team.name}</span>
+          <Sign of="down" size={13} />
+        </button>
+      )}
       <button type="button" class="site-find" aria-label={HINT} title={`${HINT} (Ctrl K)`} onClick={() => show("search")}>
         <Sign of="search" size={16} />
       </button>
@@ -143,7 +147,7 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
         <a class="site-line" href="/" aria-current={at === undefined ? "page" : undefined}>
           Start page
         </a>
-        {SHOWN.map(({ name, tools }) => (
+        {GROUPS.map(({ name, tools }) => (
           <div key={name}>
             <h2>{name}</h2>
             <div class="site-tools">
@@ -165,11 +169,19 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
             <b>{map ? ofMap : "None"}</b>
             <i>Change</i>
           </button>
-          <a href="/build-editor">
-            <span>Team</span>
-            <b>{openTeam() ?? "None"}</b>
-            <i>Change</i>
-          </a>
+          {team ? (
+            <button type="button" onClick={() => show("team")}>
+              <span>Team</span>
+              <b>{team.name}</b>
+              <i>Change</i>
+            </button>
+          ) : (
+            <a href="/build-editor">
+              <span>Team</span>
+              <b>{openTeam() ?? "None"}</b>
+              <i>Change</i>
+            </a>
+          )}
         </div>
       </Dialog>
       <Dialog isOpen={shown === "map"} close={close} label="Map" kind="site-search">
@@ -183,6 +195,11 @@ export function Bar({ at, choose, withTeam = false }: BarProps) {
           }}
         />
       </Dialog>
+      {team && (
+        <Dialog isOpen={shown === "team"} close={close} label="Team" kind="site-search">
+          <Teams {...team} close={close} />
+        </Dialog>
+      )}
       <Dialog isOpen={shown === "search"} close={close} label="Search" kind="site-search">
         <Search />
       </Dialog>
@@ -356,46 +373,36 @@ function MapPicker(props: { maps: MapOf[]; map: MapOf | null; mode: Mode; change
   );
 }
 
-function TeamPick() {
-  const [isOpen, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  const [name, setName] = useState(openTeam);
-  const saved = savedTeams();
+/** The saved teams to take along. */
+function Teams({ name, pick, close }: NonNullable<BarProps["team"]> & { close: () => void }) {
+  const inEditor = openTeam();
+  const line = (saved: string | null, text: string, about?: string) => (
+    <li key={saved}>
+      <button
+        type="button"
+        aria-current={text === name ? "true" : undefined}
+        onClick={() => {
+          pick(saved);
+          close();
+        }}
+      >
+        <b>{text}</b>
+        {about && <span>{about}</span>}
+      </button>
+    </li>
+  );
   return (
     <>
-      <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Sign of="team" size={14} />
-        <span>{name ?? "Choose a team"}</span>
-        <Sign of="down" size={13} />
-      </button>
-      <Dialog isOpen={isOpen} close={close} label="Team" kind="site-search">
-        <p class="site-empty">
-          {saved.length === 0 ? "Teams that you save in the build editor are here." : "Your saved teams. The one that you choose is open in the build editor as well."}
-        </p>
-        <ul>
-          {saved.map((it) => (
-            <li key={it.name}>
-              <button
-                type="button"
-                aria-current={it.name === name ? "true" : undefined}
-                onClick={() => {
-                  chooseTeam(it.name);
-                  setName(it.name);
-                  close();
-                  dispatchEvent(new Event(TEAM));
-                }}
-              >
-                <b>{it.name}</b>
-              </button>
-            </li>
-          ))}
-          <li>
-            <a href="/build-editor">
-              <b>Open the build editor</b>
-            </a>
-          </li>
-        </ul>
-      </Dialog>
+      <p class="site-empty">Take another team along. Teams that you save in the build editor are here.</p>
+      <ul>
+        {inEditor && line(null, inEditor, "Open in the build editor")}
+        {savedTeams().map((it) => line(it.name, it.name))}
+        <li>
+          <a href="/build-editor">
+            <b>Open the build editor</b>
+          </a>
+        </li>
+      </ul>
     </>
   );
 }

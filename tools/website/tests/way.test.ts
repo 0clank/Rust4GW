@@ -1,0 +1,178 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, test } from "vitest";
+import type { Foe, Run } from "../src/build-editor/runs";
+import { endOf, healthOf, killedIn, nameOfWanted, pieces, usualRun, verdictOf } from "../src/route-planner/result";
+import { drawn, fromBot, placesOf, readWay, toBot, type Part, type Step, type Way } from "../src/route-planner/way";
+import { entrancesFrom } from "../server/database";
+import { fight, game, hero, player, run, team } from "./facts";
+
+const home = resolve(import.meta.dirname, "../../..");
+const mantids = JSON.parse(readFileSync(resolve(home, "bots/farms/mantids.json"), "utf8")) as { actions: Record<string, unknown>[] };
+const MAPS = [{ id: 239, name: "Wajjun Bazaar" }];
+const entrance = { outpost: 216, name: "Nahpui Quarter", out: [-21_656, 13_762] as [number, number], back: [9_064, -20_030] as [number, number] };
+
+const wayOf = (steps: Step[], more: Partial<Way> = {}): Way => ({
+  name: "Test",
+  map: 239,
+  mode: "hard",
+  from: 216,
+  isStill: false,
+  team: team([player("ranger"), hero("General Morgahn")]),
+  steps,
+  ...more,
+});
+const step = (...parts: Part[]): Step => ({ name: "", parts });
+
+describe("a way as a bot", () => {
+  test("a bot that is opened and saved again does the same", () => {
+    const { way, party } = fromBot(mantids, MAPS);
+    expect(way).toMatchObject({ name: "Mantids", map: 239, mode: "hard", from: 216, isStill: true });
+    // What the notes of the bot say, one after the other
+    expect(way.steps.map((it) => it.name)).toEqual([
+      "The shouts that make faster",
+      "Running to the mantids",
+      "Getting ready",
+      "Shadow Form",
+      "The hero stays behind",
+      "Pulling the first group",
+      "Pulling the second group",
+      "Pulling the third group",
+      "To where the monks come close too",
+      "Shadow Form again",
+      "Bringing them together",
+      "Killing them",
+      "Picking up the loot",
+      "Opening chests",
+    ]);
+    expect(party.map((it) => [it.hero, it.build])).toEqual([
+      [null, "OgcTYxr+5B5ozOgFHCIuT4AdAA"],
+      ["General Morgahn", "OQijEqmMKODbe8OmEbi7x3YWMA"],
+    ]);
+    const { bot, stepOf } = toBot(game, wayOf(way.steps, { isStill: true }), entrance);
+    const [leaves, ...actions] = bot.actions as Record<string, unknown>[];
+    expect(leaves).toEqual({ do: "leave_outpost", map: 239, way: [[-21_656, 13_762]], back: [[9_064, -20_030]] });
+    expect(actions).toEqual(mantids.actions.slice(1));
+    expect(bot).toMatchObject({ start: 216, mode: "hard", ends_with_death: true, party: { team: "bot", heroes: [{ hero: "General Morgahn", disabled_skills: "all" }] } });
+    // The first action is the way out of the outpost, and the first step has four
+    expect([stepOf[1], stepOf[2], stepOf[5], stepOf[6], stepOf.length]).toEqual([undefined, 0, 0, 1, mantids.actions.length + 1]);
+  });
+
+  test("options become what the bot understands", () => {
+    const steps = [
+      step({ do: "walk", points: [[1, 2]], within: 2, heal: { slot: 3, below: 50 } }),
+      step({ do: "wait", seconds: 5, until: 250 }, { do: "fight", at: [5, 6] }),
+      step({ do: "skill", who: 1, slot: 4 }, { do: "skill", who: 1, slot: 2, onYou: true, after: 0 }, { do: "come" }),
+    ];
+    const { bot } = toBot(game, wayOf(steps, { mode: "normal" }), entrance, 1.24);
+    expect(bot).toMatchObject({ start: 216, mode: "normal", duration: 1.2 });
+    expect((bot.actions as unknown[]).slice(1)).toEqual([
+      { do: "run_past", points: [[1, 2]], precision: 2, heal: { slot: 3, below: 50 } },
+      { do: "pause", seconds: 5, until_foes_within: 250 },
+      { do: "clear", at: [5, 6] },
+      { do: "hero_skill", hero: 1, slot: 4 },
+      { do: "hero_skill", hero: 1, slot: 2, target: "player", after: 0 },
+      { do: "unflag" },
+    ]);
+    // The hero leaves the skills of the steps alone
+    expect(bot.party).toMatchObject({ heroes: [{ disabled_skills: [2, 4] }] });
+    const { bot: alone } = toBot(game, wayOf([], { team: team([player("monk")]) }), entrance);
+    expect(alone.party).toEqual({ team: "none" });
+  });
+
+  test("a bot that does more than a way can is refused with the reason", () => {
+    const bot = (...actions: object[]) => ({ ...mantids, actions: [mantids.actions[0], ...actions] });
+    expect(() => fromBot(bot({ do: "talk", at: [0, 0] }), MAPS)).toThrow('action 2 of this bot, "talk"');
+    expect(() => fromBot(bot({ do: "hero_skill", hero: 2, slot: 1 }), MAPS)).toThrow("action 2");
+    expect(() => fromBot({ ...mantids, actions: [] }, MAPS)).toThrow("leaving an outpost");
+    expect(() => fromBot([1, 2], MAPS)).toThrow("not the file of a bot");
+  });
+
+  test("a broken link is no way", () => {
+    const way = wayOf([step({ do: "pull", at: [1, 2], range: "earshot" })]);
+    expect(readWay(game, JSON.parse(JSON.stringify(way)))).toEqual(way);
+    expect(readWay(game, { ...way, steps: [step({ do: "pull", at: [1], range: "earshot" } as unknown as Part)] })).toBeNull();
+    expect(readWay(game, { ...way, steps: [step({ do: "pull", at: [1, 2], range: "toString" } as unknown as Part)] })).toBeNull();
+    // There is only one hero
+    expect(readWay(game, { ...way, steps: [step({ do: "skill", who: 2, slot: 1 })] })).toBeNull();
+    expect(readWay(game, { ...way, steps: [{ name: "", parts: [] }] })).toBeNull();
+    expect(readWay(game, null)).toBeNull();
+  });
+
+  test("a step without a place happens where the one before it ended", () => {
+    const steps = [step({ do: "loot", rounds: 1 }), step({ do: "walk", points: [[1, 1], [2, 2]] }), step({ do: "wait", seconds: 1 }), step({ do: "pull", at: [9, 9], range: 100 })];
+    expect(placesOf(steps, [0, 0])).toEqual([[0, 0], [2, 2], [2, 2], [9, 9]]);
+    expect(drawn(steps, [0, 0])).toEqual([[0, 0], [1, 1], [2, 2], [9, 9]]);
+  });
+});
+
+describe("the runs of a way", () => {
+  const foe = (kind: number, more: Partial<Foe> = {}): Foe => ({ kind, way: [[0, 0, 0]], died: 9_000, by: { member: 0 }, ...more });
+  const kinds = ["Mantid Drone", "Mantid Monitor", "Am Fah Healer"].map((name) => ({ name, level: 26, to_party: 0, to_others: 0, kills: 0, skills: {} }));
+  const looks = (...health: number[]) => ({ every: 1_000, at: health.map((_, at): [number, number] => [at * 100, 0]), health: health.map((it) => [it]), energy: health.map(() => [20]) });
+  const steps = [step({ do: "walk", points: [[1, 1]] }), step({ do: "pull", at: [1, 1], range: "earshot" }, { do: "wait", seconds: 3 })];
+  const stepOf = [undefined, undefined, 0, 1, 1];
+  const actions: Run["actions"] = [[0, 1], [0, 2], [2_000, 3], [4_000, 4]];
+  const good = run({ is_farm: true, seconds: 60, kinds, foes: [foe(0), foe(1), foe(2, { aside: true, died: null })], looks: looks(100, 80, 40, 10), actions });
+  const slow = { ...good, seconds: 80, looks: looks(100, 100, 50, 30) };
+  const half = { ...good, seconds: 70, foes: [foe(0), foe(1, { died: null })], looks: looks(100, 90, 60, 20) };
+  const death = { t: 4_500, member: 0, by: "Mantid Monitor", skill: 281, hits: [] };
+  const dead = run({
+    ...good,
+    seconds: 20,
+    error: "action 4 (Bringing them together) failed: the player died",
+    foes: [foe(0), foe(1, { died: null })],
+    fights: [{ ...fight(0), deaths: [{ ...death, member: 1 }, death] }],
+    looks: looks(100, 0),
+  });
+
+  test("count who survives and who kills all that the way is after", () => {
+    const verdict = verdictOf(steps, [good, slow, half, dead])!;
+    expect(verdict).toMatchObject({ runs: 4, through: 3, dead: 1, wanted: 2, complete: 2, seconds: [60, 80], lowest: 10 });
+    // 2 + 2 + 1 + 1 foes in 230 seconds
+    expect(verdict.inAnHour).toBeCloseTo(93.91, 2);
+    expect(killedIn(half)).toBe(1);
+    expect(verdictOf(steps, [])).toBeNull();
+    // Whoever only runs past is not after anybody
+    expect(verdictOf([steps[0]!], [good])).toMatchObject({ wanted: null, complete: 0 });
+  });
+
+  test("tell in which step the player died, and of what", () => {
+    expect(endOf(good, stepOf)).toBeNull();
+    expect(endOf(dead, stepOf)).toEqual({ step: 1, time: 4_500, death, why: "the player died", left: 1 });
+    // Without a number, the time of the death tells it
+    expect(endOf({ ...dead, error: null, members: [{ ...good.members[0]!, deaths: 1 }] }, stepOf)).toMatchObject({ step: 1 });
+  });
+
+  test("the health is that of the run in the middle, between the best and the worst that came through", () => {
+    expect(usualRun([slow, dead, good, half])).toBe(half);
+    expect(healthOf([slow, dead, good, half])).toEqual({ every: 1_000, usual: [100, 90, 60, 20], least: [100, 80, 40, 10], most: [100, 100, 60, 30] });
+    expect(healthOf([dead])).toMatchObject({ usual: [100, 0], least: [100, 0] });
+  });
+
+  test("the way is cut where the health changes its color", () => {
+    expect(pieces(good)).toEqual([
+      { level: "good", points: [[0, 0], [100, 0], [200, 0]] },
+      { level: "fair", points: [[200, 0], [300, 0]] },
+      { level: "bad", points: [[300, 0]] },
+    ]);
+  });
+
+  test("foes are called by the word that they share", () => {
+    expect(nameOfWanted(good)).toBe("mantids");
+    expect(nameOfWanted({ ...good, foes: [foe(0)] })).toBe("drones");
+    expect(nameOfWanted({ ...good, foes: [foe(0), foe(2)] })).toBe("foes");
+  });
+});
+
+test("the exits of outposts are listed by the map behind them, in both directions of the list", () => {
+  const found = entrancesFrom("# map x y\n216 -21656 13762 239 9064 -20030\n195 -16578 -6935 239 17214 -10007\n239 1 2 303 3 4\n303 5 6 239 7 8\n");
+  expect(found.get(239)).toEqual([
+    entrance,
+    // The second exit of The Marketplace to the same map is left out
+    { outpost: 303, name: "The Marketplace", out: [3, 4], back: [1, 2] },
+  ]);
+  // Drazach Thicket is no outpost, and nothing leads to an outpost
+  expect(found.has(195)).toBe(false);
+  expect(found.has(216)).toBe(false);
+});

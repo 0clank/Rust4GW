@@ -7,7 +7,6 @@ import { Bar } from "../site/bar";
 import { Dots, StillMap, type Point } from "../site/board";
 import { RARITIES, slugOf, type Files, type MapOf } from "../site/data";
 import { linkTo, nameOfMap, setNow } from "../site/now";
-import { isThere } from "../site/pages";
 import { ItemTile, Sign, Tabs, useNarrow } from "../site/ui";
 import { amount, count } from "../site/words";
 import { AFTER, droppersOf, farmsOf, itemsOn, rowsOf, type After, type Row } from "./farms";
@@ -302,16 +301,12 @@ function Chosen({ row: { map, farm }, files, item }: { row: Row; files: FarmFile
         </>
       )}
       <div class="card-buttons">
-        {isThere("team-finder") && (
-          <a class="button is-main" href={link("team-finder")}>
-            Find the fastest team
-          </a>
-        )}
-        {isThere("vanquish-guide") && (
-          <a class="button" href={linkTo("vanquish-guide", map.slug)}>
-            Vanquish guide
-          </a>
-        )}
+        <a class="button is-main" href={link("team-finder")}>
+          Find the fastest team
+        </a>
+        <a class="button" href={linkTo("vanquish-guide", map.slug)}>
+          Vanquish guide
+        </a>
         <a class="button" href={link("map-viewer")}>
           Map viewer
         </a>
