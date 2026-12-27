@@ -43,7 +43,7 @@ export const GROUPS = [
 export type ToolKey = (typeof GROUPS)[number]["tools"][number]["key"];
 
 /** Planned, but without a page yet. */
-const LATER: readonly string[] = ["team-finder", "route-planner", "vanquish-guide"] satisfies ToolKey[];
+const LATER: readonly string[] = ["team-finder", "route-planner"] satisfies ToolKey[];
 export const isThere = (tool: ToolKey) => !LATER.includes(tool);
 
 /** What the bar and the start page show. */

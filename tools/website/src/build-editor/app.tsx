@@ -3,7 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { examples } from "./examples";
+import { loadExperiments } from "./experiments";
 import { nameOfPlace } from "./places";
+import { loadPresets } from "./presets";
 import { Library } from "./library";
 import { linkTo, readLink, type Shared } from "./link";
 import type { Game } from "./numbers";
@@ -16,6 +18,7 @@ import { forgetTeam, keepOpen, savedTeams, saveTeam } from "./store";
 import { Supplies, Used } from "./supplies";
 import { newTeam, readTeam, SLOTS, type Member, type Team } from "./team";
 import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
+import { candidates, knownTeam } from "../measured/known";
 import { Bar, useMaps } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
@@ -209,12 +212,24 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     const names = owners.map((it) => (it === team.members[0] ? "You" : it.name));
     setSaid(`${names.join(" and ")} ${names.length === 1 && names[0] !== "You" ? "has" : "have"} the ${pet.name} now.`);
   }, []);
+  // The map of another page, and maybe a team of the vanquish guide or the team finder: measured/links.ts
   useEffect(() => {
-    const asked = new URLSearchParams(location.search).get("map");
-    const map = maps?.find((it) => it.slug === asked);
-    if (!map) return;
+    if (!maps) return;
+    const asked = new URLSearchParams(location.search);
+    const [key, members] = [asked.get("known"), asked.get("members")?.split(".").map(Number) ?? null];
+    const map = maps.find((it) => it.slug === asked.get("map"));
+    if (key === null && !map) return;
     history.replaceState(null, "", location.pathname + location.hash);
-    choose(map, readNow().mode);
+    if (key === null) return choose(map!, readNow().mode);
+    const openKnown = async () => {
+      const [presets, experiments] = await Promise.all([loadPresets(), loadExperiments()]);
+      const place = game.facts.maps.find((it) => it.id === map?.id)?.id ?? team.map;
+      const found = knownTeam(candidates(game, presets, experiments, place), key, members);
+      if (!found) return setSaid("This team is not there any more.");
+      open(found);
+      setSaid(`${found.name} is open. Undo brings back the team from before.`);
+    };
+    openKnown().catch(() => setSaid("The team could not be loaded. Is the internet connection gone?"));
   }, [maps]);
   useEffect(() => {
     const map = maps?.find((it) => it.id === team.map);

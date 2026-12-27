@@ -226,3 +226,10 @@ a.mini:hover { background: var(--over); }
   .mini > div { height: 180px; }
   .head .toggles button, .head select { min-height: 34px; height: 34px; }
 }
+
+.how-deadly { padding: 11px 14px; }
+.deaths-of { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 8px 12px; padding: 0 14px 12px; }
+.deaths-of li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+.deaths-of i { height: 7px; background: linear-gradient(var(--bad), var(--bad)) 0 / var(--part) 100% no-repeat var(--thin); }
+.deaths-of small { color: var(--soft); font-size: inherit; text-align: right; }
+.deaths-of .is-this span { font-weight: 600; }

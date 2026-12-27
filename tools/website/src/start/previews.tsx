@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
+import type { MeasuredMap } from "../measured/measured";
 import type { Outline, Start } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { readOpen } from "../site/now";
@@ -28,6 +29,28 @@ export function MapPreview({ ground, foes }: { ground: Outline; foes: [number, n
       {foes.map(([x, y], at) => (
         <circle key={at} class="foe" cx={x} cy={y} r={size} />
       ))}
+    </Ground>
+  );
+}
+
+/** The most dangerous groups of a map, and the way of the best team. */
+export function GuidePreview({ guide: { ground, measured } }: { guide: { ground: Outline; measured: MeasuredMap } }) {
+  // Nearer than the whole map, around the first pin
+  const size = (ground.north - ground.south) * 0.6;
+  const middle = (at: number, from: number, to: number) => Math.min(Math.max(at, from + size / 2), Math.max(from + size / 2, to - size / 2));
+  const [x, y] = measured.dangers[0]!.at;
+  const [west, south] = [middle(x, ground.west, ground.east) - size / 2, middle(y, ground.south, ground.north) - size / 2];
+  return (
+    <Ground ground={{ ...ground, west, south, east: west + size, north: south + size }}>
+      <path class="way" d={`M${measured.way.map((it) => it.join(" ")).join("L")}`} />
+      {measured.dangers
+        .map(({ at }, index) => (
+          <g key={index} class="danger" transform={`translate(${at.join(" ")}) scale(${size / 260} ${-size / 260})`}>
+            <circle r={13} />
+            <text y={5}>{index + 1}</text>
+          </g>
+        ))
+        .reverse()}
     </Ground>
   );
 }

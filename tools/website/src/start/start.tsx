@@ -2,14 +2,15 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { loadMeasured, type MeasuredMap } from "../measured/measured";
 import { openSearch, SIGNS } from "../site/bar";
 import type { Outline, Start } from "../site/data";
 import { load, loadOutline } from "../site/load";
-import { lastDone, linkTo } from "../site/now";
+import { lastDone, linkTo, readNow } from "../site/now";
 import { SHOWN, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, MapPreview, SYMBOLS, TeamPreview } from "./previews";
+import { FarmPreview, GuidePreview, MapPreview, SYMBOLS, TeamPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof SHOWN)[number]["tools"][number];
@@ -18,6 +19,15 @@ type Tool = (typeof SHOWN)[number]["tools"][number];
 export interface Shown {
   start: Start;
   ground: Outline | null;
+  guide: { ground: Outline; measured: MeasuredMap } | null;
+}
+
+/** The map that somebody was on before, if it is one that teams can clear, and otherwise this one. */
+const USUAL = "wajjun-bazaar";
+async function readGuide(): Promise<Shown["guide"]> {
+  const [own, usual] = await Promise.all([loadMeasured(readNow().map ?? USUAL), loadMeasured(USUAL)]);
+  const measured = own && own.way.length > 1 && own.dangers.length > 0 ? own : usual;
+  return measured && { measured, ground: await loadOutline(measured.map) };
 }
 
 function useShown(): Shown | null {
@@ -25,7 +35,8 @@ function useShown(): Shown | null {
   useEffect(() => {
     const read = async () => {
       const start = await load("start");
-      setShown({ start, ground: await loadOutline(start.map.id).catch(() => null) });
+      const [ground, guide] = await Promise.all([loadOutline(start.map.id).catch(() => null), readGuide().catch(() => null)]);
+      setShown({ start, ground, guide });
     };
     read().catch(console.error);
   }, []);
@@ -35,6 +46,7 @@ function useShown(): Shown | null {
 const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ComponentChildren>> = {
   "build-editor": ({ start }) => <TeamPreview skills={start.skills} />,
   "map-viewer": ({ start, ground }) => ground && <MapPreview ground={ground} foes={start.map.foes} />,
+  "vanquish-guide": ({ guide }) => guide && <GuidePreview guide={guide} />,
   "farm-finder": ({ start }) => <FarmPreview farms={start.farms} />,
 };
 

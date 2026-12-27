@@ -5,6 +5,7 @@ import { slugOf, type FoeOf, type ItemOf, type MapOf, type SkillOf } from "../si
 import { linkTo } from "../site/now";
 import { ItemTile, Portrait, SkillTile, useSeen, useWiki } from "../site/ui";
 import { amount, capital, count } from "../site/words";
+import { HowDangerous } from "./danger";
 import { alsoNamed, DetailPage, Facts, Line, MainButton, Minis, Nobody, OnlyIn, Pane, type OnGround } from "./details";
 import { mapOfFoe, type FoeFiles } from "./foes";
 import type { Chosen } from "./frame";
@@ -105,6 +106,7 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
         >
           {facts.length > 0 ? <Facts all={facts} /> : <p class="empty">Neither the wiki nor a recording says how strong it is.</p>}
         </Pane>
+        <HowDangerous name={foe.name} on={foeRows({ ...files.foes, foes: [foe] }, maps, "hard")[0]!.on.map((it) => it.map)} maps={maps} />
       </div>
       <Pane
         kind="wide"

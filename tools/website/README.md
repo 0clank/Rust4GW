@@ -9,6 +9,8 @@ them. The map, the mode and all filters are in the address, so everything can be
 | `/` | The start page, with one search for everything |
 | `/build-editor` | [Build editor](#build-editor) |
 | `/map-viewer` | [Map viewer](src/map-viewer/README.md) |
+| `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
+| `/farm-finder` | [Farm finder](#farm-finder) |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
@@ -54,6 +56,22 @@ A click on a row opens the map viewer with one question, such as `/map-viewer?dr
 this pet or this NPC. It shows one map or the whole continent, and all maps with it. "Details" opens the page of the entry. The pictures and the words about skills and items come
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
 does not say how often a foe drops something. Exact places are only known on maps that were recorded.
+
+## Vanquish guide
+
+What kills teams on a map in hard mode, what helps against it, and which teams clear it. The numbers are from the simulation: all teams of the
+build editor's presets and experiments play the map once, the better half three times, and the best eight ten times. The dangers are the groups
+of foes with the most deaths in all these runs. What helps follows from what the wiki says about the skills that did the harm.
+On Shing Jea, where parties are smaller, the teams keep the heroes that did the most on the other maps.
+
+The numbers are in `src/measured`, and belong into git. After a change of the simulation or of the presets, make them again on a computer that
+has nothing else to do. It takes two hours, and goes on where it was stopped:
+
+```bash
+cargo build -p mcp --release
+rm -r ../../logs/measured      # the runs from before the change
+npm run measure                # or for some maps only, by number: npm run measure -- 239 198
+```
 
 ## Farm finder
 
