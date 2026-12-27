@@ -1071,8 +1071,13 @@ fn uses_on_weapon(make: &SimSkill, has_sword: bool, is_hard: bool, health: f32) 
         true => unarmed().weapon_rank("Swordsmanship", 12),
         false => unarmed(),
     };
+    uses_on(make, player([]).fighter(fighter), is_hard, health)
+}
+
+/// The same with this player.
+fn uses_on(make: &SimSkill, player: Character, is_hard: bool, health: f32) -> usize {
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([make.clone()]));
-    let scenario = Scenario::new(map).player(player([]).fighter(fighter));
+    let scenario = Scenario::new(map).player(player);
     let scenario = match is_hard {
         true => scenario.hard_mode(),
         false => scenario,
@@ -1101,6 +1106,17 @@ fn foes_use_some_skills_only_on_whom_the_wiki_says() {
     let illusion_of_pain = hurts(879);
     assert_eq!(uses_on_weapon(&illusion_of_pain, false, true, 0.8), 0);
     assert!(uses_on_weapon(&illusion_of_pain, false, true, 0.5) > 0);
+}
+
+/// None of 26 recorded Backfires was on a mesmer, though the mesmers of the party held wands as all others did.
+#[test]
+fn foes_do_not_use_backfire_on_mesmers() {
+    let uses = |primary| {
+        let player = player([]).professions(primary, None);
+        uses_on(&hurts(28), player, true, 1.0)
+    };
+    assert_eq!(uses(Profession::Mesmer), 0);
+    assert!(uses(Profession::Ritualist) > 0);
 }
 
 /// Two foes with these parts of their health, of whom the first has the skill, and how often it uses it in 20 s.

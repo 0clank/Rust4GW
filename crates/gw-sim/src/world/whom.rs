@@ -463,8 +463,8 @@ enum Only {
     FightersInHardMode,
     /// In normal mode who holds a wand or a staff.
     WithWandInNormalMode,
-    /// Who holds a wand or a staff.
-    WithWand,
+    /// Who holds a wand or a staff and is no mesmer.
+    WithWandAndNoMesmer,
     /// Who lies on the ground, in hard mode.
     DownInHardMode,
     /// Who has less than two thirds of the health.
@@ -483,8 +483,9 @@ fn only_on(skill: SkillId) -> Option<Only> {
         26 => Only::FightersInHardMode,
         // Chaos Storm
         77 => Only::WithWandInNormalMode,
-        // Backfire. The page says it of normal mode, but in recordings of hard mode it was so for all 26 too
-        28 => Only::WithWand,
+        // Backfire. The page says it of normal mode, but in recordings of hard mode it was so for all 26 too. Those of three kinds of foe
+        // on two maps were on ritualists, necromancers and the player, though 45% of all skills went to mesmers, who held wands as well
+        28 => Only::WithWandAndNoMesmer,
         // Belly Smash
         350 => Only::DownInHardMode,
         // Illusion of Pain
@@ -568,12 +569,13 @@ impl World {
         if let Some(only) = only_on(skill.data.id) {
             // https://wiki.guildwars.com/wiki/Throw_Dirt, https://wiki.guildwars.com/wiki/Signet_of_Midnight: also on spirits
             let is_spirit = unit.spirit.is_some();
+            let is_mesmer = unit.agent.primary == Some(Profession::Mesmer);
             return match only {
                 Only::WithMartialWeapon => is_spirit || has_weapon,
                 Only::Fighters => is_spirit || has_weapon && (is_fighter || !is_hard),
                 Only::FightersInHardMode => !is_hard || has_weapon && is_fighter,
                 Only::WithWandInNormalMode => is_hard || !has_weapon && !is_spirit,
-                Only::WithWand => !has_weapon && !is_spirit,
+                Only::WithWandAndNoMesmer => !has_weapon && !is_spirit && !is_mesmer,
                 Only::DownInHardMode => !is_hard || unit.agent.is_knocked_down(),
                 Only::Wounded => unit.health_part() < 2.0 / 3.0,
             };
