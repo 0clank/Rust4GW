@@ -2325,7 +2325,9 @@ fn a_minion_can_heal_its_master_with_what_it_takes() {
     let heals =
         Deed::new(Does::Heal(0), To::Own).for_each(Each::Percent(100), Per::DamageDealt, None);
     let health_after = |minion: Minion| {
-        let foes = [target(Fighter::new(20)), target(Fighter::new(20))];
+        // Their blows do nothing, so whom they go for does not change the health of the master
+        let unarmed = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+        let foes = [target(unarmed.clone()), target(unarmed)];
         let sim = necromancer(minion, foes);
         kill(&sim, 0..1);
         sim.world(|world| {
@@ -2333,7 +2335,8 @@ fn a_minion_can_heal_its_master_with_what_it_takes() {
             world.set_health(me, 0.2);
         });
         use_skill(&sim, 1);
-        wait(&sim, 4_000);
+        // The foe may go past the minion to the master, and the minion has to come after it
+        wait(&sim, 10_000);
         sim.world(|world| world.player().unwrap().health)
     };
     let with = health_after(minion().stays(Stay::new(LONG).on(When::Hits, heals)));
