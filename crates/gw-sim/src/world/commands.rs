@@ -95,11 +95,12 @@ impl World {
                 );
                 let waits =
                     self.units[0].cast.is_some() && !is_for_casts && skill.kind != SkillKind::Other;
+                // Nobody walks to the target for a skill that is not for it
+                let on = if is_own { self.units[0].id() } else { target };
                 if skill.is_instant() && !waits && (is_own || is_for_casts && is_near()) {
-                    let on = if is_own { self.units[0].id() } else { target };
                     self.use_at_once(0, slot.index(), on);
                 } else {
-                    self.units[0].doing = Doing::Use(slot.index(), target);
+                    self.units[0].doing = Doing::Use(slot.index(), on);
                 }
             }
             Command::TalkTo(id) => {

@@ -2017,6 +2017,68 @@ fn a_minion_without_a_master_is_against_everybody_until_somebody_takes_it() {
     assert_eq!(hurt(&sim, Who::Party).len(), before);
 }
 
+/// Malign Intervention, by its page: a masterless minion when the target dies. It fights those of its maker's foes too, and takes no
+/// place of a minion that its maker controls, of which there can be two without a rank of Death Magic.
+#[test]
+fn a_minion_that_never_had_a_master_fights_everybody_and_counts_for_nobody() {
+    let own = || for_self(1, Does::Spawn(servant())).recharge(ms(0));
+    let free = Deed::new(Does::Spawn(servant().free()), To::Holder);
+    let hex = at_foe(3, Does::Leaves(Stay::new(LONG).on(When::Dies, free)));
+    let sim = start(
+        [rooted(300.0), rooted(350.0)],
+        [own(), hex, at_foe(4, damage(2_000))],
+    );
+    for slot in [1, 1, 2] {
+        use_skill(&sim, slot);
+        wait(&sim, 2_000);
+    }
+    let of_party = everybody(&sim, Who::Minion).len();
+    assert_eq!((of_party, everybody(&sim, Who::MinionOfFoe).len()), (2, 0));
+    use_skill(&sim, 3);
+    wait(&sim, 1_000);
+    assert_eq!(everybody(&sim, Who::MinionOfFoe).len(), 1);
+    assert_eq!(everybody(&sim, Who::Minion).len(), 2);
+    let by_free = everybody(&sim, Who::MinionOfFoe)[0].id;
+    wait(&sim, 5_000);
+    let log = sim.log().into_iter();
+    let hit: Vec<_> = log
+        .filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == by_free))
+        .collect();
+    assert!(!hit.is_empty());
+}
+
+/// https://wiki.guildwars.com/wiki/Target: only Malign Intervention cannot be used on them.
+#[test]
+fn malign_intervention_needs_a_target_of_flesh() {
+    let lost = |id, foe: Foe| foes_lose([foe], vec![at_foe(id, damage(10))]);
+    assert_eq!(lost(122, idle(900.0)), [10.0]);
+    assert_eq!(lost(122, idle(900.0).no_corpse()), [0.0; 0]);
+    assert_eq!(lost(121, idle(900.0).no_corpse()), [10.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Minion: "Minions are not fleshy, except Flesh Golems", which leave corpses.
+#[test]
+fn only_a_minion_that_leaves_a_corpse_can_bleed() {
+    let bleeds = |corpses: u32| {
+        let raises = for_self(1, Does::Spawn(servant().corpses(corpses))).recharge(LONG);
+        let foe = Foe::at(300.0, 0.0).health(1_000).reach(1_000.0);
+        let wound = Stay::condition(Condition::Bleeding, ms(20_000));
+        let sim = start(
+            [foe.fighter(unarmed().energy(50)).skill(raises)],
+            [at_foe(2, Does::Leaves(wound))],
+        );
+        while everybody(&sim, Who::MinionOfFoe).is_empty() {
+            wait(&sim, 100);
+        }
+        let target = Some(everybody(&sim, Who::MinionOfFoe)[0].id);
+        let slot = SkillSlot::new(1).unwrap();
+        send(&sim, Command::UseSkill { slot, target });
+        wait(&sim, 1_500);
+        everybody(&sim, Who::MinionOfFoe)[0].effects & Agent::EFFECT_BLEEDING != 0
+    };
+    assert_eq!((bleeds(0), bleeds(1)), (false, true));
+}
+
 /// https://wiki.guildwars.com/wiki/Minion: two without a rank of Death Magic, and that is checked for each new one.
 #[test]
 fn whoever_takes_a_minion_keeps_only_as_many_as_it_can_control() {
@@ -3369,6 +3431,69 @@ fn a_spirit_can_heal_the_party_with_its_own_health() {
     assert_eq!((unhurt, paid), (500.0, vec![]));
     // 25 are gone after three times, and it goes on for nobody then. The game tells each payment like a hit
     assert_eq!(left(25), (500.0, whole - 30.0, vec![10.0; 3]));
+}
+
+/// https://wiki.guildwars.com/wiki/Agony: each second, all foes in earshot, and the spirit pays as much for each of them.
+#[test]
+fn a_spirit_can_hurt_foes_near_it_with_its_own_health() {
+    let spirit = || for_self(1, Does::Summon(Spirit::new(10, LONG).hurts_foes(9)));
+    let after = |foes: Vec<Foe>| {
+        let sim = use_all(foes, vec![spirit()]);
+        wait(&sim, 2_000);
+        (hurt(&sim, Who::Foe), hurt(&sim, Who::Spirit))
+    };
+    // The third one is too far away. Earshot is 1,012
+    let (foes, paid) = after(vec![rooted(500.0), rooted(700.0), rooted(1_400.0)]);
+    assert!(foes.len() >= 4 && foes.len() % 2 == 0, "{foes:?}");
+    assert!(foes.iter().all(|&lost| lost == 9.0), "{foes:?}");
+    assert_eq!(paid, foes);
+    // It lives as long as it has health for it: 200 at level 10 are 23 times 9
+    let sim = use_all([rooted(500.0)], vec![spirit()]);
+    wait(&sim, 30_000);
+    assert_eq!(hurt(&sim, Who::Foe).len(), 23);
+    assert_eq!(spirits(&sim), []);
+}
+
+/// https://wiki.guildwars.com/wiki/Hex_Eater_Signet: "The affected party members are picked from first to last in the party window",
+/// and "the total number of hexes removed is 2...4...5".
+#[test]
+fn hexes_can_be_removed_from_the_first_ones_of_the_party() {
+    let hurts = Deed::new(Does::LoseHealth(100), To::Holder);
+    let hex = Does::Leaves(Stay::new(LONG).on(When::Every(4), hurts));
+    let all = |id, kind, does| skill(id, kind, Aim::Own, [Deed::new(does, To::Party(5_000.0))]);
+    let hurt_after = |most| {
+        let (range, removes) = (5_000.0, Does::RemoveHex);
+        let removes = Deed::new(removes, To::HexedOfParty { range, most });
+        let skills = [
+            all(1, SkillKind::Hex, hex.clone()),
+            skill(2, SkillKind::Signet, Aim::Own, [removes]),
+        ];
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(900.0));
+        let party = Scenario::new(field).player(player(skills));
+        let party = party
+            .hero(HeroId(1), player([]))
+            .hero(HeroId(2), player([]));
+        let sim = party.start();
+        use_skill(&sim, 1);
+        wait(&sim, 1_200);
+        use_skill(&sim, 2);
+        wait(&sim, 4_000);
+        let is_whole = |unit: &Agent| unit.health > 0.9;
+        sim.world(|world| world.heroes().iter().map(is_whole).collect::<Vec<_>>())
+    };
+    assert_eq!(hurt_after(0), [false, false]);
+    assert_eq!(hurt_after(1), [false, false]);
+    assert_eq!(hurt_after(2), [true, false]);
+    assert_eq!(hurt_after(3), [true, true]);
+}
+
+/// The bots use all skills with a foe as target, also those for themselves.
+#[test]
+fn nobody_walks_to_the_target_for_a_skill_for_oneself() {
+    let sim = use_all([idle(3_000.0)], vec![for_self(1, Does::LoseHealth(20))]);
+    assert_eq!(hurt(&sim, Who::Party), [20.0]);
+    let at = sim.world(|world| world.player().unwrap().position);
+    assert_eq!(at, Position::new(0.0, 0.0));
 }
 
 /// https://wiki.guildwars.com/wiki/Life: for each second that the spirit lived.

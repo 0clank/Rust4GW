@@ -837,6 +837,8 @@ impl Unit {
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.speed, unit.reach) = (speed_of(&fighter, unit.speed), minion.reach);
         (unit.fighter, unit.minion) = (fighter, Some(state));
+        // https://wiki.guildwars.com/wiki/Minion: "Minions are not fleshy, except Flesh Golems", which leave corpses
+        unit.is_fleshy = minion.is_pet || minion.corpses > 0;
         (unit.energy, unit.max_energy) = (ENERGY_OF_MINION as f32, ENERGY_OF_MINION);
         unit
     }
@@ -1132,6 +1134,12 @@ impl Unit {
         self.stop_cast();
         self.breaks_off_attack();
         self.agent.velocity = (0.0, 0.0);
+    }
+
+    /// It can bleed, and leaves a corpse that can be used.
+    // https://wiki.guildwars.com/wiki/Fleshy, https://wiki.guildwars.com/wiki/Spirit
+    pub fn has_flesh(&self) -> bool {
+        self.is_fleshy && self.spirit.is_none()
     }
 
     /// The attack is over, whether it has landed or not.

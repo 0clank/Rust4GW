@@ -1541,6 +1541,11 @@ pub enum To {
     NearestFoeSpirit,
     /// The others of the party of the target, but nothing that somebody has made.
     PartyOfTarget(f32),
+    /// At most so many of [`Self::Party`], and only those with a hex. The first ones in the party go first.
+    HexedOfParty {
+        range: f32,
+        most: usize,
+    },
     /// Dead ones of the party who are this close to whoever does it.
     Dead(f32),
     /// Like [`Self::Party`], but not itself.
@@ -2310,6 +2315,7 @@ pub struct Spirit {
     pub(crate) when_dies: Vec<Deed>,
     pub(crate) heals_ally: Option<(u32, Duration)>,
     pub(crate) heals_party: Option<u32>,
+    pub(crate) hurts_foes: Option<u32>,
     pub(crate) health: Option<u32>,
     pub(crate) reaches: f32,
     /// Around the target of the skill, up to this far away. Otherwise it appears at its user.
@@ -2330,6 +2336,7 @@ impl Spirit {
             when_dies: Vec::new(),
             heals_ally: None,
             heals_party: None,
+            hurts_foes: None,
             health: None,
             reaches: range::exact::SPIRIT,
             around_target: None,
@@ -2357,6 +2364,12 @@ impl Spirit {
     /// Heals all of the party in earshot who need it each second, and loses as much for each of them.
     pub fn heals_party(mut self, points: u32) -> Self {
         self.heals_party = Some(points);
+        self
+    }
+
+    /// Takes health from all foes in earshot each second, and loses as much for each of them.
+    pub fn hurts_foes(mut self, points: u32) -> Self {
+        self.hurts_foes = Some(points);
         self
     }
 
@@ -2431,6 +2444,7 @@ impl Spirit {
             || !self.when_dies.is_empty()
             || self.heals_ally.is_some()
             || self.heals_party.is_some()
+            || self.hurts_foes.is_some()
     }
 
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13
@@ -2455,6 +2469,7 @@ pub struct Minion {
     pub(crate) is_pet: bool,
     pub(crate) hurts_for: Duration,
     pub(crate) corpses: u32,
+    pub(crate) is_free: bool,
 }
 
 impl Minion {
@@ -2472,6 +2487,7 @@ impl Minion {
             is_pet: false,
             hurts_for: Duration::ZERO,
             corpses: 0,
+            is_free: false,
         }
     }
 
@@ -2496,6 +2512,13 @@ impl Minion {
     /// So many come from one corpse.
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
+        self
+    }
+
+    /// It never has a master, and fights everybody.
+    // https://wiki.guildwars.com/wiki/Masterless_minion
+    pub fn free(mut self) -> Self {
+        self.is_free = true;
         self
     }
 

@@ -47,7 +47,7 @@ impl Reader<'_> {
                 let strikes = Deed::new(Does::GainAdrenaline(0), To::Own).for_each(
                     Each::Points(1),
                     Per::OtherSkill(Which::MeleeAttacks),
-                    Some(points?),
+                    Some(self.number(&effect.times)? as u32),
                 );
                 self.does_when(To::Own, lasts?, When::Ends, strikes);
             }

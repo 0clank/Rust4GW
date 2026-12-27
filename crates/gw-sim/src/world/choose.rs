@@ -346,6 +346,7 @@ const OVERLOAD: SkillId = SkillId(898);
 /// https://wiki.guildwars.com/wiki/Soul_Leech: "Unlike Backfire, the AI will cast until death while under the effects of this hex." In 64 s
 /// with Backfire on them recorded heroes began four spells, all Remove Hex, where 18 are usual, and ten signets, skills and rituals.
 const BACKFIRE: SkillId = SkillId(28);
+const MALIGN_INTERVENTION: SkillId = SkillId(122);
 const PAINFUL_BOND: SkillId = SkillId(1237);
 /// How often they do so.
 const FINDS_THE_WEAKEST: f32 = 0.85;
@@ -2464,7 +2465,8 @@ impl World {
         match skill.aim {
             // Whoever was the target, it is used on oneself
             Aim::Own => true,
-            Aim::Foe => is_foe,
+            // https://wiki.guildwars.com/wiki/Target: "Fleshy creature (Only Malign Intervention"
+            Aim::Foe => is_foe && (skill.data.id != MALIGN_INTERVENTION || unit.has_flesh()),
             Aim::Ally => unit.can_be_hurt() && !is_foe,
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
             Aim::Spirit => unit.spirit.is_some() && unit.is_up() && !is_foe,

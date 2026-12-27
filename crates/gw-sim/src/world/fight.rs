@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, math, range};
 
-use super::choose::{Looked, SAME_FIGHT, begins_to_attack};
+use super::choose::{Looked, SAME_FIGHT, begins_to_attack, is_hex};
 use super::contagion::is_of_same_kind;
 use super::shots::lands_after;
 use super::units::{Due, Mark, shown_of};
@@ -2779,7 +2779,7 @@ impl World {
                 }
                 Does::Raise(minion) => self.raise(by, minion),
                 Does::Spawn(minion) => {
-                    if self.units[by.index].is_up() {
+                    if self.units[by.index].is_up() || minion.is_free {
                         let plane = target.map_or(0, |it| self.units[it].agent.plane);
                         self.add_minion(by, minion, at, plane);
                     }
@@ -3096,6 +3096,12 @@ impl World {
                         && unit.distance_to(me) <= range
                 });
                 near.map(|(index, _)| index).collect()
+            }
+            To::HexedOfParty { range, most } => {
+                let mut near = self.those(by, target, at, To::Party(range));
+                near.retain(|&it| self.units[it].staying.iter().any(is_hex));
+                near.truncate(most);
+                near
             }
             To::Allies(range) => {
                 let me = &self.units[own];
@@ -4128,7 +4134,7 @@ impl World {
         }
         let is_immune = |immune| self.units[target].is_immune(immune);
         let unit = &self.units[target];
-        let has_flesh = unit.is_fleshy && unit.minion.as_ref().is_none_or(|it| it.is_pet);
+        let has_flesh = unit.has_flesh();
         let is_kept_off = match (stay.condition, kind) {
             // https://wiki.guildwars.com/wiki/Spirit
             (Some(it), _) if unit.spirit.is_some() && it != Condition::Burning => true,
@@ -4518,7 +4524,10 @@ impl World {
 
     fn add_minion(&mut self, by: By, minion: &Minion, at: Position, plane: u32) {
         let index = by.index;
-        let mine = self.minions_of(index);
+        let mine = match minion.is_free {
+            true => Vec::new(),
+            false => self.minions_of(index),
+        };
         if minion.is_only_one {
             let is_same = |it: &&usize| {
                 let state = self.units[**it].minion.as_ref();
@@ -4530,19 +4539,21 @@ impl World {
             }
         }
         let mine = self.minions_of(index);
-        let too_many = match minion.is_pet {
-            true => 0,
-            false => (mine.len() + 1).saturating_sub(minion.most),
+        let has_master = !minion.is_pet && !minion.is_free;
+        let too_many = match has_master {
+            false => 0,
+            true => (mine.len() + 1).saturating_sub(minion.most),
         };
         for oldest in mine.into_iter().take(too_many) {
             self.fell(oldest);
         }
         let own = &self.units[index];
-        // https://wiki.guildwars.com/wiki/Spawning_Power: "creatures you create (or animate)", and nobody makes a pet
-        let more = if minion.is_pet {
-            0
-        } else {
+        // https://wiki.guildwars.com/wiki/Spawning_Power: "creatures you create (or animate)", and nobody makes a pet.
+        // https://wiki.guildwars.com/wiki/Malign_Intervention: "It also does not gain extra max health from Spawning Power"
+        let more = if has_master {
             own.summons_stronger()
+        } else {
+            0
         };
         // Recorded bone fiends had 600 health at level 21, 576 at 20 and 552 at 19: 20% more, and nothing from consumables. But they
         // lost less from hits than their own armor explains
@@ -4576,8 +4587,12 @@ impl World {
         if let Some(stay) = &minion.stay {
             self.leave_on(by, new, stay);
         }
-        if !minion.is_pet {
+        // The same page: "it will not trigger skills that depend on summoned creature creation"
+        if has_master {
             self.react(index, new, When::Creates);
+        }
+        if minion.is_free {
+            self.free(new);
         }
     }
 
@@ -4906,6 +4921,11 @@ impl World {
             self.heal_party_near(index, points);
             return;
         }
+        if let Some(points) = state.is.hurts_foes {
+            self.units[index].next_hit = now + ms(1_000);
+            self.hurt_foes_near(index, points);
+            return;
+        }
         if state.is.attacks.is_empty() {
             return;
         }
@@ -4965,8 +4985,7 @@ impl World {
         }
     }
 
-    // https://wiki.guildwars.com/wiki/Rejuvenation: only those below full health, and it pays for each of them. The game tells that
-    // like a hit of its master
+    // https://wiki.guildwars.com/wiki/Rejuvenation: only those below full health, and it pays for each of them
     fn heal_party_near(&mut self, index: usize, points: u32) {
         let own = &self.units[index];
         let skill = own.spirit.as_ref().map_or(NO_SKILL, |it| it.skill);
@@ -4985,21 +5004,48 @@ impl World {
                 return;
             }
             self.heal(one, index, points as f32, skill);
-            let spirit = &mut self.units[index];
-            spirit.hurt_at = Some(self.now);
-            let master = spirit.spirit.as_ref().map_or(spirit.id(), |it| it.master);
-            let told = Told::Hit {
-                target: spirit.id(),
-                by: master,
-                part: -(points as f32) / spirit.most_health(),
-            };
-            self.tells(FightMessage::ARMOR_IGNORING, told);
-            let master = self.find(master).unwrap_or(index);
-            self.because_of(skill, |world| {
-                world.log_hurt(index, master, points as f32, false);
-            });
-            self.lose(index, points as f32);
+            self.spirit_pays(index, skill, points);
         }
+    }
+
+    // https://wiki.guildwars.com/wiki/Agony: all foes in earshot, and it pays for each of them
+    fn hurt_foes_near(&mut self, index: usize, points: u32) {
+        let own = &self.units[index];
+        let skill = own.spirit.as_ref().map_or(NO_SKILL, |it| it.skill);
+        let by = By {
+            index,
+            cause: (skill, SkillKind::Other),
+            holder: None,
+        };
+        let near = To::FoesNear {
+            range: range::exact::EARSHOT,
+            most: None,
+        };
+        for foe in self.those(by, None, own.agent.position, near) {
+            if !self.units[index].is_up() {
+                return;
+            }
+            self.perform_one(by, foe, &Does::LoseHealth(points), &mut Done::default());
+            self.spirit_pays(index, skill, points);
+        }
+    }
+
+    /// A spirit loses health for what it has just done. The game tells that like a hit of its master.
+    fn spirit_pays(&mut self, index: usize, skill: gw_core::SkillId, points: u32) {
+        let spirit = &mut self.units[index];
+        spirit.hurt_at = Some(self.now);
+        let master = spirit.spirit.as_ref().map_or(spirit.id(), |it| it.master);
+        let told = Told::Hit {
+            target: spirit.id(),
+            by: master,
+            part: -(points as f32) / spirit.most_health(),
+        };
+        self.tells(FightMessage::ARMOR_IGNORING, told);
+        let master = self.find(master).unwrap_or(index);
+        self.because_of(skill, |world| {
+            world.log_hurt(index, master, points as f32, false);
+        });
+        self.lose(index, points as f32);
     }
 
     /// What a spirit has shot arrives, at somebody who is still alive.

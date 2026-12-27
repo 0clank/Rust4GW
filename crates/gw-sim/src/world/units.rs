@@ -1161,7 +1161,10 @@ fn rests_until(unit: &Unit, stays: StayNote, slots: SlotNote) -> Duration {
 fn haunts_at(unit: &Unit) -> Option<Duration> {
     let state = unit.spirit.as_ref()?;
     let is = &state.is;
-    let does = is.heals_ally.is_some() || is.heals_party.is_some() || !is.attacks.is_empty();
+    let does = is.heals_ally.is_some()
+        || is.heals_party.is_some()
+        || is.hurts_foes.is_some()
+        || !is.attacks.is_empty();
     Some(match does {
         true => state.until.min(unit.next_hit),
         false => state.until,

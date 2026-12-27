@@ -381,8 +381,13 @@ impl Reader<'_> {
             {
                 self.does_now(Does::RemoveSame, To::PartyOfTarget(range::exact::PARTY));
             }
-            ("Hex Eater Signet", "remove_hex") if effect.to.is_none() => {
-                self.does_now(Does::RemoveHex, To::Target);
+            // https://wiki.guildwars.com/wiki/Hex_Eater_Signet, notes: around its user, only from members of the party, and so many
+            // in all. The touched one is not always among them
+            ("Hex Eater Signet", "remove_hex") => {
+                if let Some(most) = self.number(&effect.targets) {
+                    let (range, most) = (range::exact::ADJACENT, most as usize);
+                    self.does_now(Does::RemoveHex, To::HexedOfParty { range, most });
+                }
             }
             ("Anthem of Purity", "remove_hex") => {
                 self.does_now(Does::RemoveHex, To::Allies(EARSHOT));

@@ -103,6 +103,8 @@ impl Reader<'_> {
             ("Rejuvenation", "heal") => spirit.heals_party(points?),
             // Said with the healing
             ("Rejuvenation", "health_loss") => spirit,
+            // Said twice, for the foes and for the spirit itself
+            ("Agony", "health_loss") => spirit.hurts_foes(points?),
             // It pays only if this attack has knocked somebody down
             ("Wanderlust", "knock_down") => {
                 let pays = self.skill.does.iter().find(|it| it.what == "health_loss")?;

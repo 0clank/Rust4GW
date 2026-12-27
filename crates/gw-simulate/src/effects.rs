@@ -316,6 +316,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let gives_health = GIVES_HEALTH.contains(&skill.name.as_str());
     let mut exposes = skill.does.iter().filter(|effect| is_while_used(effect));
     let exposed = exposes.find_map(|effect| Some(reader.number(&effect.amount)? as i32));
+    let pays_for_corpse = |it: &&Effect| it.only_if.as_deref() == Some("no corpse exploited");
+    let without_corpse = skill.does.iter().find(pays_for_corpse);
+    let without_corpse = without_corpse.and_then(|it| reader.points(it));
     let (mut deeds, missing) = reader.end();
     if is_in_one {
         let is_it = |deed: &&mut Deed| matches!(deed.what, Does::Damage(..) | Does::Heal(_));
@@ -375,14 +378,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     {
         skill_of_game = skill_of_game.faster_while(While::NotEnchanted, percent as u32);
     }
-    let pays_for_corpse = |it: &&Effect| it.only_if.as_deref() == Some("no corpse exploited");
-    if let Some(Amount::Number(percent)) = skill
-        .does
-        .iter()
-        .find(pays_for_corpse)
-        .and_then(|it| it.amount.clone())
-    {
-        skill_of_game = skill_of_game.without_corpse(percent as u32);
+    if let Some(percent) = without_corpse {
+        skill_of_game = skill_of_game.without_corpse(percent);
     }
     if kind == SkillKind::Well {
         skill_of_game = skill_of_game.without_corpse(caster_skills::WELL_WITHOUT_CORPSE);
@@ -686,6 +683,12 @@ impl Reader<'_> {
             }
             None => {
                 self.deeds.push(Deed::new(Does::Raise(minion), To::Own));
+                Some(())
+            }
+            // https://wiki.guildwars.com/wiki/Malign_Intervention
+            Some("death") => {
+                let deed = Deed::new(Does::Spawn(minion.free()), To::Holder);
+                self.does_when(To::Target, self.lasts(effect)?, When::Dies, deed);
                 Some(())
             }
             Some("shambling horror dies") => {
@@ -1243,6 +1246,22 @@ mod tests {
     #[test]
     fn a_weapon_spell_stays_whole_seconds() {
         assert_has(964, 14, &["lasts: 12s"]);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Malign_Intervention: at rank 12 for 17 s, and a masterless bone horror of level 14 if the target
+    /// dies. It once called a spirit to its user.
+    #[test]
+    fn malign_intervention_leaves_a_masterless_horror_on_death() {
+        let wanted = &[
+            "aim: Foe",
+            "MoreHealing(-20)",
+            "lasts: 17s",
+            "(Dies, ",
+            "is_free: true",
+            "level: 14",
+        ];
+        assert_has(122, 12, wanted);
+        assert!(!deeds(122, 12).contains("Summon("));
     }
 
     /// Summon Spirits gave 87 health in all recordings. Shielding Hands also helps against stolen health.
@@ -1868,7 +1887,7 @@ mod tests {
         );
         has(
             "Defensive Stance",
-            &["each: Points(1), of: OtherSkill(MeleeAttacks), most: Some("],
+            &["each: Points(1), of: OtherSkill(MeleeAttacks), most: Some(3)"],
         );
         has(
             "Protector's Defense",
@@ -1912,6 +1931,15 @@ mod tests {
         has(
             "Ebon Battle Standard of Wisdom",
             &["HalfRecharge(Spells, 60)"],
+        );
+        has("Agony", &["hurts_foes: Some(9)"]);
+        has(
+            "Necrotic Traversal",
+            &["needs_corpse: true, without_corpse: Some(22)"],
+        );
+        has(
+            "Hex Eater Signet",
+            &["RemoveHex, to: HexedOfParty { range: 166.0, most: 4 }"],
         );
         has("Spirit to Flesh", &["aim: Spirit"]);
         has("Revive Animal", &["aim: Own"]);

@@ -519,7 +519,7 @@ fn only_conditions(skill: &SimSkill) -> Option<Vec<Condition>> {
 
 /// https://wiki.guildwars.com/wiki/Spirit, https://wiki.guildwars.com/wiki/Fleshy_creature
 fn can_suffer(unit: &Unit, condition: Condition) -> bool {
-    let has_flesh = unit.is_fleshy && unit.minion.as_ref().is_none_or(|it| it.is_pet);
+    let has_flesh = unit.has_flesh();
     match condition {
         Condition::Burning => true,
         _ if unit.spirit.is_some() => false,

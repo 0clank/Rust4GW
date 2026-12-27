@@ -358,8 +358,9 @@ impl Chance {
         let mut deeds: Vec<_> = (0..=self.below(2)).map(|_| self.deed(to, deep)).collect();
         if kind == SkillKind::Ritual {
             let spirit = Spirit::new(8 + self.below(10), self.seconds(30));
-            let spirit = match self.below(5) {
+            let spirit = match self.below(6) {
                 0 => spirit.heals_party(10),
+                4 => spirit.hurts_foes(10),
                 1 => spirit.heals_ally(30, ms(1_500)),
                 2 => spirit.guards(Guard::Block {
                     percent: 50,

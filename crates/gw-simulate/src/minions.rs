@@ -237,7 +237,7 @@ pub fn by_name(name: &str) -> Option<Kind> {
     Some(match name {
         "bone fiend" => Kind::BoneFiend,
         "bone minion" => Kind::BoneMinion,
-        "bone horror" => Kind::BoneHorror,
+        "bone horror" | "masterless bone horror" => Kind::BoneHorror,
         "shambling horror" => Kind::ShamblingHorror,
         "jagged horror, attacks cause Bleeding" => Kind::JaggedHorror,
         "vampiric horror" => Kind::VampiricHorror,
