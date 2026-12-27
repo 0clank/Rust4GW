@@ -3,7 +3,8 @@
 import type { Run } from "../build-editor/runs";
 import type { Team } from "../build-editor/team";
 import { better, costOf, isSurelyLower, joined, mean, NOTHING, resultOf, type Result } from "../measured/results";
-import { hashOf, signOf, type Change } from "./change";
+import { signOf, type Change } from "./change";
+import { hashOf } from "./hash";
 
 export interface Entry {
   key: string;
@@ -19,6 +20,8 @@ export interface Entry {
   costs: number[];
   /** What is different from the known team that it was. */
   changes: string[];
+  /** One of the build editor, and whether it is saved there or only open. */
+  yours?: "saved" | "open";
 }
 
 export interface Job {
@@ -33,6 +36,9 @@ export const ROUNDS = [
   { teams: 24, runs: 10 },
   { teams: 5, runs: 50 },
 ];
+
+/** One's own teams play this often, however they do. */
+export const RUNS_OF_YOURS = 10;
 
 /** Other ones than those that were measured, so that no run counts twice. */
 const FIRST_SEED = 1_001;
@@ -61,14 +67,28 @@ export function jobsFor(entries: readonly Entry[], runsOf: (entry: Entry) => num
 export const leftIn = (round: (typeof ROUNDS)[number], entries: readonly Entry[]) =>
   jobsFor(ranked(entries).slice(0, round.teams), (it) => round.runs - totalOf(it).runs);
 
+/** What is left to play of one's own teams. */
+export const leftOfYours = (entries: readonly Entry[]) => jobsFor(entries.filter((it) => it.yours), (it) => RUNS_OF_YOURS - totalOf(it).runs);
+
 /** About how many runs are left in all rounds. Which teams are in the later ones only comes out on the way. */
 export const leftInAll = (entries: readonly Entry[]) =>
-  ranked(entries).reduce((sum, it, at) => sum + Math.max(0, Math.max(...ROUNDS.filter((round) => at < round.teams).map((round) => round.runs)) - totalOf(it).runs), 0);
+  ranked(entries).reduce((sum, it, at) => {
+    const wanted = Math.max(...ROUNDS.filter((round) => at < round.teams).map((round) => round.runs), it.yours ? RUNS_OF_YOURS : 0);
+    return sum + Math.max(0, wanted - totalOf(it).runs);
+  }, 0);
 
 type Hear = (job: Job, run: Run) => void;
 
-/** `read` gives the entries as they are now, with all runs that `hear` was told. */
+/** Only one's own teams. */
+export async function tryYours(read: () => Entry[], play: Play, hear: Hear, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  const jobs = leftOfYours(read());
+  if (jobs.length > 0) await play(jobs, hear, signal);
+}
+
+/** One's own teams first, and then the rounds. `read` gives the entries as they are now, with all runs that `hear` was told. */
 export async function tryAll(read: () => Entry[], play: Play, hear: Hear, signal: AbortSignal): Promise<void> {
+  await tryYours(read, play, hear, signal);
   for (const round of ROUNDS) {
     signal.throwIfAborted();
     const jobs = leftIn(round, read());

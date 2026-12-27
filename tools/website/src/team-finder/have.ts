@@ -15,17 +15,20 @@ export interface Have {
   pve: boolean;
   /** Only elite skills that are ticked in the database of foes. */
   onlyMine: boolean;
+  /** What one plays in every team: a known build, or a code of the game (build.ts). */
+  build: string | null;
 }
 
-export const EVERYTHING: Have = { classes: [], without: [], mercenaries: MOST_MERCENARIES, pve: true, onlyMine: false };
+export const EVERYTHING: Have = { classes: [], without: [], mercenaries: MOST_MERCENARIES, pve: true, onlyMine: false, build: null };
 
 /** The part of the address for each, and nothing for what most people have. */
-export const inAddress = ({ classes, without, mercenaries, pve, onlyMine }: Have): Record<string, string | null> => ({
+export const inAddress = ({ classes, without, mercenaries, pve, onlyMine, build }: Have): Record<string, string | null> => ({
   play: classes.join(".") || null,
   without: without.join(".") || null,
   mercenaries: mercenaries === MOST_MERCENARIES ? null : String(mercenaries),
   pve: pve ? null : "no",
   elites: onlyMine ? "mine" : null,
+  build,
 });
 
 const KEY = "site.have";
@@ -39,6 +42,7 @@ function from(values: { get: (name: string) => string | null | undefined }): Hav
     mercenaries: mercenaries && /^\d$/.test(mercenaries) ? Math.min(MOST_MERCENARIES, Number(mercenaries)) : MOST_MERCENARIES,
     pve: values.get("pve") !== "no",
     onlyMine: values.get("elites") === "mine",
+    build: values.get("build") || null,
   };
 }
 

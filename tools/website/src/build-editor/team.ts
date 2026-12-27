@@ -180,7 +180,7 @@ function readSet(value: unknown): OtherSet | null {
   };
 }
 
-function readMember(basics: Basics, value: unknown): Member | null {
+export function readMember(basics: Basics, value: unknown): Member | null {
   if (!isObject(value) || typeof value.profession !== "string") return null;
   const hero = Number.isInteger(value.hero) ? (value.hero as number) : null;
   const armor = noArmor();

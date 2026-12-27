@@ -6,6 +6,7 @@ import type { Member, Team } from "../build-editor/team";
 import type { Candidate, PlayerBuild } from "../measured/known";
 import { slugOf } from "../site/data";
 import { count } from "../site/words";
+import { waysOf, type OwnBuild } from "./build";
 import { isOwned, type Have } from "./have";
 
 export interface Fitting {
@@ -22,6 +23,8 @@ export interface LeftOut {
   key: string;
   name: string;
   why: string;
+  /** A team of the build editor. */
+  isYours?: boolean;
 }
 
 export const isFitting = (it: Fitting | LeftOut): it is Fitting => "team" in it;
@@ -60,11 +63,19 @@ export function cast(game: Game, builds: readonly Member[], have: Have): Member[
   return builds.map((it) => ({ ...it, hero: chosen.get(it)!.id, name: chosen.get(it)!.name }));
 }
 
-/** `players` are the ways to play each class, the best one first. */
-export function fit(game: Game, { key, team }: Candidate, have: Have, mine: ReadonlySet<string>, players: readonly PlayerBuild[]): Fitting | LeftOut {
+/** `players` are the ways to play each class, the best one first. With a build of one's own, one plays that in every team. */
+export function fit(
+  game: Game,
+  { key, team }: Candidate,
+  have: Have,
+  mine: ReadonlySet<string>,
+  players: readonly PlayerBuild[],
+  build: OwnBuild | null = null,
+): Fitting | LeftOut {
   const { name } = team;
   const [player, ...heroes] = team.members;
-  const other = canPlay(game, player!, have, mine) ? null : players.find((it) => canPlay(game, it.member, have, mine));
+  const isRight = build ? waysOf(build.member) === waysOf(player!) : canPlay(game, player!, have, mine);
+  const other = isRight ? null : (build ?? players.find((it) => canPlay(game, it.member, have, mine)));
   if (other === undefined) return { key, name, why: "no build for you" };
   const elites = [...new Set(heroes.flatMap((it) => missing(game, it, have, mine)))];
   if (elites.length > 0) return { key, name, why: `needs ${elites.slice(0, 2).join(" and ")}${elites.length > 2 ? ` and ${count(elites.length - 2, "more elite")}` : ""}` };
@@ -73,5 +84,6 @@ export function fit(game: Game, { key, team }: Candidate, have: Have, mine: Read
   const members = [other?.member ?? player!, ...found];
   if (!other) return { key, from: key, name, team: { ...team, members }, isMeasured: true };
   const full = `${name}, with ${other.name}`;
-  return { key: `${key}+${slugOf(other.name)}`, from: key, name: full, team: { ...team, name: full, members }, isMeasured: false };
+  // With one's own build it is in all teams, so the list does not say it each time
+  return { key: `${key}+${other.key}`, from: key, name: build ? name : full, team: { ...team, name: full, members }, isMeasured: false };
 }

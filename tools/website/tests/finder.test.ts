@@ -1,12 +1,15 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { Run } from "../src/build-editor/runs";
 import type { Member, Team } from "../src/build-editor/team";
 import { costOf, isSurelyLower, joined, NOTHING, resultOf } from "../src/measured/results";
 import { changed, randomFrom, signOf, type Pool } from "../src/team-finder/change";
+import { buildAt, buildFrom, buildsIn, findBuilds, keepBuild } from "../src/team-finder/build";
 import { cast, fit, isFitting } from "../src/team-finder/fit";
 import { EVERYTHING, inAddress, readHave, type Have } from "../src/team-finder/have";
-import { leftIn, leftInAll, ranked, ROUNDS, tryAll, tryChanges, withRun, type Entry, type Job, type Play } from "../src/team-finder/search";
-import { game, hero, member, player, run, skill, team } from "./facts";
+import { leftIn, leftInAll, ranked, ROUNDS, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Play } from "../src/team-finder/search";
+import { entriesOf, yourTeams } from "../src/team-finder/teams";
+import { templateOf } from "../src/build-editor/rules";
+import { game, held, hero, member, player, run, skill, team } from "./facts";
 
 const have = (more: Partial<Have> = {}): Have => ({ ...EVERYTHING, ...more });
 const NONE: ReadonlySet<string> = new Set();
@@ -16,8 +19,8 @@ const names = (all: Member[] | { class: string; count: number }) => (Array.isArr
 // What somebody has
 
 test("a link says what its sender has", () => {
-  const mine = have({ classes: ["monk", "mesmer"], without: ["miku", "ghost-of-althea"], mercenaries: 0, pve: false, onlyMine: true });
-  const address = Object.entries(inAddress(mine)).map(([name, value]) => `${name}=${value}`);
+  const mine = have({ classes: ["monk", "mesmer"], without: ["miku", "ghost-of-althea"], mercenaries: 0, pve: false, onlyMine: true, build: "OwUTMyHD1ZeRkyyAAAAAAAAA" });
+  const address = Object.entries(inAddress(mine)).map(([name, value]) => `${name}=${encodeURIComponent(value ?? "")}`);
   expect(readHave(`?map=bay&${address.join("&")}`)).toEqual(mine);
   // What everybody has is not worth a word
   expect(Object.values(inAddress(EVERYTHING)).every((it) => it === null)).toBe(true);
@@ -45,10 +48,76 @@ test("a class one does not play is replaced by the best build for one's own", ()
   expect(as({})).toMatchObject({ key: "all", isMeasured: true });
   // Radiation Field is only for PvE, so without such skills it is the second build
   expect(as({ classes: ["monk"] })).toMatchObject({ key: "all+ray", from: "all", name: "All, with Ray", isMeasured: false });
-  expect(as({ classes: ["monk"], pve: false })).toMatchObject({ key: "all+angry-nun" });
+  expect(as({ classes: ["monk"], pve: false })).toMatchObject({ key: "all+nun" });
   expect(as({ classes: ["ranger"] })).toMatchObject({ why: "no build for you" });
   expect(as({ onlyMine: true })).toMatchObject({ why: "needs Energy Surge" });
   expect(isFitting(as({ onlyMine: true }, new Set(["energy-surge"])))).toBe(true);
+});
+
+// One's own build
+
+afterEach(() => vi.unstubAllGlobals());
+
+const staff = held("Holy Staff", "Healing Prayers");
+const healer = player("monk", { skills: bar("Word of Healing", "Patient Spirit"), points: { "Healing Prayers": 12, "Divine Favor": 9 }, headgear: "Healing Prayers", main: staff });
+
+test("the builds of one's own teams can be chosen, each of them once and none that is empty", () => {
+  const all = buildsIn(game, [team([healer, surge], { name: "First" }), team([healer], { name: "Again" }), team([player("warrior")], { name: "Empty" }), team([monk.member], { name: "Other" })]);
+  expect(all.map((it) => [it.name, it.member.skills[0]])).toEqual([["First", skill("Word of Healing").id], ["Other", skill("Smite Hex").id]]);
+});
+
+test("a code from the game gets the gear of the known build that is most like it", () => {
+  const code = templateOf(game, player("monk", { skills: bar("Word of Healing"), points: { "Healing Prayers": 11 } }));
+  const smiter = { key: "smiter", name: "Smiter", member: player("monk", { points: { "Smiting Prayers": 12 }, main: held("Smiting Rod", "Smiting Prayers") }) };
+  const build = buildFrom(game, code, [smiter, { key: "healer", name: "Healer", member: healer }]);
+  expect(build).toMatchObject({ name: "Word of Healing", address: code, gear: "Healer", member: { profession: "monk", main: staff, headgear: "Healing Prayers", points: { "Healing Prayers": 11 } } });
+  expect(() => buildFrom(game, code.slice(0, 12), [smiter])).toThrow("The end of the template code is missing");
+});
+
+test("the browser remembers the gear of a build whose address is only a code", () => {
+  const all = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => all.get(key) ?? null, setItem: (key: string, value: string) => void all.set(key, value) });
+  const [mine] = buildsIn(game, [team([healer], { name: "First" })]);
+  keepBuild(mine!);
+  expect(buildAt(game, mine!.address, [])).toEqual(mine);
+  // On another computer there is only the code
+  all.clear();
+  expect(buildAt(game, mine!.address, [])?.member).toMatchObject({ profession: "monk", skills: healer.skills, main: null });
+  expect(buildAt(game, "nun", [monk])?.name).toBe("Angry nun");
+  expect(buildAt(game, "what is this", [monk])).toBeNull();
+});
+
+test("a build is found by its class and its skills, too", () => {
+  const all = [monk, { key: "healer", name: "Healer", member: healer }];
+  const names = (text: string, classes: string[] = []) => findBuilds(game, all, text, classes).map((it) => it.name);
+  expect(names("word MONK")).toEqual(["Healer"]);
+  expect(names("nun")).toEqual(["Angry nun"]);
+  expect(names("", ["ranger"])).toEqual([]);
+});
+
+test("whoever has chosen a build plays it in every team, whatever class and skills it needs", () => {
+  const [mine] = buildsIn(game, [team([healer], { name: "First" })]);
+  const as = (of: typeof known) => fit(game, of, have({ classes: ["ranger"], pve: false, onlyMine: false }), NONE, [monk], mine);
+  expect(as(known)).toMatchObject({ from: "all", name: "All", isMeasured: false, team: { members: [{ skills: healer.skills, main: staff }, { name: "Gwen" }] } });
+  // A team that has this player already was measured with it
+  expect(as({ key: "nuns", team: team([{ ...healer, name: "Nun" }, surge], { name: "Nuns" }) })).toMatchObject({ key: "nuns", isMeasured: true });
+});
+
+test("one's own teams play as they are saved, if they are not too large", () => {
+  const small = team([healer, surge], { name: "Two" });
+  const large = team([healer, surge, hero("Norgu"), hero("Livia"), hero("Ogden")], { name: "Five" });
+  const changed = { ...small, name: "Not saved", members: [monk.member, surge] };
+  const yours = yourTeams([small, large, team([player("monk")], { name: "Empty" })], changed, []);
+  expect(yours.map((it) => [it.team.name, it.where])).toEqual([["Two", "saved"], ["Five", "saved"], ["Not saved", "open"]]);
+  // Whatever is only looked at in the build editor is no team of one's own
+  expect(yourTeams([small], { ...small, name: "Copy" }, [])).toHaveLength(1);
+  expect(yourTeams([], known.team, [known])).toEqual([]);
+
+  const place = { ...game.facts.maps.find((it) => it.name === "Panjiang Peninsula")!, party: 4 };
+  const { entries, leftOut } = entriesOf({ game } as never, [known], [monk], { have: have({ classes: ["ranger"] }), mine: NONE, measured: null, played: {}, build: null, yours, place, mode: "normal" });
+  expect(entries.map((it) => [it.name, it.yours, it.team.map, it.team.mode])).toEqual([["Two", "saved", place.id, "normal"], ["Not saved", "open", place.id, "normal"]]);
+  expect(entries[0]!.team.members).toEqual(small.members);
+  expect(leftOut).toMatchObject([{ name: "Five", why: "5 people, and only 4 can go there", isYours: true }, { name: "All", why: "no build for you" }]);
 });
 
 // Changes
@@ -73,6 +142,11 @@ test("a change keeps the team allowed, and says what it is", () => {
   expect(words).toContain("Gwen with Shatter Hex for Mistrust");
   // Nobody has this elite, a second elite is not allowed, and Livia has no ranks for it
   expect(words.filter((it) => /monk|Energy Surge for|Livia with (Shatter|Empathy)/.test(it))).toEqual([]);
+  // Whoever has chosen a build keeps it
+  for (let times = 0; times < 200; times++) {
+    const next = changed(game, start, { ...pool, players: [] }, { have: have(), mine: NONE, canHave: () => true }, random);
+    if (next) expect(next.team.members[0]).toBe(start.members[0]);
+  }
   for (const it of all.values()) expect(it.members.filter((own, at) => signOf(team([own])) !== signOf(team([start.members[at]!])))).toHaveLength(1);
 });
 
@@ -133,6 +207,19 @@ test("all teams play a little, and the better ones more often", async () => {
   // Whoever has played nothing yet comes last, and among those the one with the better hint first
   const good = { runs: 1, cleared: 1, deaths: 0, seconds: 9, left: 0 };
   expect(ranked([entry("a"), entry("b", { hint: good }), entry("c", { own: { ...good, cleared: 0 } })]).map((it) => it.key)).toEqual(["c", "b", "a"]);
+});
+
+test("one's own teams play first and often enough, however badly they do", async () => {
+  let entries = [...Array.from({ length: 30 }, (_, at) => entry(`t${at}`)), entry("zz", { yours: "saved" })];
+  const { jobs, play } = playing((job) => (job.key === "zz" ? 9_000 : 100));
+  const hear = (job: Job, own: Run) => void (entries = entries.map((it) => (it.key === job.key ? withRun(it, own) : it)));
+  const { signal } = new AbortController();
+  // Nobody has played yet, so the first ones are those that will play most, and one's own comes last
+  expect(leftInAll(entries)).toBe(5 * 50 + 19 * 10 + 6 * 3 + 10);
+  await tryYours(() => entries, play, hear, signal);
+  expect(jobs.map((it) => it.key)).toEqual(Array<string>(10).fill("zz"));
+  await tryAll(() => entries, play, hear, signal);
+  expect(jobs.filter((it) => it.key === "zz")).toHaveLength(10);
 });
 
 test("a change stays only if it is surely better, and the next one builds on it", async () => {

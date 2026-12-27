@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { playersHere, playJobs } from "../build-editor/browser";
 import type { Game } from "../build-editor/numbers";
 import { linkTo as linkToEditor } from "../build-editor/link";
+import { lastTeam, savedTeams } from "../build-editor/store";
 import type { Mode, Team } from "../build-editor/team";
 import { Check, Part } from "../database/frame";
 import { readOwned } from "../database/owned";
@@ -15,14 +16,18 @@ import { Bar } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { ClassTile, Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
-import { amount, capital, CLASSES, count, LETTERS } from "../site/words";
+import { amount, capital, CLASSES, count } from "../site/words";
 import { namesOf } from "../vanquish-guide/advice";
-import { changed, hashOf, randomFrom, type Pool } from "./change";
+import { buildAt, keepBuild, type OwnBuild } from "./build";
+import { changed, randomFrom, type Pool } from "./change";
+import { Bar as SkillBar, BuildLines, ChooseBuild, ClassButtons } from "./choose";
+import { hashOf } from "./hash";
+import type { LeftOut } from "./fit";
 import { inAddress, isOwned, keepHave, MOST_MERCENARIES, readHave, toggled, type Have } from "./have";
 import type { Known } from "./main";
-import { leftIn, leftInAll, ranked, ROUNDS, totalOf, tryAll, tryChanges, withRun, type Entry, type Job, type Trying } from "./search";
+import { leftIn, leftInAll, leftOfYours, ranked, ROUNDS, totalOf, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Trying } from "./search";
 import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
-import { entriesOf, teamsFor, waysToPlay } from "./teams";
+import { entriesOf, teamsFor, waysToPlay, yourTeams } from "./teams";
 
 /** Lines of the list before "Show the others". */
 const SHOWN = 20;
@@ -83,8 +88,29 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     document.title = `${map.name} - Team finder - Rust4GW`;
     if (mode === "hard") loadMeasured(map.slug).then(setMeasured, () => setMeasured(null));
   }, []);
-  const teams = useMemo(() => teamsFor(known, game.facts.maps.find((it) => it.id === map.id && !it.farm)!, mode), []);
+  const place = game.facts.maps.find((it) => it.id === map.id && !it.farm)!;
+  const teams = useMemo(() => teamsFor(known, place, mode), []);
   const players = useMemo(() => waysToPlay(known), []);
+
+  // What the build editor keeps in this browser. Somebody may go there and come back
+  const readYours = () => yourTeams(savedTeams(game.basics), lastTeam(game.basics), teams);
+  const [yours, setYours] = useState(readYours);
+  useEffect(() => {
+    const look = () => void (running.current || setYours(readYours()));
+    addEventListener("focus", look);
+    addEventListener("pageshow", look);
+    return () => {
+      removeEventListener("focus", look);
+      removeEventListener("pageshow", look);
+    };
+  }, []);
+  const build = useMemo(() => buildAt(game, have.build, players), [have.build]);
+  /** Where to go back to on a phone. */
+  const [isChoosing, setChoosing] = useState<Tab | null>(null);
+  const goBack = () => {
+    if (isChoosing) setTab(isChoosing);
+    setChoosing(null);
+  };
 
   // The own runs
   const kept = `${map.slug} ${mode}`;
@@ -106,9 +132,10 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     setAddress(inAddress(have));
   }, [have]);
 
-  const read = () => entriesOf(known, teams, players, { have, mine, measured: measured ?? null, played: played.current });
-  const { entries, leftOut } = useMemo(read, [have, measured, version]);
+  const read = () => entriesOf(known, teams, players, { have, mine, measured: measured ?? null, played: played.current, build, yours, place, mode });
+  const { entries, leftOut } = useMemo(read, [have, build, yours, measured, version]);
   const order = useMemo(() => ranked(entries), [entries]);
+  const own = order.filter((it) => it.yours);
   const [chosen, choose] = useState<string | null>(null);
   const [isAll, showAll] = useState(false);
   const entry = order.find((it) => it.key === chosen) ?? order[0];
@@ -117,7 +144,12 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     running.current?.abort();
     setHave({ ...have, ...next });
   };
-  const start = async () => {
+  const play = (build: OwnBuild | null) => {
+    if (build) keepBuild(build);
+    change({ build: build?.address ?? null });
+    goBack();
+  };
+  const start = async (what: "all" | "yours") => {
     const stop = new AbortController();
     running.current = stop;
     setFailed("");
@@ -134,15 +166,16 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
       if (found) store(withRun(found, run));
       setProgress((it) => it && { ...it, done: it.done + 1 });
     };
-    setProgress({ done: 0, of: leftInAll(current()), trying: null });
+    setProgress({ done: 0, of: what === "yours" ? leftOfYours(current()).length : leftInAll(current()), trying: null });
     // So that a computer that is left alone does not go to sleep
     const awake = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
-      await tryAll(current, play, hear, stop.signal);
+      await (what === "yours" ? tryYours : tryAll)(current, play, hear, stop.signal);
       const [best] = ranked(current());
-      if (isChanging && best) {
+      if (what === "all" && isChanging && best) {
         const pool: Pool = {
-          players,
+          // A build that somebody has chosen stays
+          players: build ? [] : players,
           heroes: teams.flatMap(({ team }) => team.members.slice(1).map((member) => ({ name: `the ${member.profession} of ${shortOf(team.name)}`, member }))),
         };
         const canHave = (skill: string) => !have.onlyMine || mine.has(slugOf(skill));
@@ -177,7 +210,11 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   };
 
   const runs = order.reduce((sum, it) => sum + totalOf(it).runs, 0);
-  const haveList = <HaveList have={have} change={change} known={known} />;
+  const haveList = isChoosing ? (
+    <ChooseBuild game={game} players={players} yours={yours} now={build} choose={play} close={goBack} />
+  ) : (
+    <HaveList have={have} build={build} change={change} choose={() => setChoosing("have")} known={known} />
+  );
   const tries = (
     <Part name="Try">
       <div class="toggles tries">
@@ -200,7 +237,7 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
       Stop
     </button>
   ) : (
-    <button type="button" class="act" disabled={entries.length === 0 || measured === undefined} onClick={() => void start()}>
+    <button type="button" class="act" disabled={entries.length === 0 || measured === undefined} onClick={() => void start("all")}>
       <Sign of="play" size={14} />
       Find the best team
     </button>
@@ -211,14 +248,29 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
       {now && !now.trying && <span class="bar" style={{ "--part": `${Math.min(100, (now.done / Math.max(1, now.of)) * 100)}%` }} />}
     </p>
   );
-  const shown = isAll ? order : order.slice(0, SHOWN);
-  const others = order.length - SHOWN + leftOut.length;
-  const more = others > 0 && (
+  const ranks = new Map(order.map((it, at) => [it, at + 1]));
+  const theirs = order.filter((it) => !it.yours);
+  const shown = isAll ? theirs : theirs.slice(0, SHOWN);
+  const yoursOut = leftOut.filter((it) => it.isYours);
+  const theirsOut = leftOut.filter((it) => !it.isYours);
+  const others = theirs.length - shown.length + theirsOut.length;
+  const tryOwn = leftOfYours(entries).length > 0 && !now && measured !== undefined && (
+    <button type="button" onClick={() => void start("yours")}>
+      <Sign of="play" size={13} />
+      {own.length === 1 ? "Try it" : "Try them"}
+    </button>
+  );
+  const noneSaved = own.length + yoursOut.length === 0 && (
+    <p class="quiet">
+      None yet. Whatever you save in the <a href={linkTo("build-editor", null, { map: map.slug })}>build editor</a> plays here too.
+    </p>
+  );
+  const more = (isAll || others > 0) && (
     <button type="button" class="plain" onClick={() => showAll(!isAll)}>
       {isAll ? "Show only the best" : `Show the other ${amount(others)}`}
     </button>
   );
-  const none = order.length === 0 && <p class="empty">No known team goes with what you have. Add a class, more heroes or mercenaries.</p>;
+  const none = theirs.length === 0 && <p class="empty">No known team goes with what you have. Add a class, more heroes or mercenaries.</p>;
   const pick = (key: string) => {
     choose(key);
     if (isNarrow) setTab("team");
@@ -227,13 +279,30 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const told = `${count(entries.length, "team")}, ${runs === 0 ? "nobody has played yet" : `tried in ${count(runs, "run")}`}`;
   const chosenTeam = entry && <Chosen key={entry.key} entry={entry} isBest={entry === order[0]} map={map} measured={measured ?? null} known={known} />;
 
+  const card = (it: Entry) => (
+    <li key={it.key}>
+      <button type="button" class={it === entry ? "is-chosen" : ""} onClick={() => pick(it.key)}>
+        <TeamCard entry={it} rank={ranks.get(it)!} />
+      </button>
+    </li>
+  );
+  const row = (it: Entry) => <TeamRow key={it.key} entry={it} rank={ranks.get(it)!} isChosen={it === entry} choose={() => choose(it.key)} />;
+  const outRow = ({ key, name, why }: LeftOut) => (
+    <tr key={key} class="is-out">
+      <td />
+      <td />
+      <td class="name">{shortOf(name)}</td>
+      <td colSpan={3}>{capital(why)}</td>
+    </tr>
+  );
+
   if (isNarrow) {
     return (
       <main class="finder is-narrow">
         {tab === "have" ? (
           <section class="pane scrolls haves">
             {haveList}
-            {tries}
+            {!isChoosing && tries}
           </section>
         ) : tab === "ranking" ? (
           <section class="pane scrolls">
@@ -243,23 +312,44 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
               <p class="quiet">{told}</p>
               {progress}
             </div>
+            <button
+              type="button"
+              class="you-play"
+              onClick={() => {
+                setChoosing("ranking");
+                setTab("have");
+              }}
+            >
+              <span>You play</span>
+              {build && <ClassTile of={build.member.profession} />}
+              <b>{build ? capital(build.name) : "what each team brings"}</b>
+              <em>{build ? "Change" : "Choose"}</em>
+            </button>
+            <div class="group">
+              <h2>Your builds</h2>
+              {tryOwn}
+              {noneSaved}
+            </div>
+            <ol class="cards">
+              {own.map((it) => card(it))}
+              {yoursOut.map((it) => (
+                <LeftOutCard key={it.key} name={it.name} why={it.why} />
+              ))}
+            </ol>
+            <div class="group">
+              <h2>Known teams</h2>
+            </div>
             {none}
             <ol class="cards">
-              {shown.map((it) => (
-                <li key={it.key}>
-                  <button type="button" class={it === entry ? "is-chosen" : ""} onClick={() => pick(it.key)}>
-                    <TeamCard entry={it} />
-                  </button>
-                </li>
-              ))}
-              {isAll && leftOut.map((it) => <LeftOutCard key={it.key} name={it.name} why={it.why} />)}
+              {shown.map((it) => card(it))}
+              {isAll && theirsOut.map((it) => <LeftOutCard key={it.key} name={it.name} why={it.why} />)}
             </ol>
             {more}
           </section>
         ) : (
           <section class="pane scrolls">{chosenTeam ?? none}</section>
         )}
-        {tab !== "team" && <div class="go">{tab === "ranking" && !now && runs > 0 && order[0] ? <OpenButton game={game} team={order[0].team} text="Open the best one in the build editor" /> : go}</div>}
+        {tab !== "team" && !(tab === "have" && isChoosing) && <div class="go">{tab === "ranking" && !now && runs > 0 && order[0] ? <OpenButton game={game} team={order[0].team} text="Open the best one in the build editor" /> : go}</div>}
         <Tabs tabs={[["have", "What you have"], ["ranking", "Ranking"], ["team", "Team"]]} at={tab} show={setTab} />
       </main>
     );
@@ -272,9 +362,9 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
         </div>
         <div class="haves">
           {haveList}
-          {tries}
+          {!isChoosing && tries}
         </div>
-        <div class="go">{go}</div>
+        {!isChoosing && <div class="go">{go}</div>}
       </section>
       <section class="pane list" aria-label="Teams">
         <div class="intro">
@@ -285,7 +375,6 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
         <Rounds entries={entries} />
         {progress}
         <div class="rows">
-          {none || (
             <table>
               <thead>
                 <tr>
@@ -298,21 +387,31 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((it, at) => (
-                  <TeamRow key={it.key} entry={it} at={at} isChosen={it === entry} choose={() => choose(it.key)} />
-                ))}
-                {isAll &&
-                  leftOut.map((it) => (
-                    <tr key={it.key} class="is-out">
-                      <td />
-                      <td />
-                      <td class="name">{shortOf(it.name)}</td>
-                      <td colSpan={3}>{capital(it.why)}</td>
-                    </tr>
-                  ))}
+                <tr class="group">
+                  <th colSpan={6}>
+                    <div>
+                      <h2>Your builds</h2>
+                      {tryOwn}
+                      {noneSaved}
+                    </div>
+                  </th>
+                </tr>
+                {own.map(row)}
+                {yoursOut.map(outRow)}
+              </tbody>
+              <tbody>
+                <tr class="group">
+                  <th colSpan={6}>
+                    <div>
+                      <h2>Known teams</h2>
+                      {none}
+                    </div>
+                  </th>
+                </tr>
+                {shown.map(row)}
+                {isAll && theirsOut.map(outRow)}
               </tbody>
             </table>
-          )}
         </div>
         <footer>
           <span>Averages of one run.</span>
@@ -346,25 +445,31 @@ function CopyLink() {
 const shares = ({ cleared, runs }: { cleared: number; runs: number }) => (runs === 0 ? "not tried yet" : `${amount(cleared)} of ${amount(runs)}`);
 const tone = ({ cleared, runs }: { cleared: number; runs: number }) => (cleared >= runs * 0.75 ? "is-good" : "is-fair");
 const tenths = (value: number) => (value === 0 || value >= 10 ? amount(Math.round(value)) : value.toFixed(1));
-const lastChange = ({ changes }: Entry) => changes.at(-1);
+/** What was changed last, or that it is only open in the build editor. */
+const noteOf = ({ changes, yours }: Entry) => changes.at(-1) ?? (yours === "open" ? "open in the build editor" : undefined);
+/** With another player it may do as well, until somebody tries it. */
+const resultOf = (entry: Entry) => {
+  const total = totalOf(entry);
+  return total.runs === 0 && entry.hint.runs > 0 ? `maybe ${shares(entry.hint)}` : shares(total);
+};
 
-function TeamRow({ entry, at, isChosen, choose }: { entry: Entry; at: number; isChosen: boolean; choose: () => void }) {
+function TeamRow({ entry, rank, isChosen, choose }: { entry: Entry; rank: number; isChosen: boolean; choose: () => void }) {
   const total = totalOf(entry);
   return (
     <tr class={isChosen ? "is-chosen" : undefined} onClick={choose}>
-      <td class="quiet number">{at + 1}</td>
+      <td class="quiet number">{total.runs > 0 && rank}</td>
       <td>
         <Classes of={entry.team.members.map((it) => it.profession)} />
       </td>
       <td class="name">
         <button type="button" class="bare" aria-pressed={isChosen} title={entry.name}>
           {shortOf(entry.name)}
-          {lastChange(entry) && <small>{lastChange(entry)}</small>}
+          {noteOf(entry) && <small>{noteOf(entry)}</small>}
         </button>
       </td>
       <td class="share">
         {total.runs > 0 && <span class={`bar ${tone(total)}`} style={{ "--part": `${(total.cleared / total.runs) * 100}%` }} />}
-        <span class={total.runs > 0 ? "" : "quiet"}>{shares(total)}</span>
+        <span class={total.runs > 0 ? "" : "quiet"}>{resultOf(entry)}</span>
       </td>
       <td class="number">{total.runs > 0 && tenths(total.deaths)}</td>
       <td class="number">{total.seconds && clock(total.seconds)}</td>
@@ -372,15 +477,15 @@ function TeamRow({ entry, at, isChosen, choose }: { entry: Entry; at: number; is
   );
 }
 
-function TeamCard({ entry }: { entry: Entry }) {
+function TeamCard({ entry, rank }: { entry: Entry; rank: number }) {
   const total = totalOf(entry);
   return (
     <>
       <b>{shortOf(entry.name)}</b>
-      <b class={total.runs > 0 ? tone(total) : "quiet"}>{shares(total)}</b>
-      {lastChange(entry) && <small class="changed">{lastChange(entry)}</small>}
+      <b class={total.runs > 0 ? tone(total) : "quiet"}>{resultOf(entry)}</b>
+      {noteOf(entry) && <small class="changed">{capital(noteOf(entry)!)}</small>}
       <Classes of={entry.team.members.map((it) => it.profession)} />
-      <small>{total.runs > 0 && `${count(Number(tenths(total.deaths).replace(",", "")), "death")}${total.seconds ? `, ${clock(total.seconds)}` : ""}`}</small>
+      <small>{total.runs > 0 && `${entry.yours ? `number ${rank}, ` : ""}${count(Number(tenths(total.deaths).replace(",", "")), "death")}${total.seconds ? `, ${clock(total.seconds)}` : ""}`}</small>
     </>
   );
 }
@@ -411,21 +516,39 @@ function Rounds({ entries }: { entries: Entry[] }) {
   );
 }
 
-function HaveList({ have, change, known: { game } }: { have: Have; change: (next: Partial<Have>) => void; known: Known }) {
+function HaveList({ have, build, change, choose, known: { game } }: { have: Have; build: OwnBuild | null; change: (next: Partial<Have>) => void; choose: () => void; known: Known }) {
   const heroes = game.facts.heroes.filter((it) => it.profession !== null);
   const owned = heroes.filter((it) => isOwned(have, it.name)).length;
   return (
     <>
-      <Part name="You can play">
-        <div class={have.classes.length > 0 ? "classes is-chosen" : "classes"}>
-          {CLASSES.map((it) => (
-            <button key={it} type="button" class={`of-${it}`} aria-pressed={have.classes.includes(it)} aria-label={capital(it)} title={capital(it)} onClick={() => change({ classes: toggled(have.classes, it) })}>
-              {LETTERS[it]}
+      <section class="part">
+        <h3 class="with-count">
+          You play
+          {build && (
+            <button type="button" class="plain" onClick={() => change({ build: null })}>
+              Any build
             </button>
-          ))}
-        </div>
-        {have.classes.length === 0 && <p class="quiet">Any class. Choose yours, and you see only teams that you can play.</p>}
-      </Part>
+          )}
+        </h3>
+        <button type="button" class="your-build" onClick={choose}>
+          {build ? (
+            <BuildLines game={game} build={build} />
+          ) : (
+            <>
+              <Sign of="search" size={15} />
+              Choose your build
+            </>
+          )}
+        </button>
+        {build ? (
+          <p class="quiet">{build.gear ? `Every team gets you with this build. A code has no armor and no weapons, so you wear those of "${capital(build.gear)}".` : "Every team gets you with this build."}</p>
+        ) : (
+          <>
+            <p class="quiet">Or a class, and every team gets its best build for you.</p>
+            <ClassButtons chosen={have.classes} choose={(classes) => change({ classes })} />
+          </>
+        )}
+      </section>
       <section class="part">
         <h3 class="with-count">
           Your heroes
@@ -517,12 +640,7 @@ function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entr
                 <b>{it.name}</b>
                 <small>{[it.profession, it.secondary].filter((it) => it !== null).map(capital).join(" and ")}</small>
               </span>
-              <span class="skills">
-                {it.skills.map((id, slot) => {
-                  const own = skill(id);
-                  return <SkillTile key={slot} name={own?.name ?? ""} profession={own?.profession ?? null} elite={own?.elite ?? false} title={own?.name} />;
-                })}
-              </span>
+              <SkillBar game={game} member={it} />
             </li>
           ))}
         </ul>
