@@ -1,0 +1,347 @@
+// The foes, items, pets and NPCs of world/world.db for the pages of the database, and the ground of each map from above.
+
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import initSqlJs, { type Database, type SqlValue } from "sql.js";
+import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
+import { shortName } from "../src/map-viewer/names";
+import { OUTPOSTS } from "../src/map-viewer/outposts";
+import { World } from "../src/map-viewer/world";
+import { slugOf, type Files, type FoeOf, type Foes, type Found, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
+import { outlineOf } from "./outline";
+
+type Row = Record<string, SqlValue>;
+
+function rows(db: Database, sql: string): Row[] {
+  const [answer] = db.exec(sql);
+  return (answer?.values ?? []).map((values) => Object.fromEntries(answer!.columns.map((name, at) => [name, values[at]!])));
+}
+
+const text = (value: SqlValue | undefined) => (value === null || value === undefined || value === "" ? null : String(value));
+const number = (value: SqlValue | undefined) => (value === null || value === undefined ? null : Number(value));
+
+/** Rows by the number in one of their columns. */
+const by = (all: Row[], column: string) => Map.groupBy(all, (row) => Number(row[column]));
+
+/** With the second part only if there is one, so that nothing is sent that says nothing. */
+const pair = <T,>(first: T, second: string | null): [T, string?] => (second === null ? [first] : [first, second]);
+
+/** Gives out addresses. A page of the wiki has a name of its own, so its name helps where two things are called the same. */
+function slugs() {
+  const taken = new Set<string>();
+  return (...names: string[]): string => {
+    const wanted = names.map(slugOf).filter((it) => it !== "");
+    const last = wanted.at(-1) ?? "unnamed";
+    let slug = wanted.find((it) => !taken.has(it));
+    for (let at = 2; slug === undefined; at++) if (!taken.has(`${last}-${at}`)) slug = `${last}-${at}`;
+    taken.add(slug);
+    return slug;
+  };
+}
+
+/** `https://wiki.guildwars.com/wiki/Am_Fah_Marksman` is the page "Am Fah Marksman". */
+const pageOf = (source: SqlValue | undefined) => decodeURIComponent(String(source).split("/wiki/")[1] ?? "").replaceAll("_", " ");
+
+function readMaps(db: Database, world: World): MapOf[] {
+  const regions = by(
+    rows(db, "SELECT m.id, r.name, r.campaign FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region ORDER BY a.id"),
+    "id",
+  );
+  const continents = new Map(rows(db, "SELECT map, continent FROM map_place").map((it) => [Number(it.map), Number(it.continent)]));
+  const foes = by(rows(db, "SELECT g.map, g.hard, count(*) AS count FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group GROUP BY 1, 2"), "map");
+  const give = slugs();
+  return world.maps().map(({ id, name, what, hasGround }) => {
+    const outpost = OUTPOSTS.get(id);
+    const [region] = regions.get(id) ?? [];
+    const count = (hard: number) => Number(foes.get(id)?.find((it) => it.hard === hard)?.count ?? 0);
+    return {
+      id,
+      slug: give(name, `${name} ${what ?? id}`, `${name} ${id}`),
+      name,
+      what,
+      region: text(region?.name) ?? outpost?.region ?? null,
+      campaign: text(region?.campaign) ?? outpost?.campaign ?? null,
+      continent: CONTINENTS.find((it) => it.number === continents.get(id))?.key ?? null,
+      foes: { normal: count(0), hard: count(1) },
+      hasGround,
+    };
+  });
+}
+
+/** Gives each location a number, and tells which map it is. Of several with its name, the one with foes. */
+function placesFrom(db: Database, maps: MapOf[]) {
+  const names = new Map(rows(db, "SELECT id, name FROM location").map((it) => [Number(it.id), shortName(String(it.name)).replace(/ \(outpost\)$/, "")]));
+  const mapsOf = by(rows(db, "SELECT id, location FROM map WHERE location IS NOT NULL"), "location");
+  const known = new Map(maps.map((it) => [it.id, it]));
+  const byName = Map.groupBy(maps, (it) => it.name.toLowerCase());
+  const places: PlaceOf[] = [];
+  const at = new Map<number, number>();
+  const most = (all: MapOf[]) => all.toSorted((a, b) => b.foes.normal + b.foes.hard - a.foes.normal - a.foes.hard)[0];
+  const placeAt = (location: SqlValue | undefined): number => {
+    const id = Number(location);
+    let place = at.get(id);
+    if (place === undefined) {
+      const name = names.get(id) ?? "Unknown";
+      const own = (mapsOf.get(id) ?? []).flatMap((it) => known.get(Number(it.id)) ?? []);
+      const map = most(own) ?? most(byName.get(name.toLowerCase()) ?? []);
+      place = places.push({ name, map: map?.id ?? null }) - 1;
+      at.set(id, place);
+    }
+    return place;
+  };
+  return { places, placeAt };
+}
+
+function readFoes(db: Database, maps: MapOf[]): Foes {
+  const { places, placeAt } = placesFrom(db, maps);
+  const known = new Map<number, number>();
+  const skills = rows(db, "SELECT * FROM skill WHERE id IN (SELECT skill FROM foe_skill UNION SELECT elite FROM boss_spawn) ORDER BY id").map((it, index) => {
+    known.set(Number(it.id), index);
+    return { name: String(it.name), profession: text(it.profession), elite: it.elite === 1, type: String(it.type), isForPlayers: it.list !== "monster" };
+  });
+  const of = (sql: string) => by(rows(db, sql), "foe");
+  const levels = of("SELECT * FROM foe_level ORDER BY foe, place");
+  const has = of("SELECT * FROM foe_skill ORDER BY foe, place");
+  const stands = of("SELECT * FROM foe_location");
+  const drops = of("SELECT d.*, i.name FROM wiki_drop d JOIN wiki_item i ON i.id = d.item ORDER BY i.kind IS NULL, i.name");
+  const armies = of("SELECT * FROM foe_army ORDER BY army");
+  const armor = of("SELECT * FROM foe_armor ORDER BY damage_type");
+  const armorLevels = of("SELECT * FROM foe_armor_level");
+  const weak = of("SELECT * FROM foe_weakness ORDER BY damage_type");
+  const ranks = of("SELECT * FROM foe_attribute ORDER BY rank DESC, attribute");
+  const spots = of(
+    `SELECT f.foe, g.map, g.hard, s.level, s.x, s.y FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group
+     JOIN seen_foe f ON f.model = s.seen_foe WHERE f.foe IS NOT NULL ORDER BY g.map, g.hard, s.id`,
+  );
+  const healths = of(
+    `SELECT f.foe, u.level, u.value, sum(u.count) AS count FROM seen_usual u JOIN seen_foe f ON f.model = u.model
+     WHERE u.measure = 'max_health' AND u.hard = 1 AND f.foe IS NOT NULL GROUP BY 1, 2, 3 ORDER BY u.level, count DESC`,
+  );
+  const seconds = of("SELECT foe, secondary FROM seen_foe WHERE foe IS NOT NULL AND secondary IS NOT NULL");
+  const bosses = of(
+    `SELECT b.foe, w.id, w.map, w.hard_only, w.seldom, p.x, p.y, m.* FROM boss_spawn_point p JOIN boss_spawn w ON w.id = p.spawn
+     JOIN boss b ON b.id = w.boss JOIN map_place m ON m.map = w.map WHERE b.foe IS NOT NULL ORDER BY w.id, p.place`,
+  );
+  const elites = of("SELECT DISTINCT b.foe, w.elite FROM boss_spawn w JOIN boss b ON b.id = w.boss WHERE b.foe IS NOT NULL AND w.elite IS NOT NULL");
+  const when = by(rows(db, "SELECT * FROM boss_spawn_when ORDER BY spawn, place"), "spawn");
+  const give = slugs();
+
+  const foes = rows(db, "SELECT * FROM foe ORDER BY name, id").map((it): FoeOf => {
+    const id = Number(it.id);
+    const all = (table: Map<number, Row[]>) => table.get(id) ?? [];
+    const own = all(has).map((row) => pair(known.get(Number(row.skill))!, text(row.only_if)));
+    // The list of the bosses knows some elite skills that the page of the foe does not have
+    const more = all(elites).map((row) => known.get(Number(row.elite))!).filter((skill) => !own.some(([one]) => one === skill));
+    const ranksIn = (hard: number) => all(ranks).filter((row) => row.hard === hard).map((row): [string, number] => [String(row.attribute), Number(row.rank)]);
+    const damage = (resists: number) => all(weak).filter((row) => row.resists === resists).map((row) => String(row.damage_type));
+    const usual = Map.groupBy(all(healths), (row) => Number(row.level));
+    return {
+      slug: give(String(it.name), pageOf(it.source)),
+      name: String(it.name),
+      profession: text(it.profession),
+      secondary: text(all(seconds)[0]?.secondary),
+      creature: text(it.creature),
+      boss: it.boss === 1,
+      fleshy: it.fleshy === null ? null : it.fleshy === 1,
+      levels: all(levels).map((row) => [Number(row.normal), number(row.hard)]),
+      skills: [...own, ...more.map((skill): [number] => [skill])],
+      places: all(stands).map((row) => placeAt(row.location)),
+      drops: all(drops).map((row) => pair(String(row.name), text(row.only_if))),
+      spots: all(spots).map((row) => [Number(row.map), row.hard === 1 ? 1 : 0, Number(row.level), Number(row.x), Number(row.y)]),
+      about: all(bosses).map((row) => {
+        const area = areaOf(0, [], row as Row & Placed);
+        const { x, y } = inMap(area, onContinent(Number(row.x), Number(row.y)));
+        return {
+          map: Number(row.map),
+          x: Math.round(x),
+          y: Math.round(y),
+          hardOnly: row.hard_only === 1,
+          seldom: row.seldom === 1,
+          when: (when.get(Number(row.id)) ?? []).map((one) => `${one.relation} ${one.quest}`),
+        };
+      }),
+      armies: all(armies).map((row) => String(row.army)),
+      armor: it.armor === null ? all(armor).map((row) => [String(row.damage_type), Number(row.armor)]) : [["all", Number(it.armor)], ...all(armor).map((row): [string, number] => [String(row.damage_type), Number(row.armor)])],
+      armorLevel: number(all(armorLevels)[0]?.level),
+      weak: damage(0),
+      resists: damage(1),
+      ranks: { normal: ranksIn(0), hard: ranksIn(1) },
+      health: [...usual].map(([level, [first]]) => [level, Number(first!.value)]),
+      note: text(it.note),
+      source: String(it.source),
+    };
+  });
+  const byLevel = rows(db, "SELECT * FROM level ORDER BY level").map((it) => ({
+    level: Number(it.level),
+    health: Number(it.health),
+    moreInHardMode: Number(it.more_health_in_hard_mode),
+    armor: Number(it.armor),
+  }));
+  return { skills, places, levels: byLevel, foes };
+}
+
+function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
+  const { places, placeAt } = placesFrom(db, maps);
+  const of = (sql: string) => by(rows(db, sql), "npc");
+  const kinds = new Map(rows(db, "SELECT * FROM wiki_npc_is").map((it) => [Number(it.wiki_npc), String(it.kind)]));
+  const stands = of("SELECT * FROM wiki_npc_location");
+  const services = of("SELECT * FROM wiki_npc_service ORDER BY service");
+  const wares = of("SELECT * FROM wiki_npc_ware ORDER BY npc, place");
+  const costs = of("SELECT * FROM wiki_npc_ware_cost ORDER BY npc, place, item");
+  const quests = of("SELECT * FROM wiki_npc_quest ORDER BY gives DESC, quest");
+  const spots = of("SELECT o.wiki_npc AS npc, n.map, n.x, n.y FROM npc_of_wiki o JOIN npc n ON n.id = o.npc ORDER BY n.map, n.id");
+  const give = slugs();
+  const known = rows(db, "SELECT * FROM wiki_npc ORDER BY name, id").map((it): NpcOf => {
+    const id = Number(it.id);
+    const paid = by(costs.get(id) ?? [], "place");
+    return {
+      slug: give(String(it.name), pageOf(it.source)),
+      name: String(it.name),
+      kind: kinds.get(id) ?? "others",
+      services: (services.get(id) ?? []).map((row) => String(row.service)),
+      profession: text(it.profession),
+      places: (stands.get(id) ?? []).map((row) => pair(placeAt(row.location), text(row.only_if))),
+      spots: (spots.get(id) ?? []).map((row) => [Number(row.map), Number(row.x), Number(row.y)]),
+      wares: (wares.get(id) ?? []).map((row) => ({
+        kind: row.kind as Ware["kind"],
+        name: String(row.name),
+        details: text(row.details),
+        gold: number(row.gold),
+        costs: (paid.get(Number(row.place)) ?? []).map((cost) => [String(cost.item), Number(cost.amount)]),
+      })),
+      quests: (quests.get(id) ?? []).map((row) => [String(row.quest), row.gives === 1]),
+      source: String(it.source),
+    };
+  });
+  // Those that only recordings know. Without a name nobody can look for them
+  const others = Map.groupBy(
+    rows(db, `SELECT n.*, k.kind FROM npc n JOIN npc_is k ON k.npc = n.id WHERE n.name IS NOT NULL AND n.id NOT IN (SELECT npc FROM npc_of_wiki) ORDER BY n.name, n.map`),
+    (it) => String(it.name).toLowerCase(),
+  );
+  const seen = [...others.values()].map((all): NpcOf => ({
+    slug: give(String(all[0]!.name)),
+    name: String(all[0]!.name),
+    kind: String(all[0]!.kind),
+    services: [],
+    profession: text(all[0]!.profession),
+    places: [],
+    spots: all.map((row) => [Number(row.map), Number(row.x), Number(row.y)]),
+    wares: [],
+    quests: [],
+    source: null,
+  }));
+  return { places, npcs: [...known, ...seen].sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+function readItems(db: Database, npcs: NpcOf[]): ItemOf[] {
+  const taken = new Map<string, Map<string, number>>();
+  for (const { slug, wares } of npcs) {
+    for (const { kind, costs } of wares) {
+      if (kind !== "collector") continue;
+      for (const [item] of costs) {
+        const all = taken.get(item.toLowerCase()) ?? new Map<string, number>();
+        taken.set(item.toLowerCase(), all.set(slug, (all.get(slug) ?? 0) + 1));
+      }
+    }
+  }
+  const give = slugs();
+  return rows(db, "SELECT i.*, (SELECT count(*) FROM wiki_drop d WHERE d.item = i.id) AS foes FROM wiki_item i ORDER BY i.name").map((it) => ({
+    slug: give(String(it.name)),
+    name: String(it.name),
+    kind: text(it.kind) as ItemOf["kind"],
+    foes: Number(it.foes),
+    taken: [...(taken.get(String(it.name).toLowerCase()) ?? [])],
+    source: String(it.source),
+  }));
+}
+
+function readPets(db: Database, maps: MapOf[]): Files["pets"] {
+  const { places, placeAt } = placesFrom(db, maps);
+  const stands = by(rows(db, "SELECT w.animal, w.level, a.location FROM area_animal w JOIN area a ON a.id = w.area ORDER BY w.level, a.location"), "animal");
+  const spots = Map.groupBy(rows(db, "SELECT * FROM animal_on_map WHERE tameable IS NOT NULL ORDER BY map, id"), (it) => String(it.tameable));
+  const give = slugs();
+  const pets = rows(db, "SELECT a.*, s.name AS fourth FROM animal a LEFT JOIN skill s ON s.id = a.each_fourth_attack ORDER BY a.name").map((it): PetOf => ({
+    slug: give(String(it.name)),
+    name: String(it.name),
+    family: text(it.family) ?? "other",
+    damage: String(it.damage_type),
+    damageIfDire: text(it.damage_type_if_dire),
+    attackTime: Number(it.attack_time),
+    fasterMove: Number(it.faster_move),
+    fourthAttack: text(it.fourth),
+    places: (stands.get(Number(it.id)) ?? []).map((row) => [placeAt(row.location), Number(row.level)]),
+    spots: (spots.get(String(it.name)) ?? []).map((row) => [Number(row.map), Number(row.level), Number(row.x), Number(row.y)]),
+    source: String(it.source),
+  }));
+  const evolutions = rows(db, "SELECT * FROM evolution ORDER BY name").map((it) => ({
+    name: String(it.name),
+    health: Number(it.health),
+    damage: [Number(it.least_damage), Number(it.most_damage)] as [number, number],
+  }));
+  return { places, evolutions, pets };
+}
+
+/** Opens both databases for as long as `use` takes. `home` is the folder of the repository. */
+async function withWorld<T>(home: string, use: (db: Database, world: World) => T | Promise<T>): Promise<T> {
+  const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
+  const files = await Promise.all(["world/world.db", "world/ground.db"].map((it) => readFile(join(home, it))));
+  const [db, ground] = files.map((it) => new sql.Database(it)) as [Database, Database];
+  try {
+    return await use(db, World.of(db, ground));
+  } finally {
+    db.close();
+    ground.close();
+  }
+}
+
+/** Everything that the pages of the database show. */
+export const readDatabase = (home: string): Promise<Files> => withWorld(home, filesFrom);
+
+function filesFrom(db: Database, world: World): Files {
+  const maps = readMaps(db, world);
+  const npcs = readNpcs(db, maps);
+  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps) };
+  return { ...all, names: namesOf(all), start: startOf(db, all) };
+}
+
+/** The map on the start page. */
+const EXAMPLE = "wajjun-bazaar";
+
+function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets }: Omit<Files, "names" | "start">): Files["start"] {
+  const { id, slug, name } = maps.find((it) => it.slug === EXAMPLE) ?? maps[0]!;
+  return {
+    counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length },
+    map: { id, slug, name, foes: foes.foes.flatMap((foe) => foe.spots.filter(([map, hard]) => map === id && hard === 1).map(([, , , x, y]): [number, number] => [x, y])) },
+    skills: rows(db, "SELECT id, name, profession, elite FROM skill WHERE list != 'monster' ORDER BY id").map((it) => [Number(it.id), String(it.name), text(it.profession), it.elite === 1 ? 1 : 0]),
+  };
+}
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** What the search goes by. */
+function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start">): Found[] {
+  const elites = foes.skills.filter((it) => it.elite && it.isForPlayers);
+  return [
+    ...maps.maps.map((it): Found => ["map", it.slug, it.name, [capital(it.what ?? "map"), it.region].filter(Boolean).join(", ")]),
+    ...foes.foes.map((it): Found => ["foe", it.slug, it.name, [it.boss ? "Boss" : "Foe", it.profession, it.creature?.toLowerCase()].filter(Boolean).join(", ")]),
+    ...elites.map((it): Found => ["elite", slugOf(it.name), it.name, ["Elite skill", it.profession].filter(Boolean).join(", ")]),
+    ...items.items.map((it): Found => ["item", it.slug, it.name, it.kind ? capital(it.kind === "unique" ? "unique item" : it.kind) : "Item"]),
+    ...pets.pets.map((it): Found => ["pet", it.slug, it.name, `Pet, ${it.family}`]),
+    ...npcs.npcs.map((it): Found => ["npc", it.slug, it.name, capital(it.services[0] ?? "NPC")]),
+  ];
+}
+
+/** The same, and the ground of all maps by their numbers, without what cannot be reached. It takes about half a minute. */
+export const readAll = (home: string): Promise<{ files: Files; outlines: Map<number, Outline> }> =>
+  withWorld(home, async (db, world) => {
+    const files = filesFrom(db, world);
+    const outlines = new Map<number, Outline>();
+    for (const { id, hasGround } of files.maps.maps) {
+      if (!hasGround) continue;
+      const { pieces, beyond } = await world.load(id);
+      const outline = outlineOf([...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece));
+      if (outline) outlines.set(id, outline);
+    }
+    return { files, outlines };
+  });

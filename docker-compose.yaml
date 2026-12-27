@@ -1,9 +1,9 @@
-# The build editor with its simulation, and the map viewer, on a server with Coolify: docs/hosting.md
+# The website with all its tools, on a server with Coolify: docs/hosting.md
 services:
   pages:
     build:
       context: .
-      dockerfile: tools/build-editor/Dockerfile
+      dockerfile: tools/website/Dockerfile
     environment:
       # Coolify makes it up: an address for port 8080
       - SERVICE_URL_PAGES_8080

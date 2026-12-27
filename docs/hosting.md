@@ -1,6 +1,7 @@
-# Build editor and map viewer on a server
+# The website on a server
 
-`docker-compose.yaml` builds one container with both: the build editor with its simulation at `/`, and the map viewer at `/maps/`. It is made for
+`docker-compose.yaml` builds one container with the whole website: a start page at `/`, and an address for each tool, such as `/build-editor` and
+`/map-viewer`. Links from before, to `/maps/` and to a team at `/`, still lead to the right page. It is made for
 [Coolify](https://coolify.io), and works with Docker alone too.
 
 ## With Coolify
@@ -11,7 +12,7 @@
 3. Under **Domains**, give the service `pages` your address with the port of the container behind it, such as `https://builds.example.com:8080`.
    The port is only for Coolify: the page is opened without it. Coolify makes an address up if you have a wildcard domain.
 4. **Deploy**. The first time takes some minutes, because the simulation is compiled there for the browsers. At the
-   end it checks that all files for a simulation are there. If one is missing, the deployment fails and the old pages stay.
+   end it makes the files for the pages of the database, which takes half a minute, and checks that all files for a simulation are there. If one is missing, the deployment fails and the old pages stay.
 
 Steps and names are those of the [Coolify documentation](https://coolify.io/docs/applications/build-packs/docker-compose).
 
@@ -34,7 +35,7 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
 `npm run dev`, the page lets `mcp simulate` play instead: it is faster, and needs no compiler for WebAssembly. Both give the same runs.
 
 - **What is loaded**: the program and the database once, 8 MB, and up to 0.3 MB for each map. The browser keeps them, and asks each time whether
-  they have changed. The server makes them from the files in `world/` when somebody asks for them first: `tools/build-editor/server/browser.ts`.
+  they have changed. The server makes them from the files in `world/` when somebody asks for them first: `tools/website/server/browser.ts`.
 - **How fast**: a run takes about one and a half times as long as `mcp simulate` on the same computer. As many play at once as there are cores
   without one, up to 8, and 2 on phones and tablets.
 - **Memory**: 100 to 200 MB for each run that plays at the same time.

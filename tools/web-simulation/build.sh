@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles the simulation for the browser: target/wasm32-wasip1/release/simulation.wasm. The page of tools/build-editor hands it out.
+# Compiles the simulation for the browser: target/wasm32-wasip1/release/simulation.wasm. The server of tools/website hands it out.
 #
 # On Debian and Ubuntu it needs: apt-get install clang llvm wasi-libc
 # SQLite is written in C, so this compiles it with clang. On Windows it can run in WSL.

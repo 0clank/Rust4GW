@@ -1,0 +1,202 @@
+// What the pages of the database know, as the server makes it from world/world.db and world/ground.db: server/database.ts.
+
+import type { What } from "../map-viewer/names";
+
+export interface MapOf {
+  /** The number of the game. */
+  id: number;
+  /** Its part of an address, such as `wajjun-bazaar`. */
+  slug: string;
+  name: string;
+  /** Tells maps with the same name apart. */
+  what: What | null;
+  region: string | null;
+  campaign: string | null;
+  /** The key of its continent in the map viewer, such as `cantha`. */
+  continent: string | null;
+  /** How many foes were recorded in each mode. */
+  foes: { normal: number; hard: number };
+  hasGround: boolean;
+}
+
+export interface Maps {
+  maps: MapOf[];
+}
+
+/** Where something is by the wiki. `map` is missing if the game has no number for it here. */
+export interface PlaceOf {
+  name: string;
+  map: number | null;
+}
+
+export interface SkillOf {
+  name: string;
+  profession: string | null;
+  elite: boolean;
+  /** Such as "Hex Spell". */
+  type: string;
+  /** Whether players can have it. The others are only for foes. */
+  isForPlayers: boolean;
+}
+
+/** Where it was seen: the map, 1 in hard mode and 0 in normal mode, the level, and X and Y. */
+export type Spot = [map: number, hard: 0 | 1, level: number, x: number, y: number];
+
+export interface FoeOf {
+  slug: string;
+  name: string;
+  profession: string | null;
+  secondary: string | null;
+  creature: string | null;
+  boss: boolean;
+  fleshy: boolean | null;
+  /** The level in normal mode, and in hard mode if the wiki has it. */
+  levels: [normal: number, hard: number | null][];
+  /** By their place in `skills`, and when it only has them sometimes, when. */
+  skills: [skill: number, onlyIf?: string][];
+  /** By their place in `places`: where the wiki has it. */
+  places: number[];
+  /** By their name in the list of items. */
+  drops: [item: string, onlyIf?: string][];
+  spots: Spot[];
+  /** Bosses from a list, whose places are only about right. */
+  about: { map: number; x: number; y: number; hardOnly: boolean; seldom: boolean; when: string[] }[];
+  armies: string[];
+  /** Against kinds of damage, as the wiki has it. */
+  armor: [damage: string, armor: number][];
+  /** The level that this armor is for. */
+  armorLevel: number | null;
+  /** Kinds of damage that do more and less to it. */
+  weak: string[];
+  resists: string[];
+  ranks: { normal: [string, number][]; hard: [string, number][] };
+  /** Its most usual health from recordings, for each level in hard mode. */
+  health: [level: number, health: number][];
+  note: string | null;
+  source: string;
+}
+
+export interface Level {
+  level: number;
+  health: number;
+  moreInHardMode: number;
+  armor: number;
+}
+
+export interface Foes {
+  skills: SkillOf[];
+  places: PlaceOf[];
+  levels: Level[];
+  foes: FoeOf[];
+}
+
+export interface ItemOf {
+  slug: string;
+  name: string;
+  kind: "unique" | "material" | "rare material" | null;
+  /** How many kinds of foes drop it. */
+  foes: number;
+  /** Who takes it for something, by their place in the list of NPCs, and for how many things. */
+  taken: [npc: string, things: number][];
+  source: string;
+}
+
+export interface Items {
+  items: ItemOf[];
+}
+
+export interface Ware {
+  kind: "sells" | "collector" | "crafts" | "armor" | "skill";
+  name: string;
+  details: string | null;
+  gold: number | null;
+  costs: [item: string, amount: number][];
+}
+
+export interface NpcOf {
+  slug: string;
+  name: string;
+  /** What it is most of all, as in the map viewer. */
+  kind: string;
+  /** All that it does, by the wiki. */
+  services: string[];
+  profession: string | null;
+  places: [place: number, onlyIf?: string][];
+  /** Where it was recorded: the map, X and Y. */
+  spots: [map: number, x: number, y: number][];
+  wares: Ware[];
+  quests: [name: string, gives: boolean][];
+  source: string | null;
+}
+
+export interface Npcs {
+  places: PlaceOf[];
+  npcs: NpcOf[];
+}
+
+export interface PetOf {
+  slug: string;
+  name: string;
+  /** Our own word for its kind, such as "cat". */
+  family: string;
+  damage: string;
+  damageIfDire: string | null;
+  attackTime: number;
+  /** Percent. */
+  fasterMove: number;
+  /** A skill that each fourth attack is. */
+  fourthAttack: string | null;
+  places: [place: number, level: number][];
+  spots: [map: number, level: number, x: number, y: number][];
+  source: string;
+}
+
+export interface Pets {
+  places: PlaceOf[];
+  evolutions: { name: string; health: number; damage: [least: number, most: number] }[];
+  pets: PetOf[];
+}
+
+/** The ground of a map from above. Y grows to the north, so it is upside down in a picture. */
+export interface Outline {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  /** For an SVG, in the X and Y of the map. */
+  path: string;
+}
+
+export type FoundKind = "map" | "foe" | "elite" | "item" | "pet" | "npc";
+
+/** What the search knows of one thing: its kind, its part of the address, its name, and some words that tell it from others. */
+export type Found = [kind: FoundKind, slug: string, name: string, about: string];
+
+/** What the start page shows of the database. */
+export interface Start {
+  counts: { maps: number; foes: number; items: number; pets: number; npcs: number };
+  /** An example for a picture: where its foes stand in hard mode. */
+  map: { id: number; slug: string; name: string; foes: [x: number, y: number][] };
+  /** Those that players can have, by the numbers of the game. */
+  skills: [id: number, name: string, profession: string | null, elite: 0 | 1][];
+}
+
+/** All files of the server with the types of what is in them. */
+export interface Files {
+  maps: Maps;
+  foes: Foes;
+  items: Items;
+  npcs: Npcs;
+  pets: Pets;
+  names: Found[];
+  start: Start;
+}
+
+/** All of them are below this address. */
+export const DATA = "/data/";
+
+const accents = /[\u0300-\u036f]/g;
+
+/** A name as it is in an address: "Sun, the Quivering" is `sun-the-quivering`. */
+export const slugOf = (name: string) =>
+  name.normalize("NFD").replace(accents, "").toLowerCase().replace(/['"]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

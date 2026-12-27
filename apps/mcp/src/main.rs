@@ -78,7 +78,7 @@ mcp simulated [N]
                another JSON bot, and --skills-in-order uses the skills of the player from 1 to 8 and not by the rules in
                skills, as sweeps of Python bots do. --stone gives the player summoning stones of a kind, such as
                LEGIONNAIRE_SUMMONING_CRYSTAL. --party takes a party with everything it wears and has eaten from a JSON file,
-               as the build editor in tools/build-editor writes them. --json prints statistics of each run, one line each, for
+               as the build editor in tools/website writes them. --json prints statistics of each run, one line each, for
                a program. MAP as for way
   playable     shows which maps, missions and farms can be simulated, with their foes in both modes: one line of JSON each, for a program
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what

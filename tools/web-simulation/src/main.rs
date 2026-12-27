@@ -1,5 +1,5 @@
 //! `mcp simulate` and `mcp playable` alone, small enough for a browser: `simulation MAP [OPTIONS]`, with the same options, and
-//! `simulation playable`. It is compiled to WebAssembly, and `tools/build-editor` gives it the files that it reads. See `docs/hosting.md`.
+//! `simulation playable`. It is compiled to WebAssembly, and `tools/website` gives it the files that it reads. See `docs/hosting.md`.
 
 use std::path::Path;
 use std::process::ExitCode;

@@ -1,4 +1,4 @@
-//! A party that somebody has put together, instead of one from a recording. The build editor in `tools/build-editor` writes these files.
+//! A party that somebody has put together, instead of one from a recording. The build editor in `tools/website` writes these files.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;

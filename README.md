@@ -41,29 +41,24 @@ cargo run -p mcp --release -- simulate "Jaya Bluffs" --runs 4
 
 [docs/recordings.md](docs/recordings.md#simulated-vanquishes) explains the options.
 
-## Build editor
+## Website
+
+One website with an address for each tool, made for the own computer and for a server: [tools/website](tools/website/README.md). To run it on
+your own computer, double-click `tools/website/start.cmd` on Windows.
+
+### Build editor
 
 It has all 1,330 skills that a player can use outside of PvP, template codes of the game, insignias, runes, weapon sets, pets,
 consumables, and builds from the [PvX wiki](https://gwpvx.fandom.com) to begin with. After a simulation it shows the replay on the
 map, damage, healing, energy, uptimes, skill rotations, and the last seconds before each death.
 
-To run it on your own computer, double-click `tools/build-editor/start.cmd` on Windows, or see its
-[README](tools/build-editor/README.md).
-
-## Map viewer
+### Map viewer
 
 ![Sunqua Vale in the map viewer: walkable ground, groups of foes with their patrols, NPCs, quests, shrines and exits](docs/images/map-viewer.png)
 
 It shows single maps and whole continents, flat or in 3D. A click on an NPC tells what it sells, collects or teaches, and which quests
 it has. Groups of foes are only there on maps that somebody has recorded.
-
-```bash
-cd tools/map-viewer
-npm install
-npm run dev
-```
-
-More is in its [README](tools/map-viewer/README.md).
+More is in its [README](tools/website/src/map-viewer/README.md).
 
 ## Bots
 

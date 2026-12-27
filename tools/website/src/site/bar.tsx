@@ -1,0 +1,401 @@
+// The bar at the top of every page: all tools, the map and the mode, the team, and the search. On a phone it opens as a menu.
+
+import { render, type ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import "./bar.css";
+import type { Found, MapOf } from "./data";
+import type { Glyph } from "./glyphs";
+import { load } from "./load";
+import { chooseTeam, linkTo, nameOfMap, openTeam, savedTeams, setNow, useNow, type Mode } from "./now";
+import { SHOWN, type ToolKey } from "./pages";
+import { addressOf, ALL_KINDS, find, HINT } from "./search";
+import { Sign } from "./ui";
+
+export const SIGNS: Record<ToolKey, Glyph> = {
+  "build-editor": "team",
+  "team-finder": "cup",
+  "map-viewer": "map",
+  "route-planner": "route",
+  "vanquish-guide": "book",
+  "farm-finder": "coins",
+  foes: "skull",
+  items: "bag",
+  pets: "paw",
+  npcs: "user",
+};
+
+const Mark = ({ size }: { size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="6" fill="#3a3348" />
+    <path d="M6 10h8v12H6z" fill="#6fd6bb" />
+    <path d="M18 10h8v12h-8z" fill="#e9b949" />
+  </svg>
+);
+
+/** What each page tells the bar. */
+export interface BarProps {
+  /** Missing on the start page. */
+  at?: ToolKey;
+  /** What a page does with another map. Without it, only the pages that are opened next know. */
+  choose?: (map: MapOf | null, mode: Mode) => void;
+  /** Pages that go on with the team say so, and the others do not show it. */
+  withTeam?: boolean;
+}
+
+const SEARCH = "site-search";
+/** Opens the search from somewhere else on the page. */
+export const openSearch = () => dispatchEvent(new Event(SEARCH));
+/** Is sent when another team was chosen in the bar. */
+export const TEAM = "site-team";
+
+/** All maps, as soon as they are there. */
+export function useMaps(): MapOf[] | null {
+  const [maps, setMaps] = useState<MapOf[] | null>(null);
+  useEffect(() => void load("maps").then((it) => setMaps(it.maps), () => setMaps([])), []);
+  return maps;
+}
+
+export function Bar({ at, choose, withTeam = false }: BarProps) {
+  const now = useNow();
+  const maps = useMaps();
+  const [shown, show] = useState<"menu" | "map" | "search" | null>(null);
+  const map = maps?.find((it) => it.slug === now.map) ?? null;
+  const change = (map: MapOf | null, mode: Mode) => {
+    setNow({ map: map?.slug ?? null, mode });
+    choose?.(map, mode);
+  };
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      show("search");
+    };
+    const open = () => show("search");
+    addEventListener("keydown", press);
+    addEventListener(SEARCH, open);
+    return () => {
+      removeEventListener("keydown", press);
+      removeEventListener(SEARCH, open);
+    };
+  }, []);
+
+  const tool = SHOWN.flatMap((it) => it.tools).find((it) => it.key === at);
+  const ofMap = map ? `${nameOfMap(map)}, ${now.mode}` : "Choose a map";
+  const close = () => show(null);
+  return (
+    <header class="site-bar">
+      <a class="site-home" href="/">
+        <Mark size={24} />
+        Rust4GW
+      </a>
+      <nav aria-label="Tools">
+        {SHOWN.map(({ name, tools }) => (
+          <div key={name} class={tools.some((it) => it.key === at) ? "site-group is-here" : "site-group"}>
+            <span>{name}</span>
+            <div>
+              {tools.map((it) => (
+                <a key={it.key} href={linkTo(it.key, null)} aria-current={it.key === at ? "page" : undefined}>
+                  {it.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+      <button type="button" class="site-short" aria-haspopup="dialog" onClick={() => show("menu")}>
+        <Mark size={28} />
+        {tool?.name ?? "Rust4GW"}
+        <Sign of="down" size={15} />
+      </button>
+      <span class="site-gap" />
+      <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => show("map")}>
+        <Sign of="map" size={14} />
+        <span>{ofMap}</span>
+        <Sign of="down" size={13} />
+      </button>
+      {withTeam && <TeamPick />}
+      <button type="button" class="site-find" aria-label={HINT} title={`${HINT} (Ctrl K)`} onClick={() => show("search")}>
+        <Sign of="search" size={16} />
+      </button>
+
+      <Dialog isOpen={shown === "menu"} close={close} label="Menu" kind="site-menu">
+        <div class="site-menu-top">
+          <Mark size={28} />
+          <b>Rust4GW</b>
+          <button type="button" aria-label="Close" onClick={close}>
+            <Sign of="close" size={18} />
+          </button>
+        </div>
+        <button
+          type="button"
+          class="site-field"
+          onClick={() => show("search")}
+        >
+          <Sign of="search" size={18} />
+          {HINT}
+        </button>
+        <a class="site-line" href="/" aria-current={at === undefined ? "page" : undefined}>
+          Start page
+        </a>
+        {SHOWN.map(({ name, tools }) => (
+          <div key={name}>
+            <h2>{name}</h2>
+            <div class="site-tools">
+              {tools.map((it) => (
+                <a key={it.key} class="site-line" href={linkTo(it.key, null)} aria-current={it.key === at ? "page" : undefined}>
+                  <Sign of={SIGNS[it.key]} size={18} />
+                  {it.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div class="site-now">
+          <button
+            type="button"
+            onClick={() => show("map")}
+          >
+            <span>Map</span>
+            <b>{map ? ofMap : "None"}</b>
+            <i>Change</i>
+          </button>
+          <a href="/build-editor">
+            <span>Team</span>
+            <b>{openTeam() ?? "None"}</b>
+            <i>Change</i>
+          </a>
+        </div>
+      </Dialog>
+      <Dialog isOpen={shown === "map"} close={close} label="Map" kind="site-search">
+        <MapPicker
+          maps={maps ?? []}
+          map={map}
+          mode={now.mode}
+          change={(map, mode, isDone) => {
+            change(map, mode);
+            if (isDone) close();
+          }}
+        />
+      </Dialog>
+      <Dialog isOpen={shown === "search"} close={close} label="Search" kind="site-search">
+        <Search />
+      </Dialog>
+    </header>
+  );
+}
+
+/** Closes with a click beside it or Escape. What is inside begins anew each time it opens. */
+function Dialog(props: { isOpen: boolean; close: () => void; label: string; kind: string; children: ComponentChildren }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const { isOpen } = props;
+  useLayoutEffect(() => {
+    if (isOpen) box.current?.showModal();
+    else box.current?.close();
+  }, [isOpen]);
+  return (
+    <dialog
+      ref={box}
+      class={props.kind}
+      aria-label={props.label}
+      onClose={props.close}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) props.close();
+      }}
+    >
+      {isOpen && <div class="site-inside">{props.children}</div>}
+    </dialog>
+  );
+}
+
+/** A field with a list below it. The arrow keys go through the list, and Enter opens what is chosen. */
+function Finder<T>(props: {
+  label: string;
+  hint: string;
+  results: (text: string) => { key: string; it: T; name: string; about: string }[];
+  open: (it: T) => void;
+  link?: (it: T) => string;
+  empty: (text: string) => string;
+  children?: ComponentChildren;
+}) {
+  const [text, setText] = useState("");
+  const [chosen, setChosen] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const found = useMemo(() => props.results(text), [text, props.results]);
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [chosen]);
+  const at = Math.min(chosen, found.length - 1);
+  return (
+    <>
+      <label class="site-field">
+        <Sign of="search" size={18} />
+        <input
+          ref={input}
+          type="search"
+          aria-label={props.label}
+          placeholder={props.hint}
+          autocomplete="off"
+          spellcheck={false}
+          value={text}
+          onInput={(event) => {
+            setText(event.currentTarget.value);
+            setChosen(0);
+          }}
+          onKeyDown={(event) => {
+            const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+            if (step !== 0) {
+              event.preventDefault();
+              setChosen(Math.max(0, Math.min(found.length - 1, at + step)));
+            }
+            const own = found[at];
+            if (event.key === "Enter" && own) {
+              event.preventDefault();
+              props.open(own.it);
+            }
+          }}
+        />
+      </label>
+      {props.children}
+      {found.length === 0 && <p class="site-empty">{props.empty(text)}</p>}
+      <ul ref={list}>
+        {found.map(({ key, it, name, about }, index) => {
+          const inside = (
+            <>
+              <b>{name}</b>
+              <span>{about}</span>
+            </>
+          );
+          const current = index === at ? ("true" as const) : undefined;
+          return (
+            <li key={key}>
+              {props.link ? (
+                <a href={props.link(it)} aria-current={current}>
+                  {inside}
+                </a>
+              ) : (
+                <button type="button" aria-current={current} onClick={() => props.open(it)}>
+                  {inside}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+const MOST_FOUND = 40;
+
+function Search() {
+  const [names, setNames] = useState<Found[] | null>(null);
+  const [failed, setFailed] = useState("");
+  useEffect(() => void load("names").then(setNames, (error: unknown) => setFailed(String(error))), []);
+  const results = useMemo(
+    () => (text: string) =>
+      find(names ?? [], text, MOST_FOUND).map((it) => ({ key: `${it[0]} ${it[1]}`, it, name: it[2], about: it[3] })),
+    [names],
+  );
+  const empty = (text: string) => {
+    if (failed) return `The names could not be loaded. ${failed}`;
+    if (text.trim().length < 2) return `${ALL_KINDS}: write at least two letters.`;
+    return names ? `Nothing is called "${text}".` : "Loading the names";
+  };
+  return (
+    <Finder
+      label="Search"
+      hint={HINT}
+      results={results}
+      open={(it) => location.assign(addressOf(it))}
+      link={addressOf}
+      empty={empty}
+    />
+  );
+}
+
+function MapPicker(props: { maps: MapOf[]; map: MapOf | null; mode: Mode; change: (map: MapOf | null, mode: Mode, isDone: boolean) => void }) {
+  const { maps, map, mode, change } = props;
+  const results = useMemo(
+    () => (text: string) => {
+      const wanted = text.trim().toLowerCase();
+      const foes = (it: MapOf) => it.foes[mode];
+      return maps
+        .filter((it) => it.name.toLowerCase().includes(wanted) || it.region?.toLowerCase().includes(wanted) || String(it.id) === wanted)
+        .sort((a, b) => Number(foes(b) > 0) - Number(foes(a) > 0) || a.name.localeCompare(b.name))
+        .slice(0, 80)
+        .map((it) => ({
+          key: String(it.id),
+          it,
+          name: nameOfMap(it),
+          about: [it.region, foes(it) > 0 ? `${foes(it)} foes` : ""].filter(Boolean).join(", "),
+        }));
+    },
+    [maps, mode],
+  );
+  return (
+    <Finder label="Find a map" hint="Name of a map or a region" results={results} open={(it) => change(it, mode, true)} empty={() => (maps.length === 0 ? "Loading the maps" : "No map is called so.")}>
+      <div class="site-modes" role="group" aria-label="Mode">
+        {(["normal", "hard"] as const).map((it) => (
+          <button key={it} type="button" aria-pressed={it === mode} onClick={() => change(map, it, false)}>
+            {it === "hard" ? "Hard mode" : "Normal mode"}
+          </button>
+        ))}
+        {map && (
+          <button type="button" onClick={() => change(null, mode, true)}>
+            No map
+          </button>
+        )}
+      </div>
+    </Finder>
+  );
+}
+
+function TeamPick() {
+  const [isOpen, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const [name, setName] = useState(openTeam);
+  const saved = savedTeams();
+  return (
+    <>
+      <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Sign of="team" size={14} />
+        <span>{name ?? "Choose a team"}</span>
+        <Sign of="down" size={13} />
+      </button>
+      <Dialog isOpen={isOpen} close={close} label="Team" kind="site-search">
+        <p class="site-empty">
+          {saved.length === 0 ? "Teams that you save in the build editor are here." : "Your saved teams. The one that you choose is open in the build editor as well."}
+        </p>
+        <ul>
+          {saved.map((it) => (
+            <li key={it.name}>
+              <button
+                type="button"
+                aria-current={it.name === name ? "true" : undefined}
+                onClick={() => {
+                  chooseTeam(it.name);
+                  setName(it.name);
+                  close();
+                  dispatchEvent(new Event(TEAM));
+                }}
+              >
+                <b>{it.name}</b>
+              </button>
+            </li>
+          ))}
+          <li>
+            <a href="/build-editor">
+              <b>Open the build editor</b>
+            </a>
+          </li>
+        </ul>
+      </Dialog>
+    </>
+  );
+}
+
+/** For the map viewer, which is not made of components. */
+export function putBar(place: Element, props: BarProps) {
+  render(<Bar {...props} />, place);
+}
+

@@ -46,7 +46,7 @@ our own words.
 
 ## PvX wiki
 
-The builds and teams that the build editor offers (`tools/build-editor/src/presets.json`) are from the
+The builds and teams that the build editor offers (`tools/website/src/build-editor/presets.json`) are from the
 [PvX wiki](https://gwpvx.fandom.com), and each links its page. Only facts were taken: skills, attributes, gear and names, none of its texts
 and pictures.
 
@@ -66,7 +66,7 @@ License 1.1, see `apps/bot/fonts/LICENSE.txt`. The files are those of version 2.
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from
 [GWToolboxpp](https://github.com/gwdevhub/GWToolboxpp), by way of BotsHub. How `Gw.dat` and the ground of the maps in it are
 read (`crates/gw-record/src/landscape`), and the list of the maps there (`maps.txt`), are ported from it directly.
-So is the list of the exits of each map in the map viewer (`tools/map-viewer/src/portals.json`), from its `portal_connections.json`.
+So is the list of the exits of each map in the map viewer (`tools/website/src/map-viewer/portals.json`), from its `portal_connections.json`.
 Which exit leads to which map (`crates/gw-data/src/connections.txt`) is from its `portal_connections.json`.
 The map viewer shows it too.
 

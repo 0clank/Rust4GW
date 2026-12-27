@@ -1,0 +1,69 @@
+// What the pages of the database load. Making it takes half a minute, so it is kept in a folder until one of the databases changes.
+// The container makes it while it is built, and the own computer when the page is started.
+
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
+import { asPacked, type Packed } from "./browser.ts";
+import { readAll } from "./database.ts";
+
+const FOLDER = "tools/website/prepared";
+const SOURCES = ["world/world.db", "world/ground.db"];
+/** Higher after each change of what is in the files. */
+const VERSION = 3;
+/** Says which databases the files are from. */
+const FROM = "from.txt";
+
+const pack = promisify(gzip);
+
+async function sourcesOf(home: string): Promise<string> {
+  const all = await Promise.all(SOURCES.map((it) => stat(join(home, it))));
+  // A container only keeps the seconds
+  return [VERSION, ...all.map((it) => `${it.size} ${Math.floor(it.mtimeMs / 1000)}`)].join("\n");
+}
+
+/** Makes the files unless they are there. `home` is the folder of the repository. */
+export async function prepare(home: string): Promise<void> {
+  const folder = join(home, FOLDER);
+  const from = await sourcesOf(home);
+  if ((await readFile(join(folder, FROM), "utf8").catch(() => "")) === from) return;
+  const { files, outlines } = await readAll(home);
+  const made = new Map<string, unknown>(Object.entries(files));
+  for (const [map, outline] of outlines) made.set(`outlines-${map}`, outline);
+  // All maps of a continent at once, by their numbers
+  const continents = Map.groupBy(files.maps.maps.filter((it) => outlines.has(it.id)), (it) => it.continent);
+  for (const [key, maps] of continents) {
+    if (key) made.set(`outlines-${key}`, Object.fromEntries(maps.map(({ id }) => [id, outlines.get(id)])));
+  }
+  // Whoever reads them meanwhile still gets the old ones
+  const fresh = `${folder}-new`;
+  await rm(fresh, { recursive: true, force: true });
+  await mkdir(fresh, { recursive: true });
+  for (const [name, content] of made) await writeFile(join(fresh, `${name}.json.gz`), await pack(JSON.stringify(content)));
+  await writeFile(join(fresh, FROM), from);
+  await rm(folder, { recursive: true, force: true });
+  await rename(fresh, folder);
+}
+
+/** The files by their address, such as `foes.json` or `outlines-239.json`. `null` if there is none with this name. */
+export function preparedFiles(home: string): (name: string) => Promise<Packed | null> {
+  let made: { from: string; done: Promise<void>; files: Map<string, Promise<Packed | null>> } | null = null;
+  return async (name) => {
+    if (!/^[a-z0-9-]+\.json$/.test(name)) return null;
+    const from = await sourcesOf(home);
+    if (made?.from !== from) {
+      made = { from, done: prepare(home), files: new Map() };
+      made.done.catch(() => (made = null));
+    }
+    const { done, files } = made;
+    await done;
+    let file = files.get(name);
+    if (!file) {
+      const read = readFile(join(home, FOLDER, `${name}.gz`));
+      file = read.then((it) => asPacked("application/json", it), () => null);
+      files.set(name, file);
+    }
+    return file;
+  };
+}
