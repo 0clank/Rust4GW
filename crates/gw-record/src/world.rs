@@ -38,6 +38,7 @@ mod maps;
 mod npcs;
 mod party;
 mod pets;
+mod runs;
 mod skills;
 mod sql;
 mod wiki_npcs;
@@ -285,6 +286,8 @@ pub struct Added {
     pub new_animals: usize,
     /// Stays of which the numbers of the party are new.
     pub parties: usize,
+    /// Runs in hard mode of which the time and the loot are new.
+    pub runs: usize,
     /// One line for each map with new visits or new ground: what it had before and has then.
     pub maps: Vec<String>,
     /// Recordings that cannot be read, and why.
@@ -295,14 +298,15 @@ impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals, the party of {} visits",
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals, the party of {} visits, the loot of {} runs",
             self.visits,
             self.new_groups,
             self.new_kinds,
             self.npcs,
             self.new_doors,
             self.new_animals,
-            self.parties
+            self.parties,
+            self.runs
         )?;
         for map in &self.maps {
             write!(out, "\n  {map}")?;
@@ -527,7 +531,7 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     let known = std::mem::take(&mut world.kinds);
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit; DELETE FROM seen_run;")
         .said()?;
     let mut added = Added::default();
     for stay in all {
@@ -1163,6 +1167,11 @@ impl World {
         added.new_doors += maps::add_doors(&self.db, &met).said()?;
         added.parties += usize::from(
             std::mem::take(&mut met.party)
+                .add(&self.db, met.map, met.name.as_deref(), &met.visit)
+                .said()?,
+        );
+        added.runs += usize::from(
+            std::mem::take(&mut met.haul)
                 .add(&self.db, met.map, met.name.as_deref(), &met.visit)
                 .said()?,
         );

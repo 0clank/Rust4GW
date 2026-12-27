@@ -9,6 +9,7 @@ use rusqlite::{Connection, Params};
 use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::party::Party;
+use super::runs::Haul;
 use super::{
     ARRIVING, EDGE_OF_SIGHT, JUMP, MOMENT, MOST_POINTS, PATROL, Point, QUIET_RUN, STEP, WALKING,
     distance,
@@ -115,6 +116,7 @@ pub(super) struct Met {
     pub doors: BTreeSet<u32>,
     pub animals: Animals,
     pub party: Party,
+    pub haul: Haul,
     /// The player, and where that is.
     me: Option<(u32, Option<(i32, i32)>)>,
     npcs: BTreeMap<u32, Person>,
@@ -252,6 +254,7 @@ impl Met {
             doors: BTreeSet::new(),
             animals: Animals::default(),
             party: Party::default(),
+            haul: Haul::default(),
             me: None,
             npcs: BTreeMap::new(),
             gone: Vec::new(),
@@ -263,6 +266,7 @@ impl Met {
     pub fn hears(&mut self, t: u64, what: &What) {
         self.animals.hears(what);
         self.party.hears(t, what);
+        self.haul.hears(t.saturating_sub(self.began), what);
         match what {
             What::Seen {
                 agent,

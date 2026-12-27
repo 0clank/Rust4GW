@@ -1649,6 +1649,50 @@ fn animal(agent: u32, side: &str, x: i32, name: Option<&str>) -> String {
     lines
 }
 
+/// When, of which kind and color, and how many.
+fn dropped(t: u64, agent: u32, kind: u32, rarity: u32, quantity: u32) -> String {
+    format!(
+        "{{\"t\":{t},\"is\":\"dropped\",\"agent\":{agent},\"model\":1,\"kind\":{kind},\"rarity\":{rarity},\"quantity\":{quantity},\"x\":0,\"y\":0}}\n"
+    )
+}
+
+fn counter(t: u64, killed: u32, left: u32) -> String {
+    format!("{{\"t\":{t},\"is\":\"vanquish\",\"killed\":{killed},\"left\":{left}}}\n")
+}
+
+#[test]
+fn a_run_is_stored_once_with_its_time_and_what_dropped() {
+    const COINS: u32 = 20;
+    const SWORD: u32 = 27;
+    let home = Home::new("runs");
+    let now = |home: &Home| {
+        let run = home.sql("SELECT map, seconds, dead_before, killed, still_left, coins FROM seen_run ORDER BY killed");
+        run + "\n" + &home.sql("SELECT rarity, count FROM seen_run_drop ORDER BY rarity")
+    };
+    // The bot was started again after two foes were dead. It walks on for a while after the last one
+    let run = ARRIVED.to_owned()
+        + &counter(100, 2, 30)
+        + &dropped(5_000, 7, COINS, 2621, 120)
+        + &dropped(6_000, 8, SWORD, 2624, 1)
+        + &counter(40_000, 10, 22)
+        + &dropped(61_000, 9, SWORD, 2624, 1)
+        + &dropped(62_000, 10, SWORD, 2621, 1)
+        + &counter(63_000, 12, 0)
+        + &dropped(64_000, 11, COINS, 2621, 5)
+        + &counter(99_000, 12, 0);
+    assert_eq!(home.add(1, &run).runs, 1);
+    let known = now(&home);
+    assert!(known.contains("\n239\t63\t2\t10\t0\t125\n"), "{known}");
+    assert!(known.ends_with("\ngold\t2\nwhite\t1"), "{known}");
+    // The same again, and one who only walked through
+    assert_eq!(home.add(1, &run).runs, 0);
+    let walk = ARRIVED.to_owned() + &counter(100, 0, 30) + &counter(9_000, 0, 41);
+    assert_eq!(home.add(2, &walk).runs, 0);
+    assert_eq!(now(&home), known);
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(now(&home), known);
+}
+
 #[test]
 fn each_animal_is_stored_once_and_not_as_a_foe() {
     let home = Home::new("animals");
@@ -2038,7 +2082,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE wiki_picture; DROP TABLE wiki_drop; DROP TABLE wiki_item; DROP TABLE foe_army; DROP TABLE character_level; DROP TABLE attribute_cost; DROP TABLE title_rank; DROP TABLE blessing; DROP TABLE weapon_attribute; DELETE FROM rule WHERE name IN ('energy_of_energy_storage', 'highest_rank', 'damage_without_the_ranks_divided_by'); ALTER TABLE weapon DROP COLUMN energy_without_the_ranks; DROP TABLE numbers_only; DROP TABLE spawn_speed; ALTER TABLE spawn_group DROP COLUMN watched; DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE evolution; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE seen_run_drop; DROP TABLE seen_run; DROP TABLE wiki_picture; DROP TABLE wiki_drop; DROP TABLE wiki_item; DROP TABLE foe_army; DROP TABLE character_level; DROP TABLE attribute_cost; DROP TABLE title_rank; DROP TABLE blessing; DROP TABLE weapon_attribute; DELETE FROM rule WHERE name IN ('energy_of_energy_storage', 'highest_rank', 'damage_without_the_ranks_divided_by'); ALTER TABLE weapon DROP COLUMN energy_without_the_ranks; DROP TABLE numbers_only; DROP TABLE spawn_speed; ALTER TABLE spawn_group DROP COLUMN watched; DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE evolution; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
