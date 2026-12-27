@@ -1,6 +1,7 @@
 //! The map in the window: the ground, the way of the party and the foes that were seen.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui::{
     AnyElement, App, Bounds, ContentMask, Context, Corners, Div, PathBuilder, Pixels, Point,
@@ -8,10 +9,12 @@ use gpui::{
 };
 use gw_core::Position;
 use gw_data::maps;
+use gw_record::Side;
 use image::{Frame, RgbaImage};
 
 use crate::landscape::Landscape;
 use crate::lookout::{Foe, Seen};
+use crate::replay::{Moment, Replay};
 use crate::steps::Route;
 use crate::style::{self, Look, button, pane, pane_head, small};
 use crate::view::HubView;
@@ -21,6 +24,8 @@ const AROUND: f32 = 11_000.;
 const FOE: u32 = 0xff8f79;
 const KILLED: u32 = 0xb3aac6;
 const HERO: u32 = 0xe9e4f2;
+/// Spirits, minions, NPCs and animals.
+const OTHER: u32 = 0x7fb2e8;
 
 /// What lies on the ground.
 #[derive(Clone)]
@@ -28,6 +33,12 @@ enum Shown {
     Run(Box<Seen>),
     /// Where the bot will go.
     Route(Vec<Position>),
+    /// Out of a recording, with the whole way. The health of foes is only shown from close by.
+    Replay {
+        moment: Box<Moment>,
+        way: Vec<Position>,
+        is_close: bool,
+    },
 }
 
 /// The picture that was handed to the graphics card, and what it was made from.
@@ -90,6 +101,69 @@ impl HubView {
         let shown = draw(ground, image, Shown::Route(points), None, said);
         let head = pane_head("Its way").child(small(name).flex_1().min_w_0().truncate());
         Some(pane().child(head).child(field(Some(shown), None)))
+    }
+
+    /// A recording at this moment. `None` while it is read.
+    pub fn replay_map(
+        &mut self,
+        replay: Option<&Replay>,
+        now: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let moment = self.hub.moment(now);
+        let moment = moment.map(|(moment, ground)| (moment, ground.cloned()));
+        let (why_not, note) = match (replay, &moment) {
+            (None, _) => (Some("Reading the recording..."), None),
+            (_, None) => (Some("Nobody was on a map."), None),
+            (_, Some((_, None))) => (Some("Drawing the map..."), None),
+            (_, Some((_, Some(ground)))) => {
+                let note = "The ground of this map is not known";
+                (None, ground.is_unknown.then_some(note))
+            }
+        };
+        let label = if self.whole_map {
+            "Around the player"
+        } else {
+            "Whole map"
+        };
+        let zoom = button("replay-zoom", label, Look::Quiet, why_not.is_none())
+            .on_click(Self::on_replay(cx, |this| this.whole_map ^= true));
+        let head = pane_head("Map")
+            .child(
+                small(note.unwrap_or_default())
+                    .flex_1()
+                    .min_w_0()
+                    .truncate(),
+            )
+            .when(!self.is_narrow, |head| {
+                head.child(legend(FOE, "Foe"))
+                    .child(legend(KILLED, "Killed"))
+                    .child(legend(HERO, "Party"))
+                    .child(legend(OTHER, "Others"))
+            })
+            .child(zoom);
+        let shown = moment.and_then(|(moment, ground)| Some((moment, ground?)));
+        let shown = shown.zip(replay).map(|((moment, ground), replay)| {
+            let name = maps::display_name(moment.seen.map).unwrap_or("this map");
+            let said = said(name, &moment.seen);
+            let image = self.picture(&ground.picture, window, cx);
+            let around = (!self.whole_map).then_some(moment.seen.player);
+            let scene = self.hub.playback().map(|it| replay.scene_at(it.at(now)));
+            let scene = scene.and_then(|place| replay.scenes.get(place));
+            let shown = Shown::Replay {
+                moment: Box::new(moment),
+                way: scene.map(|it| it.way().collect()).unwrap_or_default(),
+                is_close: around.is_some(),
+            };
+            draw(ground.picture, image, shown, around, said)
+        });
+        let why_not = why_not.map(str::to_owned);
+        div()
+            .flex()
+            .flex_col()
+            .child(head)
+            .child(field(shown, why_not))
     }
 
     /// Only one is kept: the last one leaves the graphics card.
@@ -171,6 +245,24 @@ fn draw(
             window.with_content_mask(Some(ContentMask { bounds }), |window| match &shown {
                 Shown::Run(seen) => paint_run(seen, at, window),
                 Shown::Route(points) => paint_route(points, at, window),
+                Shown::Replay {
+                    moment,
+                    way,
+                    is_close,
+                } => {
+                    line(way.iter().map(|it| at(*it)), 2., HERO << 8 | 0x50, window);
+                    for (place, side) in &moment.others {
+                        let wide = if *side == Side::Animal { 4. } else { 5. };
+                        dot(at(*place), wide, OTHER, 1., window);
+                    }
+                    if let Some(target) = moment.target {
+                        ring(at(target), 17., window);
+                    }
+                    paint_run(&moment.seen, at, window);
+                    for (place, health) in moment.wounded.iter().filter(|_| *is_close) {
+                        health_bar(at(*place), *health, window);
+                    }
+                }
             });
         },
     );
@@ -218,6 +310,33 @@ fn dot(at: Point<Pixels>, wide: f32, color: u32, line: f32, window: &mut Window)
         dark,
         Default::default(),
     ));
+}
+
+fn ring(at: Point<Pixels>, wide: f32, window: &mut Window) {
+    window.paint_quad(quad(
+        Bounds::centered_at(at, size(px(wide), px(wide))),
+        px(wide / 2.),
+        gpui::transparent_black(),
+        px(1.5),
+        rgb(style::ELITE),
+        Default::default(),
+    ));
+}
+
+/// Above a foe that has lost some.
+fn health_bar(at: Point<Pixels>, percent: u8, window: &mut Window) {
+    const WIDE: f32 = 20.;
+    let left = at + point(px(-WIDE / 2.), px(-12.));
+    let part = WIDE * f32::from(percent.min(100)) / 100.;
+    let mut bar = |wide: f32, color: u32| {
+        let bounds = Bounds {
+            origin: left,
+            size: size(px(wide), px(3.)),
+        };
+        window.paint_quad(gpui::fill(bounds, rgb(color)));
+    };
+    bar(WIDE, style::MAP);
+    bar(part, FOE);
 }
 
 fn line(points: impl Iterator<Item = Point<Pixels>>, wide: f32, color: u32, window: &mut Window) {

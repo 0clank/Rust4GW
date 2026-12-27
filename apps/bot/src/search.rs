@@ -39,6 +39,11 @@ impl Search {
         &self.text.all
     }
 
+    pub fn set(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.clear(cx);
+        self.text.put(None, text);
+    }
+
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.text = Text::default();
         cx.notify();

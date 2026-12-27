@@ -18,6 +18,7 @@ use crate::hub::{Client, Hub};
 use crate::list::{BotList, Group};
 use crate::log::{Kind, Line, clock};
 use crate::map_view::Picture;
+use crate::recordings_view::RecordingsPage;
 use crate::search::Search;
 use crate::settings::GameChoice;
 use crate::style::{
@@ -71,6 +72,8 @@ pub enum Page {
     Log,
     Statistics,
     Record,
+    /// In place of everything below the top line.
+    Recordings,
     Settings,
     Teams,
     Items,
@@ -91,7 +94,7 @@ impl Page {
 pub struct HubView {
     pub hub: Hub,
     pub page: Page,
-    focus: FocusHandle,
+    pub focus: FocusHandle,
     left: ScrollHandle,
     /// Of the page that is shown, and which one that is.
     right: ScrollHandle,
@@ -124,7 +127,8 @@ pub struct HubView {
     pub picture: Option<Picture>,
     /// By the width of the window: see [`WIDE`] and [`NARROW`].
     pub is_wide: bool,
-    is_narrow: bool,
+    pub is_narrow: bool,
+    pub recordings: RecordingsPage,
     /// In a narrow window, the list takes the place of the page.
     shows_list: bool,
     is_closing: bool,
@@ -239,6 +243,7 @@ impl HubView {
             picture: None,
             is_wide: true,
             is_narrow: false,
+            recordings: RecordingsPage::new(cx),
             shows_list: false,
             is_closing: false,
         }
@@ -364,12 +369,14 @@ impl HubView {
 
     /// The line above everything else: which game, and what is not about the selected bot.
     fn top(&self, cx: &Context<Self>) -> Div {
-        let list = self.is_narrow.then(|| {
+        let is_apart = self.page.is_settings() || self.page == Page::Recordings;
+        let has_list = self.is_narrow && self.page != Page::Recordings;
+        let list = has_list.then(|| {
             let label = if self.shows_list { "Back" } else { "Bots" };
             button("show-list", label, Look::Plain, true)
                 .on_click(Self::on_view(cx, |this| this.shows_list ^= true))
         });
-        let settings = match self.page.is_settings() {
+        let settings = match is_apart {
             // Without room for more in a narrow window
             true => button(
                 "settings",
@@ -398,19 +405,37 @@ impl HubView {
         } else {
             "Record a bot"
         };
-        let record = button("page-record", label, Look::Plain, true)
-            .aria_label("Record a bot by playing")
-            .when(self.page == Page::Record, |this| {
-                this.text_color(rgb(style::ACCENT))
-            })
-            .on_click(Self::on_view(cx, |this| {
-                this.leave_settings();
-                this.open_page(Page::Record);
-                this.shows_list = false;
-            }));
+        // The recordings have a button "Record" themselves, which does something else
+        let record = (self.page != Page::Recordings).then(|| {
+            button("page-record", label, Look::Plain, true)
+                .aria_label("Record a bot by playing")
+                .when(self.page == Page::Record, |this| {
+                    this.text_color(rgb(style::ACCENT))
+                })
+                .on_click(Self::on_view(cx, |this| {
+                    this.leave_settings();
+                    this.open_page(Page::Record);
+                    this.shows_list = false;
+                }))
+        });
+        // It shows from everywhere that the user is being recorded
+        let time = self.hub.recorded_play_time();
+        let is_recorded = time.is_some();
+        let label = time.map_or("Recordings".to_owned(), |time| format!("Recording {time}"));
+        let recordings = (self.page != Page::Recordings || is_recorded).then(|| {
+            button("page-recordings", label, Look::Plain, true)
+                .when(is_recorded, |this| this.text_color(rgb(style::RED)))
+                .on_click(Self::on_view(cx, |this| {
+                    this.leave_settings();
+                    this.open_page(Page::Recordings);
+                    this.shows_list = false;
+                }))
+        });
         div()
             .flex_none()
-            .h(px(40.))
+            .min_h(px(40.))
+            .py(px(if self.is_narrow { GAP } else { 0. }))
+            .flex_wrap()
             .px(px(GAP))
             .flex()
             .items_center()
@@ -418,7 +443,8 @@ impl HubView {
             .children(list)
             .child(self.games(cx))
             .child(div().flex_1())
-            .child(record)
+            .children(record)
+            .children(recordings)
             .child(settings)
     }
 
@@ -579,6 +605,7 @@ impl HubView {
             Page::Loot => self.hub.read_loot(),
             Page::Teams => self.show_teams(),
             Page::Presets => self.hub.read_presets(),
+            Page::Recordings => self.hub.read_recordings(),
             _ => {}
         }
     }
@@ -589,7 +616,7 @@ impl HubView {
     }
 
     fn leave_settings(&mut self) {
-        if self.page.is_settings() {
+        if self.page.is_settings() || self.page == Page::Recordings {
             self.page = Page::Bot;
             self.hub.change_own_options(false);
         }
@@ -705,6 +732,8 @@ impl HubView {
             }
             Page::Statistics => ("statistics page".into(), self.stats_page(cx)),
             Page::Record => ("record page".into(), self.record_page(cx)),
+            // It has the whole window
+            Page::Recordings => return div().into_any_element(),
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
@@ -807,7 +836,10 @@ impl Render for HubView {
         (self.is_wide, self.is_narrow) = (width >= px(WIDE), width < px(NARROW));
         let shows_list = !self.is_narrow || self.shows_list;
         let shows_page = !self.is_narrow || !self.shows_list;
-        let has_side = self.is_wide && !self.page.is_settings();
+        let is_list = self.page == Page::Recordings;
+        let shows_list = shows_list && !is_list;
+        let shows_page = shows_page && !is_list;
+        let has_side = self.is_wide && !self.page.is_settings() && !is_list;
         let closing = self
             .is_closing
             .then_some("Stopping the bots before the window closes.");
@@ -830,11 +862,20 @@ impl Render for HubView {
                 this.move_focus(false, window, cx);
             }))
             .on_action(cx.listener(|this, _: &FindBot, window, cx| {
-                window.focus(&this.search.read(cx).focus.clone(), cx);
+                let search = match this.page {
+                    Page::Recordings => &this.recordings.search,
+                    _ => &this.search,
+                };
+                window.focus(&search.read(cx).focus.clone(), cx);
                 cx.notify();
             }))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 match event.keystroke.key.as_str() {
+                    key if this.page == Page::Recordings => {
+                        if this.replay_key(key, window) {
+                            cx.notify();
+                        }
+                    }
                     "pageup" => this.turn_page(false, cx),
                     "pagedown" => this.turn_page(true, cx),
                     _ => {}
@@ -882,14 +923,19 @@ impl Render for HubView {
                     .flex_1()
                     .min_h_0()
                     .px(px(GAP))
-                    .pb(px(if has_side { 0. } else { GAP }))
+                    .pb(px(if self.is_wide && (has_side || is_list) {
+                        0.
+                    } else {
+                        GAP
+                    }))
                     .flex()
                     .gap(px(GAP))
                     .children(shows_list.then(|| self.left_side(window, cx)))
                     .children(shows_page.then(|| self.middle(window, cx)))
-                    .children(has_side.then(|| self.side(cx))),
+                    .children(has_side.then(|| self.side(cx)))
+                    .children(is_list.then(|| self.recordings_page(window, cx))),
             )
-            .children(has_side.then(|| self.footer()))
+            .children((has_side || (is_list && self.is_wide)).then(|| self.footer()))
     }
 }
 
@@ -915,7 +961,7 @@ impl HubView {
 
     /// The settings are not about the bot, so its keys do nothing there.
     fn takes_keys(&self) -> bool {
-        !self.page.is_settings()
+        !self.page.is_settings() && self.page != Page::Recordings
     }
 }
 
@@ -929,7 +975,7 @@ fn note(text: String) -> AnyElement {
         .into_any_element()
 }
 
-fn log_line(line: &Line) -> Div {
+pub fn log_line(line: &Line) -> Div {
     let (word, color) = style::log_kind(line.kind);
     let is_problem = matches!(line.kind, Kind::Message(Level::Warning | Level::Error));
     let is_main = matches!(line.kind, Kind::Begin | Kind::Step | Kind::Finished);

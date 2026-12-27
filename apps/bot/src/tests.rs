@@ -38,6 +38,8 @@ use crate::worker::Message;
 mod options;
 mod own_options;
 mod presets;
+mod recordings;
+mod replay;
 mod reset;
 mod teams;
 

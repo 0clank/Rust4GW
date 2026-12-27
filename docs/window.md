@@ -24,6 +24,7 @@ tools/window.sh scroll 1400 1000 10     # 10 lines down
 tools/window.sh key F5                  # starts the selected bot
 tools/window.sh size 420 800            # as narrow as a phone
 tools/window.sh stop
+RECORDINGS=/some/folder tools/window.sh start   # shows the recordings of this folder too
 ```
 
 - The first build takes about 3 minutes on 4 cores. Give the command that much time, or run `cargo build -p bot` before.

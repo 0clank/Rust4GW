@@ -23,11 +23,11 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// `bot` is its name and its file. The ground of maps goes to the folder `ground`.
+    /// `bot` is its name and its file, or `None` if the user plays. The ground of maps goes to the folder `ground`.
     pub fn start(
         game: Box<dyn Game>,
         path: PathBuf,
-        bot: (&str, &str),
+        bot: Option<(&str, &str)>,
         character: Option<&str>,
         ground: Option<PathBuf>,
     ) -> Result<Self> {
@@ -40,7 +40,7 @@ impl Recording {
         let file = create().map_err(|error| Error::Failed(error.to_string()))?;
         let clock = SystemTime::now().duration_since(UNIX_EPOCH);
         let clock = clock.unwrap_or_default();
-        let mut recorder = Recorder::start(file, game.now(), clock, Some(bot), character)?;
+        let mut recorder = Recorder::start(file, game.now(), clock, bot, character)?;
         if let Some(folder) = ground {
             recorder = recorder.with_ground_in(folder);
         }

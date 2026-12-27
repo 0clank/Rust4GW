@@ -101,7 +101,7 @@ impl HubView {
                         .map(|it| (it.left.to_string(), "left".to_owned())),
                 );
                 let share = seen.explored.map(|part| format!("{:.0}%", part * 100.));
-                all.extend(share.map(|share| (share, "map seen".to_owned())));
+                all.extend(share.map(|share| (share, "map on compass".to_owned())));
             }
             let time = client.time().map(clock);
             all.extend(time.map(|time| (time, "this run".to_owned())));
@@ -473,14 +473,23 @@ impl HubView {
 
     /// The keys that work without the mouse.
     pub fn footer(&self) -> Div {
-        let keys = [
-            ("F5", "Start"),
-            ("F6", "Stop after this run"),
-            ("F7", "Stop"),
-            ("F8", "Take over, continue"),
-            ("Ctrl F", "Find a bot"),
-        ];
-        let keys = keys.into_iter().map(|(key, does)| {
+        let keys: &[_] = match self.page {
+            Page::Recordings => &[
+                ("Space", "Play, pause"),
+                ("Left, right", "10 seconds"),
+                ("Up, down", "Choose a run"),
+                ("Esc", "Back to the list"),
+                ("Ctrl F", "Search"),
+            ],
+            _ => &[
+                ("F5", "Start"),
+                ("F6", "Stop after this run"),
+                ("F7", "Stop"),
+                ("F8", "Take over, continue"),
+                ("Ctrl F", "Find a bot"),
+            ],
+        };
+        let keys = keys.iter().map(|&(key, does)| {
             let key = div()
                 .px_1p5()
                 .rounded(px(2.))

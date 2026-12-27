@@ -25,6 +25,7 @@ use gw_record::world;
 
 use crate::bots::{self, Found};
 use crate::by_hand::ByHand;
+use crate::hub::RecordingNews;
 use crate::import::{Imported, read_party};
 use crate::landscape::Landscape;
 use crate::lookout::{self, Lookout, MapNews, Pictures};
@@ -80,6 +81,8 @@ pub enum Message {
     },
     /// Something about the recording of what the user plays.
     ByHand(ByHand),
+    /// Something about the recordings of runs.
+    Recordings(RecordingNews),
     /// Something about a skill.
     Skill(Loaded),
     /// All of one request are done, loaded or not.
@@ -276,7 +279,7 @@ impl Workers {
     }
 
     /// Fails only if there can be no more threads.
-    fn work(&self, name: &str, work: impl FnOnce() -> Message + Send + 'static) {
+    pub fn work(&self, name: &str, work: impl FnOnce() -> Message + Send + 'static) {
         let messages = self.messages.clone();
         let started = thread::Builder::new().name(name.into()).spawn(move || {
             // Nobody listens any more: the window is closed
@@ -424,7 +427,7 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
             let text = format!("This recording will have no hits: {error}");
             say(Duration::ZERO, warning(text));
         }
-        let bot = (job.name.as_str(), &*file);
+        let bot = Some((job.name.as_str(), &*file));
         let path = folder.join(name);
         let ground = home_of(&path).map(|home| home.join(gw_record::GROUND_FOLDER));
         let character = job.character.as_deref();

@@ -17,6 +17,8 @@ repository=$PWD
 folder=${TMPDIR:-/tmp}/rust4gw-window
 # Pictures and descriptions of skills, for a computer that cannot reach the wiki
 skills=${SKILL_PICTURES:-/mnt/project-files/skill-pictures}
+# A folder with recordings (.jsonl) to try that page with
+recordings=${RECORDINGS:-}
 
 fail() {
     echo "$*" >&2
@@ -66,6 +68,13 @@ start() {
     echo 1240 800 >"$folder/size"
     if [ -d "$skills" ]; then
         cp -r "$skills/." "$folder/home/data/"
+    fi
+
+    if [ -n "$recordings" ]; then
+        mkdir -p "$folder/home/logs/recordings"
+        ln -s "$(realpath "$recordings")"/*.jsonl "$folder/home/logs/recordings/"
+        # Notes are written by the window
+        cp "$recordings/notes.json" "$folder/home/logs/recordings/" 2>/dev/null || true
     fi
 
     # Xvfb takes the first number that is free, and says which

@@ -417,6 +417,12 @@ one fight of many, which is corrected. Still open:
 Answers by their text (decision 513), still to be tried: a `talk` with a text such as `"I have a few questions."`, on a second page
 too, and whether a recording by hand writes the texts of your answers.
 
+The live map and the recordings in the window, so far only tried with the simulated game and with 35 recorded files:
+
+- Whether the map in the window follows a real run, and the picture of the ground fits to where everybody is.
+- Whether "Record" on the page "Recordings" writes a file while you play yourself, with hits and skills, and opens it at the end.
+- How long the list takes with all your files. 35 of them with 477 MB took about 3 seconds in a debug build.
+
 ## Open questions
 
 See the end of `plan.md`.

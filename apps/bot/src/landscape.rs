@@ -141,6 +141,41 @@ impl Landscape {
         Some(picture)
     }
 
+    /// Nothing but room for these places, if nobody knows the ground.
+    pub fn empty(map: MapId, places: &[Position]) -> Self {
+        let start = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+        let sides = places
+            .iter()
+            .fold(start, |[west, east, south, north], place| {
+                [
+                    west.min(place.x),
+                    east.max(place.x),
+                    south.min(place.y),
+                    north.max(place.y),
+                ]
+            });
+        let [west, east, south, north] = if places.is_empty() { [0.; 4] } else { sides };
+        // So that somebody who only stands there is not shown from very close
+        let room = |low: f32, high: f32| ((8_000. - (high - low)) / 2.).max(MARGIN);
+        let (aside, above) = (room(west, east), room(south, north));
+        let scale = 100.;
+        let count = |low: f32, high: f32| ((high - low) / scale).ceil() as usize;
+        let (columns, rows) = (
+            count(west - aside, east + aside),
+            count(south - above, north + above),
+        );
+        Self {
+            map,
+            columns,
+            rows,
+            pixels: vec![[0; 4]; columns * rows],
+            west: west - aside,
+            north: north + above,
+            scale,
+            squares: Vec::new(),
+        }
+    }
+
     /// The place in the picture, from 0 to 1 in both directions. Beside the picture it is less or more.
     pub fn place(&self, at: Position) -> (f32, f32) {
         let (width, height) = self.size();

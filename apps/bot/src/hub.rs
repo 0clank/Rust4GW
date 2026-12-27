@@ -35,11 +35,13 @@ use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 mod by_hand;
 mod options;
 mod presets;
+mod recordings;
 mod reset;
 mod teams;
 
 pub use by_hand::{Question, Stage};
 pub use presets::Ask;
+pub use recordings::{Column, Ground, RecordingNews};
 pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
@@ -73,6 +75,7 @@ pub struct Hub {
     changes_own: bool,
     preset_page: presets::Page,
     by_hand: by_hand::Page,
+    recordings: recordings::Page,
     /// The loot settings that are chosen, once their page was opened.
     loot: LootEditor,
     settings_problem: Option<String>,
@@ -609,6 +612,7 @@ impl Hub {
             changes_own: false,
             preset_page: presets::Page::default(),
             by_hand: by_hand::Page::default(),
+            recordings: recordings::Page::default(),
             loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
@@ -668,6 +672,7 @@ impl Hub {
                 }
             }
             Message::ByHand(news) => self.hear_by_hand(news),
+            Message::Recordings(news) => self.hear_of_recordings(news),
             Message::Items { client, lines } => {
                 self.looks_at_items = None;
                 if let Some(client) = self.client_mut(client) {
@@ -1440,7 +1445,7 @@ impl Hub {
         if client.is_running() {
             return Some("A bot is running on this client.");
         }
-        if self.is_recorded(client.id) {
+        if self.is_recorded(client.id) || self.is_recording_play_of(client.id) {
             return Some("You are recording on this client.");
         }
         if client.is_closed {
@@ -1515,7 +1520,7 @@ impl Hub {
     }
 
     fn play(&mut self, id: ClientId, next: Next) {
-        if self.is_recorded(id) {
+        if self.is_recorded(id) || self.is_recording_play_of(id) {
             return;
         }
         let control = Control::new();
@@ -1814,7 +1819,8 @@ impl Hub {
     }
 
     pub fn is_anything_running(&self) -> bool {
-        self.clients.iter().any(Client::is_running) || self.is_recording()
+        let is_recording = self.is_recording() || self.is_recording_play();
+        is_recording || self.clients.iter().any(Client::is_running)
     }
 
     /// Whether the window should wait before it closes: a bot is running, a recording is not saved, or a client does not draw its game yet.
@@ -1828,6 +1834,7 @@ impl Hub {
     pub fn stop_all(&mut self) {
         self.show_all();
         self.close_recording();
+        self.stop_recording_play();
         for control in self.clients.iter().filter_map(Client::active) {
             control.stop();
         }

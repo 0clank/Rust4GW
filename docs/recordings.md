@@ -8,8 +8,15 @@ To make a bot of what you play, see "Record a bot by playing" in `bot-format.md`
 ## Record a run
 
 - **Runs of a bot:** switch on "Record each run" in the settings of the window, below "Files".
-- **Runs played by hand:** `cargo run -p mcp --release -- record`, and Ctrl+C at the end. With several clients, start it once for
-  each, with the number that it shows.
+- **Runs played by hand:** in the window, "Recordings", choose the character, "Record", and "Stop recording" at the end. No bot runs.
+  Or `cargo run -p mcp --release -- record`, and Ctrl+C at the end. With several clients, start it once for each, with the number
+  that it shows.
+
+The window plays them back: "Recordings" lists all files of the folder, and a click opens one, with its map, the party, the log and a
+time bar. It only reads the files on this computer, and nothing is sent anywhere. Your notes about them are in
+`logs/recordings/notes.json`, by the name of the file or only its first 19 characters, which is the time it began.
+"Map on compass" is how much of the walkable ground was within 5,000 of the player. A bot that searches a map writes "of the map seen" into
+the log, which is less: it counts only what was closer.
 
 The files are in `logs/recordings`, which git ignores: the names of heroes and the times can show who plays. The name of the
 character is left out.

@@ -23,9 +23,9 @@ const LOADED: Duration = Duration::from_secs(3);
 /// How often the ground is asked for on a map. That takes a while.
 const TRIES: u32 = 5;
 /// The way has a point after so many units.
-const STEP: f32 = 150.;
+pub const STEP: f32 = 150.;
 /// A living foe that was last seen this close is gone if it is not there any more. Others are only too far away.
-const SURELY_SEEN: f32 = range::COMPASS - 1_000.;
+pub const SURELY_SEEN: f32 = range::COMPASS - 1_000.;
 /// So many pictures are kept, for bots that go to the same maps again and again.
 const PICTURES: usize = 4;
 
