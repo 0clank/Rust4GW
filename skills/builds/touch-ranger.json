@@ -1,0 +1,10 @@
+{
+	"format": "Rust4GW build",
+	"version": 1,
+	"name": "Touch ranger",
+	"when": ["Escape", "Vampiric Touch", "Vampiric Bite"],
+	"skills": {
+		"Escape": {"requires": null},
+		"Lightning Reflexes": {"priority": 60}
+	}
+}

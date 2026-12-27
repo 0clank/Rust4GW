@@ -1,0 +1,9 @@
+{
+	"format": "Rust4GW build",
+	"version": 1,
+	"name": "Light of Deliverance healer",
+	"when": ["Light of Deliverance", "Seed of Life"],
+	"skills": {
+		"Light of Deliverance": {"requires": {"allies": {"count": 2, "health_below": 0.9, "range": "compass"}}}
+	}
+}
