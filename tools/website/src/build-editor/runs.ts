@@ -257,6 +257,13 @@ const HARDLY_USED = 0.1;
 /** After fewer than these nobody can say what is useless. */
 const ENOUGH_FIGHTS = 3;
 
+/** The player was dead in the end, and of the heroes who were still alive none could resurrect. The bot gives up then. */
+// survival.rs: is_party_wiped
+export function isStranded({ error, looks }: Pick<Run, "error" | "looks">): boolean {
+  const [you, ...others] = looks.health.at(-1) ?? [];
+  return error?.includes("wiped") === true && you === 0 && others.some((health) => health > 0);
+}
+
 export function findings(game: Game, team: Team, run: Run): Finding[] {
   const found: Finding[] = [];
   const add = (is: Finding["is"], text: string) => found.push({ is, text });
@@ -267,7 +274,9 @@ export function findings(game: Game, team: Team, run: Run): Finding[] {
 
   // https://wiki.guildwars.com/wiki/Party_defeated: when all are dead at the same time
   const { mission } = run;
-  const isEnd = run.error?.includes("wiped") || mission?.lost?.why === "the whole party died";
+  const isAlone = isStranded(run);
+  if (isAlone) add("bad", "You died, and none of the heroes who were still alive can resurrect, so the run was over. Give more of them a skill for it.");
+  const isEnd = (run.error?.includes("wiped") && !isAlone) || mission?.lost?.why === "the whole party died";
   const wipes = run.shrines.length + (isEnd ? 1 : 0);
   const firstDead = deaths[0];
   if (wipes > 0 && firstDead) {

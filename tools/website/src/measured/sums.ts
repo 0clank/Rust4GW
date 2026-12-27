@@ -1,6 +1,6 @@
 // What the runs on a map come to: those of one team in the vanquish guide, and those of all known teams in scripts/measure.
 
-import type { Death, OfSkill, Run } from "../build-editor/runs";
+import { isStranded, type Death, type OfSkill, type Run } from "../build-editor/runs";
 import type { Group } from "../site/data";
 import type { Danger, MeasuredFoe, MeasuredMap, MeasuredTeam, Share } from "./measured";
 import { better } from "./results";
@@ -19,6 +19,8 @@ export interface Kept {
   fights: { from: number; to: number; at: [number, number]; taken: number; killed?: Record<string, number>; deaths: Death[] }[];
   kinds: { name: string; to_party: number; kills: number; skills: Record<string, number> }[];
   way: [number, number][];
+  /** The player was dead and nobody could help: build-editor/runs.ts. */
+  isStranded?: boolean;
 }
 
 export interface PlayedTeam {
@@ -54,6 +56,7 @@ export function keptOf({ seed, error, seconds, killed, left, members, fights, ki
       skills: Object.fromEntries(Object.entries(skills).map(([id, it]) => [id, it.damage + it.worn_down])),
     })),
     way: looks.at.map(([x, y]) => [Math.round(x), Math.round(y)]),
+    ...(isStranded({ error, looks }) ? { isStranded: true } : {}),
   };
 }
 
@@ -69,9 +72,6 @@ const mean = (all: number[]) => sum(all) / Math.max(1, all.length);
 const digits = (value: number, digits: number) => Number(value.toFixed(digits));
 const isCleared = (run: Kept) => run.error === null && run.left === 0;
 const deathsIn = (run: Kept) => sum(run.members.map((it) => it.deaths));
-
-/** Runs that ended because the player was dead and nobody could help, although not all have died. */
-export const strandedIn = (runs: readonly Kept[]) => runs.filter((it) => it.error?.includes("wiped") && it.members[0]!.deaths > 0 && deathsIn(it) < it.members.length).length;
 
 class Counter {
   readonly all = new Map<string, number>();

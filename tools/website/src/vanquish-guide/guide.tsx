@@ -154,7 +154,7 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   const dangers = (
     <>
       {place.onlyPart && <p class="note">{`Only a part of this map is recorded: ${place.onlyPart}. So nobody can clear it in the simulation, and these are only the dangers of that part.`}</p>}
-      {sum && guide.stranded > 0 && <p class="note is-bad">{`In ${guide.stranded} of ${count(sum.runs, "run")} you died and nobody could bring you back, so the run was over. Give somebody a skill to resurrect.`}</p>}
+      {sum && guide.stranded > 0 && <p class="note is-bad">{`In ${guide.stranded} of ${count(sum.runs, "run")} you died, and none of the heroes who were still alive can resurrect. That ends the run, so give more of them a skill for it.`}</p>}
       {sum ? (
         <Dangers files={files} dangers={sum.dangers} list={list} chosen={danger} choose={chooseDanger} />
       ) : (

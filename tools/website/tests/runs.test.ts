@@ -32,6 +32,19 @@ test("says why a party died", () => {
   ]);
 });
 
+test("a player whom nobody can resurrect is not a party that died", () => {
+  const all = team([player("warrior"), hero("Gwen")]);
+  const alone = run({
+    error: "action 1 (sweep) failed: the party was wiped",
+    members: [member({ deaths: 1 }), member({})],
+    fights: [{ ...fight(65_000), deaths: [{ t: 5_000, member: 0, by: "Yeti", skill: 0, hits: [] }] }],
+    looks: { every: 1_000, at: [], health: [[100, 100], [0, 80]], energy: [] },
+  });
+  expect(findings(game, all, alone)[0]!.text).toBe("You died, and none of the heroes who were still alive can resurrect, so the run was over. Give more of them a skill for it.");
+  const wiped = { ...alone, looks: { ...alone.looks, health: [[100, 100], [0, 0]] } };
+  expect(findings(game, all, wiped)[0]!.text).toMatch(/^The whole party died once/);
+});
+
 test("a mission is won by its goals, not by killing every foe", () => {
   const lone = team([player("warrior")]);
   const goals = [{ name: "Kill Shiro Tagachi", reached: 74 }];

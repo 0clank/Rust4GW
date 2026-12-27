@@ -7,7 +7,7 @@ import { mostOn, type Candidate } from "../measured/known";
 import { shortOf } from "../measured/links";
 import type { MeasuredMap } from "../measured/measured";
 import { NOTHING } from "../measured/results";
-import { keptOf, strandedIn, sumOfMap, type Kept } from "../measured/sums";
+import { keptOf, sumOfMap, type Kept } from "../measured/sums";
 import { slugOf, type Group, type MapOf } from "../site/data";
 import { loadGroups } from "../site/load";
 import { changed, randomFrom, type Pool } from "../team-finder/change";
@@ -102,7 +102,7 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
           const { key, name, team } = entry;
           const played = { key, name: shortOf(name), classes: team.members.map((it) => it.profession), runs: runs.current };
           const sum = sumOfMap(map.id, mostOn(place), [played], groups, (skill) => game.skillName(skill));
-          const stranded = strandedIn(runs.current);
+          const stranded = runs.current.filter((it) => it.isStranded).length;
           keepGuide({ map: map.slug, team: key, sum, own: entry.own, costs: entry.costs, stranded, better: null }, runs.current);
           change(({ doing }) => ({ sum, entry, stranded, better: null, doing: doing && { ...doing, done: doing.done + 1 } }));
         },
