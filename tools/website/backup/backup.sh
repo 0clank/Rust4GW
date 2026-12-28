@@ -9,8 +9,8 @@ LEFT_OUT="--exclude-table-data=recording --exclude-table-data=recording_part"
 umask 077
 
 while true; do
-  # In the background, so that the container stops at once
-  until pg_isready -q; do sleep 5 & wait $!; done
+  # Not before the website has made its tables. In the background, so that the container stops at once
+  until [ -n "$(psql --no-align --tuples-only --command "select to_regclass('kept')" 2>/dev/null)" ]; do sleep 5 & wait $!; done
   file="/backups/$(date +%Y-%m-%d).dump"
   if [ ! -e "$file" ]; then
     # Only a copy that is complete gets its name, and only then may an old one go
