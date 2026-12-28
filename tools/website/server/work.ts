@@ -13,7 +13,8 @@ import { teamsFor } from "../src/team-finder/teams.ts";
 import { byPlace, idOfTeam, linesOf, sums, teamIn, testedTeam, type Sum } from "./leaderboard.ts";
 import { ranksOfKnown } from "./known.ts";
 import type { Store } from "./store/open.ts";
-import { run, shared } from "./store/tables.ts";
+import { isShown } from "./store/shown.ts";
+import { run, shared, user } from "./store/tables.ts";
 
 /** The seeds of the pages that look for a good team, so that all of them go on with the same series. */
 const FIRST = SERIES[1];
@@ -159,7 +160,8 @@ async function sharedTeams(store: Store): Promise<Named[]> {
   const rows = await store
     .select({ content: shared.content, name: shared.name })
     .from(shared)
-    .where(and(eq(shared.kind, "team"), eq(shared.isHidden, false)))
+    .innerJoin(user, eq(user.id, shared.userId))
+    .where(and(eq(shared.kind, "team"), isShown))
     .orderBy(desc(shared.changedAt))
     .limit(OTHERS);
   return rows.map(({ content, name }) => ({ ...(content as Team), name }));

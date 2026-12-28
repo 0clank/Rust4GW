@@ -10,6 +10,7 @@ import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, typ
 import type { Who } from "./auth.ts";
 import { idOfTeam, teamIn } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
+import { isShown } from "./store/shown.ts";
 import { rating, report, shared, user } from "./store/tables.ts";
 
 /** Letters of one as JSON. */
@@ -124,7 +125,7 @@ export async function listShared(store: Store, me: string | null): Promise<Share
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .leftJoin(rating, eq(rating.sharedId, shared.id))
-    .where(eq(shared.isHidden, false))
+    .where(isShown)
     .groupBy(shared.id, user.id)
     .orderBy(desc(SCORE), desc(shared.copies), desc(shared.changedAt))
     .limit(MOST_LISTED);
@@ -134,7 +135,7 @@ export async function listShared(store: Store, me: string | null): Promise<Share
 /** One of them, or `null` if it is not there for the one who asks. */
 export async function oneShared(store: Store, id: string, me: Who | null): Promise<SharedOne | null> {
   const [row] = await store
-    .select({ ...ROW, note: shared.note, content: shared.content, isHidden: shared.isHidden })
+    .select({ ...ROW, note: shared.note, content: shared.content, isHidden: sql<boolean>`not (${isShown})` })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .leftJoin(rating, eq(rating.sharedId, shared.id))

@@ -12,6 +12,7 @@ const MOST_NAMES = 2_000;
 export const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 export function tally(what: string, count = 1, now = Date.now()): void {
+  if (count === 0) return;
   const key = `${dayOf(now)} ${what}`;
   if (waiting.has(key) || waiting.size < MOST_NAMES) waiting.set(key, (waiting.get(key) ?? 0) + count);
 }

@@ -27,6 +27,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
         <li>What you share, with your name next to it: everybody can see that. Your stars are only shown as part of the mean, and what you report is only for admins.</li>
         <li>One cookie that keeps you signed in for up to 60 days.</li>
       </ul>
+      <p>The admins of this website see your name, your email, when you were here last, and how many things you have stored. They do not see what is in them, except for what you share.</p>
       <p>
         On <a href="/account">your account page</a> you can download all of it, and delete the account with everything in it.
       </p>

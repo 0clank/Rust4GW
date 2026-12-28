@@ -17,6 +17,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/leaderboard` | [Leaderboards](#leaderboards), and `/leaderboard/wajjun-bazaar?mode=hard` is that of one map |
 | `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
+| `/admin` | [Dashboard](#admins) that only admins can open |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
@@ -50,6 +51,18 @@ Nobody needs one. Who has one keeps the saved teams and ways, heroes, classes, e
   nothing to install: Postgres runs inside of the server ([PGlite](https://pglite.dev)) and keeps its files in `data/website`.
 - **The same on all devices**: pages only know what is in the browser (`src/site/kept.ts`). `src/account/sync.ts` sends what has changed and brings
   what is new. If two devices have changed the same team, both stay, and the second one is called "Spirits (2)".
+
+## Admins
+
+`/admin` shows who has an account, what was opened, simulated and asked for on each day, how the server is, and what needs an admin: reports, a
+missing backup, or settings that Coolify does not have yet. Whoever is signed in and writes the code of the server there becomes an admin, and can
+make others admins too. With `npm run dev` the code is what the variable `ADMIN_CODE` says.
+
+- **Who may**: each question of `src/admin/calls.ts` goes through `onlyAdmins` of `server/asked.ts`. The page itself has nothing in it.
+- **With people**: block, delete, make an admin, confirm an email, and a link for a new password as long as the website cannot send emails. Nobody
+  can do that with their own account, so there is always an admin left.
+- **With what they share**: hide it, or say that a report is not right. All that a blocked user shares is hidden too.
+- **What is counted**: `server/counting.ts` only knows how often something was asked for on a day. The table `counted` keeps it for 400 days.
 
 ## Shared
 

@@ -23,6 +23,9 @@ away. For more, write these under **Environment Variables**, and deploy again:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Who sends emails for the website. With them, a new address has to be confirmed, and whoever forgot the password gets a link. The port is 587 if nothing else is said |
 | `CONTACT` | How to reach you. It is shown on `/privacy` |
 
+To become an admin, sign in on the website, open `/admin`, and write the value of `SERVICE_PASSWORD_ADMIN` there. Coolify has made it up and shows
+it with the other variables. From there you can make others admins too.
+
 ### Sign in with Discord
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create an application. Its name and picture are what
@@ -76,7 +79,8 @@ same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards)
 - No pictures and no models from the game. The browser of the visitor loads pictures, costs and descriptions of skills from the
   Guild Wars Wiki. The symbols of the map viewer are drawn by itself.
 - In the database: teams that visitors have simulated, without names, and how their runs ended. How often each page was opened on a day, and by how
-  many visitors, without who it was. Who has an account, and what they keep in it. "Save" keeps a team in the browser of the visitor, and only goes to the server
+  many visitors, without who it was. Who has an account, and what they keep in it.
+  Admins see names, emails and how much somebody has stored, but not what. "Save" keeps a team in the browser of the visitor, and only goes to the server
   for those who are signed in. `/privacy` says it to visitors, so it has to change with what is stored.
 
 ## The database
@@ -102,8 +106,8 @@ Devices that are signed in notice it, and send again what the copy does not have
 
 ## Without Coolify
 
-Write what Coolify would make up into a file `.env` next to `docker-compose.yaml`: `SERVICE_PASSWORD_DATABASE` with letters and digits, and
-`SERVICE_BASE64_64_AUTH` with at least 32 of them.
+Write what Coolify would make up into a file `.env` next to `docker-compose.yaml`: `SERVICE_PASSWORD_DATABASE` and
+`SERVICE_PASSWORD_ADMIN` with letters and digits, and `SERVICE_BASE64_64_AUTH` with at least 32 of them.
 
 ```bash
 docker compose up -d --build

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { me } from "../account/me";
+import { judgeThis } from "../admin/calls";
 import { useDoing } from "../account/sign-in";
 import type { Facts } from "../build-editor/facts";
 import { linkTo as linkToEditor } from "../build-editor/link";
@@ -110,9 +111,24 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
             )}
           </div>
         )}
-        {one.isMine ? <TakeBack one={one} /> : user && <Report one={one} />}
+        {one.isMine ? <TakeBack one={one} /> : user && !user.isAdmin && <Report one={one} />}
+        {user?.isAdmin && <Hide one={one} hidden={(isHidden) => setOne({ ...one, isHidden })} />}
       </aside>
     </main>
+  );
+}
+
+/** Admins decide by themselves, so they do not have to report anything. */
+function Hide({ one, hidden }: { one: SharedOne; hidden: (is: boolean) => void }) {
+  const { isBusy, wrong, act } = useDoing();
+  const change = () => act(async () => (await judgeThis({ data: { id: one.id, verdict: one.isHidden ? "show" : "hide" } }), hidden(!one.isHidden)));
+  return (
+    <div className="card-buttons">
+      <button type="button" className="button danger" disabled={isBusy} onClick={() => void change()}>
+        {one.isHidden ? "Show it again" : "Hide it from everybody"}
+      </button>
+      {wrong && <p className="wrong">{wrong}</p>}
+    </div>
   );
 }
 

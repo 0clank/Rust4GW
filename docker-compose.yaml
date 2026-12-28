@@ -12,6 +12,8 @@ services:
       - DATABASE_URL=postgres://rust4gw:${SERVICE_PASSWORD_DATABASE}@database:5432/rust4gw
       # Signs the cookies of those who are signed in
       - AUTH_SECRET=${SERVICE_BASE64_64_AUTH}
+      # Whoever writes this at /admin becomes an admin
+      - ADMIN_CODE=${SERVICE_PASSWORD_ADMIN}
       # To sign in with Discord
       - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
@@ -23,6 +25,15 @@ services:
       - MAIL_FROM=${MAIL_FROM:-}
       # How to reach you, for the page about privacy
       - CONTACT=${CONTACT:-}
+    volumes:
+      # Only to show the admins when the last copy was made. It cannot read what is in them
+      - type: volume
+        source: backups
+        target: /backups
+        read_only: true
+        volume:
+          # The folder belongs to the container that makes the copies
+          nocopy: true
     # The pages work without the database too, so they do not wait until it answers
     depends_on:
       - database

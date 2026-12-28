@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { answers } from "../../server/answers";
 import { withStore } from "../../server/asked";
+import { tally } from "../../server/counting";
 import { theGame } from "../../server/game";
 import { knownFor, namesOfKnown } from "../../server/known";
 import { boardOf, collect, foundIn, MOST_SENT, placesOf, senderOf, sent, testedTeam } from "../../server/leaderboard";
@@ -26,7 +27,9 @@ export const sendRuns = createServerFn({ method: "POST" })
     if (runs > MOST_SENT) refuse(400, "These are too many runs at once.");
     if (!sending.allows(who, Math.max(1, runs))) refuse(429, "That was too often. Wait a few minutes.");
     const [game, version] = await Promise.all([theGame(), answers().version()]);
-    return collect(store, game, version, senderOf(who), data);
+    const kept = await collect(store, game, version, senderOf(who), data);
+    tally("run", kept);
+    return kept;
   });
 
 const place = z.object({ map: z.number().int(), farm: z.string().max(60).nullable(), mode: z.enum(MODES) });

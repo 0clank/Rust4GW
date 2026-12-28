@@ -23,6 +23,7 @@ import { Route as RoutePlannerRouteImport } from './routes/route-planner'
 import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
 import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
+import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -104,6 +105,11 @@ const WorldDotdbRoute = WorldDotdbRouteImport.update({
   path: '/world.db',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminChar123PartChar125Route = AdminChar123PartChar125RouteImport.update({
+  id: '/admin/{-$part}',
+  path: '/admin/{-$part}',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
+  '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
+  '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
+  '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/simulate'
     | '/team-finder'
     | '/world.db'
+    | '/admin/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/simulate'
     | '/team-finder'
     | '/world.db'
+    | '/admin/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/simulate'
     | '/team-finder'
     | '/world.db'
+    | '/admin/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -332,6 +344,7 @@ export interface RootRouteChildren {
   SimulateRoute: typeof SimulateRoute
   TeamFinderRoute: typeof TeamFinderRoute
   WorldDotdbRoute: typeof WorldDotdbRoute
+  AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
@@ -444,6 +457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorldDotdbRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/{-$part}': {
+      id: '/admin/{-$part}'
+      path: '/admin/{-$part}'
+      fullPath: '/admin/{-$part}'
+      preLoaderRoute: typeof AdminChar123PartChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -532,6 +552,7 @@ const rootRouteChildren: RootRouteChildren = {
   SimulateRoute: SimulateRoute,
   TeamFinderRoute: TeamFinderRoute,
   WorldDotdbRoute: WorldDotdbRoute,
+  AdminChar123PartChar125Route: AdminChar123PartChar125Route,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,

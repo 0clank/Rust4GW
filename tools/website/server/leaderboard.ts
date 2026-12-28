@@ -26,6 +26,7 @@ import {
 } from "../src/leaderboard/leaderboard.ts";
 import { better, type Result } from "../src/measured/results.ts";
 import type { Store } from "./store/open.ts";
+import { isShown } from "./store/shown.ts";
 import { counted, run, session, shared, tested, user, verification } from "./store/tables.ts";
 
 const MOST_LETTERS = 60_000;
@@ -186,7 +187,7 @@ async function aboutTeams(store: Store, ids: string[]): Promise<Map<string, Abou
     .select({ teamId: shared.teamId, id: shared.id, name: shared.name, by: user.name })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
-    .where(and(inArray(shared.teamId, ids), eq(shared.isHidden, false), eq(shared.kind, "team")))
+    .where(and(inArray(shared.teamId, ids), isShown, eq(shared.kind, "team")))
     .orderBy(sql`${shared.createdAt} desc`);
   const named = new Map(names.map(({ teamId, ...it }) => [teamId, it]));
   return new Map(teams.map(({ id, content, isHelped }) => [id, { members: barsOf(content), isHelped, shared: named.get(id) ?? null }]));
