@@ -16,6 +16,8 @@ export interface Entry {
   hint: Result;
   /** What this browser played. */
   own: Result;
+  /** The seed of its first own run, if others have played those before it. */
+  first?: number;
   /** Of each own run: results.ts. */
   costs: number[];
   /** What is different from the known team that it was. */
@@ -41,7 +43,7 @@ export const ROUNDS = [
 export const RUNS_OF_YOURS = 10;
 
 /** Other ones than those that were measured, so that no run counts twice. */
-const FIRST_SEED = 1_001;
+export const FIRST_SEED = 1_001;
 
 export const totalOf = ({ known, own }: Entry): Result => joined(known, own);
 export const withRun = (entry: Entry, run: Run): Entry => ({ ...entry, own: joined(entry.own, resultOf(run)), costs: [...entry.costs, costOf(run)] });
@@ -57,8 +59,8 @@ export const ranked = (all: readonly Entry[]): Entry[] =>
 export function jobsFor(entries: readonly Entry[], runsOf: (entry: Entry) => number): Job[] {
   return entries
     .flatMap((entry) => {
-      const { key, team, own } = entry;
-      return Array.from({ length: Math.max(0, runsOf(entry)) }, (_, at) => ({ key, team, seed: FIRST_SEED + own.runs + at }));
+      const { key, team, own, first = FIRST_SEED } = entry;
+      return Array.from({ length: Math.max(0, runsOf(entry)) }, (_, at) => ({ key, team, seed: first + own.runs + at }));
     })
     .sort((a, b) => a.seed - b.seed);
 }

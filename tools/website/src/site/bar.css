@@ -107,7 +107,7 @@
 
 /* Without room for all tools, they are in a menu */
 
-@media (max-width: 1180px) {
+@media (max-width: 1330px) {
   .site-bar nav, .site-bar .site-home { display: none; }
   .site-bar .site-short { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 4px 0 0; align-self: center; font-size: 16px; font-weight: 600; white-space: nowrap; }
   .site-bar .site-menu { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; background: #1d1926; border: 0; border-radius: 0; }

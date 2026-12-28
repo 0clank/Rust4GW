@@ -42,7 +42,7 @@ export interface Often {
 export function lastOrder(): Often {
   const { runs, seed } = (readKept(ORDER) ?? {}) as Partial<Often>;
   const isWhole = (it: unknown): it is number => Number.isSafeInteger(it) && Number(it) >= 0;
-  return { runs: isWhole(runs) ? Math.min(MOST_RUNS, Math.max(1, runs)) : 3, seed: isWhole(seed) ? Math.min(HIGHEST_SEED, seed) : 0 };
+  return { runs: isWhole(runs) ? Math.min(MOST_RUNS, Math.max(1, runs)) : 3, seed: isWhole(seed) ? Math.min(HIGHEST_SEED, seed) : 1 };
 }
 export const keepOrder = (order: Often) => keep(ORDER, order);
 

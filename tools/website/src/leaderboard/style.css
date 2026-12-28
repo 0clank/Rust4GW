@@ -1,0 +1,44 @@
+.rate-of { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rate-of .bar, .help .bar { --of: var(--accent); display: block; width: 52px; height: 5px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
+.rate-of .bar.is-fair { --of: var(--gold); }
+
+.filters .help { margin: 4px -2px 0; background: var(--deep); }
+.help .about { padding: 10px 12px 2px; }
+.help .progress { display: grid; gap: 7px; margin: 8px 12px 0; padding: 8px 10px; background: var(--chosen); border-radius: 3px; font-variant-numeric: tabular-nums; }
+.help .progress .bar { width: 100%; }
+.sending { align-items: flex-start; padding: 0 12px 12px; }
+.sending small { display: block; color: var(--soft); font-size: inherit; }
+
+.leaderboard { display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 300px); justify-content: center; align-items: start; gap: 14px; padding: 20px 14px 40px; }
+.leaderboard .main, .leaderboard aside { display: grid; gap: 14px; }
+.leaderboard .head { min-height: 42px; }
+.leaderboard h1 { font-size: 16px; }
+.leaderboard .scrolls-x { overflow-x: auto; }
+.leaderboard table { width: 100%; }
+.leaderboard th { height: 30px; vertical-align: middle; white-space: nowrap; }
+.leaderboard td { height: 42px; }
+.leaderboard tr:not(.opened, .is-open) + tr:not(.opened) > td { border-top: 1px solid var(--thin); }
+.leaderboard tbody > tr:not(.opened) { cursor: pointer; }
+.leaderboard .skill-ranks tbody > tr { cursor: default; }
+.leaderboard tbody > tr:not(.opened):hover { background: #2f293c; }
+.leaderboard tr.is-open { background: var(--chosen); }
+.leaderboard td.team { width: 100%; }
+.leaderboard td.team button { display: flex; align-items: center; gap: 12px; text-align: left; }
+.leaderboard td.team small { color: var(--soft); font-size: inherit; }
+.leaderboard .more { display: block; padding: 10px 12px; }
+.leaderboard .named { display: inline-flex; align-items: center; gap: 10px; }
+.leaderboard .named .picture { width: 28px; }
+.leaderboard .skill-ranks td:first-child { width: 100%; }
+.leaderboard .opened > td { padding: 0; background: var(--deep); }
+.opened-team .shared-members { border-top: 0; }
+.opened-team .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.leaderboard .on-phone { display: none; }
+
+@media (max-width: 900px) {
+  .leaderboard .on-pc { display: none; }
+  .leaderboard .on-phone { display: block; }
+  .leaderboard { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
+  .leaderboard .pane { border-radius: 0; }
+  .leaderboard td.team button { flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 0; }
+  .opened-team .row .button { min-height: 44px; }
+}

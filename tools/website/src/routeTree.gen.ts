@@ -26,6 +26,7 @@ import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
+import { Route as LeaderboardChar123PlaceChar125RouteImport } from './routes/leaderboard.{-$place}'
 import { Route as NpcsChar123NameChar125RouteImport } from './routes/npcs.{-$name}'
 import { Route as PetsChar123NameChar125RouteImport } from './routes/pets.{-$name}'
 import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$id}'
@@ -118,6 +119,12 @@ const ItemsChar123NameChar125Route = ItemsChar123NameChar125RouteImport.update({
   path: '/items/{-$name}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeaderboardChar123PlaceChar125Route =
+  LeaderboardChar123PlaceChar125RouteImport.update({
+    id: '/leaderboard/{-$place}',
+    path: '/leaderboard/{-$place}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const NpcsChar123NameChar125Route = NpcsChar123NameChar125RouteImport.update({
   id: '/npcs/{-$name}',
   path: '/npcs/{-$name}',
@@ -168,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
@@ -193,6 +201,7 @@ export interface FileRoutesByTo {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
@@ -219,6 +228,7 @@ export interface FileRoutesById {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
     | '/shared/{-$id}'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
     | '/shared/{-$id}'
@@ -296,6 +308,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
     | '/shared/{-$id}'
@@ -322,6 +335,7 @@ export interface RootRouteChildren {
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
+  LeaderboardChar123PlaceChar125Route: typeof LeaderboardChar123PlaceChar125Route
   NpcsChar123NameChar125Route: typeof NpcsChar123NameChar125Route
   PetsChar123NameChar125Route: typeof PetsChar123NameChar125Route
   SharedChar123IdChar125Route: typeof SharedChar123IdChar125Route
@@ -451,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItemsChar123NameChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/leaderboard/{-$place}': {
+      id: '/leaderboard/{-$place}'
+      path: '/leaderboard/{-$place}'
+      fullPath: '/leaderboard/{-$place}'
+      preLoaderRoute: typeof LeaderboardChar123PlaceChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/npcs/{-$name}': {
       id: '/npcs/{-$name}'
       path: '/npcs/{-$name}'
@@ -514,6 +535,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
+  LeaderboardChar123PlaceChar125Route: LeaderboardChar123PlaceChar125Route,
   NpcsChar123NameChar125Route: NpcsChar123NameChar125Route,
   PetsChar123NameChar125Route: PetsChar123NameChar125Route,
   SharedChar123IdChar125Route: SharedChar123IdChar125Route,

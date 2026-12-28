@@ -9,10 +9,16 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
     <Bar />
     <main className="text-page">
       <h1>What this website stores</h1>
-      <p>Everything here works without an account. No advertisement, nobody who counts visitors for others, and nothing is sold.</p>
+      <p>Everything here works without an account. No advertisement, no other company that counts visitors, and nothing is sold.</p>
 
       <h2>In your browser</h2>
-      <p>Your teams, ways and settings, and the simulations that you have played. They stay there until you delete them. Without an account, nobody else sees them.</p>
+      <p>Your teams, ways and settings, and the simulations that you have played. They stay there until you delete them. Without an account, nobody else sees whose they are.</p>
+
+      <h2>What you simulate</h2>
+      <p>
+        When you simulate a team, your browser sends which skills, runes and weapons it has and how each run ended, for the <a href="/leaderboard">leaderboards</a>. It does not send who you are or how you call the team. For twelve hours at most the server
+        remembers which runs came from the same address, so that it can throw them all away if somebody invents them, and it does not store the address. You can turn this off on the page of the leaderboards.
+      </p>
 
       <h2>With an account</h2>
       <ul>
@@ -26,7 +32,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
       </p>
 
       <h2>Every visit</h2>
-      <p>The server has to know your IP address to answer you, and it counts for a few minutes how often an address asks, so that nobody can overload it. It does not store it.</p>
+      <p>The server has to know your IP address to answer you, and it counts for a few minutes how often an address asks, so that nobody can overload it. It does not store it. For each day it stores how often each page was opened and by how many visitors, but not by whom.</p>
       <p>
         Pictures come from the <a href="https://wiki.guildwars.com">Guild Wars Wiki</a>, so your browser asks that website for them. If you sign in with Discord, Discord knows that you do.
       </p>

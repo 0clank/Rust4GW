@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { useEffect, type ReactNode } from "react";
 import { askMe } from "../account/calls";
 import { meIs } from "../account/me";
+import { hearRuns } from "../leaderboard/heard";
 import icon from "../site/icon.svg?url";
 import { Missing } from "../site/missing";
 
@@ -46,5 +47,6 @@ function Inside() {
   useEffect(() => {
     if (user) void import("../account/sync").then((it) => it.keepInSync(user.id));
   }, [user]);
+  useEffect(() => hearRuns((one) => void import("../leaderboard/send").then((it) => it.hearRun(one))), []);
   return <Outlet />;
 }

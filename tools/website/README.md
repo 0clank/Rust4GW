@@ -14,6 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
+| `/leaderboard` | [Leaderboards](#leaderboards), and `/leaderboard/wajjun-bazaar?mode=hard` is that of one map |
 | `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
@@ -57,6 +58,27 @@ or save a copy. Sharing it again under the same name changes it, and it keeps it
 (`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
 Whoever reports one tells the admins, who can hide it.
 
+## Leaderboards
+
+Every run that a visitor simulates goes to the server, unless they have turned that off on `/leaderboard`: without an account, and without the names of
+the player and the team. The best teams of each map, mission and farm come from that. `src/leaderboard/leaderboard.ts` says what counts.
+
+- **Nobody can invent runs**: the same team with the same seed always plays the same run. So the server plays some runs of the best teams again, at
+  random, as a program of its own that gives way to everything else (`server/checks.ts`, `server/player.ts`). A team is on a leaderboard after 5 runs,
+  of which 3 were checked. If one ends differently, all unchecked runs of the same visitor are deleted.
+- **Nobody can choose the lucky ones**: only runs count that follow on each other, from seed 1 or from seed 1,001. A missing one ends the series.
+- **The simulation changes all the time**: each run is kept with the version of the simulation, which stands for the program, the databases, the bots
+  and the skills (`server/version.ts`). After a change, the server plays the first two runs of the best teams again. If both end the same,
+  all runs of the team belong to the new version too. Until then, or if they do not, the line says "earlier version".
+- **"Help simulate"** lets a browser play for others for as long as somebody lets it. `server/work.ts` chooses what: the place with the fewest runs, and
+  there first the teams that were good before the simulation has changed, then known and shared teams that nobody has tried, then more runs of the
+  best ones, and in the end changes of the best three.
+- **Who uses it**: the team finder has the ten best teams of a map that it does not know, and takes the result of a known team from here once there are as
+  many runs as we have measured.
+- **What stays**: the best 100 teams of each place. `tidy` in `server/leaderboard.ts` deletes the others each hour.
+
+With `npm run dev` nothing is sent, because there `mcp simulate` plays.
+
 ## Checks
 
 ```bash
@@ -86,7 +108,8 @@ Teams, simulations, ways, guides and filters are there again the next time. `src
 `keep` and `readKept` for small things, and a `Shelf` for what the simulation has made. Change the `version` of a shelf when what is on it changes,
 such as a line of the simulation. Browsers may throw it away, for example Safari if
 [nobody uses the page for a week](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/), and another device has its own. Only
-what belongs to an [account](#accounts) is sent to the server, and only for those who are signed in.
+what belongs to an [account](#accounts) is sent to the server, and only for those who are signed in, and how runs ended for the
+[leaderboards](#leaderboards).
 
 ## Team finder
 

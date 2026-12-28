@@ -159,6 +159,32 @@ export function FarmPreview({ farms }: { farms: Start["farms"] }) {
   );
 }
 
+const PLACES = [["2", 46], ["1", 78], ["3", 30]] as const;
+export const PodiumPreview = () => (
+  <div className="podium">
+    {PLACES.map(([rank, height]) => (
+      <i key={rank} className={`is-${rank}`} style={{ "--part": `${height}%` }}>
+        {rank}
+      </i>
+    ))}
+  </div>
+);
+
+const RATED = [5, 5, 4, 4];
+export const StarsPreview = () => (
+  <div className="rated">
+    {RATED.map((stars, at) => (
+      <span key={at}>
+        {[1, 2, 3, 4, 5].map((it) => (
+          <span key={it} className={it <= stars ? "is-on" : undefined}>
+            <Sign of="star" size={18} />
+          </span>
+        ))}
+      </span>
+    ))}
+  </div>
+);
+
 const CLASSES = ["ranger", "assassin", "monk", "necromancer", "warrior", "elementalist"];
 const ITEMS: [name: string, kind: string | null][] = [["Plague Idol", null], ["Jade Bracelet", null], ["Sapphire", "rare material"], ["Warden Horn", null], ["Naga Skin", null], ["Putrid Cyst", null]];
 const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];

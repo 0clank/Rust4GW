@@ -1,15 +1,14 @@
 // Plays simulations in the browser, so that a server for many has nothing to do. It is the same program as on the own computer, compiled to
 // WebAssembly, and it says the same.
 
+import { tellRun } from "../leaderboard/heard";
+import { BOT_FILE, equip, orderFor } from "./equipment";
 import type { Game } from "./numbers";
 import type { Order, Told } from "./player";
 import type { Equipment } from "./program";
 import { simulate, type Asked, type Line, type Run } from "./runs";
 import type { Team } from "./team";
 
-const FILES = "/simulation/";
-const partyFile = (at: number) => `party-${at}.json`;
-const BOT_FILE = "bot.json";
 /** Each one needs up to about 200 MB. */
 const MOST_PLAYERS = 8;
 /** Phones and tablets have less memory for a page, and close it when that is not enough. */
@@ -18,55 +17,6 @@ const MOST_ON_A_PHONE = 2;
 /** One core stays free for the page and for everything else. */
 export const playersFor = (runs: number, cores: number, isPhone: boolean) =>
   Math.max(1, Math.min(runs, cores - 1, isPhone ? MOST_ON_A_PHONE : MOST_PLAYERS));
-
-/** What was read before, for as long as the server says that it is still the same. */
-const kept = new Map<string, { tag: string; made: Promise<unknown> }>();
-
-/** The server says why as plain text. What stands before it, such as a proxy, sends a page or nothing. */
-async function whyNot(answer: Response, name: string): Promise<string> {
-  const isText = answer.headers.get("content-type")?.startsWith("text/plain");
-  return (isText && (await answer.text())) || `The server did not send ${name} (${answer.status}).`;
-}
-
-async function load<T>(name: string, make: (answer: Response) => Promise<T>, signal: AbortSignal): Promise<T> {
-  const answer = await fetch(FILES + name, { signal });
-  if (!answer.ok) throw new Error(await whyNot(answer, name));
-  const tag = answer.headers.get("etag") ?? "";
-  const known = kept.get(name);
-  if (tag && known?.tag === tag) {
-    await answer.body?.cancel();
-    return known.made as Promise<T>;
-  }
-  const made = make(answer);
-  kept.set(name, { tag, made });
-  made.catch(() => kept.delete(name));
-  return made;
-}
-
-const bytesOf = async (answer: Response) => new Uint8Array(await answer.arrayBuffer());
-
-async function equip(map: number, parties: object[], signal: AbortSignal, bot?: object): Promise<Equipment> {
-  const [program, world, ground, props, texts] = await Promise.all([
-    load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), signal),
-    load("world.db", bytesOf, signal),
-    load(`${map}/ground.db`, bytesOf, signal),
-    load(`${map}/props.db`, bytesOf, signal),
-    load("texts.json", async (answer) => (await answer.json()) as Record<string, string>, signal),
-  ]);
-  const words = new TextEncoder();
-  const read = Object.entries(texts).map(([path, text]) => [path, words.encode(text)]);
-  return {
-    program,
-    files: {
-      ...Object.fromEntries(read),
-      "world/world.db": world,
-      "world/ground.db": ground,
-      "world/props.db": props,
-      ...Object.fromEntries(parties.map((it, at) => [partyFile(at), words.encode(JSON.stringify(it))])),
-      ...(bot ? { [BOT_FILE]: words.encode(JSON.stringify(bot)) } : {}),
-    },
-  };
-}
 
 /** What a player has to do with the page. A test has others than the browser. */
 export type Player = Pick<Worker, "postMessage" | "terminate" | "onmessage" | "onerror">;
@@ -123,10 +73,6 @@ export async function playAll(
   else if (end) hear(end);
 }
 
-const orderFor = (team: Team, party: number, seed: number): Order => {
-  const order = [team.farm ?? String(team.map), "--party", partyFile(party), "--seed", String(seed), "--json"];
-  return team.mode === "normal" ? [...order, "--normal"] : order;
-};
 /** How many of so many runs play at the same time on this device. */
 export const isPhone = () => matchMedia("(pointer: coarse)").matches;
 export const playersHere = (runs: number) => playersFor(runs, navigator.hardwareConcurrency || 2, isPhone());
@@ -140,10 +86,15 @@ export async function simulateHere(
   signal: AbortSignal,
 ): Promise<void> {
   hear({ is: "loading" });
-  const equipment = await equip(team.map, [game.partyFile(team)], signal, bot);
+  const { equipment, version } = await equip(team.map, [game.partyFile(team)], signal, { bot });
   const own = bot ? ["--bot", BOT_FILE] : [];
   const orders = Array.from({ length: runs }, (_, at) => [...orderFor(team, 0, seed + at), ...own]);
-  await playAll({ players: playersHere(runs), orders, equipment }, hear, signal);
+  const tell = (line: Line) => {
+    // What another bot does with the team says nothing about the team
+    if (line.is === "run" && !bot) tellRun({ team, run: line, version });
+    hear(line);
+  };
+  await playAll({ players: playersHere(runs), orders, equipment }, tell, signal);
 }
 
 /** One run of a team. */
@@ -172,12 +123,14 @@ export async function playJobs<J extends Job>(game: Game, jobs: readonly J[], he
     return;
   }
   const teams = [...new Set(jobs.map((it) => it.team))];
-  const equipment = await equip(first.team.map, teams.map((it) => game.partyFile(it)), signal);
+  const { equipment, version } = await equip(first.team.map, teams.map((it) => game.partyFile(it)), signal);
   const byOrder = new Map(jobs.map((it) => [orderFor(it.team, teams.indexOf(it.team), it.seed), it]));
   let failed: string | null = null;
   const tell = (line: Line, order?: Order) => {
+    const job = order && byOrder.get(order);
     if (line.is === "failed") failed = line.error;
-    else listen(order && byOrder.get(order), line);
+    else listen(job, line);
+    if (line.is === "run" && job) tellRun({ team: job.team, run: line, version });
   };
   await playAll({ players: playersHere(jobs.length), orders: [...byOrder.keys()], equipment }, tell, signal);
   if (failed !== null) throw new Error(failed);

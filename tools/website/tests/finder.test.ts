@@ -1,12 +1,15 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { Run } from "../src/build-editor/runs";
 import type { Member, Team } from "../src/build-editor/team";
-import { costOf, isSurelyLower, joined, NOTHING, resultOf } from "../src/measured/results";
+import type { Knowing } from "../src/leaderboard/leaderboard";
+import type { MeasuredMap } from "../src/measured/measured";
+import { costOf, isSurelyLower, joined, NOTHING, resultOf, type Result } from "../src/measured/results";
 import { changed, randomFrom, signOf, type Pool } from "../src/team-finder/change";
 import { buildAt, buildFrom, buildsIn, findBuilds, keepBuild } from "../src/team-finder/build";
 import { cast, fit, isFitting } from "../src/team-finder/fit";
 import { EVERYTHING, inAddress, readHave, type Have } from "../src/team-finder/have";
-import { leftIn, leftInAll, ranked, ROUNDS, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Play } from "../src/team-finder/search";
+import { jobsFor, leftIn, leftInAll, ranked, ROUNDS, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Play } from "../src/team-finder/search";
+import { keptOf, type Played } from "../src/team-finder/store";
 import { entriesOf, yourTeams } from "../src/team-finder/teams";
 import { templateOf } from "../src/build-editor/rules";
 import { game, held, hero, member, player, run, skill, team } from "./facts";
@@ -121,6 +124,26 @@ test("one's own teams play as they are saved, if they are not too large", () => 
 });
 
 // Changes
+
+test("a leaderboard says what a team can do today, and own runs go on where it ends", () => {
+  const result = (runs: number): Result => ({ runs, cleared: runs, deaths: 0, seconds: 60, left: 0 });
+  const place = game.facts.maps.find((it) => it.party === 8 && !it.farm)!;
+  const measured = { teams: [{ key: "all", name: "All", classes: [], ...result(10), cleared: 0 }] } as unknown as MeasuredMap;
+  const read = (found: [string, Knowing][], played: Played = {}) =>
+    entriesOf({ game } as never, [known], [], { have: have(), mine: NONE, measured, found: new Map(found), played, build: null, yours: [], place, mode: "hard" }).entries[0]!;
+  expect(read([])).toMatchObject({ known: { cleared: 0 }, own: NOTHING });
+  // Too few runs to be better than what was measured
+  expect(read([["all", { result: result(5), next: 1_006 }]])).toMatchObject({ known: { cleared: 0 } });
+  const entry = read([["all", { result: result(20), next: 1_021 }]]);
+  expect(entry).toMatchObject({ known: { runs: 20, cleared: 20 }, own: NOTHING });
+  expect(jobsFor([entry], () => 2).map((it) => it.seed)).toEqual([1_021, 1_022]);
+
+  const after = { ...entry, own: result(2) };
+  const played = { all: keptOf(after) };
+  expect(read([["all", { result: result(20), next: 1_021 }]], played).own.runs).toBe(2);
+  // They were sent, so they are in the other number now
+  expect(read([["all", { result: result(22), next: 1_023 }]], played)).toMatchObject({ known: { runs: 22 }, own: NOTHING });
+});
 
 test("a change keeps the team allowed, and says what it is", () => {
   const start = team([player("mesmer"), hero("Gwen", { skills: bar("Energy Surge", "Mistrust"), points: { "Domination Magic": 12 } }), hero("Livia", { skills: bar("Death Nova"), points: { "Death Magic": 12 } })]);

@@ -9,6 +9,8 @@ import type { Entry } from "./search";
 /** The own runs of an entry, and the whole team only of those that were made here. */
 interface Kept {
   own: Result;
+  /** The seed of the first of them, if it is not the usual one. */
+  first?: number;
   costs: number[];
   name?: string;
   team?: unknown;
@@ -33,7 +35,10 @@ export async function readPlayed(place: string, of: string): Promise<Played> {
 export const keepPlayed = (place: string, of: string, played: Played) => PLACES.keep(place, { of, played });
 
 /** What is kept of an entry. */
-export const keptOf = ({ own, costs, name, team, changes }: Entry): Kept => (changes.length > 0 ? { own, costs, name, team, changes } : { own, costs });
+export function keptOf({ own, first, costs, name, team, changes }: Entry): Kept {
+  const runs = { own, costs, ...(first === undefined ? {} : { first }) };
+  return changes.length > 0 ? { ...runs, name, team, changes } : runs;
+}
 
 /** The teams that were made here. */
 export const madeHere = (basics: Basics, played: Played): Entry[] =>

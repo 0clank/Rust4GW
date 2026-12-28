@@ -4,12 +4,14 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { VERSION } from "../src/build-editor/equipment.ts";
 import type { Facts, Where } from "../src/build-editor/facts";
 import { answerFile, answerPacked, filesForBrowser, nothing, programForBrowser } from "./browser.ts";
 import { readFacts } from "./facts.ts";
 import { findHome } from "./home.ts";
 import { preparedFiles } from "./prepared.ts";
 import { programIn, simulate } from "./simulate.ts";
+import { versionIn } from "./version.ts";
 
 /** The databases that the map viewer asks for, by their path in the repository. Nothing else of it can be read by anybody. */
 const DATABASES = { world: "world/world.db", ground: "world/ground.db" };
@@ -21,6 +23,8 @@ export interface Answers {
   data: (name: string, request: Request) => Promise<Response>;
   /** What a browser needs to simulate, such as `simulation.wasm`. */
   simulation: (name: string, request: Request) => Promise<Response>;
+  /** Of the simulation for browsers. */
+  version: () => Promise<string>;
   simulate: (request: Request) => Promise<Response>;
   database: (name: keyof typeof DATABASES, request: Request) => Promise<Response>;
 }
@@ -40,13 +44,20 @@ export function answersFrom(home: string, plays: Where): Answers {
     return read.facts;
   };
   const prepared = preparedFiles(home);
+  const version = versionIn(home);
   const files = filesForBrowser(home, async () => (await facts()).maps.map((it) => it.id));
 
   return {
     facts,
     factsFile: async () => Response.json(await facts(), { headers: { "cache-control": "no-store" } }),
     data: async (name, request) => answerPacked(await prepared(name), request),
-    simulation: async (name, request) => (plays === "browser" ? answerFile(files, name, request) : nothing()),
+    simulation: async (name, request) => {
+      if (plays !== "browser") return nothing();
+      const answer = await answerFile(files, name, request);
+      if (answer.ok || answer.status === 304) answer.headers.set(VERSION, await version());
+      return answer;
+    },
+    version,
     simulate: async (request) => (plays === "server" ? simulate(home, request) : nothing()),
     database: async (name, request) => {
       const path = join(home, DATABASES[name]);

@@ -5,6 +5,8 @@ import { playersHere, playJobs } from "../build-editor/browser";
 import type { Mode, Team } from "../build-editor/team";
 import { Part } from "../database/frame";
 import { OWNED, readOwned } from "../database/owned";
+import { askFound } from "../leaderboard/calls";
+import type { Found, Knowing } from "../leaderboard/leaderboard";
 import { shortOf } from "../measured/links";
 import { Classes, clock, MeasuredMaps } from "../measured/maps";
 import { loadMeasured, type MeasuredMap } from "../measured/measured";
@@ -28,7 +30,7 @@ import type { Known } from "./known";
 import { leftIn, leftInAll, leftOfYours, ranked, ROUNDS, totalOf, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Trying } from "./search";
 import { OpenButton } from "./open";
 import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
-import { entriesOf, teamsFor, waysToPlay } from "./teams";
+import { entriesOf, teamsFor, teamsFound, waysToPlay } from "./teams";
 import { useYours } from "./yours";
 
 /** Whether to change the known teams as well. */
@@ -96,7 +98,11 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     if (mode === "hard") loadMeasured(map.slug).then(setMeasured, () => setMeasured(null));
   }, []);
   const place = game.facts.maps.find((it) => it.id === map.id && !it.farm)!;
-  const teams = useMemo(() => teamsFor(known, place, mode), []);
+  /** Nothing until the server has answered, or if it does not. */
+  const [found, setFound] = useState<Found | null>(null);
+  useEffect(() => void askFound({ data: { map: map.id, farm: null, mode } }).then((it) => setFound(JSON.parse(it) as Found), () => null), []);
+  const teams = useMemo(() => [...teamsFor(known, place, mode), ...(found ? teamsFound(known, found, place, mode) : [])], [found]);
+  const onBoard = useMemo(() => found && new Map<string, Knowing>([...found.known.map((it) => [it.key, it] as const), ...found.others.map((it) => [`leaderboard-${it.id}`, it] as const)]), [found]);
   const players = useMemo(() => waysToPlay(known), []);
 
   const running = useRef<AbortController | null>(null);
@@ -132,8 +138,8 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     if (isOwn.current && !running.current) setHave(readHave(""));
   });
 
-  const read = () => entriesOf(known, teams, players, { have, mine, measured: measured ?? null, played: played.current, build, yours, place, mode });
-  const { entries, leftOut } = useMemo(read, [have, build, yours, measured, version]);
+  const read = () => entriesOf(known, teams, players, { have, mine, measured: measured ?? null, ...(onBoard ? { found: onBoard } : {}), played: played.current, build, yours, place, mode });
+  const { entries, leftOut } = useMemo(read, [have, build, yours, measured, onBoard, version]);
   const order = useMemo(() => ranked(entries), [entries]);
   const own = order.filter((it) => it.yours);
   const [chosen, choose] = useState<string | null>(null);

@@ -42,14 +42,15 @@ Nothing is updated by itself unless you switch it on in Coolify. Many commits co
 | | |
 |---|---|
 | To build | Up to 2 GB of memory for the compilers, and 7 GB of disk with what is kept for the next time |
-| To run | About 20 MB of memory for the pages, and 120 to 250 MB once somebody has opened one. They never get more than 1 GB, the database 512 MB, and the backup 256 MB |
-| Processor | Nearly nothing, because the browsers simulate. The first visitor after a start waits two seconds longer for the files |
+| To run | About 20 MB of memory for the pages, and 120 to 250 MB once somebody has opened one. While it checks a run for the leaderboards, up to 400 MB more. They never get more than 1 GB, the database 512 MB, and the backup 256 MB |
+| Processor | The browsers simulate, and the server only plays some of the best runs again: one core for half of the time while there are any, with the lowest priority. The first visitor after a start waits two seconds longer for the files |
 
 It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
 
 ## How it simulates
 
-"Simulate" plays on the device of the visitor. The server only hands out files, and has no program that could simulate. On the own computer, with
+"Simulate" plays on the device of the visitor, and the server hands out the files for it. It plays only to check runs that visitors have sent, with the
+same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards). On the own computer, with
 `npm run dev`, the page lets `mcp simulate` play instead: it is faster, and needs no compiler for WebAssembly. Both give the same runs.
 
 - **What is loaded**: the program and the database once, 8 MB, and up to 0.3 MB for each map. The browser keeps them, and asks each time whether
@@ -74,7 +75,8 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
   Wars Wiki and from recordings, what the quest log says about each quest, and the shape of the ground from the files of the game.
 - No pictures and no models from the game. The browser of the visitor loads pictures, costs and descriptions of skills from the
   Guild Wars Wiki. The symbols of the map viewer are drawn by itself.
-- In the database: who has an account, and what they keep in it. "Save" keeps a team in the browser of the visitor, and only goes to the server
+- In the database: teams that visitors have simulated, without names, and how their runs ended. How often each page was opened on a day, and by how
+  many visitors, without who it was. Who has an account, and what they keep in it. "Save" keeps a team in the browser of the visitor, and only goes to the server
   for those who are signed in. `/privacy` says it to visitors, so it has to change with what is stored.
 
 ## The database

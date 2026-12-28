@@ -8,6 +8,7 @@ import { readTeam, type Team } from "../src/build-editor/team.ts";
 import { readWay, type Way } from "../src/route-planner/way.ts";
 import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
 import type { Who } from "./auth.ts";
+import { idOfTeam, teamIn } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
 import { rating, report, shared, user } from "./store/tables.ts";
 
@@ -57,7 +58,18 @@ export async function share(store: Store, game: Game, me: string, { kind, conten
   const name = lineOf(content.name);
   if (!name) throw new Error("It needs a name.");
   const { map, mode } = content;
-  const row = { kind, name, note: clean(note), content: withoutNull({ ...content, name }), map, mode, classes: team.members.map((it) => it.profession), changedAt: new Date() };
+  const playing = kind === "team" ? teamIn(game, { map, farm: team.farm, mode }, team) : null;
+  const row = {
+    kind,
+    name,
+    note: clean(note),
+    content: withoutNull({ ...content, name }),
+    map,
+    mode,
+    classes: team.members.map((it) => it.profession),
+    teamId: playing && idOfTeam(playing),
+    changedAt: new Date(),
+  };
   return store.transaction(async (work) => {
     const [all] = await work.select({ count: count() }).from(shared).where(eq(shared.userId, me));
     const [done] = await work

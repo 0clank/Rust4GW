@@ -116,6 +116,8 @@ export const shared = pgTable(
     mode: text("mode").notNull(),
     /** Of all members, the player first. */
     classes: text("classes").array().notNull(),
+    /** What `teamIn` of server/leaderboard.ts calls the team, so that a leaderboard can say whose it is. */
+    teamId: text("team_id"),
     /** So many have opened it to use it. */
     copies: integer("copies").default(0).notNull(),
     /** An admin has taken it away. Then only the owner still sees it. */
@@ -124,7 +126,7 @@ export const shared = pgTable(
     changedAt: time("changed_at").defaultNow().notNull(),
   },
   // Who shares it again under the same name changes it
-  (it) => [uniqueIndex("shared_name").on(it.userId, it.kind, it.map, it.name)],
+  (it) => [uniqueIndex("shared_name").on(it.userId, it.kind, it.map, it.name), index("shared_team").on(it.teamId)],
 );
 
 const ofShared = () =>
@@ -153,4 +155,54 @@ export const report = pgTable(
     createdAt: time("created_at").defaultNow().notNull(),
   },
   (it) => [primaryKey({ columns: [it.sharedId, it.userId] }), index("report_of_user").on(it.userId)],
+);
+
+/** A team that visitors have simulated, without any name. */
+export const tested = pgTable("tested", {
+  /** Made of how it plays, so that the same team is only here once. */
+  id: text("id").primaryKey(),
+  content: jsonb("content").notNull(),
+  /** It uses consumables or summoning stones. */
+  isHelped: boolean("is_helped").notNull(),
+  createdAt: time("created_at").defaultNow().notNull(),
+});
+
+/** One run of such a team. */
+export const run = pgTable(
+  "run",
+  {
+    /** The name of a farm, or the number of a map. */
+    place: text("place").notNull(),
+    mode: text("mode").notNull(),
+    /** Of the simulation: server/version.ts */
+    version: text("version").notNull(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => tested.id, { onDelete: "cascade" }),
+    seed: integer("seed").notNull(),
+    isCleared: boolean("is_cleared").notNull(),
+    seconds: integer("seconds").notNull(),
+    deaths: integer("deaths").notNull(),
+    /** Foes. */
+    leftOver: integer("left_over").notNull(),
+    /** The server has played it as well, and it ended like this. */
+    isChecked: boolean("is_checked").default(false).notNull(),
+    /** A name that is made up for each visitor and forgotten after some hours, to throw away what somebody has invented. `null` is the server. */
+    sender: text("sender"),
+    at: time("at").defaultNow().notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.place, it.mode, it.version, it.teamId, it.seed] }), index("run_of_team").on(it.teamId), index("run_at").on(it.at)],
+);
+
+/** How often something has happened on a day. */
+export const counted = pgTable(
+  "counted",
+  {
+    /** Such as `2026-12-28`, in UTC. */
+    day: text("day").notNull(),
+    /** Such as `page /team-finder`. */
+    what: text("what").notNull(),
+    count: integer("count").notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.day, it.what] })],
 );

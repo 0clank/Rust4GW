@@ -55,6 +55,15 @@ body { min-height: 100dvh; }
 .gold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--condensed); }
 .gold i { height: 9px; background: linear-gradient(var(--gold), var(--gold)) 0 / var(--part) 100% no-repeat var(--thin); }
 
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 100%; padding: 18px 18px 0; }
+.podium i { flex: 0 1 64px; display: grid; justify-items: center; height: var(--part); padding-top: 8px; font: 600 20px/1 var(--condensed); color: var(--ink); background: var(--raised); border-radius: 3px 3px 0 0; }
+.podium .is-1 { color: #2b2108; background: var(--gold); }
+.rated { display: grid; gap: 16px; justify-content: center; padding: 24px 18px; }
+.rated > span { display: flex; gap: 5px; }
+.rated span span { display: grid; color: var(--field); }
+.rated .is-on { color: var(--gold); }
+.rated .is-on svg { fill: currentColor; }
+
 .last { display: flex; align-items: stretch; gap: 10px; min-height: 60px; }
 .last h2 { align-self: center; flex: none; margin-right: 10px; }
 .last > :is(a, div) { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; padding: 8px 15px; color: var(--ink); text-decoration: none; background: var(--pane); border-radius: 4px; }

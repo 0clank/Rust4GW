@@ -1,5 +1,5 @@
 // Starts the server of server/host.ts, as the container does. With `check` it only makes what takes long, and says whether
-// everything is there to simulate.
+// everything is there to simulate. With `play` it plays runs for the server: server/player.ts.
 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,6 +8,7 @@ import { filesForBrowser } from "./browser.ts";
 import { askProgramForBrowser, readPlayable } from "./facts.ts";
 import { findHome } from "./home.ts";
 import { host } from "./host.ts";
+import { PLAY, playForServer } from "./player.ts";
 import { prepare } from "./prepared.ts";
 
 const port = Number(process.env.PORT) || 8080;
@@ -26,16 +27,21 @@ async function check() {
   console.log(`Everything is there to play on ${maps.length} maps.`);
 }
 
+async function serve() {
+  const built = join(home, "tools/website/dist");
+  /** What src/server.ts exports. */
+  const app = (await import(pathToFileURL(join(built, "server/server.js")).href)) as { default: { fetch: FetchHandler }; begin: (own: { script: string; port: number }) => void };
+  const server = await host(join(built, "client"), app.default.fetch);
+  server.listen(port, () => {
+    console.log(`The pages are on port ${port}.`);
+    app.begin({ script: process.argv[1]!, port });
+  });
+  // A container is stopped with this, and would otherwise be killed after 10 seconds
+  process.on("SIGTERM", () => process.exit(0));
+}
+
 if (process.argv[2] === "check") {
   await check();
   process.exit(0);
-}
-const built = join(home, "tools/website/dist");
-/** What src/server.ts exports. */
-const { default: app } = (await import(pathToFileURL(join(built, "server/server.js")).href)) as { default: { fetch: FetchHandler } };
-const server = await host(join(built, "client"), app.fetch);
-server.listen(port, () => {
-  console.log(`The pages are on port ${port}.`);
-});
-// A container is stopped with this, and would otherwise be killed after 10 seconds
-process.on("SIGTERM", () => process.exit(0));
+} else if (process.argv[2] === PLAY) playForServer();
+else await serve();

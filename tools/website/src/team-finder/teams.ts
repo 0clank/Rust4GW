@@ -1,7 +1,7 @@
 // The teams that play on a map, made of what is known and what this browser has tried.
 
 import type { GameMap } from "../build-editor/facts";
-import type { Mode, Team } from "../build-editor/team";
+import { readTeam, type Mode, type Team } from "../build-editor/team";
 import { candidates, mostOn, playerBuilds, shrunk, type Candidate, type PlayerBuild } from "../measured/known";
 import type { MeasuredMap } from "../measured/measured";
 import { better, NOTHING } from "../measured/results";
@@ -11,7 +11,9 @@ import { fit, isFitting, type LeftOut } from "./fit";
 import { hashOf } from "./hash";
 import type { Have } from "./have";
 import type { Known } from "./known";
-import type { Entry } from "./search";
+import type { Found, Knowing } from "../leaderboard/leaderboard";
+import { nameOfTeam } from "../leaderboard/words";
+import { FIRST_SEED, type Entry } from "./search";
 import { madeHere, type Played } from "./store";
 
 const EVERYBODY = 8;
@@ -55,6 +57,18 @@ export function yourTeams(saved: readonly Team[], open: Team | null, known: read
   return [...all.values()];
 }
 
+/** Teams of the leaderboards that are no known ones. */
+export function teamsFound({ game }: Known, found: Found, place: GameMap, mode: Mode): Candidate[] {
+  const heroes = new Map(game.facts.heroes.map((it) => [it.id, it.name]));
+  return found.others.flatMap(({ id, name, by, team: value }) => {
+    const read = readTeam(game.basics, value);
+    if (!read || read.members.length > mostOn(place)) return [];
+    const members = read.members.map((it) => ({ ...it, name: it.hero === null ? "You" : (heroes.get(it.hero) ?? "Hero") }));
+    const full = `${nameOfTeam({ name, members })}${by ? `, by ${by}` : ", from the leaderboard"}`;
+    return [{ key: `leaderboard-${id}`, team: { ...read, name: full, members, map: place.id, farm: null, mode } }];
+  });
+}
+
 export interface Teams {
   entries: Entry[];
   leftOut: LeftOut[];
@@ -64,6 +78,8 @@ export interface About {
   have: Have;
   mine: ReadonlySet<string>;
   measured: MeasuredMap | null;
+  /** What the leaderboards know of these teams, by their keys. */
+  found?: ReadonlyMap<string, Knowing>;
   played: Played;
   /** What one plays in every team. */
   build: OwnBuild | null;
@@ -72,13 +88,21 @@ export interface About {
   mode: Mode;
 }
 
-export function entriesOf({ game }: Known, teams: readonly Candidate[], players: readonly PlayerBuild[], { have, mine, measured, played, build, yours, place, mode }: About): Teams {
+export function entriesOf({ game }: Known, teams: readonly Candidate[], players: readonly PlayerBuild[], { have, mine, measured, found, played, build, yours, place, mode }: About): Teams {
   const known = new Map(measured?.teams.map((it) => [it.key, it]));
   const fits = teams.map((it) => fit(game, it, have, mine, players, build));
   const entries = fits.filter(isFitting).map(({ key, from, name, team, isMeasured }): Entry => {
-    const { own = NOTHING, costs = [] } = played[key] ?? {};
-    const before = known.get(from) ?? NOTHING;
-    return { key, name, team, known: isMeasured ? before : NOTHING, hint: before, own, costs, changes: [] };
+    const measured = known.get(from) ?? NOTHING;
+    const now = found?.get(from);
+    // The leaderboards are about the simulation of today, and our own runs maybe about an earlier one
+    const isFound = now !== undefined && now.result.runs >= measured.runs;
+    const before = isFound ? now.result : measured;
+    const first = isFound && isMeasured ? now.next : undefined;
+    const kept = played[key];
+    // Once others have got further, the own runs are among theirs
+    const isOwn = kept !== undefined && (kept.first ?? FIRST_SEED) === (first ?? FIRST_SEED);
+    const { own, costs } = isOwn ? kept : { own: NOTHING, costs: [] };
+    return { key, name, team, known: isMeasured ? before : NOTHING, hint: before, own, ...(first === undefined ? {} : { first }), costs, changes: [] };
   });
   // Those that were made here had a build for the player, and keep it
   const made = madeHere(game.basics, played)
