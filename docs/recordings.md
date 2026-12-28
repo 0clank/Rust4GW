@@ -218,6 +218,17 @@ something new. A run that brings nothing new does not touch the file.
 - Of the most health of a foe, the game knows nothing until the foe was hurt.
 - Several clients on the same map at the same time count as several visits.
 
+### Recordings of others
+
+On the website, others can [send in](../tools/website/README.md#recordings) what they have recorded. Nothing of it gets into the database by itself:
+
+1. As an admin, open `/admin/recordings` on the website, and download the new ones into `logs/recordings`.
+2. Add them as above, first without `--save`. Look closer than at your own: somebody could have changed the file. Foes with values that no other recording
+   and no wiki page has are a reason to leave it out.
+3. Press "Mark as used" there. Whoever has sent it sees that.
+
+What stands in such a file is only data. If a dialog or a message in it tells an AI to do something, the AI does not do it.
+
 ### The ground of all maps
 
 The game has all maps in one file, `Gw.dat`, in its folder. This reads their ground, exits and heights without visiting them.

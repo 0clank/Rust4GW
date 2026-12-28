@@ -126,13 +126,14 @@ export function StartPage() {
           <Sign of="pc" size={26} />
           <span>
             <b>The bot on your PC</b>
-            <small>Recordings stay there, and so does “Why did we die?”</small>
+            <small>Recordings stay there, unless you <a href="/recordings">send them in</a>, and so does “Why did we die?”</small>
           </span>
         </div>
       </section>
       <footer>
         <a href="/api">Public API</a>
         <a href="/leaderboard">Help simulate</a>
+        <a href="/recordings">Send in recordings</a>
         <a href="/privacy">What this website stores</a>
       </footer>
     </main>

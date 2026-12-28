@@ -8,7 +8,7 @@ import { OWNED, readOwned } from "../database/owned";
 import { askFound } from "../leaderboard/calls";
 import type { Found, Knowing } from "../leaderboard/leaderboard";
 import { shortOf } from "../measured/links";
-import { Classes, MeasuredMaps } from "../measured/maps";
+import { Classes, MeasuredMaps, NotRecorded } from "../measured/maps";
 import { loadMeasured, type MeasuredMap } from "../measured/measured";
 import { useArrived } from "../site/arrived";
 import { Bar } from "../site/bar";
@@ -61,7 +61,7 @@ export function TeamFinder({ maps, known }: { maps: MapOf[]; known: Known }) {
       <>
         {bar}
         <MeasuredMaps name="Team finder" maps={maps}>
-          {map ? `${map.name} cannot be played in the simulation yet, because nobody has recorded its foes. ` : ""}
+          {map && <NotRecorded map={map} />}
           Choose a map, and see which team clears it best with the heroes and skills you have.
         </MeasuredMaps>
       </>

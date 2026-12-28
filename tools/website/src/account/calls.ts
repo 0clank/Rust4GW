@@ -4,7 +4,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { signedIn } from "../../server/asked";
 import { forget, theAuth, waysInOf, waysIn, whoIs } from "../../server/auth";
-import { allOf, asked, countOf, sync } from "../../server/kept";
+import { asked, countOf, sync } from "../../server/kept";
+import { everythingOf } from "../../server/mine";
+import { recordingsOf } from "../../server/recordings";
 import type { Me } from "./me";
 
 /** Never fails: whoever cannot be found out is a visitor. */
@@ -24,12 +26,12 @@ export const syncThings = createServerFn({ method: "POST" })
 /** What the account page shows. */
 export const askAccount = createServerFn({ method: "GET" })
   .middleware([signedIn])
-  .handler(async ({ context: { store, me } }) => ({ ...(await countOf(store, me.id)), ...(await waysInOf(store, me.id)) }));
+  .handler(async ({ context: { store, me } }) => ({ ...(await countOf(store, me.id)), recordings: (await recordingsOf(store, me.id)).length, ...(await waysInOf(store, me.id)) }));
 
 /** Everything that the website knows of somebody. */
 export const askMine = createServerFn({ method: "GET" })
   .middleware([signedIn])
-  .handler(async ({ context: { store, me } }) => JSON.stringify({ account: me, kept: await allOf(store, me.id) }, null, 2));
+  .handler(async ({ context: { store, me } }) => JSON.stringify(await everythingOf(store, me), null, 2));
 
 export const forgetMe = createServerFn({ method: "POST" })
   .middleware([signedIn])

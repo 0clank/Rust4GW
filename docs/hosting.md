@@ -117,6 +117,9 @@ To bring one back, stop `pages` in Coolify and let the copy replace what is ther
 docker exec <backup> pg_restore --clean --if-exists --dbname rust4gw /backups/2026-12-28.dump
 ```
 
+[Recordings that people send in](recordings.md#recordings-of-others) are not in the copies, because they are large: up to 5 GB, all of them in the volume `database`.
+After a copy is brought back, there are none on the website.
+
 Devices that are signed in notice it, and send again what the copy does not have yet.
 
 ## Without Coolify

@@ -17,6 +17,13 @@ export const Classes = ({ of }: { of: string[] }) => (
   </span>
 );
 
+/** Why nothing can be played on a map, and what to do about it. */
+export const NotRecorded = ({ map }: { map: MapOf }) => (
+  <>
+    {map.name} cannot be played in the simulation yet, because nobody has recorded its foes in hard mode. <a href="/recordings">Send in a recording</a> to change that.{" "}
+  </>
+);
+
 export function MeasuredMaps({ name, maps, children }: { name: string; maps: MapOf[]; children: ReactNode }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   useEffect(() => void loadOverview().then(setOverview, console.error), []);

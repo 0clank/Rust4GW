@@ -8,6 +8,7 @@ import { Form } from "../account/sign-in";
 import { Bar } from "../site/bar";
 import { becomeAdmin } from "./calls";
 import { OverviewPart } from "./overview";
+import { RecordingsPart } from "./recordings";
 import { ReportsPart } from "./reports";
 import { UsersPart } from "./users";
 
@@ -15,6 +16,7 @@ const PARTS: Record<string, { name: string; show: () => ReactNode }> = {
   overview: { name: "Overview", show: () => <OverviewPart /> },
   users: { name: "People", show: () => <UsersPart /> },
   reports: { name: "Reports", show: () => <ReportsPart /> },
+  recordings: { name: "Recordings", show: () => <RecordingsPart /> },
 };
 
 export function AdminPage({ part = "overview" }: { part: string | undefined }) {

@@ -29,7 +29,7 @@ export function OverviewPart() {
 }
 
 function Shown({ of, span, choose }: { of: Overview; span: Span; choose: (span: Span) => void }) {
-  const { users, stored, shared, simulation, server } = of;
+  const { users, stored, shared, recordings, simulation, server } = of;
   const measures = Object.entries(MEASURES) as [Measure, (typeof MEASURES)[Measure]][];
   return (
     <>
@@ -68,6 +68,7 @@ function Shown({ of, span, choose }: { of: Overview; span: Span; choose: (span: 
             <Fact name="Running for">{lasting(server.since)}</Fact>
             <Fact name="Memory">{server.room ? `${bytes(server.memory)} of ${bytes(server.room)}` : bytes(server.memory)}</Fact>
             <Fact name="Database">{bytes(server.database)}</Fact>
+            <Fact name="Recordings in it">{recordings.all > 0 ? `${amount(recordings.all)}, ${bytes(recordings.size)}` : "none"}</Fact>
             <Fact name="Last backup">{server.backup ? `${lasting(Date.now() - server.backup.at)} ago, ${bytes(server.backup.size)}` : "none yet"}</Fact>
             <Fact name="Backups kept">{amount(server.backup?.count ?? 0)}</Fact>
             <Fact name="Simulation">{simulation.version}</Fact>
@@ -127,7 +128,7 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 const TOOLS = new Map<string, string>(GROUPS.flatMap(({ tools }) => tools.map((it) => [`/${it.key}`, it.name] as const)));
-const OTHERS: Record<string, string> = { "/": "Start page", "/account": "Account", "/privacy": "What is stored", "/admin": "Admin dashboard", "/api": "About the API", "/other": "Something that is not there" };
+const OTHERS: Record<string, string> = { "/": "Start page", "/account": "Account", "/privacy": "What is stored", "/admin": "Admin dashboard", "/api": "About the API", "/recordings": "Send in recordings", "/other": "Something that is not there" };
 const nameOfPage = (address: string) => TOOLS.get(address) ?? OTHERS[address] ?? address;
 
 const MOST_BARS = 10;
@@ -178,12 +179,13 @@ function Checks({ of: { same, different, failed }, waiting }: { of: Overview["si
 }
 
 /** What an admin should look at. Nothing of this stops the website. */
-function ToDo({ of: { shared, server, has } }: { of: Overview }) {
+function ToDo({ of: { shared, recordings, server, has } }: { of: Overview }) {
   const isOld = !server.backup || Date.now() - server.backup.at > 2 * DAY;
   const all: { key: string; isBad: boolean; text: ReactNode }[] = [
     ...(shared.reported > 0
       ? [{ key: "reports", isBad: true, text: <><a href="/admin/reports">{count(shared.reported, "shared team or route was", "shared teams or routes were")} reported</a>, and somebody should look at it.</> }]
       : []),
+    ...(recordings.waiting > 0 ? [{ key: "recordings", isBad: false, text: <><a href="/admin/recordings">{count(recordings.waiting, "recording")}</a> can go into the database of the game.</> }] : []),
     ...(isOld ? [{ key: "backup", isBad: true, text: server.backup ? `The last backup is ${lasting(Date.now() - server.backup.at)} old. Look at the log of the container "backup".` : "There is no backup of the database yet. The first one is made a minute after the start." }] : []),
     ...(has.discord ? [] : [{ key: "discord", isBad: false, text: "Nobody can sign in with Discord yet. Coolify needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET for that." }]),
     ...(typeof has.bot === "object" ? [{ key: "bot", isBad: true, text: `The bot in Discord does not have its commands yet. ${has.bot.problem}` }] : []),

@@ -25,9 +25,12 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
         <li>Your name, and either your email and what is needed to check your password, or your number at Discord. The password itself is not stored, and Discord is not asked for your email.</li>
         <li>The teams and ways that you save, and what you say you have: heroes, classes, elites, and your build.</li>
         <li>What you share, with your name next to it: everybody can see that. Your stars are only shown as part of the mean, and what you report is only for admins.</li>
+        <li>
+          The <a href="/recordings">recordings</a> that you send in. In them is when you played, and the skills, gear and titles of your character and your heroes. What they tell about maps and foes stays with us when you delete them, without anything about you.
+        </li>
         <li>One cookie that keeps you signed in for up to 60 days.</li>
       </ul>
-      <p>The admins of this website see your name, your email, when you were here last, and how many things you have stored. They do not see what is in them, except for what you share.</p>
+      <p>The admins of this website see your name, your email, when you were here last, and how many things you have stored. They do not see what is in them, except for what you share and the recordings that you send in.</p>
       <p>
         On <a href="/account">your account page</a> you can download all of it, and delete the account with everything in it.
       </p>
@@ -42,7 +45,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
       <p>If you use our bot, Discord sends us your command, and with it your name there. The server answers and stores neither. It only counts how often each command was used on a day.</p>
 
       <h2>Backups</h2>
-      <p>The database is copied once a day. What you delete is gone from the last copy after 14 days.</p>
+      <p>The database is copied once a day, without the recordings. What you delete is gone from the last copy after 14 days.</p>
 
       {contact && (
         <>

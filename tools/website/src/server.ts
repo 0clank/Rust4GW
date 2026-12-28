@@ -6,7 +6,7 @@ import { GROUPS } from "./site/pages";
 
 export { begin } from "../server/background";
 
-const PAGES = new Set([...GROUPS.flatMap(({ tools }) => tools.map((it) => it.key as string)), "account", "privacy", "admin", "api"]);
+const PAGES = new Set([...GROUPS.flatMap(({ tools }) => tools.map((it) => it.key as string)), "account", "privacy", "admin", "api", "recordings"]);
 
 export default createServerEntry({
   fetch(request, options) {

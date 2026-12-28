@@ -16,6 +16,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/leaderboard` | [Leaderboards](#leaderboards), and `/leaderboard/wajjun-bazaar?mode=hard` is that of one map |
 | `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
+| `/recordings` | [Send in recordings](#recordings) of the game |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
 | `/api` | Documentation of the [public API](#public-api), which is below `/api/v1` |
@@ -115,6 +116,17 @@ in [hosting.md](../../docs/hosting.md#the-bot-in-discord).
 - **What `/team` shows**: the leaderboard of the place, and as long as nobody has simulated there, what we have measured in hard mode.
 - **To add a command**: one more entry in `COMMANDS` of `server/discord/commands.ts`. Each start of the server tells Discord what there is.
 - **Never in it**: how people call their teams, because it writes on the servers of others.
+
+## Recordings
+
+Others can send in what they have recorded with the window, so that maps get into the simulation that we have not recorded. Whoever sends one
+in needs an account.
+
+- **Nobody else sees them**: only who has sent one, and the admins, at `/admin/recordings`. They are not in the public API either.
+- **On the way**: the browser packs the file, and `server/recordings.ts` unpacks it once to look whether it is a recording and what was played. It
+  keeps the packed file in pieces of 1 MB in the table `recording_part`.
+- **How much**: 40 MB for one file, packed, 100 files and 500 MB for one person, and 5 GB for all. The numbers are at the top of `server/recordings.ts` and in `src/recordings/recordings.ts`.
+- **Into the database of the game**: by hand, see [recordings.md](../../docs/recordings.md#recordings-of-others).
 
 ## Checks
 

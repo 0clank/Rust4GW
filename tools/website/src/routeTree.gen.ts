@@ -19,6 +19,7 @@ import { Route as HealthRouteImport } from './routes/health'
 import { Route as MapViewerRouteImport } from './routes/map-viewer'
 import { Route as MapsRouteImport } from './routes/maps'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RecordingsRouteImport } from './routes/recordings'
 import { Route as RoutePlannerRouteImport } from './routes/route-planner'
 import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
@@ -36,6 +37,8 @@ import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$i
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiRecordingsIndexRouteImport } from './routes/api/recordings/index'
+import { Route as ApiRecordingsIdRouteImport } from './routes/api/recordings/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -86,6 +89,11 @@ const MapsRoute = MapsRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecordingsRoute = RecordingsRouteImport.update({
+  id: '/recordings',
+  path: '/recordings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoutePlannerRoute = RoutePlannerRouteImport.update({
@@ -175,6 +183,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRecordingsIndexRoute = ApiRecordingsIndexRouteImport.update({
+  id: '/api/recordings/',
+  path: '/api/recordings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRecordingsIdRoute = ApiRecordingsIdRouteImport.update({
+  id: '/api/recordings/$id',
+  path: '/api/recordings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
@@ -192,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -209,7 +228,9 @@ export interface FileRoutesByFullPath {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/recordings/': typeof ApiRecordingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -222,6 +243,7 @@ export interface FileRoutesByTo {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -239,7 +261,9 @@ export interface FileRoutesByTo {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/recordings': typeof ApiRecordingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -253,6 +277,7 @@ export interface FileRoutesById {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -270,7 +295,9 @@ export interface FileRoutesById {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/recordings/': typeof ApiRecordingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -285,6 +312,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/recordings'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -302,7 +330,9 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api/'
     | '/api/auth/$'
+    | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/recordings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -315,6 +345,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/recordings'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -332,7 +363,9 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api'
     | '/api/auth/$'
+    | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/recordings'
   id:
     | '__root__'
     | '/'
@@ -345,6 +378,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/recordings'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -362,7 +396,9 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api/'
     | '/api/auth/$'
+    | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/recordings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -376,6 +412,7 @@ export interface RootRouteChildren {
   MapViewerRoute: typeof MapViewerRoute
   MapsRoute: typeof MapsRoute
   PrivacyRoute: typeof PrivacyRoute
+  RecordingsRoute: typeof RecordingsRoute
   RoutePlannerRoute: typeof RoutePlannerRoute
   SimulateRoute: typeof SimulateRoute
   TeamFinderRoute: typeof TeamFinderRoute
@@ -393,7 +430,9 @@ export interface RootRouteChildren {
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
   ApiIndexRoute: typeof ApiIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiRecordingsIdRoute: typeof ApiRecordingsIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ApiRecordingsIndexRoute: typeof ApiRecordingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -466,6 +505,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recordings': {
+      id: '/recordings'
+      path: '/recordings'
+      fullPath: '/recordings'
+      preLoaderRoute: typeof RecordingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/route-planner': {
@@ -587,6 +633,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/recordings/': {
+      id: '/api/recordings/'
+      path: '/api/recordings'
+      fullPath: '/api/recordings/'
+      preLoaderRoute: typeof ApiRecordingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/recordings/$id': {
+      id: '/api/recordings/$id'
+      path: '/api/recordings/$id'
+      fullPath: '/api/recordings/$id'
+      preLoaderRoute: typeof ApiRecordingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/$': {
       id: '/api/v1/$'
       path: '/api/v1/$'
@@ -608,6 +668,7 @@ const rootRouteChildren: RootRouteChildren = {
   MapViewerRoute: MapViewerRoute,
   MapsRoute: MapsRoute,
   PrivacyRoute: PrivacyRoute,
+  RecordingsRoute: RecordingsRoute,
   RoutePlannerRoute: RoutePlannerRoute,
   SimulateRoute: SimulateRoute,
   TeamFinderRoute: TeamFinderRoute,
@@ -625,7 +686,9 @@ const rootRouteChildren: RootRouteChildren = {
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
   ApiIndexRoute: ApiIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiRecordingsIdRoute: ApiRecordingsIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  ApiRecordingsIndexRoute: ApiRecordingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

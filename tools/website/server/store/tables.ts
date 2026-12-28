@@ -1,8 +1,10 @@
 // What the website stores. After a change, `npm run migration` writes the step from the last state into the folder `migrations`.
 
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { Visit } from "../../src/recordings/recordings.ts";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
 // The first four belong to Better Auth, which gives them their names and columns: https://www.better-auth.com/docs/concepts/database
 
@@ -192,6 +194,40 @@ export const run = pgTable(
     at: time("at").defaultNow().notNull(),
   },
   (it) => [primaryKey({ columns: [it.place, it.mode, it.version, it.teamId, it.seed] }), index("run_of_team").on(it.teamId), index("run_at").on(it.at)],
+);
+
+/** What somebody has recorded in the game and sent in. Only they and the admins see it. */
+export const recording = pgTable(
+  "recording",
+  {
+    id: text("id").primaryKey(),
+    userId: ofUser(),
+    /** SHA-256 of what is in the file, so that nothing is here twice. */
+    hash: text("hash").notNull().unique(),
+    /** Of the file. */
+    name: text("name").notNull(),
+    /** Bytes, packed. */
+    size: integer("size").notNull(),
+    visits: jsonb("visits").$type<Visit[]>().notNull(),
+    playedAt: time("played_at").notNull(),
+    sentAt: time("sent_at").defaultNow().notNull(),
+    /** An admin has added it to the database of the game. */
+    isUsed: boolean("is_used").default(false).notNull(),
+  },
+  (it) => [index("recording_of_user").on(it.userId)],
+);
+
+/** A piece of its file, packed with gzip. These two tables are not in the daily copy: backup/backup.sh */
+export const recordingPart = pgTable(
+  "recording_part",
+  {
+    recordingId: text("recording_id")
+      .notNull()
+      .references(() => recording.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    bytes: bytes("bytes").notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.recordingId, it.number] })],
 );
 
 /** How often something has happened on a day. */

@@ -1,0 +1,36 @@
+.recordings { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 320px); justify-content: center; align-items: start; gap: 14px; padding: 20px 14px 40px; }
+.recordings .main, .recordings aside { display: grid; gap: 14px; }
+.recordings .head { min-height: 42px; }
+.recordings h1 { font-size: 16px; }
+.recordings .about { display: grid; gap: 9px; padding: 12px; max-width: 70ch; font-size: 14px; line-height: 1.5; }
+.recordings .about ol { display: grid; gap: 5px; padding-left: 20px; list-style: decimal; }
+.recordings .hint { padding: 9px 12px; border-top: 1px solid var(--thin); }
+
+.send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 2px 12px 12px; padding: 14px 12px; border: 1px dashed var(--field); border-radius: 4px; }
+.send.is-over { border-color: var(--accent); background: var(--chosen); }
+.send button { min-height: 36px; padding: 0 16px; }
+.send ul { display: grid; flex: 1 1 100%; gap: 5px; }
+.send li { overflow-wrap: anywhere; }
+
+.recordings td { padding-top: 8px; padding-bottom: 8px; vertical-align: top; }
+.recordings tr + tr > td { border-top: 1px solid var(--thin); }
+.recordings td:first-child { width: 100%; }
+.recordings td:not(:first-child) { white-space: nowrap; }
+.recordings .buttons { text-align: right; }
+.recordings .buttons > * { vertical-align: top; }
+.recordings .buttons .button { margin-right: 6px; }
+.visits { display: grid; gap: 5px; }
+.visits :is(b, small) { display: block; }
+.visits small { font-size: inherit; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+.missing details + details { border-top: 1px solid var(--thin); }
+.missing summary { padding: 9px 12px; cursor: pointer; }
+.missing ul { display: grid; gap: 4px; padding: 0 12px 11px 26px; color: var(--soft); }
+
+@media (max-width: 900px) {
+  .recordings { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
+  .recordings .pane { border-radius: 0; }
+  .recordings .on-pc { display: none; }
+  .send button { min-height: 46px; flex: 1; justify-content: center; }
+  .missing summary { padding: 12px; }
+}

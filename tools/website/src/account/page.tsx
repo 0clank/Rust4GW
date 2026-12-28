@@ -9,7 +9,7 @@ import { Bar } from "../site/bar";
 import { keep } from "../site/kept";
 import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
-import { count } from "../site/words";
+import { amount, count } from "../site/words";
 import { buildAt, keepBuild } from "../team-finder/build";
 import { ChooseBuild } from "../team-finder/choose";
 import { HAVE, keepHave, readHave, type Have } from "../team-finder/have";
@@ -113,6 +113,12 @@ function Own({ user }: { user: NonNullable<Me["user"]> }) {
         <div>
           <dt>In your account</dt>
           <dd>{about ? `${count(about.teams, "team")}, ${count(about.ways, "way")}` : "…"}</dd>
+        </div>
+        <div>
+          <dt>Recordings</dt>
+          <dd>
+            <a href="/recordings">{about && about.recordings > 0 ? `${amount(about.recordings)} sent in` : "Send some in"}</a>
+          </dd>
         </div>
         <div>
           <dt>This browser</dt>

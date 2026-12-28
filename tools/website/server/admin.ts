@@ -9,6 +9,7 @@ import { CHANGES, VERDICTS, type Change, type Measure, type Named, type Overview
 import { forget, isMadeUp } from "./auth.ts";
 import { checksIn } from "./checks.ts";
 import { dayOf } from "./counting.ts";
+import { sumOfRecordings } from "./recordings.ts";
 import type { Store } from "./store/open.ts";
 import { account, counted, kept, report, run, session, shared, tested, user } from "./store/tables.ts";
 
@@ -48,7 +49,7 @@ export async function overview(store: Store, span: number, { version, backups, h
   const from = new Date(`${days[0]!}T00:00:00Z`);
   const lately = new Date(now - WEEK);
   const day = sql<string>`to_char(${user.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
-  const [things, joined, ways, [users], [active], stored, [all], [reported], [runs], [teams], waiting, size, backup] = await Promise.all([
+  const [things, joined, ways, [users], [active], stored, [all], [reported], [runs], [teams], waiting, recordings, size, backup] = await Promise.all([
     store.select().from(counted).where(gte(counted.day, days[0]!)),
     store.select({ day, count: count() }).from(user).where(gte(user.createdAt, from)).groupBy(day),
     store.select({ by: account.providerId, count: countDistinct(account.userId) }).from(account).groupBy(account.providerId),
@@ -60,6 +61,7 @@ export async function overview(store: Store, span: number, { version, backups, h
     store.select({ all: count(), current: sql<number>`count(*) filter (where ${run.version} = ${version})`.mapWith(Number) }).from(run),
     store.select({ count: count() }).from(tested),
     checksIn(store, version),
+    sumOfRecordings(store),
     store.execute(sql`select pg_database_size(current_database()) as size`),
     lastBackup(backups),
   ]);
@@ -100,6 +102,7 @@ export async function overview(store: Store, span: number, { version, backups, h
     users: { ...users!, active: active!.count, discord: by("discord"), password: by("credential") },
     stored: { teams: kinds("team"), ways: kinds("way") },
     shared: { ...all!, reported: reported!.count },
+    recordings,
     simulation: { version, runs: runs!.all, current: runs!.current, teams: teams!.count, waiting: waiting.length, checks },
     server: {
       since: process.uptime() * 1000,

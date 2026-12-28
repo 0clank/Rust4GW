@@ -9,7 +9,7 @@ import { canCapture, foeRows } from "../database/model";
 import { readOwned } from "../database/owned";
 import { mostOn } from "../measured/known";
 import { shortOf } from "../measured/links";
-import { Classes, minutes } from "../measured/maps";
+import { Classes, minutes, NotRecorded } from "../measured/maps";
 import type { MeasuredMap, MeasuredTeam } from "../measured/measured";
 import { Bar } from "../site/bar";
 import { Board } from "../site/board";
@@ -62,7 +62,7 @@ function AllMaps({ maps, wanted }: { maps: MapOf[]; wanted: MapOf | null }) {
     <main className="all-maps">
       <h1>Vanquish guide</h1>
       <p className="quiet">
-        {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded its foes in hard mode. ` : ""}
+        {wanted && <NotRecorded map={wanted} />}
         Choose a map and a team. It plays there on your own device, and the guide tells what was dangerous for it.
       </p>
       <section className="pane list" aria-label="Maps">
