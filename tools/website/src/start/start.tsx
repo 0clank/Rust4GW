@@ -130,6 +130,11 @@ export function StartPage() {
           </span>
         </div>
       </section>
+      <footer>
+        <a href="/api">Public API</a>
+        <a href="/leaderboard">Help simulate</a>
+        <a href="/privacy">What this website stores</a>
+      </footer>
     </main>
   );
 }

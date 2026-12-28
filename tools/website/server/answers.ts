@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { VERSION } from "../src/build-editor/equipment.ts";
 import type { Facts, Where } from "../src/build-editor/facts";
-import { answerFile, answerPacked, filesForBrowser, nothing, programForBrowser } from "./browser.ts";
+import { answerFile, answerPacked, filesForBrowser, nothing, programForBrowser, type Packed } from "./browser.ts";
 import { readFacts } from "./facts.ts";
 import { findHome } from "./home.ts";
 import { preparedFiles } from "./prepared.ts";
@@ -21,6 +21,8 @@ export interface Answers {
   factsFile: () => Promise<Response>;
   /** What the pages of the database load, such as `foes.json`. */
   data: (name: string, request: Request) => Promise<Response>;
+  /** The same as a file, for the server itself. */
+  file: (name: string) => Promise<Packed | null>;
   /** What a browser needs to simulate, such as `simulation.wasm`. */
   simulation: (name: string, request: Request) => Promise<Response>;
   /** Of the simulation for browsers. */
@@ -51,6 +53,7 @@ export function answersFrom(home: string, plays: Where): Answers {
     facts,
     factsFile: async () => Response.json(await facts(), { headers: { "cache-control": "no-store" } }),
     data: async (name, request) => answerPacked(await prepared(name), request),
+    file: prepared,
     simulation: async (name, request) => {
       if (plays !== "browser") return nothing();
       const answer = await answerFile(files, name, request);

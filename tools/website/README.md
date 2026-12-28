@@ -18,6 +18,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
+| `/api` | Documentation of the [public API](#public-api), which is below `/api/v1` |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
@@ -91,6 +92,19 @@ the player and the team. The best teams of each map, mission and farm come from 
 - **What stays**: the best 100 teams of each place. `tidy` in `server/leaderboard.ts` deletes the others each hour.
 
 With `npm run dev` nothing is sent, because there `mcp simulate` plays.
+
+## Public API
+
+Anybody can ask `/api/v1` for maps with their ground, foes, items, NPCs, pets, skills and leaderboards, from any program or website and without an
+account. The two databases can be loaded as a whole. `/api` explains each part and lets one try it.
+
+- **Where it is**: `server/api/endpoints.ts` has each part with what one can ask, and `shapes.ts` what it answers. The documentation and
+  `/api/v1/openapi.json` are made of these two, and a test compares all answers with them.
+- **To add a part**: one more entry in `ENDPOINTS`. What others already use stays as it is: new fields are fine, but whatever would break their
+  programs belongs into `/api/v2`.
+- **Never in it**: anything about users, not even the name of a shared team. Recorded runs are not in it either.
+- **Pictures**: only their addresses in the Guild Wars Wiki.
+- **How often**: 600 times in 10 minutes for each address, and 10 databases in an hour.
 
 ## Checks
 

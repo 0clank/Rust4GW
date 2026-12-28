@@ -33,12 +33,11 @@ export async function writeCounts(store: Store): Promise<void> {
   }
 }
 
-/** Pages and the public API, by the first part of the address. */
+/** Pages, by the first part of the address. The public API counts for itself, because it knows which addresses are right. */
 export function countVisit(request: Request, known: ReadonlySet<string>, now = Date.now()): void {
   if (request.method !== "GET") return;
-  const [first = "", second = "", third = ""] = new URL(request.url).pathname.split("/").slice(1);
-  if (first === "api" && second === "v1") return tally(`api ${third.slice(0, 30)}`, 1, now);
-  if (!request.headers.get("accept")?.includes("text/html")) return;
+  const [first = "", second = ""] = new URL(request.url).pathname.split("/").slice(1);
+  if ((first === "api" && second !== "") || !request.headers.get("accept")?.includes("text/html")) return;
   tally(`page /${known.has(first) ? first : first === "" ? "" : "other"}`, 1, now);
   countVisitor(request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "", now);
 }

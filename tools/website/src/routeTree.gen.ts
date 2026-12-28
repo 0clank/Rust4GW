@@ -24,6 +24,7 @@ import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
 import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
+import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -34,6 +35,7 @@ import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$i
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -110,6 +112,11 @@ const AdminChar123PartChar125Route = AdminChar123PartChar125RouteImport.update({
   path: '/admin/{-$part}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIndexRoute = ApiIndexRouteImport.update({
+  id: '/api/',
+  path: '/api/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -162,6 +169,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -188,7 +200,9 @@ export interface FileRoutesByFullPath {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -215,7 +229,9 @@ export interface FileRoutesByTo {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -243,7 +259,9 @@ export interface FileRoutesById {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -272,7 +290,9 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api/'
     | '/api/auth/$'
+    | '/api/v1/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -299,7 +319,9 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api'
     | '/api/auth/$'
+    | '/api/v1/$'
   id:
     | '__root__'
     | '/'
@@ -326,7 +348,9 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api/'
     | '/api/auth/$'
+    | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -354,7 +378,9 @@ export interface RootRouteChildren {
   SharedChar123IdChar125Route: typeof SharedChar123IdChar125Route
   SimulationSplatRoute: typeof SimulationSplatRoute
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
+  ApiIndexRoute: typeof ApiIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -464,6 +490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminChar123PartChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/': {
+      id: '/api/'
+      path: '/api'
+      fullPath: '/api/'
+      preLoaderRoute: typeof ApiIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -534,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -562,7 +602,9 @@ const rootRouteChildren: RootRouteChildren = {
   SharedChar123IdChar125Route: SharedChar123IdChar125Route,
   SimulationSplatRoute: SimulationSplatRoute,
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
+  ApiIndexRoute: ApiIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -76,6 +76,10 @@ body { min-height: 100dvh; }
 .last b { font-weight: 500; }
 .last small { color: var(--soft); }
 
+.start > footer { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.start > footer a { padding: 4px 0; color: var(--soft); text-decoration: none; }
+.start > footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
 @media (max-width: 1100px) {
   .sections { flex-direction: column; gap: 20px; }
   .section, .section.with-4:has(.preview) { flex: none; }

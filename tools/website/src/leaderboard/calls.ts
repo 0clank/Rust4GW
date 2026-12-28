@@ -4,10 +4,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { answers } from "../../server/answers";
 import { withStore } from "../../server/asked";
+import { aboutNow, allPlaces, foundAt, oneBoard } from "../../server/boards";
 import { tally } from "../../server/counting";
 import { theGame } from "../../server/game";
-import { knownFor, namesOfKnown } from "../../server/known";
-import { boardOf, collect, foundIn, MOST_SENT, placesOf, senderOf, sent, testedTeam } from "../../server/leaderboard";
+import { knownFor } from "../../server/known";
+import { collect, MOST_SENT, senderOf, sent, testedTeam } from "../../server/leaderboard";
 import { Limit } from "../../server/limits";
 import { refuse } from "../../server/refuse";
 import { visitor } from "../../server/visitor";
@@ -34,53 +35,20 @@ export const sendRuns = createServerFn({ method: "POST" })
 
 const place = z.object({ map: z.number().int(), farm: z.string().max(60).nullable(), mode: z.enum(MODES) });
 
-/** What many ask for is only read once in so many milliseconds. */
-const FRESH = 10_000;
-const read = new Map<string, { until: number; made: Promise<unknown> }>();
-function remembered<T>(key: string, make: () => Promise<T>): Promise<T> {
-  const now = Date.now();
-  const known = read.get(key);
-  if (known && known.until > now) return known.made as Promise<T>;
-  for (const [other, { until }] of read) if (until <= now) read.delete(other);
-  const made = make();
-  read.set(key, { until: now + FRESH, made });
-  made.catch(() => read.delete(key));
-  return made;
-}
-const about = async () => {
-  const game = await theGame();
-  return { game, version: await answers().version(), names: namesOfKnown(await knownFor(game)) };
-};
-
 export const askPlaces = createServerFn({ method: "GET" })
   .middleware([withStore])
-  .handler(({ context: { store } }): Promise<PlaceRow[]> =>
-    remembered("places", async () => {
-      const { game, version, names } = await about();
-      return placesOf(store, game, version, names);
-    }),
-  );
+  .handler(({ context: { store } }): Promise<PlaceRow[]> => allPlaces(store));
 
 export const askBoard = createServerFn({ method: "GET" })
   .middleware([withStore])
   .validator(place)
-  .handler(({ data, context: { store } }): Promise<Board> =>
-    remembered(JSON.stringify([data.map, data.farm, data.mode]), async () => {
-      const { version, names } = await about();
-      return boardOf(store, version, data, names);
-    }),
-  );
+  .handler(({ data, context: { store } }): Promise<Board> => oneBoard(store, data));
 
 /** For the team finder. As text, because the server does not say what a team is. */
 export const askFound = createServerFn({ method: "GET" })
   .middleware([withStore])
   .validator(place)
-  .handler(({ data, context: { store } }): Promise<string> =>
-    remembered(`found ${JSON.stringify([data.map, data.farm, data.mode])}`, async () => {
-      const { version, names } = await about();
-      return JSON.stringify(await foundIn(store, version, data, names));
-    }),
-  );
+  .handler(async ({ data, context: { store } }): Promise<string> => JSON.stringify(await foundAt(store, data)));
 
 /** One team, as text as well. */
 export const askTested = createServerFn({ method: "GET" })
@@ -96,6 +64,6 @@ export const askWork = createServerFn({ method: "POST" })
   .validator(z.object({ runs: z.number().int().min(1).max(40), at: place.pick({ map: true, mode: true }).nullable() }))
   .handler(async ({ data, context: { store } }): Promise<string> => {
     if (!asking.allows(visitor())) refuse(429, "That was too often. Wait a few minutes.");
-    const { game, version } = await about();
+    const { game, version } = await aboutNow();
     return JSON.stringify(await workFor({ store, known: await knownFor(game), version, out, ...data }));
   });

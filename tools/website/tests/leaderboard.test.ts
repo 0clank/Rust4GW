@@ -209,9 +209,11 @@ test("visits are counted by day, without saying who it was", async () => {
   visit("/foes", "203.0.113.7");
   await writeCounts(store);
   const all = Object.fromEntries((await store.select().from(counted)).map((it) => [`${it.day} ${it.what}`, it.count]));
-  expect(all).toMatchObject({ "2026-12-28 page /foes": 2, "2026-12-28 page /": 1, "2026-12-28 page /other": 1, "2026-12-28 api foes": 1, "2026-12-29 page /foes": 1, "2026-12-29 visitor": 1 });
+  expect(all).toMatchObject({ "2026-12-28 page /foes": 2, "2026-12-28 page /": 1, "2026-12-28 page /other": 1, "2026-12-29 page /foes": 1, "2026-12-29 visitor": 1 });
   expect(all["2026-12-28 visitor"]).toBeGreaterThanOrEqual(2);
-  expect(JSON.stringify(all)).not.toContain("203.0");
+  // What programs load is no page
+  expect(all["2026-12-28 visitor"]).toBeLessThan(4);
+  expect(JSON.stringify(all)).not.toMatch(/203\.0|api|data/);
 });
 
 test("which hero of a class it is makes no difference", () => {

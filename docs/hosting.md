@@ -69,6 +69,7 @@ same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards)
 ## Who may use it
 
 - Everybody who knows the address, and everybody can start simulations. Nobody needs an account for a tool.
+- Other programs and websites can ask for the data of the game at `/api/v1`: [Public API](../tools/website/README.md#public-api).
 - Nobody waits for others, because each visitor simulates on the own device, up to 20 runs at a time.
 - Other programs on the server come first when the processor is busy.
 
