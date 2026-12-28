@@ -1,6 +1,6 @@
 // The list of all NPCs: /npcs
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { slugOf, type Files, type NpcOf, type SkillOf } from "../site/data";
 import { linkTo } from "../site/now";
 import { ItemTile, Sign } from "../site/ui";
@@ -19,7 +19,7 @@ export const mapOfNpc = ({ npc, where, on }: NpcRow, map: string | null = null) 
 
 export function NpcTile({ npc }: { npc: Pick<NpcOf, "kind"> }) {
   return (
-    <span class={`npc-tile is-${npc.kind}`}>
+    <span className={`npc-tile is-${npc.kind}`}>
       <Sign of={kindOf(npc).sign} />
     </span>
   );
@@ -68,19 +68,19 @@ export function NpcsPage({ files, chosen }: { files: NpcFiles; chosen: Chosen })
       name: "NPC",
       order: byName,
       cell: ({ npc }) => (
-        <span class="named">
+        <span className="named">
           <NpcTile npc={npc} />
           <b>{npc.name}</b>
         </span>
       ),
     },
-    { key: "kind", name: "Kind", order: (a, b) => kindOf(a.npc).one.localeCompare(kindOf(b.npc).one) || byName(a, b), cell: ({ npc }) => kindOf(npc).one || <span class="quiet">{npc.quests.some(([, gives]) => gives) ? "Gives quests" : ""}</span> },
+    { key: "kind", name: "Kind", order: (a, b) => kindOf(a.npc).one.localeCompare(kindOf(b.npc).one) || byName(a, b), cell: ({ npc }) => kindOf(npc).one || <span className="quiet">{npc.quests.some(([, gives]) => gives) ? "Gives quests" : ""}</span> },
     {
       key: "takes",
       name: "Takes",
       cell: ({ npc, takes: item }) =>
         item ? (
-          <span class="named">
+          <span className="named">
             <ItemTile name={item[0]} kind={items.get(item[0])?.kind} />
             {several(item[1], item[0])}
           </span>

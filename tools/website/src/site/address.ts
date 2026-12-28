@@ -1,6 +1,6 @@
 // What is chosen on a page stands behind the `?` of its address, so that it can be shared and is there again after a reload.
 
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "react";
 import { keep, readKept } from "./kept";
 import { setAddress } from "./now";
 

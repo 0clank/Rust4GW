@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { linkTo as linkToEditor } from "../build-editor/link";
 import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
@@ -13,7 +13,7 @@ export function OpenButton({ game, team, runs = null, text, isMain = runs === nu
       () => setFailed(true),
     );
   return (
-    <button type="button" class={isMain ? "button is-main" : "button"} onClick={() => void open()}>
+    <button type="button" className={isMain ? "button is-main" : "button"} onClick={() => void open()}>
       {runs !== null && <Sign of="play" size={13} />}
       {failed ? "This team does not fit into a link" : text}
     </button>

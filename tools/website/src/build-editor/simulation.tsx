@@ -1,7 +1,7 @@
 // Lets the team play on a map, and shows how far it is.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useErrorBoundary, useMemo, useRef, useState } from "preact/hooks";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Field } from "../site/field";
 import { isPhone, simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
@@ -69,7 +69,7 @@ export function useSimulations(game: Game): Simulations {
       }
     };
     void bring();
-    return () => (isGone = true);
+    return () => void (isGone = true);
   }, []);
   // Each run that is over is kept at once
   useEffect(() => {
@@ -144,14 +144,14 @@ export function useSimulations(game: Game): Simulations {
 function Playing({ session, stop }: { session: Session; stop: () => void }) {
   const now = Object.entries(session.playing);
   return (
-    <div class="playing" aria-live="polite">
-      <div class="line">
+    <div className="playing" aria-live="polite">
+      <div className="line">
         <h3>Playing on {session.map}</h3>
         <button type="button" onClick={stop}>
           Stop
         </button>
       </div>
-      <p class="quiet">
+      <p className="quiet">
         {session.isLoading
           ? "The browser gets the simulation ready. The first time it downloads about 8 MB."
           : `${session.runs.length} of ${count(session.wanted, "run")} done.`}
@@ -161,7 +161,7 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
           <li key={seed}>
             <span>Run {Number(seed) - session.first + 1}</span>
             <progress max={killed + left} value={killed} aria-label={`Foes killed in run ${Number(seed) - session.first + 1}`} />
-            <span class="number">
+            <span className="number">
               {killed} of {killed + left} foes after {clock(seconds * 1_000)}
             </span>
           </li>
@@ -197,7 +197,7 @@ export function Setup(props: {
   };
   const farms = maps.filter((it) => it.farm);
   return (
-    <div class="setup">
+    <div className="setup">
       <Choose
         label="What to play"
         value={team.farm ?? String(team.map)}
@@ -214,30 +214,30 @@ export function Setup(props: {
         groups={[{ choices: MODES.map((it) => ({ value: it, text: capital(WORDS_OF_MODE[it]) })) }]}
         choose={(mode) => change({ ...team, mode: mode as Mode })}
       />
-      <label class="choose">
+      <label className="choose">
         <span>Runs</span>
-        <input
+        <Field
           type="number"
           min={1}
           max={MOST_RUNS}
           value={runs}
-          onChange={(event) => setRuns(Math.min(MOST_RUNS, Math.max(1, Math.round(Number(event.currentTarget.value)) || 1)))}
+          write={(text) => setRuns(Math.min(MOST_RUNS, Math.max(1, Math.round(Number(text)) || 1)))}
         />
       </label>
-      <label class="choose" title="The same number always gives the same runs. Another one gives others.">
+      <label className="choose" title="The same number always gives the same runs. Another one gives others.">
         <span>Chance</span>
-        <input
+        <Field
           type="number"
           min={0}
           max={HIGHEST_SEED}
           value={seed}
-          onChange={(event) => setSeed(Math.min(HIGHEST_SEED, Math.max(0, Math.round(Number(event.currentTarget.value)) || 0)))}
+          write={(text) => setSeed(Math.min(HIGHEST_SEED, Math.max(0, Math.round(Number(text)) || 0)))}
         />
       </label>
       {map ? (
         <About map={map} mode={team.mode} />
       ) : (
-        <p class="quiet">This map cannot be simulated, because too little is known about it. Choose another one.</p>
+        <p className="quiet">This map cannot be simulated, because too little is known about it. Choose another one.</p>
       )}
     </div>
   );
@@ -254,13 +254,13 @@ export function WarningList({ wrong, less }: Warnings) {
   return (
     <>
       {wrong.length > 0 && (
-        <div class="mistakes">
+        <div className="mistakes">
           <p>The game would not allow this team. The simulation plays it all the same.</p>
           {list(wrong)}
         </div>
       )}
       {less.length > 0 && (
-        <div class="less">
+        <div className="less">
           <p>
             {count(less.length, "thing")} in the hands of this team {less.length === 1 ? "is" : "are"} weaker, because a rank is missing.
           </p>
@@ -280,7 +280,7 @@ export function Simulation(props: {
   show: (session: number) => void;
   open: (team: Team) => void;
   /** The fields, where there is no room for them in the head of the page. */
-  setup: ComponentChildren;
+  setup: ReactNode;
   warnings: Warnings;
 }) {
   const { game, team, simulations, session, show, open, setup, warnings } = props;
@@ -292,7 +292,7 @@ export function Simulation(props: {
   const before = (
     <>
       {setup && (
-        <details key={`${session === undefined}`} class="again" open={!session}>
+        <details key={`${session === undefined}`} className="again" open={!session}>
           <summary>
             {nameOfPlace(game, team)} in {WORDS_OF_MODE[team.mode]}
           </summary>
@@ -301,23 +301,23 @@ export function Simulation(props: {
       )}
       {isPlaying && <Playing session={session} stop={simulations.stop} />}
       {session?.error && (
-        <p class="wrong" role="alert">
+        <p className="wrong" role="alert">
           {session.error}
         </p>
       )}
     </>
   );
   const after = sessions.length > 1 && (
-    <section class="earlier">
+    <section className="earlier">
       <h3>Compare</h3>
       <table>
         <thead>
           <tr>
             <th>Team and map</th>
-            <th class="number">Success</th>
-            <th class="number">Time</th>
-            <th class="number">Killed</th>
-            <th class="number">Deaths</th>
+            <th className="number">Success</th>
+            <th className="number">Time</th>
+            <th className="number">Killed</th>
+            <th className="number">Deaths</th>
           </tr>
         </thead>
         <tbody>
@@ -336,9 +336,9 @@ export function Simulation(props: {
     );
   }
   return (
-    <main class="results is-empty">
-      <section class="pane result">
-        <div class="body">
+    <main className="results is-empty">
+      <section className="pane result">
+        <div className="body">
           {before}
           {!session && (
             <>
@@ -359,18 +359,22 @@ export function Simulation(props: {
 }
 
 /** A result that was kept may be from a page that was made differently. Then only the result is missing, and not the whole page. */
-function Shown({ children, instead }: { children: ComponentChildren; instead: (why: string) => ComponentChildren }) {
-  const [error] = useErrorBoundary();
-  return <>{error ? instead(error instanceof Error ? error.message : String(error)) : children}</>;
+class Shown extends Component<{ children: ReactNode; instead: (why: string) => ReactNode }, { error: unknown }> {
+  override state = { error: null as unknown };
+  static getDerivedStateFromError = (error: unknown) => ({ error });
+  override render() {
+    const { error } = this.state;
+    return error === null ? this.props.children : this.props.instead(error instanceof Error ? error.message : String(error));
+  }
 }
 
-function Broken({ why, before, after }: { why: string; before: ComponentChildren; after: ComponentChildren }) {
+function Broken({ why, before, after }: { why: string; before: ReactNode; after: ReactNode }) {
   return (
-    <main class="results is-empty">
-      <section class="pane result">
-        <div class="body">
+    <main className="results is-empty">
+      <section className="pane result">
+        <div className="body">
           {before}
-          <p class="wrong" role="alert">
+          <p className="wrong" role="alert">
             This result cannot be shown any more. Simulate again to get a new one. {why}
           </p>
           {after}
@@ -386,7 +390,7 @@ function About({ map, mode }: { map: GameMap; mode: Mode }) {
   const all = foes.reduce((sum, it) => sum + it.count, 0);
   const some = Object.fromEntries(foes.map((it) => [it.name, it.count]));
   return (
-    <p class="quiet">
+    <p className="quiet">
       {map.farm ? (
         <>
           The bot pulls {count(all, "foe")} together in {map.farm.map} and kills them at once: {listOf(some, 5)}. It uses each skill by its place
@@ -424,19 +428,19 @@ function Earlier({ session, isShown, show }: { session: Session; isShown: boolea
   const mean = (of: (run: Run) => number) => (runs.length > 0 ? runs.reduce((sum, it) => sum + of(it), 0) / runs.length : 0);
   const deaths = mean((run) => run.members.reduce((sum, it) => sum + it.deaths, 0));
   return (
-    <tr class={isShown ? "shown" : ""} onClick={show}>
+    <tr className={isShown ? "shown" : ""} onClick={show}>
       <td>
-        <button type="button" class="bare" aria-pressed={isShown} onClick={show}>
+        <button type="button" className="bare" aria-pressed={isShown} onClick={show}>
           {session.team.name}
         </button>
-        <span class="quiet">{session.map}</span>
+        <span className="quiet">{session.map}</span>
       </td>
-      <td class="number">
+      <td className="number">
         {runs.length > 0 ? `${runs.filter(isSuccess).length} of ${runs.length}` : "Not yet"}
       </td>
-      <td class="number">{runs.length > 0 ? clock(mean(lengthOf) * 1_000) : ""}</td>
-      <td class="number">{runs.length > 0 ? `${Math.round(mean((it) => (100 * it.killed) / Math.max(1, it.killed + it.left)))}%` : ""}</td>
-      <td class="number">{runs.length > 0 ? Math.round(deaths * 10) / 10 : ""}</td>
+      <td className="number">{runs.length > 0 ? clock(mean(lengthOf) * 1_000) : ""}</td>
+      <td className="number">{runs.length > 0 ? `${Math.round(mean((it) => (100 * it.killed) / Math.max(1, it.killed + it.left)))}%` : ""}</td>
+      <td className="number">{runs.length > 0 ? Math.round(deaths * 10) / 10 : ""}</td>
     </tr>
   );
 }

@@ -1,7 +1,6 @@
 // A map from above that can be moved with a finger or the mouse and made larger: the ground of one map or of a whole continent, and marks on it.
 
-import type { ComponentChildren, TargetedPointerEvent } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Pointed, type ReactNode } from "react";
 import type { Outline } from "./data";
 import { Icon } from "./ui";
 
@@ -32,22 +31,22 @@ export const pathOfDots = (points: readonly Point[]) => points.map(([x, y]) => `
 export function Dots({ at, kind = "foe" }: { at: readonly Point[]; kind?: string }) {
   const path = useMemo(() => pathOfDots(at), [at]);
   return (
-    <g class={`dots is-${kind}`}>
-      <path class="edge" d={path} />
+    <g className={`dots is-${kind}`}>
+      <path className="edge" d={path} />
       <path d={path} />
     </g>
   );
 }
 
 /** Its viewBox with north at the top. What is inside is drawn in the X and Y of the map. */
-export function StillMap({ ground, children, label }: { ground: Outline; children?: ComponentChildren; label?: string }) {
+export function StillMap({ ground, children, label }: { ground: Outline; children?: ReactNode; label?: string }) {
   const { west, south, east, north } = ground;
   // Dots at the edge need some room
   const room = Math.max(east - west, north - south) * 0.03;
   return (
     <svg viewBox={`${west - room} ${-north - room} ${east - west + 2 * room} ${north - south + 2 * room}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <g transform="scale(1 -1)">
-        <path class="ground" d={ground.path} />
+        <path className="ground" d={ground.path} />
         {children}
       </g>
     </svg>
@@ -85,13 +84,13 @@ export function Board(props: {
   /** The whole map, if that is more. */
   all?: Area | undefined;
   /** Drawn in the X and Y of the map. It has to stay the same as long as nothing in it changes, so that moving is fast. */
-  ground: ComponentChildren;
+  ground: ReactNode;
   /** Drawn in pixels over it, such as names. */
-  marks?: (place: Place) => ComponentChildren;
+  marks?: (place: Place) => ReactNode;
   /** A click on the map, with the point below it and how many units of the map a pixel is. */
   press?: (x: number, y: number, unit: number) => void;
   /** A corner for buttons or an explanation. */
-  children?: ComponentChildren;
+  children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[width: number, height: number]>([0, 0]);
@@ -145,13 +144,13 @@ export function Board(props: {
 
   const fingers = useRef(new Map<number, [x: number, y: number]>());
   const moved = useRef(0);
-  const start = (event: TargetedPointerEvent<HTMLDivElement>) => {
+  const start = (event: Pointed<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as Element).closest("button, a, input")) return;
     if (fingers.current.size === 0) moved.current = 0;
     fingers.current.set(event.pointerId, [event.clientX, event.clientY]);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-  const drag = (event: TargetedPointerEvent<HTMLDivElement>) => {
+  const drag = (event: Pointed<HTMLDivElement>) => {
     const all = fingers.current;
     const before = all.get(event.pointerId);
     if (!before) return;
@@ -169,7 +168,7 @@ export function Board(props: {
     const { left, top } = event.currentTarget.getBoundingClientRect();
     zoom(far(next) / far(before), (next[0] + other[0]) / 2 - left, (next[1] + other[1]) / 2 - top);
   };
-  const end = (event: TargetedPointerEvent<HTMLDivElement>) => {
+  const end = (event: Pointed<HTMLDivElement>) => {
     if (!fingers.current.delete(event.pointerId) || event.type !== "pointerup" || fingers.current.size > 0 || moved.current > STILL) return;
     const { left, top } = event.currentTarget.getBoundingClientRect();
     const { x, y, scale } = now.current;
@@ -184,21 +183,21 @@ export function Board(props: {
     height,
   };
   return (
-    <div ref={box} class="board" role="group" aria-label={props.label} onPointerDown={start} onPointerMove={drag} onPointerUp={end} onPointerCancel={end}>
+    <div ref={box} className="board" role="group" aria-label={props.label} onPointerDown={start} onPointerMove={drag} onPointerUp={end} onPointerCancel={end}>
       {width > 0 && (
         <svg width={width} height={height} aria-hidden="true">
           <g transform={`translate(${width / 2 - x * scale} ${height / 2 + y * scale}) scale(${scale} ${-scale})`}>{props.ground}</g>
           {props.marks?.(place)}
         </svg>
       )}
-      <div class="board-buttons">
-        <button type="button" class="icon-only" aria-label="Larger" title="Larger" onClick={() => zoom(STEP)}>
+      <div className="board-buttons">
+        <button type="button" className="icon-only" aria-label="Larger" title="Larger" onClick={() => zoom(STEP)}>
           <Icon of="plus" />
         </button>
-        <button type="button" class="icon-only" aria-label="Smaller" title="Smaller" onClick={() => zoom(1 / STEP)}>
+        <button type="button" className="icon-only" aria-label="Smaller" title="Smaller" onClick={() => zoom(1 / STEP)}>
           <Icon of="minus" />
         </button>
-        <button type="button" class="icon-only" aria-label="All of it" title="All of it" onClick={() => setView(null)}>
+        <button type="button" className="icon-only" aria-label="All of it" title="All of it" onClick={() => setView(null)}>
           <Icon of="whole" />
         </button>
       </div>

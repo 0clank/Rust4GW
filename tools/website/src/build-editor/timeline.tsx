@@ -1,6 +1,6 @@
 // One fight over time: a line for each member with its skills in their order, or a line for each skill of one member with its recharge.
 
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 import { CALM, spanOf, type End, type On, type Part, type Span, type Use } from "./events";
 import type { Game } from "./numbers";
 import { clock, tenths, type Fight } from "./runs";
@@ -36,8 +36,8 @@ export type Size = keyof typeof SIZES;
 
 interface Lane {
   key: string;
-  name: ComponentChildren;
-  marks: ComponentChildren;
+  name: ReactNode;
+  marks: ReactNode;
   /** Lines of pictures above each other. */
   high?: number;
   kind?: string;
@@ -72,33 +72,33 @@ export function Timeline(props: About & { part: Part; fight: Fight; size: Size; 
   for (let at = Math.ceil(from / 1_000 / step) * step; at * 1_000 <= to; at += step) ticks.push(at * 1_000);
   const dead = who === null ? [] : deadIn(part, who);
   return (
-    <div class="rotation" tabIndex={0} role="group" aria-label={`Skills in the fight at ${clock(fight.from)}. The list below has the same as text.`}>
-      <div class="lanes" style={{ minWidth: `calc(var(--names) + ${Math.round(((to - from) / 1_000) * scale)}px)` }}>
-        <div class="lane times">
-          <div class="name" />
-          <div class="track">
+    <div className="rotation" tabIndex={0} role="group" aria-label={`Skills in the fight at ${clock(fight.from)}. The list below has the same as text.`}>
+      <div className="lanes" style={{ minWidth: `calc(var(--names) + ${Math.round(((to - from) / 1_000) * scale)}px)` }}>
+        <div className="lane times">
+          <div className="name" />
+          <div className="track">
             {ticks.map((it) => (
-              <span key={it} class="tick" style={{ left: place([it, it]).left }}>
+              <span key={it} className="tick" style={{ left: place([it, it]).left }}>
                 {clock(it)}
               </span>
             ))}
           </div>
         </div>
         {groups.map((group) => (
-          <div key={group.name} class="group">
+          <div key={group.name} className="group">
             <h4>
               <span>{group.name}</span>
             </h4>
             {group.lanes.map((it) => (
-              <div key={it.key} class={`lane ${it.kind ?? ""}`} style={{ "--high": it.high ?? 1 }}>
-                <div class="name">{it.name}</div>
-                <div class="track">
+              <div key={it.key} className={`lane ${it.kind ?? ""}`} style={{ "--high": it.high ?? 1 }}>
+                <div className="name">{it.name}</div>
+                <div className="track">
                   {ticks.map((at) => (
-                    <i key={at} class="tick" style={{ left: place([at, at]).left }} />
+                    <i key={at} className="tick" style={{ left: place([at, at]).left }} />
                   ))}
-                  <i class="begins" style={{ left: place([fight.from, fight.from]).left }} />
+                  <i className="begins" style={{ left: place([fight.from, fight.from]).left }} />
                   {dead.filter(([begin, end]) => isIn({ from: begin, to: end })).map((span) => (
-                    <i key={span[0]} class="dead" style={place(span)} />
+                    <i key={span[0]} className="dead" style={place(span)} />
                   ))}
                   {it.marks}
                 </div>
@@ -120,7 +120,7 @@ export function Timeline(props: About & { part: Part; fight: Fight; size: Size; 
       const deaths = deadIn(part, member).filter(([begin, end]) => isIn({ from: begin, to: end }));
       const all = [
         ...deaths.map((span) => (
-          <i key={`dead ${span[0]}`} class="dead" style={place(span)} {...hint(() => <Card name={`${it.name} was dead`} lines={[timesOf(shown, span)]} />)} />
+          <i key={`dead ${span[0]}`} className="dead" style={place(span)} {...hint(() => <Card name={`${it.name} was dead`} lines={[timesOf(shown, span)]} />)} />
         )),
         ...marks,
       ];
@@ -131,7 +131,7 @@ export function Timeline(props: About & { part: Part; fight: Fight; size: Size; 
     const killed = run.details.died.filter(([t, it]) => foes.has(it) && t >= from && t <= to);
     const marks = killed.map(([t, it]) => {
       const { name } = told.whoIs(it);
-      return <i key={`${t} ${it}`} class="killed" style={{ left: place([t, t]).left }} {...hint(() => <Card name={`${name} died`} lines={[`At ${clock(t)}`]} />)} />;
+      return <i key={`${t} ${it}`} className="killed" style={{ left: place([t, t]).left }} {...hint(() => <Card name={`${name} died`} lines={[`At ${clock(t)}`]} />)} />;
     });
     const lanes: Lane[] = [{ key: "killed", name: "Killed", marks, kind: "low" }];
     if (withFoes) {
@@ -157,7 +157,7 @@ interface Shown extends About {
 
 function Card({ name, lines }: { name: string; lines: (string | false | null)[] }) {
   return (
-    <div class="card">
+    <div className="card">
       <h4>{name}</h4>
       {lines.filter((it) => it).map((it) => (
         <p key={`${it}`}>{it}</p>
@@ -183,7 +183,7 @@ function cardOf({ game, team, part }: Shown, use: Use) {
 }
 
 /** Skills by their pictures, below each other where they would lie on each other. */
-function pictures(shown: Shown, uses: Use[]): { marks: ComponentChildren[]; high: number } {
+function pictures(shown: Shown, uses: Use[]): { marks: ReactNode[]; high: number } {
   const { game, place, scale } = shown;
   const free: number[] = [];
   const marks = uses.map((use, at) => {
@@ -192,7 +192,7 @@ function pictures(shown: Shown, uses: Use[]): { marks: ComponentChildren[]; high
     free[line] = use.from + Math.max((PICTURE / scale) * 1_000, use.to - use.from);
     const { left } = place(spanOf(use));
     return (
-      <span key={at} class={`used ${use.end === "done" ? "" : "lost"}`} style={{ left, "--line": line }} {...hint(() => cardOf(shown, use))}>
+      <span key={at} className={`used ${use.end === "done" ? "" : "lost"}`} style={{ left, "--line": line }} {...hint(() => cardOf(shown, use))}>
         <SkillPicture game={game} id={use.skill} />
       </span>
     );
@@ -212,24 +212,24 @@ function ofMember(shown: Shown, member: number): Group[] {
   const ofBar = bar.map((skill): Lane => {
     const own = uses.filter((it) => it.skill === skill);
     const again = spans(details.recharging, skill).map((it) => (
-      <i key={`again ${it[0]}`} class="again" style={place(it)} {...hint(() => <Card name={`${game.skillName(skill)} recharges`} lines={[timesOf(shown, it)]} />)} />
+      <i key={`again ${it[0]}`} className="again" style={place(it)} {...hint(() => <Card name={`${game.skillName(skill)} recharges`} lines={[timesOf(shown, it)]} />)} />
     ));
     const unpaid = spans(details.unpaid, skill).map((it) => (
       <i
         key={`unpaid ${it[0]}`}
-        class="unpaid"
+        className="unpaid"
         style={place(it)}
         {...hint(() => <Card name={`Not enough ${game.skills.get(skill)?.adrenaline ? "adrenaline" : "energy"} for ${game.skillName(skill)}`} lines={[timesOf(shown, it)]} />)}
       />
     ));
     const marks = own.map((it, at) => (
-      <i key={`use ${at}`} class={`use ${it.end === "done" ? "" : "lost"}`} style={place(spanOf(it))} {...hint(() => cardOf(shown, it))} />
+      <i key={`use ${at}`} className={`use ${it.end === "done" ? "" : "lost"}`} style={place(spanOf(it))} {...hint(() => cardOf(shown, it))} />
     ));
     return { key: `${skill}`, name: <Named game={game} id={skill} name={game.skillName(skill)} />, marks: [again, unpaid, marks] };
   });
   const attacks = details.attacks.filter(([t, by]) => by === member + 1 && t >= from && t <= to);
   if (attacks.length > 0) {
-    const marks = attacks.map(([t], at) => <i key={at} class="attack" style={{ left: place([t, t]).left }} />);
+    const marks = attacks.map(([t], at) => <i key={at} className="attack" style={{ left: place([t, t]).left }} />);
     ofBar.push({ key: "attacks", name: "Attacks with the weapon", marks, kind: "low" });
   }
 
@@ -244,7 +244,7 @@ function ofMember(shown: Shown, member: number): Group[] {
         <polyline points={points} />
       </svg>,
       ...all.map(({ t, value }) => (
-        <i key={t} class="look" style={place([t, t + looks.every])} {...hint(() => <Card name={`${name.split(",")[0]} ${show(value)}`} lines={[clock(t)]} />)} />
+        <i key={t} className="look" style={place([t, t + looks.every])} {...hint(() => <Card name={`${name.split(",")[0]} ${show(value)}`} lines={[clock(t)]} />)} />
       )),
     ];
     states.push({ key, name, marks, kind: `course ${key}` });
@@ -256,7 +256,7 @@ function ofMember(shown: Shown, member: number): Group[] {
   if (falls.length > 0) {
     const marks = falls.map(([t, by, , lasts]) => {
       const card = () => <Card name={`Knocked down by ${nameOf(team, told.whoIs(by))}`} lines={[timesOf(shown, [t, t + lasts])]} />;
-      return <i key={t} class="bad" style={place([t, t + lasts])} {...hint(card)} />;
+      return <i key={t} className="bad" style={place([t, t + lasts])} {...hint(card)} />;
     });
     states.push({ key: "falls", name: "Knocked down", marks, kind: "low" });
   }
@@ -265,7 +265,7 @@ function ofMember(shown: Shown, member: number): Group[] {
     const taken: [t: number, set: number][] = [[0, 1], ...details.sets];
     const all = taken.map(([t, set], at) => ({ from: t, to: taken[at + 1]?.[0] ?? run.seconds * 1_000, set }));
     const marks = all.filter(isIn).map((it) => (
-      <i key={it.from} class={`set ${it.set % 2 === 0 ? "" : "other"}`} style={place(spanOf(it))}>
+      <i key={it.from} className={`set ${it.set % 2 === 0 ? "" : "other"}`} style={place(spanOf(it))}>
         {it.set}
       </i>
     ));
@@ -304,7 +304,7 @@ function effectLanes(shown: Shown, all: On[], kind: "good" | "bad" | "many"): La
     const marks = own.map((it, at) => {
       const how = it.condition && it.skill !== 0 ? ` with ${game.skillName(it.skill)}` : "";
       const lines = [kind === "many" && `On ${it.on.name}`, `From ${nameOf(team, it.by)}${how}`, timesOf(shown, spanOf(it))];
-      return <i key={at} class={kind} style={place(spanOf(it))} {...hint(() => <Card name={name} lines={lines} />)} />;
+      return <i key={at} className={kind} style={place(spanOf(it))} {...hint(() => <Card name={name} lines={lines} />)} />;
     });
     return { key: name, name: condition ? name : <Named game={game} id={skill} name={name} />, marks, kind: "effect" };
   });

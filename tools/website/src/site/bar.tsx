@@ -1,7 +1,7 @@
 // The bar at the top of every page: all tools, the map and the mode, the team, and the search. On a phone it opens as a menu.
 
-import { render, type ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import "./bar.css";
 import type { Found, MapOf } from "./data";
 import type { Glyph } from "./glyphs";
@@ -87,14 +87,14 @@ export function Bar({ at, choose, team }: BarProps) {
   const ofMap = map ? `${nameOfMap(map)}, ${now.mode}` : "Choose a map";
   const close = () => show(null);
   return (
-    <header class="site-bar">
-      <a class="site-home" href="/">
+    <header className="site-bar">
+      <a className="site-home" href="/">
         <Mark size={24} />
         Rust4GW
       </a>
       <nav aria-label="Tools">
         {GROUPS.map(({ name, tools }) => (
-          <div key={name} class={tools.some((it) => it.key === at) ? "site-group is-here" : "site-group"}>
+          <div key={name} className={tools.some((it) => it.key === at) ? "site-group is-here" : "site-group"}>
             <span>{name}</span>
             <div>
               {tools.map((it) => (
@@ -106,30 +106,30 @@ export function Bar({ at, choose, team }: BarProps) {
           </div>
         ))}
       </nav>
-      <button type="button" class="site-short" aria-haspopup="dialog" onClick={() => show("menu")}>
+      <button type="button" className="site-short" aria-haspopup="dialog" onClick={() => show("menu")}>
         <Mark size={28} />
         {tool?.name ?? "Rust4GW"}
         <Sign of="down" size={15} />
       </button>
-      <span class="site-gap" />
-      <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => show("map")}>
+      <span className="site-gap" />
+      <button type="button" className="site-pick" aria-haspopup="dialog" onClick={() => show("map")}>
         <Sign of="map" size={14} />
         <span>{ofMap}</span>
         <Sign of="down" size={13} />
       </button>
       {team && (
-        <button type="button" class="site-pick" aria-haspopup="dialog" onClick={() => show("team")}>
+        <button type="button" className="site-pick" aria-haspopup="dialog" onClick={() => show("team")}>
           <Sign of="team" size={14} />
           <span>{team.name}</span>
           <Sign of="down" size={13} />
         </button>
       )}
-      <button type="button" class="site-find" aria-label={HINT} title={`${HINT} (Ctrl K)`} onClick={() => show("search")}>
+      <button type="button" className="site-find" aria-label={HINT} title={`${HINT} (Ctrl K)`} onClick={() => show("search")}>
         <Sign of="search" size={16} />
       </button>
 
       <Dialog isOpen={shown === "menu"} close={close} label="Menu" kind="site-menu">
-        <div class="site-menu-top">
+        <div className="site-menu-top">
           <Mark size={28} />
           <b>Rust4GW</b>
           <button type="button" aria-label="Close" onClick={close}>
@@ -138,21 +138,21 @@ export function Bar({ at, choose, team }: BarProps) {
         </div>
         <button
           type="button"
-          class="site-field"
+          className="site-field"
           onClick={() => show("search")}
         >
           <Sign of="search" size={18} />
           {HINT}
         </button>
-        <a class="site-line" href="/" aria-current={at === undefined ? "page" : undefined}>
+        <a className="site-line" href="/" aria-current={at === undefined ? "page" : undefined}>
           Start page
         </a>
         {GROUPS.map(({ name, tools }) => (
           <div key={name}>
             <h2>{name}</h2>
-            <div class="site-tools">
+            <div className="site-tools">
               {tools.map((it) => (
-                <a key={it.key} class="site-line" href={linkTo(it.key, null)} aria-current={it.key === at ? "page" : undefined}>
+                <a key={it.key} className="site-line" href={linkTo(it.key, null)} aria-current={it.key === at ? "page" : undefined}>
                   <Sign of={SIGNS[it.key]} size={18} />
                   {it.name}
                 </a>
@@ -160,7 +160,7 @@ export function Bar({ at, choose, team }: BarProps) {
             </div>
           </div>
         ))}
-        <div class="site-now">
+        <div className="site-now">
           <button
             type="button"
             onClick={() => show("map")}
@@ -208,7 +208,7 @@ export function Bar({ at, choose, team }: BarProps) {
 }
 
 /** Closes with a click beside it or Escape. What is inside begins anew each time it opens. */
-function Dialog(props: { isOpen: boolean; close: () => void; label: string; kind: string; children: ComponentChildren }) {
+function Dialog(props: { isOpen: boolean; close: () => void; label: string; kind: string; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
   const { isOpen } = props;
   useLayoutEffect(() => {
@@ -218,14 +218,14 @@ function Dialog(props: { isOpen: boolean; close: () => void; label: string; kind
   return (
     <dialog
       ref={box}
-      class={props.kind}
+      className={props.kind}
       aria-label={props.label}
       onClose={props.close}
       onClick={(event) => {
         if (event.target === event.currentTarget) props.close();
       }}
     >
-      {isOpen && <div class="site-inside">{props.children}</div>}
+      {isOpen && <div className="site-inside">{props.children}</div>}
     </dialog>
   );
 }
@@ -238,7 +238,7 @@ function Finder<T>(props: {
   open: (it: T) => void;
   link?: (it: T) => string;
   empty: (text: string) => string;
-  children?: ComponentChildren;
+  children?: ReactNode;
 }) {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState(0);
@@ -250,15 +250,15 @@ function Finder<T>(props: {
   const at = Math.min(chosen, found.length - 1);
   return (
     <>
-      <label class="site-field">
+      <label className="site-field">
         <Sign of="search" size={18} />
         <input
           ref={input}
           type="search"
           aria-label={props.label}
           placeholder={props.hint}
-          autocomplete="off"
-          spellcheck={false}
+          autoComplete="off"
+          spellCheck={false}
           value={text}
           onInput={(event) => {
             setText(event.currentTarget.value);
@@ -279,7 +279,7 @@ function Finder<T>(props: {
         />
       </label>
       {props.children}
-      {found.length === 0 && <p class="site-empty">{props.empty(text)}</p>}
+      {found.length === 0 && <p className="site-empty">{props.empty(text)}</p>}
       <ul ref={list}>
         {found.map(({ key, it, name, about }, index) => {
           const inside = (
@@ -357,7 +357,7 @@ function MapPicker(props: { maps: MapOf[]; map: MapOf | null; mode: Mode; change
   );
   return (
     <Finder label="Find a map" hint="Name of a map or a region" results={results} open={(it) => change(it, mode, true)} empty={() => (maps.length === 0 ? "Loading the maps" : "No map is called so.")}>
-      <div class="site-modes" role="group" aria-label="Mode">
+      <div className="site-modes" role="group" aria-label="Mode">
         {(["normal", "hard"] as const).map((it) => (
           <button key={it} type="button" aria-pressed={it === mode} onClick={() => change(map, it, false)}>
             {it === "hard" ? "Hard mode" : "Normal mode"}
@@ -393,7 +393,7 @@ function Teams({ name, pick, close }: NonNullable<BarProps["team"]> & { close: (
   );
   return (
     <>
-      <p class="site-empty">Take another team along. Teams that you save in the build editor are here.</p>
+      <p className="site-empty">Take another team along. Teams that you save in the build editor are here.</p>
       <ul>
         {inEditor && line(null, inEditor, "Open in the build editor")}
         {savedTeams().map((it) => line(it.name, it.name))}
@@ -409,6 +409,5 @@ function Teams({ name, pick, close }: NonNullable<BarProps["team"]> & { close: (
 
 /** For the map viewer, which is not made of components. */
 export function putBar(place: Element, props: BarProps) {
-  render(<Bar {...props} />, place);
+  createRoot(place).render(<Bar {...props} />);
 }
-

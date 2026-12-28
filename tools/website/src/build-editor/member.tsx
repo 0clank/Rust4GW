@@ -1,6 +1,6 @@
 // The chosen member beside the skills: professions, attributes and gear.
 
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "react";
 import type { Hero } from "./facts";
 import { Armor, Attributes, PetOf, SetTabs, Weapons } from "./gear";
 import { type Game, type Sum } from "./numbers";
@@ -39,8 +39,8 @@ export function OneMember({ game, team, at, free, change, choose }: Props) {
   );
   return (
     <>
-      <section class={`pane who of-${member.profession}`} aria-label={member.name}>
-        <div class="head">
+      <section className={`pane who of-${member.profession}`} aria-label={member.name}>
+        <div className="head">
           {isNarrow ? (
             <Choose
               label="Member"
@@ -57,13 +57,13 @@ export function OneMember({ game, team, at, free, change, choose }: Props) {
             <TemplateCode game={game} member={member} change={change} />
           </Menu>
         </div>
-        <dl class="totals">
+        <dl className="totals">
           {total("Health", numbers.health)}
           {total("Energy", numbers.energy)}
           {total("Regeneration", numbers.energyArrows)}
           {total("Armor", numbers.armor)}
         </dl>
-        <div class="professions">
+        <div className="professions">
           {member.hero !== null && (
             <Choose
               label="Hero"
@@ -93,7 +93,7 @@ export function OneMember({ game, team, at, free, change, choose }: Props) {
           />
         </div>
         {wrong.length > 0 && (
-          <ul class="mistakes">
+          <ul className="mistakes">
             {wrong.map((it) => (
               <li key={it}>{it}</li>
             ))}
@@ -101,12 +101,12 @@ export function OneMember({ game, team, at, free, change, choose }: Props) {
         )}
         <Attributes {...shared} />
       </section>
-      <section class="pane gear" aria-label="Gear">
-        <div class="head">
+      <section className="pane gear" aria-label="Gear">
+        <div className="head">
           <h2>Gear</h2>
           {member.hero === null && <SetTabs {...shared} set={set} chooseSet={chooseSet} />}
         </div>
-        <div class="body">
+        <div className="body">
           <Armor {...shared} />
           <Weapons {...shared} set={set} chooseSet={chooseSet} />
           <PetOf {...shared} />
@@ -134,12 +134,12 @@ function TemplateCode({ game, member, change }: { game: Game; member: Member; ch
     }
   };
   return (
-    <div class="code">
+    <div className="code">
       <label>
         <span>Template code</span>
         <input
-          spellcheck={false}
-          autocomplete="off"
+          spellCheck={false}
+          autoComplete="off"
           value={written ?? code}
           onFocus={(event) => event.currentTarget.select()}
           onInput={(event) => read(event.currentTarget.value)}
@@ -160,7 +160,7 @@ function TemplateCode({ game, member, change }: { game: Game; member: Member; ch
       >
         Copy
       </button>
-      <p class="quiet" role="status">
+      <p className="quiet" role="status">
         {said || "Paste a code from the game here to use it."}
       </p>
     </div>

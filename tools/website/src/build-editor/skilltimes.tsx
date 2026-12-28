@@ -1,6 +1,6 @@
 // How each member used its skills: how often, how fast they were there again, and how long they waited to be used.
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { Shares } from "./charts";
 import type { Game } from "./numbers";
 import { number, tenths } from "./runs";
@@ -20,15 +20,15 @@ const sharesOf = ({ mean }: Usage) => [
 /** What the bars of time are made of. The colors are those of `Shares`. */
 export function LegendOfTime() {
   return (
-    <ul class="legend of-time">
+    <ul className="legend of-time">
       <li>
-        <i class="color-0" /> Being used
+        <i className="color-0" /> Being used
       </li>
       <li>
-        <i class="color-1" /> Recharging
+        <i className="color-1" /> Recharging
       </li>
       <li>
-        <i class="color-2" /> Not enough energy or adrenaline
+        <i className="color-2" /> Not enough energy or adrenaline
       </li>
       <li>
         <i /> Ready, but not used
@@ -41,10 +41,10 @@ function TimeOf({ game, it }: { game: Game; it: Usage }) {
   const parts = sharesOf(it);
   const ready = it.mean.ready ?? 0;
   const card = () => (
-    <div class="card">
+    <div className="card">
       <h4>{game.skillName(it.of.skill)}</h4>
-      <p class="quiet">Of the time in fights while alive</p>
-      <table class="sum">
+      <p className="quiet">Of the time in fights while alive</p>
+      <table className="sum">
         <tbody>
           {[...parts, { name: "Ready, but not used", percent: ready }].map((own) => (
             <tr key={own.name}>
@@ -57,7 +57,7 @@ function TimeOf({ game, it }: { game: Game; it: Usage }) {
     </div>
   );
   return (
-    <span class="time-of" {...hint(card)}>
+    <span className="time-of" {...hint(card)}>
       <Shares parts={parts} />
     </span>
   );
@@ -84,33 +84,33 @@ export function SkillTimes({ game, team, parts, who, look }: About) {
       <section>
         <h3>How often, and how fast again</h3>
         <LegendOfTime />
-        <table class="each usage">
+        <table className="each usage">
           <thead>
             <tr>
               <th>Skill</th>
-              <th class="number">Used</th>
-              <th class="number">A minute</th>
-              <th class="number" title="From one use to the next in the same fight">
+              <th className="number">Used</th>
+              <th className="number">A minute</th>
+              <th className="number" title="From one use to the next in the same fight">
                 Seconds between uses
               </th>
-              <th class="number">Seconds to recharge</th>
-              <th class="number">Usual recharge</th>
-              <th class="number">Seconds to use it</th>
+              <th className="number">Seconds to recharge</th>
+              <th className="number">Usual recharge</th>
+              <th className="number">Seconds to use it</th>
               <th>Time in fights</th>
-              <th class="number">Ready, but not used</th>
-              <th class="number" title="Seconds from the start of a fight to the first use in it">
+              <th className="number">Ready, but not used</th>
+              <th className="number" title="Seconds from the start of a fight to the first use in it">
                 First after
               </th>
-              <th class="number">Fights with it</th>
-              <th class="number" title="A hex let it fail, or its target died before. Of attacks with the weapon: shots that missed">
+              <th className="number">Fights with it</th>
+              <th className="number" title="A hex let it fail, or its target died before. Of attacks with the weapon: shots that missed">
                 Did nothing
               </th>
-              <th class="number" title="Interrupted, knocked down or dead before it was done">
+              <th className="number" title="Interrupted, knocked down or dead before it was done">
                 Stopped
               </th>
-              <th class="number">Energy</th>
-              <th class="number">Damage each</th>
-              <th class="number">Healing each</th>
+              <th className="number">Energy</th>
+              <th className="number">Damage each</th>
+              <th className="number">Healing each</th>
             </tr>
           </thead>
           {members.map((member) => {
@@ -119,9 +119,9 @@ export function SkillTimes({ game, team, parts, who, look }: About) {
             return (
               <tbody key={member}>
                 {who === null && (
-                  <tr class="group">
+                  <tr className="group">
                     <th colSpan={16}>
-                      <button type="button" class="plain" onClick={() => look(member)}>
+                      <button type="button" className="plain" onClick={() => look(member)}>
                         {name}
                       </button>
                     </th>
@@ -133,15 +133,15 @@ export function SkillTimes({ game, team, parts, who, look }: About) {
                   const isWeapon = skill === 0;
                   const key = `${by.key} ${skill}`;
                   return (
-                    <tr key={it.key} class={it.mean.used === 0 ? "unused" : ""}>
+                    <tr key={it.key} className={it.mean.used === 0 ? "unused" : ""}>
                       <td>
                         <SkillName game={game} id={skill} none="Attacks with the weapon" />
                       </td>
-                      <td class="number">{it.mean.used === 0 ? "Never" : words(it, "used")}</td>
+                      <td className="number">{it.mean.used === 0 ? "Never" : words(it, "used")}</td>
                       <Cell it={it} of="each_minute" show={tenths} />
                       <Cell it={it} of="gap" show={tenths} />
                       <Cell it={it} of="recharge" show={tenths} />
-                      <td class="number quiet">{known?.adrenaline ? "By adrenaline" : (known?.recharge ?? "")}</td>
+                      <td className="number quiet">{known?.adrenaline ? "By adrenaline" : (known?.recharge ?? "")}</td>
                       <Cell it={it} of="cast" show={tenths} />
                       <td>{!isWeapon && <TimeOf game={game} it={it} />}</td>
                       {isWeapon ? <td /> : <Cell it={it} of="ready" show={percent} />}
@@ -150,8 +150,8 @@ export function SkillTimes({ game, team, parts, who, look }: About) {
                       <Cell it={it} of="failed" show={tenths} />
                       <Cell it={it} of="stopped" show={tenths} />
                       <Cell it={it} of="energy" />
-                      <td class="number">{forEach(damage.get(key)?.mean.points, it)}</td>
-                      <td class="number">{forEach(healing.get(key)?.mean.useful, it)}</td>
+                      <td className="number">{forEach(damage.get(key)?.mean.points, it)}</td>
+                      <td className="number">{forEach(healing.get(key)?.mean.useful, it)}</td>
                     </tr>
                   );
                 })}
@@ -186,15 +186,15 @@ function Interruptions({ game, team, parts, who }: About) {
 
 function StoppedList({ game, team, rows }: { game: Game; team: Team; rows: Mean<Stopped, "times">[] }) {
   const [some, more] = useSome(rows);
-  if (rows.length === 0) return <p class="quiet">None.</p>;
+  if (rows.length === 0) return <p className="quiet">None.</p>;
   return (
     <>
-      <table class="each">
+      <table className="each">
         <thead>
           <tr>
             <th>Skill</th>
             <th>Of</th>
-            <th class="number">Times</th>
+            <th className="number">Times</th>
             <th>By</th>
             <th>With</th>
           </tr>

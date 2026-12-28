@@ -1,8 +1,9 @@
 # Website
 
 One website for everything about Guild Wars in this repository, with a start page, the same bar on each page, and an address for each tool.
-The page of a tool is in `pages`, its code in a folder of `src`, and `src/site` is what all of them share. `src/site/pages.ts` is the list of
-them. The map, the mode and all filters are in the address, so everything can be shared.
+It is one [TanStack Start](https://tanstack.com/start) app with React: `src/routes` has a file for each address, also for those of the server. The
+code of a tool is in a folder of `src`, `src/site` is what all of them share, and `server` is what only runs on the server.
+`src/site/pages.ts` is the list of the tools. The map, the mode and all filters are in the address, so everything can be shared.
 
 | Address | |
 |---|---|
@@ -21,7 +22,7 @@ Double-click `start.cmd` on Windows, or run in this folder:
 
 ```bash
 cargo build -p mcp --release   # the simulation, again after each change of it
-npm install                    # only once
+npm install                    # again after each `git pull`
 npm run dev                    # then open http://localhost:5180
 ```
 
@@ -30,7 +31,7 @@ Its pages simulate in the browser of the visitor. To try that here:
 
 ```bash
 ../web-simulation/build.sh     # on Linux or in WSL
-npm run build && node dist-server/main.js   # then open http://localhost:8080
+npm run build && npm start   # then open http://localhost:8080
 ```
 
 What the pages show of foes, items, pets, NPCs and maps is made from `world/world.db` and `world/ground.db` into the folder `prepared`

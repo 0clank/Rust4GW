@@ -1,15 +1,17 @@
 // Starts the server of server/host.ts, as the container does. With `check` it only makes what takes long, and says whether
 // everything is there to simulate.
 
-import { resolve } from "node:path";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { FetchHandler } from "srvx";
 import { filesForBrowser } from "./browser.ts";
 import { askProgramForBrowser, readPlayable } from "./facts.ts";
+import { findHome } from "./home.ts";
 import { host } from "./host.ts";
 import { prepare } from "./prepared.ts";
 
 const port = Number(process.env.PORT) || 8080;
-// Both this file and what is built from it are two folders below the repository
-const home = resolve(import.meta.dirname, "../../..");
+const home = findHome();
 
 /** Makes all that the page loads to play on one map. Ends with an error if a file is missing. */
 async function check() {
@@ -28,7 +30,10 @@ if (process.argv[2] === "check") {
   await check();
   process.exit(0);
 }
-const server = await host(home);
+const built = join(home, "tools/website/dist");
+/** What src/server.ts exports. */
+const { default: app } = (await import(pathToFileURL(join(built, "server/server.js")).href)) as { default: { fetch: FetchHandler } };
+const server = await host(join(built, "client"), app.fetch);
 server.listen(port, () => {
   console.log(`The pages are on port ${port}.`);
 });

@@ -4,6 +4,7 @@ import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { answersFrom } from "../server/answers";
 import { host } from "../server/host";
 
 let home: string;
@@ -13,9 +14,9 @@ let port: number;
 beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "host-test-"));
   const files = {
-    "tools/website/dist/pages/start.html": "the start page",
-    "tools/website/dist/pages/map-viewer.html": "the maps",
-    "tools/website/dist/assets/index-1.js": "code",
+    "dist/client/assets/index-1.js": "code",
+    "dist/client/assets/index-1.js.map": "what the code was made of",
+    "dist/server/server.js": "the server",
     "world/world.db": "the world",
     "world/ground.db": "the ground",
     "logs/secret.html": "who plays",
@@ -24,7 +25,13 @@ beforeAll(async () => {
     await mkdir(dirname(join(home, name)), { recursive: true });
     await writeFile(join(home, name), text);
   }
-  server = await host(home);
+  const answers = answersFrom(home, "browser");
+  server = await host(join(home, "dist/client"), (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/world.db") return answers.database("world", request);
+    if (pathname === "/simulate") return answers.simulate(request);
+    return new Response(`the app answers ${pathname}`, { status: 404 });
+  });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   port = (server.address() as AddressInfo).port;
 });
@@ -33,18 +40,15 @@ afterAll(async () => {
   await rm(home, { recursive: true });
 });
 
-const get = (path: string, headers: Record<string, string> = {}) => fetch(`http://127.0.0.1:${port}${path}`, { headers, redirect: "manual" });
+const get = (path: string, headers: Record<string, string> = {}) => fetch(`http://127.0.0.1:${port}${path}`, { headers });
 
-test("each page has its address, and nothing but the pages and their databases is there", async () => {
-  expect(await (await get("/health")).text()).toBe("ok");
-  expect(await (await get("/")).text()).toBe("the start page");
-  expect(await (await get("/map-viewer?map=cantha")).text()).toBe("the maps");
-  expect(await (await get("/map-viewer/")).text()).toBe("the maps");
-  expect((await get("/map-viewer")).headers.get("content-type")).toContain("text/html");
-  expect(await (await get("/assets/index-1.js")).text()).toBe("code");
-  expect(await (await get("/world.db")).text()).toBe("the world");
-  expect(await (await get("/ground.db")).text()).toBe("the ground");
-  for (const path of ["/logs/secret.html", "/world/world.db", "/props.db", "/map-viewer/cantha", "/data/from.txt"]) expect((await get(path)).status).toBe(404);
+test("what was built for browsers is handed out, and everything else is asked of the app", async () => {
+  const code = await get("/assets/index-1.js");
+  expect(await code.text()).toBe("code");
+  expect(code.headers.get("cache-control")).toContain("immutable");
+  for (const path of ["/", "/assets/index-1.js.map", "/server/server.js", "/logs/secret.html", "/world/world.db"]) {
+    expect(await (await get(path)).text()).toBe(`the app answers ${path}`);
+  }
 
   // `fetch` would tidy up this address before it asks
   const raw = await new Promise<string>((done) => {
@@ -55,12 +59,8 @@ test("each page has its address, and nothing but the pages and their databases i
     socket.on("data", (text) => (said += text.toString()));
     socket.on("close", () => done(said));
   });
-  expect(raw).toContain(" 404 ");
+  expect(raw).toMatch(/^HTTP\/1.1 40[04] /);
   expect(raw).not.toContain("who plays");
-});
-
-test("links from before the website still lead to the maps", async () => {
-  for (const path of ["/maps", "/maps/"]) expect((await get(path)).headers.get("location")).toBe("/map-viewer");
 });
 
 test("a database is only sent again after it has changed", async () => {

@@ -1,6 +1,6 @@
 // The whole team as a table: who is in it with which skills, ranks and gear. On a phone each member is a card.
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import type { Hero } from "./facts";
 import { professionsOf } from "./library";
 import { type Game, type Numbers } from "./numbers";
@@ -72,23 +72,23 @@ interface Props {
 export function Party(props: Props) {
   const { team, at, free, change, choose } = props;
   return (
-    <section class="pane party" aria-label="Team">
+    <section className="pane party" aria-label="Team">
       <table>
         <thead>
           <tr>
-            <th class="number">
-              <span class="unseen">Number</span>
+            <th className="number">
+              <span className="unseen">Number</span>
             </th>
             <th>Member</th>
             <th>Professions</th>
             <th>Skills</th>
-            <th class="of-ranks">Attributes</th>
-            <th class="of-armor">Insignia and runes</th>
-            <th class="of-weapon">Weapon</th>
-            <th class="number">Health</th>
-            <th class="number">Energy</th>
+            <th className="of-ranks">Attributes</th>
+            <th className="of-armor">Insignia and runes</th>
+            <th className="of-weapon">Weapon</th>
+            <th className="number">Health</th>
+            <th className="number">Energy</th>
             <th>
-              <span class="unseen">More</span>
+              <span className="unseen">More</span>
             </th>
           </tr>
         </thead>
@@ -99,7 +99,7 @@ export function Party(props: Props) {
         </tbody>
       </table>
       {team.members.length <= MOST_HEROES && (
-        <div class="add">
+        <div className="add">
           <Choose
             label="Add a hero"
             hidden
@@ -130,23 +130,23 @@ function Row(props: Props & { member: Member; index: number; isShown: boolean })
       () => say("The browser did not let the code be copied."),
     );
   return (
-    <tr class={`of-${member.profession}`} aria-current={isShown} onClick={() => choose(index)}>
-      <td class="place">{index + 1}</td>
-      <td class="name">
-        <button type="button" class="bare" aria-pressed={isShown}>
+    <tr className={`of-${member.profession}`} aria-current={isShown} onClick={() => choose(index)}>
+      <td className="place">{index + 1}</td>
+      <td className="name">
+        <button type="button" className="bare" aria-pressed={isShown}>
           {member.name}
         </button>
         {wrong.length > 0 && (
-          <span class="flag" title={wrong.join("\n")}>
+          <span className="flag" title={wrong.join("\n")}>
             {wrong.length}
-            <span class="unseen"> {wrong.length === 1 ? "mistake" : "mistakes"}</span>
+            <span className="unseen"> {wrong.length === 1 ? "mistake" : "mistakes"}</span>
           </span>
         )}
       </td>
-      <td class="professions" title={professionsOf(member)}>
-        {capital(member.profession)} {member.secondary && <span class="quiet">{SHORT[member.secondary] ?? capital(member.secondary)}</span>}
+      <td className="professions" title={professionsOf(member)}>
+        {capital(member.profession)} {member.secondary && <span className="quiet">{SHORT[member.secondary] ?? capital(member.secondary)}</span>}
       </td>
-      <td class="skills" onClick={(event) => event.stopPropagation()}>
+      <td className="skills" onClick={(event) => event.stopPropagation()}>
         <Slots
           game={game}
           team={team}
@@ -158,16 +158,16 @@ function Row(props: Props & { member: Member; index: number; isShown: boolean })
           choose={(slot) => choose(index, slot)}
         />
       </td>
-      <td class="of-ranks">{ranksOf(member, numbers)}</td>
-      <td class="of-armor">{armorOf(game, member)}</td>
-      <td class="of-weapon">{member.main || member.off ? capital(wordsOfSet(member)) : <span class="quiet">None</span>}</td>
-      <td class="number health" {...hint(() => <SumCard name="Health" sum={numbers.health} />)}>
+      <td className="of-ranks">{ranksOf(member, numbers)}</td>
+      <td className="of-armor">{armorOf(game, member)}</td>
+      <td className="of-weapon">{member.main || member.off ? capital(wordsOfSet(member)) : <span className="quiet">None</span>}</td>
+      <td className="number health" {...hint(() => <SumCard name="Health" sum={numbers.health} />)}>
         {numbers.health.total}
       </td>
-      <td class="number energy" {...hint(() => <SumCard name="Energy" sum={numbers.energy} />)}>
+      <td className="number energy" {...hint(() => <SumCard name="Energy" sum={numbers.energy} />)}>
         {numbers.energy.total}
       </td>
-      <td class="more" onClick={(event) => event.stopPropagation()}>
+      <td className="more" onClick={(event) => event.stopPropagation()}>
         <Menu button={<Icon of="menu" />} label={`More for ${member.name}`} kind="ghost">
           <button type="button" onClick={() => preset(index)}>
             Choose a preset build
@@ -181,7 +181,7 @@ function Row(props: Props & { member: Member; index: number; isShown: boolean })
           {member.hero !== null && (
             <button
               type="button"
-              class="danger"
+              className="danger"
               onClick={() => {
                 change({ ...team, members: team.members.filter((_, own) => own !== index) });
                 choose(Math.max(0, props.at >= index ? props.at - 1 : props.at));

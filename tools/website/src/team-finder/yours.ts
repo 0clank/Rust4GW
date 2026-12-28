@@ -1,6 +1,6 @@
 // The teams that the build editor keeps in this browser.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { Game } from "../build-editor/numbers";
 import { lastTeam, savedTeams } from "../build-editor/store";
 import type { Candidate } from "../measured/known";

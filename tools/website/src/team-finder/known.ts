@@ -1,6 +1,6 @@
 // What the team finder and the vanquish guide know before anybody plays.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { loadExperiments, type Experiments } from "../build-editor/experiments";
 import type { Facts } from "../build-editor/facts";
 import { Game } from "../build-editor/numbers";

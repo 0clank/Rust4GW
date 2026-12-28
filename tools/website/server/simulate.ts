@@ -4,9 +4,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough, Readable } from "node:stream";
 
 export const MOST_RUNS = 20;
 const LARGEST = 1_000_000;
@@ -43,10 +43,10 @@ function read(body: string): Wanted | null {
   }
 }
 
-async function bodyOf(request: IncomingMessage): Promise<string> {
-  const parts: Buffer[] = [];
+async function bodyOf(request: Request): Promise<string> {
+  const parts: Uint8Array[] = [];
   let size = 0;
-  for await (const part of request as AsyncIterable<Buffer>) {
+  for await (const part of request.body ?? []) {
     size += part.length;
     if (size > LARGEST) return "";
     parts.push(part);
@@ -55,28 +55,31 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 }
 
 /** Only this page may start it, and no other one that is open in the browser. */
-function isOwn(request: IncomingMessage): boolean {
-  const { origin, host } = request.headers;
-  return request.headers["content-type"] === "application/json" && (!origin || new URL(origin).host === host);
+function isOwn(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  return request.headers.get("content-type") === "application/json" && (!origin || new URL(origin).host === new URL(request.url).host);
 }
 
 /** `home` is the folder of the repository. */
-export async function simulate(home: string, request: IncomingMessage, response: ServerResponse) {
-  const refuse = (status: number, why: string) => {
-    response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ is: "failed", error: why }));
-  };
+export async function simulate(home: string, request: Request): Promise<Response> {
+  const refuse = (status: number, why: string) => Response.json({ is: "failed", error: why }, { status });
   if (request.method !== "POST" || !isOwn(request)) return refuse(403, "Only the website itself can start simulations.");
   const wanted = read(await bodyOf(request));
   if (!wanted) return refuse(400, "This cannot be simulated.");
   const program = programIn(home);
   if (!existsSync(program)) return refuse(503, `The simulation is not built yet. Run "${BUILD}" in the folder of Rust4GW.`);
 
+  const answer = new PassThrough();
   // Nobody waits for it any more
   const left = new AbortController();
-  response.on("close", () => left.abort());
-  response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
-  const error = await play(home, program, wanted, response, left.signal);
-  response.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`);
+  answer.on("close", () => left.abort());
+  answer.on("error", () => left.abort());
+  void play(home, program, wanted, answer, left.signal).then(
+    (error) => answer.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`),
+    (error: unknown) => answer.destroy(error as Error),
+  );
+  const body = Readable.toWeb(answer) as ReadableStream<Uint8Array>;
+  return new Response(body, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
 }
 
 /** Why it failed, or `null`. */
@@ -84,7 +87,7 @@ async function play(
   home: string,
   program: string,
   { map, mode, runs, seed, party, bot }: Wanted,
-  answer: ServerResponse,
+  answer: PassThrough,
   left: AbortSignal,
 ): Promise<string | null> {
   const folder = await mkdtemp(join(tmpdir(), "website-"));

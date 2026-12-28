@@ -1,6 +1,7 @@
 // The route planner: somebody draws a way over a map, the simulation walks it many times, and what works can become a bot.
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Field } from "../site/field";
 import { simulateHere } from "../build-editor/browser";
 import { Clock } from "../build-editor/clock";
 import type { Game } from "../build-editor/numbers";
@@ -96,7 +97,7 @@ export function RoutePlanner({ maps, foes, game, link }: Props) {
         at="route-planner"
         choose={(map, mode) => open(canPlan(game, map ?? undefined) ? (openWay(game, map!.id) ?? emptyWay(game, map as MapOf & { from: Entrance[] }, mode)) : null)}
       />
-      <main class="pane no-way">
+      <main className="pane no-way">
         <h1>Route planner</h1>
         <p>
           {chosen ? `On ${nameOfMap(chosen)} no way can be drawn yet, because nobody has recorded its foes or no outpost leads there. ` : ""}
@@ -375,18 +376,18 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
 
   const step = chosen === null ? undefined : way.steps[chosen];
   const tryButton = isPlaying ? (
-    <button type="button" class="act" onClick={() => running.current?.abort()}>
+    <button type="button" className="act" onClick={() => running.current?.abort()}>
       <Icon of="pause" />
       Stop, {progress.done} of {progress.of} done
     </button>
   ) : (
-    <button type="button" class="act" disabled={way.steps.length === 0} onClick={() => void tryIt()}>
+    <button type="button" className="act" disabled={way.steps.length === 0} onClick={() => void tryIt()}>
       <Sign of="play" size={14} />
       Try it {RUNS} times
     </button>
   );
   const botButton = (
-    <button type="button" class={isNarrow ? "" : "act"} disabled={way.steps.length === 0} onClick={makeBot}>
+    <button type="button" className={isNarrow ? "" : "act"} disabled={way.steps.length === 0} onClick={makeBot}>
       <Sign of="bot" size={16} />
       Make it a bot
     </button>
@@ -404,9 +405,9 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         }}
         team={{ name: way.team.name || "Your team", pick }}
       />
-      <main class="planner">
-        <div class="plan-top">
-          <input class="plan-name" aria-label="Name of the way" placeholder={name} value={way.name} maxlength={80} onChange={(event) => edit({ name: event.currentTarget.value.trim() })} />
+      <main className="planner">
+        <div className="plan-top">
+          <Field className="plan-name" aria-label="Name of the way" placeholder={name} value={way.name} maxLength={80} write={(text) => edit({ name: text.trim() })} />
           <Menu
             button={
               <>
@@ -415,7 +416,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
               </>
             }
           >
-            <ul class="choices">
+            <ul className="choices">
               <li>
                 <button type="button" onClick={() => open({ ...emptyWay(game, map, way.mode), from: way.from, team: way.team })}>
                   New way on {map.name}
@@ -427,7 +428,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                     {it.name}
                     <small>{maps.find((one) => one.id === it.map)?.name}</small>
                   </button>
-                  <button type="button" class="icon-only ghost" aria-label={`Delete ${it.name}`} title="Delete" onClick={() => setSaved(forgetWay(game, it))}>
+                  <button type="button" className="icon-only ghost" aria-label={`Delete ${it.name}`} title="Delete" onClick={() => setSaved(forgetWay(game, it))}>
                     <Icon of="close" />
                   </button>
                 </li>
@@ -460,16 +461,16 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
           />
           <button type="button" aria-label="Save" onClick={save}>
             <Sign of="save" size={15} />
-            <span class="wide">Save</span>
+            <span className="wide">Save</span>
           </button>
           <button type="button" aria-label="Copy link" onClick={() => void copy()}>
             <Sign of="link" size={15} />
-            <span class="wide">Copy link</span>
+            <span className="wide">Copy link</span>
           </button>
-          <button type="button" class="ghost" disabled={back.length === 0} title="Undo (Ctrl Z)" aria-label="Undo" onClick={undo}>
+          <button type="button" className="ghost" disabled={back.length === 0} title="Undo (Ctrl Z)" aria-label="Undo" onClick={undo}>
             <Icon of="undo" />
           </button>
-          <span class="last wide">
+          <span className="last wide">
             <button type="button" disabled={!usual} onClick={() => usual && watch(usual)}>
               <Sign of="play" size={13} />
               Watch a run
@@ -479,12 +480,12 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         </div>
 
         {shows("steps") && (
-          <section class="pane way" aria-label="Your way">
-            <div class="head">
+          <section className="pane way" aria-label="Your way">
+            <div className="head">
               <h2>Your way</h2>
               <small>{way.steps.length === 0 ? "no steps yet" : `${count(way.steps.length, "step")}, about ${Math.round(time)} s`}</small>
             </div>
-            <div class="way-from">
+            <div className="way-from">
               <label>
                 From
                 <select aria-label="The outpost where it begins" value={way.from} onChange={(event) => edit({ from: Number(event.currentTarget.value) })}>
@@ -496,13 +497,13 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                 </select>
               </label>
               {way.team.members.length > 1 && (
-                <label class="check">
+                <label className="check">
                   <input type="checkbox" checked={way.isStill} onChange={(event) => edit({ isStill: event.currentTarget.checked })} />
                   <span>Heroes only use skills in the steps</span>
                 </label>
               )}
             </div>
-            <div class="way-steps">
+            <div className="way-steps">
               <StepList
                 game={game}
                 way={way}
@@ -513,8 +514,8 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                   setNew(true);
                 }}
               />
-              <div class="adds">
-                {way.steps.length === 0 && <p class="quiet">Click on the map to walk there. Then pull or fight the foes, use skills and pick up the loot.</p>}
+              <div className="adds">
+                {way.steps.length === 0 && <p className="quiet">Click on the map to walk there. Then pull or fight the foes, use skills and pick up the loot.</p>}
                 <Menu
                   button={
                     <>
@@ -523,7 +524,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                     </>
                   }
                 >
-                  <ul class="choices">
+                  <ul className="choices">
                     {TOOLS.slice(1).map(([key, name, sign]) => (
                       <li key={key}>
                         <button
@@ -573,8 +574,8 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         )}
 
         {shows("map") && (
-          <div class="plan-map">
-            <section class="pane" aria-label="Map">
+          <div className="plan-map">
+            <section className="pane" aria-label="Map">
               {outline && area ? (
                 <Plan
                   label={`The way on ${map.name}`}
@@ -594,10 +595,10 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                   watched={watched}
                 />
               ) : (
-                <p class="starting quiet">{map.hasGround ? "Loading the map" : "The ground of this map is not known."}</p>
+                <p className="starting quiet">{map.hasGround ? "Loading the map" : "The ground of this map is not known."}</p>
               )}
               {!watched && (
-                <div class="tools" role="group" aria-label="What a click on the map does">
+                <div className="tools" role="group" aria-label="What a click on the map does">
                   {TOOLS.map(([key, name, sign]) => (
                     <button key={key} type="button" aria-pressed={key === tool} title={HINTS[key]} aria-label={name} onClick={() => take(key)}>
                       <Sign of={sign} size={16} />
@@ -618,36 +619,36 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         )}
 
         {shows("result") && (
-          <section class="pane result" aria-label="Does it work?">
-            <div class="head">
+          <section className="pane result" aria-label="Does it work?">
+            <div className="head">
               <h2>Does it work?</h2>
               {isPlaying && (
-                <small class="last" role="status">
+                <small className="last" role="status">
                   {progress.done} of {progress.of}
                 </small>
               )}
             </div>
-            <div class="result-body">
-              {failed && <p class="bad">{failed}</p>}
+            <div className="result-body">
+              {failed && <p className="bad">{failed}</p>}
               {played ? (
                 <Verdict game={game} played={played} isOld={isOld} watch={watch} />
               ) : (
-                <p class="quiet">
+                <p className="quiet">
                   {isPlaying ? "The first runs are on their way." : `Press "Try it ${RUNS} times", and the simulation goes your way with ${way.team.name ? `"${way.team.name}"` : "your team"}.`}
                 </p>
               )}
             </div>
             {!isNarrow && (
-              <div class="go">
+              <div className="go">
                 {botButton}
-                <p class="quiet">Saves a file that the bot on your PC can open.</p>
+                <p className="quiet">Saves a file that the bot on your PC can open.</p>
               </div>
             )}
           </section>
         )}
       </main>
       {isNarrow && (
-        <div class="plan-bottom">
+        <div className="plan-bottom">
           <div>
             {tryButton}
             {botButton}
@@ -655,7 +656,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
           <Tabs tabs={[["steps", "Steps"], ["map", "Map"], ["result", played ? "Result" : "Does it work?"]]} at={tab} show={setTab} />
         </div>
       )}
-      <p class={said ? "toast" : "toast is-gone"} role="status">
+      <p className={said ? "toast" : "toast is-gone"} role="status">
         {said}
       </p>
     </>

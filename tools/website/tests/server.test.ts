@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { toNodeHandler } from "srvx/node";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { readPlayable } from "../server/facts";
 import { simulate } from "../server/simulate";
@@ -13,7 +14,7 @@ let address: string;
 
 beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "build-editor-test-"));
-  server = createServer((request, response) => void simulate(home, request, response));
+  server = createServer(toNodeHandler((request) => simulate(home, request)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/simulate`;
 });

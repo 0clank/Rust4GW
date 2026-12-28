@@ -1,8 +1,7 @@
 import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
-import { render } from "preact";
-import { useState } from "preact/hooks";
+import { useState, type ReactNode } from "react";
 import { Bar } from "../site/bar";
 import type { Files } from "../site/data";
 import { chooseTeam, openTeam } from "../site/now";
@@ -20,7 +19,7 @@ import { PetsPage } from "./pets";
 
 type Shown = "foes" | "items" | "pets" | "npcs";
 
-const PAGES: Record<Shown, { files: (keyof Files)[]; Page: (props: { files: Files; chosen: Chosen; slug: string }) => preact.ComponentChildren }> = {
+const PAGES: Record<Shown, { files: (keyof Files)[]; Page: (props: { files: Files; chosen: Chosen; slug: string }) => ReactNode }> = {
   foes: { files: ["maps", "foes", "items", "start"], Page: (it) => (it.slug ? <FoePage {...it} /> : <FoesPage {...it} />) },
   items: { files: ["maps", "foes", "items", "npcs"], Page: (it) => (it.slug ? <ItemPage {...it} /> : <ItemsPage {...it} />) },
   pets: { files: ["maps", "pets", "npcs"], Page: (it) => (it.slug ? <PetPage {...it} /> : <PetsPage {...it} />) },
@@ -46,5 +45,7 @@ function Database({ at, slug }: { at: Shown; slug: string }) {
   );
 }
 
-const [, at = "", slug = ""] = location.pathname.split("/");
-render(<Database at={at in PAGES ? (at as Shown) : "foes"} slug={slug} />, document.getElementById("page")!);
+export function DatabasePage() {
+  const [, at = "", slug = ""] = location.pathname.split("/");
+  return <Database at={at in PAGES ? (at as Shown) : "foes"} slug={slug} />;
+}

@@ -1,6 +1,6 @@
 // The list of all pets: /pets
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { slugOf, type Files } from "../site/data";
 import { linkTo } from "../site/now";
 import { Portrait } from "../site/ui";
@@ -19,7 +19,7 @@ export const mapOfPet = ({ pet, where }: PetRow) => (where.maps.size > 0 ? linkT
 
 export function PetTile({ pet }: { pet: PetRow["pet"] }) {
   return (
-    <span class={`pet-tile is-${slugOf(pet.family)}`}>
+    <span className={`pet-tile is-${slugOf(pet.family)}`}>
       <Portrait file={pet.picture} sign="paw" />
     </span>
   );
@@ -64,7 +64,7 @@ export function PetsPage({ files, chosen }: { files: PetFiles; chosen: Chosen })
       name: "Pet",
       order: byName,
       cell: ({ pet }) => (
-        <span class="named">
+        <span className="named">
           <PetTile pet={pet} />
           <b>{pet.name}</b>
         </span>
@@ -77,7 +77,7 @@ export function PetsPage({ files, chosen }: { files: PetFiles; chosen: Chosen })
       name: "Attacks every",
       isNumber: true,
       order: (a, b) => a.pet.attackTime - b.pet.attackTime || byName(a, b),
-      cell: ({ pet }) => <span class={pet.attackTime < USUAL_ATTACK ? "fair" : undefined}>{seconds(pet.attackTime)}</span>,
+      cell: ({ pet }) => <span className={pet.attackTime < USUAL_ATTACK ? "fair" : undefined}>{seconds(pet.attackTime)}</span>,
     },
     { key: "level", name: "Level", isNumber: true, order: (a, b) => (b.levels.at(-1) ?? 0) - (a.levels.at(-1) ?? 0) || byName(a, b), cell: ({ levels }) => range(levels) },
     {
@@ -87,7 +87,7 @@ export function PetsPage({ files, chosen }: { files: PetFiles; chosen: Chosen })
       cell: ({ names, where }) => (
         <>
           {names.length === 1 ? names[0] : count(names.length, "map")}
-          <span class="quiet">{where.regions.size > 0 ? `, ${some([...where.regions], 2)}` : ""}</span>
+          <span className="quiet">{where.regions.size > 0 ? `, ${some([...where.regions], 2)}` : ""}</span>
         </>
       ),
     },

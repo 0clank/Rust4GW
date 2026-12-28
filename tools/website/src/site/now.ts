@@ -1,7 +1,7 @@
 // What all pages have in common: the map and the mode, the team that is open, and what was done last. The map and the mode are in the
 // address, so that a page can be shared, and are kept in this browser for the next page.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { MapOf } from "./data";
 import { keep, readKept } from "./kept";
 import type { ToolKey } from "./pages";

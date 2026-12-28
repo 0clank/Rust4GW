@@ -1,6 +1,6 @@
 // The page of one NPC: /npcs/kegai
 
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "react";
 import { Board, Dots, type Point } from "../site/board";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap, useNow } from "../site/now";
@@ -19,13 +19,13 @@ function Around({ map, name, at, foes }: { map: MapOf; name: string; at: readonl
     () =>
       outline && (
         <>
-          <path class="ground" d={outline.path} />
+          <path className="ground" d={outline.path} />
           <Dots at={foes} />
         </>
       ),
     [outline, foes],
   );
-  if (!outline) return <div class="board" />;
+  if (!outline) return <div className="board" />;
   return (
     <Board
       label={`Where ${name} stands on ${map.name}`}
@@ -36,7 +36,7 @@ function Around({ map, name, at, foes }: { map: MapOf; name: string; at: readonl
           const [left, top] = place(x, y);
           return (
             <g key={`${x} ${y}`} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
-              <path class="person" d="M0-8 8 0 0 8-8 0z" />
+              <path className="person" d="M0-8 8 0 0 8-8 0z" />
               <text x={12} y={5}>
                 {name}
               </text>
@@ -101,7 +101,7 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         <>
           {all && <MainButton href={all}>Show on the map</MainButton>}
           {shown?.map.from && at[0] && (
-            <a class="button" href={linkTo("route-planner", null, { map: shown.map.slug, to: at[0].map(Math.round).join(",") })}>
+            <a className="button" href={linkTo("route-planner", null, { map: shown.map.slug, to: at[0].map(Math.round).join(",") })}>
               <Sign of="route" size={15} />
               Plan the way
             </a>
@@ -109,10 +109,10 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         </>
       }
     >
-      <div class="column">
+      <div className="column">
         {goods.length > 0 && (
           <Pane title={`What ${npc.name} gives`} more={`${count(goods.length, "thing")}${isSame ? `, for ${several(takes[1], takes[0])} each` : ""}`}>
-            <ul class="links wares">
+            <ul className="links wares">
               <Some all={goods} most={14} what="things">
                 {(ware) => {
                   const { needs, lines } = detailsOf(ware);
@@ -144,7 +144,7 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         )}
         {taught.length > 0 && (
           <Pane title="Skills to learn" more={String(taught.length)}>
-            <div class="taught">
+            <div className="taught">
               {taught.map(({ name }) => {
                 const skill = skills.get(name) ?? { name, profession: null, elite: false };
                 return <SkillTile key={name} name={name} profession={skill.profession} elite={skill.elite} title={name} />;
@@ -155,13 +155,13 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         {(npc.quests.length > 0 || (goods.length === 0 && taught.length === 0)) && (
           <Pane title={npc.quests.length > 0 ? "Quests" : "What is known"}>
             {npc.quests.length > 0 ? (
-              <ul class="links">
+              <ul className="links">
                 <Some all={[...gives.map((it) => [it, true] as const), ...inOthers.map((it) => [it, false] as const)]} most={14} what="quests">
                   {([name, isGiven]) => <Line key={name} name={name} right={isGiven ? "gives it" : "is part of it"} />}
                 </Some>
               </ul>
             ) : (
-              <p class="empty">{services.length > 0 ? `By the wiki: ${listed(services)}.` : "The wiki names nothing that one can get or do here."}</p>
+              <p className="empty">{services.length > 0 ? `By the wiki: ${listed(services)}.` : "The wiki names nothing that one can get or do here."}</p>
             )}
           </Pane>
         )}
@@ -181,18 +181,18 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
             </select>
           )
         }
-        foot={here.length > 0 && takes ? <span class="with-dot is-foe">{`${count(here.length, "foe")} that can drop ${several(2, takes[0]).slice(2)}`}</span> : undefined}
+        foot={here.length > 0 && takes ? <span className="with-dot is-foe">{`${count(here.length, "foe")} that can drop ${several(2, takes[0]).slice(2)}`}</span> : undefined}
       >
         {shown ? (
           <Around map={shown.map} name={npc.name} at={at} foes={here} />
         ) : (
-          <p class="empty">{names.length > 0 ? `Nobody has recorded the place yet. The wiki names ${listed(names)}.` : "The wiki names no map."}</p>
+          <p className="empty">{names.length > 0 ? `Nobody has recorded the place yet. The wiki names ${listed(names)}.` : "The wiki names no map."}</p>
         )}
       </Pane>
-      <div class="column">
+      <div className="column">
         {takes && (
           <Pane title={`What ${npc.name} takes`}>
-            <ul class="links">
+            <ul className="links">
               <Line
                 href={item && linkTo("items", item.slug)}
                 picture={<ItemTile name={takes[0]} kind={item?.kind} />}
@@ -205,7 +205,7 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         )}
         {others.length > 0 && (
           <Pane title="Others who take them">
-            <ul class="links">
+            <ul className="links">
               {others.map((it) => (
                 <Line key={it.npc.slug} href={linkTo("npcs", it.npc.slug)} picture={<NpcTile npc={it.npc} />} name={it.npc.name} about={some(it.names, 1)} right={count(it.npc.wares.length, "thing")} />
               ))}
@@ -214,7 +214,7 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         )}
         {shown && near.length > 0 && (
           <Pane title={`Also in ${shown.map.name}`} more={`${near.length} who trade`} foot={<a href={linkTo("npcs", null, { trades: "all", map: shown.map.slug })}>All of them</a>}>
-            <ul class="links">
+            <ul className="links">
               {near.slice(0, 6).map((it) => (
                 <Line key={it.npc.slug} href={linkTo("npcs", it.npc.slug)} picture={<NpcTile npc={it.npc} />} name={it.npc.name} right={kindOf(it.npc).one} />
               ))}

@@ -1,50 +1,37 @@
-// Shows the website to others: for a server, not for the own computer. See docs/hosting.md.
+// Shows the built website to others: for a server, not for the own computer. See docs/hosting.md. It hands out what never changes, and
+// everything else is answered by the app: src/routes.
 
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join } from "node:path";
-import { MOVED, pageAt } from "../src/site/pages.ts";
-import { answersFrom } from "./answers.ts";
+import type { FetchHandler } from "srvx";
+import { toNodeHandler } from "srvx/node";
 
 const KINDS: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".wasm": "application/wasm",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
-  ".db": "application/octet-stream",
 };
 
-/** The databases that the map viewer asks for: the address of each, and its path in the repository. */
-export const DATABASES: ReadonlyMap<string, string> = new Map([
-  ["/world.db", "world/world.db"],
-  ["/ground.db", "world/ground.db"],
-]);
-
-/** Files by their address. Only what is in here can be read by anybody. */
-async function filesOf(home: string): Promise<Map<string, string>> {
+/** What the builder has made for browsers, by its address. Only what is in here can be read by anybody. */
+async function filesOf(folder: string): Promise<Map<string, string>> {
   const files = new Map<string, string>();
-  const folder = join(home, "tools/website/dist");
   for (const file of await readdir(folder, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !(extname(file.name) in KINDS)) continue;
     const path = join(file.parentPath, file.name);
     files.set(path.slice(folder.length).replaceAll("\\", "/"), path);
   }
-  for (const [address, path] of DATABASES) files.set(address, join(home, path));
   return files;
 }
 
-async function send(address: string, path: string, request: IncomingMessage, response: ServerResponse) {
-  const { size, mtimeMs } = await stat(path);
-  const tag = `"${size.toString(36)}-${Math.round(mtimeMs).toString(36)}"`;
-  // The names of these change with what is in them
-  const isForever = address.startsWith("/assets/");
-  response.setHeader("etag", tag);
-  response.setHeader("cache-control", isForever ? "max-age=31536000, immutable" : "no-cache");
-  if (request.headers["if-none-match"]?.includes(tag)) return response.writeHead(304).end();
+async function send(path: string, request: IncomingMessage, response: ServerResponse) {
+  const { size } = await stat(path);
+  // Their names change with what is in them
+  response.setHeader("cache-control", "max-age=31536000, immutable");
   response.writeHead(200, { "content-type": KINDS[extname(path)], "content-length": size });
   if (request.method === "HEAD") return response.end();
   createReadStream(path)
@@ -52,22 +39,18 @@ async function send(address: string, path: string, request: IncomingMessage, res
     .pipe(response);
 }
 
-export async function host(home: string): Promise<Server> {
-  const files = await filesOf(home);
-  const answers = answersFrom(home, "browser");
+/** `folder` has the files for browsers, and `app` answers everything else. */
+export async function host(folder: string, app: FetchHandler): Promise<Server> {
+  const files = await filesOf(folder);
+  const others = toNodeHandler(app);
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
-    const { pathname, search } = new URL(request.url ?? "/", "http://localhost");
+    const { pathname } = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("x-content-type-options", "nosniff");
     response.setHeader("x-robots-tag", "noindex");
-    // Tells Coolify that it runs, and nothing else
-    if (pathname === "/health") return response.end("ok");
-    const moved = MOVED[pathname];
-    if (moved) return response.writeHead(302, { location: moved }).end();
-    const page = pageAt(pathname, search);
-    const path = files.get(page ? `/pages/${page}.html` : pathname);
-    if (path && (request.method === "GET" || request.method === "HEAD")) return send(pathname, path, request, response);
-    if (await answers(request, response)) return;
-    response.writeHead(404, { "content-type": "text/plain" }).end("There is nothing here.");
+    response.setHeader("referrer-policy", "strict-origin-when-cross-origin");
+    const path = files.get(pathname);
+    if (path && (request.method === "GET" || request.method === "HEAD")) return send(path, request, response);
+    await others(request, response);
   };
   return createServer((request, response) => {
     answer(request, response).catch((error: unknown) => {

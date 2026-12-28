@@ -1,7 +1,6 @@
 // The pictures on the tiles of the start page.
 
-import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, type ReactNode } from "react";
 import { Classes } from "../measured/maps";
 import type { MeasuredMap } from "../measured/measured";
 import type { Outline, Start } from "../site/data";
@@ -11,12 +10,12 @@ import type { ToolKey } from "../site/pages";
 import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
 
 /** The ground of a map with north at the top, and what is put on it in the X and Y of the map. */
-function Ground({ ground, children }: { ground: Outline; children?: ComponentChildren }) {
+function Ground({ ground, children }: { ground: Outline; children?: ReactNode }) {
   const { west, south, east, north } = ground;
   return (
     <svg viewBox={`${west} ${-north} ${east - west} ${north - south}`} preserveAspectRatio="xMidYMid slice">
       <g transform="scale(1 -1)">
-        <path class="ground" d={ground.path} />
+        <path className="ground" d={ground.path} />
         {children}
       </g>
     </svg>
@@ -28,7 +27,7 @@ export function MapPreview({ ground, foes }: { ground: Outline; foes: [number, n
   return (
     <Ground ground={ground}>
       {foes.map(([x, y], at) => (
-        <circle key={at} class="foe" cx={x} cy={y} r={size} />
+        <circle key={at} className="foe" cx={x} cy={y} r={size} />
       ))}
     </Ground>
   );
@@ -43,10 +42,10 @@ export function GuidePreview({ guide: { ground, measured } }: { guide: { ground:
   const [west, south] = [middle(x, ground.west, ground.east) - size / 2, middle(y, ground.south, ground.north) - size / 2];
   return (
     <Ground ground={{ ...ground, west, south, east: west + size, north: south + size }}>
-      <path class="way" d={`M${measured.way.map((it) => it.join(" ")).join("L")}`} />
+      <path className="way" d={`M${measured.way.map((it) => it.join(" ")).join("L")}`} />
       {measured.dangers
         .map(({ at }, index) => (
-          <g key={index} class="danger" transform={`translate(${at.join(" ")}) scale(${size / 260} ${-size / 260})`}>
+          <g key={index} className="danger" transform={`translate(${at.join(" ")}) scale(${size / 260} ${-size / 260})`}>
             <circle r={13} />
             <text y={5}>{index + 1}</text>
           </g>
@@ -75,13 +74,13 @@ export function RoutePreview({ start, ground }: { start: Start; ground: Outline 
   return (
     <Ground ground={around}>
       {start.map.foes.map(([x, y], at) => (
-        <circle key={at} class="foe" cx={x} cy={y} r={90} />
+        <circle key={at} className="foe" cx={x} cy={y} r={90} />
       ))}
       {RUN.map(([level, points]) => (
-        <polyline key={level} class={`way is-${level}`} points={points} />
+        <polyline key={level} className={`way is-${level}`} points={points} />
       ))}
       {PINS.map(([number, x, y]) => (
-        <g key={number} class="pin" transform={`translate(${x} ${y}) scale(24 -24)`}>
+        <g key={number} className="pin" transform={`translate(${x} ${y}) scale(24 -24)`}>
           <circle r={9} />
           <text y={3.5}>{number}</text>
         </g>
@@ -94,14 +93,14 @@ export function RoutePreview({ start, ground }: { start: Start; ground: Outline 
 export function RankingPreview({ guide: { measured } }: { guide: { measured: MeasuredMap } }) {
   const step = Math.max(1, Math.floor(measured.teams.length / RANKS));
   return (
-    <div class="ranks">
+    <div className="ranks">
       {measured.teams
         .filter((_, at) => at % step === 0)
         .slice(0, RANKS)
         .map(({ key, classes, cleared, runs }) => (
           <div key={key}>
             <Classes of={classes} />
-            <i class={cleared < runs * 0.75 ? "is-fair" : ""} style={{ "--part": `${(cleared / runs) * 100}%` }} />
+            <i className={cleared < runs * 0.75 ? "is-fair" : ""} style={{ "--part": `${(cleared / runs) * 100}%` }} />
           </div>
         ))}
     </div>
@@ -133,7 +132,7 @@ export function TeamPreview({ skills }: { skills: Start["skills"] }) {
     return EXAMPLE.map(([name, wanted]) => ({ name, skills: wanted.map((it) => byName.get(it) ?? none) }));
   }, [skills]);
   return (
-    <div class="bars">
+    <div className="bars">
       {rows.map(({ name, skills }, at) => (
         <div key={at}>
           <span>{name}</span>
@@ -149,7 +148,7 @@ export function TeamPreview({ skills }: { skills: Start["skills"] }) {
 export function FarmPreview({ farms }: { farms: Start["farms"] }) {
   const most = Math.max(...farms.map(([, gold]) => gold));
   return (
-    <div class="gold">
+    <div className="gold">
       {farms.map(([name, gold]) => (
         <div key={name}>
           <span>{name}</span>
@@ -166,18 +165,18 @@ const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];
 const NPCS: [kind: string, sign: Glyph][] = [["collector", "swap"], ["merchant", "bag"], ["weapons", "swords"], ["armor", "cloth"], ["dyes", "flesh"], ["materials", "gem"]];
 
 /** A few symbols of what each part of the database has. */
-export const SYMBOLS: Partial<Record<ToolKey, () => ComponentChildren>> = {
+export const SYMBOLS: Partial<Record<ToolKey, () => ReactNode>> = {
   foes: () => CLASSES.map((it) => <ClassTile key={it} of={it} />),
   items: () => ITEMS.map(([name, kind]) => <ItemTile key={name} name={name} kind={kind} />),
   pets: () =>
     PETS.map((it) => (
-      <span key={it} class={`pet-tile is-${it}`}>
+      <span key={it} className={`pet-tile is-${it}`}>
         <Portrait file={null} sign="paw" />
       </span>
     )),
   npcs: () =>
     NPCS.map(([kind, sign]) => (
-      <span key={kind} class={`npc-tile is-${kind}`}>
+      <span key={kind} className={`npc-tile is-${kind}`}>
         <Sign of={sign} />
       </span>
     )),

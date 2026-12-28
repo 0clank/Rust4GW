@@ -1,7 +1,8 @@
 // The page: the team as a table, and below it the skills, the chosen member and its gear. The simulation takes the place of all that.
 // A phone shows one of these at a time.
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Field, LongField } from "../site/field";
 import { examples } from "./examples";
 import { loadExperiments } from "./experiments";
 import { nameOfPlace } from "./places";
@@ -256,10 +257,10 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const setup = <Setup game={game} team={team} change={change} runs={runs} setRuns={setRuns} seed={seed} setSeed={setSeed} say={setSaid} />;
   const steps = (
     <>
-      <button type="button" class="icon-only" aria-label="Undo" title="Undo" disabled={before.length === 0} onClick={undo}>
+      <button type="button" className="icon-only" aria-label="Undo" title="Undo" disabled={before.length === 0} onClick={undo}>
         <Icon of="undo" />
       </button>
-      <button type="button" class="icon-only" aria-label="Redo" title="Redo" disabled={after.length === 0} onClick={redo}>
+      <button type="button" className="icon-only" aria-label="Redo" title="Redo" disabled={after.length === 0} onClick={redo}>
         <Icon of="redo" />
       </button>
     </>
@@ -267,11 +268,11 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   // What the other pages can do for this team
   const others = (
     <>
-      <a class="button to-page" href={linkToPage("team-finder", null, { map: maps?.find((it) => it.id === team.map)?.slug, mode: team.mode })} title="Find a better team">
+      <a className="button to-page" href={linkToPage("team-finder", null, { map: maps?.find((it) => it.id === team.map)?.slug, mode: team.mode })} title="Find a better team">
         <Sign of="cup" />
         <span>Find a better team</span>
       </a>
-      <a class="button to-page" href={linkToPage("foes", null, { elite: "my-team", mode: "hard" })} title="Where to get the elites">
+      <a className="button to-page" href={linkToPage("foes", null, { elite: "my-team", mode: "hard" })} title="Where to get the elites">
         <Sign of="search" />
         <span>Where to get the elites</span>
       </a>
@@ -288,7 +289,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     </>
   );
   const act = (
-    <button type="button" class="act" disabled={simulations.running} onClick={simulate}>
+    <button type="button" className="act" disabled={simulations.running} onClick={simulate}>
       <Icon of="play" />
       {simulations.running ? "Simulating" : "Simulate"}
     </button>
@@ -298,18 +299,18 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     <>
       <Bar at="build-editor" choose={choose} />
       <div
-        class="app"
+        className="app"
         data-view={view}
         onClick={(event) => {
           // Space plays a run. A button that was clicked with the mouse would take it, and one that was pressed with a key may
           if (!isEditing && event.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
         }}
       >
-        <header class="top">
-          <h1 class="unseen">Build editor</h1>
-          <label class="teamname">
-            <span class="unseen">Name of the team</span>
-            <input value={team.name} onChange={(event) => change({ ...team, name: event.currentTarget.value.trim() || "Team" })} />
+        <header className="top">
+          <h1 className="unseen">Build editor</h1>
+          <label className="teamname">
+            <span className="unseen">Name of the team</span>
+            <Field value={team.name} write={(text) => change({ ...team, name: text.trim() || "Team" })} />
           </label>
           {isNarrow ? (
             <>
@@ -360,7 +361,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 {files}
               </Menu>
               {others}
-              <span class="gap" />
+              <span className="gap" />
               <Warnings warnings={warnings} />
               <Menu
                 stays
@@ -387,7 +388,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 <Icon of="back" />
                 Edit the team
               </button>
-              <span class="gap" />
+              <span className="gap" />
               {setup}
               {act}
               <button type="button" onClick={share}>
@@ -398,12 +399,12 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
           )}
         </header>
         {said && (
-          <p class="said" role="status">
+          <p className="said" role="status">
             {said}
           </p>
         )}
         {isEditing ? (
-          <main class="edit" ref={page}>
+          <main className="edit" ref={page}>
             <Party
               game={game}
               team={team}
@@ -441,7 +442,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 }}
               />
             )}
-            <div class="side">
+            <div className="side">
               <OneMember
                 key={member.hero ?? "you"}
                 game={game}
@@ -452,16 +453,16 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 change={(next) => put(at, next)}
               />
               <Used game={game} team={team} change={change} edit={() => setView("supplies")} />
-              <section class="pane notes">
-                <div class="head">
+              <section className="pane notes">
+                <div className="head">
                   <h2 id="notes">Notes</h2>
                 </div>
-                <textarea
+                <LongField
                   rows={3}
                   aria-labelledby="notes"
                   placeholder="What this team is for"
                   value={team.notes}
-                  onChange={(event) => change({ ...team, notes: event.currentTarget.value })}
+                  write={(notes) => change({ ...team, notes })}
                 />
               </section>
             </div>
@@ -479,7 +480,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
           />
         )}
         {isNarrow && (
-          <nav class="tabbar" aria-label="Parts of the page">
+          <nav className="tabbar" aria-label="Parts of the page">
             {(Object.keys(VIEWS) as View[]).map((it) => (
               <button key={it} type="button" aria-current={view === it} onClick={() => setView(it)}>
                 {VIEWS[it]}
@@ -489,7 +490,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
         )}
         <footer>
           {isEditing ? (
-            <p class="keys">
+            <p className="keys">
               <Key keys="Ctrl S" does="Save" />
               <Key keys="Ctrl Z" does="Undo" />
               <Key keys="1 to 8" does="Choose a place" />
@@ -497,17 +498,17 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               <Key keys="Ctrl Enter" does="Simulate" />
             </p>
           ) : (
-            <p class="keys">
+            <p className="keys">
               <Key keys="Space" does="Play" />
               <Key keys="Left, right" does="Fight before, next fight" />
               <Key keys="1 to 9" does="Choose a run" />
             </p>
           )}
-          <p class="credit">
+          <p className="credit">
             Pictures and descriptions of skills are from the <a href="https://wiki.guildwars.com/wiki/Main_Page">Guild Wars Wiki</a>. They and Guild
             Wars belong to ArenaNet, which has nothing to do with this page.
           </p>
-          <p class="state">
+          <p className="state">
             {isEditing ? (isSaved ? "Saved" : "Not saved") : session?.took ? `Simulated in ${Math.round(session.took / 100) / 10} seconds` : ""}
           </p>
         </footer>
@@ -528,29 +529,29 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             if (event.target === event.currentTarget) event.currentTarget.close();
           }}
         >
-          <div class="inside">
-            <div class="line">
+          <div className="inside">
+            <div className="line">
               <h2 id="open-title">Your builds</h2>
               <button type="button" onClick={() => dialog.current?.close()}>
                 Close
               </button>
             </div>
-            <p class="quiet">It takes the place of the one that is open now. Undo brings that back.</p>
-            {saved.length === 0 && <p class="quiet">None yet. "Save" keeps the open team here, in this browser.</p>}
-            <ul class="choices">
+            <p className="quiet">It takes the place of the one that is open now. Undo brings that back.</p>
+            {saved.length === 0 && <p className="quiet">None yet. "Save" keeps the open team here, in this browser.</p>}
+            <ul className="choices">
               {saved.map((it) => (
                 <li key={it.name}>
                   <button type="button" onClick={() => open(it)}>
                     <b>{it.name}</b>
                     <span>{it.members.map((own) => own.name).join(", ")}</span>
                   </button>
-                  <button type="button" class="plain" aria-label={`Delete ${it.name}`} onClick={() => setSaved(forgetTeam(game.basics, it.name))}>
+                  <button type="button" className="plain" aria-label={`Delete ${it.name}`} onClick={() => setSaved(forgetTeam(game.basics, it.name))}>
                     Delete
                   </button>
                 </li>
               ))}
             </ul>
-            <div class="line">
+            <div className="line">
               <button type="button" onClick={() => open(newTeam(game.basics))}>
                 Begin with an empty team
               </button>
@@ -562,15 +563,15 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
         </dialog>
         <dialog
           ref={library}
-          class="library"
+          className="library"
           aria-labelledby="library-title"
           onClose={() => setLibraryOpen(false)}
           onClick={(event) => {
             if (event.target === event.currentTarget) event.currentTarget.close();
           }}
         >
-          <div class="inside">
-            <div class="line">
+          <div className="inside">
+            <div className="line">
               <h2 id="library-title">Presets</h2>
               <button type="button" onClick={() => library.current?.close()}>
                 Close
@@ -609,7 +610,7 @@ const Key = ({ keys, does }: { keys: string; does: string }) => (
 function Warnings({ warnings: { wrong, less } }: { warnings: WarningsOf }) {
   if (wrong.length + less.length === 0) {
     return (
-      <span class="fine">
+      <span className="fine">
         <Icon of="check" />
         No mistakes
       </span>

@@ -1,6 +1,6 @@
 // The page of one item: /items/plague-idol
 
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "react";
 import { linkTo } from "../site/now";
 import { ClassTile, ItemTile, Sign } from "../site/ui";
 import { amount, count } from "../site/words";
@@ -53,7 +53,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
   const forIt = (
     <Pane title="What you get for it" more={takers.length > 0 ? `${count(things, "thing")}${amounts.size === 1 ? `, for ${several([...amounts][0]!, item.name)} each` : ""}` : undefined}>
       {takers.length > 0 ? (
-        <ul class="links">
+        <ul className="links">
           {takers.map(({ npc, wares }) => (
             <Line
               key={npc.slug}
@@ -71,13 +71,13 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
           ))}
         </ul>
       ) : (
-        <p class="empty">No collector takes it.</p>
+        <p className="empty">No collector takes it.</p>
       )}
     </Pane>
   );
   const having = (
     <Pane kind="wide" title="Who has it" more={count(givers.length, "NPC")}>
-      <ul class="links">
+      <ul className="links">
         <Some all={givers} most={isDropped ? 8 : 40} what="NPCs">
           {({ npc, names }) => {
             const ware = npc.wares.find((it) => it.name === item.name)!;
@@ -100,7 +100,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
         <>
           {all && <MainButton href={all}>Show on the map</MainButton>}
           {best && (
-            <a class="button" href={linkTo("farm-finder", null, { item: item.slug, mode })}>
+            <a className="button" href={linkTo("farm-finder", null, { item: item.slug, mode })}>
               <Sign of="route" size={15} />
               Plan a farm
             </a>
@@ -108,7 +108,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
         </>
       }
     >
-      <div class="column">
+      <div className="column">
         {about && about.facts.length > 0 && (
           <Pane title="About it">
             <Facts all={about.facts} />
@@ -124,7 +124,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
           }
         >
           {isDropped ? (
-            <ul class="links">
+            <ul className="links">
               <Some all={[...seen, ...unseen]} most={Math.max(12, seen.length)} what="kinds">
                 {({ row: { foe, on, spots }, onlyIf }) => (
                   <Line
@@ -139,7 +139,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
               </Some>
             </ul>
           ) : (
-            <p class="empty">By the wiki, no foe drops it.</p>
+            <p className="empty">By the wiki, no foe drops it.</p>
           )}
         </Pane>
         {!isDropped && forIt}
@@ -174,7 +174,7 @@ export function ItemPage({ files, chosen, slug }: { files: ItemFiles; chosen: Ch
         givers.length > 0 && having
       )}
       {isDropped && (
-        <div class="column">
+        <div className="column">
           {forIt}
           {givers.length > 0 && having}
         </div>

@@ -1,6 +1,6 @@
 // The list of all foes: /foes. With `elite` in the address it is about the elite skills that bosses have: elites.tsx.
 
-import { useMemo } from "preact/hooks";
+import { useMemo, type ReactNode } from "react";
 import { slugOf, type Files, type FoeOf, type ItemOf, type MapOf } from "../site/data";
 import { linkTo, readOpen } from "../site/now";
 import { ClassTile, ItemTile, SkillTile } from "../site/ui";
@@ -19,7 +19,7 @@ const COMMON = ["Human", "Demon", "Plant", "Charr", "Insect"];
 export function Drops({ foe, items }: { foe: FoeOf; items: ReadonlyMap<string, ItemOf> }) {
   const all = dropsOf(foe, items);
   return (
-    <span class="tiles">
+    <span className="tiles">
       {all.slice(0, MOST_ITEMS).map(({ name, item }) => {
         const tile = <ItemTile name={name} kind={item?.kind} />;
         return item ? (
@@ -85,7 +85,7 @@ export function FoesPage({ files, chosen }: { files: FoeFiles; chosen: Chosen })
   );
 }
 
-function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: FoeRow[]; maps: MapOf[]; chosen: Chosen; show: preact.ComponentChildren }) {
+function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: FoeRow[]; maps: MapOf[]; chosen: Chosen; show: ReactNode }) {
   const { address, set, mode } = chosen;
   const { skills, places, foes } = files.foes;
   const items = useMemo(() => new Map(files.items.items.map((it) => [it.name, it])), []);
@@ -131,7 +131,7 @@ function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: F
       name: "Foe",
       order: byName,
       cell: ({ foe }) => (
-        <span class="named">
+        <span className="named">
           <ClassTile of={foe.profession} />
           <b>{foe.name}</b>
         </span>
@@ -144,7 +144,7 @@ function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: F
       order: (a, b) => Number(b.elites.length > 0) - Number(a.elites.length > 0) || (a.elites[0]?.name ?? "").localeCompare(b.elites[0]?.name ?? "") || byName(a, b),
       cell: ({ elites: [first] }) =>
         first && (
-          <span class="named">
+          <span className="named">
             <SkillTile {...first} />
             {first.name}
           </span>
@@ -159,7 +159,7 @@ function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: F
         return (
           <>
             {words}
-            <span class="quiet">{more}</span>
+            <span className="quiet">{more}</span>
           </>
         );
       },
@@ -201,7 +201,7 @@ function AllFoes({ files, rows, maps, chosen, show }: { files: FoeFiles; rows: F
           <Part name="With a skill">
             <Choice
               label="Skill"
-              options={[{ value: null, name: "Any skill" }, ...skills.map((it) => it.name).sort((a, b) => a.localeCompare(b)).map((name) => ({ value: slugOf(name), name }))]}
+              options={[{ value: null, name: "Any skill" }, ...[...new Set(skills.map((it) => it.name))].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: slugOf(name), name }))]}
               value={wanted.skill}
               choose={(value) => set({ skill: value })}
             />

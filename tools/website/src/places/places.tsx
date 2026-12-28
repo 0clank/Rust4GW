@@ -1,8 +1,7 @@
 // The map viewer with one question: who drops this item, or where is this foe, this pet or this NPC. It only loads what it needs for that,
 // so it is there at once. The map viewer with everything on a map is in the folder `map-viewer`.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Line, useOutline } from "../database/details";
 import { dropKind, foeRows, npcRows, range, spotsIn } from "../database/model";
 import { NpcTile } from "../database/npcs";
@@ -28,14 +27,14 @@ interface Question {
   name: string;
   /** "Who drops", "All places of" */
   ask: string;
-  tile: ComponentChildren;
+  tile: ReactNode;
   /** Its page in the database. */
   page: string;
   /** "foe" or "place" */
   unit: string;
   about: string;
   /** For the right side, below the list of kinds. */
-  card: ComponentChildren;
+  card: ReactNode;
   /** People who have to do with it, with the words beside their mark. */
   people: { name: string; words: string; href: string; spots: Spot[] }[];
   /** How the map begins, if the address does not say it. */
@@ -89,7 +88,7 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
         people: takers.map((npc) => ({ name: npc.name, words: `${npc.name} takes them`, href: linkTo("npcs", npc.slug), spots: spotsOfNpc(npc) })),
         card:
           takers.length > 0 ? (
-            <p class="words">
+            <p className="words">
               {`${count(takers.length, "collector")} ${takers.length === 1 ? "takes" : "take"} ${cost ? `${cost} of them` : "them"} for one thing.`}
               {near.length > 0 && (
                 <>
@@ -120,7 +119,7 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
         card: (
           <>
             {health && (
-              <dl class="facts">
+              <dl className="facts">
                 <div>
                   <dt>Health</dt>
                   <dd>{`${health.isGuess ? "about " : ""}${amount(health.health)}`}</dd>
@@ -130,7 +129,7 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
             {skills.length > 0 && (
               <>
                 <h3>Skills</h3>
-                <div class="tiles">
+                <div className="tiles">
                   {skills.map((it) => (
                     <SkillTile key={it.name} {...it} title={it.name} />
                   ))}
@@ -140,7 +139,7 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
             {foe.drops.length > 0 && (
               <>
                 <h3>Drops</h3>
-                <ul class="links">
+                <ul className="links">
                   {[...new Set(foe.drops.map(([name]) => name))].slice(0, 8).map((name) => {
                     const item = files.items.items.find((it) => it.name === name);
                     return <Line key={name} href={item && linkTo("map-viewer", null, { drops: item.slug, mode })} picture={<ItemTile name={name} kind={item?.kind} />} name={name} />;
@@ -168,7 +167,7 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
         prefersAll: true,
         people: tamers.map(({ npc }) => ({ name: npc.name, words: `${npc.name}, pet tamer`, href: linkTo("npcs", npc.slug), spots: spotsOfNpc(npc) })),
         card: (
-          <dl class="facts">
+          <dl className="facts">
             <div>
               <dt>Damage</dt>
               <dd>{damageOf(pet)}</dd>
@@ -206,11 +205,11 @@ function useQuestion(files: PlaceFiles, asked: Asked, slug: string, here: MapOf 
         card: (
           <>
             {row!.takes && (
-              <ul class="links">
+              <ul className="links">
                 <Line href={item && linkTo("map-viewer", null, { drops: item.slug, map: here?.slug, mode })} picture={<ItemTile name={row!.takes[0]} kind={item?.kind} />} name={`Takes ${several(row!.takes[1], row!.takes[0])}`} about="Show who drops them" />
               </ul>
             )}
-            {given && <p class="words">{`Gives ${given}.`}</p>}
+            {given && <p className="words">{`Gives ${given}.`}</p>}
           </>
         ),
       };
@@ -250,10 +249,10 @@ function Marks({ place, all }: { place: Place; all: { at: Point; words: string; 
         if (left < -200 || top < -50 || left > place.width + 200 || top > place.height + 50) return null;
         const isLate = left > place.width - 130;
         return (
-          <g key={`${kind} ${words} ${at.join(" ")}`} class={`mark is-${kind}`} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
-            {kind === "person" && <path class="person" d="M0-7 7 0 0 7-7 0z" />}
+          <g key={`${kind} ${words} ${at.join(" ")}`} className={`mark is-${kind}`} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
+            {kind === "person" && <path className="person" d="M0-7 7 0 0 7-7 0z" />}
             {kind === "picked" && <circle r={8} />}
-            <text x={kind === "map" ? 0 : isLate ? -12 : 12} y={5} text-anchor={kind === "map" ? "middle" : isLate ? "end" : undefined}>
+            <text x={kind === "map" ? 0 : isLate ? -12 : 12} y={5} textAnchor={kind === "map" ? "middle" : isLate ? "end" : undefined}>
               {words}
             </text>
           </g>
@@ -266,7 +265,7 @@ function Marks({ place, all }: { place: Place; all: { at: Point; words: string; 
 const toPoint = ({ x, y }: Spot): Point => [x, y];
 
 /** One map: the kinds in their colors, and all other foes faint. */
-function OneMap({ map, question, others, children }: { map: MapOf; question: Question; others: { at: Point; words: string }[]; children?: ComponentChildren }) {
+function OneMap({ map, question, others, children }: { map: MapOf; question: Question; others: { at: Point; words: string }[]; children?: ReactNode }) {
   const outline = useOutline(map.id, map.hasGround);
   const [picked, pick] = useState<Picked | null>(null);
   const kinds = useMemo(() => question.sought.kinds.map((it) => ({ ...it, spots: it.spots.filter((spot) => spot.map === map.id) })).filter((it) => it.spots.length > 0), [question.sought, map]);
@@ -274,14 +273,14 @@ function OneMap({ map, question, others, children }: { map: MapOf; question: Que
   const ground = useMemo(
     () => (
       <>
-        {outline && <path class="ground" d={outline.path} />}
+        {outline && <path className="ground" d={outline.path} />}
         <Dots at={others.map((it) => it.at)} kind="other" />
         {kinds.map((it) => (it.color === ACCENT ? null : <Colored key={it.key} kind={it} at={it.spots.map(toPoint)} />))}
       </>
     ),
     [outline, kinds, others],
   );
-  if (!outline) return <div class="board">{!map.hasGround && <p class="empty">The ground of this map is not known.</p>}{children}</div>;
+  if (!outline) return <div className="board">{!map.hasGround && <p className="empty">The ground of this map is not known.</p>}{children}</div>;
   const isPerson = (it: Kind) => it.color === ACCENT;
   const named = kinds.filter((it) => it.isNamed).flatMap((it) => it.spots.map((spot) => ({ at: toPoint(spot), words: it.name, kind: isPerson(it) ? ("person" as const) : ("boss" as const) })));
   const people = question.people.flatMap((it) => it.spots.filter((spot) => spot.map === map.id).map((spot) => ({ at: toPoint(spot), words: it.words, kind: "person" as const })));
@@ -306,7 +305,7 @@ function Colored({ kind, at }: { kind: Kind; at: Point[] }) {
 }
 
 /** A whole continent: the maps with it are bright, and a click opens one. */
-function AllMaps({ continent, question, maps, open, children }: { continent: string; question: Question; maps: MapOf[]; open: (map: MapOf) => void; children?: ComponentChildren }) {
+function AllMaps({ continent, question, maps, open, children }: { continent: string; question: Question; maps: MapOf[]; open: (map: MapOf) => void; children?: ReactNode }) {
   const whole = useContinent(continent, maps);
   const { sought } = question;
   const bright = useMemo(() => new Set([...sought.on.map((it) => it.map.id), ...sought.named.map((it) => it.id)]), [sought]);
@@ -334,7 +333,7 @@ function AllMaps({ continent, question, maps, open, children }: { continent: str
       ),
     };
   }, [whole, bright, sought]);
-  if (!whole || !drawn) return <div class="board">{children}</div>;
+  if (!whole || !drawn) return <div className="board">{children}</div>;
   const press = (x: number, y: number) => {
     const hit = drawn.own.filter((it) => {
       const { west, south, east, north } = areaOf(it);
@@ -400,7 +399,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
     return (
       <>
         {bar}
-        <main class="starting">
+        <main className="starting">
           <p>There is nothing with this name.</p>
           <p>
             <a href={linkTo("map-viewer", null)}>Open the map viewer</a>
@@ -437,21 +436,21 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
 
   const list = (
     <>
-      <div class="head">
+      <div className="head">
         <h2>Maps with it</h2>
         <small>{sought.on.length > 0 ? `${sought.on.length} recorded` : "by the wiki"}</small>
       </div>
-      <ul class="maps">
+      <ul className="maps">
         {sought.on.map((it) => (
           <li key={it.map.id}>
             <button type="button" aria-pressed={it.map === map} onClick={() => open(it.map)}>
               <span>{nameOfMap(it.map)}</span>
               <i>{amount(it.count)}</i>
-              <span class="bar" style={{ "--part": `${(it.count / top) * 100}%` }} />
+              <span className="bar" style={{ "--part": `${(it.count / top) * 100}%` }} />
             </button>
           </li>
         ))}
-        {sought.named.length > 0 && sought.on.length > 0 && <li class="quiet">Only named by the wiki</li>}
+        {sought.named.length > 0 && sought.on.length > 0 && <li className="quiet">Only named by the wiki</li>}
         {sought.named.map((it) => (
           <li key={it.id}>
             <button type="button" aria-pressed={it === map} onClick={() => open(it)}>
@@ -469,7 +468,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
     </>
   );
   const legend = (
-    <ul class="kinds">
+    <ul className="kinds">
       {kinds.map(({ kind, count }) => (
         <li key={kind.key} style={{ "--dot": kind.color }}>
           {kind.foe ? <a href={linkTo("foes", kind.foe)}>{kind.name}</a> : <span>{kind.name}</span>}
@@ -477,7 +476,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
         </li>
       ))}
       {others.length > 0 && (
-        <li class="quiet" style={{ "--dot": "#8a7fa1" }}>
+        <li className="quiet" style={{ "--dot": "#8a7fa1" }}>
           <span>{asked === "drops" ? "Foes that don't drop it" : "Other foes"}</span>
           <i>{amount(others.length)}</i>
         </li>
@@ -486,7 +485,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
   );
   const card = (
     <>
-      <div class="card">
+      <div className="card">
         {question.tile}
         <div>
           <b>{question.name}</b>
@@ -497,17 +496,17 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
     </>
   );
   const buttons = (
-    <div class="card-buttons">
-      <a class="button is-main" href={question.page}>{`All about ${question.name}`}</a>
+    <div className="card-buttons">
+      <a className="button is-main" href={question.page}>{`All about ${question.name}`}</a>
       {asked === "drops" && map && here > 0 && (
-        <a class="button" href={linkTo("route-planner", null, { map: map.slug, mode })}>
+        <a className="button" href={linkTo("route-planner", null, { map: map.slug, mode })}>
           Plan a farm here
         </a>
       )}
     </div>
   );
   const chip = (
-    <span class="chip">
+    <span className="chip">
       {question.tile}
       <span>
         {question.ask} <b>{question.name}</b>
@@ -522,7 +521,7 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
   ) : continent ? (
     <AllMaps continent={continent} question={question} maps={maps} open={open}>
       {continents.length > 1 && (
-        <div class="toggles board-top">
+        <div className="toggles board-top">
           {continents.map(([it, name]) => (
             <button key={it} type="button" aria-pressed={it === continent} onClick={() => address.set({ map: it })}>
               {name}
@@ -532,27 +531,27 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
       )}
     </AllMaps>
   ) : (
-    <p class="empty">{sought.others.length > 0 ? `Nobody has recorded it, and there is no map here for what the wiki names: ${listed(sought.others)}.` : `Nobody knows where ${question.name} is.`}</p>
+    <p className="empty">{sought.others.length > 0 ? `Nobody has recorded it, and there is no map here for what the wiki names: ${listed(sought.others)}.` : `Nobody knows where ${question.name} is.`}</p>
   );
 
   if (isNarrow) {
     return (
       <>
         {bar}
-        <main class="places is-narrow">
+        <main className="places is-narrow">
           {tab === "map" ? (
             <>
-              <div class="map-part">
+              <div className="map-part">
                 {board}
                 {chip}
               </div>
-              <section class="below">
+              <section className="below">
                 <div>
                   <b>{map ? (here > 0 ? `${count(here, question.unit)} here` : "Not recorded here") : counted}</b>
                   <a href={question.page}>All about it</a>
                 </div>
                 {asked === "drops" && legend}
-                <div class="map-chips">
+                <div className="map-chips">
                   {map?.continent && (
                     <button type="button" onClick={() => address.set({ map: map.continent })}>
                       All maps
@@ -568,13 +567,13 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
               </section>
             </>
           ) : tab === "who" ? (
-            <section class="pane scrolls">
+            <section className="pane scrolls">
               {legend}
               {card}
               {buttons}
             </section>
           ) : (
-            <section class="pane scrolls">{list}</section>
+            <section className="pane scrolls">{list}</section>
           )}
           <Tabs tabs={[["map", "Map"], ["who", asked === "drops" ? "Who" : "About it"], ["maps", "Maps"]]} at={tab} show={setTab} />
         </main>
@@ -584,12 +583,12 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
   return (
     <>
       {bar}
-      <main class="places">
-        <div class="top">
+      <main className="places">
+        <div className="top">
           <h1>{map ? nameOfMap(map) : continent ? nameOfContinent(continent) : "Map viewer"}</h1>
           {chip}
-          <span class="quiet" role="status">{counted}</span>
-          <div class="toggles">
+          <span className="quiet" role="status">{counted}</span>
+          <div className="toggles">
             <button type="button" aria-pressed={map !== null} disabled={!map && sought.on.length + sought.named.length === 0} onClick={() => map ?? open((sought.on.find((it) => it.map.slug === now.map) ?? sought.on[0])?.map ?? sought.named[0]!)}>
               This map
             </button>
@@ -597,29 +596,29 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
               All maps
             </button>
             {map && (
-              <a class="button" href={linkTo("map-viewer", null, { map: map.slug, view: "3d" })}>
+              <a className="button" href={linkTo("map-viewer", null, { map: map.slug, view: "3d" })}>
                 3D
               </a>
             )}
           </div>
         </div>
-        <section class="pane" aria-label="Maps with it">
+        <section className="pane" aria-label="Maps with it">
           {list}
         </section>
-        <section class="pane" aria-label="Map">
+        <section className="pane" aria-label="Map">
           {board}
         </section>
-        <section class="pane about" aria-label={question.name}>
+        <section className="pane about" aria-label={question.name}>
           {(asked === "drops" || kinds.length > 1) && (
             <>
-              <div class="head">
+              <div className="head">
                 <h2>{asked === "drops" ? (map ? "Who drops it here" : "Who drops it") : "On the map"}</h2>
                 <small>{here > 0 ? count(here, question.unit) : "nobody recorded"}</small>
               </div>
               {legend}
             </>
           )}
-          <div class="scrolls">{card}</div>
+          <div className="scrolls">{card}</div>
           {buttons}
         </section>
       </main>

@@ -1,6 +1,6 @@
 // The list of all items: /items
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { slugOf, type Files, type ItemOf, type NpcOf, type Ware } from "../site/data";
 import { linkTo } from "../site/now";
 import { ItemTile } from "../site/ui";
@@ -82,7 +82,7 @@ export function ItemsPage({ files, chosen }: { files: ItemFiles; chosen: Chosen 
       name: "Item",
       order: byName,
       cell: ({ item }) => (
-        <span class="named">
+        <span className="named">
           <ItemTile name={item.name} kind={item.kind} />
           <b>{item.name}</b>
         </span>
@@ -96,7 +96,7 @@ export function ItemsPage({ files, chosen }: { files: ItemFiles; chosen: Chosen 
         return (
           <>
             {first}
-            {others.length > 0 && <span class="quiet">{` and ${others.length} more`}</span>}
+            {others.length > 0 && <span className="quiet">{` and ${others.length} more`}</span>}
           </>
         );
       },
@@ -109,11 +109,11 @@ export function ItemsPage({ files, chosen }: { files: ItemFiles; chosen: Chosen 
         best && (
           <>
             {best.map.name}
-            <span class="quiet">{` ${best.count}`}</span>
+            <span className="quiet">{` ${best.count}`}</span>
           </>
         ),
     },
-    { key: "for", name: "What you get for it", order: (a, b) => b.item.taken.length - a.item.taken.length || byName(a, b), cell: ({ item }) => <span class="quiet">{forIt(item)}</span> },
+    { key: "for", name: "What you get for it", order: (a, b) => b.item.taken.length - a.item.taken.length || byName(a, b), cell: ({ item }) => <span className="quiet">{forIt(item)}</span> },
   ];
 
   return (

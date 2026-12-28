@@ -1,24 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { slugOf, type Found, type MapOf } from "../src/site/data";
 import { lastDone, linkTo, nameOfMap, readOpen, remember } from "../src/site/now";
-import { pageAt } from "../src/site/pages";
+import { asksForPlaces } from "../src/site/pages";
 import { addressOf, find } from "../src/site/search";
-
-test("an address leads to its page, with and without a slash at the end", () => {
-  expect(pageAt("/")).toBe("start");
-  expect(pageAt("/build-editor")).toBe("build-editor");
-  expect(pageAt("/map-viewer/")).toBe("map-viewer");
-  for (const path of ["/start", "/nothing", "/build-editor/one", "/map-viewer//", "//", "/pages/start.html"]) expect(pageAt(path)).toBeNull();
-});
 
 test("a question about one thing opens the light page of the map viewer", () => {
   for (const search of ["?drops=plague-idol", "?mode=hard&foe=am-fah-marksman", "?pet=white-tiger", "?npc=kegai&map=wajjun-bazaar"]) {
-    expect(pageAt("/map-viewer", search)).toBe("map-places");
+    expect(asksForPlaces(search)).toBe(true);
   }
-  expect(pageAt("/map-viewer", "?map=wajjun-bazaar")).toBe("map-viewer");
-  // Other pages have such words for their own filters
-  expect(pageAt("/foes", "?drops=plague-idol")).toBe("foes");
-  expect(pageAt("/map-places")).toBeNull();
+  expect(asksForPlaces("?map=wajjun-bazaar")).toBe(false);
 });
 
 test("a name becomes a part of an address", () => {

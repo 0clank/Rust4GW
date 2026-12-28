@@ -1,6 +1,6 @@
 // Lets a team play on a map in this browser, and makes the guide of what happens to it.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "react";
 import { playersHere, playJobs } from "../build-editor/browser";
 import type { GameMap } from "../build-editor/facts";
 import { mostOn, type Candidate } from "../measured/known";

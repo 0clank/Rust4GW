@@ -1,6 +1,6 @@
 // The page of one pet: /pets/white-tiger
 
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import type { MapOf } from "../site/data";
 import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
@@ -48,14 +48,14 @@ export function PetPage({ files, slug }: { files: PetFiles; slug: string }) {
       buttons={
         <>
           {all && <MainButton href={all}>{spots > 0 ? `Show its ${count(spots, "place")}` : "Show on the map"}</MainButton>}
-          <a class="button" href={linkTo("build-editor", null, { pet: pet.slug })}>
+          <a className="button" href={linkTo("build-editor", null, { pet: pet.slug })}>
             <Sign of="team" size={15} />
             Give it to my team
           </a>
         </>
       }
     >
-      <div class="column">
+      <div className="column">
         <Pane title="In a fight" more="at level 20">
           <Facts
             all={[
@@ -68,12 +68,12 @@ export function PetPage({ files, slug }: { files: PetFiles; slug: string }) {
           />
         </Pane>
         <Pane title="What it can become" more="at level 20" foot={others > 0 ? `${count(others, "other pet")} ${others === 1 ? "fights" : "fight"} exactly like it. Choose the one you like best.` : "No other pet fights like it."}>
-          <table class="evolutions">
+          <table className="evolutions">
             <thead>
               <tr>
                 <th>Kind</th>
-                <th class="number">Health</th>
-                <th class="number">Damage</th>
+                <th className="number">Health</th>
+                <th className="number">Damage</th>
                 <th />
               </tr>
             </thead>
@@ -85,30 +85,30 @@ export function PetPage({ files, slug }: { files: PetFiles; slug: string }) {
                     <td>
                       <b>{name}</b>
                     </td>
-                    <td class="number">{HEALTH + health}</td>
-                    <td class="number">{`${damage[0]} to ${damage[1]}`}</td>
+                    <td className="number">{HEALTH + health}</td>
+                    <td className="number">{`${damage[0]} to ${damage[1]}`}</td>
                     <td>
-                      <span class="bar" style={{ "--part": `${(damage[1] / strongest) * 100}%` }} />
+                      <span className="bar" style={{ "--part": `${(damage[1] / strongest) * 100}%` }} />
                     </td>
                   </tr>
                 ))}
             </tbody>
           </table>
-          <p class="quiet words">Damage with 12 ranks of Beast Mastery. How it fights while it grows decides what it becomes.</p>
+          <p className="quiet words">Damage with 12 ranks of Beast Mastery. How it fights while it grows decides what it becomes.</p>
         </Pane>
       </div>
       <Pane
         kind="wide"
         title="Where it is"
         more={spots > 0 ? `${count(spots, "place")} on ${count(row.on.length, "recorded map")}` : undefined}
-        foot={older.length > 0 ? <span class="with-dot">{`There is an older one: ${some([...new Set(older)], 3)}`}</span> : undefined}
+        foot={older.length > 0 ? <span className="with-dot">{`There is an older one: ${some([...new Set(older)], 3)}`}</span> : undefined}
       >
         {minis.length > 0 ? (
           <Minis all={minis} href={(map: MapOf) => linkTo("map-viewer", null, { pet: pet.slug, map: map.slug })} missing={missing} />
         ) : (
-          <div class="empty">
+          <div className="empty">
             <p>Nobody has recorded it yet. By the wiki it is here:</p>
-            <ul class="names">
+            <ul className="names">
               {missing.map((it) => (
                 <li key={it}>{it}</li>
               ))}
@@ -116,16 +116,16 @@ export function PetPage({ files, slug }: { files: PetFiles; slug: string }) {
           </div>
         )}
       </Pane>
-      <div class="column">
+      <div className="column">
         <Pane title="How to get it">
-          <ol class="steps">
+          <ol className="steps">
             <li>If you have a pet, leave it at a pet tamer.</li>
             <li>Take the skill Charm Animal with you.</li>
             <li>{`Go to ${one(pet.name.toLowerCase())} and use the skill on it.`}</li>
           </ol>
         </Pane>
         <Pane title="Pet tamers" more={String(tamers.length)}>
-          <ul class="links">
+          <ul className="links">
             {byNear.map((it) => (
               <Line key={it.npc.slug} href={mapOfNpc(it) ?? linkTo("npcs", it.npc.slug)} picture={<NpcTile npc={it.npc} />} name={it.npc.name} about={some(it.names, 2)} />
             ))}

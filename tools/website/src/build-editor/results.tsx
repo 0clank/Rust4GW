@@ -1,7 +1,6 @@
 // The statistics of some runs side by side: how they ended, what stands out, the map, each fight, who did what, and the foes.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Clock, useNow, usePlays } from "./clock";
 import { Details, TABS, type Tab } from "./details";
 import { damageInFights } from "./events";
@@ -72,8 +71,8 @@ export function Results(props: {
   isOpen: boolean;
   open: (team: Team) => void;
   /** How far it is, above everything else, and earlier simulations below. */
-  before: ComponentChildren;
-  after: ComponentChildren;
+  before: ReactNode;
+  after: ReactNode;
 }) {
   const { game, session, isOpen, open, before, after } = props;
   const [details, setDetails] = useState<Wanted | null>(null);
@@ -147,41 +146,41 @@ export function Results(props: {
 
   if (details) {
     return (
-      <main class="results in-detail">
+      <main className="results in-detail">
         <Details game={game} session={session} {...details} close={() => setDetails(null)} />
       </main>
     );
   }
   return (
-    <main class="results" ref={page}>
-      <section class="pane result" aria-label="Result">
-        <div class="body">
+    <main className="results" ref={page}>
+      <section className="pane result" aria-label="Result">
+        <div className="body">
           {before}
           <h2>
-            <span class={how}>{did}</span>
+            <span className={how}>{did}</span>
             {often}
           </h2>
-          <p class="quiet">
+          <p className="quiet">
             {team.name} on {map}
             {run.is_farm && `. It killed ${tenths(killed)} of ${count(run.killed + run.left, "foe")}${runs.length > 1 ? " on average" : ""}.`}
             {!isOpen && (
-              <button type="button" class="plain" onClick={() => open(team)}>
+              <button type="button" className="plain" onClick={() => open(team)}>
                 Open this team
               </button>
             )}
           </p>
-          <table class="runs">
-            <caption class="unseen">All runs</caption>
+          <table className="runs">
+            <caption className="unseen">All runs</caption>
             <thead>
               <tr>
                 <th>Run</th>
                 <th>End</th>
-                <th class="number">Time</th>
-                <th class="number">In fights</th>
-                <th class="number">Killed</th>
-                <th class="number">Deaths</th>
+                <th className="number">Time</th>
+                <th className="number">In fights</th>
+                <th className="number">Killed</th>
+                <th className="number">Deaths</th>
                 {withShrines && (
-                  <th class="number" title="How often the party was back at a shrine">
+                  <th className="number" title="How often the party was back at a shrine">
                     Shrine
                   </th>
                 )}
@@ -189,34 +188,34 @@ export function Results(props: {
             </thead>
             <tbody>
               {runs.map((it) => (
-                <tr key={it.seed} class={it === run ? "shown" : ""} onClick={() => chooseRun(it)}>
+                <tr key={it.seed} className={it === run ? "shown" : ""} onClick={() => chooseRun(it)}>
                   <td>
-                    <button type="button" class="bare" aria-pressed={it === run} aria-label={capitalRun(it, session.first)}>
+                    <button type="button" className="bare" aria-pressed={it === run} aria-label={capitalRun(it, session.first)}>
                       {it.seed - session.first + 1}
                     </button>
                   </td>
-                  <td class={isSuccess(it) ? "good" : "bad"} title={it.error ?? undefined}>
+                  <td className={isSuccess(it) ? "good" : "bad"} title={it.error ?? undefined}>
                     {endOf(it)}
                   </td>
-                  <td class="number">{timeOf(lengthOf(it) * 1_000)}</td>
-                  <td class="number">{timeOf(secondsInFights(it) * 1_000)}</td>
-                  <td class="number" title={it.left > 0 ? `${count(it.left, "foe")} still alive` : "No foe is left"}>
+                  <td className="number">{timeOf(lengthOf(it) * 1_000)}</td>
+                  <td className="number">{timeOf(secondsInFights(it) * 1_000)}</td>
+                  <td className="number" title={it.left > 0 ? `${count(it.left, "foe")} still alive` : "No foe is left"}>
                     {it.left > 0 ? `${it.killed} of ${it.killed + it.left}` : it.killed}
                   </td>
-                  <td class="number">{deathsIn(it)}</td>
-                  {withShrines && <td class="number">{it.shrines.length}</td>}
+                  <td className="number">{deathsIn(it)}</td>
+                  {withShrines && <td className="number">{it.shrines.length}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
-          <section class="findings">
+          <section className="findings">
             <h3>What stands out{runs.length > 1 && ` in ${capitalRun(run, session.first).toLowerCase()}`}</h3>
             <ul>
               {found.map((it) => (
-                <li key={it.text} class={it.is}>
+                <li key={it.text} className={it.is}>
                   <Icon of={it.is === "good" ? "check" : it.is === "fair" ? "flag" : "close"} />
                   <span>
-                    <span class="unseen">{{ bad: "Bad: ", fair: "Could be better: ", good: "Good: " }[it.is]}</span>
+                    <span className="unseen">{{ bad: "Bad: ", fair: "Could be better: ", good: "Good: " }[it.is]}</span>
                     {it.text}
                   </span>
                 </li>
@@ -227,9 +226,9 @@ export function Results(props: {
           {after}
           <NotSimulated session={session} />
         </div>
-        <div class="links" role="group" aria-label="Everything in detail">
+        <div className="links" role="group" aria-label="Everything in detail">
           {LINKS.map(([tab, name]) => (
-            <button key={tab} type="button" class="ghost" title={`${TABS[tab]} in detail`} onClick={() => detail({ tab })}>
+            <button key={tab} type="button" className="ghost" title={`${TABS[tab]} in detail`} onClick={() => detail({ tab })}>
               {name}
             </button>
           ))}
@@ -253,21 +252,21 @@ export function Results(props: {
 function Course({ mission }: { mission: Mission }) {
   const { goals, steps } = mission;
   return (
-    <section class="course">
+    <section className="course">
       <h3>How the mission went</h3>
       <div>
         <table>
           <thead>
             <tr>
               <th>Goal</th>
-              <th class="number">Reached</th>
+              <th className="number">Reached</th>
             </tr>
           </thead>
           <tbody>
             {goals.map((it) => (
               <tr key={it.name}>
                 <td>{it.name}</td>
-                <td class="number">{it.reached === null ? "Not reached" : timeOf(it.reached * 1_000)}</td>
+                <td className="number">{it.reached === null ? "Not reached" : timeOf(it.reached * 1_000)}</td>
               </tr>
             ))}
           </tbody>
@@ -276,14 +275,14 @@ function Course({ mission }: { mission: Mission }) {
           <thead>
             <tr>
               <th>What happened</th>
-              <th class="number">Time</th>
+              <th className="number">Time</th>
             </tr>
           </thead>
           <tbody>
             {steps.map((it) => (
               <tr key={it.name}>
                 <td>{capital(it.name)}</td>
-                <td class="number">{timeOf(it.at * 1_000)}</td>
+                <td className="number">{timeOf(it.at * 1_000)}</td>
               </tr>
             ))}
           </tbody>
@@ -307,19 +306,19 @@ function Replay(
   const { run, clock, chosen, choose, detail } = props;
   const fight = chosen === null ? undefined : run.fights[chosen];
   return (
-    <section class="pane replay" aria-label="Members">
-      <div class="head">
+    <section className="pane replay" aria-label="Members">
+      <div className="head">
         <PlayButton clock={clock} />
         <small>
           <Time clock={clock} /> of {timeOf(clock.end)}
-          {!fight && <span class="does">, damage of each member over time</span>}
+          {!fight && <span className="does">, damage of each member over time</span>}
         </small>
-        <div class="tabs last" role="group" aria-label="What to look at">
-          <button type="button" class="ghost" aria-pressed={!fight} onClick={() => choose(null)}>
+        <div className="tabs last" role="group" aria-label="What to look at">
+          <button type="button" className="ghost" aria-pressed={!fight} onClick={() => choose(null)}>
             All fights
           </button>
           {fight && (
-            <button type="button" class="ghost" aria-pressed>
+            <button type="button" className="ghost" aria-pressed>
               Fight at {timeOf(fight.from)}
             </button>
           )}
@@ -328,7 +327,7 @@ function Replay(
       {fight ? (
         <OneFight {...props} fight={fight} detail={() => detail("rotation", null, chosen)} />
       ) : (
-        <div class="body">
+        <div className="body">
           <Strips {...props} />
           <Members {...props} detail={(tab, who) => detail(tab, who, null)} />
         </div>
@@ -340,7 +339,7 @@ function Replay(
 function PlayButton({ clock }: { clock: Clock }) {
   const plays = usePlays(clock);
   return (
-    <button type="button" class="act" onClick={() => clock.toggle()}>
+    <button type="button" className="act" onClick={() => clock.toggle()}>
       <Icon of={plays ? "pause" : "play"} />
       {plays ? "Pause" : "Play"}
     </button>
@@ -357,17 +356,17 @@ function Strips({ game, team, run, clock, choose }: Shown & { clock: Clock; choo
     return { damage, most: Math.max(1, ...each) };
   }, [run]);
   return (
-    <div class="strips">
-      <div class="strip of-time">
-        <span class="name">Time</span>
-        <span class="health">Health</span>
+    <div className="strips">
+      <div className="strip of-time">
+        <span className="name">Time</span>
+        <span className="health">Health</span>
         <Slider run={run} clock={clock} />
       </div>
       {team.members.map((member, at) => (
-        <div key={at} class={`strip of-${member.profession}`}>
-          <span class="name">{member.name}</span>
+        <div key={at} className={`strip of-${member.profession}`}>
+          <span className="name">{member.name}</span>
           <Health run={run} clock={clock} member={at} />
-          <div class="track">
+          <div className="track">
             {run.fights.map((fight, index) => {
               const all = damage[at]?.[index] ?? 0;
               const each = perSecond(all, lengthInSeconds(fight));
@@ -375,11 +374,11 @@ function Strips({ game, team, run, clock, choose }: Shown & { clock: Clock; choo
               return (
                 <i
                   key={index}
-                  class="fight"
+                  className="fight"
                   style={{ ...place(fight.from, fight.to), "--part": `${Math.round(18 + (82 * each) / most)}%` }}
                   onClick={() => choose(index)}
                   {...hint(() => (
-                    <div class="card">
+                    <div className="card">
                       <h4>{member.name}</h4>
                       <p>
                         {number(all)} damage in the fight at {timeOf(fight.from)}, {tenths(each)} a second
@@ -396,7 +395,7 @@ function Strips({ game, team, run, clock, choose }: Shown & { clock: Clock; choo
               );
             })}
             {run.fights.flatMap((fight) =>
-              fight.deaths.filter((it) => it.member === at).map((it) => <i key={it.t} class="died-here" style={{ left: place(it.t, it.t).left }} />),
+              fight.deaths.filter((it) => it.member === at).map((it) => <i key={it.t} className="died-here" style={{ left: place(it.t, it.t).left }} />),
             )}
           </div>
         </div>
@@ -426,7 +425,7 @@ function Slider({ run, clock }: { run: Run; clock: Clock }) {
 
 function Cursor({ clock }: { clock: Clock }) {
   return (
-    <div class="cursor" aria-hidden="true">
+    <div className="cursor" aria-hidden="true">
       <i style={{ left: `${(100 * useNow(clock)) / clock.end}%` }} />
     </div>
   );
@@ -435,10 +434,10 @@ function Cursor({ clock }: { clock: Clock }) {
 function Health({ run, clock, member }: { run: Run; clock: Clock; member: number }) {
   const { looks } = run;
   const percent = looks.health[Math.min(looks.at.length - 1, Math.floor(useNow(clock) / looks.every))]?.[member] ?? 0;
-  if (percent <= 0) return <span class="health bad">dead</span>;
+  if (percent <= 0) return <span className="health bad">dead</span>;
   return (
-    <span class="health" title={`${Math.round(percent)}% health`}>
-      <span class="meter">
+    <span className="health" title={`${Math.round(percent)}% health`}>
+      <span className="meter">
         <span style={{ width: `${percent}%` }} />
       </span>
     </span>
@@ -463,14 +462,14 @@ function Members({ game, team, run, detail }: Shown & { detail: (tab: Tab, who: 
   const own = open === null ? undefined : all[open];
   return (
     <>
-      <div class="wide">
-        <table class="members">
+      <div className="wide">
+        <table className="members">
           <thead>
             <tr>
               <th>Member</th>
               {all.map((_, at) => (
-                <th key={at} class="number">
-                  <button type="button" class="bare" aria-expanded={open === at} title="See each skill" onClick={() => setOpen(open === at ? null : at)}>
+                <th key={at} className="number">
+                  <button type="button" className="bare" aria-expanded={open === at} title="See each skill" onClick={() => setOpen(open === at ? null : at)}>
                     {team.members[at]?.name}
                   </button>
                 </th>
@@ -486,7 +485,7 @@ function Members({ game, team, run, detail }: Shown & { detail: (tab: Tab, who: 
                     {name}
                   </th>
                   {values.map((it, at) => (
-                    <td key={at} class={`number ${open === at ? "shown" : ""} ${row < compared && it > 0 && it === most ? "most" : ""}`}>
+                    <td key={at} className={`number ${open === at ? "shown" : ""} ${row < compared && it > 0 && it === most ? "most" : ""}`}>
                       {show(it, at)}
                     </td>
                   ))}
@@ -497,16 +496,16 @@ function Members({ game, team, run, detail }: Shown & { detail: (tab: Tab, who: 
         </table>
       </div>
       {open !== null && own ? (
-        <section class="one-member">
-          <div class="line">
+        <section className="one-member">
+          <div className="line">
             <h3>{team.members[open]?.name}</h3>
-            <button type="button" class="plain" onClick={() => detail("skills", open)}>
+            <button type="button" className="plain" onClick={() => detail("skills", open)}>
               Recharge and use of each skill
             </button>
-            <button type="button" class="plain" onClick={() => detail("rotation", open)}>
+            <button type="button" className="plain" onClick={() => detail("rotation", open)}>
               Rotation over time
             </button>
-            <button type="button" class="plain" onClick={() => detail("effects", open)}>
+            <button type="button" className="plain" onClick={() => detail("effects", open)}>
               Buffs, hexes and conditions
             </button>
           </div>
@@ -515,7 +514,7 @@ function Members({ game, team, run, detail }: Shown & { detail: (tab: Tab, who: 
           <Sets member={team.members[open]} sets={own.sets} />
         </section>
       ) : (
-        <p class="quiet">Choose a name to see each skill, and a fight above to see who used what.</p>
+        <p className="quiet">Choose a name to see each skill, and a fight above to see who used what.</p>
       )}
     </>
   );
@@ -541,35 +540,35 @@ function Skills(props: { game: Game; skills: Record<string, OfSkill>; bar: numbe
   const damage = Math.max(1, ...rows.map((it) => damageOf(it.own)));
   const healing = Math.max(1, ...rows.map((it) => it.own.healing));
   return (
-    <table class="each">
+    <table className="each">
       <thead>
         <tr>
           <th>Skill</th>
-          <th class="number">Used</th>
-          <th class="number">A minute in fights</th>
-          <th class="number">Failed</th>
-          <th class="number">Hits</th>
+          <th className="number">Used</th>
+          <th className="number">A minute in fights</th>
+          <th className="number">Failed</th>
+          <th className="number">Hits</th>
           <th>Damage</th>
           <th>Healing</th>
-          <th class="number">Energy paid</th>
-          <th class="number">Energy got</th>
+          <th className="number">Energy paid</th>
+          <th className="number">Energy got</th>
         </tr>
       </thead>
       <tbody>
         {rows.map(({ id, own }) => (
           <tr key={id}>
-            <td class="skill">
+            <td className="skill">
               {id !== 0 && <SkillPicture game={game} id={id} />}
               {id === 0 ? "Attacks" : game.skillName(id)}
             </td>
-            <td class="number">{id === 0 ? "" : own.used}</td>
-            <td class="number">{id === 0 ? "" : tenths(perSecond(own.used * 60, seconds))}</td>
-            <td class="number">{own.failed || ""}</td>
-            <td class="number">{own.hits || ""}</td>
+            <td className="number">{id === 0 ? "" : own.used}</td>
+            <td className="number">{id === 0 ? "" : tenths(perSecond(own.used * 60, seconds))}</td>
+            <td className="number">{own.failed || ""}</td>
+            <td className="number">{own.hits || ""}</td>
             <td>{damageOf(own) > 0 && <Amount value={damageOf(own)} most={damage} text={number(damageOf(own))} />}</td>
             <td>{own.healing > 0 && <Amount value={own.healing} most={healing} text={number(own.healing)} />}</td>
-            <td class="number">{own.energy_paid ? number(own.energy_paid) : ""}</td>
-            <td class="number">{own.energy_got ? number(own.energy_got) : ""}</td>
+            <td className="number">{own.energy_paid ? number(own.energy_paid) : ""}</td>
+            <td className="number">{own.energy_got ? number(own.energy_got) : ""}</td>
           </tr>
         ))}
       </tbody>
@@ -580,7 +579,7 @@ function Skills(props: { game: Game; skills: Record<string, OfSkill>; bar: numbe
 function Sets({ member, sets }: { member: Member | undefined; sets: Record<string, OfSet> }) {
   if (!member || member.otherSets.length === 0) return null;
   return (
-    <div class="effects of-sets">
+    <div className="effects of-sets">
       <h4>Weapon sets, in parts of the time in fights</h4>
       <ul>
         {[member, ...member.otherSets].map((set, at) => {
@@ -606,7 +605,7 @@ function Effects({ game, effects }: { game: Game; effects: Record<string, number
   if (all.length === 0) return null;
   const nameOf = (id: number) => game.consumables.get(id)?.item ?? game.skillName(id);
   return (
-    <div class="effects">
+    <div className="effects">
       <h4>What was on it, in parts of the time in fights</h4>
       <ul>
         {all.slice(0, MOST_EFFECTS).map(([id, percent]) => (
@@ -646,23 +645,23 @@ function Fights({ run, chosen, choose }: { run: Run; chosen: number | null; choo
     if (chosen !== null && matchMedia("(min-width: 901px)").matches) shown.current?.scrollIntoView({ block: "nearest" });
   }, [chosen]);
   return (
-    <section class="pane fights" aria-label="Fights">
-      <div class="head">
+    <section className="pane fights" aria-label="Fights">
+      <div className="head">
         <h2>{count(run.fights.length, "fight")}</h2>
         {run.fights.some((it) => it.deaths.length > 0) && (
-          <label class="check last">
+          <label className="check last">
             <input type="checkbox" checked={onlyDeaths} onChange={(event) => setOnlyDeaths(event.currentTarget.checked)} />
             Only with deaths
           </label>
         )}
       </div>
-      <div class="body">
+      <div className="body">
         <table>
           <thead>
             <tr>
               {(Object.keys(NUMBERS) as SortOfFights[]).map((it) => (
-                <th key={it} class="number">
-                  <button type="button" class="bare" aria-pressed={it === sort} title={`Sort by ${it.toLowerCase()}`} onClick={() => setSort(it)}>
+                <th key={it} className="number">
+                  <button type="button" className="bare" aria-pressed={it === sort} title={`Sort by ${it.toLowerCase()}`} onClick={() => setSort(it)}>
                     {it}
                   </button>
                 </th>
@@ -674,23 +673,23 @@ function Fights({ run, chosen, choose }: { run: Run; chosen: number | null; choo
               <tr
                 key={at}
                 ref={at === chosen ? shown : undefined}
-                class={at === chosen ? "shown" : ""}
+                className={at === chosen ? "shown" : ""}
                 title={`${capital(listOf(fight.killed))} killed`}
                 onClick={() => choose(at === chosen ? null : at)}
               >
-                <td class="number">
-                  <button type="button" class="bare" aria-pressed={at === chosen}>
+                <td className="number">
+                  <button type="button" className="bare" aria-pressed={at === chosen}>
                     {timeOf(fight.from)}
                   </button>
                 </td>
-                <td class="number">{Math.round((fight.to - fight.from) / 1_000)}</td>
-                <td class="number">{killedIn(fight)}</td>
-                <td class="number">{number(fight.dealt)}</td>
-                <td class={`number ${fight.deaths.length > 0 || fight.taken / lengthInSeconds(fight) > MUCH_DAMAGE ? "bad" : ""}`}>
+                <td className="number">{Math.round((fight.to - fight.from) / 1_000)}</td>
+                <td className="number">{killedIn(fight)}</td>
+                <td className="number">{number(fight.dealt)}</td>
+                <td className={`number ${fight.deaths.length > 0 || fight.taken / lengthInSeconds(fight) > MUCH_DAMAGE ? "bad" : ""}`}>
                   {fight.deaths.length > 0 && <span title={count(fight.deaths.length, "death")}>{"✕".repeat(Math.min(3, fight.deaths.length))} </span>}
                   {number(fight.taken)}
                 </td>
-                <td class="number">{number(fight.healed)}</td>
+                <td className="number">{number(fight.healed)}</td>
               </tr>
             ))}
           </tbody>
@@ -703,12 +702,12 @@ function Fights({ run, chosen, choose }: { run: Run; chosen: number | null; choo
 function OneFight(props: Shown & { fight: Fight; clock: Clock; detail: () => void }) {
   const { fight, detail } = props;
   return (
-    <div class="body">
-      <div class="line">
+    <div className="body">
+      <div className="line">
         <p>
           {capital(listOf(fight.killed, 5))} killed in {Math.round(lengthInSeconds(fight))} seconds.
         </p>
-        <button type="button" class="plain" onClick={detail}>
+        <button type="button" className="plain" onClick={detail}>
           This fight in detail
         </button>
       </div>
@@ -732,11 +731,11 @@ function Timeline({ game, team, fight }: Shown & { fight: Fight }) {
   const step = [5, 10, 15, 30, 60, 120, 300].find((it) => (length / 1_000 / it) <= 8) ?? 600;
   const ticks = Array.from({ length: Math.floor(length / 1_000 / step) + 1 }, (_, at) => at * step);
   return (
-    <svg class="timeline" viewBox={`0 0 ${NAMES + LINE + 10} ${height + 22}`} role="img" aria-label="Skills used in this fight">
+    <svg className="timeline" viewBox={`0 0 ${NAMES + LINE + 10} ${height + 22}`} role="img" aria-label="Skills used in this fight">
       {ticks.map((seconds) => {
         const at = x(fight.from + seconds * 1_000);
         return (
-          <g key={seconds} class="tick">
+          <g key={seconds} className="tick">
             <path d={`M${at} 0V${height}`} />
             <text x={at} y={height + 16}>
               {seconds} s
@@ -745,34 +744,34 @@ function Timeline({ game, team, fight }: Shown & { fight: Fight }) {
         );
       })}
       {team.members.map((member, at) => (
-        <text key={at} class="who" x={0} y={LANE * at + LANE / 2 + 4}>
+        <text key={at} className="who" x={0} y={LANE * at + LANE / 2 + 4}>
           {member.name}
         </text>
       ))}
       {fight.used.map(([time, member, skill], index) => (
         <g
           key={index}
-          class={`use of-${game.skills.get(skill)?.profession ?? "nobody"}`}
+          className={`use of-${game.skills.get(skill)?.profession ?? "nobody"}`}
           {...hint(() => (
-            <div class="card">
+            <div className="card">
               <h4>{game.skillName(skill)}</h4>
-              <p class="quiet">
+              <p className="quiet">
                 {team.members[member]?.name} after {tenths((time - fight.from) / 1_000)} s
               </p>
             </div>
           ))}
         >
-          <rect class="reach" x={x(time) - 6} y={LANE * member} width={12} height={LANE} />
-          <rect class="mark" x={x(time) - 2.5} y={LANE * member + 6} width={5} height={LANE - 12} rx={2} />
+          <rect className="reach" x={x(time) - 6} y={LANE * member} width={12} height={LANE} />
+          <rect className="mark" x={x(time) - 2.5} y={LANE * member + 6} width={5} height={LANE - 12} rx={2} />
         </g>
       ))}
       {fight.deaths.map((death, index) => (
         <path
           key={index}
-          class="death"
+          className="death"
           d={`M${x(death.t) - 6} ${LANE * death.member + 9}l12 12m0-12l-12 12`}
           {...hint(() => (
-            <p class="card">{team.members[death.member]?.name} died</p>
+            <p className="card">{team.members[death.member]?.name} died</p>
           ))}
         />
       ))}
@@ -783,7 +782,7 @@ function Timeline({ game, team, fight }: Shown & { fight: Fight }) {
 function Died({ game, team, death }: Shown & { death: Death }) {
   const how = (skill: number) => (skill === 0 ? "an attack" : game.skillName(skill));
   return (
-    <div class="died">
+    <div className="died">
       <h4>
         {team.members[death.member]?.name} died at {timeOf(death.t)}
         {death.by && `, killed by ${death.by} with ${how(death.skill)}`}
@@ -791,15 +790,15 @@ function Died({ game, team, death }: Shown & { death: Death }) {
       <ul>
         {death.hits.map((hit, at) => (
           <li key={at}>
-            <span class="number">{tenths(hit.before / 1_000)} s before</span>
-            <span class="number">−{number(hit.points)}</span>
+            <span className="number">{tenths(hit.before / 1_000)} s before</span>
+            <span className="number">−{number(hit.points)}</span>
             <span>
               {hit.by} with {how(hit.skill)}
             </span>
           </li>
         ))}
       </ul>
-      {death.hits.length === 0 && <p class="quiet">No hit came before it. Degeneration of health did it.</p>}
+      {death.hits.length === 0 && <p className="quiet">No hit came before it. Degeneration of health did it.</p>}
     </div>
   );
 }
@@ -812,23 +811,23 @@ function Foes({ game, run }: Shown) {
   }).filter((it) => it.all > 0 || it.to_party > 0);
   const isWar = kinds.some((it) => it.byFoes > 0);
   return (
-    <section class="pane foes" aria-label="Foes">
-      <div class="head">
+    <section className="pane foes" aria-label="Foes">
+      <div className="head">
         <h2>Foes</h2>
         <small>{run.killed} killed</small>
       </div>
-      <div class="body">
+      <div className="body">
       <table>
         <thead>
           <tr>
             <th>Name</th>
-            <th class="number">Level</th>
-            <th class="number">Killed</th>
-            {isWar && <th class="number">By foes</th>}
-            <th class="number" title="To the party">
+            <th className="number">Level</th>
+            <th className="number">Killed</th>
+            {isWar && <th className="number">By foes</th>}
+            <th className="number" title="To the party">
               Damage
             </th>
-            <th class="number" title="Members of the party that it killed">
+            <th className="number" title="Members of the party that it killed">
               Kills
             </th>
           </tr>
@@ -843,11 +842,11 @@ function Foes({ game, run }: Shown) {
             const damage = Math.max(1, ...skills.map(([, it]) => damageOf(it)));
             return (
               <tbody key={key}>
-                <tr class={open === key ? "shown" : ""}>
+                <tr className={open === key ? "shown" : ""}>
                   <td>
                     <button
                       type="button"
-                      class="bare"
+                      className="bare"
                       aria-expanded={open === key}
                       disabled={skills.length === 0}
                       onClick={() => setOpen(open === key ? null : key)}
@@ -855,37 +854,37 @@ function Foes({ game, run }: Shown) {
                       {kind.name}
                     </button>
                   </td>
-                  <td class="number">{kind.level}</td>
-                  <td class="number">
+                  <td className="number">{kind.level}</td>
+                  <td className="number">
                     {kind.dead} of {kind.all}
                   </td>
-                  {isWar && <td class="number">{kind.byFoes || ""}</td>}
-                  <td class="number">{number(kind.to_party)}</td>
-                  <td class={`number ${kind.kills > 0 ? "bad" : ""}`}>{kind.kills}</td>
+                  {isWar && <td className="number">{kind.byFoes || ""}</td>}
+                  <td className="number">{number(kind.to_party)}</td>
+                  <td className={`number ${kind.kills > 0 ? "bad" : ""}`}>{kind.kills}</td>
                 </tr>
                 {open === key && (
-                  <tr class="more">
+                  <tr className="more">
                     <td colSpan={isWar ? 6 : 5}>
-                      <table class="each">
+                      <table className="each">
                         <thead>
                           <tr>
                             <th>Skill</th>
-                            <th class="number">Used</th>
-                            <th class="number">Hits</th>
+                            <th className="number">Used</th>
+                            <th className="number">Hits</th>
                             <th title="Also to spirits and minions">Damage</th>
-                            <th class="number">Healing</th>
+                            <th className="number">Healing</th>
                           </tr>
                         </thead>
                         <tbody>
                           {skills.map(([id, own]) => (
                             <tr key={id}>
-                              <td class="skill">{id === "0" ? "Attacks" : game.skillName(Number(id))}</td>
-                              <td class="number">{own.used || ""}</td>
-                              <td class="number">{own.hits || ""}</td>
+                              <td className="skill">{id === "0" ? "Attacks" : game.skillName(Number(id))}</td>
+                              <td className="number">{own.used || ""}</td>
+                              <td className="number">{own.hits || ""}</td>
                               <td>
                                 <Amount value={damageOf(own)} most={damage} text={number(damageOf(own))} />
                               </td>
-                              <td class="number">{own.healing ? number(own.healing) : ""}</td>
+                              <td className="number">{own.healing ? number(own.healing) : ""}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -906,7 +905,7 @@ function NotSimulated({ session }: { session: Session }) {
   const all = Object.entries(session.missing ?? {}).filter(([, names]) => names.length > 0);
   if (all.length === 0) return null;
   return (
-    <details class="missing">
+    <details className="missing">
       <summary>What the simulation does not know yet</summary>
       <ul>
         {all.map(([what, names]) => (

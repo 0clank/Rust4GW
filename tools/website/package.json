@@ -10,18 +10,33 @@
     "build": "vite build && vite build --ssr server/main.ts --outDir dist-server",
     "test": "vitest run",
     "measure": "vite build --ssr scripts/measure/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
-    "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js"
+    "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js",
+    "start": "node dist-server/main.js"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@fontsource/ibm-plex-sans": "^6.0.1",
     "@fontsource/ibm-plex-sans-condensed": "^6.0.1",
-    "preact": "^11.3.0",
-    "sql.js": "^1.17.0"
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0",
+    "srvx": "^1.0.11",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.16.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "drizzle-kit": "^0.31.11",
     "fake-indexeddb": "^6.2.9",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",

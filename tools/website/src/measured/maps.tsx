@@ -1,7 +1,6 @@
 // The maps that were measured, for whoever has not chosen one yet, and what several pages show of a team.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState, type ReactNode } from "react";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
 import { ClassTile } from "../site/ui";
@@ -17,14 +16,14 @@ export function clock(seconds: number): string {
 export const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
 
 export const Classes = ({ of }: { of: string[] }) => (
-  <span class="party">
+  <span className="party">
     {of.map((it, at) => (
       <ClassTile key={at} of={it} />
     ))}
   </span>
 );
 
-export function MeasuredMaps({ name, maps, children }: { name: string; maps: MapOf[]; children: ComponentChildren }) {
+export function MeasuredMaps({ name, maps, children }: { name: string; maps: MapOf[]; children: ReactNode }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   useEffect(() => void loadOverview().then(setOverview, console.error), []);
   const rows = maps.flatMap((map) => {
@@ -33,10 +32,10 @@ export function MeasuredMaps({ name, maps, children }: { name: string; maps: Map
   });
   rows.sort((a, b) => (a.map.region ?? "").localeCompare(b.map.region ?? "") || a.map.name.localeCompare(b.map.name));
   return (
-    <main class="all-maps">
+    <main className="all-maps">
       <h1>{name}</h1>
-      <p class="quiet">{children}</p>
-      <section class="pane list" aria-label="Maps">
+      <p className="quiet">{children}</p>
+      <section className="pane list" aria-label="Maps">
         <ul>
           {rows.map(({ map, runs, best, isPart }) => (
             <li key={map.id}>
@@ -47,7 +46,7 @@ export function MeasuredMaps({ name, maps, children }: { name: string; maps: Map
                 </span>
                 <Classes of={best.classes} />
                 <i>{best.seconds ? minutes(best.seconds) : isPart ? "only a part" : "nobody clears it"}</i>
-                <small class="runs">{count(runs, "run")}</small>
+                <small className="runs">{count(runs, "run")}</small>
               </a>
             </li>
           ))}

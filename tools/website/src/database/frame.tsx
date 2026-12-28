@@ -1,7 +1,7 @@
 // What all lists of the database are made of: a field to write in, filters beside the list or in a sheet on a phone, and the list itself.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Slider } from "../site/field";
 import { useAddress, type Address, type Values } from "../site/address";
 import { openMaps } from "../site/bar";
 import { slugOf, type Files, type MapOf } from "../site/data";
@@ -24,7 +24,7 @@ export function useFiles<K extends keyof Files>(...names: K[]): { files: Pick<Fi
 }
 
 export const Waiting = ({ failed, what }: { failed: string; what: string }) => (
-  <p class={failed ? "starting wrong" : "starting quiet"} role="status">
+  <p className={failed ? "starting wrong" : "starting quiet"} role="status">
     {failed ? `The ${what} could not be loaded. ${failed}` : `Loading the ${what}`}
   </p>
 );
@@ -37,8 +37,8 @@ export interface Chip {
   clear: Values | (() => void);
 }
 
-export const Part = ({ name, children }: { name: string; children: ComponentChildren }) => (
-  <section class="part">
+export const Part = ({ name, children }: { name: string; children: ReactNode }) => (
+  <section className="part">
     <h3>{name}</h3>
     {children}
   </section>
@@ -54,7 +54,7 @@ export interface Option {
 /** One of a few, with how many there are of each. */
 export function Lines({ options, value, choose }: { options: Option[]; value: string | null; choose: (value: string | null) => void }) {
   return (
-    <div class="lines">
+    <div className="lines">
       {options.map((it) => (
         <button key={it.value} type="button" aria-pressed={it.value === value} onClick={() => choose(it.value)}>
           <span>{it.name}</span>
@@ -68,7 +68,7 @@ export function Lines({ options, value, choose }: { options: Option[]; value: st
 /** One of a few, or none: another click takes it away. */
 export function Toggles({ options, value, choose }: { options: { value: string; name: string }[]; value: string | null; choose: (value: string | null) => void }) {
   return (
-    <div class="toggles">
+    <div className="toggles">
       {options.map((it) => (
         <button key={it.value} type="button" aria-pressed={it.value === value} onClick={() => choose(it.value === value ? null : it.value)}>
           {it.name}
@@ -80,9 +80,9 @@ export function Toggles({ options, value, choose }: { options: { value: string; 
 
 export function Classes({ value, choose }: { value: string | null; choose: (value: string | null) => void }) {
   return (
-    <div class={value ? "classes is-chosen" : "classes"}>
+    <div className={value ? "classes is-chosen" : "classes"}>
       {CLASSES.map((it) => (
-        <button key={it} type="button" class={`of-${it}`} aria-pressed={it === value} aria-label={capital(it)} title={capital(it)} onClick={() => choose(it === value ? null : it)}>
+        <button key={it} type="button" className={`of-${it}`} aria-pressed={it === value} aria-label={capital(it)} title={capital(it)} onClick={() => choose(it === value ? null : it)}>
           {LETTERS[it]}
         </button>
       ))}
@@ -92,7 +92,7 @@ export function Classes({ value, choose }: { value: string | null; choose: (valu
 
 export function Choice({ label, options, value, choose }: { label: string; options: Option[]; value: string | null; choose: (value: string | null) => void }) {
   return (
-    <select aria-label={label} class={value === null ? undefined : "is-set"} value={value ?? ""} onChange={(event) => choose(event.currentTarget.value || null)}>
+    <select aria-label={label} className={value === null ? undefined : "is-set"} value={value ?? ""} onChange={(event) => choose(event.currentTarget.value || null)}>
       {options.map((it) => (
         <option key={it.value} value={it.value ?? ""}>
           {it.name}
@@ -103,7 +103,7 @@ export function Choice({ label, options, value, choose }: { label: string; optio
 }
 
 export const Check = ({ name, is, set }: { name: string; is: boolean; set: (is: boolean) => void }) => (
-  <label class="check">
+  <label className="check">
     <input type="checkbox" checked={is} onChange={(event) => set(event.currentTarget.checked)} />
     {name}
   </label>
@@ -123,11 +123,11 @@ export function Levels({ least, most, value, choose }: { least: number; most: nu
   const done = () => choose(low <= least && high >= most ? null : `${low}-${high}`);
   const at = (level: number) => `${((level - least) / (most - least)) * 100}%`;
   return (
-    <div class="levels">
+    <div className="levels">
       <span>{low}</span>
       <div style={{ "--from": at(low), "--to": at(high) }}>
-        <input type="range" aria-label="Lowest level" min={least} max={most} value={low} onInput={(event) => setNow([Math.min(event.currentTarget.valueAsNumber, high), high])} onChange={done} />
-        <input type="range" aria-label="Highest level" min={least} max={most} value={high} onInput={(event) => setNow([low, Math.max(event.currentTarget.valueAsNumber, low)])} onChange={done} />
+        <Slider aria-label="Lowest level" min={least} max={most} value={low} pull={(level) => setNow([Math.min(level, high), high])} done={done} />
+        <Slider aria-label="Highest level" min={least} max={most} value={high} pull={(level) => setNow([low, Math.max(level, low)])} done={done} />
       </div>
       <span>{high}</span>
     </div>
@@ -171,7 +171,7 @@ let isWaiting = false;
 export function ModePart({ chosen }: { chosen: Chosen }) {
   return (
     <Part name="Mode">
-      <div class="toggles">
+      <div className="toggles">
         {(["normal", "hard"] as const).map((it) => (
           <button key={it} type="button" aria-pressed={it === chosen.mode} onClick={() => chosen.setMode(it)}>
             {capital(it)}
@@ -262,9 +262,9 @@ export function ListPage(props: {
   counted: string;
   /** What the button of the sheet says: "Show 6 pets". */
   show: string;
-  filters: ComponentChildren;
-  note?: ComponentChildren;
-  children: ComponentChildren;
+  filters: ReactNode;
+  note?: ReactNode;
+  children: ReactNode;
 }) {
   const { chosen, chips } = props;
   const isNarrow = useNarrow();
@@ -277,25 +277,25 @@ export function ListPage(props: {
   const clearable = chips.filter((it) => typeof it.clear !== "function").length > 0 || chosen.text !== "";
   const filters = (
     <>
-      <div class="filters">{props.filters}</div>
-      {props.note && <p class="note">{props.note}</p>}
+      <div className="filters">{props.filters}</div>
+      {props.note && <p className="note">{props.note}</p>}
     </>
   );
   return (
-    <main class="list-page">
-      <div class="top">
+    <main className="list-page">
+      <div className="top">
         <h1>{props.title}</h1>
-        <label class="search-field">
+        <label className="search-field">
           <Sign of="search" size={16} />
-          <input type="search" aria-label={props.hint} placeholder={props.hint} autocomplete="off" spellcheck={false} value={text} onInput={(event) => write(event.currentTarget.value)} />
+          <input type="search" aria-label={props.hint} placeholder={props.hint} autoComplete="off" spellCheck={false} value={text} onInput={(event) => write(event.currentTarget.value)} />
         </label>
         {isNarrow && (
-          <button type="button" class={chips.length > 0 ? "has-filters" : undefined} onClick={() => sheet.current?.showModal()}>
+          <button type="button" className={chips.length > 0 ? "has-filters" : undefined} onClick={() => sheet.current?.showModal()}>
             {chips.length > 0 ? `Filters, ${chips.length}` : "Filters"}
           </button>
         )}
         {(chips.length > 0 || clearable) && (
-          <div class="chips">
+          <div className="chips">
             {chips.map((it) => (
               <button key={it.name} type="button" title={`Without "${it.name}"`} onClick={() => (typeof it.clear === "function" ? it.clear() : chosen.set(it.clear))}>
                 {it.name}
@@ -303,33 +303,33 @@ export function ListPage(props: {
               </button>
             ))}
             {clearable && (
-              <button type="button" class="plain" onClick={clear}>
+              <button type="button" className="plain" onClick={clear}>
                 Clear all
               </button>
             )}
           </div>
         )}
-        <span class="counted" role="status">{props.counted}</span>
+        <span className="counted" role="status">{props.counted}</span>
       </div>
       {isNarrow ? (
-        <dialog ref={sheet} class="sheet" aria-label="Filters" onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}>
+        <dialog ref={sheet} className="sheet" aria-label="Filters" onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}>
           <div>
             <header>
               <h2>Filters</h2>
-              <button type="button" class="ghost" disabled={!clearable} onClick={clear}>
+              <button type="button" className="ghost" disabled={!clearable} onClick={clear}>
                 Clear all
               </button>
             </header>
             {filters}
             <footer>
-              <button type="button" class="act" onClick={() => sheet.current?.close()}>
+              <button type="button" className="act" onClick={() => sheet.current?.close()}>
                 {props.show}
               </button>
             </footer>
           </div>
         </dialog>
       ) : (
-        <aside class="pane" aria-label="Filters">
+        <aside className="pane" aria-label="Filters">
           {filters}
         </aside>
       )}
@@ -343,7 +343,7 @@ export function ListPage(props: {
 export interface Column<Row> {
   key: string;
   name: string;
-  cell: (row: Row) => ComponentChildren;
+  cell: (row: Row) => ReactNode;
   /** How the rows stand when they are sorted by this. */
   order?: (a: Row, b: Row) => number;
   isNumber?: boolean;
@@ -351,7 +351,7 @@ export interface Column<Row> {
 
 /** A row on a phone. */
 export interface Short {
-  picture: ComponentChildren;
+  picture: ReactNode;
   name: string;
   about: string;
   number?: string;
@@ -405,9 +405,9 @@ export function List<Row>(props: {
     location.assign(props.map(row) ?? props.details(row));
   };
   return (
-    <section class="pane list" aria-label="List">
-      <div class="rows" ref={box}>
-        {all.length === 0 && <p class="empty">{props.empty}</p>}
+    <section className="pane list" aria-label="List">
+      <div className="rows" ref={box}>
+        {all.length === 0 && <p className="empty">{props.empty}</p>}
         {isNarrow ? (
           <ul>
             {some.map((row) => {
@@ -432,9 +432,9 @@ export function List<Row>(props: {
               <thead>
                 <tr>
                   {columns.map(({ key, name, order, isNumber }) => (
-                    <th key={key} class={isNumber ? "number" : undefined} aria-sort={sort === key ? "ascending" : sort === `-${key}` ? "descending" : undefined}>
+                    <th key={key} className={isNumber ? "number" : undefined} aria-sort={sort === key ? "ascending" : sort === `-${key}` ? "descending" : undefined}>
                       {order ? (
-                        <button type="button" class="bare" aria-pressed={sort.replace(/^-/, "") === key} onClick={() => by(key)}>
+                        <button type="button" className="bare" aria-pressed={sort.replace(/^-/, "") === key} onClick={() => by(key)}>
                           {name}
                         </button>
                       ) : (
@@ -451,18 +451,18 @@ export function List<Row>(props: {
                   return (
                     <tr key={keyOf(row)} onClick={(event) => open(event, row)}>
                       {columns.map(({ key, cell, isNumber }) => (
-                        <td key={key} class={isNumber ? "number" : undefined}>
+                        <td key={key} className={isNumber ? "number" : undefined}>
                           {cell(row)}
                         </td>
                       ))}
-                      <td class="open">
+                      <td className="open">
                         {map && (
-                          <a class="button" href={map}>
+                          <a className="button" href={map}>
                             <Sign of="map" size={14} />
                             Map
                           </a>
                         )}
-                        <a class="button" href={props.details(row)}>
+                        <a className="button" href={props.details(row)}>
                           Details
                         </a>
                       </td>

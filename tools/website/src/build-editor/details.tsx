@@ -1,7 +1,6 @@
 // The page with everything that the simulation knows about some runs. The short look is in results.tsx.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Lines } from "./charts";
 import { partOf, type Owner, type Part } from "./events";
 import { type Game } from "./numbers";
@@ -91,7 +90,7 @@ export function Details(props: {
   const chosen = run && fight !== null ? run.fights[fight] : undefined;
   const parts = useMemo(() => (run ? [partOf(run, chosen ?? null)] : runs.map((it) => partOf(it, null))), [run, chosen, runs]);
   const about: About = { game, team, parts, who, look: setWho };
-  const pages: Record<Tab, () => ComponentChildren> = {
+  const pages: Record<Tab, () => ReactNode> = {
     party: () => <Party {...about} fight={fight} lookAt={setFight} first={session.first} />,
     skills: () => <SkillTimes {...about} />,
     rotation: () => <Rotation key={`${run?.seed} ${fight}`} {...about} first={session.first} />,
@@ -104,8 +103,8 @@ export function Details(props: {
   };
   const names = parts.length > 1 ? `the mean of ${parts.length} runs, and after ± how far a run usually is from it` : null;
   return (
-    <section class="pane details" aria-labelledby="details-title">
-      <div class="head">
+    <section className="pane details" aria-labelledby="details-title">
+      <div className="head">
         <button type="button" onClick={close}>
           <Icon of="back" />
           Overview
@@ -117,7 +116,7 @@ export function Details(props: {
           {team.name} on {session.map}
         </small>
       </div>
-      <div class="which">
+      <div className="which">
         {runs.length > 1 && (
           <Choose
             label="Run"
@@ -146,15 +145,15 @@ export function Details(props: {
           choose={(it) => setWho(it === null ? null : Number(it))}
         />
       </div>
-      <div class="tabs" role="group" aria-label="What to look at">
+      <div className="tabs" role="group" aria-label="What to look at">
         {(Object.keys(TABS) as Tab[]).map((it) => (
           <button key={it} type="button" aria-pressed={it === tab} onClick={() => setTab(it)}>
             {TABS[it]}
           </button>
         ))}
       </div>
-      <div class="body">
-        {names && <p class="quiet">Numbers are {names}.</p>}
+      <div className="body">
+        {names && <p className="quiet">Numbers are {names}.</p>}
         {pages[tab]()}
       </div>
     </section>
@@ -168,32 +167,32 @@ function Party({ team, parts, look, fight, lookAt, first }: About & { fight: num
     <>
       <section>
         <h3>What each member did</h3>
-        <p class="quiet">Damage and healing also count those of its spirits, minions and pet. Healing is only what somebody had lost.</p>
-        <table class="members">
+        <p className="quiet">Damage and healing also count those of its spirits, minions and pet. Healing is only what somebody had lost.</p>
+        <table className="members">
           <thead>
             <tr>
               <th>Member</th>
               <th>Damage</th>
-              <th class="number">Of all</th>
-              <th class="number">A second</th>
+              <th className="number">Of all</th>
+              <th className="number">A second</th>
               <th>Healing</th>
-              <th class="number">A second</th>
+              <th className="number">A second</th>
               <th>Damage taken</th>
-              <th class="number">By degeneration</th>
-              <th class="number">Skills a minute</th>
-              <th class="number">Attacks a minute</th>
-              <th class="number">Killed foes</th>
-              <th class="number">Interrupted foes</th>
-              <th class="number">Knocked down foes</th>
-              <th class="number">Deaths</th>
-              <th class="number">Alive in fights</th>
+              <th className="number">By degeneration</th>
+              <th className="number">Skills a minute</th>
+              <th className="number">Attacks a minute</th>
+              <th className="number">Killed foes</th>
+              <th className="number">Interrupted foes</th>
+              <th className="number">Knocked down foes</th>
+              <th className="number">Deaths</th>
+              <th className="number">Alive in fights</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((it) => (
               <tr key={it.key}>
                 <td>
-                  <button type="button" class="plain" onClick={() => look(it.of.member)}>
+                  <button type="button" className="plain" onClick={() => look(it.of.member)}>
                     {team.members[it.of.member]?.name}
                   </button>
                 </td>
@@ -218,7 +217,7 @@ function Party({ team, parts, look, fight, lookAt, first }: About & { fight: num
       </section>
       <Course part={parts[0]!} of={ofRun(parts, first)} />
       {parts.length > 1 ? (
-        <p class="quiet">Choose a run above to see each of its fights.</p>
+        <p className="quiet">Choose a run above to see each of its fights.</p>
       ) : (
         fight === null && <EachFight run={parts[0]!.run} lookAt={lookAt} />
       )}
@@ -273,29 +272,29 @@ function EachFight({ run, lookAt }: { run: Run; lookAt: (fight: number) => void 
   return (
     <section>
       <h3>Each fight</h3>
-      <p class="quiet">Choose a time to see everything on this page for that fight alone.</p>
-      <div class="tall">
-        <table class="fights">
+      <p className="quiet">Choose a time to see everything on this page for that fight alone.</p>
+      <div className="tall">
+        <table className="fights">
           <thead>
             <tr>
               <th>From</th>
-              <th class="number">Seconds</th>
+              <th className="number">Seconds</th>
               <th>Killed</th>
               <th>Damage a second</th>
               <th>Damage taken a second</th>
-              <th class="number">Skills used</th>
-              <th class="number">Deaths</th>
+              <th className="number">Skills used</th>
+              <th className="number">Deaths</th>
             </tr>
           </thead>
           <tbody>
             {run.fights.map((it, at) => (
               <tr key={at}>
                 <td>
-                  <button type="button" class="plain" onClick={() => lookAt(at)}>
+                  <button type="button" className="plain" onClick={() => lookAt(at)}>
                     {clock(it.from)}
                   </button>
                 </td>
-                <td class="number">{Math.round(seconds(it))}</td>
+                <td className="number">{Math.round(seconds(it))}</td>
                 <td>{capital(listOf(it.killed))}</td>
                 <td>
                   <Amount value={it.dealt / seconds(it)} most={most.dealt} text={number(it.dealt / seconds(it))} />
@@ -303,8 +302,8 @@ function EachFight({ run, lookAt }: { run: Run; lookAt: (fight: number) => void 
                 <td>
                   <Amount value={it.taken / seconds(it)} most={most.taken} text={number(it.taken / seconds(it))} />
                 </td>
-                <td class="number">{it.used.length}</td>
-                <td class="number">{it.deaths.length || ""}</td>
+                <td className="number">{it.used.length}</td>
+                <td className="number">{it.deaths.length || ""}</td>
               </tr>
             ))}
           </tbody>
@@ -326,35 +325,35 @@ function Matrix(props: { game: Game; team: Team; rows: EffectRow[]; all: EffectR
   const own = new Map(rows.map((it) => [it.key, it]));
   const cell = (key: string, it: EffectRow | undefined, name: string) => {
     const up = it?.mean.up ?? 0;
-    if (!it || up < 0.5) return <td key={key} class="heat" />;
+    if (!it || up < 0.5) return <td key={key} className="heat" />;
     const card = () => (
-      <div class="card">
+      <div className="card">
         <h4>
           {nameOfEffect(game, it.of)} on {name}
         </h4>
         <p>
           {words(it, "up", percent)} of the time, {count(it.mean.times ?? 0, "time")}, {tenths(it.mean.lasted ?? 0)} s each
         </p>
-        <p class="quiet">From {sourcesOf(game, team, it.of)}</p>
+        <p className="quiet">From {sourcesOf(game, team, it.of)}</p>
       </div>
     );
     return (
-      <td key={key} class={`heat ${it.of.isFriendly ? "" : "bad"}`} data-dark={up > 55} style={{ "--part": `${Math.round(up)}%` }} {...hint(card)}>
+      <td key={key} className={`heat ${it.of.isFriendly ? "" : "bad"}`} data-dark={up > 55} style={{ "--part": `${Math.round(up)}%` }} {...hint(card)}>
         {Math.round(up)}
       </td>
     );
   };
-  if (all.length === 0) return <p class="quiet">Nothing.</p>;
+  if (all.length === 0) return <p className="quiet">Nothing.</p>;
   return (
     <>
-      <table class="matrix">
+      <table className="matrix">
         <thead>
           <tr>
             <th>Effect</th>
             <th>Kind</th>
-            <th class="number">{together}</th>
+            <th className="number">{together}</th>
             {columns.map((it) => (
-              <th key={it.key} class="number">
+              <th key={it.key} className="number">
                 {it.name}
               </th>
             ))}
@@ -366,7 +365,7 @@ function Matrix(props: { game: Game; team: Team; rows: EffectRow[]; all: EffectR
             return (
               <tr key={it.key}>
                 <td>{it.of.condition ? <b>{it.of.condition}</b> : <SkillName game={game} id={it.of.skill} none="Something" />}</td>
-                <td class="quiet">{kindOfEffect(game, it.of)}</td>
+                <td className="quiet">{kindOfEffect(game, it.of)}</td>
                 {cell("all", it, together.toLowerCase())}
                 {columns.map((column) => cell(column.key, own.get(`${column.key} ${what}`), column.name))}
               </tr>
@@ -401,7 +400,7 @@ function Effects({ game, team, parts, who }: About) {
         <>
           <section>
             <h3>What the party put on itself</h3>
-            <p class="quiet">Percent of the time in fights in which somebody had it and was alive.</p>
+            <p className="quiet">Percent of the time in fights in which somebody had it and was alive.</p>
             <Matrix game={game} team={team} rows={members} all={party.filter(isGood)} columns={everybody} together="Party" />
           </section>
           <section>
@@ -423,12 +422,12 @@ function Effects({ game, team, parts, who }: About) {
       )}
       <section>
         <h3>What {name} put on foes</h3>
-        <p class="quiet">Percent of the time in which such foes had noticed the party and lived{columns.length === MOST_KINDS && ", for the most frequent kinds"}.</p>
+        <p className="quiet">Percent of the time in which such foes had noticed the party and lived{columns.length === MOST_KINDS && ", for the most frequent kinds"}.</p>
         <Matrix game={game} team={team} rows={kinds} all={all.filter(isBad)} columns={columns} together="All foes" />
       </section>
       <section>
         <h3>What foes had on from each other</h3>
-        <p class="quiet">Also from foes that are enemies of each other, and from the ground.</p>
+        <p className="quiet">Also from foes that are enemies of each other, and from the ground.</p>
         <Matrix game={game} team={team} rows={who === null ? kinds : read("foe", true)} all={(who === null ? all : read("foe", false)).filter(isGood)} columns={columns} together="All foes" />
       </section>
     </>
@@ -441,10 +440,10 @@ function Grid<M>(props: {
   heads: string[];
   all: Mean<M, "points">[];
   /** In which row somebody belongs, what stands in front of it, and which member it is about. */
-  row: (of: M) => { key: string; cells: ComponentChildren[]; member: number };
+  row: (of: M) => { key: string; cells: ReactNode[]; member: number };
 }) {
   const { team, heads, all, row } = props;
-  const rows = new Map<string, { cells: ComponentChildren[]; points: number; of: Map<number, Mean<M, "points">> }>();
+  const rows = new Map<string, { cells: ReactNode[]; points: number; of: Map<number, Mean<M, "points">> }>();
   for (const it of all) {
     const { key, cells, member } = row(it.of);
     const own = rows.get(key) ?? { cells, points: 0, of: new Map<number, Mean<M, "points">>() };
@@ -456,10 +455,10 @@ function Grid<M>(props: {
   const [some, more] = useSome(sorted);
   const most = mostOf(all, "points");
   const highest = Math.max(1, ...sorted.map(([, it]) => it.points));
-  if (sorted.length === 0) return <p class="quiet">None.</p>;
+  if (sorted.length === 0) return <p className="quiet">None.</p>;
   return (
     <>
-      <table class="matrix">
+      <table className="matrix">
         <thead>
           <tr>
             {heads.map((it) => (
@@ -467,7 +466,7 @@ function Grid<M>(props: {
             ))}
             <th>Together</th>
             {team.members.map((it) => (
-              <th key={it.name} class="number">
+              <th key={it.name} className="number">
                 {it.name}
               </th>
             ))}
@@ -486,7 +485,7 @@ function Grid<M>(props: {
                 const own = of.get(member);
                 const part = (100 * (own?.mean.points ?? 0)) / most;
                 return (
-                  <td key={member} class="heat" data-dark={part > 55} style={{ "--part": `${Math.round(part)}%` }}>
+                  <td key={member} className="heat" data-dark={part > 55} style={{ "--part": `${Math.round(part)}%` }}>
                     {own && words(own, "points")}
                   </td>
                 );
@@ -518,20 +517,20 @@ function Damage({ game, team, parts, who }: About) {
     <>
       <section>
         <h3>Damage to foes, by skill</h3>
-        <p class="quiet">Degeneration is what conditions and hexes took bit by bit. Too much is what a hit did beyond the health that was left.</p>
-        <table class="each">
+        <p className="quiet">Degeneration is what conditions and hexes took bit by bit. Too much is what a hit did beyond the health that was left.</p>
+        <table className="each">
           <thead>
             <tr>
               {who === null && <th>Member</th>}
               <th>Skill</th>
               <th>Damage</th>
-              <th class="number">Of it</th>
-              <th class="number">Hits</th>
-              <th class="number">Each hit</th>
-              <th class="number">Highest</th>
-              <th class="number">Critical</th>
-              <th class="number">Degeneration</th>
-              <th class="number">Too much</th>
+              <th className="number">Of it</th>
+              <th className="number">Hits</th>
+              <th className="number">Each hit</th>
+              <th className="number">Highest</th>
+              <th className="number">Critical</th>
+              <th className="number">Degeneration</th>
+              <th className="number">Too much</th>
             </tr>
           </thead>
           <tbody>
@@ -542,7 +541,7 @@ function Damage({ game, team, parts, who }: About) {
                   <SkillName game={game} id={it.of.skill} none="Attacks" />
                 </td>
                 <BarCell it={it} of="points" most={mostOf(bySkill, "points")} />
-                <td class="number">{percent((100 * (it.mean.points ?? 0)) / Math.max(1, all))}</td>
+                <td className="number">{percent((100 * (it.mean.points ?? 0)) / Math.max(1, all))}</td>
                 <Cell it={it} of="hits" />
                 <Cell it={it} of="each" />
                 <Cell it={it} of="highest" />
@@ -560,12 +559,12 @@ function Damage({ game, team, parts, who }: About) {
         {who === null ? (
           <Grid team={team} heads={["Foe"]} all={onFoes} row={({ by, to }) => ({ key: to.key, cells: [to.name], member: by.member })} />
         ) : (
-        <table class="each">
+        <table className="each">
           <thead>
             <tr>
               <th>Foe</th>
               <th>Damage</th>
-              <th class="number">Hits</th>
+              <th className="number">Hits</th>
             </tr>
           </thead>
           <tbody>
@@ -595,15 +594,15 @@ function Damage({ game, team, parts, who }: About) {
             })}
           />
         ) : taken.length === 0 ? (
-          <p class="quiet">None.</p>
+          <p className="quiet">None.</p>
         ) : (
-          <table class="each">
+          <table className="each">
             <thead>
               <tr>
                 <th>Foe</th>
                 <th>Skill</th>
                 <th>Damage</th>
-                <th class="number">Hits</th>
+                <th className="number">Hits</th>
               </tr>
             </thead>
             <tbody>
@@ -640,16 +639,16 @@ function Healing({ game, team, parts, who }: About) {
     <>
       <section>
         <h3>Healing, by skill</h3>
-        <p class="quiet">Also stolen health. The bars are what somebody had lost. The rest was too much, because nobody can have more than all.</p>
-        <table class="each">
+        <p className="quiet">Also stolen health. The bars are what somebody had lost. The rest was too much, because nobody can have more than all.</p>
+        <table className="each">
           <thead>
             <tr>
               {who === null && <th>Member</th>}
               <th>Skill</th>
               <th>Useful</th>
-              <th class="number">Too much</th>
-              <th class="number">Times</th>
-              <th class="number">By regeneration</th>
+              <th className="number">Too much</th>
+              <th className="number">Times</th>
+              <th className="number">By regeneration</th>
             </tr>
           </thead>
           <tbody>
@@ -697,7 +696,7 @@ function Energy({ game, team, parts, who, first }: About & { first: number }) {
     <>
       <section>
         <h3>Energy over time{ofRun(parts, first)}</h3>
-        <div class={who === null ? "many" : ""}>
+        <div className={who === null ? "many" : ""}>
           {members.map((member) => {
             const { from, every, values } = course(member);
             const { name } = team.members[member]!;
@@ -708,8 +707,8 @@ function Energy({ game, team, parts, who, first }: About & { first: number }) {
       </section>
       <section>
         <h3>Where energy came from, and what it was used for</h3>
-        <p class="quiet">Regeneration without a skill is what everybody has. Energy at once without a skill comes from weapons, runes or Soul Reaping.</p>
-        <table class="each">
+        <p className="quiet">Regeneration without a skill is what everybody has. Energy at once without a skill comes from weapons, runes or Soul Reaping.</p>
+        <table className="each">
           <thead>
             <tr>
               {who === null && <th>Member</th>}
@@ -717,7 +716,7 @@ function Energy({ game, team, parts, who, first }: About & { first: number }) {
               <th>Paid</th>
               <th>Got at once</th>
               <th>Got by regeneration</th>
-              <th class="number">In the end</th>
+              <th className="number">In the end</th>
             </tr>
           </thead>
           <tbody>
@@ -781,7 +780,7 @@ function Deaths({ game, team, parts, who, first }: About & { first: number }) {
     <>
       <section>
         <h3>What killed members of the party</h3>
-        <table class="each">
+        <table className="each">
           <thead>
             <tr>
               <th>By</th>
@@ -806,8 +805,8 @@ function Deaths({ game, team, parts, who, first }: About & { first: number }) {
       </section>
       <section>
         <h3>{count(deaths.length, "death")}</h3>
-        <p class="quiet">Choose a time to see the last hits, the health in the seconds before, and what was on the member.</p>
-        <table class="members">
+        <p className="quiet">Choose a time to see the last hits, the health in the seconds before, and what was on the member.</p>
+        <table className="members">
           <thead>
             <tr>
               <th>At</th>
@@ -822,9 +821,9 @@ function Deaths({ game, team, parts, who, first }: About & { first: number }) {
             const isOpen = open === death;
             return (
               <tbody key={at}>
-                <tr class={isOpen ? "shown" : ""}>
+                <tr className={isOpen ? "shown" : ""}>
                   <td>
-                    <button type="button" class="plain" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : death)}>
+                    <button type="button" className="plain" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : death)}>
                       {clock(death.t)}
                     </button>
                   </td>
@@ -834,7 +833,7 @@ function Deaths({ game, team, parts, who, first }: About & { first: number }) {
                   <td>{death.by && <SkillName game={game} id={death.skill} none="Attack" />}</td>
                 </tr>
                 {isOpen && (
-                  <tr class="more">
+                  <tr className="more">
                     <td colSpan={columns}>
                       <LastSeconds game={game} {...it} />
                     </td>
@@ -860,7 +859,7 @@ function LastSeconds({ game, part, death }: DeathIn & { game: Game }) {
     return [...new Set(own)].join(", ") || "nothing";
   };
   return (
-    <div class="last-seconds">
+    <div className="last-seconds">
       <Lines
         label="Health in percent"
         lines={[{ name: "Health", values: health.map((it) => it[death.member] ?? 0) }]}
@@ -870,21 +869,21 @@ function LastSeconds({ game, part, death }: DeathIn & { game: Game }) {
         height={150}
       />
       {death.hits.length === 0 ? (
-        <p class="quiet">No hit came before it. Degeneration of health did it.</p>
+        <p className="quiet">No hit came before it. Degeneration of health did it.</p>
       ) : (
-        <table class="each">
+        <table className="each">
           <thead>
             <tr>
-              <th class="number">Seconds before</th>
-              <th class="number">Lost</th>
+              <th className="number">Seconds before</th>
+              <th className="number">Lost</th>
               <th>By</th>
             </tr>
           </thead>
           <tbody>
             {death.hits.map((hit, index) => (
               <tr key={index}>
-                <td class="number">{tenths(hit.before / 1_000)}</td>
-                <td class="number">{number(hit.points)}</td>
+                <td className="number">{tenths(hit.before / 1_000)}</td>
+                <td className="number">{number(hit.points)}</td>
                 <td>
                   {hit.by} with {howIt(game, hit.skill)}
                 </td>
@@ -925,34 +924,34 @@ function Foes({ game, team, parts }: About) {
   return (
     <section>
       <h3>Each kind of foe</h3>
-      <p class="quiet">Damage also counts degeneration. Choose a name to see its skills, and what was on it.</p>
-      <table class="members">
+      <p className="quiet">Damage also counts degeneration. Choose a name to see its skills, and what was on it.</p>
+      <table className="members">
         <thead>
           <tr>
             <th>Foe</th>
-            <th class="number">Level</th>
-            <th class="number">Killed</th>
-            <th class="number">By other foes</th>
-            <th class="number">Seconds until dead</th>
+            <th className="number">Level</th>
+            <th className="number">Killed</th>
+            <th className="number">By other foes</th>
+            <th className="number">Seconds until dead</th>
             <th>Damage to the party</th>
-            <th class="number">To its spirits, minions and allies</th>
+            <th className="number">To its spirits, minions and allies</th>
             <th>Damage taken</th>
-            <th class="number">Skills used</th>
-            <th class="number">Interrupted</th>
-            <th class="number">Knocked down</th>
-            <th class="number">Members killed</th>
+            <th className="number">Skills used</th>
+            <th className="number">Interrupted</th>
+            <th className="number">Knocked down</th>
+            <th className="number">Members killed</th>
           </tr>
         </thead>
         {rows.map((it) => (
           <tbody key={it.key}>
-            <tr class={open === it.key ? "shown" : ""}>
+            <tr className={open === it.key ? "shown" : ""}>
               <td>
-                <button type="button" class="plain" aria-expanded={open === it.key} onClick={() => setOpen(open === it.key ? null : it.key)}>
+                <button type="button" className="plain" aria-expanded={open === it.key} onClick={() => setOpen(open === it.key ? null : it.key)}>
                   {it.of.foe.name}
                 </button>
               </td>
-              <td class="number">{it.of.level}</td>
-              <td class="number whole">
+              <td className="number">{it.of.level}</td>
+              <td className="number whole">
                 {tenths(it.mean.killed ?? 0)} of {tenths(it.mean.all ?? 0)}
               </td>
               <Cell it={it} of="by_foes" show={tenths} />
@@ -966,7 +965,7 @@ function Foes({ game, team, parts }: About) {
               <Cell it={it} of="kills" show={tenths} />
             </tr>
             {open === it.key && (
-              <tr class="more">
+              <tr className="more">
                 <td colSpan={12}>
                   <FoeSkills game={game} rows={skills.filter((own) => own.of.by.key === it.key)} used={used(it.key)} />
                   <h4>What was on it from the party</h4>
@@ -987,15 +986,15 @@ function FoeSkills(props: { game: Game; rows: Mean<{ skill: number }, keyof type
   const all = ids.map((id) => ({ id, times: used.get(id) ?? 0, own: rows.find((it) => it.of.skill === id) }));
   all.sort((a, b) => (b.own?.mean.points ?? 0) - (a.own?.mean.points ?? 0) || b.times - a.times);
   return (
-    <table class="each">
+    <table className="each">
       <thead>
         <tr>
           <th>Skill</th>
-          <th class="number">Used</th>
+          <th className="number">Used</th>
           <th>Damage</th>
-          <th class="number">Hits</th>
-          <th class="number">Each hit</th>
-          <th class="number">Highest</th>
+          <th className="number">Hits</th>
+          <th className="number">Each hit</th>
+          <th className="number">Highest</th>
         </tr>
       </thead>
       <tbody>
@@ -1004,7 +1003,7 @@ function FoeSkills(props: { game: Game; rows: Mean<{ skill: number }, keyof type
             <td>
               <SkillName game={game} id={id} none="Attacks" />
             </td>
-            <td class="number">{times > 0 ? tenths(times) : ""}</td>
+            <td className="number">{times > 0 ? tenths(times) : ""}</td>
             {own ? <BarCell it={own} of="points" most={mostOf(rows, "points")} /> : <td />}
             {own ? <Cell it={own} of="hits" /> : <td />}
             {own ? <Cell it={own} of="each" /> : <td />}

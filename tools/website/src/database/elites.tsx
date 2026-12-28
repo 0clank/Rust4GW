@@ -1,7 +1,6 @@
 // Which bosses have the elite skills that somebody wants, and the shortest tour to get them all: /foes?elite=my-team
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Board, Dots, type Point } from "../site/board";
 import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
@@ -62,7 +61,7 @@ function tourOf(groups: Group[]): Stop[] {
 
 type Tab = "list" | "map" | "tour";
 
-export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: ReadonlyMap<number, MapOf>; chosen: Chosen; show: ComponentChildren }) {
+export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: ReadonlyMap<number, MapOf>; chosen: Chosen; show: ReactNode }) {
   const { files, rows, maps, chosen } = props;
   const { address, set } = chosen;
   const isNarrow = useNarrow();
@@ -159,10 +158,10 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
           : "No boss is like that. Take a filter away.";
 
   const list = (
-    <section class="pane list elites" aria-label="Elite skills">
-      <div class="rows">
+    <section className="pane list elites" aria-label="Elite skills">
+      <div className="rows">
         {groups.length === 0 ? (
-          <p class="empty">{empty}</p>
+          <p className="empty">{empty}</p>
         ) : (
           <table>
             {!isNarrow && (
@@ -172,7 +171,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
                   <th>Captured from</th>
                   <th>Map</th>
                   <th>When</th>
-                  <th class="number">Tour</th>
+                  <th className="number">Tour</th>
                 </tr>
               </thead>
             )}
@@ -238,15 +237,15 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
     >
       {isNarrow ? (
         <>
-          {tab === "list" ? list : tab === "map" ? <section class="pane wide-map">{map}</section> : <section class="pane">{tour}</section>}
+          {tab === "list" ? list : tab === "map" ? <section className="pane wide-map">{map}</section> : <section className="pane">{tour}</section>}
           <Tabs tabs={[["list", "List"], ["map", "Map"], ["tour", "Tour"]]} at={tab} show={setTab} />
         </>
       ) : (
         <>
           {list}
-          <div class="beside">
-            <section class="pane">{map}</section>
-            <section class="pane">{tour}</section>
+          <div className="beside">
+            <section className="pane">{map}</section>
+            <section className="pane">{tour}</section>
           </div>
         </>
       )}
@@ -254,7 +253,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
   );
 }
 
-const Stopped = ({ number }: { number: number }) => <span class="stop">{number}</span>;
+const Stopped = ({ number }: { number: number }) => <span className="stop">{number}</span>;
 
 /** More places than these are behind a button. */
 const FIRST = 2;
@@ -278,38 +277,38 @@ function GroupRows(props: {
   const elsewhere = [...new Set(more.map((it) => nameOfContinent(it.map.continent)))];
   const link = ({ row, map }: Capture) => linkTo("map-viewer", null, { foe: row.foe.slug, map: map.slug });
   const head = (
-    <span class="named">
+    <span className="named">
       <SkillTile {...skill} />
       <b>{skill.name}</b>
       {more.length > 0 && (
-        <button type="button" class="bare quiet" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+        <button type="button" className="bare quiet" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
           {isOpen ? "fewer places" : `${count(more.length, "more place")} in ${listed(elsewhere)}`}
         </button>
       )}
     </span>
   );
   const have = (
-    <label class="check">
+    <label className="check">
       <input type="checkbox" checked={isOwned} onChange={(event) => props.tick(slug, event.currentTarget.checked)} />
       Have it
     </label>
   );
   const rows = isOpen ? [...first, ...more] : first;
   return (
-    <tbody class={isOwned ? "is-owned" : undefined}>
-      <tr class="skill">
+    <tbody className={isOwned ? "is-owned" : undefined}>
+      <tr className="skill">
         <th scope="rowgroup" colSpan={isNarrow ? 1 : 4}>
           {head}
         </th>
         <td>{have}</td>
       </tr>
-      {rows.map((it) => {
+      {rows.map((it, at) => {
         const number = isOnTour(it) ? numbers.get(it.map.id) : undefined;
         return (
-          <tr key={`${it.row.foe.slug} ${it.map.id}`} onClick={(event) => (event.target as Element).closest("a") || location.assign(link(it))}>
+          <tr key={`${it.row.foe.slug} ${it.map.id} ${at}`} onClick={(event) => (event.target as Element).closest("a") || location.assign(link(it))}>
             {isNarrow ? (
               <td>
-                <a class="bare" href={link(it)}>
+                <a className="bare" href={link(it)}>
                   {it.row.foe.name}
                 </a>
                 <small>{`${nameOfMap(it.map)}, ${it.words}`}</small>
@@ -318,15 +317,15 @@ function GroupRows(props: {
               <>
                 <td />
                 <td>
-                  <a class="bare" href={link(it)}>
+                  <a className="bare" href={link(it)}>
                     {it.row.foe.name}
                   </a>
                 </td>
                 <td>{nameOfMap(it.map)}</td>
-                <td class="quiet">{it.words}</td>
+                <td className="quiet">{it.words}</td>
               </>
             )}
-            <td class="number">{number !== undefined && <Stopped number={number} />}</td>
+            <td className="number">{number !== undefined && <Stopped number={number} />}</td>
           </tr>
         );
       })}
@@ -373,7 +372,7 @@ function ElitesMap(props: {
     const place = own && whole && placeOf(own, whole);
     return place ? [{ number: at + 1, map, place }] : [];
   });
-  if (!whole) return <div class="board" />;
+  if (!whole) return <div className="board" />;
   return (
     <Board
       label={`Where the bosses are in ${nameOfContinent(continent)}`}
@@ -384,12 +383,12 @@ function ElitesMap(props: {
           const [left, top] = at(...place);
           return (
             <g key={map.id} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
-              <path class="pin" d="M0 0-6-9h12z" />
-              <circle class="pin" cy={-17} r={10} />
-              <text class="pin-number" y={-13}>
+              <path className="pin" d="M0 0-6-9h12z" />
+              <circle className="pin" cy={-17} r={10} />
+              <text className="pin-number" y={-13}>
                 {number}
               </text>
-              <text x={left > width - 150 ? -14 : 14} y={-12} text-anchor={left > width - 150 ? "end" : undefined}>
+              <text x={left > width - 150 ? -14 : 14} y={-12} textAnchor={left > width - 150 ? "end" : undefined}>
                 {map.name}
               </text>
             </g>
@@ -397,17 +396,17 @@ function ElitesMap(props: {
         })
       }
     >
-      <div class="toggles board-top">
+      <div className="toggles board-top">
         {props.shown.map(([key, name]) => (
           <button key={key} type="button" aria-pressed={key === continent} onClick={() => props.show(key)}>
             {name}
           </button>
         ))}
       </div>
-      <ul class="legend">
-        <li class="is-gold">on your tour</li>
-        <li class="is-white">another place for it</li>
-        <li class="is-other">other elites</li>
+      <ul className="legend">
+        <li className="is-gold">on your tour</li>
+        <li className="is-white">another place for it</li>
+        <li className="is-other">other elites</li>
       </ul>
     </Board>
   );
@@ -416,16 +415,16 @@ function ElitesMap(props: {
 function Tour({ stops, wanted }: { stops: Stop[]; wanted: number }) {
   return (
     <>
-      <div class="head">
+      <div className="head">
         <h2>Shortest tour</h2>
         <small>{stops.length > 0 ? `${count(stops.length, "map")} for ${wanted === 1 ? "this elite" : `all ${wanted} elites`}` : "Nothing to get"}</small>
         {stops[0] && (
-          <a class="last" href={linkTo("team-finder", null, { map: stops[0].map.slug })}>
+          <a className="last" href={linkTo("team-finder", null, { map: stops[0].map.slug })}>
             Find a team for it
           </a>
         )}
       </div>
-      <ol class="stops">
+      <ol className="stops">
         {stops.map(({ map, groups }, at) => (
           <li key={map.id}>
             <Stopped number={at + 1} />
@@ -433,7 +432,7 @@ function Tour({ stops, wanted }: { stops: Stop[]; wanted: number }) {
               <b>{nameOfMap(map)}</b>
               <small>{map.region ?? nameOfContinent(map.continent)}</small>
             </a>
-            <span class="tiles">
+            <span className="tiles">
               {groups.map(({ skill, slug }) => (
                 <SkillTile key={slug} {...skill} title={skill.name} />
               ))}

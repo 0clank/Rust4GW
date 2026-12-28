@@ -1,6 +1,6 @@
 // The page of one kind of foe: /foes/am-fah-marksman
 
-import { useMemo, useRef } from "preact/hooks";
+import { useMemo, useRef, type ReactNode } from "react";
 import { slugOf, type FoeOf, type ItemOf, type MapOf, type SkillOf } from "../site/data";
 import { linkTo } from "../site/now";
 import { ItemTile, Portrait, SkillTile, useSeen, useWiki } from "../site/ui";
@@ -25,14 +25,14 @@ function SkillLine({ skill, onlyIf }: { skill: SkillOf; onlyIf?: string }) {
   const said = useWiki(skill.name, useSeen(box));
   const kind = `${skill.elite ? "Elite " : ""}${skill.type}`;
   return (
-    <li ref={box} class="skill-line">
+    <li ref={box} className="skill-line">
       <SkillTile {...skill} />
       <span>
         <a href={linkTo("foes", null, skill.elite && skill.isForPlayers ? { elite: "all", skill: slugOf(skill.name) } : { skill: slugOf(skill.name) })} title={`Who else has ${skill.name}`}>
           <b>{skill.name}</b>
         </a>
         <small>{said ? `${capital(kind)}. ${said.words}` : capital(kind)}</small>
-        {onlyIf && <small class="fair">{`Only ${onlyIf}`}</small>}
+        {onlyIf && <small className="fair">{`Only ${onlyIf}`}</small>}
       </span>
     </li>
   );
@@ -58,10 +58,10 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
   const armor = armorOf(foe, mode, levels);
   const ranks = foe.ranks[mode].length > 0 ? foe.ranks[mode] : [];
   const about = (is: boolean, value: string) => (is ? <span title="What most foes of this level have">{`about ${value}`}</span> : value);
-  const facts: [string, preact.ComponentChildren][] = [
+  const facts: [string, ReactNode][] = [
     ...(row.levels.length > 0 ? [["Level", range(row.levels)] as [string, string]] : []),
-    ...(health ? [["Health", about(health.isGuess, amount(health.health))] as [string, preact.ComponentChildren]] : []),
-    ...armor.all.map(([name, value]): [string, preact.ComponentChildren] => [name, about(armor.isGuess, String(value))]),
+    ...(health ? [["Health", about(health.isGuess, amount(health.health))] as [string, ReactNode]] : []),
+    ...armor.all.map(([name, value]): [string, ReactNode] => [name, about(armor.isGuess, String(value))]),
     ...ranks.map(([name, rank]): [string, string] => [name, String(rank)]),
     ...(foe.weak.length > 0 ? [["Weak against", listed(foe.weak)] as [string, string]] : []),
     ...(foe.resists.length > 0 ? [["Strong against", listed(foe.resists)] as [string, string]] : []),
@@ -90,11 +90,11 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
       source={foe.source}
       buttons={all && <MainButton href={all}>{row.spots > 0 ? `Show its ${count(row.spots, "place")}` : "Show on the map"}</MainButton>}
     >
-      <div class="column">
+      <div className="column">
         <Pane
           title="In a fight"
           right={
-            <div class="toggles">
+            <div className="toggles">
               {(["normal", "hard"] as const).map((it) => (
                 <button key={it} type="button" aria-pressed={it === mode} onClick={() => chosen.setMode(it)}>
                   {capital(it)}
@@ -104,7 +104,7 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
           }
           foot={foe.note ? foe.note : undefined}
         >
-          {facts.length > 0 ? <Facts all={facts} /> : <p class="empty">Neither the wiki nor a recording says how strong it is.</p>}
+          {facts.length > 0 ? <Facts all={facts} /> : <p className="empty">Neither the wiki nor a recording says how strong it is.</p>}
         </Pane>
         <HowDangerous name={foe.name} on={foeRows({ ...files.foes, foes: [foe] }, maps, "hard")[0]!.on.map((it) => it.map)} maps={maps} />
       </div>
@@ -124,21 +124,21 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
           </OnlyIn>
         )}
       </Pane>
-      <div class="column">
+      <div className="column">
         <Pane title="What it drops" more={drops.length > 0 ? count(drops.length, "item") : undefined} foot="It can also drop gold, weapons and runes, as all foes do.">
           {drops.length > 0 ? (
-            <ul class="links">
+            <ul className="links">
               {drops.map(({ name, item, onlyIf }) => (
                 <Line key={name} href={item && linkTo("items", item.slug)} picture={<ItemTile name={name} kind={item?.kind} />} name={name} about={onlyIf && `Only ${onlyIf}`} right={noteOf(item)} />
               ))}
             </ul>
           ) : (
-            <p class="empty">The wiki names nothing special.</p>
+            <p className="empty">The wiki names nothing special.</p>
           )}
         </Pane>
         <Pane title="Its skills" more={foe.skills.length > 0 ? String(foe.skills.length) : undefined}>
           {foe.skills.length > 0 ? (
-            <ul class="links">
+            <ul className="links">
               {[...foe.skills]
                 .sort(([a], [b]) => Number(skills[b]!.elite) - Number(skills[a]!.elite))
                 .map(([at, onlyIf]) => (
@@ -146,7 +146,7 @@ export function FoePage({ files, chosen, slug }: { files: FoeFiles; chosen: Chos
                 ))}
             </ul>
           ) : (
-            <p class="empty">The wiki has no skills of it.</p>
+            <p className="empty">The wiki has no skills of it.</p>
           )}
         </Pane>
       </div>

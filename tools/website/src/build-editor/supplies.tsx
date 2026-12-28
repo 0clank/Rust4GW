@@ -1,5 +1,6 @@
 // What the team has used before it goes out: food, consumables for the whole party, blessings, summoning stones and titles.
 
+import { Field } from "../site/field";
 import type { Consumable } from "./facts";
 import { blessingName, type Game } from "./numbers";
 import type { Team } from "./team";
@@ -11,11 +12,11 @@ const toggled = <T,>(all: T[], one: T) => (all.includes(one) ? all.filter((it) =
 function Check(props: { name: string; words: string; checked: boolean; toggle: () => void }) {
   return (
     <li>
-      <label class="check">
+      <label className="check">
         <input type="checkbox" checked={props.checked} onChange={props.toggle} />
         <span>
           {props.name}
-          {props.words && <span class="quiet">{props.words}</span>}
+          {props.words && <span className="quiet">{props.words}</span>}
         </span>
       </label>
     </li>
@@ -39,16 +40,16 @@ export function Used({ game, team, change, edit }: Props & { edit: () => void })
     ...team.stones.map((it) => ({ name: nameOfStone(it), without: { ...team, stones: toggled(team.stones, it) } })),
   ];
   return (
-    <section class="pane used" aria-label="Food and buffs">
-      <div class="head">
+    <section className="pane used" aria-label="Food and buffs">
+      <div className="head">
         <h2>Food and buffs</h2>
         <small>{all.length > 0 ? "used all the time" : "none"}</small>
-        <button type="button" class="ghost last" onClick={edit}>
+        <button type="button" className="ghost last" onClick={edit}>
           Edit
         </button>
       </div>
       {all.length > 0 && (
-        <ul class="body">
+        <ul className="body">
           {all.map(({ name, without }) => (
             <Check key={name} name={name} words="" checked toggle={() => change(without)} />
           ))}
@@ -70,15 +71,15 @@ export function Supplies({ game, team, change, close }: Props & { close: () => v
   );
   const { basics, consumables, stones } = game.facts;
   return (
-    <section class="pane supplies" aria-label="Food and buffs">
-      <div class="head">
+    <section className="pane supplies" aria-label="Food and buffs">
+      <div className="head">
         <h2>Food and buffs</h2>
-        <button type="button" class="ghost last" onClick={close}>
+        <button type="button" className="ghost last" onClick={close}>
           Back to the skills
         </button>
       </div>
-      <p class="quiet">The team uses them again as soon as they run out. The numbers of the members already count them.</p>
-      <div class="columns">
+      <p className="quiet">The team uses them again as soon as they run out. The numbers of the members already count them.</p>
+      <div className="columns">
         <section>
           <h3>For the whole party</h3>
           <ul>{consumables.filter((it) => it.wholeParty).map(consumable)}</ul>
@@ -99,24 +100,23 @@ export function Supplies({ game, team, change, close }: Props & { close: () => v
             ))}
           </ul>
           <h3>Ranks of titles</h3>
-          <p class="quiet">Skills that are only for PvE go by them.</p>
-          <ul class="titles">
+          <p className="quiet">Skills that are only for PvE go by them.</p>
+          <ul className="titles">
             {basics.titles.map(({ name: title, highest: most }) => (
               <li key={title}>
                 <label>
                   <span>{title.replace(" rank", "")}</span>
-                  <input
+                  <Field
                     type="number"
                     min={0}
                     max={most}
                     value={team.titles[title] ?? 0}
-                    onChange={(event) => {
-                      const rank = Math.round(Math.min(most, Math.max(0, Number(event.currentTarget.value) || 0)));
-                      event.currentTarget.value = String(rank);
+                    write={(text) => {
+                      const rank = Math.round(Math.min(most, Math.max(0, Number(text) || 0)));
                       change({ ...team, titles: { ...team.titles, [title]: rank } });
                     }}
                   />
-                  <span class="quiet">of {most}</span>
+                  <span className="quiet">of {most}</span>
                 </label>
               </li>
             ))}
@@ -124,7 +124,7 @@ export function Supplies({ game, team, change, close }: Props & { close: () => v
         </section>
         <section>
           <h3>Summoning stones</h3>
-          <p class="quiet">One ally at a time, and the next one 10 minutes later.</p>
+          <p className="quiet">One ally at a time, and the next one 10 minutes later.</p>
           <ul>
             {stones.map((item) => (
               <Check

@@ -5,9 +5,8 @@ if not exist "..\..\target\release\mcp.exe" (
   echo Building the simulation. This takes a few minutes the first time.
   cargo build -p mcp --release --manifest-path "..\..\Cargo.toml" || goto failed
 )
-if not exist node_modules (
-  call npm install || goto failed
-)
+rem Quick when nothing has changed since the last time
+call npm install || goto failed
 call npm run dev -- --open
 goto :eof
 

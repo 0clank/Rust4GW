@@ -1,7 +1,6 @@
 // The skill bar of a member, and the list of all skills to fill it from.
 
-import { memo, useDeferredValue } from "preact/compat";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { memo, useDeferredValue, useMemo, useRef, useState, type DragEvent } from "react";
 import type { Skill } from "./facts";
 import { type Game, type Numbers } from "./numbers";
 import { capital } from "../site/words";
@@ -54,7 +53,7 @@ export function Slots(props: Props & { at: number; slot: number | null; choose: 
   };
 
   return (
-    <div class="slots" role="group" aria-label={`Skills of ${member.name}`}>
+    <div className="slots" role="group" aria-label={`Skills of ${member.name}`}>
       {member.skills.map((id, own) => {
         const skill = game.skills.get(id);
         const card = skill && hint(() => <SkillCard game={game} skill={skill} numbers={numbers} team={team} />);
@@ -62,7 +61,7 @@ export function Slots(props: Props & { at: number; slot: number | null; choose: 
           <button
             key={own}
             type="button"
-            class={`slot ${over === own ? "over" : ""}`}
+            className={`slot ${over === own ? "over" : ""}`}
             aria-pressed={own === slot}
             aria-label={`Place ${own + 1}: ${id === 0 ? "empty" : game.skillName(id)}`}
             draggable={id !== 0}
@@ -107,12 +106,12 @@ function AboutPlace({ game, team, member, numbers, change, slot }: Props & { slo
   const id = member.skills[slot]!;
   const skill = game.skills.get(id);
   return (
-    <div class="about">
-      <span class="number">{slot + 1}</span>
+    <div className="about">
+      <span className="number">{slot + 1}</span>
       <SkillPicture game={game} id={id} />
       {skill ? (
         <div>
-          <div class="line">
+          <div className="line">
             <h3>{skill.name}</h3>
             <Costs skill={skill} />
             <KindLine game={game} skill={skill} numbers={numbers} team={team} />
@@ -120,14 +119,14 @@ function AboutPlace({ game, team, member, numbers, change, slot }: Props & { slo
           <SkillWords game={game} skill={skill} numbers={numbers} team={team} />
         </div>
       ) : (
-        <p class="quiet">
+        <p className="quiet">
           {id === 0
             ? `Place ${slot + 1} of ${member.name} is empty. Choose a skill from the list, or drag one there.`
             : `${game.skillName(id)} cannot be put on a bar outside of PvP.`}
         </p>
       )}
       {id !== 0 && (
-        <button type="button" class="ghost" onClick={() => change(without(member, slot))}>
+        <button type="button" className="ghost" onClick={() => change(without(member, slot))}>
           Take off
         </button>
       )}
@@ -236,9 +235,9 @@ export function SkillList(props: ListProps) {
   const whose = from === OWN ? [profession, secondary].flatMap((it) => (it ? capital(it) : [])).join(" and ") : null;
 
   return (
-    <section class="pane skills" aria-label="Skills">
+    <section className="pane skills" aria-label="Skills">
       {isNarrow && (
-        <div class="whose">
+        <div className="whose">
           <Choose
             label="Skills of"
             hidden
@@ -250,17 +249,17 @@ export function SkillList(props: ListProps) {
         </div>
       )}
       <AboutPlace {...props} />
-      <div class="head filters">
+      <div className="head filters">
         <h2>Skills</h2>
         <small aria-live="polite">
           {shown.length}
           {whose && ` for ${whose}`}
         </small>
-        <label class="search">
-          <span class="unseen">Search skills</span>
+        <label className="search">
+          <span className="unseen">Search skills</span>
           <input type="search" placeholder="Name or effect" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />
         </label>
-        <label class="check">
+        <label className="check">
           <input type="checkbox" checked={elite} onChange={(event) => setElite(event.currentTarget.checked)} />
           Elite only
         </label>
@@ -292,15 +291,15 @@ export function SkillList(props: ListProps) {
           />
         )}
       </div>
-      <div class="heads">
+      <div className="heads">
         {(Object.keys(SORTS) as Sort[]).map((it) => (
-          <button key={it} type="button" class={`bare ${it.toLowerCase()}`} aria-pressed={it === sort} title={`Sort by ${it.toLowerCase()}`} onClick={() => setSort(it)}>
+          <button key={it} type="button" className={`bare ${it.toLowerCase()}`} aria-pressed={it === sort} title={`Sort by ${it.toLowerCase()}`} onClick={() => setSort(it)}>
             {it}
           </button>
         ))}
-        <span class="does">What it does</span>
+        <span className="does">What it does</span>
       </div>
-      <ul class="list">
+      <ul className="list">
         {shown.map((skill) => (
           <Row
             key={skill.id}
@@ -312,7 +311,7 @@ export function SkillList(props: ListProps) {
             take={take}
           />
         ))}
-        {shown.length === 0 && <li class="quiet none">No skill is like that. Take away a filter, or search for another word.</li>}
+        {shown.length === 0 && <li className="quiet none">No skill is like that. Take away a filter, or search for another word.</li>}
       </ul>
     </section>
   );
@@ -340,25 +339,25 @@ const Row = memo(
         <button
           ref={box}
           type="button"
-          class={place >= 0 ? "taken" : ""}
+          className={place >= 0 ? "taken" : ""}
           draggable
           {...hint(() => <SkillCard game={game} skill={skill} {...card} />)}
           onClick={() => take.current(skill)}
           onDragStart={(event) => event.dataTransfer?.setData(DRAGGED, JSON.stringify({ skill: skill.id, from: null } satisfies Dragged))}
         >
           <SkillPicture game={game} id={skill.id} />
-          <span class="name">{skill.name}</span>
-          <span class="attribute">{skill.attribute ?? (skill.profession ? capital(skill.profession) : "Everybody")}</span>
-          <span class="does">{isSeen && <SkillWords game={game} skill={skill} {...card} />}</span>
-          <span class="prices">
-            <span class="number energy">
+          <span className="name">{skill.name}</span>
+          <span className="attribute">{skill.attribute ?? (skill.profession ? capital(skill.profession) : "Everybody")}</span>
+          <span className="does">{isSeen && <SkillWords game={game} skill={skill} {...card} />}</span>
+          <span className="prices">
+            <span className="number energy">
               <CostList prices={prices} of={PAID} />
-              <span class="paid">{prices.energy || ""}</span>
+              <span className="paid">{prices.energy || ""}</span>
             </span>
-            <span class="number cast">{prices.activation || ""}</span>
-            <span class="number recharge">{prices.recharge || ""}</span>
+            <span className="number cast">{prices.activation || ""}</span>
+            <span className="number recharge">{prices.recharge || ""}</span>
           </span>
-          <span class="put">{place >= 0 ? `on place ${place + 1}` : "Put on"}</span>
+          <span className="put">{place >= 0 ? `on place ${place + 1}` : "Put on"}</span>
         </button>
       </li>
     );

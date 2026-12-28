@@ -1,6 +1,6 @@
 // The time of a replay. Only the parts of the page that show it are drawn again while it moves.
 
-import { useSyncExternalStore } from "preact/compat";
+import { useSyncExternalStore } from "react";
 
 /** How much faster than the game the replay of a whole map goes. */
 const FASTER = 40;

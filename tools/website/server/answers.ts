@@ -1,19 +1,31 @@
 // What the pages ask their server for: the facts from the database, and simulations or what they need to simulate by themselves.
 
+import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { Facts, Where } from "../src/build-editor/facts.ts";
-import { DATA } from "../src/site/data.ts";
-import { ADDRESS, filesForBrowser, programForBrowser, sendFile, sendPacked } from "./browser.ts";
+import { Readable } from "node:stream";
+import type { Facts, Where } from "../src/build-editor/facts";
+import { answerFile, answerPacked, filesForBrowser, nothing, programForBrowser } from "./browser.ts";
 import { readFacts } from "./facts.ts";
+import { findHome } from "./home.ts";
 import { preparedFiles } from "./prepared.ts";
 import { programIn, simulate } from "./simulate.ts";
 
-/** Says whether it has answered. `home` is the folder of the repository. */
-export type Answers = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
+/** The databases that the map viewer asks for, by their path in the repository. Nothing else of it can be read by anybody. */
+const DATABASES = { world: "world/world.db", ground: "world/ground.db" };
 
-/** A server that others can reach has no simulations of its own, so there the browser plays them. */
+export interface Answers {
+  facts: () => Promise<Facts>;
+  factsFile: () => Promise<Response>;
+  /** What the pages of the database load, such as `foes.json`. */
+  data: (name: string, request: Request) => Promise<Response>;
+  /** What a browser needs to simulate, such as `simulation.wasm`. */
+  simulation: (name: string, request: Request) => Promise<Response>;
+  simulate: (request: Request) => Promise<Response>;
+  database: (name: keyof typeof DATABASES, request: Request) => Promise<Response>;
+}
+
+/** A server that others can reach has no simulations of its own, so there the browser plays them. `home` is the folder of the repository. */
 export function answersFrom(home: string, plays: Where): Answers {
   let read: { changed: string; facts: Promise<Facts> } | null = null;
   // The simulation says which maps it can play, also by the files of the missions
@@ -30,15 +42,24 @@ export function answersFrom(home: string, plays: Where): Answers {
   const prepared = preparedFiles(home);
   const files = filesForBrowser(home, async () => (await facts()).maps.map((it) => it.id));
 
-  return async (request, response) => {
-    const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    if (pathname === "/facts.json") {
-      const text = JSON.stringify(await facts());
-      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(text);
-    } else if (pathname.startsWith(DATA)) sendPacked(await prepared(pathname.slice(DATA.length)), request, response);
-    else if (plays === "server" && pathname === "/simulate") await simulate(home, request, response);
-    else if (plays === "browser" && pathname.startsWith(ADDRESS)) await sendFile(files, pathname.slice(ADDRESS.length), request, response);
-    else return false;
-    return true;
+  return {
+    facts,
+    factsFile: async () => Response.json(await facts(), { headers: { "cache-control": "no-store" } }),
+    data: async (name, request) => answerPacked(await prepared(name), request),
+    simulation: async (name, request) => (plays === "browser" ? answerFile(files, name, request) : nothing()),
+    simulate: async (request) => (plays === "server" ? simulate(home, request) : nothing()),
+    database: async (name, request) => {
+      const path = join(home, DATABASES[name]);
+      const { size, mtimeMs } = await stat(path);
+      const tag = `"${size.toString(36)}-${Math.round(mtimeMs).toString(36)}"`;
+      const headers = { etag: tag, "cache-control": "no-cache", "content-type": "application/octet-stream" };
+      if (request.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
+      const content = Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>;
+      return new Response(content, { headers: { ...headers, "content-length": String(size) } });
+    },
   };
 }
+
+let own: Answers | null = null;
+/** Those of this server. On the own computer, with `npm run dev`, the server plays: it is faster, and nobody else can reach it. */
+export const answers = (): Answers => (own ??= answersFrom(findHome(), import.meta.env.DEV ? "server" : "browser"));

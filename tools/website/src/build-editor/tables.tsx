@@ -1,7 +1,6 @@
 // What all parts of the page with the details need: names, numbers with how much they vary, and tables.
 
-import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useState, type ReactNode } from "react";
 import type { Owner, Part } from "./events";
 import type { Game } from "./numbers";
 import { clock, listOf, number, tenths, type Fight } from "./runs";
@@ -32,10 +31,10 @@ export const nameOfEffect = (game: Game, { skill, condition }: { skill: number; 
 /** `none` stands for it if it is no skill. `from` is whoever has used it, if that is worth to be said. */
 export function SkillName({ game, id, none, from }: { game: Game; id: number; none: string; from?: string | null }) {
   return (
-    <span class="skill">
+    <span className="skill">
       {id !== 0 && <SkillPicture game={game} id={id} />}
       {id === 0 ? none : nameOfEffect(game, { skill: id, condition: null })}
-      {from && <span class="quiet">from {from}</span>}
+      {from && <span className="quiet">from {from}</span>}
     </span>
   );
 }
@@ -43,21 +42,21 @@ export function SkillName({ game, id, none, from }: { game: Game; id: number; no
 export const percent = (value: number) => `${Math.round(value)}%`;
 
 /** The mean, and how far runs are from it if that can be seen. */
-export function words<K extends string>(it: Mean<unknown, K>, of: K, show: (value: number) => string = number): ComponentChildren {
+export function words<K extends string>(it: Mean<unknown, K>, of: K, show: (value: number) => string = number): ReactNode {
   const mean = it.mean[of];
   if (mean === null || (mean === 0 && it.spread[of] === 0)) return "";
   const spread = show(it.spread[of]);
   return (
     <>
       {show(mean)}
-      {spread !== show(0) && <span class="spread"> ±{spread}</span>}
+      {spread !== show(0) && <span className="spread"> ±{spread}</span>}
     </>
   );
 }
 
 /** A column with a number. */
 export function Cell<K extends string>(props: { it: Mean<unknown, K>; of: K; show?: (value: number) => string }) {
-  return <td class="number">{words(props.it, props.of, props.show)}</td>;
+  return <td className="number">{words(props.it, props.of, props.show)}</td>;
 }
 
 export function BarCell<K extends string>(props: { it: Mean<unknown, K>; of: K; most: number; show?: (value: number) => string }) {
@@ -78,10 +77,10 @@ export const byMost =
 const FIRST = 25;
 
 /** The first rows of a long table, until somebody wants all. */
-export function useSome<T>(all: T[]): [T[], ComponentChildren] {
+export function useSome<T>(all: T[]): [T[], ReactNode] {
   const [isAll, setAll] = useState(false);
   const more = all.length > FIRST && (
-    <button type="button" class="plain" onClick={() => setAll(!isAll)}>
+    <button type="button" className="plain" onClick={() => setAll(!isAll)}>
       {isAll ? "Show fewer" : `Show all ${all.length}`}
     </button>
   );
@@ -105,17 +104,17 @@ export function sourcesOf(game: Game, team: Team, { by, condition }: EffectOn): 
 /** What was on somebody, as a list with everything that is known about it. */
 export function EffectList({ game, team, rows, none }: { game: Game; team: Team; rows: EffectRow[]; none: string }) {
   const [some, more] = useSome(rows.toSorted(byMost("up")));
-  if (rows.length === 0) return <p class="quiet">{none}</p>;
+  if (rows.length === 0) return <p className="quiet">{none}</p>;
   return (
     <>
-      <table class="each">
+      <table className="each">
         <thead>
           <tr>
             <th>Effect</th>
             <th>Kind</th>
             <th>Up, in parts of the time in fights</th>
-            <th class="number">Times</th>
-            <th class="number">Seconds each time</th>
+            <th className="number">Times</th>
+            <th className="number">Seconds each time</th>
             <th>From</th>
           </tr>
         </thead>
@@ -127,7 +126,7 @@ export function EffectList({ game, team, rows, none }: { game: Game; team: Team;
               <BarCell it={it} of="up" most={100} show={percent} />
               <Cell it={it} of="times" />
               <Cell it={it} of="lasted" show={tenths} />
-              <td class="quiet">{sourcesOf(game, team, it.of)}</td>
+              <td className="quiet">{sourcesOf(game, team, it.of)}</td>
             </tr>
           ))}
         </tbody>

@@ -1,7 +1,7 @@
-// All pages of the website, and which address belongs to which of them. The server, the builder and the pages themselves use this list.
+// All tools of the website. Their pages are in src/routes.
 
 export interface Tool {
-  /** Its address is this with a slash in front, and its file `pages/<key>.html`. */
+  /** Its address is this with a slash in front. */
   key: string;
   name: string;
   what: string;
@@ -44,34 +44,12 @@ export type ToolKey = (typeof ALL)[number]["tools"][number]["key"];
 
 export const GROUPS: readonly { name: string; tools: readonly { key: ToolKey; name: string; what: string }[] }[] = ALL;
 
-/** The page that opens without anything behind the name of the website. */
-export const START = "start";
-/** These have a page for each of what they list, such as `/items/plague-idol`. */
-const WITH_DETAILS: readonly string[] = ["foes", "items", "pets", "npcs", "vanquish-guide"] satisfies ToolKey[];
-const KEYS = GROUPS.flatMap((it) => it.tools.map(({ key }): string => key));
-
 /** The map viewer with one question, such as `/map-viewer?drops=plague-idol`: places/sought.ts */
-const PLACES = "map-places";
 export const QUESTIONS = ["drops", "foe", "pet", "npc"] as const;
 export type Question = (typeof QUESTIONS)[number];
 
-/** The keys of all files in `pages`. */
-export const PAGES = [START, ...KEYS, PLACES];
-
-/** The key of the page at an address, or `null` if there is none. `search` is what is behind the `?`. */
-export function pageAt(path: string, search = ""): string | null {
-  const page = pageOf(path);
+/** Whether this is behind the `?` of the map viewer. Then a light page answers it. */
+export function asksForPlaces(search: string): boolean {
   const asked = new URLSearchParams(search);
-  return page === "map-viewer" && QUESTIONS.some((it) => asked.has(it)) ? PLACES : page;
+  return QUESTIONS.some((it) => asked.has(it));
 }
-
-function pageOf(path: string): string | null {
-  const [, key = "", name = "", ...more] = path.split("/");
-  if (more.length > 0) return null;
-  if (key === "") return path === "/" ? START : null;
-  if (!KEYS.includes(key)) return null;
-  return name === "" || (WITH_DETAILS.includes(key) && /^[a-z0-9-]+$/.test(name)) ? key : null;
-}
-
-/** Where addresses from before the website lead. What is behind the `#` in them goes along by itself. */
-export const MOVED: Readonly<Record<string, string>> = { "/maps": "/map-viewer", "/maps/": "/map-viewer" };

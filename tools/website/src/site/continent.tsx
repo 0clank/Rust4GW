@@ -1,6 +1,6 @@
 // Whole continents: their names, and the ground of all their maps beside each other.
 
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "react";
 import { around, type Area, type Point } from "./board";
 import type { MapOf, Outline } from "./data";
 import { loadOutlines } from "./load";
@@ -59,5 +59,5 @@ export const inContinent = ({ at: [right, up] }: Pick<Lying, "at">, [x, y]: Poin
 export const middleOf = ({ ground }: Lying): Point => [(ground.west + ground.east) / 2, (ground.south + ground.north) / 2];
 
 export const LyingGround = ({ of, kind = "" }: { of: Lying; kind?: string }) => (
-  <path class={`ground ${kind}`} transform={`translate(${of.at[0]} ${of.at[1]})`} d={of.ground.path} />
+  <path className={`ground ${kind}`} transform={`translate(${of.at[0]} ${of.at[1]})`} d={of.ground.path} />
 );

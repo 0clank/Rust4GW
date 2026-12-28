@@ -1,7 +1,6 @@
 // The small pieces that all pages are made of: signs, menus, and pictures from the wiki.
 
-import type { ComponentChildren, RefObject, TargetedEvent } from "preact";
-import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { GLYPHS, type Glyph } from "./glyphs";
 import { capital, LETTERS } from "./words";
 import { askWiki, fileAddress, itemAddress, pictureAddress, type Described } from "./wiki";
@@ -10,15 +9,15 @@ import { askWiki, fileAddress, itemAddress, pictureAddress, type Described } fro
 export function Sign({ of, size = 16 }: { of: Glyph; size?: number }) {
   return (
     <svg
-      class="sign-of"
+      className="sign-of"
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       // Only from the list above
       dangerouslySetInnerHTML={{ __html: GLYPHS[of] }}
@@ -27,12 +26,15 @@ export function Sign({ of, size = 16 }: { of: Glyph; size?: number }) {
 }
 
 const watched = new WeakMap<Element, () => void>();
-const watcher = new IntersectionObserver(
-  (all) => {
-    for (const { isIntersecting, target } of all) if (isIntersecting) watched.get(target)?.();
-  },
-  { rootMargin: "300px" },
-);
+/** Made by the first who needs it, because the server has nothing like that. */
+let watcher: IntersectionObserver | null = null;
+const watch = () =>
+  (watcher ??= new IntersectionObserver(
+    (all) => {
+      for (const { isIntersecting, target } of all) if (isIntersecting) watched.get(target)?.();
+    },
+    { rootMargin: "300px" },
+  ));
 
 /** Becomes true once this is near the visible part of the page. */
 export function useSeen(box: RefObject<Element | null>): boolean {
@@ -41,10 +43,10 @@ export function useSeen(box: RefObject<Element | null>): boolean {
     const own = box.current!;
     watched.set(own, () => {
       setSeen(true);
-      watcher.unobserve(own);
+      watch().unobserve(own);
     });
-    watcher.observe(own);
-    return () => watcher.unobserve(own);
+    watch().observe(own);
+    return () => watch().unobserve(own);
   }, []);
   return isSeen;
 }
@@ -65,7 +67,7 @@ export function Picture({ address }: { address: string }) {
     setShown(false);
     setFailed(failed + 1);
   };
-  const show = (event: TargetedEvent<HTMLImageElement>) => event.currentTarget.classList.add("is-there");
+  const show = (event: SyntheticEvent<HTMLImageElement>) => event.currentTarget.classList.add("is-there");
   return isShown && <img src={address} alt="" loading="lazy" draggable={false} onError={fail} onLoad={show} />;
 }
 
@@ -93,7 +95,7 @@ export function useWiki(name: string, isSeen = true): Described | null {
 /** The letters of a class in its color. */
 export function ClassTile({ of }: { of: string | null }) {
   return (
-    <span class={`class-tile of-${of ?? "nobody"}`} title={of ? capital(of) : "No class"}>
+    <span className={`class-tile of-${of ?? "nobody"}`} title={of ? capital(of) : "No class"}>
       {of ? LETTERS[of] : ""}
     </span>
   );
@@ -103,7 +105,7 @@ export function ClassTile({ of }: { of: string | null }) {
 export function ItemTile({ name, kind }: { name: string; kind?: string | null }) {
   const sign: Glyph = kind === "unique" || kind === "weapon" ? "swords" : kind === "material" || kind === "rare material" ? "gem" : "bag";
   return (
-    <span class={`item-tile ${kind ? `is-${kind.replace(" ", "-")}` : ""}`}>
+    <span className={`item-tile ${kind ? `is-${kind.replace(" ", "-")}` : ""}`}>
       <Sign of={sign} />
       <Picture key={name} address={itemAddress(name)} />
     </span>
@@ -113,7 +115,7 @@ export function ItemTile({ name, kind }: { name: string; kind?: string | null })
 /** The picture of somebody, or a sign on the color of the class until there is one. */
 export function Portrait({ file, sign, of }: { file: string | null; sign: Glyph; of?: string | null }) {
   return (
-    <span class={`portrait of-${of ?? "nobody"}`}>
+    <span className={`portrait of-${of ?? "nobody"}`}>
       <Sign of={sign} />
       {file && <Picture key={file} address={fileAddress(file)} />}
     </span>
@@ -123,7 +125,7 @@ export function Portrait({ file, sign, of }: { file: string | null; sign: Glyph;
 /** The picture of a skill, or its initials in the color of its profession until there is one. Without a name it is an empty place. */
 export function SkillTile({ name, profession, elite, title }: { name: string; profession: string | null; elite: boolean; title?: string }) {
   return (
-    <span class={`picture of-${profession ?? "nobody"} ${elite ? "elite" : ""}`} title={title}>
+    <span className={`picture of-${profession ?? "nobody"} ${elite ? "elite" : ""}`} title={title}>
       <span aria-hidden="true">{initials(name)}</span>
       {name !== "" && <Picture key={name} address={pictureAddress(name)} />}
     </span>
@@ -154,7 +156,7 @@ const ICONS = {
 
 export function Icon({ of }: { of: keyof typeof ICONS }) {
   return (
-    <svg class={`icon icon-${of}`} viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={`icon icon-${of}`} viewBox="0 0 16 16" aria-hidden="true">
       <path d={ICONS[of]} />
     </svg>
   );
@@ -173,7 +175,7 @@ export function useNarrow(): boolean {
 }
 
 /** A button that opens a small window under it. A click on a button in there closes it, unless it `stays`. */
-export function Menu(props: { button: ComponentChildren; label?: string; kind?: string; stays?: boolean; children: ComponentChildren }) {
+export function Menu(props: { button: ReactNode; label?: string; kind?: string; stays?: boolean; children: ReactNode }) {
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -199,14 +201,14 @@ export function Menu(props: { button: ComponentChildren; label?: string; kind?: 
   };
   return (
     <>
-      <button ref={opener} type="button" class={props.kind} aria-label={props.label} title={props.label} popovertarget={id}>
+      <button ref={opener} type="button" className={props.kind} aria-label={props.label} title={props.label} popoverTarget={id}>
         {props.button}
       </button>
       <div
         ref={box}
         id={id}
         popover="auto"
-        class="popup"
+        className="popup"
         onBeforeToggle={(event) => event.newState === "open" && place()}
         onToggle={(event) => event.newState === "open" && keepInside()}
         onClick={(event) => {
@@ -222,7 +224,7 @@ export function Menu(props: { button: ComponentChildren; label?: string; kind?: 
 /** Parts of a page on a phone, one at a time, with buttons at the bottom. */
 export function Tabs<T extends string>({ tabs, at, show }: { tabs: [key: T, name: string][]; at: T; show: (key: T) => void }) {
   return (
-    <nav class="tabs" aria-label="Parts of this page">
+    <nav className="tabs" aria-label="Parts of this page">
       {tabs.map(([key, name]) => (
         <button key={key} type="button" aria-pressed={key === at} onClick={() => show(key)}>
           {name}

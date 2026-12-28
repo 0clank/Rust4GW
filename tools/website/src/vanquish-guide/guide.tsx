@@ -1,7 +1,6 @@
 // Lets the own team play on a map, and tells what is dangerous for it there and what helps.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GameMap } from "../build-editor/facts";
 import { lastTeam } from "../build-editor/store";
 import { capturesOf } from "../database/captures";
@@ -60,13 +59,13 @@ function AllMaps({ maps, wanted }: { maps: MapOf[]; wanted: MapOf | null }) {
   const [guides] = useState(keptGuides);
   const rows = [...maps].sort((a, b) => (a.region ?? "").localeCompare(b.region ?? "") || a.name.localeCompare(b.name));
   return (
-    <main class="all-maps">
+    <main className="all-maps">
       <h1>Vanquish guide</h1>
-      <p class="quiet">
+      <p className="quiet">
         {wanted ? `${wanted.name} cannot be played in the simulation yet, because nobody has recorded its foes in hard mode. ` : ""}
         Choose a map and a team. It plays there on your own device, and the guide tells what was dangerous for it.
       </p>
-      <section class="pane list" aria-label="Maps">
+      <section className="pane list" aria-label="Maps">
         <ul>
           {rows.map((map) => {
             const [team] = guides.find((it) => it.map === map.slug)?.sum.teams ?? [];
@@ -79,7 +78,7 @@ function AllMaps({ maps, wanted }: { maps: MapOf[]; wanted: MapOf | null }) {
                   </span>
                   {team ? <Classes of={team.classes} /> : <span />}
                   <i>{team && `${team.cleared} of ${team.runs}`}</i>
-                  <small class="runs">{team?.seconds ? minutes(team.seconds) : ""}</small>
+                  <small className="runs">{team?.seconds ? minutes(team.seconds) : ""}</small>
                 </a>
               </li>
             );
@@ -146,19 +145,19 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   const board = <DangerMap map={map} dangers={sum?.dangers ?? []} way={sum?.way ?? []} chosen={danger} pick={showDanger} />;
   const progress = <Progress guide={guide} stop={stop} />;
   const playButton = (
-    <button type="button" class={sum ? "" : "act"} onClick={begin}>
+    <button type="button" className={sum ? "" : "act"} onClick={begin}>
       <Sign of="play" size={14} />
       {sum ? `${RUNS} more runs` : `Play ${RUNS} runs`}
     </button>
   );
   const dangers = (
     <>
-      {place.onlyPart && <p class="note">{`Only a part of this map is recorded: ${place.onlyPart}. So nobody can clear it in the simulation, and these are only the dangers of that part.`}</p>}
-      {sum && guide.stranded > 0 && <p class="note bad">{`In ${guide.stranded} of ${count(sum.runs, "run")} you died, and none of the heroes who were still alive can resurrect. That ends the run, so give more of them a skill for it.`}</p>}
+      {place.onlyPart && <p className="note">{`Only a part of this map is recorded: ${place.onlyPart}. So nobody can clear it in the simulation, and these are only the dangers of that part.`}</p>}
+      {sum && guide.stranded > 0 && <p className="note bad">{`In ${guide.stranded} of ${count(sum.runs, "run")} you died, and none of the heroes who were still alive can resurrect. That ends the run, so give more of them a skill for it.`}</p>}
       {sum ? (
         <Dangers files={files} dangers={sum.dangers} list={list} chosen={danger} choose={chooseDanger} />
       ) : (
-        <div class="no-guide">
+        <div className="no-guide">
           <p>
             <b>{guide.doing ? "The first run is on its way." : "This guide is made of your own team."}</b>
           </p>
@@ -172,18 +171,18 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
     <Pane
       title="Your team"
       more={
-        <button type="button" class="plain" onClick={() => setChoosing(true)}>
+        <button type="button" className="plain" onClick={() => setChoosing(true)}>
           Change
         </button>
       }
     >
-      <button type="button" class="own-team" title="Take another team" onClick={() => setChoosing(true)}>
+      <button type="button" className="own-team" title="Take another team" onClick={() => setChoosing(true)}>
         <b>{shortOf(chosen.name)}</b>
         <Classes of={chosen.team.members.map((it) => it.profession)} />
       </button>
       {sum && <Figures team={sum.teams[0]!} />}
-      {recorded.length > 0 && <p class="in-game">{`${minutes(inGame)} in the game, ${recorded.length === 1 ? "recorded once" : `on average of ${recorded.length} recorded runs`}`}</p>}
-      <div class="team-buttons">
+      {recorded.length > 0 && <p className="in-game">{`${minutes(inGame)} in the game, ${recorded.length === 1 ? "recorded once" : `on average of ${recorded.length} recorded runs`}`}</p>}
+      <div className="team-buttons">
         {!guide.doing && playButton}
         <OpenButton game={game} team={chosen.team} text="Open in the build editor" isMain={false} />
       </div>
@@ -196,7 +195,7 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   );
   const elites = bosses.length > 0 && (
     <Pane title="Elites here" more={<small>{count(new Set(bosses.map((it) => it.foe)).size, "boss", "bosses")}</small>}>
-      <ul class="links">
+      <ul className="links">
         {bosses.map((it) => (
           <Line key={`${it.foe.slug} ${it.skill.name}`} href={linkTo("foes", it.foe.slug)} picture={<SkillTile {...it.skill} />} name={it.foe.name} about={it.skill.name} />
         ))}
@@ -206,20 +205,20 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   const chooser = <ChooseTeam entries={entries} leftOut={leftOut} chosen={chosen} pick={pick} close={() => setChoosing(false)} />;
 
   if (isNarrow) {
-    if (isChoosing) return <main class="guide is-narrow">{chooser}</main>;
+    if (isChoosing) return <main className="guide is-narrow">{chooser}</main>;
     return (
-      <main class="guide is-narrow">
+      <main className="guide is-narrow">
         {tab === "dangers" ? (
-          <div class="scrolls">
-            <div class="map-part">{board}</div>
+          <div className="scrolls">
+            <div className="map-part">{board}</div>
             {progress}
             {sum && <Figures team={sum.teams[0]!} />}
             {dangers}
           </div>
         ) : (
-          <div class="scrolls">
+          <div className="scrolls">
             {tab === "team" && progress}
-            {tab === "team" ? team : elites || <p class="empty">No boss with an elite skill is on this map.</p>}
+            {tab === "team" ? team : elites || <p className="empty">No boss with an elite skill is on this map.</p>}
             {tab === "team" && helps}
           </div>
         )}
@@ -229,29 +228,29 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   }
   const most = mostOn(place);
   return (
-    <main class="guide">
-      <div class="top">
+    <main className="guide">
+      <div className="top">
         <h1>{nameOfMap(map)}</h1>
-        <span class="quiet">{[map.region, `about ${count(map.foes.hard, "foe")}`, most < 8 ? `parties of up to ${most}` : ""].filter(Boolean).join(", ")}</span>
-        <div class="buttons">
-          <a class="button" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })}>
+        <span className="quiet">{[map.region, `about ${count(map.foes.hard, "foe")}`, most < 8 ? `parties of up to ${most}` : ""].filter(Boolean).join(", ")}</span>
+        <div className="buttons">
+          <a className="button" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })}>
             <Sign of="map" />
             Map viewer
           </a>
-          <a class="button" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
+          <a className="button" href={linkTo("team-finder", null, { map: map.slug, mode: "hard" })}>
             <Sign of="cup" />
             Find a better team
           </a>
         </div>
       </div>
-      <section class="pane" aria-label="Map">
+      <section className="pane" aria-label="Map">
         {board}
       </section>
       {isChoosing ? (
         chooser
       ) : (
-        <section class="pane" aria-label="Dangers">
-          <div class="head">
+        <section className="pane" aria-label="Dangers">
+          <div className="head">
             <h2>What is dangerous for your team</h2>
             {sum && <small>{`in ${count(sum.runs, "run")}`}</small>}
           </div>
@@ -259,7 +258,7 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
           {dangers}
         </section>
       )}
-      <div class="column">
+      <div className="column">
         {team}
         {helps}
         {elites}
@@ -271,14 +270,14 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
 function Progress({ guide: { doing, failed }, stop }: { guide: MadeGuide; stop: () => void }) {
   if (!doing && !failed) return null;
   return (
-    <div class={failed ? "progress wrong" : "progress"} role="status">
+    <div className={failed ? "progress wrong" : "progress"} role="status">
       <span>{failed ? `The simulation failed. ${capital(failed)}` : wordsOf(doing!)}</span>
       {doing && (
         <button type="button" onClick={stop}>
           Stop
         </button>
       )}
-      {doing?.of && <i class="bar" style={{ "--part": `${(doing.done / doing.of) * 100}%` }} />}
+      {doing?.of && <i className="bar" style={{ "--part": `${(doing.done / doing.of) * 100}%` }} />}
     </div>
   );
 }
@@ -287,7 +286,7 @@ const wordsOf = ({ done, of, trying }: Doing) =>
 
 const died = (deaths: number) => (deaths === 0 ? "0" : deaths >= 10 ? amount(Math.round(deaths)) : deaths.toFixed(1));
 const Figures = ({ team }: { team: MeasuredTeam }) => (
-  <ul class="figures">
+  <ul className="figures">
     <li>
       <b>{`${team.cleared} of ${team.runs}`}</b>
       clear it
@@ -313,19 +312,19 @@ function Better({ guide: { better, entry, doing }, start, game }: { guide: MadeG
     <>
       {better ? (
         <>
-          <ul class="changes">
+          <ul className="changes">
             {better.changes.map((it) => (
               <li key={it}>{it}</li>
             ))}
           </ul>
-          <p class="in-game">
+          <p className="in-game">
             <b>With that it {told(better)}.</b> Before: {told(entry)}.
           </p>
         </>
       ) : (
-        <p class="in-game">Swap heroes and skills one at a time, and keep what surely helps. Your own bar stays. The longer it runs, the more it finds.</p>
+        <p className="in-game">Swap heroes and skills one at a time, and keep what surely helps. Your own bar stays. The longer it runs, the more it finds.</p>
       )}
-      <div class="team-buttons">
+      <div className="team-buttons">
         {!doing && (
           <button type="button" onClick={start}>
             <Sign of="play" size={14} />
@@ -351,31 +350,31 @@ function ChooseTeam({ entries, leftOut, chosen, pick, close }: { entries: Entry[
     </li>
   );
   return (
-    <section class="pane choose-team" aria-label="Which team?">
-      <div class="head">
+    <section className="pane choose-team" aria-label="Which team?">
+      <div className="head">
         <h2>Which team do you take?</h2>
-        <button type="button" class="plain" onClick={close}>
+        <button type="button" className="plain" onClick={close}>
           Close
         </button>
       </div>
-      <div class="scrolls">
+      <div className="scrolls">
         <h3>Your builds</h3>
-        <ul class="teams">
+        <ul className="teams">
           {own.map(line)}
           {tooLarge.map((it) => (
-            <li key={it.key} class="is-out">
+            <li key={it.key} className="is-out">
               <b>{it.name}</b>
               <small>{capital(it.why)}</small>
             </li>
           ))}
         </ul>
         {own.length + tooLarge.length === 0 && (
-          <p class="quiet">
+          <p className="quiet">
             None yet. Whatever you save in the <a href={linkTo("build-editor", null)}>build editor</a> is here.
           </p>
         )}
         <h3>Known teams</h3>
-        <ul class="teams">{entries.filter((it) => !it.yours).map(line)}</ul>
+        <ul className="teams">{entries.filter((it) => !it.yours).map(line)}</ul>
       </div>
     </section>
   );
@@ -398,35 +397,35 @@ function Dangers({ files, dangers, list, chosen, choose }: {
     return skill && <SkillTile key={name} {...skill} title={name} />;
   };
   return (
-    <ol ref={list} class="dangers">
+    <ol ref={list} className="dangers">
       {dangers.map((danger, at) => {
         const { name, others } = namesOf(danger);
         const { does, helps } = adviceOf(danger, skills, kinds);
         return (
           <li key={danger.group}>
             <button type="button" aria-pressed={at === chosen} onClick={() => choose(at === chosen ? null : at)}>
-              <span class="pin">{at + 1}</span>
-              <span class="who">
+              <span className="pin">{at + 1}</span>
+              <span className="who">
                 <b>{name}</b>
                 <small>{others}</small>
               </span>
-              <span class="tiles">{danger.skills.filter(([name]) => name !== "").slice(0, SKILLS).map(([name]) => chip(name))}</span>
-              <span class="does">{does}</span>
-              <span class="helps">{helps}</span>
-              <span class="bar" style={{ "--part": `${(deaths > 0 ? danger.deaths / deaths : (danger.harm ?? 0) / harm) * 100}%` }} />
-              <small class="deaths">{danger.deaths > 0 ? count(danger.deaths, "death") : `${amount(danger.harm ?? 0)} health a run`}</small>
+              <span className="tiles">{danger.skills.filter(([name]) => name !== "").slice(0, SKILLS).map(([name]) => chip(name))}</span>
+              <span className="does">{does}</span>
+              <span className="helps">{helps}</span>
+              <span className="bar" style={{ "--part": `${(deaths > 0 ? danger.deaths / deaths : (danger.harm ?? 0) / harm) * 100}%` }} />
+              <small className="deaths">{danger.deaths > 0 ? count(danger.deaths, "death") : `${amount(danger.harm ?? 0)} health a run`}</small>
             </button>
           </li>
         );
       })}
-      {dangers.length === 0 && <li class="empty">Nothing here has hurt your team.</li>}
+      {dangers.length === 0 && <li className="empty">Nothing here has hurt your team.</li>}
     </ol>
   );
 }
 
-const Pane = ({ title, more, children }: { title: string; more?: ComponentChildren; children: ComponentChildren }) => (
-  <section class="pane">
-    <div class="head">
+const Pane = ({ title, more, children }: { title: string; more?: ReactNode; children: ReactNode }) => (
+  <section className="pane">
+    <div className="head">
       <h2>{title}</h2>
       {more}
     </div>
@@ -441,13 +440,13 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
     () =>
       outline && (
         <>
-          <path class="ground" d={outline.path} />
-          {way.length > 1 && <path class="way" d={`M${way.map((it) => it.join(" ")).join("L")}`} />}
+          <path className="ground" d={outline.path} />
+          {way.length > 1 && <path className="way" d={`M${way.map((it) => it.join(" ")).join("L")}`} />}
         </>
       ),
     [outline, way],
   );
-  if (!outline) return <div class="board" />;
+  if (!outline) return <div className="board" />;
   const press = (x: number, y: number, unit: number) => {
     const [first] = dangers.map(({ at }, index) => ({ index, away: Math.hypot(at[0] - x, at[1] - y) / unit })).sort((a, b) => a.away - b.away);
     if (first && first.away < 24) pick(first.index);
@@ -461,14 +460,14 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
       marks={(place) => (
         <>
           {way[0] && (
-            <g class="start" transform={`translate(${place.at(...way[0]).map(Math.round).join(" ")})`}>
+            <g className="start" transform={`translate(${place.at(...way[0]).map(Math.round).join(" ")})`}>
               <circle r={11} />
               <text y={5}>S</text>
             </g>
           )}
           {/* The first one lies on top */}
           {dangers.map((danger, at) => ({ danger, at })).reverse().sort((a, b) => Number(a.at === chosen) - Number(b.at === chosen)).map(({ danger, at }) => (
-            <g key={danger.group} class={at === chosen ? "danger is-chosen" : "danger"} transform={`translate(${place.at(...danger.at).map(Math.round).join(" ")})`}>
+            <g key={danger.group} className={at === chosen ? "danger is-chosen" : "danger"} transform={`translate(${place.at(...danger.at).map(Math.round).join(" ")})`}>
               <circle r={13} />
               <text y={5}>{at + 1}</text>
             </g>
@@ -476,7 +475,7 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
         </>
       )}
     >
-      {way.length > 1 && <p class="legend">The line is the way of the fastest run, from S.</p>}
+      {way.length > 1 && <p className="legend">The line is the way of the fastest run, from S.</p>}
     </Board>
   );
 }

@@ -1,6 +1,6 @@
 // On the page of a foe: how many of the party it killed in the simulation.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { loadOverview, type Overview } from "../measured/measured";
 import { rankOf } from "../measured/ranks";
 import type { MapOf } from "../site/data";
@@ -32,11 +32,11 @@ export function HowDangerous({ name, on, maps }: { name: string; on: MapOf[]; ma
       title="How dangerous it is"
       foot={rank && <a href={linkTo("vanquish-guide", slug)}>What helps on this map, in the vanquish guide</a>}
     >
-      <p class="how-deadly">{words}</p>
+      <p className="how-deadly">{words}</p>
       {rank && (
-        <ul class="deaths-of">
+        <ul className="deaths-of">
           {rank.worst.map(([foe, deaths]) => (
-            <li key={foe} class={foe === name ? "is-this" : ""}>
+            <li key={foe} className={foe === name ? "is-this" : ""}>
               <span>{foe}</span>
               <i style={{ "--part": `${(deaths / most) * 100}%` }} />
               <small>{amount(deaths)}</small>

@@ -1,6 +1,6 @@
 // The dialog with the presets: single builds for one member, and full teams.
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Example } from "./examples";
 import { teamOfFarm } from "./farms";
 import { ABOUT_PETS, loadExperiments, teamOf, type Experiment, type Experiments, type Kind, type Measured } from "./experiments";
@@ -40,7 +40,7 @@ function Page({ name, page }: { name: string; page: string }) {
 
 function Skills({ game, skills }: { game: Game; skills: number[] }) {
   return (
-    <span class="mini">
+    <span className="mini">
       {skills.map((id, at) => (
         <SkillPicture key={at} game={game} id={id} />
       ))}
@@ -50,7 +50,7 @@ function Skills({ game, skills }: { game: Game; skills: number[] }) {
 
 function FreePlaces({ build }: { build: Wanted }) {
   const free = freePlaces(build);
-  return free && <span class="free">{capital(free)}.</span>;
+  return free && <span className="free">{capital(free)}.</span>;
 }
 
 /** What the team is made of: each pair of professions once, with how many there are. */
@@ -89,7 +89,7 @@ function Builds(props: {
   );
   return (
     <>
-      <div class="filters">
+      <div className="filters">
         <Choose
           label="Put it on"
           value={String(at)}
@@ -105,18 +105,18 @@ function Builds(props: {
           choose={setWanted}
         />
       </div>
-      <p class="quiet" aria-live="polite">
+      <p className="quiet" aria-live="polite">
         {found.length === 1 ? "1 build" : `${found.length} builds`}
         {fixed && ` for ${member.name}, who is always a ${capital(fixed)}`}
         {member.hero !== null && ", without those that need skills only you can use"}. A click replaces {member.hero === null ? "your" : `${member.name}'s`} skills, attributes
         and gear.
       </p>
-      <ul class="choices">
+      <ul className="choices">
         {found.slice(0, all ? undefined : SHOWN).map(({ name, page, build, made }) => (
           <li key={`${page} ${name} ${build.skills.join()}`}>
             <button type="button" onClick={() => props.take(at, withBuild(game, member, build))}>
               <b>{name}</b>
-              <span class="quiet">
+              <span className="quiet">
                 {professionsOf(build)}
                 {teamOfPage(page) && `, from ${teamOfPage(page)}`}
               </span>
@@ -156,24 +156,24 @@ function Teams(props: {
       <li key={it.team.name}>
         <button type="button" onClick={() => open(it.team)}>
           <b>{it.team.name}</b>
-          <span class={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
+          <span className={it.fails ? "tag bad" : "tag good"}>{it.fails ? "Fails" : "Clears the map"}</span>
           <span>{it.team.notes}</span>
         </button>
       </li>
     ));
   return (
     <>
-      <p class="quiet">A team takes the place of the open one. Undo brings that back. Notes say which places the page leaves free.</p>
-      {works.length > 0 && <ul class="choices">{ours(works)}</ul>}
+      <p className="quiet">A team takes the place of the open one. Undo brings that back. Notes say which places the page leaves free.</p>
+      {works.length > 0 && <ul className="choices">{ours(works)}</ul>}
       {farms.length > 0 && (
         <>
           <h3>Bots of farms</h3>
-          <ul class="choices">
+          <ul className="choices">
             {farms.map((it) => (
               <li key={it.name}>
                 <button type="button" onClick={() => open(teamOfFarm(game, it, it.farm!))}>
                   <b>{it.name}</b>
-                  <span class="quiet">{it.farm!.map}</span>
+                  <span className="quiet">{it.farm!.map}</span>
                   <span>{it.farm!.about}</span>
                 </button>
               </li>
@@ -182,17 +182,17 @@ function Teams(props: {
         </>
       )}
       {pages.map(([page, variants]) => (
-        <section key={page} class="of-page">
-          <div class="line">
+        <section key={page} className="of-page">
+          <div className="line">
             <h3>{variants[0]!.name}</h3>
             <Page name={variants[0]!.name} page={page} />
           </div>
-          <ul class="choices">
+          <ul className="choices">
             {variants.map((it) => (
               <li key={it.variant ?? ""}>
                 <button type="button" onClick={() => open(teamFrom(game, it, team))}>
                   <b>{it.variant ? capital(it.variant) : "The team"}</b>
-                  <span class="quiet">{it.heroes.length} heroes</span>
+                  <span className="quiet">{it.heroes.length} heroes</span>
                   <span>{membersOf(it)}</span>
                 </button>
               </li>
@@ -203,7 +203,7 @@ function Teams(props: {
       {fails.length > 0 && (
         <>
           <h3>For trying the simulation</h3>
-          <ul class="choices">{ours(fails)}</ul>
+          <ul className="choices">{ours(fails)}</ul>
         </>
       )}
     </>
@@ -232,7 +232,7 @@ function Result({ name, measured }: { name: string; measured: Measured }) {
 
 function Results({ all }: { all: { name: string; measured: Measured }[] }) {
   return (
-    <div class="results">
+    <div className="results">
       <table>
         <thead>
           <tr>
@@ -271,25 +271,25 @@ function Tried(props: {
   const about = (it: { name: string; kind: Kind; idea: string; play?: string; measured: Measured }) => (
     <>
       <b>{it.name}</b>
-      <span class={`tag ${it.kind}`}>{KINDS[it.kind]}</span>
-      <span class="idea">{it.idea}</span>
-      {it.play && <span class="idea">{it.play}</span>}
-      {it.measured.loses.length > 0 && <span class="idea">Mostly fails on {listed(it.measured.loses)}.</span>}
+      <span className={`tag ${it.kind}`}>{KINDS[it.kind]}</span>
+      <span className="idea">{it.idea}</span>
+      {it.play && <span className="idea">{it.play}</span>}
+      {it.measured.loses.length > 0 && <span className="idea">Mostly fails on {listed(it.measured.loses)}.</span>}
     </>
   );
   const barOf = (build: Wanted) => <Skills game={game} skills={memberFrom(game, build).skills} />;
   return (
     <>
-      <p class="quiet">
+      <p className="quiet">
         Made here and not on the PvX wiki, without mercenary heroes. Nobody has played them in the game yet: the numbers are from the
         simulation, {mesmerway.runs} runs in hard mode on {maps} maps, without food or other consumables.
       </p>
       {found.length > 0 && (
-        <section class="of-page">
+        <section className="of-page">
           <h3>Full teams</h3>
-          <p class="quiet">{ABOUT_PETS}</p>
+          <p className="quiet">{ABOUT_PETS}</p>
           <Results all={[{ name: "Mesmerway", measured: mesmerway }, ...found]} />
-          <ul class="choices">
+          <ul className="choices">
             {found.map((it) => (
               <li key={it.name}>
                 <button type="button" onClick={() => open(teamOf(game, it, team))}>
@@ -302,15 +302,15 @@ function Tried(props: {
         </section>
       )}
       {single.length > 0 && (
-        <section class="of-page">
+        <section className="of-page">
           <h3>For you, with the heroes of Mesmerway</h3>
           <Results all={[{ name: "The usual Signet of Spirits", measured: mesmerway }, ...single]} />
-          <ul class="choices">
+          <ul className="choices">
             {single.map((it) => (
               <li key={it.name}>
                 <button type="button" disabled={you < 0} onClick={() => take(you, withBuild(game, team.members[you]!, it.build))}>
                   {about(it)}
-                  <span class="quiet wide">{professionsOf(it.build)}</span>
+                  <span className="quiet wide">{professionsOf(it.build)}</span>
                   {barOf(it.build)}
                 </button>
               </li>
@@ -318,7 +318,7 @@ function Tried(props: {
           </ul>
         </section>
       )}
-      {found.length + single.length === 0 && <p class="quiet">Nothing here has that.</p>}
+      {found.length + single.length === 0 && <p className="quiet">Nothing here has that.</p>}
     </>
   );
 }
@@ -348,7 +348,7 @@ export function Library(props: {
   const shared = { game, team, search: wanted };
   return (
     <>
-      <div class="tabs">
+      <div className="tabs">
         <button type="button" aria-pressed={view === "builds"} onClick={() => setView("builds")}>
           Single builds
         </button>
@@ -358,8 +358,8 @@ export function Library(props: {
         <button type="button" aria-pressed={view === "experiments"} onClick={() => setView("experiments")}>
           Experimental &amp; for fun
         </button>
-        <label class="search">
-          <span class="unseen">Search presets</span>
+        <label className="search">
+          <span className="unseen">Search presets</span>
           <input
             ref={field}
             type="search"
@@ -369,8 +369,8 @@ export function Library(props: {
           />
         </label>
       </div>
-      {presets === "failed" && <p class="wrong">The presets could not be loaded. Close this and try it again.</p>}
-      {presets === null && <p class="quiet">Loading.</p>}
+      {presets === "failed" && <p className="wrong">The presets could not be loaded. Close this and try it again.</p>}
+      {presets === null && <p className="quiet">Loading.</p>}
       {presets !== null && presets !== "failed" && (
         <>
           {view === "builds" && <Builds {...shared} at={at} builds={presets.builds} take={take} />}

@@ -1,6 +1,6 @@
 // The order in which skills were used: one fight over time, how fights begin, and what comes after what.
 
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "react";
 import type { Part } from "./events";
 import { capital } from "../site/words";
 import { capitalRun, clock, number, tenths, type Fight } from "./runs";
@@ -21,7 +21,7 @@ export function Rotation(props: About & { first: number }) {
   const [size, setSize] = useState<Size>("Medium");
   const [withFoes, setWithFoes] = useState(false);
   const fight = fights[Math.min(at, fights.length - 1)];
-  if (!fight) return <p class="quiet">There was no fight.</p>;
+  if (!fight) return <p className="quiet">There was no fight.</p>;
   return (
     <>
       <section>
@@ -29,7 +29,7 @@ export function Rotation(props: About & { first: number }) {
           The fight at {nameOfFight(fight)}
           {parts.length > 1 && ` in ${capitalRun(part.run, first).toLowerCase()}`}
         </h3>
-        <div class="which">
+        <div className="which">
           {fights.length > 1 && (
             <>
               <button type="button" disabled={at === 0} onClick={() => setAt(at - 1)}>
@@ -42,7 +42,7 @@ export function Rotation(props: About & { first: number }) {
           )}
           <Choose label="Size" value={size} groups={[{ choices: Object.keys(SIZES).map((it) => ({ value: it, text: it })) }]} choose={(it) => setSize(it as Size)} />
           {who === null ? (
-            <label class="check">
+            <label className="check">
               <input type="checkbox" checked={withFoes} onChange={(event) => setWithFoes(event.currentTarget.checked)} />
               Also show the skills of foes
             </label>
@@ -53,12 +53,12 @@ export function Rotation(props: About & { first: number }) {
           )}
         </div>
         {who === null ? (
-          <p class="quiet">
+          <p className="quiet">
             Choose a member to see the recharge of each skill and all effects over time:{" "}
             {team.members.map((it, member) => (
               <>
                 {member > 0 && ", "}
-                <button key={member} type="button" class="plain" onClick={() => look(member)}>
+                <button key={member} type="button" className="plain" onClick={() => look(member)}>
                   {it.name}
                 </button>
               </>
@@ -78,24 +78,24 @@ export function Rotation(props: About & { first: number }) {
 
 function LegendOfLanes() {
   return (
-    <ul class="legend of-lanes">
+    <ul className="legend of-lanes">
       <li>
-        <i class="use" /> Being used
+        <i className="use" /> Being used
       </li>
       <li>
-        <i class="use lost" /> Interrupted, or it did nothing
+        <i className="use lost" /> Interrupted, or it did nothing
       </li>
       <li>
-        <i class="again" /> Recharging
+        <i className="again" /> Recharging
       </li>
       <li>
-        <i class="unpaid" /> Not enough energy or adrenaline
+        <i className="unpaid" /> Not enough energy or adrenaline
       </li>
       <li>
-        <i class="free" /> Ready, but not used
+        <i className="free" /> Ready, but not used
       </li>
       <li>
-        <i class="dead" /> Dead
+        <i className="dead" /> Dead
       </li>
     </ul>
   );
@@ -115,29 +115,29 @@ function Order({ game, team, part, fight, who }: About & { part: Part; fight: Fi
   return (
     <section>
       <h3>Every skill of this fight in its order</h3>
-      <table class="each">
+      <table className="each">
         <thead>
           <tr>
-            <th class="number">At</th>
+            <th className="number">At</th>
             {who === null && <th>Member</th>}
             <th>Skill</th>
             <th>On</th>
-            <th class="number">Seconds to use it</th>
-            <th class="number">Energy</th>
+            <th className="number">Seconds to use it</th>
+            <th className="number">Energy</th>
             <th>What went wrong</th>
           </tr>
         </thead>
         <tbody>
           {some.map((it, at) => (
             <tr key={at}>
-              <td class="number">{clock(it.from)}</td>
+              <td className="number">{clock(it.from)}</td>
               {who === null && <td>{nameOf(team, it.by)}</td>}
               <td>
                 <SkillName game={game} id={it.skill} none="" />
               </td>
               <td>{capital(wordsOfTarget(team, it))}</td>
-              <td class="number">{it.to > it.from ? tenths((it.to - it.from) / 1_000) : "At once"}</td>
-              <td class="number">{it.energy > 0 ? number(it.energy) : ""}</td>
+              <td className="number">{it.to > it.from ? tenths((it.to - it.from) / 1_000) : "At once"}</td>
+              <td className="number">{it.energy > 0 ? number(it.energy) : ""}</td>
               <td>{WORDS_OF_END[it.end]}</td>
             </tr>
           ))}
@@ -167,11 +167,11 @@ function Openings({ game, team, parts, who }: About) {
   return (
     <section>
       <h3>How a fight begins</h3>
-      <p class="quiet">
+      <p className="quiet">
         The skill that was most often the first, second and so on, and in how many percent of the fights that had so many. Skills that were used
         shortly before a fight belong to it.
       </p>
-      <table class="places">
+      <table className="places">
         <thead>
           <tr>
             <th>Member</th>
@@ -188,7 +188,7 @@ function Openings({ game, team, parts, who }: About) {
                 const most = all[0];
                 if (!most) return <td key={at} />;
                 const card = () => (
-                  <div class="card">
+                  <div className="card">
                     <h4>Skill {at + 1} in a fight</h4>
                     {all.slice(0, 6).map((it) => (
                       <p key={it.skill}>
@@ -199,9 +199,9 @@ function Openings({ game, team, parts, who }: About) {
                 );
                 return (
                   <td key={at}>
-                    <span class="skill" {...hint(card)}>
+                    <span className="skill" {...hint(card)}>
                       <SkillPicture game={game} id={most.skill} />
-                      <span class="unseen">{game.skillName(most.skill)}</span>
+                      <span className="unseen">{game.skillName(most.skill)}</span>
                       {percent(most.percent)}
                     </span>
                   </td>
@@ -232,13 +232,13 @@ function Followers({ game, team, parts, who }: About & { who: number }) {
     <section>
       <h3>Which skill came after which</h3>
       {rows.length === 0 ? (
-        <p class="quiet">{team.members[who]!.name} never used two skills in a fight.</p>
+        <p className="quiet">{team.members[who]!.name} never used two skills in a fight.</p>
       ) : (
-        <table class="each">
+        <table className="each">
           <thead>
             <tr>
               <th>After</th>
-              <th class="number">Times</th>
+              <th className="number">Times</th>
               <th>Came</th>
             </tr>
           </thead>
@@ -248,11 +248,11 @@ function Followers({ game, team, parts, who }: About & { who: number }) {
                 <td>
                   <SkillName game={game} id={skill} none="" />
                 </td>
-                <td class="number">{tenths(times)}</td>
+                <td className="number">{tenths(times)}</td>
                 <td>
-                  <span class="nexts">
+                  <span className="nexts">
                     {next.slice(0, MOST_NEXT).map((it) => (
-                      <span key={it.skill} class="skill">
+                      <span key={it.skill} className="skill">
                         <SkillPicture game={game} id={it.skill} />
                         {game.skillName(it.skill)} {percent(it.percent)}
                       </span>

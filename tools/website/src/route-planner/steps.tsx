@@ -1,6 +1,7 @@
 // The list of steps, and what the chosen one does with all its options.
 
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
+import { Field } from "../site/field";
 import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
 import { Icon, Sign, SkillTile } from "../site/ui";
@@ -14,7 +15,7 @@ const WAIT_FOR = 30;
 export function StepList(props: { game: Game; way: Way; start: string | null; chosen: number | null; choose: (step: number) => void }) {
   const { game, way, start, chosen } = props;
   return (
-    <ol class="steps">
+    <ol className="steps">
       {way.steps.map((step, at) => (
         <li key={at}>
           <button type="button" aria-pressed={at === chosen} onClick={() => props.choose(at)}>
@@ -31,8 +32,8 @@ export function StepList(props: { game: Game; way: Way; start: string | null; ch
   );
 }
 
-const Option = ({ on, change, children }: { on: boolean; change: (on: boolean) => void; children: ComponentChildren }) => (
-  <label class="check">
+const Option = ({ on, change, children }: { on: boolean; change: (on: boolean) => void; children: ReactNode }) => (
+  <label className="check">
     <input type="checkbox" checked={on} onChange={(event) => change(event.currentTarget.checked)} />
     <span>{children}</span>
   </label>
@@ -40,19 +41,18 @@ const Option = ({ on, change, children }: { on: boolean; change: (on: boolean) =
 
 function Amount(props: { label: string; value: number; least: number; most: number; step?: number; change: (value: number) => void }) {
   return (
-    <input
-      class="amount"
+    <Field
+      className="amount"
       type="number"
-      inputmode="decimal"
+      inputMode="decimal"
       aria-label={props.label}
       min={props.least}
       max={props.most}
       step={props.step ?? 1}
       value={props.value}
-      onChange={(event) => {
-        const { value, valueAsNumber } = event.currentTarget;
-        if (value !== "" && Number.isFinite(valueAsNumber)) props.change(Math.min(props.most, Math.max(props.least, valueAsNumber)));
-        else event.currentTarget.value = String(props.value);
+      write={(text) => {
+        const value = Number(text);
+        if (text !== "" && Number.isFinite(value)) props.change(Math.min(props.most, Math.max(props.least, value)));
       }}
     />
   );
@@ -75,12 +75,12 @@ function RangePick({ label, value, change }: { label: string; value: Range; chan
 /** The skills of a member. A click takes one. */
 function Bar({ game, team, who, slot, take }: { game: Game; team: Team; who: number; slot?: number; take: (slot: number) => void }) {
   return (
-    <span class="skill-bar">
+    <span className="skill-bar">
       {(team.members[who]?.skills ?? []).map((id, at) => {
         const skill = game.skills.get(id);
         const name = skill?.name ?? "Empty slot";
         return (
-          <button key={at} type="button" class="bare" disabled={!skill} aria-pressed={slot === undefined ? undefined : at + 1 === slot} aria-label={name} title={name} onClick={() => take(at + 1)}>
+          <button key={at} type="button" className="bare" disabled={!skill} aria-pressed={slot === undefined ? undefined : at + 1 === slot} aria-label={name} title={name} onClick={() => take(at + 1)}>
             <SkillTile name={skill?.name ?? ""} profession={skill?.profession ?? null} elite={skill?.elite ?? false} />
           </button>
         );
@@ -164,7 +164,7 @@ function PartOptions({ game, team, part, change }: OfPart<Part>) {
             Stop exactly on the point
           </Option>
           {part.points.length > 1 && (
-            <button type="button" class="ghost" onClick={() => change({ ...part, points: part.points.slice(0, -1) })}>
+            <button type="button" className="ghost" onClick={() => change({ ...part, points: part.points.slice(0, -1) })}>
               <Icon of="minus" />
               Take away the last of {part.points.length} points
             </button>
@@ -175,7 +175,7 @@ function PartOptions({ game, team, part, change }: OfPart<Part>) {
     case "pull":
     case "among":
       return (
-        <label class="with-field">
+        <label className="with-field">
           Foes within
           <RangePick label="Range of the circle" value={part.range} change={(range) => change({ ...part, range })} />
         </label>
@@ -196,7 +196,7 @@ function PartOptions({ game, team, part, change }: OfPart<Part>) {
       const time = <Amount label="Seconds" value={seconds} least={0} most={600} step={0.5} change={(seconds) => change({ ...part, seconds })} />;
       return (
         <>
-          <label class="with-field">
+          <label className="with-field">
             {part.until === undefined && part.while === undefined ? "For" : "At most"} {time} s
           </label>
           <Option on={part.until !== undefined} change={(on) => change({ do: "wait", seconds, ...(on ? { until: "nearby" } : {}) })}>
@@ -212,7 +212,7 @@ function PartOptions({ game, team, part, change }: OfPart<Part>) {
     }
     case "loot":
       return (
-        <label class="with-field">
+        <label className="with-field">
           Look around <Amount label="Times" value={part.rounds} least={1} most={20} change={(rounds) => change({ ...part, rounds: Math.round(rounds) })} /> times
         </label>
       );
@@ -239,43 +239,43 @@ export function Panel({ game, way, at, start, change, add, remove, shift }: Pane
   const step = steps[at]!;
   const withPart = (index: number, part: Part | null): Step => ({ ...step, parts: step.parts.flatMap((it, own) => (own === index ? (part ? [part] : []) : [it])) });
   return (
-    <section class="step-panel" aria-label={`Step ${at + 1}`}>
-      <div class="step-name">
+    <section className="step-panel" aria-label={`Step ${at + 1}`}>
+      <div className="step-name">
         <b>Step {at + 1}</b>
-        <input aria-label="Name of the step" placeholder={titleOf({ ...step, name: "" }, at === 0, start)} value={step.name} maxlength={80} onChange={(event) => change({ ...step, name: event.currentTarget.value.trim() })} />
-        <button type="button" class="icon-only ghost" aria-label="Earlier" title="Earlier" disabled={at === 0} onClick={() => shift(-1)}>
+        <Field key={at} aria-label="Name of the step" placeholder={titleOf({ ...step, name: "" }, at === 0, start)} value={step.name} maxLength={80} write={(text) => change({ ...step, name: text.trim() })} />
+        <button type="button" className="icon-only ghost" aria-label="Earlier" title="Earlier" disabled={at === 0} onClick={() => shift(-1)}>
           <Icon of="up" />
         </button>
-        <button type="button" class="icon-only ghost" aria-label="Later" title="Later" disabled={at === steps.length - 1} onClick={() => shift(1)}>
+        <button type="button" className="icon-only ghost" aria-label="Later" title="Later" disabled={at === steps.length - 1} onClick={() => shift(1)}>
           <Icon of="down" />
         </button>
-        <button type="button" class="icon-only ghost" aria-label="Delete this step" title="Delete this step" onClick={remove}>
+        <button type="button" className="icon-only ghost" aria-label="Delete this step" title="Delete this step" onClick={remove}>
           <Icon of="close" />
         </button>
       </div>
       {step.parts.map((part, index) => (
-        <div key={index} class="step-part">
+        <div key={index} className="step-part">
           <p>
             <b>{part.do === "skill" ? `${nameOf(team, part.who)}: ${skillOf(game, team, part).name}` : NAMES[part.do]}</b>
             {step.parts.length > 1 && (
-              <button type="button" class="bare quiet" aria-label="Take it out of this step" title="Take it out of this step" onClick={() => change(withPart(index, null))}>
+              <button type="button" className="bare quiet" aria-label="Take it out of this step" title="Take it out of this step" onClick={() => change(withPart(index, null))}>
                 <Icon of="close" />
               </button>
             )}
           </p>
-          {part.do !== "skill" && step.parts.length === 1 && <p class="quiet">{ABOUT[part.do]}</p>}
+          {part.do !== "skill" && step.parts.length === 1 && <p className="quiet">{ABOUT[part.do]}</p>}
           <PartOptions game={game} team={team} part={part} change={(it) => change(withPart(index, it))} />
         </div>
       ))}
-      <div class="step-more">
-        <p class="quiet">Then use in this step</p>
+      <div className="step-more">
+        <p className="quiet">Then use in this step</p>
         {team.members.map((_, who) => (
           <div key={who}>
             <span>{nameOf(team, who)}</span>
             <Bar game={game} team={team} who={who} take={(slot) => add({ do: "skill", who, slot })} />
           </div>
         ))}
-        <div class="line">
+        <div className="line">
           <button type="button" onClick={() => add({ do: "wait", seconds: 2 })}>
             <Sign of="clock" size={14} />
             Wait

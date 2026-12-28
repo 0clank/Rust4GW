@@ -22,12 +22,12 @@ export function Attributes({ game, member, numbers, change }: Props) {
   const set = (name: string, rank: number) => change({ ...member, points: { ...member.points, [name]: rank } });
   return (
     <>
-      <div class="line of-points">
+      <div className="line of-points">
         <h3>Attributes</h3>
-        <p class={left < 0 ? "wrong" : "quiet"}>{left < 0 ? `${-left} points too many` : `${left} of ${all} points left`}</p>
+        <p className={left < 0 ? "wrong" : "quiet"}>{left < 0 ? `${-left} points too many` : `${left} of ${all} points left`}</p>
       </div>
-      <table class="attributes">
-        <thead class="unseen">
+      <table className="attributes">
+        <thead className="unseen">
           <tr>
             <th>Attribute</th>
             <th>Rank from points</th>
@@ -43,9 +43,9 @@ export function Attributes({ game, member, numbers, change }: Props) {
               <tr key={name}>
                 <th scope="row">
                   {name}
-                  {name === primary && <span class="quiet"> primary</span>}
+                  {name === primary && <span className="quiet"> primary</span>}
                 </th>
-                <td class="steps">
+                <td className="steps">
                   <button type="button" aria-label={`Less ${name}`} disabled={rank === 0} onClick={() => set(name, rank - 1)}>
                     −
                   </button>
@@ -60,7 +60,7 @@ export function Attributes({ game, member, numbers, change }: Props) {
                     +
                   </button>
                 </td>
-                <td class="total" tabIndex={0} {...hint(() => <SumCard name={name} sum={all} />)}>
+                <td className="total" tabIndex={0} {...hint(() => <SumCard name={name} sum={all} />)}>
                   {all.total}
                 </td>
               </tr>
@@ -105,10 +105,10 @@ export function Armor({ game, member, change }: Props) {
   const headgear = game.headgearOf(member);
   return (
     <section>
-      <div class="line">
+      <div className="line">
         <h3>Armor</h3>
         {!isSame && first && (
-          <button type="button" class="plain" onClick={everywhere}>
+          <button type="button" className="plain" onClick={everywhere}>
             Insignia of the head on all pieces
           </button>
         )}
@@ -122,13 +122,13 @@ export function Armor({ game, member, change }: Props) {
           choose={(name) => change({ ...member, headgear: name })}
         />
       ) : (
-        <p class="quiet">
+        <p className="quiet">
           {headgear
             ? `The headgear of heroes goes by the rune on it: one more rank in ${headgear}.`
             : "The headgear of heroes gives one more rank in the attribute of the rune on it. There is none yet."}
         </p>
       )}
-      <div class="pieces">
+      <div className="pieces">
         {PIECES.map((piece) => (
           <fieldset key={piece}>
             <legend>{PIECE_NAMES[piece]}</legend>
@@ -208,7 +208,7 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
     });
   };
   return (
-    <fieldset class="hand">
+    <fieldset className="hand">
       <legend>{label}</legend>
       <Choose
         label={`Weapon in the ${label.toLowerCase()}`}
@@ -220,8 +220,8 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
       />
       {held && weapon && (
         <>
-          <p class="quiet">{capital(wordsOfWeapon(weapon))}.</p>
-          <div class="two">
+          <p className="quiet">{capital(wordsOfWeapon(weapon))}.</p>
+          <div className="two">
             <Choose
               label="Needs"
               value={held.attribute}
@@ -242,7 +242,7 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
               choose={(rank) => put({ ...held, needs: Number(rank) })}
             />
           </div>
-          {less && <p class="less">{less}</p>}
+          {less && <p className="less">{less}</p>}
           {SLOTS.map((slot) => {
             const choices = game.upgradesFor(weapon, slot.kind).sort(byName).map(asChoice);
             if (choices.length === 0) return null;
@@ -258,7 +258,7 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
             );
           })}
           {weapon.damage && (
-            <label class="check">
+            <label className="check">
               <input
                 type="checkbox"
                 checked={held.customised}
@@ -294,9 +294,9 @@ export function Weapons(props: SetProps) {
       <h3>{member.otherSets.length > 0 ? `Weapon set ${set + 1}: ${wordsOfSet(now)}` : "Weapons"}</h3>
       {set > 0 && <Uses {...props} />}
       {set === 0 && member.otherSets.length > 0 && (
-        <p class="quiet">You attack with this set, and hold it whenever no other set is for the moment.</p>
+        <p className="quiet">You attack with this set, and hold it whenever no other set is for the moment.</p>
       )}
-      <div class="hands">
+      <div className="hands">
         <InHand
           {...props}
           label="Main hand"
@@ -305,7 +305,7 @@ export function Weapons(props: SetProps) {
           put={(main) => put({ main, off: needsBoth(main) ? null : now.off })}
         />
         {needsBoth(now.main) && !now.off ? (
-          <p class="quiet">Nothing fits beside a {now.main!.weapon}, which needs both hands.</p>
+          <p className="quiet">Nothing fits beside a {now.main!.weapon}, which needs both hands.</p>
         ) : (
           <InHand {...props} label="Off hand" held={now.off} weapons={game.facts.weapons.filter(isBeside)} put={(off) => put({ off })} />
         )}
@@ -322,14 +322,14 @@ export function SetTabs({ member, change, set, chooseSet }: Pick<SetProps, "memb
     chooseSet(otherSets.length + 1);
   };
   return (
-    <div class="sets">
+    <div className="sets">
       {[member, ...otherSets].map((it, at) => (
-        <button key={at} type="button" class="ghost" aria-pressed={at === set} title={wordsOfSet(it)} onClick={() => chooseSet(at)}>
+        <button key={at} type="button" className="ghost" aria-pressed={at === set} title={wordsOfSet(it)} onClick={() => chooseSet(at)}>
           Set {at + 1}
         </button>
       ))}
       {otherSets.length < MOST_SETS - 1 && (
-        <button type="button" class="ghost" aria-label="Add a weapon set" title="Add a weapon set" onClick={add}>
+        <button type="button" className="ghost" aria-label="Add a weapon set" title="Add a weapon set" onClick={add}>
           <Icon of="plus" />
         </button>
       )}
@@ -349,10 +349,10 @@ function Uses({ game, team, member, numbers, change, set, chooseSet }: SetProps)
   const isUsed = uses.length > 0 || bar.some((id) => skills.includes(id));
   const { health, energy, armor } = numbers;
   return (
-    <fieldset class="uses">
+    <fieldset className="uses">
       <legend>In a fight you take it for</legend>
       {USES.map((use) => (
-        <label key={use} class="check">
+        <label key={use} className="check">
           <input
             type="checkbox"
             checked={uses.includes(use)}
@@ -362,7 +362,7 @@ function Uses({ game, team, member, numbers, change, set, chooseSet }: SetProps)
         </label>
       ))}
       {bar.length > 0 && (
-        <div class="picks" role="group" aria-label="Skills that it is for">
+        <div className="picks" role="group" aria-label="Skills that it is for">
           <span>These skills:</span>
           {bar.map((id) => (
             <button
@@ -378,12 +378,12 @@ function Uses({ game, team, member, numbers, change, set, chooseSet }: SetProps)
           ))}
         </div>
       )}
-      {!isUsed && <p class="less">Nothing is chosen, so the simulation never takes this set.</p>}
-      <p class="quiet">
+      {!isUsed && <p className="less">Nothing is chosen, so the simulation never takes this set.</p>}
+      <p className="quiet">
         With it you have {health.total} health, {energy.total} energy and {armor.total} armor. With the first set it is {first.health.total},{" "}
         {first.energy.total} and {first.armor.total}.
       </p>
-      <button type="button" class="plain" onClick={remove}>
+      <button type="button" className="plain" onClick={remove}>
         Remove set {set + 1}
       </button>
     </fieldset>
@@ -402,7 +402,7 @@ export function PetOf({ game, member, change }: Props) {
   return (
     <section>
       <h3>Pet</h3>
-      <div class="hands">
+      <div className="hands">
         <Choose
           label="Animal"
           value={animal.name}
@@ -416,7 +416,7 @@ export function PetOf({ game, member, change }: Props) {
           choose={(name) => name && change({ ...member, pet: { ...member.pet, evolution: name } })}
         />
       </div>
-      <p class="quiet">
+      <p className="quiet">
         {pet.health} health, {evolution.damage.join(" to ")} {pet.damageType} damage with 12 ranks of Beast Mastery, one attack in {animal.attackTime} s
         {animal.eachFourthAttack && `, and each fourth one is ${animal.eachFourthAttack}`}.{" "}
         {animal.fasterMove > 0 ? `It walks ${animal.fasterMove}% faster than you.` : "It walks as fast as you."}

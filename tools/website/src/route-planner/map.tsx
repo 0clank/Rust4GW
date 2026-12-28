@@ -1,8 +1,6 @@
 // The map of the planner: the way, its steps, the foes, and a run that is watched.
 
-import type { TargetedPointerEvent } from "preact";
-import { memo } from "preact/compat";
-import { useMemo } from "preact/hooks";
+import { memo, useMemo, type PointerEvent as Pointed } from "react";
 import { useNow, type Clock } from "../build-editor/clock";
 import { placeOf, type Run } from "../build-editor/runs";
 import { Board, Dots, type Area, type Place } from "../site/board";
@@ -48,7 +46,7 @@ const circlesOf = (step: Step) =>
 const Land = memo(function Land({ outline, foes }: { outline: Outline; foes: readonly Point[] }) {
   return (
     <>
-      <path class="ground" d={outline.path} />
+      <path className="ground" d={outline.path} />
       <Dots at={foes} />
     </>
   );
@@ -95,14 +93,14 @@ export function Plan(props: PlanProps) {
     <>
       {!watched && step && circlesOf(step).map(({ at, range }, index) => {
         const [x, y] = place.at(...at);
-        return <circle key={index} class="reach" cx={x} cy={y} r={range * place.scale} />;
+        return <circle key={index} className="reach" cx={x} cy={y} r={range * place.scale} />;
       })}
-      {!watched && !colored && <polyline class="planned" points={path(place, line)} />}
-      {!watched && colored?.map(({ level, points }, index) => <polyline key={index} class={`gone is-${level}`} points={path(place, points)} />)}
+      {!watched && !colored && <polyline className="planned" points={path(place, line)} />}
+      {!watched && colored?.map(({ level, points }, index) => <polyline key={index} className={`gone is-${level}`} points={path(place, points)} />)}
       {watched && <Watched place={place} {...watched} />}
       {(() => {
         const [x, y] = place.at(...start);
-        return <rect class="start" x={x - 6} y={y - 6} width={12} height={12} rx={2} />;
+        return <rect className="start" x={x - 6} y={y - 6} width={12} height={12} rx={2} />;
       })()}
       {!watched && step && chosen !== null && handlesOf(step).map((it, index) => <Handle key={index} place={place} {...it} move={(next, isFirst) => props.move(chosen, next, isFirst)} />)}
       {pins.map((pin) => {
@@ -112,9 +110,9 @@ export function Plan(props: PlanProps) {
         // Above the handle that can be moved
         const isOwn = chosen !== null && pin.steps.includes(chosen);
         return (
-          <g key={pin.steps[0]} class={isOwn ? "pin is-chosen" : "pin"} transform={`translate(${x} ${isOwn ? y - 21 : y})`}>
+          <g key={pin.steps[0]} className={isOwn ? "pin is-chosen" : "pin"} transform={`translate(${x} ${isOwn ? y - 21 : y})`}>
             <rect x={-half} y={-12} width={2 * half} height={24} rx={12} />
-            <text text-anchor="middle" y={4.5}>
+            <text textAnchor="middle" y={4.5}>
               {text}
             </text>
           </g>
@@ -130,7 +128,7 @@ const NOBODY: Point[] = [];
 /** A point that can be moved. */
 function Handle({ place, at, moved, move }: { place: Place; at: Point; moved: (to: Point) => Step; move: (next: Step, isFirst: boolean) => void }) {
   const [x, y] = place.at(...at);
-  const hold = (event: TargetedPointerEvent<SVGGElement>) => {
+  const hold = (event: Pointed<SVGGElement>) => {
     if (event.button !== 0) return;
     // The map stays where it is
     event.stopPropagation();
@@ -138,7 +136,7 @@ function Handle({ place, at, moved, move }: { place: Place; at: Point; moved: (t
     own.setPointerCapture(event.pointerId);
     move(moved(at), true);
   };
-  const drag = (event: TargetedPointerEvent<SVGGElement>) => {
+  const drag = (event: Pointed<SVGGElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     event.stopPropagation();
     const { left, top } = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
@@ -146,8 +144,8 @@ function Handle({ place, at, moved, move }: { place: Place; at: Point; moved: (t
     move(moved([Math.round(toX), Math.round(toY)]), false);
   };
   return (
-    <g class="handle" onPointerDown={hold} onPointerMove={drag}>
-      <circle class="around" cx={x} cy={y} r={18} />
+    <g className="handle" onPointerDown={hold} onPointerMove={drag}>
+      <circle className="around" cx={x} cy={y} r={18} />
       <circle cx={x} cy={y} r={6} />
     </g>
   );
@@ -166,13 +164,13 @@ function Watched({ place, run, clock }: { place: Place; run: Run; clock: Clock }
   const health = run.looks.health[look]?.[0] ?? 0;
   return (
     <>
-      <polyline class="planned" points={[...gone, at.join(",")].join(" ")} />
+      <polyline className="planned" points={[...gone, at.join(",")].join(" ")} />
       {run.foes.map((foe, index) => {
         const [x, y] = place.at(...placeOf(foe, now));
         const isDead = foe.died !== null && foe.died <= now;
-        return <circle key={index} class={isDead ? "foe is-dead" : foe.aside ? "foe is-aside" : "foe"} cx={x} cy={y} r={isDead ? 3 : 4.5} />;
+        return <circle key={index} className={isDead ? "foe is-dead" : foe.aside ? "foe is-aside" : "foe"} cx={x} cy={y} r={isDead ? 3 : 4.5} />;
       })}
-      <circle class={`you is-${health > 0 ? levelOf(health) : "dead"}`} cx={at[0]} cy={at[1]} r={8} />
+      <circle className={`you is-${health > 0 ? levelOf(health) : "dead"}`} cx={at[0]} cy={at[1]} r={8} />
     </>
   );
 }

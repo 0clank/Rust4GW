@@ -40,6 +40,8 @@ button, input { font: inherit; color: inherit; }
 
 /* Areas */
 
+/* The parts of the page are in it, and stand in the grid of the body */
+#page { display: contents; }
 #site { grid-area: site; }
 #top { grid-area: top; display: flex; align-items: center; gap: 6px; padding: 0 10px; }
 #top h1 { margin-right: 8px; }

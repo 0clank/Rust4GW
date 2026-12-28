@@ -1,7 +1,6 @@
 // The map of a run: the ground, the way of the party, the foes, and who died where, at the time of the replay.
 
-import { memo } from "preact/compat";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Pointed } from "react";
 import { useNow, type Clock } from "./clock";
 import type { Game } from "./numbers";
 import { outlineOf } from "./outline";
@@ -38,9 +37,9 @@ const Land = memo(function Land({ ground, view, at }: { ground: Shape; view: Vie
     };
   }, [ground, at]);
   return (
-    <svg class="land" viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} aria-hidden="true">
-      <path class="pieces" d={pieces} />
-      <path class="edges" d={edges} />
+    <svg className="land" viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} aria-hidden="true">
+      <path className="pieces" d={pieces} />
+      <path className="edges" d={edges} />
     </svg>
   );
 });
@@ -89,38 +88,38 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
     `${team.members[member]?.name} died at ${timeOf(t)}, killed by ${by ?? "nobody"}${skill === 0 ? "" : ` with ${game.skillName(skill)}`}`;
 
   return (
-    <section class="pane ground" aria-label="Map">
-      <div class="head">
+    <section className="pane ground" aria-label="Map">
+      <div className="head">
         <h2>Map</h2>
         <small>{fight ? `fight ${run.fights.indexOf(fight) + 1} of ${run.fights.length}` : `${alive} of ${wanted.length} foes alive`}</small>
-        <label class="check last">
+        <label className="check last">
           <input type="checkbox" checked={withWay} onChange={(event) => setWithWay(event.currentTarget.checked)} />
           Way
         </label>
-        <label class="check">
+        <label className="check">
           <input type="checkbox" checked={withFoes} onChange={(event) => setWithFoes(event.currentTarget.checked)} />
           Foes
         </label>
-        <button type="button" class="ghost" disabled={isWhole} onClick={reset}>
+        <button type="button" className="ghost" disabled={isWhole} onClick={reset}>
           <Icon of="whole" />
           {part ? "Whole way" : "Whole map"}
         </button>
       </div>
-      <div class="map">
+      <div className="map">
         <Land ground={ground} view={view} at={at} />
         <svg
           ref={svg}
-          class={isWhole ? "" : "is-near"}
+          className={isWhole ? "" : "is-near"}
           viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
           role="img"
           aria-label={`The way of the party until ${timeOf(now)}. ${alive} foes are alive.`}
           {...moving}
         >
-          {withWay && <polyline class="way under" points={line(run.looks.at)} />}
-          {withWay && <polyline class="way" points={line(run.looks.at.slice(0, look + 1))} />}
+          {withWay && <polyline className="way under" points={line(run.looks.at)} />}
+          {withWay && <polyline className="way" points={line(run.looks.at.slice(0, look + 1))} />}
           {over && (
             <polyline
-              class="way of-foe"
+              className="way of-foe"
               points={line([
                 ...over.way.filter((it) => it[0] < Math.min(now, over.died ?? now)).map(([, x, y]): Place => [x, y]),
                 placeOf(over, now),
@@ -130,7 +129,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
           {ground.shrines.map((it, index) => {
             const [x, y] = at(it);
             return (
-              <path key={index} class="shrine" d={`M${x} ${y - 7 * pixel} l${6 * pixel} ${12 * pixel} h${-12 * pixel}Z`}>
+              <path key={index} className="shrine" d={`M${x} ${y - 7 * pixel} l${6 * pixel} ${12 * pixel} h${-12 * pixel}Z`}>
                 <title>Shrine</title>
               </path>
             );
@@ -143,7 +142,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
               return (
                 <circle
                   key={index}
-                  class={kind}
+                  className={kind}
                   cx={x}
                   cy={y}
                   r={(lives ? 4 : 2.8) * pixel}
@@ -156,25 +155,25 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
                 </circle>
               );
             })}
-          {fight && <circle class="here" cx={at(fight.at)[0]} cy={at(fight.at)[1]} r={16 * pixel} />}
+          {fight && <circle className="here" cx={at(fight.at)[0]} cy={at(fight.at)[1]} r={16 * pixel} />}
           {graves.map(({ at: place, deaths }, index) => {
             const [x, y] = at(place);
             const half = 5 * pixel;
             return (
               <g key={index}>
                 <title>{deaths.map(textOf).join("\n")}</title>
-                <path class="death" d={`M${x - half} ${y - half}l${2 * half} ${2 * half}m0 ${-2 * half}l${-2 * half} ${2 * half}`} />
+                <path className="death" d={`M${x - half} ${y - half}l${2 * half} ${2 * half}m0 ${-2 * half}l${-2 * half} ${2 * half}`} />
                 {deaths.length > 1 && (
-                  <text class="deaths" x={x + 8 * pixel} y={y + 4 * pixel} font-size={12 * pixel} stroke-width={3 * pixel}>
+                  <text className="deaths" x={x + 8 * pixel} y={y + 4 * pixel} fontSize={12 * pixel} strokeWidth={3 * pixel}>
                     {deaths.length}
                   </text>
                 )}
               </g>
             );
           })}
-          {here && <circle class="party" cx={at(here)[0]} cy={at(here)[1]} r={7 * pixel} />}
+          {here && <circle className="party" cx={at(here)[0]} cy={at(here)[1]} r={7 * pixel} />}
         </svg>
-        <div class="zoom">
+        <div className="zoom">
           <button type="button" aria-label="Closer" title="Closer" onClick={() => zoom(0.6)}>
             <Icon of="plus" />
           </button>
@@ -183,33 +182,33 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
           </button>
         </div>
       </div>
-      <ul class="legend">
+      <ul className="legend">
         <li>
-          <i class="party" /> Party
+          <i className="party" /> Party
         </li>
         <li>
-          <i class="foe" /> Foe
+          <i className="foe" /> Foe
         </li>
         <li>
-          <i class="foe dead" /> Killed
+          <i className="foe dead" /> Killed
         </li>
         {wanted.length < run.foes.length && (
           <li title="The bot leaves them alone.">
-            <i class="foe aside" /> Other foe
+            <i className="foe aside" /> Other foe
           </li>
         )}
         {byFoes > 0 && (
           <li
             title={`${count(byFoes, "foe")} ${byFoes === 1 ? "was" : "were"} killed by other foes. Armies at war begin to fight as soon as the party has both on its compass, even where it cannot walk to them.`}
           >
-            <i class="foe by-foes" /> {byFoes} killed by other foes
+            <i className="foe by-foes" /> {byFoes} killed by other foes
           </li>
         )}
         <li>
-          <i class="death" /> Death
+          <i className="death" /> Death
         </li>
         <li>
-          <i class="shrine" /> Shrine
+          <i className="shrine" /> Shrine
         </li>
       </ul>
     </section>
@@ -247,21 +246,29 @@ function useView(whole: View) {
       const height = (width * whole.height) / whole.width;
       return within({ x: it.x + (it.width - width) * x, y: it.y + (it.height - height) * y, width, height });
     });
+  const turn = useRef<(event: WheelEvent) => void>(() => {});
+  turn.current = (event) => {
+    event.preventDefault();
+    const { left, top, width, height } = svg.current!.getBoundingClientRect();
+    // The map is in the middle of its place
+    const x = 0.5 + ((event.clientX - left - width / 2) * pixel) / view.width;
+    const y = 0.5 + ((event.clientY - top - height / 2) * pixel) / view.height;
+    zoom(Math.exp(Math.sign(event.deltaY) * 0.2), x, y);
+  };
+  useEffect(() => {
+    const own = svg.current!;
+    const listen = (event: WheelEvent) => turn.current(event);
+    // React's own would let the page scroll as well
+    own.addEventListener("wheel", listen, { passive: false });
+    return () => own.removeEventListener("wheel", listen);
+  }, []);
   const moving = {
-    onWheel: (event: WheelEvent) => {
-      event.preventDefault();
-      const { left, top, width, height } = svg.current!.getBoundingClientRect();
-      // The map is in the middle of its place
-      const x = 0.5 + ((event.clientX - left - width / 2) * pixel) / view.width;
-      const y = 0.5 + ((event.clientY - top - height / 2) * pixel) / view.height;
-      zoom(Math.exp(Math.sign(event.deltaY) * 0.2), x, y);
-    },
-    onPointerDown: (event: PointerEvent) => {
+    onPointerDown: (event: Pointed) => {
       if (isWhole || event.button !== 0) return;
       held.current = { x: event.clientX, y: event.clientY, view };
       svg.current!.setPointerCapture(event.pointerId);
     },
-    onPointerMove: (event: PointerEvent) => {
+    onPointerMove: (event: Pointed) => {
       const from = held.current;
       if (!from) return;
       setView(within({ ...from.view, x: from.view.x - (event.clientX - from.x) * pixel, y: from.view.y - (event.clientY - from.y) * pixel }));

@@ -1,7 +1,6 @@
 // The start page: one search for everything, a tile for each tool, and what was done last.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState, type ReactNode } from "react";
 import { loadMeasured, type MeasuredMap } from "../measured/measured";
 import { openSearch, SIGNS } from "../site/bar";
 import type { Outline, Start } from "../site/data";
@@ -43,7 +42,7 @@ function useShown(): Shown | null {
   return shown;
 }
 
-const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ComponentChildren>> = {
+const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   "build-editor": ({ start }) => <TeamPreview skills={start.skills} />,
   "team-finder": ({ guide }) => guide && <RankingPreview guide={guide} />,
   "map-viewer": ({ start, ground }) => ground && <MapPreview ground={ground} foes={start.map.foes} />,
@@ -54,9 +53,9 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ComponentChildren>> = 
 
 function Tile({ tool, shown }: { tool: Tool; shown: Shown | null }) {
   return (
-    <a class="tile" href={linkTo(tool.key, null)}>
-      <div class="preview" aria-hidden="true">{shown && PREVIEWS[tool.key]?.(shown)}</div>
-      <div class="words">
+    <a className="tile" href={linkTo(tool.key, null)}>
+      <div className="preview" aria-hidden="true">{shown && PREVIEWS[tool.key]?.(shown)}</div>
+      <div className="words">
         <h3>
           <Sign of={SIGNS[tool.key]} size={17} />
           {tool.name}
@@ -77,14 +76,14 @@ const COUNTED: Partial<Record<ToolKey, { of: keyof Start["counts"]; many: string
 function DataTile({ tool, shown }: { tool: Tool; shown: Shown | null }) {
   const counted = COUNTED[tool.key];
   return (
-    <a class="tile of-data" href={linkTo(tool.key, null)}>
+    <a className="tile of-data" href={linkTo(tool.key, null)}>
       <h3>
         <Sign of={SIGNS[tool.key]} size={17} />
         {tool.name}
         {counted && shown && <small>{`${amount(shown.start.counts[counted.of])} ${counted.many}`}</small>}
       </h3>
       <p>{tool.what}</p>
-      <div class="symbols" aria-hidden="true">{SYMBOLS[tool.key]?.()}</div>
+      <div className="symbols" aria-hidden="true">{SYMBOLS[tool.key]?.()}</div>
     </a>
   );
 }
@@ -93,24 +92,24 @@ export function StartPage() {
   const shown = useShown();
   const [last] = useState(lastDone);
   return (
-    <main class="start">
-      <h1 class="unseen">Rust4GW</h1>
-      <button type="button" class="search" onClick={openSearch}>
+    <main className="start">
+      <h1 className="unseen">Rust4GW</h1>
+      <button type="button" className="search" onClick={openSearch}>
         <Sign of="search" size={19} />
         <span>{HINT}</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <div class="sections">
+      <div className="sections">
         {GROUPS.map(({ name, tools }) => (
-          <section key={name} class={`section with-${tools.length}`} aria-label={name}>
+          <section key={name} className={`section with-${tools.length}`} aria-label={name}>
             <h2>{name}</h2>
-            <div class="tiles">
+            <div className="tiles">
               {tools.map((tool) => (tool.key in COUNTED ? <DataTile key={tool.key} tool={tool} shown={shown} /> : <Tile key={tool.key} tool={tool} shown={shown} />))}
             </div>
           </section>
         ))}
       </div>
-      <section class="last" aria-label="Go on with">
+      <section className="last" aria-label="Go on with">
         {last.length > 0 && <h2>Go on with</h2>}
         {last.slice(0, 3).map((it) => (
           <a key={it.link} href={it.link}>

@@ -1,7 +1,6 @@
 // The small pieces that the whole page is made of: skills with their pictures, costs, bars, and the card beside the mouse.
 
-import type { ComponentChildren, TargetedFocusEvent, TargetedPointerEvent } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent as Focused, type PointerEvent as Pointed, type ReactNode } from "react";
 import { SkillTile, useSeen, useWiki } from "../site/ui";
 import type { Effect, Grows, Skill } from "./facts";
 import { type Game, type Numbers, type Sum } from "./numbers";
@@ -21,8 +20,8 @@ const SIGNS = {
 
 export function Sign({ of }: { of: Cost }) {
   return (
-    <svg class={`sign ${of}`} viewBox="0 0 16 16" aria-hidden="true">
-      <path d={SIGNS[of]} fill-rule="evenodd" />
+    <svg className={`sign ${of}`} viewBox="0 0 16 16" aria-hidden="true">
+      <path d={SIGNS[of]} fillRule="evenodd" />
     </svg>
   );
 }
@@ -59,7 +58,7 @@ export function Costs({ skill }: { skill: Skill }) {
   const box = useRef<HTMLSpanElement>(null);
   const isSeen = useSeen(box);
   return (
-    <span class="costs" ref={box}>
+    <span className="costs" ref={box}>
       <CostList prices={useWiki(skill.name, isSeen)?.costs ?? skill} />
     </span>
   );
@@ -92,7 +91,7 @@ export function SkillWords({ game, skill, numbers, team }: { game: Game; skill: 
   const rank = game.rankFor(skill.attribute, numbers, team);
   if (words) {
     return (
-      <p class="words">
+      <p className="words">
         {piecesOf(words).map((piece, at) =>
           typeof piece === "string" ? piece : <b key={at}>{atRank(piece, rank)}</b>,
         )}
@@ -100,7 +99,7 @@ export function SkillWords({ game, skill, numbers, team }: { game: Game; skill: 
     );
   }
   return (
-    <ul class="words">
+    <ul className="words">
       {skill.effects.map((effect, at) => (
         <EffectLine key={at} effect={effect} rank={effect.attribute ? game.rankFor(effect.attribute, numbers, team) : rank} />
       ))}
@@ -113,7 +112,7 @@ export function KindLine({ game, skill, numbers, team }: { game: Game; skill: Sk
   const kind = useWiki(skill.name)?.kind || (skill.elite ? `Elite ${skill.type}` : capital(skill.type));
   const attribute = skill.attribute ? `${skill.attribute} ${game.rankFor(skill.attribute, numbers, team)}` : "No attribute";
   return (
-    <p class="quiet">
+    <p className="quiet">
       {kind}
       {skill.pveOnly && ", only for PvE"}. {attribute}
     </p>
@@ -122,7 +121,7 @@ export function KindLine({ game, skill, numbers, team }: { game: Game; skill: Sk
 
 export function SkillCard(props: { game: Game; skill: Skill; numbers: Numbers; team: Team }) {
   return (
-    <div class="card">
+    <div className="card">
       <h4>{props.skill.name}</h4>
       <KindLine {...props} />
       <Costs skill={props.skill} />
@@ -133,7 +132,7 @@ export function SkillCard(props: { game: Game; skill: Skill; numbers: Numbers; t
 
 interface Hint {
   beside: DOMRect;
-  content: ComponentChildren;
+  content: ReactNode;
 }
 let show: (hint: Hint | null) => void = () => {};
 
@@ -141,19 +140,19 @@ let show: (hint: Hint | null) => void = () => {};
 export const closeHint = () => show(null);
 
 /** Shows more about something while the mouse is on it or while it has the focus. */
-export function hint(content: () => ComponentChildren) {
+export function hint(content: () => ReactNode) {
   const open = (on: EventTarget) => show({ beside: (on as Element).getBoundingClientRect(), content: content() });
   return {
-    onPointerEnter: (event: TargetedPointerEvent<Element>) => {
+    onPointerEnter: (event: Pointed<Element>) => {
       if (event.pointerType === "mouse") open(event.currentTarget);
     },
     onPointerLeave: () => show(null),
     onPointerDown: () => show(null),
     // A finger cannot stay on it. Buttons do something else then
-    onPointerUp: (event: TargetedPointerEvent<Element>) => {
+    onPointerUp: (event: Pointed<Element>) => {
       if (event.pointerType !== "mouse" && !(event.currentTarget instanceof HTMLButtonElement)) open(event.currentTarget);
     },
-    onFocus: (event: TargetedFocusEvent<Element>) => {
+    onFocus: (event: Focused<Element>) => {
       if (event.currentTarget.matches(":focus-visible")) open(event.currentTarget);
     },
     onBlur: () => show(null),
@@ -195,12 +194,12 @@ export function HintLayer() {
     watch.observe(own);
     return () => watch.disconnect();
   }, [now]);
-  return now && <div class="hint" role="tooltip" ref={box}>{now.content}</div>;
+  return now && <div className="hint" role="tooltip" ref={box}>{now.content}</div>;
 }
 
 export function SumCard({ name, sum }: { name: string; sum: Sum }) {
   return (
-    <table class="card sum">
+    <table className="card sum">
       <caption>{name}</caption>
       <tbody>
         {sum.parts.map((part, at) => (
@@ -209,7 +208,7 @@ export function SumCard({ name, sum }: { name: string; sum: Sum }) {
             <td>{part.points > 0 && at > 0 ? `+${part.points}` : part.points}</td>
           </tr>
         ))}
-        <tr class="total">
+        <tr className="total">
           <td>Together</td>
           <td>{sum.total}</td>
         </tr>
@@ -241,12 +240,12 @@ export function Choose(props: {
     </option>
   );
   return (
-    <label class="choose">
-      <span class={props.hidden ? "unseen" : ""}>{label}</span>
+    <label className="choose">
+      <span className={props.hidden ? "unseen" : ""}>{label}</span>
       <select
         value={value ?? ""}
         disabled={props.disabled}
-        class={value === null ? "none" : ""}
+        className={value === null ? "none" : ""}
         onChange={(event) => choose(event.currentTarget.value || null)}
       >
         {none !== undefined && <option value="">{none}</option>}
@@ -268,11 +267,11 @@ export function Choose(props: {
 }
 
 /** A number with a bar behind it, for columns that are compared. */
-export function Amount({ value, most, text }: { value: number; most: number; text: ComponentChildren }) {
+export function Amount({ value, most, text }: { value: number; most: number; text: ReactNode }) {
   return (
-    <span class="amount">
-      <span class="bar" style={{ width: `${most > 0 ? Math.max(0, Math.min(100, (100 * value) / most)) : 0}%` }} />
-      <span class="value">{text}</span>
+    <span className="amount">
+      <span className="bar" style={{ width: `${most > 0 ? Math.max(0, Math.min(100, (100 * value) / most)) : 0}%` }} />
+      <span className="value">{text}</span>
     </span>
   );
 }

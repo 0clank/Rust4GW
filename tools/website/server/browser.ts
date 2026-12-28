@@ -3,7 +3,6 @@
 
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -114,31 +113,24 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
   };
 }
 
-/** Sends one of them. The browser asks each time whether it has changed. */
-export async function sendFile(
-  files: (name: string) => Promise<Packed | null>,
-  name: string,
-  request: IncomingMessage,
-  response: ServerResponse,
-) {
-  let file: Packed | null;
+/** One of them for the browser, which asks each time whether it has changed. */
+export async function answerFile(files: (name: string) => Promise<Packed | null>, name: string, request: Request): Promise<Response> {
   try {
-    file = await files(name);
+    return answerPacked(await files(name), request);
   } catch (error) {
     const isMissing = name === "simulation.wasm" && (error as NodeJS.ErrnoException).code === "ENOENT";
     if (!isMissing) throw error;
-    const why = `The simulation for the browser is not built yet. Run "${BUILD}" in the folder of Rust4GW.`;
-    return response.writeHead(503, { "content-type": "text/plain; charset=utf-8" }).end(why);
+    return new Response(`The simulation for the browser is not built yet. Run "${BUILD}" in the folder of Rust4GW.`, { status: 503 });
   }
-  sendPacked(file, request, response);
 }
 
-export function sendPacked(file: Packed | null, request: IncomingMessage, response: ServerResponse) {
-  if (!file) return response.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("There is nothing here.");
-  response.setHeader("etag", file.tag);
-  response.setHeader("cache-control", "no-cache");
-  if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304).end();
+export const nothing = () => new Response("There is nothing here.", { status: 404 });
+
+export function answerPacked(file: Packed | null, request: Request): Response {
+  if (!file) return nothing();
+  const headers: Record<string, string> = { etag: file.tag, "cache-control": "no-cache" };
+  if (request.headers.get("if-none-match")?.includes(file.tag)) return new Response(null, { status: 304, headers });
   // Every browser that can play it can unpack this
-  response.writeHead(200, { "content-type": file.kind, "content-encoding": "gzip", "content-length": file.bytes.length });
-  response.end(file.bytes);
+  Object.assign(headers, { "content-type": file.kind, "content-encoding": "gzip", "content-length": String(file.bytes.length) });
+  return new Response(new Uint8Array(file.bytes), { headers });
 }

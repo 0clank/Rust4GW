@@ -1,7 +1,6 @@
 // Chooses the build that somebody plays: one of the own teams, a known one, or a code from the game.
 
-import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useState, type ReactNode } from "react";
 import type { Game } from "../build-editor/numbers";
 import type { Member } from "../build-editor/team";
 import type { PlayerBuild } from "../measured/known";
@@ -17,7 +16,7 @@ const STEP = 15;
 
 export function Bar({ game, member }: { game: Game; member: Member }) {
   return (
-    <span class="skills">
+    <span className="skills">
       {member.skills.map((id, slot) => {
         const skill = game.skills.get(id);
         return <SkillTile key={slot} name={skill?.name ?? ""} profession={skill?.profession ?? null} elite={skill?.elite ?? false} title={skill?.name} />;
@@ -30,7 +29,7 @@ export function Bar({ game, member }: { game: Game; member: Member }) {
 export function BuildLines({ game, build: { name, member } }: { game: Game; build: PlayerBuild }) {
   return (
     <>
-      <span class="build-name">
+      <span className="build-name">
         <ClassTile of={member.profession} />
         <b>{capital(name)}</b>
       </span>
@@ -41,9 +40,9 @@ export function BuildLines({ game, build: { name, member } }: { game: Game; buil
 
 /** The class buttons. */
 export const ClassButtons = ({ chosen, choose }: { chosen: string[]; choose: (classes: string[]) => void }) => (
-  <div class={chosen.length > 0 ? "classes is-chosen" : "classes"}>
+  <div className={chosen.length > 0 ? "classes is-chosen" : "classes"}>
     {CLASSES.map((it) => (
-      <button key={it} type="button" class={`of-${it}`} aria-pressed={chosen.includes(it)} aria-label={capital(it)} title={capital(it)} onClick={() => choose(toggled(chosen, it))}>
+      <button key={it} type="button" className={`of-${it}`} aria-pressed={chosen.includes(it)} aria-label={capital(it)} title={capital(it)} onClick={() => choose(toggled(chosen, it))}>
         {LETTERS[it]}
       </button>
     ))}
@@ -75,10 +74,10 @@ export function ChooseBuild({ game, players, yours, now, choose, close }: {
   const words = build || wrong ? "" : asked;
   const own = findBuilds(game, buildsIn(game, yours.map((it) => it.team)), words, classes);
   const known = findBuilds(game, knownBuilds(players), words, classes);
-  const list = (title: string, all: OwnBuild[], after?: ComponentChildren) => (
-    <section class="part">
+  const list = (title: string, all: OwnBuild[], after?: ReactNode) => (
+    <section className="part">
       <h3>{title}</h3>
-      <ul class="builds">
+      <ul className="builds">
         {all.map((it) => (
           <li key={it.key}>
             <button type="button" aria-current={it.key === now?.key ? "true" : undefined} onClick={() => choose(it)}>
@@ -92,20 +91,20 @@ export function ChooseBuild({ game, players, yours, now, choose, close }: {
   );
   return (
     <>
-      <div class="choose-head">
-        <button type="button" class="icon-only" aria-label="Back" onClick={close}>
+      <div className="choose-head">
+        <button type="button" className="icon-only" aria-label="Back" onClick={close}>
           <Sign of="left" size={16} />
         </button>
         <h3>What do you play?</h3>
       </div>
-      <label class="search-field">
+      <label className="search-field">
         <Sign of="search" size={16} />
         <input
           type="search"
           aria-label="A name, a skill, or a code from the game"
           placeholder="Name, skill or code"
-          autocomplete="off"
-          spellcheck={false}
+          autoComplete="off"
+          spellCheck={false}
           value={text}
           onInput={(event) => {
             setText(event.currentTarget.value);
@@ -113,9 +112,9 @@ export function ChooseBuild({ game, players, yours, now, choose, close }: {
           }}
         />
       </label>
-      {wrong && <p class="wrong">{`${wrong}.`}</p>}
+      {wrong && <p className="wrong">{`${wrong}.`}</p>}
       {build ? (
-        list("The build of this code", [build], build.gear && <p class="quiet">{`A code has no armor and no weapons, so you wear those of "${capital(build.gear)}".`}</p>)
+        list("The build of this code", [build], build.gear && <p className="quiet">{`A code has no armor and no weapons, so you wear those of "${capital(build.gear)}".`}</p>)
       ) : (
         <>
           <ClassButtons chosen={classes} choose={setClasses} />
@@ -124,7 +123,7 @@ export function ChooseBuild({ game, players, yours, now, choose, close }: {
               "Out of your builds",
               own,
               own.length === 0 && (
-                <p class="quiet">
+                <p className="quiet">
                   None yet. Whatever you save in the <a href={linkTo("build-editor", null)}>build editor</a> is here.
                 </p>
               ),
@@ -134,12 +133,12 @@ export function ChooseBuild({ game, players, yours, now, choose, close }: {
               "Known builds",
               known.slice(0, most),
               known.length > most && (
-                <button type="button" class="plain" onClick={() => setMost(most + STEP)}>
+                <button type="button" className="plain" onClick={() => setMost(most + STEP)}>
                   {`Show more of ${amount(known.length)}`}
                 </button>
               ),
             )}
-          {own.length + known.length === 0 && <p class="quiet">No build has all of that.</p>}
+          {own.length + known.length === 0 && <p className="quiet">No build has all of that.</p>}
         </>
       )}
     </>
