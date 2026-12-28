@@ -145,6 +145,10 @@ test("/best has the best teams overall, for as many people as one asks for", asy
   expect(it!.description!.match(/`\S+`/g)).toHaveLength(4);
   expect(it!.fields![0]!.value.split("\n")).toHaveLength(2);
   expect((await command("best", {})).embeds![0]!.description!.match(/`\S+`/g)).toHaveLength(8);
+  const [alone] = (await command("best", { people: "4", who: "heroes" })).embeds!;
+  expect(alone!.title).toBe("Best teams of 4, only the heroes, hard mode");
+  expect(alone!.description!.match(/`\S+`/g)).toHaveLength(3);
+  expect(alone!.description).not.toContain("You,");
   const none = await command("best", { people: "6", mode: "normal" });
   expect(none.content).toContain("teams of 6 in normal mode");
   expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard?size=6&mode=normal`);

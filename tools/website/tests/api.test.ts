@@ -163,6 +163,9 @@ test("the best teams overall come by size, with where they are good", async () =
   expect(data[0].members).toHaveLength(6);
   expect(data[0].maps.map((it: { map: string }) => it.map)).toContain("haiju-lagoon");
   expect(data[0].page).toMatch(/^https:\/\/builds\.example\.com\/leaderboard\?size=6&mode=hard&team=\w+$/);
+  const [alone] = (await get("/best-teams?size=6&player=false&limit=1")).data;
+  expect(alone.members).toHaveLength(5);
+  expect(alone.members.every((it: { skills: unknown[] }) => it.skills.length > 0)).toBe(true);
   expect((await ask("/best-teams?size=5")).status).toBe(400);
 });
 

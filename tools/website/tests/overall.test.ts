@@ -7,7 +7,7 @@ import { openOwn, type Store } from "../server/store/open";
 import { tested } from "../server/store/tables";
 import type { Team } from "../src/build-editor/team";
 import type { Outcome, Place } from "../src/leaderboard/leaderboard";
-import { bare, isBare, isForAll, pointsOn, ranked, sizeOf, sizeOfPlace, type Overall } from "../src/leaderboard/overall";
+import { bare, isBare, isForAll, pointsOn, ranked, sizeOf, sizeOfPlace, type Overall, type Size } from "../src/leaderboard/overall";
 import type { Result } from "../src/measured/results";
 import type { Known } from "../src/team-finder/known";
 import { game, hero, member, player, run, skill, team } from "./facts";
@@ -105,13 +105,13 @@ test("before anybody has simulated, the known teams that we have measured are ra
   // Whoever simulates one of them adds runs to the same one
   for (const [id, { team }] of teams) expect(idOfTeam(teamIn(game, WAJJUN, team)!), team.name).toBe(id);
   const all = await standings([], known, "v1");
-  for (const size of [8, 6, 4] as const) {
-    const { maps, ranked } = await overallOf(null, known, all, { size, isBare: false, mode: "hard" });
+  for (const [size, isBare] of [8, 6, 4].flatMap((size) => [[size, false], [size, true]] as [Size, boolean][])) {
+    const { maps, ranked } = await overallOf(null, known, all, { size, isBare, mode: "hard" });
     expect(ranked.length).toBeGreaterThan(5);
-    expect(ranked.every((it) => sizeOf(it) === size && it.name !== null && !teams.get(it.id)!.isBare)).toBe(true);
+    expect(ranked.every((it) => sizeOf(it) === size && it.name !== null && teams.get(it.id)!.isBare === isBare)).toBe(true);
     expect(ranked.map((it) => it.points)).toEqual(ranked.map((it) => it.points).sort((a, b) => b - a));
     expect(maps.map((id) => sizeOfPlace(game.facts.maps.find((it) => it.id === id && !it.farm)!))).toEqual(maps.map(() => size));
-    expect(await overallOf(null, known, all, { size, isBare: false, mode: "normal" })).toEqual({ maps: [], ranked: [] });
+    expect(await overallOf(null, known, all, { size, isBare, mode: "normal" })).toEqual({ maps: [], ranked: [] });
   }
 });
 
