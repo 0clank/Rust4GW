@@ -7,6 +7,7 @@ import { HandedOut, workFor, type Asking } from "../server/work";
 import type { Known } from "../src/team-finder/known";
 import { randomFrom } from "../src/team-finder/change";
 import type { Outcome, Work } from "../src/leaderboard/leaderboard";
+import { isBare } from "../src/leaderboard/overall";
 import { game } from "./facts";
 
 let store: Store;
@@ -54,17 +55,17 @@ test("whoever does well plays more, and in the end something new is tried", asyn
   const winner = idsOf(await ask())[2]!;
   let last: Work | null = null;
   const rounds = new Map<string, number>();
+  const names = namesOfKnown(known);
+  const isNew = ({ team }: Work["jobs"][number]) => !names.has(idOfTeam(team)) && !isBare(team);
   for (let round = 0; round < 60; round++) {
     last = await ask({ runs: 40 });
     for (const { team } of last!.jobs) rounds.set(idOfTeam(team), (rounds.get(idOfTeam(team)) ?? 0) + 1);
     await send(last!, (id) => (id === winner ? good : bad));
-    if (idsOf(last).some((it) => !namesOfKnown(known).has(it))) break;
+    if (last!.jobs.some(isNew)) break;
   }
   expect(rounds.get(winner)).toBe(30);
-  const names = namesOfKnown(known);
   expect([...rounds].filter(([id, runs]) => names.has(id) && runs === 2).length).toBeGreaterThan(5);
-  const unknown = last!.jobs.map((it) => it.team).find((it) => !names.has(idOfTeam(it)));
-  expect(unknown).toBeDefined();
+  expect(last!.jobs.some(isNew)).toBe(true);
 }, 60_000);
 
 test("it goes where the least is known", async () => {

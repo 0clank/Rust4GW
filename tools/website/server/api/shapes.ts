@@ -144,12 +144,13 @@ export const boardRow = z.strictObject({
   teams: whole.describe("How many teams are on the leaderboard"),
   page,
 });
+const member = z.strictObject({ profession: text, secondary: maybe, skills: z.array(z.strictObject({ id: whole, name: text })) });
 export const board = boardRow.extend({
   best: z
     .array(
       z.strictObject({
         rank: whole,
-        members: z.array(z.strictObject({ profession: text, secondary: maybe, skills: z.array(z.strictObject({ id: whole, name: text })) })).describe("The player first"),
+        members: z.array(member).describe("The player first"),
         withConsumables: z.boolean(),
         runs: whole,
         cleared: whole.describe("How many runs were won"),
@@ -169,3 +170,15 @@ export const listed = <T extends z.ZodType>(of: T) =>
     next: maybe.describe("The address of the next part, or `null` at the end"),
     data: z.array(of),
   });
+export const bestTeam = z.strictObject({
+  rank: whole,
+  points: z.number().describe("The mean of all maps. On each map the best team has 100, and one that needs twice as long has 50"),
+  members: z.array(member).describe("The player first, or only the heroes with `player=false`"),
+  withConsumables: z.boolean(),
+  runs: whole.describe("On all maps together"),
+  cleared: whole.describe("How many runs were won"),
+  seconds: z.number().nullable().describe("The mean of the runs that were won"),
+  deaths: z.number().describe("The mean of all runs"),
+  maps: z.array(z.strictObject({ map: slug, points: z.number(), runs: whole, cleared: whole, seconds: z.number().nullable(), deaths: z.number() })).describe("Where it has played"),
+  page,
+});

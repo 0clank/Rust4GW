@@ -255,6 +255,8 @@ function useText(chosen: Chosen): [string, (text: string) => void] {
 
 export function ListPage(props: {
   title: string;
+  /** Links to other lists of the same kind. */
+  ways?: ReactNode;
   hint: string;
   chosen: Chosen;
   chips: Chip[];
@@ -285,6 +287,7 @@ export function ListPage(props: {
     <main className="list-page">
       <div className="top">
         <h1>{props.title}</h1>
+        {props.ways}
         <label className="search-field">
           <Sign of="search" size={16} />
           <input type="search" aria-label={props.hint} placeholder={props.hint} autoComplete="off" spellCheck={false} value={text} onInput={(event) => write(event.currentTarget.value)} />

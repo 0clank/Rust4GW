@@ -73,7 +73,7 @@ export function ApiPage({ bot }: { bot: string | null }) {
               <section id="discord">
                 <h2>In Discord</h2>
                 <p>
-                  Our bot answers <code>/foe</code> with what a foe can do and drops, and <code>/team</code> with the best team for a map, with codes to paste into the game. It works in your server, and in your own messages if you add it to your account.
+                  Our bot answers <code>/foe</code> with what a foe can do and drops, <code>/team</code> with the best team for a map, and <code>/best</code> with the best teams overall, with codes to paste into the game. It works in your server, and in your own messages if you add it to your account.
                 </p>
                 <a className="button" href={bot}>
                   Add the bot to Discord

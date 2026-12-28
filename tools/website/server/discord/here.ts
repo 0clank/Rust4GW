@@ -3,10 +3,10 @@
 import type { KeyObject } from "node:crypto";
 import { loadMeasured } from "../../src/measured/measured.ts";
 import { SOURCES } from "../api/here.ts";
+import { anyTeam } from "../boards.ts";
 import { tally } from "../counting.ts";
 import { theGame } from "../game.ts";
 import { knownFor } from "../known.ts";
-import { testedTeam } from "../leaderboard.ts";
 import { theStore } from "../store/open.ts";
 import { answerDiscord, readKey } from "./bot.ts";
 import type { Knows } from "./commands.ts";
@@ -18,10 +18,8 @@ const KNOWS: Knows = {
   game: theGame,
   known: async () => knownFor(await theGame()),
   measured: async (map) => (await loadMeasured(map)) ?? null,
-  tested: async (id) => {
-    const store = await theStore();
-    return store && testedTeam(store, id);
-  },
+  overall: SOURCES.overall,
+  tested: async (id) => anyTeam(await theStore(), id),
 };
 
 interface Bot {

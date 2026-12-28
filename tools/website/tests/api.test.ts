@@ -5,8 +5,10 @@ import type { z } from "zod";
 import { answerApi, type Around } from "../server/api/api";
 import { ENDPOINTS, type Sources } from "../server/api/endpoints";
 import { openApi } from "../server/api/openapi";
-import { boardOf, collect, placesOf } from "../server/leaderboard";
+import { knownFor } from "../server/known";
+import { boardOf, collect, placesOf, sums } from "../server/leaderboard";
 import { Limit } from "../server/limits";
+import { overallOf, standings } from "../server/overall";
 import { preparedFiles } from "../server/prepared";
 import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
@@ -40,6 +42,10 @@ beforeAll(async () => {
     facts: async () => game.facts,
     places: () => placesOf(store, game, "v1", new Map()),
     board: (place) => boardOf(store, "v1", place, new Map()),
+    overall: async (which) => {
+      const known = await knownFor(game);
+      return overallOf(store, known, await standings(await sums(store), known, "v1"), which);
+    },
   };
 }, 120_000);
 beforeEach(() => {
@@ -147,6 +153,17 @@ test("a leaderboard says nothing about who has shared the team", async () => {
   expect(board.best).toMatchObject([{ rank: 1, runs: 6, cleared: 5, seconds: 1_500, members: [{ profession: "ritualist", skills: [{ name: "Signet of Spirits" }] }] }]);
   const all = JSON.stringify([board, await get("/leaderboards")]);
   expect(all).not.toMatch(/annabelle|secret|mail\.example/i);
+});
+
+test("the best teams overall come by size, with where they are good", async () => {
+  const { total, data } = await get("/best-teams?size=6&limit=2");
+  expect(total).toBeGreaterThan(5);
+  expect(data).toMatchObject([{ rank: 1 }, { rank: 2 }]);
+  expect(data[0].points).toBeGreaterThanOrEqual(data[1].points);
+  expect(data[0].members).toHaveLength(6);
+  expect(data[0].maps.map((it: { map: string }) => it.map)).toContain("haiju-lagoon");
+  expect(data[0].page).toMatch(/^https:\/\/builds\.example\.com\/leaderboard\?size=6&mode=hard&team=\w+$/);
+  expect((await ask("/best-teams?size=5")).status).toBe(400);
 });
 
 test("what has not changed is not sent again, and what is long comes packed", async () => {

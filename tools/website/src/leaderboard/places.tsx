@@ -1,28 +1,42 @@
-// All places with their best team: /leaderboard
+// All places with their best team: /leaderboard/maps
 
 import { useMemo, type ReactNode } from "react";
 import type { Game } from "../build-editor/numbers";
 import { List, ListPage, ModePart, modeChip, Part, Lines, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
 import { Classes } from "../measured/maps";
 import { better, NOTHING } from "../measured/results";
+import type { Mode } from "../build-editor/team";
 import type { MapOf } from "../site/data";
+import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, clock, count } from "../site/words";
 import { Help } from "./help";
 import type { PlaceRow } from "./leaderboard";
-import { linkToPlace, nameOfPlace, nameOfTeam, rateOf, sharesOf, tenths } from "./words";
+import { linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, sharesOf, tenths } from "./words";
 
 type Row = PlaceRow & { name: string; region: string | null; campaign: string | null; kind: Kind };
 type Kind = keyof typeof KINDS;
 const KINDS = { clear: "Maps to clear", mission: "Missions", farm: "Farms" };
 
-export const Share = ({ of }: { of: PlaceRow["best"] }): ReactNode =>
+export const Share = ({ of }: { of: Pick<NonNullable<PlaceRow["best"]>, "result"> | null }): ReactNode =>
   of && (
     <span className="rate-of">
       <span className={rateOf(of.result) >= 0.75 ? "bar" : "bar is-fair"} style={{ "--part": `${rateOf(of.result) * 100}%` }} />
       {sharesOf(of.result)}
     </span>
   );
+
+/** Between the best teams overall and those of each map. */
+export const Ways = ({ at, mode }: { at: "best" | "maps"; mode: Mode }) => (
+  <nav className="ways" aria-label="Leaderboards">
+    <a href={linkTo("leaderboard", null, { mode })} aria-current={at === "best" ? "page" : undefined}>
+      Best overall
+    </a>
+    <a href={linkToPlaces(mode)} aria-current={at === "maps" ? "page" : undefined}>
+      By map
+    </a>
+  </nav>
+);
 
 export function PlacesList({ rows: all, game, maps, chosen, failed }: { rows: readonly PlaceRow[] | null; game: Game | null; maps: readonly MapOf[]; chosen: Chosen; failed: string }) {
   const { address, set, mode } = chosen;
@@ -69,6 +83,7 @@ export function PlacesList({ rows: all, game, maps, chosen, failed }: { rows: re
   return (
     <ListPage
       title="Leaderboard"
+      ways={<Ways at="maps" mode={mode} />}
       hint="Map, mission or farm"
       chosen={chosen}
       chips={chips}

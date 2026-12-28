@@ -42,9 +42,11 @@ export interface About {
   version: string;
   backups: string;
   has: Overview["has"];
+  /** Teams that the server plays again on all maps. */
+  wanted?: ReadonlySet<string>;
 }
 
-export async function overview(store: Store, span: number, { version, backups, has }: About, now = Date.now()): Promise<Overview> {
+export async function overview(store: Store, span: number, { version, backups, has, wanted }: About, now = Date.now()): Promise<Overview> {
   const days = Array.from({ length: span }, (_, at) => dayOf(now - (span - 1 - at) * DAY));
   const from = new Date(`${days[0]!}T00:00:00Z`);
   const lately = new Date(now - WEEK);
@@ -60,7 +62,7 @@ export async function overview(store: Store, span: number, { version, backups, h
     store.select({ count: countDistinct(report.sharedId) }).from(report),
     store.select({ all: count(), current: sql<number>`count(*) filter (where ${run.version} = ${version})`.mapWith(Number) }).from(run),
     store.select({ count: count() }).from(tested),
-    checksIn(store, version),
+    checksIn(store, version, wanted),
     sumOfRecordings(store),
     store.execute(sql`select pg_database_size(current_database()) as size`),
     lastBackup(backups),

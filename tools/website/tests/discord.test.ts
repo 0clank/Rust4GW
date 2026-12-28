@@ -8,6 +8,7 @@ import { register } from "../server/discord/register";
 import { listed, plain, type Message } from "../server/discord/words";
 import { knownFor } from "../server/known";
 import { boardOf, collect, testedTeam } from "../server/leaderboard";
+import { measuredFor, overallOf, standings } from "../server/overall";
 import { preparedFiles } from "../server/prepared";
 import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
@@ -33,10 +34,14 @@ beforeAll(async () => {
   knows = {
     file: async <K extends keyof Files>(name: K) => kept.get(name) as Files[K],
     board: (place) => boardOf(store, "v1", place, new Map()),
+    overall: async (which) => {
+      const known = await knownFor(game);
+      return overallOf(null, known, await standings([], known, "v1"), which);
+    },
     game: async () => game,
     known: () => knownFor(game),
     measured: async (map) => (await loadMeasured(map)) ?? null,
-    tested: (id) => testedTeam(store, id),
+    tested: async (id) => (await measuredFor(await knownFor(game))).teams.get(id)?.team ?? testedTeam(store, id),
   };
 }, 120_000);
 beforeEach(async () => {
@@ -133,6 +138,18 @@ test("before anybody has simulated, /team has what we have measured, and in norm
   expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard/wajjun-bazaar?mode=normal`);
 });
 
+test("/best has the best teams overall, for as many people as one asks for", async () => {
+  const [it] = (await command("best", { people: "4" })).embeds!;
+  expect(it!.title).toBe("Best teams of 4, hard mode");
+  expect(it!.description).toMatch(/^\*\*.+\*\*: \d+\.\d points, \d+ of \d+ runs cleared/);
+  expect(it!.description!.match(/`\S+`/g)).toHaveLength(4);
+  expect(it!.fields![0]!.value.split("\n")).toHaveLength(2);
+  expect((await command("best", {})).embeds![0]!.description!.match(/`\S+`/g)).toHaveLength(8);
+  const none = await command("best", { people: "6", mode: "normal" });
+  expect(none.content).toContain("teams of 6 in normal mode");
+  expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard?size=6&mode=normal`);
+});
+
 test("a command that has gone, and one that fails, still get an answer", async () => {
   expect((await command("weather", {})).content).toContain("does not know");
   knows = { ...knows, board: async () => Promise.reject(new Error("the database is away")) };
@@ -157,6 +174,8 @@ test("Discord takes the answer for each foe and each place", async () => {
   const places = await best.suggest(quiet, "");
   expect(places.length).toBeGreaterThan(20);
   for (const { value } of places) look(await best.answer(quiet, { map: value }, HOME), value);
+  const overall = COMMANDS.find((it) => it.about.name === "best")!;
+  for (const people of ["8", "6", "4"]) for (const who of ["all", "heroes"]) look(await overall.answer(knows, { people, who }, HOME), `best ${people} ${who}`);
   expect(wrong).toEqual([]);
 }, 60_000);
 
@@ -172,7 +191,7 @@ test("the commands are told to Discord with the values for signing in", async ()
   expect(String(asked[0]!.init.body)).toBe("grant_type=client_credentials&scope=applications.commands.update");
   expect(asked[1]!.init.headers).toMatchObject({ authorization: "Bearer a token" });
   const commands = JSON.parse(String(asked[1]!.init.body)) as { name: string; description: string; options: { name: string; description: string }[] }[];
-  expect(commands.map((it) => it.name)).toEqual(["foe", "team"]);
+  expect(commands.map((it) => it.name)).toEqual(["foe", "team", "best"]);
   for (const it of commands.flatMap((it) => [it, ...it.options])) {
     expect(it.name).toMatch(/^[-_a-z0-9]{1,32}$/);
     expect(it.description.length).toBeLessThanOrEqual(100);

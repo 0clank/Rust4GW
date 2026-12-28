@@ -4,17 +4,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { answers } from "../../server/answers";
 import { withStore } from "../../server/asked";
-import { aboutNow, allPlaces, foundAt, oneBoard } from "../../server/boards";
+import { aboutNow, allPlaces, anyTeam, foundAt, oneBoard, overallNow } from "../../server/boards";
 import { tally } from "../../server/counting";
 import { theGame } from "../../server/game";
 import { knownFor } from "../../server/known";
-import { collect, MOST_SENT, senderOf, sent, testedTeam } from "../../server/leaderboard";
+import { collect, MOST_SENT, senderOf, sent } from "../../server/leaderboard";
 import { Limit } from "../../server/limits";
 import { refuse } from "../../server/refuse";
+import { theStore } from "../../server/store/open";
 import { visitor } from "../../server/visitor";
 import { HandedOut, workFor } from "../../server/work";
 import { MODES } from "../build-editor/team";
 import type { Board, PlaceRow } from "./leaderboard";
+import { SIZES, type OverallBoard } from "./overall";
 
 /** A fast computer plays a few in a second. */
 const sending = new Limit(6_000, 10);
@@ -52,9 +54,13 @@ export const askFound = createServerFn({ method: "GET" })
 
 /** One team, as text as well. */
 export const askTested = createServerFn({ method: "GET" })
-  .middleware([withStore])
   .validator(z.object({ id: z.string().max(40) }))
-  .handler(async ({ data: { id }, context: { store } }): Promise<string> => JSON.stringify(await testedTeam(store, id)));
+  .handler(async ({ data: { id } }): Promise<string> => JSON.stringify(await anyTeam(await theStore(), id)));
+
+/** The best teams overall. They are there without a database too. */
+export const askOverall = createServerFn({ method: "GET" })
+  .validator(z.object({ size: z.literal(SIZES), isBare: z.boolean(), mode: z.enum(MODES) }))
+  .handler(async ({ data }): Promise<OverallBoard> => overallNow(await theStore(), data));
 
 const out = new HandedOut();
 const asking = new Limit(120, 10);

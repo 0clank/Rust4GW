@@ -4,7 +4,8 @@
 import { z } from "zod";
 import type { Facts, Skill } from "../../src/build-editor/facts.ts";
 import type { Board, Place, PlaceRow } from "../../src/leaderboard/leaderboard.ts";
-import { nameOfPlace, slugOfPlace } from "../../src/leaderboard/words.ts";
+import { SIZES, type Overall, type OverallBoard } from "../../src/leaderboard/overall.ts";
+import { linkToBest, nameOfPlace, slugOfPlace } from "../../src/leaderboard/words.ts";
 import { slugOf, type Files, type Floor, type FoeOf, type Group, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf } from "../../src/site/data.ts";
 import { fileAddress, itemAddress, pictureAddress } from "../../src/site/wiki.ts";
 import * as shapes from "./shapes.ts";
@@ -18,6 +19,7 @@ export interface Sources {
   /** `null` while there is no database. */
   places: () => Promise<PlaceRow[] | null>;
   board: (place: Place) => Promise<Board | null>;
+  overall: (which: Overall) => Promise<OverallBoard>;
 }
 
 /** What the answer to one request is made with. */
@@ -135,6 +137,12 @@ const skillRow = (it: Skill): z.infer<typeof shapes.skillRow> => ({
 const boardRow = ({ origin }: Asked, maps: readonly MapOf[], it: PlaceRow): z.infer<typeof shapes.boardRow> => {
   const place = slugOfPlace(it, maps);
   return { place, name: it.farm ?? nameOfPlace(it, maps), map: it.map, mode: it.mode, kind: it.farm ? "farm" : "map", runs: it.runs, teams: it.teams, page: `${origin}/leaderboard/${place}?mode=${it.mode}` };
+};
+const tenth = (value: number) => Math.round(value * 10) / 10;
+/** What the members of a team have. Not who shares it or how it is called there: nothing about users is in here. */
+const membersOf = (skills: readonly Skill[], members: Board["placed"][number]["members"]) => {
+  const names = new Map(skills.map((it) => [it.id, it.name]));
+  return members.map((it) => ({ profession: it.profession, secondary: it.secondary, skills: it.skills.filter((id) => id !== 0).map((id) => ({ id, name: names.get(id) ?? "" })) }));
 };
 async function placesIn({ from }: Asked): Promise<PlaceRow[]> {
   const all = await from.places();
@@ -436,11 +444,9 @@ export const ENDPOINTS: readonly Endpoint[] = [
       const place = all.find((it) => it.mode === mode && slugOfPlace(it, maps) === slugOf(key));
       const board = place && (await asked.from.board({ map: place.map, farm: place.farm, mode: place.mode }));
       if (!board) throw new NotThere(`"${key}" cannot be simulated in ${mode} mode.`);
-      const names = new Map(skills.map((it) => [it.id, it.name]));
-      // Not who shares a team or how it is called there: nothing about users is in here
       const best = board.placed.map(({ members, isHelped, result, isEarlier }, at) => ({
         rank: at + 1,
-        members: members.map((it) => ({ profession: it.profession, secondary: it.secondary, skills: it.skills.filter((id) => id !== 0).map((id) => ({ id, name: names.get(id) ?? "" })) })),
+        members: membersOf(skills, members),
         withConsumables: isHelped,
         runs: result.runs,
         cleared: result.cleared,
@@ -449,6 +455,34 @@ export const ENDPOINTS: readonly Endpoint[] = [
         earlierVersion: isEarlier,
       }));
       return { ...boardRow(asked, maps, place), best };
+    },
+  }),
+  list({
+    path: "/best-teams",
+    group: "Leaderboards",
+    what: "The best teams overall in our simulation, whatever the map",
+    query: {
+      size: z.enum(SIZES.map(String)).default("8").describe("How many people a team has"),
+      player: z.stringbool().default(true).describe("Without the player, only the heroes count: the player has no skills and no gear"),
+      mode: z.enum(["normal", "hard"]).default("hard").describe("Which mode"),
+    },
+    shape: shapes.bestTeam,
+    example: "/best-teams?size=4",
+    async answer({ from, origin }, _, { size, player, mode }) {
+      const which: Overall = { size: SIZES.find((it) => `${it}` === size) ?? SIZES[0], isBare: !player, mode };
+      const [{ ranked }, { maps }, { skills }] = await Promise.all([from.overall(which), from.file("maps"), from.facts()]);
+      return ranked.map(({ id, points, members, isHelped, result, on }, at) => ({
+        rank: at + 1,
+        points: tenth(points),
+        members: membersOf(skills, player ? members : members.slice(1)),
+        withConsumables: isHelped,
+        runs: result.runs,
+        cleared: result.cleared,
+        seconds: result.seconds && tenth(result.seconds),
+        deaths: tenth(result.deaths),
+        maps: on.map((it) => ({ map: slugOfPlace({ map: it.map, farm: null }, maps), points: tenth(it.points), runs: it.result.runs, cleared: it.result.cleared, seconds: it.result.seconds && tenth(it.result.seconds), deaths: tenth(it.result.deaths) })),
+        page: `${origin}${linkToBest(which, id)}`,
+      }));
     },
   }),
 ];

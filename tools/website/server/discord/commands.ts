@@ -4,20 +4,21 @@ import { templateOf } from "../../src/build-editor/rules.ts";
 import { MODES, readTeam, type Mode, type Team } from "../../src/build-editor/team.ts";
 import type { Game } from "../../src/build-editor/numbers.ts";
 import type { Place } from "../../src/leaderboard/leaderboard.ts";
-import { nameOfPlace, nameOfTeam, sharesOf, slugOfPlace, tenths } from "../../src/leaderboard/words.ts";
+import { SIZES, type Overall } from "../../src/leaderboard/overall.ts";
+import { linkToBest, linkToPlaces, nameOfPlace, nameOfTeam, sharesOf, slugOfPlace, tenths } from "../../src/leaderboard/words.ts";
 import { shortOf } from "../../src/measured/links.ts";
 import type { MeasuredMap } from "../../src/measured/measured.ts";
 import type { Result } from "../../src/measured/results.ts";
 import { slugOf, type FoeOf, type MapOf } from "../../src/site/data.ts";
 import { fileAddress } from "../../src/site/wiki.ts";
-import { capital, clock, LETTERS } from "../../src/site/words.ts";
+import { capital, clock, count, LETTERS } from "../../src/site/words.ts";
 import type { Known } from "../../src/team-finder/known.ts";
 import { teamsFor } from "../../src/team-finder/teams.ts";
 import type { Sources } from "../api/endpoints.ts";
 import { links, listed, MOST_CHOICES, MOST_IN_TEXT, ONLY_FOR_YOU, plain, type Message } from "./words.ts";
 
 /** Where the bot reads everything. */
-export interface Knows extends Pick<Sources, "file" | "board"> {
+export interface Knows extends Pick<Sources, "file" | "board" | "overall"> {
   game: () => Promise<Game>;
   known: () => Promise<Known>;
   /** What we have measured on a map, by its slug. */
@@ -40,6 +41,7 @@ interface Command {
 
 const COLOR = 0x6fd6bb;
 const TEXT = 3;
+const HEROES = "heroes";
 
 const onlyYou = (content: string, buttons?: [label: string, url: string][]): Message => ({ content, flags: ONLY_FOR_YOU, ...(buttons ? { components: links(buttons) } : {}) });
 
@@ -154,12 +156,12 @@ async function bestTeams(knows: Knows, game: Game, { slug, ...place }: Place & {
 
 const resultOf = (it: Result) => [`${sharesOf(it)} runs cleared`, ...(it.seconds ? [clock(it.seconds)] : []), `${tenths(it.deaths)} deaths in a run`].join(", ");
 
-function linesOf(game: Game, { members }: Team): string {
-  const lines = members.map((it, at) => {
+function linesOf(game: Game, members: Team["members"]): string {
+  const lines = members.map((it) => {
     const own = it.skills.flatMap((id) => game.skills.get(id) ?? []);
     const first = own.find((one) => one.elite) ?? own[0];
     const classes = [it.profession, it.secondary].flatMap((one) => (one ? [LETTERS[one]] : [])).join("/");
-    return `${at === 0 ? "You" : "Hero"}, ${classes}: **${first ? plain(first.name) : "no skills"}**\n\`${templateOf(game, it)}\``;
+    return `${it.hero === null ? "You" : "Hero"}, ${classes}: **${first ? plain(first.name) : "no skills"}**\n\`${templateOf(game, it)}\``;
   });
   return listed(lines, MOST_IN_TEXT - 300, "\n");
 }
@@ -180,7 +182,7 @@ const team: Command = {
   async answer(knows, { map = "", mode: wanted }, origin) {
     const { places, game } = await placesIn(knows);
     const place = chosen(places, map, (one) => one.slug);
-    if (!place) return onlyYou(`We cannot simulate "${plain(map.slice(0, 100))}" yet.`, [["All places that we can", `${origin}/leaderboard`]]);
+    if (!place) return onlyYou(`We cannot simulate "${plain(map.slice(0, 100))}" yet.`, [["All places that we can", `${origin}${linkToPlaces()}`]]);
     const mode = [wanted, "hard", ...place.modes].flatMap((it) => place.modes.find((one) => one === it) ?? [])[0]!;
     const all = await bestTeams(knows, game, { map: place.map, farm: place.farm, mode, slug: place.slug }, origin);
     const page = `${origin}/leaderboard/${place.slug}?mode=${mode}`;
@@ -191,7 +193,7 @@ const team: Command = {
         {
           title: `${place.name}, ${mode} mode`.slice(0, 256),
           url: page,
-          description: `**${plain(best.name)}**: ${resultOf(best.result)}\n\n${linesOf(game, best.team)}`,
+          description: `**${plain(best.name)}**: ${resultOf(best.result)}\n\n${linesOf(game, best.team.members)}`,
           ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${plain(it.name)}](${it.address}): ${resultOf(it.result)}`).join("\n") }] } : {}),
           color: COLOR,
           footer: { text: "From our simulation, which is not the game itself. You can paste the codes into the game" },
@@ -202,4 +204,44 @@ const team: Command = {
   },
 };
 
-export const COMMANDS: readonly Command[] = [foe, team];
+// /best
+
+const best: Command = {
+  about: {
+    name: "best",
+    description: "The best teams overall in our simulation, whatever the map",
+    options: [
+      { type: TEXT, name: "people", description: "8 if you choose nothing", choices: SIZES.map((it) => ({ name: `${it} people`, value: `${it}` })) },
+      { type: TEXT, name: "who", description: "With the player's build if you choose nothing", choices: [{ name: "With the player's build", value: "all" }, { name: "Only the heroes", value: HEROES }] },
+      { type: TEXT, name: "mode", description: "Hard mode if you choose nothing", choices: MODES.map((it) => ({ name: `${capital(it)} mode`, value: it })) },
+    ],
+  },
+  suggest: async () => [],
+  async answer(knows, { people, who, mode: wanted }, origin) {
+    const which: Overall = { size: SIZES.find((it) => `${it}` === people) ?? SIZES[0], isBare: who === HEROES, mode: wanted === "normal" ? "normal" : "hard" };
+    const [game, { maps, ranked }] = await Promise.all([knows.game(), knows.overall(which)]);
+    const [first, ...others] = ranked.slice(0, SHOWN_TEAMS);
+    const page = `${origin}${linkToBest(which)}`;
+    const read = first && readTeam(game.basics, await knows.tested(first.id));
+    if (!read) return onlyYou(`Nobody has simulated enough teams of ${which.size} in ${which.mode} mode yet. You can change that: open the page, and let your browser help.`, [["Help simulate", page]]);
+    const own = <T>(members: readonly T[]) => (which.isBare ? members.slice(1) : [...members]);
+    // As with /team, what people call their teams stays on the website
+    const nameOf = ({ name, by, members }: (typeof ranked)[number]) => plain(nameOfTeam({ name: by === null ? name : null, members: own(members) }));
+    const pointsOf = ({ points, result }: (typeof ranked)[number]) => `${points.toFixed(1)} points, ${resultOf(result)}`;
+    return {
+      embeds: [
+        {
+          title: `Best teams of ${which.size}${which.isBare ? ", only the heroes" : ""}, ${which.mode} mode`,
+          url: page,
+          description: `**${nameOf(first)}**: ${pointsOf(first)}\n\n${linesOf(game, own(read.members))}`,
+          ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${nameOf(it)}](${origin}${linkToBest(which, it.id)}): ${pointsOf(it)}`).join("\n") }] } : {}),
+          color: COLOR,
+          footer: { text: `From our simulation of ${count(maps.length, "map")}, which is not the game itself. You can paste the codes into the game` },
+        },
+      ],
+      components: links([["See the whole team", `${origin}${linkToBest(which, first.id)}`], ["All teams", page]]),
+    };
+  },
+};
+
+export const COMMANDS: readonly Command[] = [foe, team, best];

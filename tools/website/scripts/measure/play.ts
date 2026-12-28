@@ -3,6 +3,7 @@
 //   npm run measure                plays what is missing on all maps, for hours, and sums it up
 //   npm run measure -- 239 198     only these maps
 //   npm run measure -- --players   plays all builds for the player with the same heroes instead
+//   npm run measure -- --heroes    plays the heroes of the known teams with a player who has nothing, for the best teams overall
 //   npm run measure -- --sum       only sums up what is there
 //
 // What it played is kept in logs/measured, so that it can stop and go on. Delete that folder after a change of the simulation.
@@ -18,12 +19,17 @@ import { readFacts } from "../../server/facts";
 import { programIn } from "../../server/simulate";
 import type { Experiments } from "../../src/build-editor/experiments";
 import experiments from "../../src/build-editor/experiments.json";
+import type { GameMap } from "../../src/build-editor/facts";
 import { Game } from "../../src/build-editor/numbers";
 import { better } from "../../src/measured/results";
-import type { MeasuredPlayer, Overview, Players } from "../../src/measured/measured";
+import { bare, sizeOf, sizeOfPlace } from "../../src/leaderboard/overall";
+import { signOfTeam } from "../../src/leaderboard/leaderboard";
+import type { MeasuredHeroes, MeasuredPlayer, Overview, Players } from "../../src/measured/measured";
+import overviewOfTeams from "../../src/measured/overview.json";
 import presets from "../../src/build-editor/presets.json";
 import type { Presets } from "../../src/build-editor/presets";
 import type { Line } from "../../src/build-editor/runs";
+import { teamsFor } from "../../src/team-finder/teams";
 import { candidates, mostOn, playerBuilds, smaller, type Candidate, type PlayerBuild, type Worth } from "../../src/measured/known";
 import { keptOf, sumOfFoes, sumOfMap, sumOfTeam, type Kept, type PlayedTeam } from "../../src/measured/sums";
 
@@ -146,6 +152,57 @@ function sumOfPlayers(game: Game, slugs: ReadonlyMap<number, string>): Players {
   return { maps: TRIED_ON.map((it) => slugs.get(it) ?? String(it)), builds };
 }
 
+// The heroes alone
+
+/** The better half of each size plays more, on all of its maps alike, so that nobody is ahead by one lucky map. */
+const HERO_ROUNDS = [
+  { teams: Number.POSITIVE_INFINITY, runs: 1 },
+  { teams: 16, runs: 4 },
+  { teams: 8, runs: 10 },
+];
+const heroKey = (key: string) => `heroes-${key}`;
+
+/** On each map the known teams of its size, each set of heroes once, with a player who has nothing. */
+function heroesOn(game: Game, place: GameMap): Candidate[] {
+  const known = { game, presets: presets as unknown as Presets, experiments: experiments as unknown as Experiments, overview: overviewOfTeams as unknown as Overview, players: null };
+  const seen = new Set<string>();
+  return teamsFor(known, place, "hard").flatMap(({ key, team }) => {
+    const own = bare(team);
+    const sign = signOfTeam(own);
+    if (sizeOf(own) !== sizeOfPlace(place) || seen.has(sign)) return [];
+    seen.add(sign);
+    return [{ key, team: own }];
+  });
+}
+
+async function playHeroes(game: Game, places: GameMap[]) {
+  for (const [size, own] of Map.groupBy(places, sizeOfPlace)) {
+    const teams = own.map((place) => ({ map: place.id, all: heroesOn(game, place) }));
+    let left = teams[0]!.all.map((it) => it.key);
+    for (const { teams: most, runs } of HERO_ROUNDS) {
+      left = left.slice(0, most);
+      await inParallel(teams.flatMap(({ map, all }) => all.filter((it) => left.includes(it.key)).map((it) => ({ map, ...it, key: heroKey(it.key) }))), async ({ map, ...it }) => void (await play(game, map, it, runs)));
+      const ranks = new Map(left.map((key) => [key, mean(own.map(({ id }) => rank(played(id, heroKey(key)))))]));
+      left.sort((a, b) => ranks.get(a)! - ranks.get(b)!);
+      console.log(`heroes of ${size}: ${left.length} times ${runs} runs on ${own.length} maps, best: ${left.slice(0, 3).join(", ")}`);
+    }
+  }
+}
+
+const sumOfHeroes = (game: Game, places: GameMap[], slugs: ReadonlyMap<number, string>): MeasuredHeroes =>
+  Object.fromEntries(
+    places.map((place) => [
+      slugs.get(place.id) ?? String(place.id),
+      heroesOn(game, place)
+        .map(({ key, team }) => {
+          const { runs, cleared, deaths, seconds, left } = sumOfTeam({ key, name: team.name, classes: [], runs: played(place.id, heroKey(key)) });
+          return { key, runs, cleared, deaths, seconds, left };
+        })
+        .filter((it) => it.runs > 0)
+        .sort((a, b) => better(a, b) || a.key.localeCompare(b.key)),
+    ]),
+  );
+
 /** Those that have played, with what they did. */
 const readTeams = (map: number, teams: Candidate[]): PlayedTeam[] =>
   teams.map(({ key, team, from }) => ({
@@ -176,7 +233,10 @@ async function main() {
     );
   const isPlayers = words.includes("--players");
   if (isPlayers) await playPlayers(game);
-  for (const map of onlySums || isPlayers ? [] : order) {
+  const isHeroes = words.includes("--heroes");
+  const whole = places.filter((it) => !it.onlyPart);
+  if (isHeroes) await playHeroes(game, whole);
+  for (const map of onlySums || isPlayers || isHeroes ? [] : order) {
     const start = Date.now();
     let teams = teamsOn(map);
     for (const { teams: first, runs } of ROUNDS) {
@@ -191,6 +251,9 @@ async function main() {
 
   const [groups, { maps: known }] = await Promise.all([readGroups(home), readDatabase(home)]);
   const slugs = new Map(known.maps.map((it) => [it.id, it.slug]));
+  const heroes = sumOfHeroes(game, whole, slugs);
+  if (Object.values(heroes).some((it) => it.length > 0)) save("heroes.json", heroes);
+  if (isHeroes) return;
   const nameOf = (skill: number) => game.skillName(skill);
   const done = maps.flatMap((map) => {
     const teams = readTeams(map, teamsOn(map)).filter((it) => it.runs.length > 0);

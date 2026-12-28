@@ -37,6 +37,12 @@ export const costOf = (run: Run) => {
   return Math.round(lengthOf(run) + deaths * FOR_A_DEATH + (cleared ? 0 : FOR_FAILING + left * FOR_A_FOE));
 };
 
+/** The same for the runs of a team together. Nobody knows how long the failed ones took, so they count as `usual`. */
+export function costOfAll({ runs, cleared, deaths, seconds, left }: Result, usual: number): number {
+  const rate = cleared / Math.max(1, runs);
+  return rate * (seconds ?? 0) + (1 - rate) * (usual + FOR_FAILING) + deaths * FOR_A_DEATH + left * FOR_A_FOE;
+}
+
 export const mean = (all: readonly number[]) => all.reduce((sum, it) => sum + it, 0) / Math.max(1, all.length);
 const spread = (all: readonly number[]) => all.reduce((sum, it) => sum + (it - mean(all)) ** 2, 0) / Math.max(1, all.length - 1) / all.length;
 

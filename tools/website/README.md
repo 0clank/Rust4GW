@@ -14,7 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
-| `/leaderboard` | [Leaderboards](#leaderboards), and `/leaderboard/wajjun-bazaar?mode=hard` is that of one map |
+| `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
@@ -86,11 +86,24 @@ the player and the team. The best teams of each map, mission and farm come from 
   and the skills (`server/version.ts`). After a change, the server plays the first two runs of the best teams again. If both end the same,
   all runs of the team belong to the new version too. Until then, or if they do not, the line says "earlier version".
 - **"Help simulate"** lets a browser play for others for as long as somebody lets it. `server/work.ts` chooses what: the place with the fewest runs, and
-  there first the teams that were good before the simulation has changed, then known and shared teams that nobody has tried, then more runs of the
-  best ones, and in the end changes of the best three.
+  there first the teams that were good before the simulation has changed, then known and shared teams that nobody has tried, then those that are good
+  overall and have hardly played there, then more runs of the best ones, and in the end changes of the best three.
 - **Who uses it**: the team finder has the ten best teams of a map that it does not know, and takes the result of a known team from here once there are as
   many runs as we have measured.
-- **What stays**: the best 100 teams of each place. `tidy` in `server/leaderboard.ts` deletes the others each hour.
+- **What stays**: the best 100 teams of each place, and the best teams overall. `tidy` in `server/leaderboard.ts` deletes the others each hour.
+
+### The best teams overall
+
+`/leaderboard?size=6&who=heroes&mode=hard` compares teams on all maps for as many people. `src/leaderboard/overall.ts` has the rules, and
+`server/overall.ts` makes the lists.
+
+- **Points**: on each map, the best team has 100, and one that needs twice as long has 50. A death counts as a minute, and a failed run as 30 minutes
+  more and 30 seconds for each foe that is left. The points of a team are the average of all maps.
+- **Which maps**: those that one clears as a whole. A team needs half of them, and one that is missing counts like its worst one.
+- **Without the player's build**: the player has no skills and no gear, which is the same for all teams, so that only the heroes make a difference.
+  These teams are on no other leaderboard, and the team finder never hears of them.
+- **Where the results are from**: in hard mode what we have measured ([Measured teams](#measured-teams)), and what visitors simulate once there are as
+  many runs and the server has played some of them again. In normal mode there is only what visitors simulate.
 
 With `npm run dev` nothing is sent, because there `mcp simulate` plays.
 
@@ -109,7 +122,7 @@ account. The two databases can be loaded as a whole. `/api` explains each part a
 
 ## Discord bot
 
-`/foe` says what a foe can do, what it drops and where it is, and `/team` has the best three teams for a map, with codes to paste into the game. It is
+`/foe` says what a foe can do, what it drops and where it is, `/team` has the best three teams for a map, and `/best` those overall, with codes to paste into the game. It is
 no program of its own: Discord sends each command to `/api/discord`, and `server/discord/bot.ts` checks that it is from there. How to switch it on is
 in [hosting.md](../../docs/hosting.md#the-bot-in-discord).
 
@@ -201,6 +214,7 @@ has nothing else to do. It takes two hours, and goes on where it was stopped:
 cargo build -p mcp --release
 rm -r ../../logs/measured      # the runs from before the change
 npm run measure -- --players   # builds for the player, for the team finder
+npm run measure -- --heroes    # the heroes alone, for the best teams overall. It takes two hours as well
 npm run measure                # or for some maps only, by number: npm run measure -- 239 198
 ```
 

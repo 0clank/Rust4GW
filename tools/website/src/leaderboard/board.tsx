@@ -2,20 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Game } from "../build-editor/numbers";
-import { readTeam, type Mode, type Team } from "../build-editor/team";
+import type { Mode } from "../build-editor/team";
 import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
 import { linkTo, setAddress } from "../site/now";
 import { Sign, SkillTile } from "../site/ui";
 import { capital, clock, count } from "../site/words";
-import { Bar as SkillBar } from "../team-finder/choose";
-import { OpenButton } from "../team-finder/open";
-import { askBoard, askTested } from "./calls";
+import { askBoard } from "./calls";
 import { Help } from "./help";
 import { LEAST_CHECKED, LEAST_RUNS, type Board, type Place, type Placed } from "./leaderboard";
-import { Share } from "./places";
+import { Opened } from "./opened";
+import { Share, Ways } from "./places";
 import { skillsOf } from "./skills";
-import { linkToPlace, nameOfPlace, nameOfTeam, rateOf, tenths } from "./words";
+import { linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, tenths } from "./words";
 
 /** Lines before "Show all". */
 const SHOWN = 20;
@@ -46,6 +45,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
   return (
     <main className="leaderboard">
       <div className="main">
+        <Ways at="maps" mode={place.mode} />
         <section className="pane" aria-label="Teams">
           <div className="head">
             <h1>{`${nameOfPlace(place, maps)}, ${place.mode} mode`}</h1>
@@ -151,7 +151,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
               </li>
             )}
             <li>
-              <a href={linkTo("leaderboard", null, { mode: place.mode })}>
+              <a href={linkToPlaces(place.mode)}>
                 <Sign of="podium" size={18} />
                 <span>
                   <b>All leaderboards</b>
@@ -167,7 +167,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
 }
 
 function TeamLine({ placed, rank, isOpen, choose, game, place }: { placed: Placed; rank: number | null; isOpen: boolean; choose: (id: string | null) => void; game: Game; place: Place }) {
-  const { id, members, result, by, shared, isHelped, isEarlier } = placed;
+  const { id, members, result, by, isHelped, isEarlier } = placed;
   const notes = [...(isHelped ? ["with consumables"] : []), ...(isEarlier ? ["earlier version"] : [])];
   return (
     <>
@@ -193,55 +193,10 @@ function TeamLine({ placed, rank, isOpen, choose, game, place }: { placed: Place
       {isOpen && (
         <tr className="opened">
           <td colSpan={5}>
-            <Opened placed={placed} game={game} place={place} shared={shared} />
+            <Opened of={placed} game={game} place={place} note={`Our server has played ${count(placed.checked, "of its runs", "of its runs")} again.`} />
           </td>
         </tr>
       )}
     </>
-  );
-}
-
-function Opened({ placed, game, place, shared }: { placed: Placed; game: Game; place: Place; shared: string | null }) {
-  const [team, setTeam] = useState<Team | null>(null);
-  const [failed, setFailed] = useState("");
-  useEffect(() => {
-    askTested({ data: { id: placed.id } }).then(
-      (text) => {
-        const read = readTeam(game.basics, JSON.parse(text));
-        const heroes = new Map(game.facts.heroes.map((it) => [it.id, it.name]));
-        if (!read) return setFailed("This team is not there any more.");
-        const members = read.members.map((it) => ({ ...it, name: it.hero === null ? "You" : (heroes.get(it.hero) ?? "Hero") }));
-        setTeam({ ...read, ...place, members, name: placed.name ?? `Leaderboard ${placed.id.slice(0, 4)}` });
-      },
-      (error: unknown) => setFailed(error instanceof Error ? error.message : String(error)),
-    );
-  }, []);
-  return (
-    <div className="opened-team">
-      <ul className="shared-members">
-        {(team?.members ?? []).map((it, at) => (
-          <li key={at}>
-            <span>
-              <b>{it.name}</b>
-              <small>{[it.profession, it.secondary].filter((it) => it !== null).map(capital).join(" and ")}</small>
-            </span>
-            <SkillBar game={game} member={it} />
-          </li>
-        ))}
-      </ul>
-      {failed && <p className="wrong">{failed}</p>}
-      {team && (
-        <div className="row">
-          <OpenButton game={game} team={team} text="Open in the build editor" />
-          <OpenButton game={game} team={team} runs={1} text="Watch a run" />
-          {shared && (
-            <a className="button" href={linkTo("shared", shared)}>
-              See who shares it
-            </a>
-          )}
-          <span className="quiet">{`Our server has played ${count(placed.checked, "of its runs", "of its runs")} again.`}</span>
-        </div>
-      )}
-    </div>
   );
 }

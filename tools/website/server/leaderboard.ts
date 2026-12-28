@@ -24,6 +24,7 @@ import {
   type PlaceRow,
   type Sent,
 } from "../src/leaderboard/leaderboard.ts";
+import { isBare } from "../src/leaderboard/overall.ts";
 import { better, type Result } from "../src/measured/results.ts";
 import type { Store } from "./store/open.ts";
 import { isShown } from "./store/shown.ts";
@@ -82,7 +83,7 @@ export async function collect(store: Store, game: Game, version: string, sender:
     const isHelped = team.consumables.length > 0 || team.stones.length > 0;
     await store
       .insert(tested)
-      .values({ id, content: playing(team), isHelped })
+      .values({ id, content: playing(team), isHelped, people: team.members.length, isBare: isBare(team) })
       .onConflictDoNothing();
     const done = await store
       .insert(run)
@@ -114,6 +115,9 @@ export interface Sum {
   mode: Mode;
   version: string;
   teamId: string;
+  /** How many are in it, and whether only the heroes count: tables.ts */
+  people: number;
+  isBare: boolean;
   result: Result;
   checked: number;
   /** When the last run came. */
@@ -146,6 +150,8 @@ export async function sums(store: Store, where?: SQL): Promise<Sum[]> {
       mode: all.mode,
       version: all.version,
       teamId: all.teamId,
+      people: tested.people,
+      isBare: tested.isBare,
       runs: count(),
       cleared: sql<number>`count(*) filter (where ${all.isCleared})`.mapWith(Number),
       deaths: sql<number>`avg(${all.deaths})`.mapWith(Number),
@@ -155,13 +161,16 @@ export async function sums(store: Store, where?: SQL): Promise<Sum[]> {
       at: max(all.at),
     })
     .from(all)
+    .innerJoin(tested, eq(tested.id, all.teamId))
     .where(inArray(all.before, SERIES.map((first) => first - 1)))
-    .groupBy(all.place, all.mode, all.version, all.teamId);
-  return rows.map(({ place, mode, version, teamId, checked, at, ...result }) => ({ place, mode: mode as Mode, version, teamId, result, checked, at: at! }));
+    .groupBy(all.place, all.mode, all.version, all.teamId, tested.people, tested.isBare);
+  return rows.map(({ place, mode, version, teamId, people, isBare, checked, at, ...result }) => ({ place, mode: mode as Mode, version, teamId, people, isBare, result, checked, at: at! }));
 }
 
 const keyOf = ({ place, mode }: { place: string; mode: string }) => `${place} ${mode}`;
 export const byPlace = (all: readonly Sum[]) => Map.groupBy(all, keyOf);
+/** Teams whose player brings nothing are only compared with each other: server/overall.ts */
+export const whole = (all: readonly Sum[]) => all.filter((it) => !it.isBare);
 
 /** The one line of each team: in this version, or in the last one in which it was good enough to be shown. */
 export function linesOf(all: readonly Sum[], version: string): Sum[] {
@@ -173,15 +182,15 @@ export function linesOf(all: readonly Sum[], version: string): Sum[] {
 /** Of the teams that everybody knows: server/known.ts */
 export type KnownNames = ReadonlyMap<string, { key: string; name: string }>;
 
-interface About {
+export interface About {
   members: Bar[];
   isHelped: boolean;
   shared: { id: string; name: string; by: string } | null;
 }
-async function aboutTeams(store: Store, ids: string[]): Promise<Map<string, About>> {
+export const barsOf = ({ members }: Pick<Team, "members">) => members.map(({ hero, profession, secondary, skills }): Bar => ({ hero, profession, secondary, skills }));
+export async function aboutTeams(store: Store, ids: string[]): Promise<Map<string, About>> {
   if (ids.length === 0) return new Map();
   const teams = await store.select({ id: tested.id, content: tested.content, isHelped: tested.isHelped }).from(tested).where(inArray(tested.id, ids));
-  const barsOf = (content: unknown) => (content as Pick<Team, "members">).members.map(({ hero, profession, secondary, skills }): Bar => ({ hero, profession, secondary, skills }));
   // The first one who has shared it
   const names = await store
     .select({ teamId: shared.teamId, id: shared.id, name: shared.name, by: user.name })
@@ -190,7 +199,7 @@ async function aboutTeams(store: Store, ids: string[]): Promise<Map<string, Abou
     .where(and(inArray(shared.teamId, ids), isShown, eq(shared.kind, "team")))
     .orderBy(sql`${shared.createdAt} desc`);
   const named = new Map(names.map(({ teamId, ...it }) => [teamId, it]));
-  return new Map(teams.map(({ id, content, isHelped }) => [id, { members: barsOf(content), isHelped, shared: named.get(id) ?? null }]));
+  return new Map(teams.map(({ id, content, isHelped }) => [id, { members: barsOf(content as Team), isHelped, shared: named.get(id) ?? null }]));
 }
 
 const placedOf = ({ teamId: id, result, checked, version: own }: Sum, version: string, about: ReadonlyMap<string, About>, names: KnownNames): Placed => {
@@ -201,7 +210,7 @@ const placedOf = ({ teamId: id, result, checked, version: own }: Sum, version: s
 
 /** The leaderboard of one place. `names` are those of the known teams. */
 export async function boardOf(store: Store, version: string, place: Place, names: KnownNames): Promise<Board> {
-  const lines = linesOf(await sums(store, and(eq(run.place, placeName(place)), eq(run.mode, place.mode))), version);
+  const lines = linesOf(whole(await sums(store, and(eq(run.place, placeName(place)), eq(run.mode, place.mode)))), version);
   const about = await aboutTeams(store, lines.map((it) => it.teamId));
   const all = lines.map((it) => placedOf(it, version, about, names));
   return { placed: all.filter(isChecked), waiting: all.filter((it) => !isChecked(it)) };
@@ -213,7 +222,7 @@ export async function placesOf(store: Store, game: Game, version: string, names:
   const found = game.facts.maps.flatMap(({ id, farm, name, modes }) =>
     MODES.filter((mode) => modes[mode] && (!farm || farm.mode === mode)).map((mode) => {
       const own = all.get(keyOf({ place: farm ? name : String(id), mode })) ?? [];
-      const lines = linesOf(own, version).filter(isChecked);
+      const lines = linesOf(whole(own), version).filter(isChecked);
       return { map: id, farm: farm ? name : null, mode, runs: own.reduce((sum, it) => sum + it.result.runs, 0), teams: lines.length, first: lines[0] };
     }),
   );
@@ -288,15 +297,15 @@ export async function carryOver(store: Store, sum: Sum, version: string): Promis
   });
 }
 
-/** Deletes what nobody asks for any more. */
-export async function tidy(store: Store, version: string, now = Date.now()): Promise<void> {
+/** Deletes what nobody asks for any more. Of the `wanted` teams everything stays. */
+export async function tidy(store: Store, version: string, wanted: ReadonlySet<string> = new Set(), now = Date.now()): Promise<void> {
   const everything = await sums(store);
   const gone: Sum[] = [];
-  for (const own of byPlace(everything).values()) {
+  for (const all of byPlace(everything).values()) for (const own of [whole(all), all.filter((it) => it.isBare)]) {
     const shown = new Set(linesOf(own, version));
     // Of earlier versions, only what is still shown
     gone.push(...own.filter((it) => it.version !== version && !shown.has(it)));
-    gone.push(...own.filter((it) => it.version === version).sort((a, b) => better(a.result, b.result)).slice(MOST_TEAMS));
+    gone.push(...own.filter((it) => it.version === version).sort((a, b) => better(a.result, b.result)).slice(MOST_TEAMS).filter((it) => !wanted.has(it.teamId)));
   }
   for (const it of gone) await store.delete(run).where(atPlace(it));
   const before = (time: number) => new Date(now - time);

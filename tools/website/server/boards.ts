@@ -1,10 +1,12 @@
 // The leaderboards of this server, for its pages, for the public API and for the bot of Discord.
 
 import type { Found, Board, Place, PlaceRow } from "../src/leaderboard/leaderboard.ts";
+import type { Overall, OverallBoard } from "../src/leaderboard/overall.ts";
 import { answers } from "./answers.ts";
 import { theGame } from "./game.ts";
 import { knownFor, namesOfKnown } from "./known.ts";
-import { boardOf, foundIn, placesOf } from "./leaderboard.ts";
+import { boardOf, foundIn, placesOf, sums, testedTeam } from "./leaderboard.ts";
+import { measuredFor, overallOf, standings, wantedIn, type Standing } from "./overall.ts";
 import type { Store } from "./store/open.ts";
 
 /** What many ask for is only read once in so many milliseconds. */
@@ -46,3 +48,22 @@ export const foundAt = (store: Store, place: Place): Promise<Found> =>
     const { version, names } = await aboutNow();
     return foundIn(store, version, place, names);
   });
+
+/** All lists of the best teams overall. Without a database, they have what we have measured. */
+const standingsNow = (store: Store | null): Promise<Standing[]> =>
+  remembered(`standings ${store !== null}`, async () => {
+    const { game, version } = await aboutNow();
+    return standings(store ? await sums(store) : [], await knownFor(game), version);
+  });
+
+export const overallNow = (store: Store | null, which: Overall): Promise<OverallBoard> =>
+  remembered(`overall ${JSON.stringify([which.size, which.isBare, which.mode, store !== null])}`, async () => overallOf(store, await knownFor(await theGame()), await standingsNow(store), which));
+
+/** The teams that the server plays again wherever somebody has played them, because all of it counts for them. */
+export const wantedNow = async (store: Store): Promise<Set<string>> => wantedIn(await standingsNow(store));
+
+/** A team of any leaderboard, as the build editor reads it. */
+export async function anyTeam(store: Store | null, id: string): Promise<unknown> {
+  const { teams } = await measuredFor(await knownFor(await theGame()));
+  return teams.get(id)?.team ?? (store && (await testedTeam(store, id)));
+}

@@ -20,7 +20,7 @@ away. For more, write these under **Environment Variables**, and deploy again:
 | | |
 |---|---|
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | To sign in with Discord: [below](#sign-in-with-discord) |
-| `DISCORD_PUBLIC_KEY` | For the bot with `/foe` and `/team`: [below](#the-bot-in-discord) |
+| `DISCORD_PUBLIC_KEY` | For the bot with `/foe`, `/team` and `/best`: [below](#the-bot-in-discord) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Who sends emails for the website. With them, a new address has to be confirmed, and whoever forgot the password gets a link. The port is 587 if nothing else is said |
 | `CONTACT` | How to reach you. It is shown on `/privacy` |
 

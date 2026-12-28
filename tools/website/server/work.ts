@@ -10,8 +10,9 @@ import { changed, type Pool } from "../src/team-finder/change.ts";
 import { EVERYTHING } from "../src/team-finder/have.ts";
 import type { Known } from "../src/team-finder/known.ts";
 import { teamsFor } from "../src/team-finder/teams.ts";
-import { byPlace, idOfTeam, linesOf, sums, teamIn, testedTeam, type Sum } from "./leaderboard.ts";
+import { byPlace, idOfTeam, linesOf, sums, teamIn, testedTeam, whole, type Sum } from "./leaderboard.ts";
 import { ranksOfKnown } from "./known.ts";
+import { missingOn, standings } from "./overall.ts";
 import type { Store } from "./store/open.ts";
 import { isShown } from "./store/shown.ts";
 import { run, shared, user } from "./store/tables.ts";
@@ -77,7 +78,8 @@ const placesFor = ({ game }: Known): Place[] =>
 
 export async function workFor({ store, known, version, out, runs, at, random = Math.random, now = Date.now() }: Asking): Promise<Work | null> {
   const { game } = known;
-  const all = byPlace(await sums(store));
+  const everything = await sums(store);
+  const all = byPlace(everything);
   const nameOf = ({ map, mode }: Place) => `${map} ${mode}`;
   const playedIn = (place: Place) =>
     (all.get(nameOf(place)) ?? []).reduce((sum, it) => sum + (it.version === version ? it.result.runs : 0), 0) + out.count(`${nameOf(place)} `, now);
@@ -86,7 +88,7 @@ export async function workFor({ store, known, version, out, runs, at, random = M
   const [place] = places.map((it) => ({ it, runs: playedIn(it), chance: random() })).sort((a, b) => a.runs - b.runs || a.chance - b.chance).map(({ it }) => it);
   if (!place) return null;
 
-  const sumsHere = all.get(nameOf(place)) ?? [];
+  const sumsHere = whole(all.get(nameOf(place)) ?? []);
   const jobs: Work["jobs"] = [];
   const seeds = new Map<string, Set<number>>();
   const rows = await store.select({ teamId: run.teamId, seed: run.seed }).from(run).where(and(eq(run.place, String(place.map)), eq(run.mode, place.mode), eq(run.version, version)));
@@ -130,6 +132,10 @@ export async function workFor({ store, known, version, out, runs, at, random = M
   const look = (some: Team[]) => some.forEach((it) => void (given.has(idOfTeam(it)) || add(it, FIRST_LOOK)));
   look(fresh.slice(0, NEW_ONES));
 
+  // Those that are good overall need enough runs on all maps, and their heroes alone as well
+  const readAny = async (id: string) => teamIn(game, place, await testedTeam(store, id));
+  for (const team of await missingOn(game, known, await standings(everything, known, version), place, readAny)) if (jobs.length < runs) add(teamIn(game, place, team), LEAST_RUNS);
+
   // The better ones play more
   const best = sumsHere.filter((it) => it.version === version).sort(moreLikely);
   for (const [rank, it] of best.entries()) {
@@ -169,7 +175,7 @@ async function sharedTeams(store: Store): Promise<Named[]> {
 
 /** The best ones of each other place, for as many people. */
 async function goodElsewhere(store: Store, all: ReadonlyMap<string, Sum[]>, version: string, most: number): Promise<Named[]> {
-  const ids = new Set([...all.values()].flatMap((own) => linesOf(own, version).slice(0, 2).map((it) => it.teamId)));
+  const ids = new Set([...all.values()].flatMap((own) => linesOf(whole(own), version).slice(0, 2).map((it) => it.teamId)));
   const teams = await Promise.all([...ids].slice(0, OTHERS * 2).map((it) => testedTeam(store, it)));
   return teams.filter((it) => (it as Team | null)?.members.length === most).map((it) => ({ ...(it as Team), name: "" }));
 }

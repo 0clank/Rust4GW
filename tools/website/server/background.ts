@@ -1,6 +1,7 @@
 // What the server does without being asked: it plays runs of visitors again, writes down what it has counted, and deletes what is old.
 
 import { answers } from "./answers.ts";
+import { wantedNow } from "./boards.ts";
 import { check, checksIn, type PlayAgain } from "./checks.ts";
 import { tally, writeCounts } from "./counting.ts";
 import { beginBot } from "./discord/here.ts";
@@ -37,7 +38,7 @@ function checking(play: PlayAgain): (store: Store) => Promise<number | void> {
   return async (store) => {
     const [game, version] = await Promise.all([theGame(), answers().version()]);
     const nameOf = ({ sum }: Awaited<ReturnType<typeof checksIn>>[number]) => [version, sum.place, sum.mode, sum.teamId].join(" ");
-    const one = (await checksIn(store, version)).find((it) => !failed.has(nameOf(it)));
+    const one = (await checksIn(store, version, await wantedNow(store))).find((it) => !failed.has(nameOf(it)));
     if (!one) return;
     const began = performance.now();
     const result = await check(store, game, version, one, play);
@@ -53,5 +54,5 @@ export function begin({ script, port }: { script: string; port: number }): void 
   void every(MINUTE, checking(play));
   void every(MINUTE, writeCounts);
   void every(10 * MINUTE, beginBot);
-  void every(HOUR, async (store) => tidy(store, await answers().version()));
+  void every(HOUR, async (store) => tidy(store, await answers().version(), await wantedNow(store)));
 }

@@ -160,7 +160,7 @@ test("only the best teams of each place are kept", async () => {
   const later = Date.now() + 26 * 60 * 60 * 1_000;
   await tidy(store, "v1");
   expect(await store.select().from(tested)).toHaveLength(MOST_TEAMS + 4);
-  await tidy(store, "v1", later);
+  await tidy(store, "v1", new Set(), later);
   const left = (await store.select({ id: tested.id }).from(tested)).map((it) => it.id);
   expect(left).toHaveLength(MOST_TEAMS);
   // The bad ones, and the one whose first run never came

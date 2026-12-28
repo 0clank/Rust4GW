@@ -4,7 +4,7 @@ import { gunzip } from "node:zlib";
 import { promisify } from "node:util";
 import type { Files } from "../../src/site/data.ts";
 import { answers } from "../answers.ts";
-import { allPlaces, oneBoard } from "../boards.ts";
+import { allPlaces, oneBoard, overallNow } from "../boards.ts";
 import { tally } from "../counting.ts";
 import { Limit } from "../limits.ts";
 import { theStore } from "../store/open.ts";
@@ -42,6 +42,7 @@ export const SOURCES: Sources = {
     const store = await theStore();
     return store && oneBoard(store, place);
   },
+  overall: async (which) => overallNow(await theStore(), which),
 };
 
 const asking = new Limit(600, 10);

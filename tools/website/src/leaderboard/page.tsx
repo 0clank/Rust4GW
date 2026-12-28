@@ -11,13 +11,14 @@ import { useChosen, useFiles, Waiting } from "../database/frame";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
 import { linkTo, readNow, setNow } from "../site/now";
+import { BestTeams } from "./best";
 import { PlaceBoard } from "./board";
 import { askPlaces } from "./calls";
 import type { Place, PlaceRow } from "./leaderboard";
 import { PlacesList } from "./places";
-import { slugOfPlace } from "./words";
+import { ALL_PLACES, linkToPlaces, slugOfPlace } from "./words";
 
-/** `slug` is the part of the address for one place, and `undefined` for all of them. */
+/** `slug` is the part of the address for one place, "maps" for all of them, and `undefined` for the best teams overall. */
 export function LeaderboardPage({ slug }: { slug: string | undefined }) {
   const { files, failed } = useFiles("maps");
   const [game, setGame] = useState<Game | null>(null);
@@ -27,7 +28,7 @@ export function LeaderboardPage({ slug }: { slug: string | undefined }) {
       .then(async (it) => setGame(new Game((await it.json()) as Facts)))
       .catch((error: unknown) => setWrong(String(error)));
   }, []);
-  if (!files || (slug && !game)) {
+  if (!files || (slug !== ALL_PLACES && !game)) {
     return (
       <>
         <Bar at="leaderboard" />
@@ -36,7 +37,8 @@ export function LeaderboardPage({ slug }: { slug: string | undefined }) {
     );
   }
   const { maps } = files.maps;
-  return slug ? <One slug={slug} game={game!} maps={maps} /> : <All game={game} maps={maps} />;
+  if (slug === ALL_PLACES) return <All game={game} maps={maps} />;
+  return slug ? <One slug={slug} game={game!} maps={maps} /> : <BestTeams game={game!} maps={maps} />;
 }
 
 function All({ game, maps }: { game: Game | null; maps: MapOf[] }) {
@@ -69,7 +71,7 @@ function One({ slug, game, maps }: { slug: string; game: Game; maps: MapOf[] }) 
         <PlaceBoard key={place.mode} place={place} game={game} maps={maps} />
       ) : (
         <p className="starting">
-          {map ? `${map.name} cannot be simulated yet, because nobody has recorded its foes.` : "There is no such place."} <a href="/leaderboard">See all leaderboards</a>
+          {map ? `${map.name} cannot be simulated yet, because nobody has recorded its foes.` : "There is no such place."} <a href={linkToPlaces()}>See all leaderboards</a>
         </p>
       )}
     </>

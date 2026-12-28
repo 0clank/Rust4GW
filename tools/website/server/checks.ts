@@ -4,7 +4,7 @@ import type { Game } from "../src/build-editor/numbers.ts";
 import type { Team } from "../src/build-editor/team.ts";
 import { LEAST_CHECKED, LEAST_RUNS, outcomeOf, type Outcome } from "../src/leaderboard/leaderboard.ts";
 import { better } from "../src/measured/results.ts";
-import { addOwn, byPlace, carryOver, confirm, isSame, runsOf, sums, teamIn, testedTeam, type RunRow, type Sum } from "./leaderboard.ts";
+import { addOwn, byPlace, carryOver, confirm, isSame, runsOf, sums, teamIn, testedTeam, whole, type RunRow, type Sum } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
 
 /** Plays one run, and throws if that does not work. */
@@ -24,13 +24,15 @@ export interface Check {
   isOld: boolean;
 }
 
-/** What is worth to be played again, the most important first. */
-export async function checksIn(store: Store, version: string): Promise<Check[]> {
+/** What is worth to be played again, the most important first. The `wanted` teams are wherever they have played, because all of it counts for them. */
+export async function checksIn(store: Store, version: string, wanted: ReadonlySet<string> = new Set()): Promise<Check[]> {
   const all: (Check & { order: number })[] = [];
-  for (const own of byPlace(await sums(store)).values()) {
+  const kinds = [...byPlace(await sums(store)).values()].flatMap((it) => [whole(it), it.filter((one) => one.isBare && wanted.has(one.teamId))]);
+  for (const own of kinds) {
     const now = own.filter((it) => it.version === version);
     const enough = (it: Sum) => it.result.runs >= LEAST_RUNS;
-    const best = now.filter(enough).sort((a, b) => better(a.result, b.result)).slice(0, CHECKED_TEAMS);
+    const isWorth = (it: Sum, rank: number) => rank < CHECKED_TEAMS || wanted.has(it.teamId);
+    const best = now.filter(enough).sort((a, b) => better(a.result, b.result)).filter(isWorth);
     best.forEach((sum, rank) => {
       const wanted = Math.min(sum.result.runs, rank < TOP_TEAMS ? CHECKED_OF_TOP : LEAST_CHECKED);
       if (sum.checked < wanted) all.push({ sum, isOld: false, order: (sum.checked < LEAST_CHECKED ? 0 : 1_000) + rank });
@@ -38,12 +40,8 @@ export async function checksIn(store: Store, version: string): Promise<Check[]> 
     const known = new Set(now.map((it) => it.teamId));
     const before = own.filter((it) => it.version !== version && !known.has(it.teamId) && enough(it) && it.checked >= LEAST_CHECKED);
     before.sort((a, b) => better(a.result, b.result) || b.at.getTime() - a.at.getTime());
-    const seen = new Set<string>();
-    for (const sum of before) {
-      if (seen.has(sum.teamId)) continue;
-      seen.add(sum.teamId);
-      if (seen.size <= CHECKED_TEAMS) all.push({ sum, isOld: true, order: 500 + seen.size });
-    }
+    const newest = [...Map.groupBy(before, (it) => it.teamId).values()].map(([first]) => first!);
+    newest.filter(isWorth).forEach((sum, rank) => all.push({ sum, isOld: true, order: 500 + rank }));
   }
   return all.sort((a, b) => a.order - b.order);
 }
