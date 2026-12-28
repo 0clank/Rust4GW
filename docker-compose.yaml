@@ -17,6 +17,8 @@ services:
       # To sign in with Discord
       - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
+      # With this too, there is a bot in Discord
+      - DISCORD_PUBLIC_KEY=${DISCORD_PUBLIC_KEY:-}
       # To send emails, for forgotten passwords
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}

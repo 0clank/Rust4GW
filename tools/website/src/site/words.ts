@@ -15,3 +15,10 @@ export const amount = (value: number) => written.format(value);
 
 /** "1 foe" and "2,779 foes" */
 export const count = (value: number, one: string, many = `${one}s`) => `${amount(value)} ${value === 1 ? one : many}`;
+
+/** "25:00", with hours only if there are some. */
+export function clock(seconds: number): string {
+  const all = Math.round(seconds);
+  const [hours, minutes, rest] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
+  return `${hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}` : minutes}:${String(rest).padStart(2, "0")}`;
+}

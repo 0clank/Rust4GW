@@ -51,7 +51,7 @@ export interface Overview {
     backup: { at: number; size: number; count: number } | null;
   };
   /** What Coolify was told. */
-  has: { discord: boolean; mail: boolean; contact: boolean };
+  has: { discord: boolean; mail: boolean; contact: boolean; /** `problem` is what Discord says if it does not know the commands. */ bot: "off" | "starting" | "ready" | { problem: string } };
 }
 
 export interface UserRow {

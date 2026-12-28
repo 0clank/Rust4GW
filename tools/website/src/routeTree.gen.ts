@@ -25,6 +25,7 @@ import { Route as TeamFinderRouteImport } from './routes/team-finder'
 import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
+import { Route as ApiDiscordRouteImport } from './routes/api/discord'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -117,6 +118,11 @@ const ApiIndexRoute = ApiIndexRouteImport.update({
   path: '/api/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDiscordRoute = ApiDiscordRouteImport.update({
+  id: '/api/discord',
+  path: '/api/discord',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
+  '/api/discord': typeof ApiDiscordRoute
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
+  '/api/discord': typeof ApiDiscordRoute
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/team-finder': typeof TeamFinderRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
+  '/api/discord': typeof ApiDiscordRoute
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/team-finder'
     | '/world.db'
     | '/admin/{-$part}'
+    | '/api/discord'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/team-finder'
     | '/world.db'
     | '/admin/{-$part}'
+    | '/api/discord'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/team-finder'
     | '/world.db'
     | '/admin/{-$part}'
+    | '/api/discord'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -369,6 +381,7 @@ export interface RootRouteChildren {
   TeamFinderRoute: typeof TeamFinderRoute
   WorldDotdbRoute: typeof WorldDotdbRoute
   AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
+  ApiDiscordRoute: typeof ApiDiscordRoute
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
@@ -497,6 +510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/discord': {
+      id: '/api/discord'
+      path: '/api/discord'
+      fullPath: '/api/discord'
+      preLoaderRoute: typeof ApiDiscordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -593,6 +613,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeamFinderRoute: TeamFinderRoute,
   WorldDotdbRoute: WorldDotdbRoute,
   AdminChar123PartChar125Route: AdminChar123PartChar125Route,
+  ApiDiscordRoute: ApiDiscordRoute,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,

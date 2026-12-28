@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Game } from "../build-editor/numbers";
 import { readTeam, type Mode, type Team } from "../build-editor/team";
-import { Classes, clock } from "../measured/maps";
+import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
 import { linkTo, setAddress } from "../site/now";
 import { Sign, SkillTile } from "../site/ui";
-import { capital, count } from "../site/words";
+import { capital, clock, count } from "../site/words";
 import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
 import { askBoard, askTested } from "./calls";

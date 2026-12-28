@@ -3,6 +3,7 @@
 import { answers } from "./answers.ts";
 import { check, checksIn, type PlayAgain } from "./checks.ts";
 import { tally, writeCounts } from "./counting.ts";
+import { beginBot } from "./discord/here.ts";
 import { theGame } from "./game.ts";
 import { tidy } from "./leaderboard.ts";
 import { playerOf } from "./player.ts";
@@ -51,5 +52,6 @@ export function begin({ script, port }: { script: string; port: number }): void 
   const play = playerOf(script, `http://127.0.0.1:${port}`, async (team) => (await theGame()).partyFile(team));
   void every(MINUTE, checking(play));
   void every(MINUTE, writeCounts);
+  void every(10 * MINUTE, beginBot);
   void every(HOUR, async (store) => tidy(store, await answers().version()));
 }

@@ -3,11 +3,11 @@
 import { useMemo, type ReactNode } from "react";
 import type { Game } from "../build-editor/numbers";
 import { List, ListPage, ModePart, modeChip, Part, Lines, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
-import { Classes, clock } from "../measured/maps";
+import { Classes } from "../measured/maps";
 import { better, NOTHING } from "../measured/results";
 import type { MapOf } from "../site/data";
 import { Sign } from "../site/ui";
-import { amount, count } from "../site/words";
+import { amount, clock, count } from "../site/words";
 import { Help } from "./help";
 import type { PlaceRow } from "./leaderboard";
 import { linkToPlace, nameOfPlace, nameOfTeam, rateOf, sharesOf, tenths } from "./words";

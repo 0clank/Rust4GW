@@ -186,6 +186,8 @@ function ToDo({ of: { shared, server, has } }: { of: Overview }) {
       : []),
     ...(isOld ? [{ key: "backup", isBad: true, text: server.backup ? `The last backup is ${lasting(Date.now() - server.backup.at)} old. Look at the log of the container "backup".` : "There is no backup of the database yet. The first one is made a minute after the start." }] : []),
     ...(has.discord ? [] : [{ key: "discord", isBad: false, text: "Nobody can sign in with Discord yet. Coolify needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET for that." }]),
+    ...(typeof has.bot === "object" ? [{ key: "bot", isBad: true, text: `The bot in Discord does not have its commands yet. ${has.bot.problem}` }] : []),
+    ...(has.bot === "off" && has.discord ? [{ key: "bot", isBad: false, text: "The bot is not in Discord yet. It needs DISCORD_PUBLIC_KEY in Coolify, and then its address in the Discord Developer Portal." }] : []),
     ...(has.mail ? [] : [{ key: "mail", isBad: false, text: "The website cannot send emails. Until Coolify has the SMTP values, you can give people a link for a new password under People." }]),
     ...(has.contact ? [] : [{ key: "contact", isBad: false, text: <>The page about <a href="/privacy">what is stored</a> says nothing about how to reach you. It shows what you write into CONTACT.</> }]),
   ];

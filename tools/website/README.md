@@ -106,6 +106,16 @@ account. The two databases can be loaded as a whole. `/api` explains each part a
 - **Pictures**: only their addresses in the Guild Wars Wiki.
 - **How often**: 600 times in 10 minutes for each address, and 10 databases in an hour.
 
+## Discord bot
+
+`/foe` says what a foe can do, what it drops and where it is, and `/team` has the best three teams for a map, with codes to paste into the game. It is
+no program of its own: Discord sends each command to `/api/discord`, and `server/discord/bot.ts` checks that it is from there. How to switch it on is
+in [hosting.md](../../docs/hosting.md#the-bot-in-discord).
+
+- **What `/team` shows**: the leaderboard of the place, and as long as nobody has simulated there, what we have measured in hard mode.
+- **To add a command**: one more entry in `COMMANDS` of `server/discord/commands.ts`. Each start of the server tells Discord what there is.
+- **Never in it**: how people call their teams, because it writes on the servers of others.
+
 ## Checks
 
 ```bash

@@ -4,6 +4,7 @@
 .api-page pre code { overflow-wrap: normal; }
 .api-page pre.is-wrong { box-shadow: inset 2px 0 var(--bad); }
 .api-page section { display: grid; gap: 8px; }
+.api-page section > .button { justify-self: start; }
 .api-page section > p { margin: 0 0 4px; }
 .api-page summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 12px; cursor: pointer; }
 .api-page summary:hover { background: #2f293c; }

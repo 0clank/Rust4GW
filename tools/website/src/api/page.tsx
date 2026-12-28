@@ -31,7 +31,8 @@ interface OpenApi {
   paths: Record<string, { get: Endpoint }>;
 }
 
-export function ApiPage() {
+/** `bot` is the link that adds our bot to Discord, if there is one. */
+export function ApiPage({ bot }: { bot: string | null }) {
   const [api, setApi] = useState<OpenApi | null>(null);
   const { wrong, act } = useDoing();
   useEffect(
@@ -68,6 +69,17 @@ export function ApiPage() {
                 Programs can read all of this as <a href={`${API}/openapi.json`}>OpenAPI</a>.
               </li>
             </ul>
+            {bot && (
+              <section id="discord">
+                <h2>In Discord</h2>
+                <p>
+                  Our bot answers <code>/foe</code> with what a foe can do and drops, and <code>/team</code> with the best team for a map, with codes to paste into the game. It works in your server, and in your own messages if you add it to your account.
+                </p>
+                <a className="button" href={bot}>
+                  Add the bot to Discord
+                </a>
+              </section>
+            )}
             {api.tags.map(({ name, description }) => (
               <section key={name}>
                 <h2>{name}</h2>

@@ -20,6 +20,7 @@ away. For more, write these under **Environment Variables**, and deploy again:
 | | |
 |---|---|
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | To sign in with Discord: [below](#sign-in-with-discord) |
+| `DISCORD_PUBLIC_KEY` | For the bot with `/foe` and `/team`: [below](#the-bot-in-discord) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Who sends emails for the website. With them, a new address has to be confirmed, and whoever forgot the password gets a link. The port is 587 if nothing else is said |
 | `CONTACT` | How to reach you. It is shown on `/privacy` |
 
@@ -34,6 +35,19 @@ it with the other variables. From there you can make others admins too.
 3. There, add the redirect `https://builds.example.com/api/auth/callback/discord` with your address.
 
 The website only asks Discord who somebody is, and not for the email.
+
+### The bot in Discord
+
+It uses the same application, so do the steps above first.
+
+1. In the portal, copy the **Public Key** from **General Information** into Coolify, as `DISCORD_PUBLIC_KEY`, and **Deploy**. The server tells Discord
+   its commands when it starts. If that does not work, `/admin` says why.
+2. Back under **General Information**, write `https://builds.example.com/api/discord` with your address into **Interactions Endpoint URL** and save.
+   Discord asks the website at once whether it is right, so this only works after the deployment.
+3. Under **Installation**, switch on **User Install** and **Guild Install**, both with the scope `applications.commands`, and choose the
+   **Discord Provided Link**. This link adds the bot to a server or to an account, and `/api` on the website shows it too.
+
+### New versions
 
 Steps and names are those of the [Coolify documentation](https://coolify.io/docs/applications/build-packs/docker-compose).
 

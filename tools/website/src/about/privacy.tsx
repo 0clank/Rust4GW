@@ -38,6 +38,9 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
         Pictures come from the <a href="https://wiki.guildwars.com">Guild Wars Wiki</a>, so your browser asks that website for them. If you sign in with Discord, Discord knows that you do.
       </p>
 
+      <h2>In Discord</h2>
+      <p>If you use our bot, Discord sends us your command, and with it your name there. The server answers and stores neither. It only counts how often each command was used on a day.</p>
+
       <h2>Backups</h2>
       <p>The database is copied once a day. What you delete is gone from the last copy after 14 days.</p>
 
