@@ -19,7 +19,6 @@ function wantedList(): Overall {
   const address = new URLSearchParams(location.search);
   return {
     size: SIZES.find((it) => `${it}` === address.get("size")) ?? SIZES[0],
-    isBare: address.get("who") === "heroes",
     mode: MODES.find((it) => it === address.get("mode")) ?? readNow().mode,
   };
 }
@@ -33,7 +32,7 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
   const [board, setBoard] = useState<OverallBoard | null>(null);
   const [failed, setFailed] = useState("");
   const [isAll, showAll] = useState(false);
-  const { size, isBare, mode } = list;
+  const { size, mode } = list;
   useEffect(() => {
     let isOld = false;
     setBoard(null);
@@ -43,13 +42,13 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
       (error: unknown) => void (isOld || setFailed(error instanceof Error ? error.message : String(error))),
     );
     return () => void (isOld = true);
-  }, [size, isBare, mode]);
+  }, [size, mode]);
   const choose = (next: Partial<Overall>) => {
     const to = { ...list, ...next };
     setList(to);
     setTeam(null);
     setNow({ mode: to.mode });
-    setAddress({ size: `${to.size}`, who: to.isBare ? "heroes" : null, mode: to.mode, team: null });
+    setAddress({ size: `${to.size}`, mode: to.mode, team: null });
   };
   const open = (id: string | null) => {
     setTeam(id);
@@ -70,7 +69,7 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
           <section className="pane" aria-label="Teams">
             <div className="head">
               <h1>Best teams overall</h1>
-              {board && board.maps.length > 0 && <small>{`On ${count(board.maps.length, "map")} for ${size} people`}</small>}
+              {board && board.maps.length > 0 && <small>{`You with ${size - 1} heroes, on ${count(board.maps.length, "map")}`}</small>}
             </div>
             <div className="choices">
               <div className="toggles" role="group" aria-label="How many people">
@@ -79,14 +78,6 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
                     {it} people
                   </button>
                 ))}
-              </div>
-              <div className="toggles" role="group" aria-label="Who counts">
-                <button type="button" aria-pressed={!isBare} onClick={() => choose({ isBare: false })}>
-                  With the player's build
-                </button>
-                <button type="button" aria-pressed={isBare} onClick={() => choose({ isBare: true })}>
-                  Only the heroes
-                </button>
               </div>
               <div className="toggles" role="group" aria-label="Mode">
                 {MODES.map((it) => (
@@ -139,7 +130,7 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
               <li>On each map, the best team has 100 points. Whoever needs twice as long has 50.</li>
               <li>A death counts as one more minute. A run that fails counts as 30 more minutes, and 30 seconds for each foe that is left.</li>
               <li>The points here are the average of all maps for {size} people. If a team has not played on one of them yet, its worst map counts for that one.</li>
-              <li>{isBare ? "The player brings no skills and no gear, which is the same for all teams. So only the heroes make a difference." : "The skills and the gear of the player count as well."}</li>
+              <li>Each team plays with the build for you that is shown with it. It counts as much as the heroes.</li>
               <li>Missions and farms do not count.</li>
             </ul>
           </section>
@@ -151,8 +142,7 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
 }
 
 function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: Ranked; rank: number; isOpen: boolean; open: (id: string | null) => void; game: Game; maps: readonly MapOf[]; list: Overall; all: number; at: number }) {
-  const { id, points, result, on, by, isHelped } = of;
-  const members = list.isBare ? of.members.slice(1) : of.members;
+  const { id, members, points, result, on, by, isHelped } = of;
   const notes = [...(isHelped ? ["with consumables"] : []), ...(on.length < all ? [`${on.length} of ${all} maps`] : [])];
   return (
     <>
@@ -162,7 +152,7 @@ function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: R
           <button type="button" className="bare" aria-expanded={isOpen}>
             <Classes of={members.map((it) => it.profession)} />
             <span>
-              <b>{nameOfTeam({ ...of, members })}</b>
+              <b>{nameOfTeam(of)}</b>
               {by && <small> by {by}</small>}
               <small className="on-phone">{[`${clears(result)} clears`, ...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
               {notes.length > 0 && <small> {notes.join(", ")}</small>}

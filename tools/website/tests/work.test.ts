@@ -7,7 +7,6 @@ import { HandedOut, workFor, type Asking } from "../server/work";
 import type { Known } from "../src/team-finder/known";
 import { randomFrom } from "../src/team-finder/change";
 import type { Outcome, Work } from "../src/leaderboard/leaderboard";
-import { isBare } from "../src/leaderboard/overall";
 import { game } from "./facts";
 
 let store: Store;
@@ -56,7 +55,7 @@ test("whoever does well plays more, and in the end something new is tried", asyn
   let last: Work | null = null;
   const rounds = new Map<string, number>();
   const names = namesOfKnown(known);
-  const isNew = ({ team }: Work["jobs"][number]) => !names.has(idOfTeam(team)) && !isBare(team);
+  const isNew = ({ team }: Work["jobs"][number]) => !names.has(idOfTeam(team));
   for (let round = 0; round < 60; round++) {
     last = await ask({ runs: 40 });
     for (const { team } of last!.jobs) rounds.set(idOfTeam(team), (rounds.get(idOfTeam(team)) ?? 0) + 1);

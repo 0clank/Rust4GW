@@ -168,8 +168,6 @@ export const tested = pgTable("tested", {
   isHelped: boolean("is_helped").notNull(),
   /** How many are in it, with the player. */
   people: smallint("people").notNull(),
-  /** The player brings nothing, so that only the heroes count: src/leaderboard/overall.ts */
-  isBare: boolean("is_bare").notNull(),
   createdAt: time("created_at").defaultNow().notNull(),
 });
 

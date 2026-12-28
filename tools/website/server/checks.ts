@@ -4,7 +4,7 @@ import type { Game } from "../src/build-editor/numbers.ts";
 import type { Team } from "../src/build-editor/team.ts";
 import { LEAST_CHECKED, LEAST_RUNS, outcomeOf, type Outcome } from "../src/leaderboard/leaderboard.ts";
 import { better } from "../src/measured/results.ts";
-import { addOwn, byPlace, carryOver, confirm, isSame, runsOf, sums, teamIn, testedTeam, whole, type RunRow, type Sum } from "./leaderboard.ts";
+import { addOwn, byPlace, carryOver, confirm, isSame, runsOf, sums, teamIn, testedTeam, type RunRow, type Sum } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
 
 /** Plays one run, and throws if that does not work. */
@@ -27,8 +27,7 @@ export interface Check {
 /** What is worth to be played again, the most important first. The `wanted` teams are wherever they have played, because all of it counts for them. */
 export async function checksIn(store: Store, version: string, wanted: ReadonlySet<string> = new Set()): Promise<Check[]> {
   const all: (Check & { order: number })[] = [];
-  const kinds = [...byPlace(await sums(store)).values()].flatMap((it) => [whole(it), it.filter((one) => one.isBare && wanted.has(one.teamId))]);
-  for (const own of kinds) {
+  for (const own of byPlace(await sums(store)).values()) {
     const now = own.filter((it) => it.version === version);
     const enough = (it: Sum) => it.result.runs >= LEAST_RUNS;
     const isWorth = (it: Sum, rank: number) => rank < CHECKED_TEAMS || wanted.has(it.teamId);

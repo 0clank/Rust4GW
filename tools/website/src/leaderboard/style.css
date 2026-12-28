@@ -24,6 +24,8 @@
 .leaderboard tr.is-open { background: var(--chosen); }
 .leaderboard td.team { width: 100%; }
 .leaderboard td.team button { display: flex; align-items: center; gap: 12px; text-align: left; white-space: normal; }
+/* You, and then the heroes */
+.leaderboard td.team .party > :first-child { margin-right: 6px; }
 .leaderboard td.team small { color: var(--soft); font-size: inherit; }
 .leaderboard .more { display: block; padding: 10px 12px; }
 .leaderboard .named { display: inline-flex; align-items: center; gap: 10px; }

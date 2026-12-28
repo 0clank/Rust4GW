@@ -4,9 +4,9 @@
 import type { Game } from "../src/build-editor/numbers.ts";
 import { MODES, type Team } from "../src/build-editor/team.ts";
 import { isChecked, LEAST_RUNS, type Placed } from "../src/leaderboard/leaderboard.ts";
-import { bare, isForAll, ranked, sizeOf, sizeOfPlace, SIZES, type Overall, type OverallBoard, type Score } from "../src/leaderboard/overall.ts";
+import { isForAll, ranked, sizeOf, sizeOfPlace, SIZES, type Overall, type OverallBoard, type Score } from "../src/leaderboard/overall.ts";
 import { shortOf } from "../src/measured/links.ts";
-import { loadHeroes, loadMeasured } from "../src/measured/measured.ts";
+import { loadMeasured } from "../src/measured/measured.ts";
 import type { Result } from "../src/measured/results.ts";
 import type { Known } from "../src/team-finder/known.ts";
 import { teamsFor } from "../src/team-finder/teams.ts";
@@ -14,8 +14,8 @@ import { aboutTeams, barsOf, byPlace, idOfTeam, linesOf, type About, type Sum } 
 import type { Store } from "./store/open.ts";
 
 interface Measured {
-  /** The known teams, and their heroes alone, by what the leaderboards call them. */
-  teams: Map<string, { name: string; team: Team; isBare: boolean }>;
+  /** The known teams, by what the leaderboards call them. */
+  teams: Map<string, { name: string; team: Team }>;
   /** What they did in hard mode, by the numbers of the maps. */
   on: Map<number, Map<string, Result>>;
 }
@@ -30,23 +30,18 @@ export function measuredFor(known: Known): Promise<Measured> {
 
 async function measure(known: Known): Promise<Measured> {
   const all: Measured = { teams: new Map(), on: new Map() };
-  const heroes = await loadHeroes();
   for (const slug of Object.keys(known.overview?.maps ?? {})) {
     const measured = await loadMeasured(slug);
     const place = known.game.facts.maps.find((it) => it.id === measured?.map && !it.farm);
     if (!measured || !place || !isForAll(place)) continue;
     const here = new Map<string, Result>();
-    const add = (name: string, team: Team, isBare: boolean, found: Result | undefined) => {
-      const id = idOfTeam(team);
-      if (!all.teams.has(id)) all.teams.set(id, { name, team, isBare });
-      // Two of them can be the same team, once it is made smaller
-      if (found && found.runs > (here.get(id)?.runs ?? 0)) here.set(id, found);
-    };
     for (const { key, team } of teamsFor(known, place, "hard")) {
       if (sizeOf(team) !== sizeOfPlace(place)) continue;
-      const own = (some: readonly (Result & { key: string })[] | undefined) => some?.find((it) => it.key === key);
-      add(shortOf(team.name), team, false, own(measured.teams));
-      add(shortOf(team.name), bare(team), true, own(heroes?.[slug]));
+      const id = idOfTeam(team);
+      if (!all.teams.has(id)) all.teams.set(id, { name: shortOf(team.name), team });
+      const found = measured.teams.find((it) => it.key === key);
+      // Two of them can be the same team, once it is made smaller
+      if (found && found.runs > (here.get(id)?.runs ?? 0)) here.set(id, found);
     }
     all.on.set(place.id, here);
   }
@@ -65,22 +60,20 @@ export async function standings(runs: readonly Sum[], known: Known, version: str
   const all = byPlace(runs);
   const places = known.game.facts.maps.filter(isForAll);
   return MODES.flatMap((mode) =>
-    SIZES.flatMap((size) =>
-      [false, true].map((isBare): Standing => {
-        const maps = places
-          .filter((it) => it.modes[mode] && sizeOfPlace(it) === size)
-          .map(({ id }) => {
-            const before = new Map([...(mode === "hard" ? (measured.on.get(id) ?? []) : [])].filter(([team]) => measured.teams.get(team)!.isBare === isBare));
-            const own = (all.get(`${id} ${mode}`) ?? []).filter((it) => it.isBare === isBare && sizeOf({ members: Array(it.people) }) === size);
-            const isMore = ({ teamId, result }: Sum) => result.runs >= (before.get(teamId)?.runs ?? 0);
-            const sure = new Map([...before, ...linesOf(own.filter(isChecked), version).filter(isMore).map((it) => [it.teamId, it.result] as const)]);
-            const open = linesOf(own, version).filter((it) => !sure.has(it.teamId));
-            return { map: id, sure, hoped: new Map([...sure, ...open.map((it) => [it.teamId, it.result] as const)]) };
-          });
-        const list = (of: "sure" | "hoped") => ranked(maps.map((it) => ({ map: it.map, results: it[of] })));
-        return { size, isBare, mode, sure: list("sure"), hoped: list("hoped") };
-      }),
-    ),
+    SIZES.map((size): Standing => {
+      const maps = places
+        .filter((it) => it.modes[mode] && sizeOfPlace(it) === size)
+        .map(({ id }) => {
+          const before: ReadonlyMap<string, Result> = (mode === "hard" && measured.on.get(id)) || new Map();
+          const own = (all.get(`${id} ${mode}`) ?? []).filter((it) => sizeOf({ members: Array(it.people) }) === size);
+          const isMore = ({ teamId, result }: Sum) => result.runs >= (before.get(teamId)?.runs ?? 0);
+          const sure = new Map([...before, ...linesOf(own.filter(isChecked), version).filter(isMore).map((it) => [it.teamId, it.result] as const)]);
+          const open = linesOf(own, version).filter((it) => !sure.has(it.teamId));
+          return { map: id, sure, hoped: new Map([...sure, ...open.map((it) => [it.teamId, it.result] as const)]) };
+        });
+      const list = (of: "sure" | "hoped") => ranked(maps.map((it) => ({ map: it.map, results: it[of] })));
+      return { size, mode, sure: list("sure"), hoped: list("hoped") };
+    }),
   );
 }
 
@@ -90,9 +83,9 @@ export const wantedIn = (all: readonly Standing[]): Set<string> => new Set(all.f
 
 /** So many are shown. */
 const MOST = 50;
-export async function overallOf(store: Store | null, known: Known, all: readonly Standing[], { size, isBare, mode }: Overall): Promise<OverallBoard> {
+export async function overallOf(store: Store | null, known: Known, all: readonly Standing[], { size, mode }: Overall): Promise<OverallBoard> {
   const { teams } = await measuredFor(known);
-  const { maps, scores } = all.find((it) => it.size === size && it.isBare === isBare && it.mode === mode)!.sure;
+  const { maps, scores } = all.find((it) => it.size === size && it.mode === mode)!.sure;
   const shown = scores.slice(0, MOST);
   const others: ReadonlyMap<string, About> = store ? await aboutTeams(store, shown.flatMap(({ id }) => (teams.has(id) ? [] : [id]))) : new Map();
   const aboutOf = (id: string): Pick<Placed, "members" | "isHelped" | "name" | "by" | "shared"> | null => {
@@ -110,22 +103,13 @@ export async function overallOf(store: Store | null, known: Known, all: readonly
   };
 }
 
-/** Teams that are good overall and have hardly played here: those of the lists, and of the best ones the heroes alone. */
+/** The teams of the list that have hardly played here. */
 export async function missingOn(game: Game, known: Known, all: readonly Standing[], place: { map: number; mode: Team["mode"] }, teamOf: (id: string) => Promise<Team | null>): Promise<Team[]> {
   const map = game.facts.maps.find((it) => it.id === place.map && !it.farm);
-  if (!map || !isForAll(map)) return [];
+  const list = map && isForAll(map) && all.find((it) => it.mode === place.mode && it.size === sizeOfPlace(map));
+  if (!list) return [];
   const { teams } = await measuredFor(known);
-  const lists = all.filter((it) => it.mode === place.mode && it.size === sizeOfPlace(map));
-  const has = new Set(lists.flatMap((it) => it.hoped.scores.filter((one) => one.on.some((on) => on.map === place.map && on.result.runs >= LEAST_RUNS)).map((one) => one.id)));
-  const read = async (id: string) => teams.get(id)?.team ?? (await teamOf(id));
-  const found: Team[] = [];
-  for (const { isBare, hoped } of lists) {
-    for (const { id } of hoped.scores.slice(0, TOP)) {
-      const team = await read(id);
-      if (!team) continue;
-      if (!has.has(id)) found.push(team);
-      if (!isBare && !has.has(idOfTeam(bare(team)))) found.push(bare(team));
-    }
-  }
-  return found;
+  const missing = list.hoped.scores.slice(0, TOP).filter((it) => !it.on.some((on) => on.map === place.map && on.result.runs >= LEAST_RUNS));
+  const found = await Promise.all(missing.map(async ({ id }) => teams.get(id)?.team ?? teamOf(id)));
+  return found.filter((it) => it !== null);
 }

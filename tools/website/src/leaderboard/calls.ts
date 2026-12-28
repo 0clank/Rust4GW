@@ -59,7 +59,7 @@ export const askTested = createServerFn({ method: "GET" })
 
 /** The best teams overall. They are there without a database too. */
 export const askOverall = createServerFn({ method: "GET" })
-  .validator(z.object({ size: z.literal(SIZES), isBare: z.boolean(), mode: z.enum(MODES) }))
+  .validator(z.object({ size: z.literal(SIZES), mode: z.enum(MODES) }))
   .handler(async ({ data }): Promise<OverallBoard> => overallNow(await theStore(), data));
 
 const out = new HandedOut();

@@ -57,7 +57,7 @@ const standingsNow = (store: Store | null): Promise<Standing[]> =>
   });
 
 export const overallNow = (store: Store | null, which: Overall): Promise<OverallBoard> =>
-  remembered(`overall ${JSON.stringify([which.size, which.isBare, which.mode, store !== null])}`, async () => overallOf(store, await knownFor(await theGame()), await standingsNow(store), which));
+  remembered(`overall ${JSON.stringify([which.size, which.mode, store !== null])}`, async () => overallOf(store, await knownFor(await theGame()), await standingsNow(store), which));
 
 /** The teams that the server plays again wherever somebody has played them, because all of it counts for them. */
 export const wantedNow = async (store: Store): Promise<Set<string>> => wantedIn(await standingsNow(store));

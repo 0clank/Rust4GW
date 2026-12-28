@@ -463,18 +463,17 @@ export const ENDPOINTS: readonly Endpoint[] = [
     what: "The best teams overall in our simulation, whatever the map",
     query: {
       size: z.enum(SIZES.map(String)).default("8").describe("How many people a team has"),
-      player: z.stringbool().default(true).describe("Without the player, only the heroes count: the player has no skills and no gear"),
       mode: z.enum(["normal", "hard"]).default("hard").describe("Which mode"),
     },
     shape: shapes.bestTeam,
     example: "/best-teams?size=4",
-    async answer({ from, origin }, _, { size, player, mode }) {
-      const which: Overall = { size: SIZES.find((it) => `${it}` === size) ?? SIZES[0], isBare: !player, mode };
+    async answer({ from, origin }, _, { size, mode }) {
+      const which: Overall = { size: SIZES.find((it) => `${it}` === size) ?? SIZES[0], mode };
       const [{ ranked }, { maps }, { skills }] = await Promise.all([from.overall(which), from.file("maps"), from.facts()]);
       return ranked.map(({ id, points, members, isHelped, result, on }, at) => ({
         rank: at + 1,
         points: tenth(points),
-        members: membersOf(skills, player ? members : members.slice(1)),
+        members: membersOf(skills, members),
         withConsumables: isHelped,
         runs: result.runs,
         cleared: result.cleared,

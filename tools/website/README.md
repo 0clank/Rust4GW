@@ -94,14 +94,13 @@ the player and the team. The best teams of each map, mission and farm come from 
 
 ### The best teams overall
 
-`/leaderboard?size=6&who=heroes&mode=hard` compares teams on all maps for as many people. `src/leaderboard/overall.ts` has the rules, and
+`/leaderboard?size=6&mode=hard` compares teams on all maps for as many people. `src/leaderboard/overall.ts` has the rules, and
 `server/overall.ts` makes the lists.
 
 - **Points**: on each map, the best team has 100, and one that needs twice as long has 50. A death counts as a minute, and a failed run as 30 minutes
   more and 30 seconds for each foe that is left. The points of a team are the average of all maps.
 - **Which maps**: those that one clears as a whole. A team needs half of them, and one that is missing counts like its worst one.
-- **Without the player's build**: the player has no skills and no gear, which is the same for all teams, so that only the heroes make a difference.
-  These teams are on no other leaderboard, and the team finder never hears of them.
+- **The player**: each team is compared with the build for the player that is in it.
 - **Where the results are from**: in hard mode what we have measured ([Measured teams](#measured-teams)), and what visitors simulate once there are as
   many runs and the server has played some of them again. In normal mode there is only what visitors simulate.
 
@@ -214,7 +213,6 @@ has nothing else to do. It takes two hours, and goes on where it was stopped:
 cargo build -p mcp --release
 rm -r ../../logs/measured      # the runs from before the change
 npm run measure -- --players   # builds for the player, for the team finder
-npm run measure -- --heroes    # the heroes alone, for the best teams overall. It takes two hours as well
 npm run measure                # or for some maps only, by number: npm run measure -- 239 198
 ```
 

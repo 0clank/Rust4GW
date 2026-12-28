@@ -2,10 +2,9 @@
 // 100 points, and whoever needs twice as long has 50. What a death and a failed run cost is in measured/results.ts.
 
 import type { GameMap } from "../build-editor/facts";
-import { newMember, type Mode, type Team } from "../build-editor/team";
+import type { Mode } from "../build-editor/team";
 import { mostOn } from "../measured/known";
 import { costOfAll, mean, type Result } from "../measured/results";
-import { textOf } from "../site/same";
 import { LEAST_RUNS, type Placed } from "./leaderboard";
 
 export const SIZES = [8, 6, 4] as const;
@@ -20,16 +19,8 @@ export const isForAll = ({ farm, isMission, onlyPart }: GameMap) => !farm && !is
 /** One of the lists. */
 export interface Overall {
   size: Size;
-  /** Only the heroes count: the player has no skills and no gear, so that all heroes have the same one. */
-  isBare: boolean;
   mode: Mode;
 }
-
-const nobody = () => newMember(null, "You", "ritualist");
-/** The same heroes with a player who brings nothing. */
-export const bare = (team: Team): Team => ({ ...team, members: [nobody(), ...team.members.slice(1)] });
-const plays = ({ name: _, ...it }: Team["members"][number]) => textOf(it);
-export const isBare = ({ members: [player] }: Pick<Team, "members">) => player !== undefined && plays(player) === plays(nobody());
 
 /** A map says something once so many teams have played there. */
 const LEAST_TEAMS = 3;

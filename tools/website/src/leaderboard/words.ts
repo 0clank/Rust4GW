@@ -17,7 +17,7 @@ export const linkToPlace = (place: Place, maps: readonly MapOf[], team?: string)
 /** The best teams overall are at /leaderboard, all places at /leaderboard/maps, and one of them at /leaderboard/wajjun-bazaar. */
 export const ALL_PLACES = "maps";
 export const linkToPlaces = (mode?: Mode) => linkTo("leaderboard", ALL_PLACES, { mode });
-export const linkToBest = ({ size, isBare, mode }: Overall, team?: string) => linkTo("leaderboard", null, { size: `${size}`, who: isBare ? "heroes" : null, mode, team });
+export const linkToBest = ({ size, mode }: Overall, team?: string) => linkTo("leaderboard", null, { size: `${size}`, mode, team });
 
 /** "4 mesmers and 2 necromancers", for a team that nobody has given a name. */
 function describe(professions: readonly string[]): string {

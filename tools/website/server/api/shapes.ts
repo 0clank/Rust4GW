@@ -173,7 +173,7 @@ export const listed = <T extends z.ZodType>(of: T) =>
 export const bestTeam = z.strictObject({
   rank: whole,
   points: z.number().describe("The mean of all maps. On each map the best team has 100, and one that needs twice as long has 50"),
-  members: z.array(member).describe("The player first, or only the heroes with `player=false`"),
+  members: z.array(member).describe("The player first"),
   withConsumables: z.boolean(),
   runs: whole.describe("On all maps together"),
   cleared: whole.describe("How many runs were won"),

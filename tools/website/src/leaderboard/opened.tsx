@@ -9,7 +9,6 @@ import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
 import { askTested } from "./calls";
 import type { Place, Placed } from "./leaderboard";
-import { isBare } from "./overall";
 
 /** `place` is where the team is opened. */
 export function Opened({ of, game, place, note, children }: { of: Pick<Placed, "id" | "name" | "shared">; game: Game; place: Place; note?: string; children?: ReactNode }) {
@@ -27,11 +26,10 @@ export function Opened({ of, game, place, note, children }: { of: Pick<Placed, "
       (error: unknown) => setFailed(error instanceof Error ? error.message : String(error)),
     );
   }, []);
-  const shown = team && isBare(team) ? team.members.slice(1) : (team?.members ?? []);
   return (
     <div className="opened-team">
       <ul className="shared-members">
-        {shown.map((it, at) => (
+        {(team?.members ?? []).map((it, at) => (
           <li key={at}>
             <span>
               <b>{it.name}</b>

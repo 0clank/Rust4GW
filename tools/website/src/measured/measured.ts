@@ -80,9 +80,6 @@ export interface Players {
   builds: MeasuredPlayer[];
 }
 
-/** What the heroes of the known teams did in hard mode with a player who has nothing, by the part of the address of each map. The best ones first. */
-export type MeasuredHeroes = Record<string, Pick<MeasuredTeam, "key" | "runs" | "cleared" | "deaths" | "seconds" | "left">[]>;
-
 export interface Overview {
   /** By the part of the address of each map. */
   maps: Record<string, { runs: number; party: number; isPart?: boolean; best: MeasuredTeam }>;
@@ -92,7 +89,7 @@ export interface Overview {
   foes: Record<string, MeasuredFoe>;
 }
 
-const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json", "./players.json", "./heroes.json"]);
+const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json", "./players.json"]);
 
 export const isMeasured = (map: string) => `./maps/${map}.json` in files;
 
@@ -103,5 +100,4 @@ const read = async <T,>(name: string) => {
 /** Nothing if nobody can play there yet. */
 export const loadMeasured = (map: string) => read<MeasuredMap>(`./maps/${map}.json`);
 export const loadPlayers = () => read<Players>("./players.json");
-export const loadHeroes = () => read<MeasuredHeroes>("./heroes.json");
 export const loadOverview = () => read<Overview>("./overview.json");
