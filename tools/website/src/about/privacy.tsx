@@ -18,6 +18,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
       <ul>
         <li>Your name, and either your email and what is needed to check your password, or your number at Discord. The password itself is not stored, and Discord is not asked for your email.</li>
         <li>The teams and ways that you save, and what you say you have: heroes, classes, elites, and your build.</li>
+        <li>What you share, with your name next to it: everybody can see that. Your stars are only shown as part of the mean, and what you report is only for admins.</li>
         <li>One cookie that keeps you signed in for up to 60 days.</li>
       </ul>
       <p>

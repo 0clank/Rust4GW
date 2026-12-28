@@ -25,6 +25,7 @@ import { Bar, useMaps } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { linkTo as linkToPage, nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
 import { Sign } from "../site/ui";
+import { Publish } from "../shared/publish";
 
 /** What a phone shows. With more room, only the supplies and the simulation make a difference. */
 const VIEWS = { party: "Team", skills: "Skills", member: "Gear", supplies: "Buffs", simulation: "Results" } as const;
@@ -56,6 +57,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const library = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
+  const [isPublishing, setPublishing] = useState(false);
   const simulations = useSimulations(game);
   const [{ runs, seed }, setOrder] = useState(lastOrder);
   const setRuns = (runs: number) => setOrder((it) => ({ ...it, runs }));
@@ -330,6 +332,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 <button type="button" onClick={share}>
                   {isEditing ? "Copy link" : "Copy link to this simulation"}
                 </button>
+                <button type="button" onClick={() => setPublishing(true)}>
+                  Share with everybody
+                </button>
                 {files}
                 {others}
               </Menu>
@@ -351,6 +356,10 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               <button type="button" onClick={share}>
                 <Icon of="link" />
                 Copy link
+              </button>
+              <button type="button" title="Show this team to everybody" onClick={() => setPublishing(true)}>
+                <Sign of="star" size={15} />
+                Share
               </button>
               <Menu
                 button={
@@ -400,6 +409,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             </>
           )}
         </header>
+        {isPublishing && <Publish kind="team" name={team.name} content={() => team} close={() => setPublishing(false)} />}
         {said && (
           <p className="said" role="status">
             {said}

@@ -28,6 +28,7 @@ import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$nam
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
 import { Route as NpcsChar123NameChar125RouteImport } from './routes/npcs.{-$name}'
 import { Route as PetsChar123NameChar125RouteImport } from './routes/pets.{-$name}'
+import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$id}'
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -127,6 +128,11 @@ const PetsChar123NameChar125Route = PetsChar123NameChar125RouteImport.update({
   path: '/pets/{-$name}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedChar123IdChar125Route = SharedChar123IdChar125RouteImport.update({
+  id: '/shared/{-$id}',
+  path: '/shared/{-$id}',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SimulationSplatRoute = SimulationSplatRouteImport.update({
   id: '/simulation/$',
   path: '/simulation/$',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/items/{-$name}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
     | '/api/auth/$'
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/items/{-$name}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
     | '/api/auth/$'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/items/{-$name}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
     | '/api/auth/$'
@@ -312,6 +324,7 @@ export interface RootRouteChildren {
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
   NpcsChar123NameChar125Route: typeof NpcsChar123NameChar125Route
   PetsChar123NameChar125Route: typeof PetsChar123NameChar125Route
+  SharedChar123IdChar125Route: typeof SharedChar123IdChar125Route
   SimulationSplatRoute: typeof SimulationSplatRoute
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PetsChar123NameChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared/{-$id}': {
+      id: '/shared/{-$id}'
+      path: '/shared/{-$id}'
+      fullPath: '/shared/{-$id}'
+      preLoaderRoute: typeof SharedChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/simulation/$': {
       id: '/simulation/$'
       path: '/simulation/$'
@@ -496,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
   NpcsChar123NameChar125Route: NpcsChar123NameChar125Route,
   PetsChar123NameChar125Route: PetsChar123NameChar125Route,
+  SharedChar123IdChar125Route: SharedChar123IdChar125Route,
   SimulationSplatRoute: SimulationSplatRoute,
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

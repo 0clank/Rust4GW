@@ -30,6 +30,10 @@ const ALL = [
     ],
   },
   {
+    name: "Community",
+    tools: [{ key: "shared", name: "Shared", what: "Teams and farm routes of others, with stars" }],
+  },
+  {
     name: "Database",
     tools: [
       { key: "foes", name: "Foes", what: "Places, skills, loot, elites to capture" },

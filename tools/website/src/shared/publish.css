@@ -1,0 +1,6 @@
+.publish { width: min(460px, calc(100vw - 24px)); padding: 16px; color: var(--ink); background: var(--pane); border: 1px solid var(--field); border-radius: 6px; box-shadow: 0 16px 48px rgb(0 0 0 / 0.55); }
+.publish::backdrop { background: rgb(12 10 17 / 0.6); }
+.publish form { display: grid; gap: 12px; }
+.publish h2 { font-size: 16px; }
+.publish-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.publish .is-main { color: var(--on-accent); background: var(--accent); font-weight: 600; }

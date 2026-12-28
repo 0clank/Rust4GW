@@ -14,6 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
+| `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
@@ -48,6 +49,13 @@ Nobody needs one. Who has one keeps the saved teams and ways, heroes, classes, e
   nothing to install: Postgres runs inside of the server ([PGlite](https://pglite.dev)) and keeps its files in `data/website`.
 - **The same on all devices**: pages only know what is in the browser (`src/site/kept.ts`). `src/account/sync.ts` sends what has changed and brings
   what is new. If two devices have changed the same team, both stay, and the second one is called "Spirits (2)".
+
+## Shared
+
+"Share" in the build editor and in the route planner shows a team or a way to everybody, under the name of the account. Others give it stars, open it
+or save a copy. Sharing it again under the same name changes it, and it keeps its stars. The server only takes what the tools can read
+(`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
+Whoever reports one tells the admins, who can hide it.
 
 ## Checks
 

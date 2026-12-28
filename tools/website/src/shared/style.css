@@ -1,0 +1,31 @@
+.stars { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.stars svg { color: var(--gold); fill: var(--gold); }
+.stars small { color: var(--soft); font-size: inherit; }
+
+.shared-one { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 280px); justify-content: center; align-items: start; gap: 14px; padding: 20px 14px 40px; }
+.shared-one .head { min-height: 42px; }
+.shared-one h1 { font-size: 16px; }
+.shared-one .about { padding: 10px 12px; }
+.shared-one .note-text { padding: 0 12px 10px; max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
+.shared-members { border-top: 1px solid var(--line); }
+.shared-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; }
+.shared-members li + li { border-top: 1px solid var(--thin); }
+.shared-members :is(b, small) { display: block; }
+.shared-members small { color: var(--soft); font-size: inherit; }
+.shared-members .skills { display: flex; gap: 3px; }
+.shared-members .picture { width: 34px; }
+.way-picture { display: block; width: 100%; max-height: 420px; background: var(--deep); }
+.way-picture .way { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.way-picture .pin { fill: var(--gold); }
+.rate { display: grid; gap: 4px; padding: 6px 12px 10px; }
+.rate-stars { display: flex; }
+.rate-stars button { min-height: 34px; padding: 0 4px; }
+.rate-stars button[aria-pressed="true"] svg { color: var(--gold); fill: var(--gold); }
+
+@media (max-width: 900px) {
+  .shared-one { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
+  .shared-one > .pane { border-radius: 0; }
+  .shared-members .skills { width: 100%; gap: 4px; }
+  .shared-members .picture { flex: 1; width: auto; }
+  .rate-stars button { min-height: 44px; padding: 0 8px; }
+}

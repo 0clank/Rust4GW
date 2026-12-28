@@ -18,6 +18,7 @@ import { loadFloor } from "../site/load";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { Icon, Menu, Sign, Tabs, useNarrow } from "../site/ui";
 import { count } from "../site/words";
+import { Publish } from "../shared/publish";
 import { examples, wayFrom } from "./examples";
 import { Plan } from "./map";
 import { gridOf, isGround, until, wayBetween, type Grid } from "./path";
@@ -156,6 +157,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   /** The next click with "Walk" begins a new step. */
   const [isNew, setNew] = useState(true);
   const [saved, setSaved] = useState(() => savedWays(game));
+  const [isPublishing, setPublishing] = useState(false);
   useArrived(SAVED, () => setSaved(savedWays(game)));
   const [said, say] = useState(isBroken ? "This link is broken, so here is your own way." : "");
   const outline = useOutline(map.id, map.hasGround);
@@ -407,6 +409,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         }}
         team={{ name: way.team.name || "Your team", pick }}
       />
+      {isPublishing && <Publish kind="way" name={name} content={() => ({ ...way, name })} close={() => setPublishing(false)} />}
       <main className="planner">
         <div className="plan-top">
           <Field className="plan-name" aria-label="Name of the way" placeholder={name} value={way.name} maxLength={80} write={(text) => edit({ name: text.trim() })} />
@@ -468,6 +471,10 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
           <button type="button" aria-label="Copy link" onClick={() => void copy()}>
             <Sign of="link" size={15} />
             <span className="wide">Copy link</span>
+          </button>
+          <button type="button" aria-label="Share" title="Show this way to everybody" disabled={way.steps.length === 0} onClick={() => setPublishing(true)}>
+            <Sign of="star" size={15} />
+            <span className="wide">Share</span>
           </button>
           <button type="button" className="ghost" disabled={back.length === 0} title="Undo (Ctrl Z)" aria-label="Undo" onClick={undo}>
             <Icon of="undo" />

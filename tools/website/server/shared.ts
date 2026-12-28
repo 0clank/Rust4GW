@@ -1,0 +1,158 @@
+// Teams and ways that people show to everybody, with stars from others.
+
+import { randomInt } from "node:crypto";
+import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import type { Game } from "../src/build-editor/numbers.ts";
+import { readTeam, type Team } from "../src/build-editor/team.ts";
+import { readWay, type Way } from "../src/route-planner/way.ts";
+import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
+import type { Who } from "./auth.ts";
+import type { Store } from "./store/open.ts";
+import { rating, report, shared, user } from "./store/tables.ts";
+
+/** Letters of one as JSON. */
+const MOST_LETTERS = 60_000;
+const MOST_NAME = 80;
+/** So many somebody can share. */
+export const MOST_SHARED = 100;
+/** So many are in the list, the best ones. */
+const MOST_LISTED = 1_000;
+
+export const sharing = z.object({
+  kind: z.enum(SHARED_KINDS),
+  content: z.unknown().refine((it) => it !== undefined && JSON.stringify(it).length <= MOST_LETTERS, "This is too large to be shared."),
+  note: z.string().max(MOST_NOTE),
+});
+export const idOnly = z.object({ id: z.string().max(20) });
+export const rated = idOnly.extend({ stars: z.number().int().min(1).max(5).nullable() });
+export const reported = idOnly.extend({ why: z.string().trim().min(3).max(MOST_WHY) });
+
+/** Letters that cannot be seen, and those that turn the direction of a text around. */
+const clean = (text: string) => text.replace(/[^\P{C}\n]/gu, "").trim();
+const lineOf = (text: string) => clean(text).replace(/\s+/g, " ").slice(0, MOST_NAME);
+
+/** Postgres cannot store this letter in JSON. */
+const withoutNull = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, it: unknown) => (typeof it === "string" ? it.replaceAll("\0", "") : it));
+
+const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
+const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+
+/** What the tools can read of it, or `null`. Everything that they do not know is gone afterwards. */
+function readContent(game: Game, kind: SharedKind, value: unknown): { content: Team | Way; team: Team } | null {
+  if (kind === "team") {
+    const team = readTeam(game.basics, value);
+    return team && { content: team, team };
+  }
+  const way = readWay(game, value);
+  return way && way.steps.length > 0 ? { content: way, team: way.team } : null;
+}
+
+/** Shows it to everybody, or changes what somebody has shared under the same name. Throws why it cannot be. */
+export async function share(store: Store, game: Game, me: string, { kind, content: value, note }: z.infer<typeof sharing>): Promise<string> {
+  const read = readContent(game, kind, value);
+  if (!read) throw new Error(kind === "team" ? "This team cannot be read." : "This way has no steps yet.");
+  const { content, team } = read;
+  if (team.members.every((it) => it.skills.every((id) => id === 0))) throw new Error("Nobody in this team has a skill yet.");
+  const name = lineOf(content.name);
+  if (!name) throw new Error("It needs a name.");
+  const { map, mode } = content;
+  const row = { kind, name, note: clean(note), content: withoutNull({ ...content, name }), map, mode, classes: team.members.map((it) => it.profession), changedAt: new Date() };
+  return store.transaction(async (work) => {
+    const [all] = await work.select({ count: count() }).from(shared).where(eq(shared.userId, me));
+    const [done] = await work
+      .insert(shared)
+      .values({ id: newId(), userId: me, ...row })
+      .onConflictDoUpdate({ target: [shared.userId, shared.kind, shared.map, shared.name], set: row })
+      .returning({ id: shared.id, isNew: sql<boolean>`xmax = 0` });
+    if (done!.isNew && all!.count >= MOST_SHARED) throw new Error(`You can share ${MOST_SHARED} teams and ways. Take one back first.`);
+    return done!.id;
+  });
+}
+
+const STARS = sql<string | null>`avg(${rating.stars})`;
+/** The mean of all stars, as if two people more had given 3: one friend with 5 stars does not make it the best of all. */
+const SCORE = sql`(coalesce(sum(${rating.stars}), 0) + 6) / (count(${rating.stars}) + 2.0)`;
+
+const ROW = {
+  id: shared.id,
+  kind: shared.kind,
+  name: shared.name,
+  by: user.name,
+  userId: shared.userId,
+  map: shared.map,
+  mode: shared.mode,
+  classes: shared.classes,
+  stars: STARS,
+  ratings: count(rating.stars),
+  copies: shared.copies,
+  changedAt: shared.changedAt,
+};
+type Row = { [K in keyof typeof ROW]: (typeof ROW)[K] extends SQL<infer T> ? T : unknown };
+
+const rowOf = (it: Row, me: string | null): SharedRow => ({
+  id: it.id as string,
+  kind: it.kind as SharedKind,
+  name: it.name as string,
+  by: it.by as string,
+  isMine: it.userId === me,
+  map: it.map as number,
+  mode: it.mode as SharedRow["mode"],
+  classes: it.classes as string[],
+  stars: it.stars === null ? null : Number(it.stars),
+  ratings: it.ratings,
+  copies: it.copies as number,
+  changedAt: (it.changedAt as Date).getTime(),
+});
+
+/** All that everybody may see, the best ones first. */
+export async function listShared(store: Store, me: string | null): Promise<SharedRow[]> {
+  const rows = await store
+    .select(ROW)
+    .from(shared)
+    .innerJoin(user, eq(user.id, shared.userId))
+    .leftJoin(rating, eq(rating.sharedId, shared.id))
+    .where(eq(shared.isHidden, false))
+    .groupBy(shared.id, user.id)
+    .orderBy(desc(SCORE), desc(shared.copies), desc(shared.changedAt))
+    .limit(MOST_LISTED);
+  return rows.map((it) => rowOf(it as Row, me));
+}
+
+/** One of them, or `null` if it is not there for the one who asks. */
+export async function oneShared(store: Store, id: string, me: Who | null): Promise<SharedOne | null> {
+  const [row] = await store
+    .select({ ...ROW, note: shared.note, content: shared.content, isHidden: shared.isHidden })
+    .from(shared)
+    .innerJoin(user, eq(user.id, shared.userId))
+    .leftJoin(rating, eq(rating.sharedId, shared.id))
+    .where(eq(shared.id, id))
+    .groupBy(shared.id, user.id);
+  if (!row || (row.isHidden && row.userId !== me?.id && !me?.isAdmin)) return null;
+  const [own] = me ? await store.select({ stars: rating.stars }).from(rating).where(and(eq(rating.sharedId, id), eq(rating.userId, me.id))) : [];
+  const { note, content, isHidden } = row;
+  return { ...rowOf(row as Row, me?.id ?? null), note, content, isHidden, own: own?.stars ?? null };
+}
+
+/** `null` takes the stars back. Nobody rates what is their own. */
+export async function rate(store: Store, me: Who, { id, stars }: z.infer<typeof rated>): Promise<void> {
+  const one = await oneShared(store, id, me);
+  if (!one || one.isMine) throw new Error(one ? "You cannot rate what is yours." : "This is not there any more.");
+  if (stars === null) await store.delete(rating).where(and(eq(rating.sharedId, id), eq(rating.userId, me.id)));
+  else await store.insert(rating).values({ sharedId: id, userId: me.id, stars }).onConflictDoUpdate({ target: [rating.sharedId, rating.userId], set: { stars } });
+}
+
+export async function reportShared(store: Store, me: Who, { id, why }: z.infer<typeof reported>): Promise<void> {
+  if (!(await oneShared(store, id, me))) throw new Error("This is not there any more.");
+  await store.insert(report).values({ sharedId: id, userId: me.id, why: clean(why) }).onConflictDoUpdate({ target: [report.sharedId, report.userId], set: { why: clean(why), createdAt: new Date() } });
+}
+
+/** Somebody has opened it in a tool. */
+export async function copied(store: Store, id: string): Promise<void> {
+  await store.update(shared).set({ copies: sql`${shared.copies} + 1` }).where(eq(shared.id, id));
+}
+
+/** Only the owner can. */
+export async function takeBack(store: Store, me: string, id: string): Promise<void> {
+  await store.delete(shared).where(and(eq(shared.id, id), eq(shared.userId, me)));
+}

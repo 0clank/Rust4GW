@@ -1,6 +1,6 @@
 // What the website stores. After a change, `npm run migration` writes the step from the last state into the folder `migrations`.
 
-import { bigint, boolean, index, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -97,4 +97,60 @@ export const kept = pgTable(
     changedAt: time("changed_at").defaultNow().notNull(),
   },
   (it) => [primaryKey({ columns: [it.userId, it.kind, it.key] }), index("kept_version").on(it.userId, it.version)],
+);
+
+/** A team or a way that somebody shows to everybody. */
+export const shared = pgTable(
+  "shared",
+  {
+    /** The part of its address. */
+    id: text("id").primaryKey(),
+    userId: ofUser(),
+    /** `team` or `way` */
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    note: text("note").notNull(),
+    /** As the build editor or the route planner reads it. */
+    content: jsonb("content").notNull(),
+    map: integer("map").notNull(),
+    mode: text("mode").notNull(),
+    /** Of all members, the player first. */
+    classes: text("classes").array().notNull(),
+    /** So many have opened it to use it. */
+    copies: integer("copies").default(0).notNull(),
+    /** An admin has taken it away. Then only the owner still sees it. */
+    isHidden: boolean("is_hidden").default(false).notNull(),
+    createdAt: time("created_at").defaultNow().notNull(),
+    changedAt: time("changed_at").defaultNow().notNull(),
+  },
+  // Who shares it again under the same name changes it
+  (it) => [uniqueIndex("shared_name").on(it.userId, it.kind, it.map, it.name)],
+);
+
+const ofShared = () =>
+  text("shared_id")
+    .notNull()
+    .references(() => shared.id, { onDelete: "cascade" });
+
+export const rating = pgTable(
+  "rating",
+  {
+    sharedId: ofShared(),
+    userId: ofUser(),
+    /** 1 to 5 */
+    stars: smallint("stars").notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.sharedId, it.userId] }), index("rating_of_user").on(it.userId)],
+);
+
+/** Somebody thinks that an admin should look at this. */
+export const report = pgTable(
+  "report",
+  {
+    sharedId: ofShared(),
+    userId: ofUser(),
+    why: text("why").notNull(),
+    createdAt: time("created_at").defaultNow().notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.sharedId, it.userId] }), index("report_of_user").on(it.userId)],
 );
