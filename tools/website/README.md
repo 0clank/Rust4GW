@@ -14,6 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
+| `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
@@ -36,6 +37,17 @@ npm run build && npm start   # then open http://localhost:8080
 
 What the pages show of foes, items, pets, NPCs and maps is made from `world/world.db` and `world/ground.db` into the folder `prepared`
 (`server/database.ts`, `server/prepared.ts`). That takes half a minute, and only happens again after one of the two has changed.
+
+## Accounts
+
+Nobody needs one. Who has one keeps the saved teams and ways, heroes, classes, elites and the own build on all devices.
+[Better Auth](https://www.better-auth.com) does the sign-in, with Discord or with an email and a password: `server/auth.ts`.
+
+- **Database**: Postgres, with [Drizzle](https://orm.drizzle.team). `server/store/tables.ts` says what is in it. After a change there,
+  `npm run migration -- --name <what>` writes the step for the databases that exist, which belongs into the same commit. With `npm run dev` there is
+  nothing to install: Postgres runs inside of the server ([PGlite](https://pglite.dev)) and keeps its files in `data/website`.
+- **The same on all devices**: pages only know what is in the browser (`src/site/kept.ts`). `src/account/sync.ts` sends what has changed and brings
+  what is new. If two devices have changed the same team, both stay, and the second one is called "Spirits (2)".
 
 ## Checks
 
@@ -64,8 +76,9 @@ does not say how often a foe drops something. Exact places are only known on map
 
 Teams, simulations, ways, guides and filters are there again the next time. `src/site/kept.ts` keeps all of it, and is the only file that knows where:
 `keep` and `readKept` for small things, and a `Shelf` for what the simulation has made. Change the `version` of a shelf when what is on it changes,
-such as a line of the simulation. Nothing of it is sent to the server. Browsers may throw it away, for example Safari if
-[nobody uses the page for a week](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/), and another device has its own.
+such as a line of the simulation. Browsers may throw it away, for example Safari if
+[nobody uses the page for a week](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/), and another device has its own. Only
+what belongs to an [account](#accounts) is sent to the server, and only for those who are signed in.
 
 ## Team finder
 

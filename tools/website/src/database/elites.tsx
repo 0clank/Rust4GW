@@ -1,6 +1,7 @@
 // Which bosses have the elite skills that somebody wants, and the shortest tour to get them all: /foes?elite=my-team
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useArrived } from "../site/arrived";
 import { Board, Dots, type Point } from "../site/board";
 import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
@@ -67,6 +68,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("list");
   const [owned, setOwned] = useState(readOwned);
+  useArrived(OWNED, () => setOwned(readOwned()));
   const byPlace = usePlaces(chosen, files.maps.maps);
   const isHard = chosen.mode === "hard";
 

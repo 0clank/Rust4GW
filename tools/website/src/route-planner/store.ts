@@ -9,7 +9,7 @@ import { readWay, type Way } from "./way";
 
 /** Each map has a way that is open. */
 const OPEN = "route-planner.open";
-const SAVED = "route-planner.saved";
+export const SAVED = "route-planner.saved";
 /** What happened on the way of each map the last time. */
 const PLAYED = new Shelf<Played>("route-planner.played", { most: 30, version: 1 });
 

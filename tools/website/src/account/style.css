@@ -1,0 +1,24 @@
+.account { display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; align-items: start; gap: 14px; padding: 24px 14px 40px; }
+.account > .pane > .head { min-height: 40px; }
+.account h1 { font-size: 15px; }
+.account-form { display: grid; gap: 10px; padding: 14px 12px 4px; }
+.account-form > button { justify-content: center; min-height: 36px; }
+.account-form input { height: 34px !important; }
+.account-form .or { display: flex; align-items: center; gap: 10px; color: var(--soft); }
+.account-form .or::before, .account-form .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.account button.discord { color: #fff; background: #5865f2; }
+.account button.discord:hover:not(:disabled) { background: #6d78f5; }
+.account-others { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0 10px; }
+.account-note { padding: 10px 12px; }
+.account-own .facts { margin-top: 12px; border-top: 1px solid var(--thin); }
+.account .card-buttons button { justify-content: center; }
+.account-sure { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--bad); border-radius: 3px; }
+.account-left { justify-self: start; }
+.account .links > li > div { padding: 12px; }
+.account .haves .button.is-main { justify-content: center; min-height: 38px; }
+
+@media (max-width: 900px) {
+  .account { grid-template-columns: minmax(0, 1fr); padding: 10px 8px 30px; }
+  .account-form > button { min-height: 46px; }
+  .account-form input { height: 44px !important; }
+}

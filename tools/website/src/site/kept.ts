@@ -1,5 +1,5 @@
-// Everything that this browser keeps goes through here, so that it is there again the next time. If there are accounts one day, this is
-// the place that has to send it to them.
+// Everything that this browser keeps goes through here, so that it is there again the next time. Who is signed in has some of it on all
+// devices: account/sync.ts
 //
 // Small things, such as teams and what was chosen, are in the local storage: they are there at once, but all of them together may only have
 // a few megabytes. What the simulation has made is larger, and is on shelves in the database of the browser.
@@ -12,14 +12,40 @@ export function readKept(key: string): unknown {
   }
 }
 
-/** Whether it is kept. If not, the page still works until it is closed. */
-export function keep(key: string, value: unknown): boolean {
+type Hear = (key: string) => void;
+const onKeep = new Set<Hear>();
+const onArrive = new Set<Hear>();
+const listen = (all: Set<Hear>, hear: Hear) => {
+  all.add(hear);
+  return () => void all.delete(hear);
+};
+/** Hears the key of whatever a page keeps. The result ends it. */
+export const hearKept = (hear: Hear) => listen(onKeep, hear);
+/** Hears the key of whatever comes from another device, so that a page can show it. The result ends it. */
+export const hearArrived = (hear: Hear) => listen(onArrive, hear);
+
+function write(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
+}
+
+/** Whether it is kept. If not, the page still works until it is closed. */
+export function keep(key: string, value: unknown): boolean {
+  const isKept = write(key, value);
+  if (isKept) for (const hear of onKeep) hear(key);
+  return isKept;
+}
+
+/** The same for something from another device. `null` forgets it. */
+export function arrive(key: string, value: unknown): boolean {
+  if (value === null) localStorage.removeItem(key);
+  const isKept = value === null || write(key, value);
+  if (isKept) for (const hear of onArrive) hear(key);
+  return isKept;
 }
 
 const DATABASE = "rust4gw";

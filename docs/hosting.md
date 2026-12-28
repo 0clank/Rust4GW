@@ -1,8 +1,8 @@
 # The website on a server
 
-`docker-compose.yaml` builds one container with the whole website: a start page at `/`, and an address for each tool, such as `/build-editor` and
-`/map-viewer`. Links from before, to `/maps/` and to a team at `/`, still lead to the right page. It is made for
-[Coolify](https://coolify.io), and works with Docker alone too.
+`docker-compose.yaml` starts three containers: `pages` is the whole website, with a start page at `/` and an address for each tool, such as
+`/build-editor` and `/map-viewer`. `database` is Postgres with the accounts, and `backup` copies it once a day. Links from before, to `/maps/` and
+to a team at `/`, still lead to the right page. It is made for [Coolify](https://coolify.io), and works with Docker alone too.
 
 ## With Coolify
 
@@ -14,6 +14,24 @@
 4. **Deploy**. The first time takes some minutes, because the simulation is compiled there for the browsers. At the
    end it makes the files for the pages of the database, which takes half a minute, and checks that all files for a simulation are there. If one is missing, the deployment fails and the old pages stay.
 
+The password of the database and the secret for the cookies are made up by Coolify, so everybody can sign in with an email and a password right
+away. For more, write these under **Environment Variables**, and deploy again:
+
+| | |
+|---|---|
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | To sign in with Discord: [below](#sign-in-with-discord) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Who sends emails for the website. With them, a new address has to be confirmed, and whoever forgot the password gets a link. The port is 587 if nothing else is said |
+| `CONTACT` | How to reach you. It is shown on `/privacy` |
+
+### Sign in with Discord
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create an application. Its name and picture are what
+   people see when they sign in.
+2. Under **OAuth2**, copy the client ID and the client secret into Coolify, as `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
+3. There, add the redirect `https://builds.example.com/api/auth/callback/discord` with your address.
+
+The website only asks Discord who somebody is, and not for the email.
+
 Steps and names are those of the [Coolify documentation](https://coolify.io/docs/applications/build-packs/docker-compose).
 
 Nothing is updated by itself unless you switch it on in Coolify. Many commits come in here each day, and each one would build it again, so
@@ -24,7 +42,7 @@ Nothing is updated by itself unless you switch it on in Coolify. Many commits co
 | | |
 |---|---|
 | To build | Up to 2 GB of memory for the compilers, and 7 GB of disk with what is kept for the next time |
-| To run | About 20 MB of memory, and 120 to 250 MB once somebody has opened the page. The container never gets more than 1 GB |
+| To run | About 20 MB of memory for the pages, and 120 to 250 MB once somebody has opened one. They never get more than 1 GB, the database 512 MB, and the backup 256 MB |
 | Processor | Nearly nothing, because the browsers simulate. The first visitor after a start waits two seconds longer for the files |
 
 It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
@@ -46,7 +64,7 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
 
 ## Who may use it
 
-- Everybody who knows the address, and everybody can start simulations. There is no login.
+- Everybody who knows the address, and everybody can start simulations. Nobody needs an account for a tool.
 - Nobody waits for others, because each visitor simulates on the own device, up to 20 runs at a time.
 - Other programs on the server come first when the processor is busy.
 
@@ -56,9 +74,34 @@ It runs on Linux with an x86-64 or ARM processor, though only x86-64 was tried.
   Wars Wiki and from recordings, what the quest log says about each quest, and the shape of the ground from the files of the game.
 - No pictures and no models from the game. The browser of the visitor loads pictures, costs and descriptions of skills from the
   Guild Wars Wiki. The symbols of the map viewer are drawn by itself.
-- No builds: "Save" keeps them in the browser of the visitor, and a team that is simulated never leaves it.
+- In the database: who has an account, and what they keep in it. "Save" keeps a team in the browser of the visitor, and only goes to the server
+  for those who are signed in. `/privacy` says it to visitors, so it has to change with what is stored.
+
+## The database
+
+It is in the volume `database`, and stays when a new version is deployed. The website brings its tables up to date when it starts, with the steps in
+`tools/website/migrations`. While the database does not answer, all tools still work, and nobody can sign in.
+
+`backup` copies it once a day into the volume `backups`, and keeps the last 14 copies. They are on the same server, so take one away from time to
+time. On the server, with the names that `docker ps` shows:
+
+```bash
+docker exec <backup> ls -l /backups
+docker cp <backup>:/backups/2026-12-28.dump .
+```
+
+To bring one back, stop `pages` in Coolify and let the copy replace what is there:
+
+```bash
+docker exec <backup> pg_restore --clean --if-exists --dbname rust4gw /backups/2026-12-28.dump
+```
+
+Devices that are signed in notice it, and send again what the copy does not have yet.
 
 ## Without Coolify
+
+Write what Coolify would make up into a file `.env` next to `docker-compose.yaml`: `SERVICE_PASSWORD_DATABASE` with letters and digits, and
+`SERVICE_BASE64_64_AUTH` with at least 32 of them.
 
 ```bash
 docker compose up -d --build

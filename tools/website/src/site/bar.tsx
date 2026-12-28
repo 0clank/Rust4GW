@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./bar.css";
+import { me } from "../account/me";
 import type { Found, MapOf } from "./data";
 import type { Glyph } from "./glyphs";
 import { load } from "./load";
@@ -23,6 +24,8 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   pets: "paw",
   npcs: "user",
 };
+
+const initial = (name: string) => [...name][0]?.toUpperCase() ?? "";
 
 const Mark = ({ size }: { size: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
@@ -86,6 +89,8 @@ export function Bar({ at, choose, team }: BarProps) {
   const tool = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at);
   const ofMap = map ? `${nameOfMap(map)}, ${now.mode}` : "Choose a map";
   const close = () => show(null);
+  const { user, ways } = me();
+  const hasAccounts = user !== null || ways.email;
   return (
     <header className="site-bar">
       <a className="site-home" href="/">
@@ -127,6 +132,11 @@ export function Bar({ at, choose, team }: BarProps) {
       <button type="button" className="site-find" aria-label={HINT} title={`${HINT} (Ctrl K)`} onClick={() => show("search")}>
         <Sign of="search" size={16} />
       </button>
+      {hasAccounts && (
+        <a className={user ? "site-user is-in" : "site-user"} href="/account" aria-label={user ? `Your account, ${user.name}` : "Sign in"} title={user ? user.name : "Sign in"}>
+          {user ? initial(user.name) : <Sign of="user" size={16} />}
+        </a>
+      )}
 
       <Dialog isOpen={shown === "menu"} close={close} label="Menu" kind="site-menu">
         <div className="site-menu-top">

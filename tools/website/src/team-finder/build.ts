@@ -5,6 +5,7 @@ import { templateOf, withTemplate } from "../build-editor/rules";
 import { newMember, readMember, type Member, type Team } from "../build-editor/team";
 import type { PlayerBuild } from "../measured/known";
 import { keep, readKept } from "../site/kept";
+import { textOf } from "../site/same";
 import { hashOf } from "./hash";
 
 export interface OwnBuild extends PlayerBuild {
@@ -15,8 +16,6 @@ export interface OwnBuild extends PlayerBuild {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-/** The same text for the same things, in whatever order they are. */
-const textOf = (value: unknown) => JSON.stringify(value, (_, it: unknown) => (isObject(it) ? Object.fromEntries(Object.entries(it).sort(([a], [b]) => (a < b ? -1 : 1))) : it));
 
 /** The same for two that play the same, whatever they are called. */
 export const waysOf = ({ hero: _, name: __, ...plays }: Member) => textOf(plays);

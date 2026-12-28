@@ -7,7 +7,7 @@ import type { Session } from "./simulation";
 import { readTeam, type Team } from "./team";
 
 const OPEN = "build-editor.open";
-const SAVED = "build-editor.saved";
+export const SAVED = "build-editor.saved";
 const ORDER = "build-editor.order";
 /** Simulations that one can compare. */
 export const MOST_SESSIONS = 12;

@@ -42,7 +42,8 @@ async function send(path: string, request: IncomingMessage, response: ServerResp
 /** `folder` has the files for browsers, and `app` answers everything else. */
 export async function host(folder: string, app: FetchHandler): Promise<Server> {
   const files = await filesOf(folder);
-  const others = toNodeHandler(app);
+  // The proxy of Coolify is the only one who can reach it, and says which address and which protocol the visitor sees
+  const others = toNodeHandler(app, { trustProxy: true });
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("x-content-type-options", "nosniff");

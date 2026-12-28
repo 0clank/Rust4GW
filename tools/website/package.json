@@ -11,6 +11,7 @@
     "test": "vitest run",
     "measure": "vite build --ssr scripts/measure/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
     "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js",
+    "migration": "drizzle-kit generate",
     "start": "node dist-server/main.js"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@tanstack/react-start": "^1.170.3",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31,6 +33,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

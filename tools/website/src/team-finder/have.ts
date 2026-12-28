@@ -31,7 +31,7 @@ export const inAddress = ({ classes, without, mercenaries, pve, onlyMine, build 
   build,
 });
 
-const KEY = "site.have";
+export const HAVE = "site.have";
 const listIn = (text: string | null | undefined) => (text ? text.split(".").filter((it) => it !== "") : []);
 
 function from(values: { get: (name: string) => string | null | undefined }): Have {
@@ -50,11 +50,11 @@ function from(values: { get: (name: string) => string | null | undefined }): Hav
 export function readHave(search: string): Have {
   const address = new URLSearchParams(search);
   if (Object.keys(inAddress(EVERYTHING)).some((it) => address.has(it))) return from(address);
-  const kept = readKept(KEY);
+  const kept = readKept(HAVE);
   const known = new Map(typeof kept === "object" && kept !== null ? Object.entries(kept).map(([name, value]) => [name, String(value ?? "")]) : []);
   return from(known);
 }
-export const keepHave = (have: Have) => keep(KEY, inAddress(have));
+export const keepHave = (have: Have) => keep(HAVE, inAddress(have));
 
 export const toggled = (all: string[], one: string) => (all.includes(one) ? all.filter((it) => it !== one) : [...all, one]);
 export const isOwned = ({ without }: Have, hero: string) => !without.includes(slugOf(hero));

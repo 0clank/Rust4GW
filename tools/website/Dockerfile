@@ -46,6 +46,8 @@ COPY --from=pages /src/tools/website/dist tools/website/dist
 COPY --from=pages /src/tools/website/dist-server tools/website/dist-server
 COPY --from=pages /src/tools/website/node_modules tools/website/node_modules
 COPY --from=pages /src/tools/website/package.json tools/website/package.json
+# The steps that bring the database up to date
+COPY --from=pages /src/tools/website/migrations tools/website/migrations
 COPY --from=simulation /simulation.wasm target/wasm32-wasip1/release/simulation.wasm
 # Makes what the pages of the database load. Without a file that they or the simulation need, nothing is built, and the old pages stay
 RUN ["node", "tools/website/dist-server/main.js", "check"]

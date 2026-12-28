@@ -3,24 +3,27 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playersHere, playJobs } from "../build-editor/browser";
 import type { Mode, Team } from "../build-editor/team";
-import { Check, Part } from "../database/frame";
-import { readOwned } from "../database/owned";
+import { Part } from "../database/frame";
+import { OWNED, readOwned } from "../database/owned";
 import { shortOf } from "../measured/links";
 import { Classes, clock, MeasuredMaps } from "../measured/maps";
 import { loadMeasured, type MeasuredMap } from "../measured/measured";
+import { useArrived } from "../site/arrived";
 import { Bar } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { keep, readKept } from "../site/kept";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
+import { textOf } from "../site/same";
 import { ClassTile, Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
-import { amount, capital, CLASSES, count } from "../site/words";
+import { amount, capital, count } from "../site/words";
 import { namesOf } from "../vanquish-guide/advice";
 import { buildAt, keepBuild, type OwnBuild } from "./build";
 import { changed, randomFrom, type Pool } from "./change";
-import { Bar as SkillBar, BuildLines, ChooseBuild, ClassButtons } from "./choose";
+import { Bar as SkillBar, ChooseBuild } from "./choose";
 import { hashOf } from "./hash";
 import type { LeftOut } from "./fit";
-import { inAddress, isOwned, keepHave, MOST_MERCENARIES, readHave, toggled, type Have } from "./have";
+import { HAVE, inAddress, keepHave, readHave, type Have } from "./have";
+import { HaveList } from "./have-list";
 import type { Known } from "./known";
 import { leftIn, leftInAll, leftOfYours, ranked, ROUNDS, totalOf, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Trying } from "./search";
 import { OpenButton } from "./open";
@@ -83,7 +86,10 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("ranking");
   const [have, setHave] = useState<Have>(() => readHave(location.search));
-  const [mine] = useState(readOwned);
+  /** Whether this is what this browser knows. A link may say something else, and that is only kept once somebody changes it. */
+  const isOwn = useRef(textOf(have) === textOf(readHave("")));
+  const [mine, setMine] = useState(readOwned);
+  useArrived(OWNED, () => void (running.current || setMine(readOwned())));
   const [measured, setMeasured] = useState<MeasuredMap | null | undefined>(mode === "hard" ? undefined : null);
   useEffect(() => {
     document.title = `${map.name} - Team finder - Rust4GW`;
@@ -120,10 +126,11 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
     });
   }, [measured]);
   useEffect(() => () => running.current?.abort(), []);
-  useEffect(() => {
-    keepHave(have);
-    setAddress(inAddress(have));
-  }, [have]);
+  useEffect(() => setAddress(inAddress(have)), [have]);
+  // Not if this is a link of somebody else, who has something else
+  useArrived(HAVE, () => {
+    if (isOwn.current && !running.current) setHave(readHave(""));
+  });
 
   const read = () => entriesOf(known, teams, players, { have, mine, measured: measured ?? null, played: played.current, build, yours, place, mode });
   const { entries, leftOut } = useMemo(read, [have, build, yours, measured, version]);
@@ -135,7 +142,10 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
 
   const change = (next: Partial<Have>) => {
     running.current?.abort();
-    setHave({ ...have, ...next });
+    const all = { ...have, ...next };
+    isOwn.current = true;
+    keepHave(all);
+    setHave(all);
   };
   const play = (build: OwnBuild | null) => {
     if (build) keepBuild(build);
@@ -206,7 +216,7 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const haveList = isChoosing ? (
     <ChooseBuild game={game} players={players} yours={yours} now={build} choose={play} close={goBack} />
   ) : (
-    <HaveList have={have} build={build} change={change} choose={() => setChoosing("have")} known={known} />
+    <HaveList have={have} build={build} change={change} choose={() => setChoosing("have")} game={game} />
   );
   const tries = (
     <Part name="Try">
@@ -508,81 +518,6 @@ function Rounds({ entries }: { entries: Entry[] }) {
     </ol>
   );
 }
-
-function HaveList({ have, build, change, choose, known: { game } }: { have: Have; build: OwnBuild | null; change: (next: Partial<Have>) => void; choose: () => void; known: Known }) {
-  const heroes = game.facts.heroes.filter((it) => it.profession !== null);
-  const owned = heroes.filter((it) => isOwned(have, it.name)).length;
-  return (
-    <>
-      <section className="part">
-        <h3 className="with-count">
-          You play
-          {build && (
-            <button type="button" className="plain" onClick={() => change({ build: null })}>
-              Any build
-            </button>
-          )}
-        </h3>
-        <button type="button" className="your-build" onClick={choose}>
-          {build ? (
-            <BuildLines game={game} build={build} />
-          ) : (
-            <>
-              <Sign of="search" size={15} />
-              Choose your build
-            </>
-          )}
-        </button>
-        {build ? (
-          <p className="quiet">{build.gear ? `Every team gets you with this build. A code has no armor and no weapons, so you wear those of "${capital(build.gear)}".` : "Every team gets you with this build."}</p>
-        ) : (
-          <>
-            <p className="quiet">Or a class, and every team gets its best build for you.</p>
-            <ClassButtons chosen={have.classes} choose={(classes) => change({ classes })} />
-          </>
-        )}
-      </section>
-      <section className="part">
-        <h3 className="with-count">
-          Your heroes
-          <span>{`${owned} of ${heroes.length}`}</span>
-        </h3>
-        <ul className="heroes">
-          {CLASSES.map((profession) => (
-            <li key={profession}>
-              <ClassTile of={profession} />
-              {heroes
-                .filter((it) => it.profession === profession)
-                .map((it) => (
-                  <button key={it.id} type="button" aria-pressed={isOwned(have, it.name)} title={it.name} onClick={() => change({ without: toggled(have.without, slugOf(it.name)) })}>
-                    {SHORT[it.name] ?? it.name.split(" ")[0]}
-                  </button>
-                ))}
-            </li>
-          ))}
-        </ul>
-        <div className="mercenaries">
-          <span>Mercenaries</span>
-          <button type="button" aria-label="One less" disabled={have.mercenaries === 0} onClick={() => change({ mercenaries: have.mercenaries - 1 })}>
-            −
-          </button>
-          <b>{have.mercenaries}</b>
-          <button type="button" aria-label="One more" disabled={have.mercenaries === MOST_MERCENARIES} onClick={() => change({ mercenaries: have.mercenaries + 1 })}>
-            +
-          </button>
-        </div>
-      </section>
-      <Part name="Skills">
-        <Check name="All skills, PvE skills too" is={have.pve} set={(pve) => change({ pve })} />
-        <Check name="Only elites that I have" is={have.onlyMine} set={(onlyMine) => change({ onlyMine })} />
-        <a href={linkTo("foes", null, { elite: "all" })}>Tick yours in the foe database</a>
-      </Part>
-    </>
-  );
-}
-
-/** Heroes whose first word is not the one that people know them by. */
-const SHORT: Record<string, string> = { "Master of Whispers": "Whispers", "Acolyte Jin": "Jin", "Acolyte Sousuke": "Sousuke", "General Morgahn": "Morgahn", "Ghost of Althea": "Althea" };
 
 function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entry; isBest: boolean; map: MapOf; measured: MeasuredMap | null; known: Known }) {
   const total = totalOf(entry);

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field } from "../site/field";
+import { useArrived } from "../site/arrived";
 import { simulateHere } from "../build-editor/browser";
 import { Clock } from "../build-editor/clock";
 import type { Game } from "../build-editor/numbers";
@@ -22,7 +23,7 @@ import { Plan } from "./map";
 import { gridOf, isGround, until, wayBetween, type Grid } from "./path";
 import { usualRun } from "./result";
 import { Panel, StepList } from "./steps";
-import { forgetWay, keepOpen, keepPlayed, lastPlayed, linkOf, openWay, savedWays, saveWay } from "./store";
+import { forgetWay, keepOpen, keepPlayed, lastPlayed, linkOf, openWay, SAVED, savedWays, saveWay } from "./store";
 import { Health, Verdict, type Played } from "./verdict";
 import { drawn, placesOf, toBot, type Part, type Point, type Step, type Way } from "./way";
 
@@ -155,6 +156,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   /** The next click with "Walk" begins a new step. */
   const [isNew, setNew] = useState(true);
   const [saved, setSaved] = useState(() => savedWays(game));
+  useArrived(SAVED, () => setSaved(savedWays(game)));
   const [said, say] = useState(isBroken ? "This link is broken, so here is your own way." : "");
   const outline = useOutline(map.id, map.hasGround);
   const file = useRef<HTMLInputElement>(null);

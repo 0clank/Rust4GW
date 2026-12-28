@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as BuildEditorRouteImport } from './routes/build-editor'
 import { Route as FactsDotjsonRouteImport } from './routes/facts[.]json'
 import { Route as FarmFinderRouteImport } from './routes/farm-finder'
@@ -17,6 +18,7 @@ import { Route as GroundDotdbRouteImport } from './routes/ground[.]db'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as MapViewerRouteImport } from './routes/map-viewer'
 import { Route as MapsRouteImport } from './routes/maps'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RoutePlannerRouteImport } from './routes/route-planner'
 import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
@@ -28,10 +30,16 @@ import { Route as NpcsChar123NameChar125RouteImport } from './routes/npcs.{-$nam
 import { Route as PetsChar123NameChar125RouteImport } from './routes/pets.{-$name}'
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildEditorRoute = BuildEditorRouteImport.update({
@@ -67,6 +75,11 @@ const MapViewerRoute = MapViewerRouteImport.update({
 const MapsRoute = MapsRouteImport.update({
   id: '/maps',
   path: '/maps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoutePlannerRoute = RoutePlannerRouteImport.update({
@@ -125,9 +138,15 @@ const VanquishGuideChar123MapChar125Route =
     path: '/vanquish-guide/{-$map}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -135,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/privacy': typeof PrivacyRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -146,9 +166,11 @@ export interface FileRoutesByFullPath {
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -156,6 +178,7 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/privacy': typeof PrivacyRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -167,10 +190,12 @@ export interface FileRoutesByTo {
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -178,6 +203,7 @@ export interface FileRoutesById {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/privacy': typeof PrivacyRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
@@ -189,11 +215,13 @@ export interface FileRoutesById {
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -201,6 +229,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/privacy'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -212,9 +241,11 @@ export interface FileRouteTypes {
     | '/pets/{-$name}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -222,6 +253,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/privacy'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -233,9 +265,11 @@ export interface FileRouteTypes {
     | '/pets/{-$name}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -243,6 +277,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/privacy'
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
@@ -254,10 +289,12 @@ export interface FileRouteTypes {
     | '/pets/{-$name}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   BuildEditorRoute: typeof BuildEditorRoute
   FactsDotjsonRoute: typeof FactsDotjsonRoute
   FarmFinderRoute: typeof FarmFinderRoute
@@ -265,6 +302,7 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   MapViewerRoute: typeof MapViewerRoute
   MapsRoute: typeof MapsRoute
+  PrivacyRoute: typeof PrivacyRoute
   RoutePlannerRoute: typeof RoutePlannerRoute
   SimulateRoute: typeof SimulateRoute
   TeamFinderRoute: typeof TeamFinderRoute
@@ -276,6 +314,7 @@ export interface RootRouteChildren {
   PetsChar123NameChar125Route: typeof PetsChar123NameChar125Route
   SimulationSplatRoute: typeof SimulationSplatRoute
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -285,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/build-editor': {
@@ -334,6 +380,13 @@ declare module '@tanstack/react-router' {
       path: '/maps'
       fullPath: '/maps'
       preLoaderRoute: typeof MapsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/route-planner': {
@@ -413,11 +466,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VanquishGuideChar123MapChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   BuildEditorRoute: BuildEditorRoute,
   FactsDotjsonRoute: FactsDotjsonRoute,
   FarmFinderRoute: FarmFinderRoute,
@@ -425,6 +486,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   MapViewerRoute: MapViewerRoute,
   MapsRoute: MapsRoute,
+  PrivacyRoute: PrivacyRoute,
   RoutePlannerRoute: RoutePlannerRoute,
   SimulateRoute: SimulateRoute,
   TeamFinderRoute: TeamFinderRoute,
@@ -436,6 +498,7 @@ const rootRouteChildren: RootRouteChildren = {
   PetsChar123NameChar125Route: PetsChar123NameChar125Route,
   SimulationSplatRoute: SimulationSplatRoute,
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

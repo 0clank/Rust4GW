@@ -1,0 +1,45 @@
+// What the website stores about people. Whoever changes what is stored changes this page as well.
+
+import "../site/look.css";
+import "./style.css";
+import { Bar } from "../site/bar";
+
+export const PrivacyPage = ({ contact }: { contact: string }) => (
+  <>
+    <Bar />
+    <main className="text-page">
+      <h1>What this website stores</h1>
+      <p>Everything here works without an account. No advertisement, nobody who counts visitors for others, and nothing is sold.</p>
+
+      <h2>In your browser</h2>
+      <p>Your teams, ways and settings, and the simulations that you have played. They stay there until you delete them. Without an account, nobody else sees them.</p>
+
+      <h2>With an account</h2>
+      <ul>
+        <li>Your name, and either your email and what is needed to check your password, or your number at Discord. The password itself is not stored, and Discord is not asked for your email.</li>
+        <li>The teams and ways that you save, and what you say you have: heroes, classes, elites, and your build.</li>
+        <li>One cookie that keeps you signed in for up to 60 days.</li>
+      </ul>
+      <p>
+        On <a href="/account">your account page</a> you can download all of it, and delete the account with everything in it.
+      </p>
+
+      <h2>Every visit</h2>
+      <p>The server has to know your IP address to answer you, and it counts for a few minutes how often an address asks, so that nobody can overload it. It does not store it.</p>
+      <p>
+        Pictures come from the <a href="https://wiki.guildwars.com">Guild Wars Wiki</a>, so your browser asks that website for them. If you sign in with Discord, Discord knows that you do.
+      </p>
+
+      <h2>Backups</h2>
+      <p>The database is copied once a day. What you delete is gone from the last copy after 14 days.</p>
+
+      {contact && (
+        <>
+          <h2>Contact</h2>
+          <p>{contact}</p>
+        </>
+      )}
+      <p className="quiet">This is a website of fans. Guild Wars belongs to ArenaNet and NCSOFT, who have nothing to do with it.</p>
+    </main>
+  </>
+);

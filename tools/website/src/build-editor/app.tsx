@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field, LongField } from "../site/field";
+import { useArrived } from "../site/arrived";
 import { examples } from "./examples";
 import { loadExperiments } from "./experiments";
 import { nameOfPlace } from "./places";
@@ -15,7 +16,7 @@ import { OneMember } from "./member";
 import { Setup, Simulation, useSimulations, WarningList } from "./simulation";
 import { warningsOf, type Warnings as WarningsOf } from "./rules";
 import { SkillList } from "./skills";
-import { forgetTeam, keepOpen, keepOrder, lastOrder, savedTeams, saveTeam } from "./store";
+import { forgetTeam, keepOpen, keepOrder, lastOrder, SAVED, savedTeams, saveTeam } from "./store";
 import { Supplies, Used } from "./supplies";
 import { newTeam, readTeam, SLOTS, type Member, type Team } from "./team";
 import { closeHint, HintLayer, Icon, Menu, useNarrow } from "./ui";
@@ -50,6 +51,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const [slot, setSlot] = useState(0);
   const [said, setSaid] = useState("");
   const [saved, setSaved] = useState(() => savedTeams(game.basics));
+  useArrived(SAVED, () => setSaved(savedTeams(game.basics)));
   const dialog = useRef<HTMLDialogElement>(null);
   const library = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);

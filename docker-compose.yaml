@@ -1,19 +1,81 @@
 # The website with all its tools, on a server with Coolify: docs/hosting.md
+#
+# Coolify makes up everything that begins with SERVICE_, and keeps it. The others are empty until somebody writes something there.
 services:
   pages:
     build:
       context: .
       dockerfile: tools/website/Dockerfile
     environment:
-      # Coolify makes it up: an address for port 8080
+      # An address for port 8080
       - SERVICE_URL_PAGES_8080
+      - DATABASE_URL=postgres://rust4gw:${SERVICE_PASSWORD_DATABASE}@database:5432/rust4gw
+      # Signs the cookies of those who are signed in
+      - AUTH_SECRET=${SERVICE_BASE64_64_AUTH}
+      # To sign in with Discord
+      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
+      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
+      # To send emails, for forgotten passwords
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - MAIL_FROM=${MAIL_FROM:-}
+      # How to reach you, for the page about privacy
+      - CONTACT=${CONTACT:-}
+    # The pages work without the database too, so they do not wait until it answers
+    depends_on:
+      - database
     # Other programs on the server come first
     cpu_shares: 256
     mem_limit: 1g
-    # It writes nothing
+    # Everything that it stores is in the database
     read_only: true
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+  database:
+    image: postgres:18-alpine
+    environment:
+      - POSTGRES_USER=rust4gw
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_DATABASE}
+      - POSTGRES_DB=rust4gw
+    volumes:
+      # From version 18 on, the folder of each version is in here: https://hub.docker.com/_/postgres
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "rust4gw", "-d", "rust4gw"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    cpu_shares: 256
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  backup:
+    build: tools/website/backup
+    environment:
+      - PGHOST=database
+      - PGUSER=rust4gw
+      - PGPASSWORD=${SERVICE_PASSWORD_DATABASE}
+      - PGDATABASE=rust4gw
+    volumes:
+      - backups:/backups
+    depends_on:
+      - database
+    cpu_shares: 128
+    mem_limit: 256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  database:
+  backups:

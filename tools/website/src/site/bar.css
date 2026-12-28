@@ -53,6 +53,9 @@
 .site-bar .site-pick:hover { background: #272232; }
 .site-bar .site-find { display: grid; place-items: center; align-self: center; flex: none; width: 34px; height: 30px; min-height: 0; margin-left: 6px; padding: 0; background: #3a3348; }
 .site-bar .site-find:hover { background: #474058; }
+.site-bar .site-user { display: grid; place-items: center; align-self: center; flex: none; width: 30px; height: 30px; margin-left: 6px; color: #aba3bc; border-radius: 50%; box-shadow: inset 0 0 0 1px #5a5070; }
+.site-bar .site-user:hover { color: #ece8f3; background: #272232; }
+.site-bar .site-user.is-in { font-weight: 600; color: #102a23; background: #6fd6bb; box-shadow: none; }
 
 /* What opens over the page */
 
