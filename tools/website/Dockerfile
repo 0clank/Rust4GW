@@ -52,6 +52,8 @@ COPY --from=simulation /simulation.wasm target/wasm32-wasip1/release/simulation.
 # Makes what the pages of the database load. Without a file that they or the simulation need, nothing is built, and the old pages stay
 RUN ["node", "tools/website/dist-server/main.js", "check"]
 USER node
+# The server is another user than the one that made them. If it cannot read them, no page has any data
+RUN ["test", "-r", "tools/website/prepared/maps.json.gz"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
     CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/health').then((it) => process.exit(it.ok ? 0 : 1), () => process.exit(1))"]

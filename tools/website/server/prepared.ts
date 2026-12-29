@@ -1,7 +1,7 @@
 // What the pages of the database load. Making it takes half a minute, so it is kept in a folder until one of the databases changes.
 // The container makes it while it is built, and the own computer when the page is started.
 
-import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
@@ -38,9 +38,16 @@ export async function prepare(home: string): Promise<void> {
   for (const [key, maps] of continents) {
     if (key) made.set(`outlines-${key}`, Object.fromEntries(maps.map(({ id }) => [id, coarse.get(id)])));
   }
+  await putInto(folder, made, from);
+}
+
+/** Puts all files into the folder at once. `from` says which databases they are from. */
+export async function putInto(folder: string, made: ReadonlyMap<string, unknown>, from: string): Promise<void> {
   // Whoever reads them meanwhile still gets the old ones
   // Each program has a folder of its own: when two of them made the files in the same one, some were missing in the end
   const fresh = await mkdtemp(`${folder}-new-`);
+  // Such a folder is only for whoever has made it. In the container that is not the user that runs the server
+  await chmod(fresh, 0o755);
   for (const [name, content] of made) await writeFile(join(fresh, `${name}.json.gz`), await pack(JSON.stringify(content)));
   await writeFile(join(fresh, FROM), from);
   await rm(folder, { recursive: true, force: true });
