@@ -10,6 +10,7 @@ mod points;
 mod runs;
 mod server;
 mod way;
+mod ways;
 
 use std::fs::{self, File};
 use std::io::BufWriter;
@@ -31,6 +32,7 @@ mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
 mcp find-ground GW_DAT ROUTES
 mcp way FROM TO
+mcp ways ROUTES [FOLDER]
 mcp arrivals GW_DAT MAP
 mcp props GW_DAT [FOLDER]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
@@ -61,6 +63,8 @@ mcp simulated [N]
                belongs into crates/gw-record/src/landscape/maps.txt, and then `ground` reads it
   way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
                LIONS_ARCH or \"Bukdek Byway\". The game is not needed
+  ways         finds the way around all walls between the places of our bots, as the walker goes it, and prints it for the
+               pictures of the website. ROUTES as for find-ground, whose script runs this too. FOLDER as above
   props        reads the walls, bridges, rocks and so on that block the view on all maps from the file Gw.dat, and writes them to
                world/props.db. `simulate` lets them stop projectiles.  FOLDER as above
   arrivals     shows the points at which the player can come into a map, from the file Gw.dat of the game. Nothing is saved.
@@ -101,6 +105,8 @@ enum Task {
     /// From this file, by the points of our bots in the other one.
     FindGround(PathBuf, PathBuf),
     Way(String, String),
+    /// Of the bots in this file.
+    Ways(PathBuf, PathBuf),
     /// From this file.
     Arrivals(PathBuf, String),
     Props(PathBuf, PathBuf),
@@ -147,6 +153,14 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
             _ => Task::Arrivals(first.into(), second),
         };
         return arguments.next().is_none().then_some(task);
+    }
+    if name == "ways" {
+        let routes = PathBuf::from(arguments.next()?);
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        return arguments
+            .next()
+            .is_none()
+            .then_some(Task::Ways(folder, routes));
     }
     if name == "props" {
         let archive = PathBuf::from(arguments.next()?);
@@ -276,6 +290,9 @@ fn main() -> ExitCode {
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Way(from, to) => way::describe(&from, &to)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::Ways(folder, routes) => ways::of_routes(&folder, &routes)
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Props(folder, archive) => landscape::load_props(&folder, &archive)

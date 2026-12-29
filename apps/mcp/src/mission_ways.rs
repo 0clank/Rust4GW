@@ -15,32 +15,7 @@ use gw_json::format::{Play, StepPlay};
 use gw_json::{Action, ActionKind, Content, read_file};
 use gw_record::world;
 
-/// Missions that are played on the ground of an area nearby: under the ID of these, the files have only that of the outpost.
-/// Found by the places in the bots, which are all on it.
-const PLAYED_IN: [(&str, u32); 7] = [
-    // Garden of Seborhin
-    ("tihark_orchard", 394),
-    // Wilderness of Bahdza
-    ("dzagonur_bastion", 404),
-    // Dejarin Estate
-    ("kodonur_crossroads", 379),
-    // Gandara, the Moon Fortress
-    ("consulate_docks", 382),
-    // The Sulfurous Wastes
-    ("gate_of_desolation", 444),
-    // Fahranur, the First City
-    ("jokanur_diggings", 481),
-    // Lahtenda Bog
-    ("blacktide_den", 484),
-];
-
-/// Only the ground of their outposts is known, and none of another map fits.
-const GROUND_UNKNOWN: [&str; 4] = [
-    "gate_of_madness",
-    "gate_of_pain",
-    "grand_court_of_sebelkeh",
-    "ruins_of_morah",
-];
+use crate::ways::{GROUND_UNKNOWN, PLAYED_IN};
 
 /// Where the game puts the party without a way on foot: the first place after it.
 const BROUGHT_TO: [(&str, Position); 1] = [

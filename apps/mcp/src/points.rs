@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use gw_core::Position;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -12,13 +13,18 @@ struct Routes {
 }
 
 #[derive(Deserialize)]
-struct Route {
-    legs: Vec<Leg>,
+pub struct Route {
+    pub id: String,
+    /// The bot, in the folder `bots`.
+    pub file: String,
+    pub legs: Vec<Leg>,
 }
 
+/// All that happens on one map before the next one.
 #[derive(Deserialize)]
-struct Leg {
-    map: u32,
+pub struct Leg {
+    pub map: u32,
+    pub town: bool,
     steps: Vec<Step>,
 }
 
@@ -28,20 +34,53 @@ struct Step {
 }
 
 #[derive(Deserialize)]
-struct Part {
-    points: Vec<(f32, f32)>,
+pub struct Part {
+    #[serde(rename = "do")]
+    pub doing: Doing,
+    pub points: Vec<(f32, f32)>,
+}
+
+/// The same words as in `RouteDoing` of the website.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Doing {
+    Walk,
+    Fight,
+    Pull,
+    Among,
+    Talk,
+    Use,
+    Exit,
+    Stay,
+}
+
+impl Leg {
+    pub fn parts(&self) -> impl Iterator<Item = &Part> {
+        self.steps.iter().flat_map(|step| &step.parts)
+    }
+
+    /// Where the player goes, one place after the other. Where the heroes stay is not one of them.
+    pub fn places(&self) -> impl Iterator<Item = Position> {
+        let own = self.parts().filter(|part| part.doing != Doing::Stay);
+        let points = own.flat_map(|part| &part.points);
+        points.map(|&(x, y)| Position::new(x, y))
+    }
 }
 
 type Points = BTreeMap<u32, Vec<(f32, f32)>>;
 
-/// The points of all routes, each once, by the number of the map.
-pub fn of_routes(path: &Path) -> Result<Points, String> {
+pub fn read_routes(path: &Path) -> Result<Vec<Route>, String> {
     let failed = |error: String| format!("{}: {error}", path.display());
     let text = fs::read_to_string(path).map_err(|error| failed(error.to_string()))?;
-    let Routes { routes } =
-        serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
+    let read: Result<Routes, _> = serde_json::from_str(&text);
+    Ok(read.map_err(|error| failed(error.to_string()))?.routes)
+}
+
+/// The points of all routes, each once, by the number of the map.
+pub fn of_routes(path: &Path) -> Result<Points, String> {
     let mut found = Points::new();
-    for Leg { map, steps } in routes.into_iter().flat_map(|route| route.legs) {
+    let legs = read_routes(path)?.into_iter().flat_map(|route| route.legs);
+    for Leg { map, steps, .. } in legs {
         let points = steps.into_iter().flat_map(|step| step.parts);
         let points = points.flat_map(|part| part.points);
         found.entry(map).or_default().extend(points);

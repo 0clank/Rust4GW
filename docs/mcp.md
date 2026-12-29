@@ -37,7 +37,8 @@ No answer is longer than 12,000 letters, about 3000 tokens.
 
 ## Commands about maps
 
-`mcp way FROM TO` shows the exits from one map to another, the same way that `walk_to` of a bot plans. `mcp arrivals GW_DAT MAP`
+`mcp way FROM TO` shows the exits from one map to another, the same way that `walk_to` of a bot plans. `mcp ways ROUTES` prints the way around
+the walls on each map of our bots, for the pictures of the website. `mcp arrivals GW_DAT MAP`
 shows the points at which the player can come into a map, from the `Gw.dat` on this PC. It saves nothing, and does not work while
 the game runs, because the game keeps the file for itself.
 
