@@ -107,6 +107,11 @@ lasting damage sooner, stand further apart and flee longer: https://wiki.guildwa
 A farm needs no file here: `mcp simulate Mantids --party FILE` plays `bots/farms/mantids.json` on its map, from the exit of its outpost, and only
 the foes that it pulls count. It works for bots in JSON that begin with `leave_outpost`. The build editor writes the party.
 
+A farm can go on through an exit to another map, and the simulation then plays that one too, as long as somebody has recorded all of its maps. An exit into
+an outpost ends the run. On the next map all foes are there again, everybody is alive with full health and energy, and effects, minions and what somebody
+carried are gone, while death penalty and morale stay ([Zoning](https://wiki.guildwars.com/wiki/Zoning), [Portal](https://wiki.guildwars.com/wiki/Portal)).
+The wiki does not say what happens to skills that were recharging. Here they are ready.
+
 ## Add a mission
 
 1. Record it, and bring the recording into the database (skill `update-world`).
