@@ -40,6 +40,24 @@ impl Folder {
         folder
     }
 
+    /// Another step of the same campaign, with these fields.
+    fn and(self, name: &str, fields: &str) -> Self {
+        let text = format!(r#"{{"format": "BotsHub campaign step", {fields}}}"#);
+        std::fs::write(self.step(name), text).unwrap();
+        self
+    }
+
+    /// A bot that begins at the gate, in a folder next to the campaign.
+    fn and_bot(self, actions: &[&str]) -> Self {
+        let text = format!(
+            r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Missions", "duration": 5,
+                "start": "ASPENWOOD_GATE_LUXON", "actions": [{}]}}"#,
+            actions.join(", ")
+        );
+        std::fs::write(self.0.join("mission.json"), text).unwrap();
+        self
+    }
+
     fn step(&self, name: &str) -> PathBuf {
         self.0.join(format!("campaign/{name}.json"))
     }
@@ -397,6 +415,150 @@ fn an_action_disturbed_by_the_user_is_done_again() {
 }
 
 #[test]
+fn a_bot_plays_its_part_of_the_campaign() {
+    let folder = Folder::new("bot", &[])
+        .and("0001_EotN_All_Mission", r#""bot": "../mission.json""#)
+        .and(
+            "0002_EotN_All_Quest",
+            &format!(r#""start": "CAVALON", "actions": [{ROUTE}]"#),
+        )
+        .and_bot(&[EXIT, BACK]);
+    let sim = scenario(field()).start();
+    let mut choices = folder.choices();
+    choices.user.mode = Difficulty::Hard;
+    let played = play(&folder.bot_with(choices), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [1, 2, 1]);
+    // The next step begins where the mission has led to
+    assert_eq!(travels(&sim, TOWN) + travels(&sim, GATE), 0);
+    // As all steps
+    assert!(!sim.party().unwrap().hard_mode);
+    let progress = folder.progress().read(WHO, "EotN").unwrap();
+    assert!(progress.is_done(&folder.step("0001_EotN_All_Mission")));
+    assert_eq!(progress.start(), 0);
+}
+
+#[test]
+fn a_bot_in_a_campaign_gets_three_tries_too() {
+    let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
+    let folder = Folder::new("bot-fails", &[])
+        .and("0004_EotN_All_Mission", r#""bot": "../mission.json""#)
+        .and_bot(&[EXIT, nobody]);
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    let error = played.error();
+    assert!(error.contains("0004 · Mission"), "{error}");
+    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+    let progress = folder.progress().read(WHO, "EotN").unwrap();
+    assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
+}
+
+#[test]
+fn a_mission_that_no_bot_plays_is_found_before_the_run() {
+    let folder =
+        Folder::new("planned", &[]).and("0001_EotN_All_Mission", r#""bot": "../mission.json""#);
+    let planned = r#"{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Missions",
+        "start": "CAVALON", "planned": true}"#;
+    std::fs::write(folder.0.join("mission.json"), planned).unwrap();
+    let campaign = Campaign::all_of([folder.step("0001_EotN_All_Mission")]).remove(0);
+    let mistakes = CampaignBot::new(campaign, folder.choices(), june());
+    let mistakes = mistakes.err().unwrap();
+    assert!(mistakes[0].to_string().contains("nothing plays this"));
+}
+
+#[test]
+fn quests_without_a_bot_are_left_to_the_user_and_the_next_start_goes_on_behind_them() {
+    let folder = Folder::new(
+        "by-hand",
+        &[
+            ("0001_EotN_All_First", &[ROUTE]),
+            ("0003_EotN_Warrior_Not for a Mesmer", &[ROUTE]),
+            ("0004_EotN_All_Fourth", &[EXIT]),
+        ],
+    )
+    .and(
+        "0002_EotN_All_Gap",
+        r#""by_hand": ["The Hunt", "The Feast"]"#,
+    );
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    // Repeating the bot ends with this kind of error
+    assert!(matches!(played.result, Err(Error::Refused(_))));
+    let error = played.error();
+    for part in ["The Hunt, The Feast", "0004 · Fourth"] {
+        assert!(error.contains(part), "{error}");
+    }
+    assert_eq!(arrivals(&sim, FIELD), []);
+    let progress = folder.progress().read(WHO, "EotN").unwrap();
+    assert!(!progress.is_done(&folder.step("0002_EotN_All_Gap")));
+
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 1);
+}
+
+#[test]
+fn a_step_is_left_out_if_the_character_does_not_get_its_quest() {
+    // Quests::MISSING_DAUGHTER, as in the other tests of talks
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    let quest = QuestId(0x33E);
+    // Offered, taken before, and neither
+    for (name, offers, has, enters) in [
+        ("offered", true, false, 1),
+        ("taken", false, true, 1),
+        ("neither", false, false, 0),
+    ] {
+        let fields = format!(
+            r#""start": "ASPENWOOD_GATE_LUXON", "optional": true, "actions": [{talk}, {EXIT}]"#
+        );
+        let folder = Folder::new(&format!("optional-{name}"), &[])
+            .and("0001_EotN_All_Quest", &fields)
+            .and(
+                "0002_EotN_All_Next",
+                &format!(r#""start": "ASPENWOOD_GATE_LUXON", "actions": [{ROUTE}]"#),
+            );
+        // What else it offers is not the quest of the step
+        let other = DialogId(0x83_4001);
+        let mut npc =
+            Npc::at(1_500.0, 500.0).answer(other, |world| world.take_quest(QuestId(0x340)));
+        if offers {
+            npc = npc.answer(DialogId(0x83_3E01), move |world| world.take_quest(quest));
+        }
+        let sim = Scenario::new(gate().npc(npc))
+            .map(field())
+            .player(Character::new().professions(Profession::Mesmer, None))
+            .start();
+        if has {
+            sim.world(|world| world.take_quest(quest));
+        }
+        let played = play(&folder.bot(), &sim);
+        assert_eq!(played.result, Ok(()), "{name}");
+        assert_eq!(arrivals(&sim, FIELD).len(), enters, "{name}");
+        let progress = folder.progress().read(WHO, "EotN").unwrap();
+        let is_done = progress.is_done(&folder.step("0001_EotN_All_Quest"));
+        assert_eq!(is_done, enters == 1, "{name}");
+        assert!(progress.is_done(&folder.step("0002_EotN_All_Next")));
+    }
+}
+
+#[test]
+fn a_hero_that_a_quest_asks_for_comes_along() {
+    // GWA2_ID_Heroes.au3
+    let koss = HeroId(6);
+    let fields =
+        |needs: &str| format!(r#""start": "ASPENWOOD_GATE_LUXON", {needs} "actions": [{EXIT}]"#);
+    let folder = Folder::new("needs", &[])
+        .and("0001_EotN_All_Alone", &fields(""))
+        .and("0002_EotN_All_With Koss", &fields(r#""needs": ["Koss"],"#));
+    let hero = Character::new().professions(Profession::Warrior, None);
+    let sim = scenario(field()).available(koss, hero).start();
+    let heroes = |sim: &Sim| sim.party().unwrap().heroes.len();
+    assert_eq!(play(&folder.bot_until(Some(1)), &sim).result, Ok(()));
+    assert_eq!(heroes(&sim), 0);
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(heroes(&sim), 1);
+}
+
+#[test]
 fn stop_ends_the_campaign_and_keeps_the_place() {
     let folder = Folder::new(
         "stop",
@@ -550,4 +712,75 @@ fn a_summoning_stone_is_used_once_in_each_area_if_the_user_permits_it() {
         assert_eq!(play(&folder.bot_with(choices), &sim).result, Ok(()));
         assert_eq!(sim.world(|world| world.carried(ModelId(30209))), left);
     }
+}
+
+/// Breaker Hollow, behind Mount Qinkai.
+const HOLLOW: MapId = MapId(278);
+
+/// From the gate over the field to the hollow, with the exits where `connections.txt` of `gw-data` has them.
+fn on_the_way_to_the_hollow() -> Scenario {
+    let around = |map: Map, middle: Position| {
+        let edge = |y| Edge {
+            y,
+            left: middle.x - 6_000.0,
+            right: middle.x + 6_000.0,
+        };
+        map.ground(Ground::drawn(&[]).trapezoid(Trapezoid {
+            plane: 0,
+            top: edge(middle.y + 3_000.0),
+            bottom: edge(middle.y - 3_000.0),
+        }))
+    };
+    let (out, behind) = (at(-5_478.0, 13_710.0), at(16_890.0, -2_126.0));
+    let gate = Map::outpost(GATE, at(-4_000.0, 13_000.0)).exit(out, FIELD, at(12_000.0, -2_126.0));
+    let field = Map::explorable(FIELD, at(12_000.0, -2_126.0)).exit(behind, HOLLOW, behind);
+    let player = Character::new().professions(Profession::Mesmer, None);
+    Scenario::new(around(gate, out))
+        .player(player)
+        .map(around(field, at(14_000.0, -2_126.0)))
+        .map(around(Map::outpost(HOLLOW, behind), behind))
+}
+
+#[test]
+fn walks_to_an_outpost_where_the_character_has_never_been() {
+    let folder = Folder::new("locked", &[]).and(
+        "0001_EotN_All_First",
+        r#""start": "BREAKER_HOLLOW", "actions": [{"do": "wait", "seconds": 1}]"#,
+    );
+    let sim = on_the_way_to_the_hollow().locked(HOLLOW).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.map().unwrap().id, HOLLOW);
+    assert_eq!((arrivals(&sim, FIELD).len(), travels(&sim, HOLLOW)), (1, 0));
+
+    let sim = on_the_way_to_the_hollow().start();
+    let folder = Folder::new("unlocked", &[]).and(
+        "0001_EotN_All_First",
+        r#""start": "BREAKER_HOLLOW", "actions": [{"do": "wait", "seconds": 1}]"#,
+    );
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!((arrivals(&sim, FIELD).len(), travels(&sim, HOLLOW)), (0, 1));
+}
+
+#[test]
+fn walks_to_the_outpost_of_a_mission_too() {
+    let bot = r#"{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Missions", "duration": 5,
+        "start": "BREAKER_HOLLOW", "actions": [{"do": "wait", "seconds": 1}]}"#;
+    let folder =
+        Folder::new("locked-bot", &[]).and("0001_EotN_All_First", r#""bot": "../mission.json""#);
+    std::fs::write(folder.0.join("mission.json"), bot).unwrap();
+    let sim = on_the_way_to_the_hollow().locked(HOLLOW).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.map().unwrap().id, HOLLOW);
+    assert_eq!((arrivals(&sim, FIELD).len(), travels(&sim, HOLLOW)), (1, 0));
+}
+
+#[test]
+fn kneels_where_a_quest_waits_for_it() {
+    let folder = Folder::new(
+        "kneel",
+        &[("0001_EotN_All_First", &[EXIT, ROUTE, r#"{"do": "kneel"}"#])],
+    );
+    let sim = scenario(field()).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(count(&sim, |c| *c == Command::Kneel), 1);
 }

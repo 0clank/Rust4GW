@@ -49,6 +49,12 @@ impl PartyPlan {
         }
     }
 
+    /// The same with heroes who have to come along.
+    pub fn with_needed(mut self, heroes: &[&'static gw_data::Hero]) -> Self {
+        self.party.needs = heroes.to_vec();
+        self
+    }
+
     pub fn new(bot: &Bot, teams: Teams) -> Self {
         Self {
             player: bot.player.clone(),

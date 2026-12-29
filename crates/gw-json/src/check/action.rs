@@ -13,10 +13,10 @@ use crate::format::{
 };
 
 /// In both kinds of file.
-// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones. `walk_to` is new
-const COMMON: [&str; 15] = [
+// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones. `walk_to` and `kneel` are new
+const COMMON: [&str; 16] = [
     "route", "run", "exit", "wait_map", "travel", "talk", "use", "loot", "drop", "wait", "hold",
-    "flag", "unflag", "follow", "walk_to",
+    "flag", "unflag", "follow", "walk_to", "kneel",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
 const ONLY_IN_BOTS: [&str; 19] = [
@@ -322,6 +322,7 @@ impl Reader<'_> {
                     .maybe(fields, "heroes", Self::heroes)
                     .unwrap_or(Heroes::All),
             },
+            "kneel" => ActionKind::Kneel,
             // CampaignStoryFollow, and CampaignStoryFindNPC for `at`
             "follow" => {
                 let model = self.need(fields, "model", Self::model);

@@ -182,7 +182,7 @@ Missions are in the list even if this program cannot play them alone. They have 
 ## Actions
 
 Already used by the campaign steps, and kept: `route`, `run`, `exit`, `wait_map`, `travel`, `talk`, `use`, `loot`, `drop`,
-`wait`, `hold`, `flag`, `unflag`, `follow`. The special EotN actions (`skill`, `bear`, `blast`, `golem_bomb`, `keg_boss`)
+`wait`, `hold`, `flag`, `unflag`, `follow`, `kneel`. The special EotN actions (`skill`, `bear`, `blast`, `golem_bomb`, `keg_boss`)
 stay for the existing files; new special cases are written in Python.
 
 `run` goes to its points in straight lines, without fighting. Where the player gets stuck, it looks for a way around.
@@ -483,6 +483,7 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 ## Existing files
 
 - Campaign steps (`"format": "BotsHub campaign step"`) keep working. They use your team, and have none of the new fields and actions.
+  What they have instead, such as a step that is played by the bot of a mission, is in `bots/campaign/README.md`.
 - `conf/teams.json` can be imported as it is. It holds personal teams and is not in git; its format is in `lib/Utils-Party.au3`.
 
 ## When each part is built

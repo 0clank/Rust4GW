@@ -8,16 +8,19 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_api::consumables::Need;
-use gw_core::{Command, Error, Profession, Result, Session};
+use gw_api::orders::call_all_back;
+use gw_core::{Command, Difficulty, Error, Instance, Profession, Result, Session};
 use gw_engine::Looter;
+use gw_engine::cinematics::wait_loaded;
 
 use crate::check::read_file;
 use crate::clearing::Cleaner;
-use crate::format::{Content, Faction, Step};
+use crate::format::{Content, Faction, StepPlay, Written};
 use crate::mistake::Mistake;
+use crate::play::JsonBot;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
-use crate::play::step::StepPlayer;
+use crate::play::step::{ATTEMPTS, Played, StepPlayer};
 use crate::progress::{self, Progress, ProgressFile};
 use crate::setup::Choices;
 
@@ -181,11 +184,23 @@ impl Campaign {
 // BotsHub.au3: FillFarmMap, for CampaignFarm
 const FREE_SLOTS: usize = 5;
 
+/// What is in a step file, ready to be played.
+struct Loaded {
+    note: Option<String>,
+    play: LoadedPlay,
+}
+
+enum LoadedPlay {
+    Written(Written),
+    Bot(Box<JsonBot>),
+    ByHand(Vec<String>),
+}
+
 /// Plays a campaign from the step to go on with to its end.
 pub struct CampaignBot {
     campaign: Campaign,
     /// One for each step of the campaign. `None` before the one to go on with.
-    contents: Vec<Option<Step>>,
+    contents: Vec<Option<Loaded>>,
     choices: CampaignChoices,
     party: PartyPlan,
     start: u32,
@@ -208,14 +223,8 @@ impl CampaignBot {
                 contents.push(None);
                 continue;
             }
-            match read_file(&step.path, now).map(|file| file.content) {
-                Ok(Content::Step(content)) => contents.push(Some(content)),
-                Ok(Content::Bot(_)) => mistakes.push(Mistake {
-                    file: step.path.clone(),
-                    line: None,
-                    place: "format".into(),
-                    reason: "is not a campaign step".into(),
-                }),
+            match load(&step.path, &choices.user, now) {
+                Ok(content) => contents.push(Some(content)),
                 Err(found) => mistakes.extend(found),
             }
         }
@@ -234,7 +243,7 @@ impl CampaignBot {
     }
 
     /// The steps left for this character, with what is in their files.
-    fn left_for(&self, profession: Profession) -> Vec<(&StepFile, &Step)> {
+    fn left_for(&self, profession: Profession) -> Vec<(&StepFile, &Loaded)> {
         let chosen = self.campaign.steps_for(profession, self.choices.side);
         let all = self.campaign.steps.iter().zip(&self.contents);
         all.filter(|(step, _)| chosen.contains(step))
@@ -248,6 +257,12 @@ impl CampaignBot {
         later.find(|later| *later > index).unwrap_or(0)
     }
 
+    /// The step after this one, for this character. `None` if it was the last.
+    fn next_for(&self, profession: Profession, index: u32) -> Option<&StepFile> {
+        let chosen = self.campaign.steps_for(profession, self.choices.side);
+        chosen.into_iter().find(|step| step.index > index)
+    }
+
     fn note(&self, session: &Session, values: &[(&str, &str)]) {
         let CampaignChoices {
             character,
@@ -256,6 +271,66 @@ impl CampaignBot {
         } = &self.choices;
         if let Err(error) = progress.set(character, &self.campaign.name, values) {
             session.warn(format!("The progress could not be saved: {error}"));
+        }
+    }
+}
+
+fn load(
+    path: &Path,
+    choices: &Choices,
+    now: SystemTime,
+) -> std::result::Result<Loaded, Vec<Mistake>> {
+    let Content::Step(step) = read_file(path, now)?.content else {
+        return Err(vec![Mistake {
+            file: path.to_owned(),
+            line: None,
+            place: "format".into(),
+            reason: "is not a campaign step".into(),
+        }]);
+    };
+    let play = match step.play {
+        StepPlay::Written(written) => LoadedPlay::Written(written),
+        StepPlay::ByHand(quests) => LoadedPlay::ByHand(quests),
+        StepPlay::Bot(name) => {
+            let folder = path.parent().unwrap_or(Path::new(""));
+            let file = read_file(&folder.join(name), now)?;
+            let choices = Choices {
+                mode: Difficulty::Normal,
+                variant: None,
+                ..choices.clone()
+            };
+            LoadedPlay::Bot(Box::new(JsonBot::new(&file, choices)?))
+        }
+    };
+    Ok(Loaded {
+        note: step.note,
+        play,
+    })
+}
+
+/// Plays a bot with as many tries as a written step.
+fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
+    let session = player.session();
+    let mut attempt = 1;
+    loop {
+        let there = bot.start().map_or(Ok(()), |start| player.unlock(start));
+        player.forget_map();
+        let error = match there.and_then(|()| bot.play_through(session)) {
+            Ok(()) => return Ok(()),
+            Err(error @ (Error::Stopped | Error::GameClosed | Error::Refused(_))) => {
+                return Err(error);
+            }
+            Err(error) => error,
+        };
+        if attempt == ATTEMPTS {
+            return Err(error);
+        }
+        attempt += 1;
+        session.warn(format!(
+            "{error}. Starting the step over ({attempt}/{ATTEMPTS})"
+        ));
+        if wait_loaded(session)?.instance == Instance::Explorable {
+            call_all_back(session)?;
         }
     }
 }
@@ -271,6 +346,41 @@ fn read_progress(
         place: String::new(),
         reason: format!("cannot be read: {error}"),
     })
+}
+
+impl CampaignBot {
+    fn play_written(
+        &self,
+        player: &mut StepPlayer,
+        step: &StepFile,
+        written: &Written,
+    ) -> Result<Played> {
+        let count = written.actions.len();
+        // Read now, as a step can end where the next one goes on
+        let progress = read_progress(&self.campaign, &self.choices);
+        let from = progress
+            .ok()
+            .and_then(|progress| progress.checkpoint(&step.path, count));
+        let session = player.session();
+        let save = |reached| {
+            let text = progress::checkpoint_text(&step.path, reached, count);
+            self.note(session, &[(progress::CHECKPOINT, &text)]);
+        };
+        player.play(written, from, &save)
+    }
+
+    /// What the user is told when the story comes to something that no bot plays.
+    fn your_turn(&self, profession: Profession, step: &StepFile, quests: &[String]) -> Error {
+        let then = match self.next_for(profession, step.index) {
+            Some(next) => format!(
+                "Do them yourself and press start again: the campaign goes on with step {}",
+                next.label()
+            ),
+            None => "They are the last ones of the campaign".into(),
+        };
+        let quests = quests.join(", ");
+        Error::Refused(format!("no bot plays these yet: {quests}. {then}"))
+    }
 }
 
 impl gw_core::Bot for CampaignBot {
@@ -306,38 +416,43 @@ impl gw_core::Bot for CampaignBot {
             skill_rules: user.skill_rules.clone(),
             known_foes: user.known_foes.clone(),
         };
-        let mut player = StepPlayer::new(session, user.districts, &self.party, supplies);
+        let mut player = StepPlayer::new(session, user.districts, self.party.clone(), supplies);
         for (step, content) in left {
             session.info(format!("Step {}", step.label()));
-            let count = content.actions.len();
-            // Read now, as a step can end where the next one goes on
-            let progress = read_progress(&self.campaign, &self.choices);
-            let from = progress
-                .ok()
-                .and_then(|progress| progress.checkpoint(&step.path, count));
-            let save = |reached| {
-                let text = progress::checkpoint_text(&step.path, reached, count);
-                self.note(session, &[(progress::CHECKPOINT, &text)]);
+            if let Some(note) = &content.note {
+                session.info(note);
+            }
+            let played = match &content.play {
+                LoadedPlay::Written(written) => self.play_written(&mut player, step, written),
+                LoadedPlay::Bot(bot) => {
+                    let result = play_bot(&mut player, bot);
+                    result.map(|()| Played::Done)
+                }
+                LoadedPlay::ByHand(quests) => {
+                    let next = self.next_index(step.index).to_string();
+                    self.note(session, &[(progress::START, &next)]);
+                    return Err(self.your_turn(profession, step, quests));
+                }
             };
             // If it fails, the step to go on with stays this one
-            player
-                .play(content, from, &save)
-                .map_err(|error| match error {
-                    Error::Stopped | Error::GameClosed => error,
-                    Error::Refused(why) => {
-                        Error::Refused(format!("step {} failed: {why}", step.label()))
-                    }
-                    error => Error::Failed(format!("step {} failed: {error}", step.label())),
-                })?;
+            let played = played.map_err(|error| match error {
+                Error::Stopped | Error::GameClosed => error,
+                Error::Refused(why) => {
+                    Error::Refused(format!("step {} failed: {why}", step.label()))
+                }
+                error => Error::Failed(format!("step {} failed: {error}", step.label())),
+            })?;
             let next = self.next_index(step.index).to_string();
-            self.note(
-                session,
-                &[
-                    (progress::CHECKPOINT, ""),
-                    (&progress::key_of(&step.path), &(self.choices.local_time)()),
-                    (progress::START, &next),
-                ],
-            );
+            let mut values = vec![(progress::CHECKPOINT, ""), (progress::START, &next)];
+            let (key, time) = (progress::key_of(&step.path), (self.choices.local_time)());
+            match played {
+                Played::Done => values.insert(1, (&key, &time)),
+                Played::LeftOut => session.info(format!(
+                    "Step {} is left out: this character does not get its quest",
+                    step.label()
+                )),
+            }
+            self.note(session, &values);
         }
         // Also when there was nothing for this character in the last steps
         let next = self.choices.last.map_or(0, |last| self.next_index(last));

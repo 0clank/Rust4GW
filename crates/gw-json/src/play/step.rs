@@ -12,10 +12,10 @@ use gw_engine::Ended;
 use super::party::PartyPlan;
 use super::stage::{Stage, StepStage, Supplies};
 use super::{map_name, step_name};
-use crate::format::{Action, ActionKind, Step};
+use crate::format::{Action, ActionKind, Written};
 
 // CampaignStory.au3: CAMPAIGN_STORY_ATTEMPTS
-const ATTEMPTS: u32 = 3;
+pub(crate) const ATTEMPTS: u32 = 3;
 /// Nobody can travel there, so a step cannot go on from it.
 // GWA2_ID_Maps.au3: ID_HALL_OF_MONUMENTS
 const HALL_OF_MONUMENTS: MapId = MapId(646);
@@ -28,43 +28,66 @@ pub(crate) struct Checkpoint {
     pub map: MapId,
 }
 
+/// How a step ended that did not fail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Played {
+    Done,
+    /// This character does not get its quest.
+    LeftOut,
+}
+
 /// Plays the steps of a campaign, one after the other.
 pub(crate) struct StepPlayer<'a> {
     stage: Stage<'a>,
+    team: PartyPlan,
 }
 
 impl<'a> StepPlayer<'a> {
     pub fn new(
         session: &'a Session<'a>,
         districts: Districts,
-        team: &'a PartyPlan,
+        team: PartyPlan,
         supplies: Supplies,
     ) -> Self {
         let mut stage = Stage::new(session, districts, MapId(0), supplies);
         stage.step = Some(StepStage {
-            team,
+            team: team.clone(),
             talked: HashSet::new(),
             is_cancelled: false,
         });
-        Self { stage }
+        Self { stage, team }
+    }
+
+    pub fn session(&self) -> &'a Session<'a> {
+        self.stage.session
+    }
+
+    /// Goes to an outpost on foot if the character has never been there.
+    pub fn unlock(&mut self, outpost: MapId) -> Result<()> {
+        self.stage.unlock(outpost)
+    }
+
+    /// Something else has played in between.
+    pub fn forget_map(&mut self) {
+        self.stage.forget_map();
     }
 
     /// Plays a step to its end. `save` gets every new checkpoint.
     // CampaignStory.au3: CampaignStoryPlayFile
     pub fn play(
         &mut self,
-        step: &Step,
+        step: &Written,
         mut from: Option<Checkpoint>,
         save: &dyn Fn(Checkpoint),
-    ) -> Result<()> {
+    ) -> Result<Played> {
         let session = self.stage.session;
-        if let Some(note) = &step.note {
-            session.info(note);
+        if let Some(stage) = &mut self.stage.step {
+            stage.team = self.team.clone().with_needed(&step.needs);
         }
         let mut attempt = 1;
         loop {
             let error = match self.attempt(step, &mut from, save) {
-                Ok(()) => return Ok(()),
+                Ok(played) => return Ok(played),
                 Err(error) if is_end(&error) => return Err(error),
                 Err(error) => error,
             };
@@ -85,12 +108,14 @@ impl<'a> StepPlayer<'a> {
     // CampaignStory.au3: CampaignStoryPlay
     fn attempt(
         &mut self,
-        step: &Step,
+        step: &Written,
         from: &mut Option<Checkpoint>,
         save: &dyn Fn(Checkpoint),
-    ) -> Result<()> {
+    ) -> Result<Played> {
         let session = self.stage.session;
         let count = step.actions.len();
+        let is_talk = |action: &Action| matches!(action.kind, ActionKind::Talk { .. });
+        let first_talk = step.actions.iter().position(is_talk);
         let mut index = self.begin(step, *from)?;
         self.stage.previous = index
             .checked_sub(1)
@@ -107,7 +132,13 @@ impl<'a> StepPlayer<'a> {
                 total: count,
                 name: step_name(action),
             });
-            let mut result = match self.stage.act(action) {
+            let decides = step.optional && first_talk == Some(index);
+            // Then nothing else is tried with the NPC
+            let as_optional = decides.then(|| Action {
+                optional: true,
+                ..action.clone()
+            });
+            let mut result = match self.stage.act(as_optional.as_ref().unwrap_or(action)) {
                 Ok(Ended::PartyWiped) => Err(Error::PartyWiped),
                 Ok(_) => Ok(()),
                 Err(error) if is_end(&error) => return Err(error),
@@ -128,6 +159,16 @@ impl<'a> StepPlayer<'a> {
                 index = next_arrival(&step.actions, index, now.id).ok_or_else(|| {
                     Error::Failed(format!("the player was sent back to {}", map_name(now.id)))
                 })?;
+                result = Ok(());
+            }
+            if let Err(error) = &result
+                && decides
+            {
+                if !self.stage.has_quest_of(action)? {
+                    session.info(format!("{}: {error}", step_name(action)));
+                    return Ok(Played::LeftOut);
+                }
+                session.info("The quest is in the log already");
                 result = Ok(());
             }
             if let Err(error) = result {
@@ -158,13 +199,13 @@ impl<'a> StepPlayer<'a> {
                 }
             }
         }
-        Ok(())
+        Ok(Played::Done)
     }
 
     /// Goes to where the step starts, and gives the index of the first action: after the last outpost it got to, or the one
     /// made for the area in which the player is.
     // CampaignStory.au3: CampaignStoryBegin
-    fn begin(&mut self, step: &Step, from: Option<Checkpoint>) -> Result<usize> {
+    fn begin(&mut self, step: &Written, from: Option<Checkpoint>) -> Result<usize> {
         let session = self.stage.session;
         let from = from.filter(|from| from.action < step.actions.len());
         let first = from.map_or(0, |from| from.action);

@@ -71,6 +71,18 @@ impl JsonBot {
     }
 }
 
+impl JsonBot {
+    /// The outpost in which it begins.
+    pub(crate) fn start(&self) -> Option<MapId> {
+        self.setup.start
+    }
+
+    /// One run that leaves the player where it ends, as the story goes on from there.
+    pub(crate) fn play_through(&self, session: &Session) -> Result<()> {
+        Run::new(self, session).play()
+    }
+}
+
 impl gw_core::Bot for JsonBot {
     fn run(&self, session: &Session) -> Result<()> {
         let mut run = Run::new(self, session);

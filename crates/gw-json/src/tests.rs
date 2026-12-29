@@ -63,9 +63,16 @@ fn read_bot(text: &str) -> Bot {
     }
 }
 
+fn written(step: Step) -> Written {
+    match step.play {
+        StepPlay::Written(written) => written,
+        other => panic!("this has no actions: {other:?}"),
+    }
+}
+
 fn read_action(text: &str) -> Action {
     let mut actions = match read(text).expect("the file is valid").content {
-        Content::Step(step) => step.actions,
+        Content::Step(step) => written(step).actions,
         Content::Bot(bot) => match bot.play {
             Play::Actions(actions) => actions,
             _ => panic!("this has no actions"),
@@ -304,7 +311,10 @@ fn a_town_is_the_version_that_is_open() {
     // 642 is the Eye of the North, and 821 its Wintersday version
     let text = step_with_action(r#"{"do": "travel", "map": 55}"#);
     let start = |now| match read_text(&text, Path::new(""), now).unwrap().content {
-        Content::Step(step) => (step.start, step.actions[0].kind.clone()),
+        Content::Step(step) => {
+            let step = written(step);
+            (step.start, step.actions[0].kind.clone())
+        }
         Content::Bot(_) => panic!("it is a step"),
     };
     let travel = |map| ActionKind::Travel { map: MapId(map) };
@@ -867,6 +877,45 @@ fn a_mission_is_either_played_or_only_listed() {
         ),
     ] {
         assert_mistake(&bot(&fields), place, reason);
+    }
+}
+
+#[test]
+fn a_campaign_step_is_written_or_played_by_a_bot_or_by_the_user() {
+    let step = |fields: &str| format!(r#"{{"format": "BotsHub campaign step", {fields}}}"#);
+    let play = |fields: &str| match read(&step(fields)).unwrap().content {
+        Content::Step(step) => step.play,
+        Content::Bot(_) => panic!("this is a bot"),
+    };
+    let bot = "../missions/nightfall/chahbek_village.json";
+    let by_bot = play(&format!(r#""bot": "{bot}""#));
+    assert_eq!(by_bot, StepPlay::Bot(bot.into()));
+    let by_hand = play(r#""by_hand": ["Looking For Trouble", "To Zen Daijun"]"#);
+    let quests = ["Looking For Trouble", "To Zen Daijun"].map(str::to_owned);
+    assert_eq!(by_hand, StepPlay::ByHand(quests.into()));
+    let actions = r#""start": 642, "actions": [{"do": "drop"}]"#;
+    let StepPlay::Written(step_with_koss) = play(&format!(
+        r#"{actions}, "optional": true, "needs": ["Koss"]"#
+    )) else {
+        panic!("it has actions");
+    };
+    assert!(step_with_koss.optional);
+    assert_eq!(step_with_koss.needs[0].display_name, "Koss");
+
+    let both = step(&format!(r#""bot": "{bot}", {actions}"#));
+    assert_eq!(mistakes(&both).len(), 2, "start and actions");
+    for (fields, place, reason) in [
+        (r#""by_hand": []"#, "by_hand", "is empty"),
+        (r#""bot": "C:\\chahbek.json""#, "bot", "from the folder"),
+        (r#""bot": "chahbek""#, "bot", "from the folder"),
+        (
+            r#""bot": "chahbek.json", "needs": ["Koss"]"#,
+            "needs",
+            "is not a known field",
+        ),
+        (r#""start": 642"#, "actions", "is missing"),
+    ] {
+        assert_mistake(&step(fields), place, reason);
     }
 }
 

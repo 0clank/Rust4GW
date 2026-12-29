@@ -35,7 +35,7 @@ pub(crate) struct Stage<'a> {
     /// Skills of heroes for later.
     pub later: Vec<Later>,
     /// `None` for a bot.
-    pub step: Option<StepStage<'a>>,
+    pub step: Option<StepStage>,
     walker: Option<(MapState, Walker)>,
     /// Here while there is no walker, which has it otherwise.
     looter: Option<Looter>,
@@ -53,9 +53,9 @@ pub(crate) struct Supplies {
 }
 
 /// What is only there in a campaign step.
-pub(crate) struct StepStage<'a> {
+pub(crate) struct StepStage {
     /// Set up in every outpost.
-    pub team: &'a PartyPlan,
+    pub team: PartyPlan,
     /// Talks that have worked: a step that starts over finds them done.
     pub talked: HashSet<TalkKey>,
     /// Nothing came of a talk that the quest needs: no use in starting over.

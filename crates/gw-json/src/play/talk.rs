@@ -3,16 +3,18 @@
 use std::time::Duration;
 
 use gw_api::npc::NpcFilter;
-use gw_api::quests::{QuestStep, is_needless, quest_of};
+use gw_api::quests::{QuestStep, find_quest, is_needless, quest_of};
 use gw_api::travel::travel_to;
 use gw_api::vanquish::set_difficulty;
-use gw_core::{Answer, Difficulty, Error, MapId, Result, Session};
+use gw_core::{Answer, Completion, Difficulty, Error, Instance, MapId, Result, Session};
+use gw_data::connections;
+use gw_data::maps::without_festival;
 use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
 use super::stage::{Stage, TalkKey};
-use super::step_name;
-use crate::format::{Action, ActionKind, Expect};
+use super::{map_name, step_name};
+use crate::format::{Action, ActionKind, Expect, Fight};
 
 /// Longest time for the NPC to come into sight, and for one that may be missing.
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_MS, CampaignStoryTalk
@@ -100,6 +102,22 @@ impl Stage<'_> {
         Error::Refused(format!("no dialog worked: {}", step_name(action)))
     }
 
+    /// Whether a quest that this talk takes is in the log.
+    pub fn has_quest_of(&self, action: &Action) -> Result<bool> {
+        let ActionKind::Talk { dialogs, .. } = &action.kind else {
+            return Ok(false);
+        };
+        for answer in dialogs {
+            if let Answer::Id(id) = answer
+                && let Some((quest, QuestStep::Take)) = quest_of(*id)
+                && find_quest(self.session, quest)?.is_some()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn remember(&mut self, key: TalkKey) {
         if let Some(step) = &mut self.step {
             step.talked.insert(key);
@@ -125,8 +143,15 @@ impl Stage<'_> {
     // CampaignStory.au3: CampaignStoryTravel
     pub fn arrive_at(&mut self, outpost: MapId) -> Result<()> {
         let session = self.session;
+        self.unlock(outpost)?;
         travel_to(session, outpost, self.districts)?;
         self.loaded_map()?;
+        self.set_up_team()
+    }
+
+    /// The team and normal mode, in the outpost where the player is.
+    fn set_up_team(&mut self) -> Result<()> {
+        let session = self.session;
         set_difficulty(session, Difficulty::Normal)?;
         let Some(step) = &self.step else {
             return Ok(());
@@ -137,6 +162,46 @@ impl Stage<'_> {
             session.warn("There are no heroes in the party: make a team, or add them yourself");
         }
         Ok(())
+    }
+}
+
+impl Stage<'_> {
+    /// Walks to an outpost in which the character has never been, because nobody can travel there. Only in a campaign: the
+    /// story leads through outposts for the first time. Does nothing if no way on foot is known, for example over the sea.
+    pub fn unlock(&mut self, outpost: MapId) -> Result<()> {
+        let session = self.session;
+        let map = self.loaded_map()?;
+        let to = without_festival(outpost);
+        if self.step.is_none() || without_festival(map.id) == to {
+            return Ok(());
+        }
+        let unlocked = match session.completion(Completion::Unlocked) {
+            Ok(unlocked) => unlocked,
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            // Travelling tells
+            Err(_) => return Ok(()),
+        };
+        let is_known = |map| unlocked.contains(map);
+        if unlocked.iter().next().is_none() || is_known(outpost) || is_known(to) {
+            return Ok(());
+        }
+        if connections::way(map.id, None, to, &[]).is_none() {
+            return Ok(());
+        }
+        let name = map_name(outpost);
+        session.info(format!(
+            "{name} is not unlocked yet, so the way there goes on foot"
+        ));
+        if map.instance == Instance::Outpost {
+            self.set_up_team()?;
+        }
+        match self.walk_to(outpost, &Fight::default())? {
+            Ended::Done => Ok(()),
+            Ended::PartyWiped => Err(Error::PartyWiped),
+            _ => Err(Error::Failed(format!(
+                "the way to {name} was not walked to its end"
+            ))),
+        }
     }
 }
 

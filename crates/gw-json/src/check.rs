@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use crate::format::{Content, Step};
+use crate::format::{Content, Step, StepPlay, Written};
 use crate::mistake::{Lines, Mistake};
 use reader::{Fields, Node, Reader};
 
@@ -122,15 +122,30 @@ fn content(r: &mut Reader, root: Node) -> Option<Content> {
 fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     let name = r.maybe(&mut fields, "name", Reader::text);
     let note = r.maybe(&mut fields, "note", Reader::text);
-    let start = r.need(&mut fields, "start", Reader::map);
-    let actions = r.need(&mut fields, "actions", |r, node| {
-        r.some(node, Reader::step_action)
-    });
+    let play = match (fields.take("bot"), fields.take("by_hand")) {
+        (Some(node), _) => r.bot_file(node).map(StepPlay::Bot),
+        (None, Some(node)) => r.some(node, Reader::text).map(StepPlay::ByHand),
+        (None, None) => written(r, &mut fields).map(StepPlay::Written),
+    };
     r.finish(fields);
     Some(Step {
         name,
         note,
+        play: play?,
+    })
+}
+
+fn written(r: &mut Reader, fields: &mut Fields) -> Option<Written> {
+    let start = r.need(fields, "start", Reader::map);
+    let optional = r.maybe(fields, "optional", Reader::flag);
+    let needs = r.maybe(fields, "needs", |r, node| r.some(node, Reader::hero_name));
+    let actions = r.need(fields, "actions", |r, node| {
+        r.some(node, Reader::step_action)
+    });
+    Some(Written {
         start: start?,
+        optional: optional.unwrap_or(false),
+        needs: needs.unwrap_or_default(),
         actions: actions?,
     })
 }

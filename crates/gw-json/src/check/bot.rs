@@ -1,6 +1,7 @@
 //! Reads bots.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 
 use gw_core::{MapId, ModelId, Profession, SkillSlot};
 use gw_data::{Hero, ITEMS, TITLES, TitleId, heroes};
@@ -232,6 +233,26 @@ impl Reader<'_> {
             campaign,
             step: step.name,
         })
+    }
+
+    /// Another file, seen from the folder of this one.
+    pub fn bot_file(&mut self, node: Node) -> Option<PathBuf> {
+        let place = node.place.clone();
+        let name = self.text(node)?;
+        if !name.ends_with(".json") || name.starts_with('/') || name.contains(['\\', ':']) {
+            let reason = "must be the way to a bot from the folder of this file, such as \
+                \"../missions/nightfall/chahbek_village.json\"";
+            self.report(&place, reason);
+            return None;
+        }
+        if self
+            .folder
+            .is_some_and(|folder| !folder.join(&name).is_file())
+        {
+            self.report(&place, format!("there is no file {name:?}"));
+            return None;
+        }
+        Some(name.into())
     }
 
     fn script(&mut self, node: Node) -> Option<String> {
@@ -473,7 +494,7 @@ impl Reader<'_> {
         })
     }
 
-    fn hero_name(&mut self, node: Node) -> Option<&'static Hero> {
+    pub fn hero_name(&mut self, node: Node) -> Option<&'static Hero> {
         let place = node.place.clone();
         let name = self.text(node)?;
         let hero = heroes::by_name(&name);

@@ -1,6 +1,7 @@
 //! The fields of a file, as described in `docs/bot-format.md` and in `src/campaign/README.md` of BotsHub. Everything here has
 //! been checked, and has its default where the file says nothing.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gw_core::{
@@ -60,7 +61,27 @@ pub struct Bot {
 pub struct Step {
     pub name: Option<String>,
     pub note: Option<String>,
+    pub play: StepPlay,
+}
+
+/// How a campaign step is played.
+#[derive(Clone, Debug, PartialEq)]
+pub enum StepPlay {
+    Written(Written),
+    /// By this bot, mostly that of a mission. The path begins in the folder of the step.
+    Bot(PathBuf),
+    /// Quests and missions that no bot plays yet: the user does them. Never empty.
+    ByHand(Vec<String>),
+}
+
+/// What a step does itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Written {
     pub start: MapId,
+    /// The step is left out if its first talk does nothing, because some characters do not get its quest.
+    pub optional: bool,
+    /// They have to be in the user's team. The quest asks for them.
+    pub needs: Vec<&'static Hero>,
     /// Never empty.
     pub actions: Vec<Action>,
 }
@@ -369,6 +390,8 @@ pub enum ActionKind {
     Flag { at: Position, heroes: Heroes },
     /// Call heroes back.
     Unflag { heroes: Heroes },
+    /// Kneel where the player stands. Some quests wait for it.
+    Kneel,
     /// Follow an NPC until near a point.
     Follow {
         model: ModelId,
@@ -522,6 +545,7 @@ impl ActionKind {
             Self::Hold { .. } => "hold",
             Self::Flag { .. } => "flag",
             Self::Unflag { .. } => "unflag",
+            Self::Kneel => "kneel",
             Self::Follow { .. } => "follow",
             Self::Skill { .. } => "skill",
             Self::Bear { .. } => "bear",

@@ -12,7 +12,9 @@ use gw_api::quests::abandon_quest;
 use gw_api::teams::set_behaviour;
 use gw_api::travel::{enter_challenge, exit_to, exit_to_part, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet};
+use gw_core::{
+    Command, Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet,
+};
 use gw_engine::{
     Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, ItemFilter, KegBoss, MoveOptions,
     Purchase, Sweep, Talked, buy_material, is_defeated_alive, kill_foes, move_to, walk_and_fight,
@@ -121,6 +123,13 @@ impl Stage<'_> {
             }
             ActionKind::Flag { at, heroes } => self.flag(heroes, Some(*at))?,
             ActionKind::Unflag { heroes } => self.flag(heroes, None)?,
+            ActionKind::Kneel => {
+                // Whoever still walks does not kneel
+                session.send(Command::CancelAction)?;
+                session.sleep_about(Duration::from_millis(500))?;
+                session.send(Command::Kneel)?;
+                session.sleep_about(Duration::from_secs(2))?;
+            }
             ActionKind::Clear { at } => {
                 let options = self.fight_options(&action.fight);
                 return match self.looter() {
