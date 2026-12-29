@@ -22,11 +22,11 @@ beforeEach(async () => {
 const skilled = (name = "Spirits"): Team => ({ ...team([player("ritualist", { skills: [skill("Signet of Spirits").id, 0, 0, 0, 0, 0, 0, 0] })]), name });
 const way = (name = "Short"): Way => ({ name, map: 239, mode: "hard", from: 51, steps: [{ name: "", parts: [{ do: "walk", points: [[1, 2]] }] }], isStill: false, team: skilled() });
 const shareTeam = (by: Who, name?: string, note = "") => share(store, game, by.id, { kind: "team", content: skilled(name), note });
-const names = async (me: string | null = null) => (await listShared(store, me)).map((it) => it.name);
+const names = async (me: string | null = null) => (await listShared(store, me, "team")).map((it) => it.name);
 
 test("everybody sees what somebody shares, and a tool can open it again", async () => {
   const id = await shareTeam(ann, "  My \n Spirits ", "Stay behind the tank.");
-  const [row] = await listShared(store, null);
+  const [row] = await listShared(store, null, "team");
   expect(row).toMatchObject({ id, kind: "team", name: "My Spirits", by: "ANN", isMine: false, stars: null, ratings: 0, copies: 0, classes: [skilled().members[0]!.profession] });
   const one = await oneShared(store, id, null);
   expect(one).toMatchObject({ note: "Stay behind the tank.", own: null });
@@ -67,7 +67,7 @@ test("one friend with five stars does not beat many with four", async () => {
   await rate(store, bob, { id: many, stars: 4 });
   await shareTeam(ann, "Nobody rated it");
   expect(await names()).toEqual(["Many", "Friend", "Nobody rated it"]);
-  const [first] = await listShared(store, null);
+  const [first] = await listShared(store, null, "team");
   expect(first).toMatchObject({ ratings: 3, stars: expect.closeTo(14 / 3) });
 
   await rate(store, bob, { id: friend, stars: null });

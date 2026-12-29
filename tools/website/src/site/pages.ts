@@ -33,7 +33,8 @@ const ALL = [
     name: "Community",
     tools: [
       { key: "leaderboard", name: "Leaderboard", what: "The best teams overall and on each map" },
-      { key: "shared", name: "Shared", what: "Teams and farm routes of others, with stars" },
+      { key: "routes", name: "Routes", what: "The ways of all our bots and of other players" },
+      { key: "shared", name: "Shared teams", what: "Teams of others, with stars" },
     ],
   },
   {

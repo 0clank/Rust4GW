@@ -5,7 +5,7 @@ import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { readTeam, type Team } from "../src/build-editor/team.ts";
-import { readWay, type Way } from "../src/route-planner/way.ts";
+import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
 import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
 import type { Who } from "./auth.ts";
 import { idOfTeam, teamIn } from "./leaderboard.ts";
@@ -118,18 +118,28 @@ const rowOf = (it: Row, me: string | null): SharedRow => ({
   changedAt: (it.changedAt as Date).getTime(),
 });
 
-/** All that everybody may see, the best ones first. */
-export async function listShared(store: Store, me: string | null): Promise<SharedRow[]> {
+/** All of one kind that everybody may see, the best ones first. */
+export async function listShared(store: Store, me: string | null, kind: SharedKind): Promise<SharedRow[]> {
   const rows = await store
     .select(ROW)
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .leftJoin(rating, eq(rating.sharedId, shared.id))
-    .where(isShown)
+    .where(and(isShown, eq(shared.kind, kind)))
     .groupBy(shared.id, user.id)
     .orderBy(desc(SCORE), desc(shared.copies), desc(shared.changedAt))
     .limit(MOST_LISTED);
   return rows.map((it) => rowOf(it as Row, me));
+}
+
+/** The steps of all ways that everybody may see. The rest of them is for whoever opens one. */
+export async function stepsOfShared(store: Store): Promise<Map<string, Step[]>> {
+  const rows = await store
+    .select({ id: shared.id, steps: sql<Step[]>`${shared.content} -> 'steps'` })
+    .from(shared)
+    .innerJoin(user, eq(user.id, shared.userId))
+    .where(and(isShown, eq(shared.kind, "way")));
+  return new Map(rows.map((it) => [it.id, it.steps]));
 }
 
 /** One of them, or `null` if it is not there for the one who asks. */

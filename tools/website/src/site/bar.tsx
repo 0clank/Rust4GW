@@ -20,6 +20,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "vanquish-guide": "book",
   "farm-finder": "coins",
   leaderboard: "podium",
+  routes: "flag",
   shared: "star",
   foes: "skull",
   items: "bag",

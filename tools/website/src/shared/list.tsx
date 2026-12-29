@@ -1,7 +1,7 @@
-// All teams and ways that people share: /shared
+// All teams that people share: /shared. Ways are among the routes: src/community
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Classes as ClassFilter, Lines, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
+import { Check, Classes as ClassFilter, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
 import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
@@ -27,11 +27,6 @@ export const dayOf = (time: number) => day.format(time);
 /** The order of the server is the best one: server/shared.ts */
 type Row = SharedRow & { rank: number; place: MapOf | null };
 
-const KINDS = [
-  { value: "team", name: "Teams" },
-  { value: "way", name: "Farm routes" },
-];
-
 export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chosen }) {
   const { address, set } = chosen;
   const [all, setAll] = useState<SharedRow[] | null>(null);
@@ -43,7 +38,6 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
     return (all ?? []).map((it, rank): Row => ({ ...it, rank, place: places.get(it.map) ?? null }));
   }, [all]);
 
-  const kind = KINDS.find((it) => it.value === address.get("kind")) ?? null;
   const profession = address.get("class");
   const mode = address.get("only");
   const isMine = address.has("mine");
@@ -52,7 +46,6 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
   const found = rows.filter((it) => {
     const about = `${it.name} ${it.by} ${it.place?.name ?? ""}`.toLowerCase();
     return (
-      (!kind || it.kind === kind.value) &&
       (!profession || it.classes[0] === profession) &&
       (!mode || it.mode === mode) &&
       (!isMine || it.isMine) &&
@@ -64,7 +57,6 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
   });
 
   const chips: Chip[] = [
-    ...(kind ? [{ name: kind.name, clear: { kind: null } }] : []),
     ...(profession ? [{ name: `You play ${profession}`, clear: { class: null } }] : []),
     ...(mode ? [{ name: `${capital(mode)} mode`, clear: { only: null } }] : []),
     ...byPlace.chips,
@@ -79,7 +71,7 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
       order: byName,
       cell: (it) => (
         <span className="named">
-          <Sign of={it.kind === "team" ? "team" : "route"} size={17} />
+          <Sign of="team" size={17} />
           <span>
             <b>{it.name}</b> <span className="quiet">by {it.by}</span>
           </span>
@@ -95,18 +87,15 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
 
   return (
     <ListPage
-      title="Shared teams and routes"
+      title="Shared teams"
       hint="Name, player or map"
       chosen={chosen}
       chips={chips}
-      counted={all ? (found.length === rows.length ? count(rows.length, "entry", "entries") : `${found.length} of ${count(rows.length, "entry", "entries")}`) : ""}
-      show={`Show ${count(found.length, "entry", "entries")}`}
-      note={'"Share" in the build editor and in the route planner puts yours in here.'}
+      counted={all ? (found.length === rows.length ? count(rows.length, "team") : `${found.length} of ${count(rows.length, "team")}`) : ""}
+      show={`Show ${count(found.length, "team")}`}
+      note={'"Share" in the build editor puts yours in here.'}
       filters={
         <>
-          <Part name="What">
-            <Lines options={[{ value: null, name: "All" }, ...KINDS].map((it) => ({ ...it, count: rows.filter((row) => it.value === null || row.kind === it.value).length }))} value={kind?.value ?? null} choose={(value) => set({ kind: value })} />
-          </Part>
           <Part name="You play">
             <ClassFilter value={profession} choose={(value) => set({ class: value })} />
           </Part>
@@ -129,9 +118,9 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
         keyOf={(it) => it.id}
         map={() => null}
         details={(it) => linkTo("shared", it.id)}
-        short={(it) => ({ picture: <Sign of={it.kind === "team" ? "team" : "route"} size={20} />, name: it.name, about: `${placeOf(it)}, by ${it.by}`, ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }) })}
+        short={(it) => ({ picture: <Sign of="team" size={20} />, name: it.name, about: `${placeOf(it)}, by ${it.by}`, ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }) })}
         foot="The best ones are first. One vote alone does not count much."
-        empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : rows.length === 0 ? 'Nobody has shared anything yet. Be the first: "Share" is in the build editor and in the route planner.' : "Nothing is like that. Take a filter away."}
+        empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : rows.length === 0 ? 'Nobody has shared a team yet. Be the first: "Share" is in the build editor.' : "Nothing is like that. Take a filter away."}
       />
     </ListPage>
   );

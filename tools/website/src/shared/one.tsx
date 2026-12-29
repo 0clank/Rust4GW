@@ -8,12 +8,14 @@ import type { Facts } from "../build-editor/facts";
 import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
-import { readTeam, type Team } from "../build-editor/team";
+import { readTeam, type Member } from "../build-editor/team";
+import { legsOfWay } from "../community/drawn";
+import { Legs } from "../community/legs";
+import { placesFrom } from "../community/places";
 import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
-import { placeOfPart, readWay, secondsOf, type Way } from "../route-planner/way";
-import type { MapOf, Outline } from "../site/data";
-import { loadOutline } from "../site/load";
+import { readWay, secondsOf } from "../route-planner/way";
+import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
 import { capital, count } from "../site/words";
@@ -68,7 +70,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
   const entrance = way && (place?.from?.find((it) => it.outpost === way.from) ?? place?.from?.[0]);
 
   return (
-    <main className="shared-one">
+    <main className={way ? "shared-one is-route" : "shared-one"}>
       <section className="pane">
         <div className="head">
           <h1>{one.name}</h1>
@@ -82,8 +84,8 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {one.note && <p className="note-text">{one.note}</p>}
         {team && team.notes !== "" && team.notes !== one.note && <p className="note-text quiet">{team.notes}</p>}
-        {way && <WayPicture way={way} />}
-        {game && team && <Members game={game} team={team} />}
+        {game && way && <Legs legs={legsOfWay(game, way, entrance?.name ?? null)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placesFrom(maps, {})} />}
+        {game && team && one.kind === "team" && <Members game={game} members={team.members} />}
       </section>
       <aside className="pane">
         <div className="card-buttons">
@@ -96,6 +98,12 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           {game && way && entrance && <MakeBot game={game} way={way} entrance={entrance} seconds={secondsOf(way.steps, entrance.back)} said={setSaid} />}
         </div>
         {(said || wrong) && <p className={wrong ? "wrong about" : "good about"}>{wrong || said}</p>}
+        {game && way && (
+          <section>
+            <h2>The team</h2>
+            <Members game={game} members={way.team.members} />
+          </section>
+        )}
         {!one.isMine && (
           <div className="rate">
             <h2>{one.own === null ? "How good is it?" : "Your stars"}</h2>
@@ -135,10 +143,10 @@ function Hide({ one, hidden }: { one: SharedOne; hidden: (is: boolean) => void }
   );
 }
 
-function Members({ game, team }: { game: Game; team: Team }) {
+export function Members({ game, members }: { game: Game; members: readonly Member[] }) {
   return (
     <ul className="shared-members">
-      {team.members.map((it, at) => (
+      {members.map((it, at) => (
         <li key={at}>
           <span>
             <b>{it.name}</b>
@@ -151,37 +159,10 @@ function Members({ game, team }: { game: Game; team: Team }) {
   );
 }
 
-/** The ground of the map with the way on it, and a pin for each step that does more than to walk. */
-function WayPicture({ way }: { way: Way }) {
-  const [ground, setGround] = useState<Outline | null>(null);
-  useEffect(() => void loadOutline(way.map).then(setGround, () => null), []);
-  if (!ground) return null;
-  const parts = way.steps.flatMap((it) => it.parts);
-  // Where the heroes stay is no place that the player goes to
-  const points = parts.flatMap((it) => (it.do === "walk" ? it.points : (placeOfPart(it) ? [placeOfPart(it)!] : [])));
-  if (points.length === 0) return null;
-  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-  const room = 1_500;
-  const [west, east, south, north] = [Math.min(...xs) - room, Math.max(...xs) + room, Math.min(...ys) - room, Math.max(...ys) + room];
-  const pins = parts.flatMap((it) => (it.do !== "walk" && "at" in it ? [it] : []));
-  const size = Math.max(east - west, north - south) / 90;
-  return (
-    <svg className="way-picture" viewBox={`${west} ${-north} ${east - west} ${north - south}`} role="img" aria-label="The way on its map">
-      <g transform="scale(1 -1)">
-        <path className="ground" d={ground.path} />
-        <polyline className="way" points={points.map((it) => it.join(" ")).join(" ")} />
-        {pins.map(({ at: [x, y] }, at) => (
-          <circle key={at} className="pin" cx={x} cy={y} r={size} />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 function TakeBack({ one }: { one: SharedOne }) {
   const { wrong, act } = useDoing();
   const [isSure, setSure] = useState(false);
-  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo("shared", null, { mine: "1" }))));
+  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo(one.kind === "way" ? "routes" : "shared", null, { mine: "1" }))));
   return (
     <div className="card-buttons">
       <button type="button" className="button danger" onClick={() => (isSure ? void take() : setSure(true))}>

@@ -1,6 +1,7 @@
 import "../site/look.css";
 import "../site/lists.css";
 import "../database/style.css";
+import "../community/style.css";
 import "./style.css";
 import { useChosen, useFiles, Waiting } from "../database/frame";
 import { Bar } from "../site/bar";
@@ -14,7 +15,7 @@ export function Shared({ one }: { one: SharedOne | null | undefined }) {
   const { files, failed } = useFiles("maps");
   return (
     <>
-      <Bar at="shared" choose={chosen.choose} />
+      <Bar at={one?.kind === "way" ? "routes" : "shared"} choose={chosen.choose} />
       {one === null ? (
         <p className="starting">
           This is not there any more. <a href="/shared">See what others share</a>

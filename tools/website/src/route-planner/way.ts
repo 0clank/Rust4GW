@@ -361,3 +361,6 @@ export function secondsOf(steps: readonly Step[], start: Point): number {
   const waits = steps.flatMap((it) => it.parts).reduce((sum, it) => sum + (it.do === "wait" ? it.seconds : 0), 0);
   return length / SPEED + waits;
 }
+
+/** The same without knowing where the outpost leads to. */
+export const secondsOfAll = (steps: readonly Step[]): number => secondsOf(steps, drawn(steps, [0, 0])[1] ?? [0, 0]);

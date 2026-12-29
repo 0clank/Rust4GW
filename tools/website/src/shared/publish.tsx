@@ -3,6 +3,7 @@
 import "./publish.css";
 import { useEffect, useRef, useState } from "react";
 import { me } from "../account/me";
+import { linkTo } from "../site/now";
 import { shareThis } from "./calls";
 import { MOST_NOTE, type SharedKind } from "./shared";
 
@@ -18,7 +19,7 @@ export function Publish({ kind, name, content, close }: { kind: SharedKind; name
     setWrong("");
     try {
       const id = await shareThis({ data: { kind, content: content(), note } });
-      location.assign(`/shared/${id}`);
+      location.assign(linkTo(kind === "way" ? "routes" : "shared", id));
     } catch (error) {
       setWrong(error instanceof Error ? error.message : String(error));
       setBusy(false);

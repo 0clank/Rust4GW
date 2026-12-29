@@ -33,6 +33,7 @@ import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$n
 import { Route as LeaderboardChar123PlaceChar125RouteImport } from './routes/leaderboard.{-$place}'
 import { Route as NpcsChar123NameChar125RouteImport } from './routes/npcs.{-$name}'
 import { Route as PetsChar123NameChar125RouteImport } from './routes/pets.{-$name}'
+import { Route as RoutesChar123IdChar125RouteImport } from './routes/routes.{-$id}'
 import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$id}'
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
@@ -162,6 +163,11 @@ const PetsChar123NameChar125Route = PetsChar123NameChar125RouteImport.update({
   path: '/pets/{-$name}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RoutesChar123IdChar125Route = RoutesChar123IdChar125RouteImport.update({
+  id: '/routes/{-$id}',
+  path: '/routes/{-$id}',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SharedChar123IdChar125Route = SharedChar123IdChar125RouteImport.update({
   id: '/shared/{-$id}',
   path: '/shared/{-$id}',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/routes/{-$id}': typeof RoutesChar123IdChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/routes/{-$id}': typeof RoutesChar123IdChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
+  '/routes/{-$id}': typeof RoutesChar123IdChar125Route
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
@@ -325,6 +334,7 @@ export interface FileRouteTypes {
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/routes/{-$id}'
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
@@ -358,6 +368,7 @@ export interface FileRouteTypes {
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/routes/{-$id}'
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
@@ -391,6 +402,7 @@ export interface FileRouteTypes {
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
+    | '/routes/{-$id}'
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/vanquish-guide/{-$map}'
@@ -425,6 +437,7 @@ export interface RootRouteChildren {
   LeaderboardChar123PlaceChar125Route: typeof LeaderboardChar123PlaceChar125Route
   NpcsChar123NameChar125Route: typeof NpcsChar123NameChar125Route
   PetsChar123NameChar125Route: typeof PetsChar123NameChar125Route
+  RoutesChar123IdChar125Route: typeof RoutesChar123IdChar125Route
   SharedChar123IdChar125Route: typeof SharedChar123IdChar125Route
   SimulationSplatRoute: typeof SimulationSplatRoute
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
@@ -605,6 +618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PetsChar123NameChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/routes/{-$id}': {
+      id: '/routes/{-$id}'
+      path: '/routes/{-$id}'
+      fullPath: '/routes/{-$id}'
+      preLoaderRoute: typeof RoutesChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shared/{-$id}': {
       id: '/shared/{-$id}'
       path: '/shared/{-$id}'
@@ -681,6 +701,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardChar123PlaceChar125Route: LeaderboardChar123PlaceChar125Route,
   NpcsChar123NameChar125Route: NpcsChar123NameChar125Route,
   PetsChar123NameChar125Route: PetsChar123NameChar125Route,
+  RoutesChar123IdChar125Route: RoutesChar123IdChar125Route,
   SharedChar123IdChar125Route: SharedChar123IdChar125Route,
   SimulationSplatRoute: SimulationSplatRoute,
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,

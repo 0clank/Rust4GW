@@ -14,7 +14,8 @@ import type { SharedOne } from "./shared";
 const asking = createServerFn({ method: "GET" }).middleware([withStore]);
 const doing = createServerFn({ method: "POST" }).middleware([signedIn]);
 
-export const askShared = asking.handler(async ({ context: { store } }) => listShared(store, (await whoIs(theAuth, getRequest().headers))?.id ?? null));
+/** Ways are among the routes: community/calls.ts */
+export const askShared = asking.handler(async ({ context: { store } }) => listShared(store, (await whoIs(theAuth, getRequest().headers))?.id ?? null, "team"));
 
 /** As text, because the server does not say what the content is. */
 export const askOne = asking.validator(idOnly).handler(async ({ data: { id }, context: { store } }): Promise<string> => {

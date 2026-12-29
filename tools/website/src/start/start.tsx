@@ -9,7 +9,7 @@ import { lastDone, linkTo, readNow } from "../site/now";
 import { GROUPS, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, GuidePreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, SYMBOLS, TeamPreview } from "./previews";
+import { FarmPreview, GuidePreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, SYMBOLS, TeamPreview, TripsPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof GROUPS)[number]["tools"][number];
@@ -50,6 +50,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   "vanquish-guide": ({ guide }) => guide && <GuidePreview guide={guide} />,
   "farm-finder": ({ start }) => <FarmPreview farms={start.farms} />,
   leaderboard: () => <PodiumPreview />,
+  routes: () => <TripsPreview />,
   shared: () => <StarsPreview />,
 };
 

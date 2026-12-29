@@ -74,13 +74,13 @@ test("whoever is blocked is signed out, cannot come back, and nothing of them is
   await changeUser(store, ann.id, { id: bob.id, change: "block" });
   expect(await who(bob.headers)).toBeNull();
   expect((await signIn("Bob")).status).toBe(403);
-  expect(await listShared(store, null)).toEqual([]);
+  expect(await listShared(store, null, "team")).toEqual([]);
   expect(await oneShared(store, id, null)).toBeNull();
   expect(await row(bob.id)).toMatchObject({ isBlocked: true, shared: 1, seen: null });
 
   await changeUser(store, ann.id, { id: bob.id, change: "unblock" });
   expect((await signIn("Bob")).status).toBe(200);
-  expect(await listShared(store, null)).toHaveLength(1);
+  expect(await listShared(store, null, "team")).toHaveLength(1);
 });
 
 test("admins cannot lock themselves out", async () => {
@@ -118,14 +118,14 @@ test("a report is there until an admin has decided", async () => {
   expect(await listReported(store)).toMatchObject([{ id, name: "Spirits", by: "Bob", isHidden: false, reports: [{ by: "Ann", why: "It is rude." }] }]);
   await judge(store, { id, verdict: "keep" });
   expect(await listReported(store)).toEqual([]);
-  expect(await listShared(store, null)).toHaveLength(1);
+  expect(await listShared(store, null, "team")).toHaveLength(1);
 
   await report();
   await judge(store, { id, verdict: "hide" });
-  expect(await listShared(store, null)).toEqual([]);
+  expect(await listShared(store, null, "team")).toEqual([]);
   expect(await listReported(store)).toMatchObject([{ id, isHidden: true, reports: [] }]);
   await judge(store, { id, verdict: "show" });
-  expect(await listShared(store, null)).toHaveLength(1);
+  expect(await listShared(store, null, "team")).toHaveLength(1);
 });
 
 test("the overview counts the days that are asked for, up to today", async () => {

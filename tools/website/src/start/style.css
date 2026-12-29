@@ -58,6 +58,14 @@ body { min-height: 100dvh; }
 .podium { display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 100%; padding: 18px 18px 0; }
 .podium i { flex: 0 1 64px; display: grid; justify-items: center; height: var(--part); padding-top: 8px; font: 600 20px/1 var(--condensed); color: var(--ink); background: var(--raised); border-radius: 3px 3px 0 0; }
 .podium .is-1 { color: #2b2108; background: var(--gold); }
+.section.with-3 .preview { flex-basis: 120px; }
+.trips { display: grid; align-content: center; gap: 7px; height: 100%; padding: 10px 16px; }
+.trips > span { display: grid; grid-template-columns: 1fr auto 52px; align-items: center; gap: 12px; }
+.trips b { font-weight: 500; }
+.trips i { display: flex; align-items: center; }
+.trips i span { width: 9px; height: 9px; background: var(--accent); border-radius: 50%; }
+.trips i span + span { margin-left: 12px; box-shadow: -12px 0 0 -3.5px var(--accent); }
+.trips small { color: var(--soft); font-size: inherit; text-align: right; }
 .rated { display: grid; gap: 16px; justify-content: center; padding: 24px 18px; }
 .rated > span { display: flex; gap: 5px; }
 .rated span span { display: grid; color: var(--field); }

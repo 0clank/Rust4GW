@@ -1,0 +1,120 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, beforeEach, expect, test } from "vitest";
+import { legsOfWay } from "../src/community/drawn";
+import { frameOf } from "../src/community/legs";
+import { lineOf, mapsOf } from "../src/community/routes";
+import type { Way } from "../src/route-planner/way";
+import { listRoutes, OURS, ourRoute } from "../server/routes";
+import { share } from "../server/shared";
+import { openOwn, type Store } from "../server/store/open";
+import { shared, user } from "../server/store/tables";
+import { game, player, skill, team } from "./facts";
+
+const BOTS = join(import.meta.dirname, "../../../bots");
+const { routes } = OURS;
+const of = (id: string) => routes.find((it) => it.id === id)!;
+
+interface BotFile {
+  actions?: { do: string; at?: number[]; points?: number[][] }[];
+  script?: string;
+  variants?: { name: string; script?: string }[];
+}
+const textOf = (file: string) => readFileSync(join(BOTS, file), "utf8").replaceAll("\r\n", "\n");
+
+test("every bot that goes somewhere is among the routes, as it is now", () => {
+  // They go wherever something is left to do
+  const without = ["titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"];
+  const files = ["farms", "runs", "vanquishes", "missions", "campaign", "titles"].flatMap((folder) =>
+    readdirSync(join(BOTS, folder), { recursive: true, encoding: "utf8" })
+      .filter((it) => it.endsWith(".json"))
+      .map((it) => join(folder, it.slice(0, -".json".length)).replaceAll("\\", "/")),
+  );
+  const bots = files.filter((it) => !without.includes(it)).flatMap((file) => {
+    const text = textOf(`${file}.json`);
+    const bot = JSON.parse(text) as BotFile;
+    return bot.script || bot.actions ? [{ file, text, bot }] : [];
+  });
+  const old = bots.filter(({ file, text, bot }) => {
+    const folder = file.slice(0, file.lastIndexOf("/"));
+    const scripts = new Set([bot.script, ...(bot.variants ?? []).map((it) => it.script)].filter((it) => it !== undefined));
+    const marks = [text, ...[...scripts].map((it) => text + textOf(`${folder}/${it}`))].map((it) => createHash("sha256").update(it).digest("hex").slice(0, 10));
+    const own = routes.filter((it) => it.file === file);
+    return own.length === 0 || own.some((it) => !marks.includes(it.of));
+  });
+  expect(old.map((it) => it.file), "Run python3 tools/website/scripts/bot-routes/trace.py").toEqual([]);
+  expect(new Set(routes.map((it) => it.id)).size).toBe(routes.length);
+  expect(routes.filter((it) => it.legs.length === 0).map((it) => it.id)).toEqual([]);
+});
+
+test("a route has the way of its bot, and what it does before the first run", () => {
+  const mantids = of("mantids");
+  // bots/farms/mantids.json: out of Nahpui Quarter into Wajjun Bazaar, and once back in
+  expect(mantids.legs.map((it) => [it.map, it.town])).toEqual([[216, true], [239, false]]);
+  expect(mantids.first).toEqual({ map: 239, points: [[9100, -19600], [9100, -20500]] });
+  expect(mantids.legs[1]!.steps.map((it) => it.name).slice(0, 3)).toEqual(["Running to the mantids", "The hero stays behind", "Pulling the first group"]);
+  // The way of the player does not lead to where the hero waits
+  expect(lineOf(mantids.legs[1]!.steps)).not.toContainEqual([9000, -19500]);
+  // bots/farms/raptors.py goes in and out by itself
+  expect(of("raptors").first?.map).toBe(501);
+});
+
+test("a route over several maps is told map by map, and where its later runs begin", () => {
+  // bots/farms/vaettirs.py: from Longeye's Ledge through Bjora Marches, and between the rounds out of Jaga Moraine and back in
+  const vaettirs = of("vaettirs");
+  expect(vaettirs.legs.map((it) => it.map)).toEqual([650, 482, 546, 482]);
+  expect(vaettirs.again).toBe(2);
+  expect(mapsOf(vaettirs.legs)).toEqual([482, 546]);
+  expect(ourRoute("vaettirs")!.unseen).toEqual({ 482: OURS.maps[482], 546: OURS.maps[546] });
+  expect(ourRoute("nothing")).toBeNull();
+});
+
+test("the picture of a route has all its points in it, also of one that goes straight ahead", () => {
+  const { west, north, width, height } = frameOf([[0, 0], [30_000, 0]]);
+  expect([west, west + width]).toEqual([-1_500, 31_500]);
+  expect(width / height).toBeCloseTo(2.2);
+  expect(north - height / 2).toBeCloseTo(0);
+});
+
+let store: Store;
+beforeAll(async () => void (store = await openOwn()));
+beforeEach(async () => {
+  await store.delete(user);
+  await store.insert(user).values(["ann", "bob"].map((id) => ({ id, name: id.toUpperCase(), email: `${id}@mail.example` })));
+});
+
+const members = () => team([player("ritualist", { skills: [skill("Signet of Spirits").id, 0, 0, 0, 0, 0, 0, 0] })]);
+const way: Way = {
+  name: "Short",
+  map: 239,
+  mode: "hard",
+  from: 216,
+  isStill: false,
+  team: members(),
+  steps: [
+    { name: "", parts: [{ do: "walk", points: [[0, 0], [2_880, 0]] }] },
+    { name: "Kill", parts: [{ do: "fight", at: [2_880, 0] }, { do: "wait", seconds: 5 }] },
+  ],
+};
+
+test("what people share is among the routes before ours, and teams are not", async () => {
+  await share(store, game, "bob", { kind: "team", content: members(), note: "" });
+  const id = await share(store, game, "ann", { kind: "way", content: way, note: "" });
+  const { rows } = await listRoutes(store, "ann");
+  expect(rows).toHaveLength(routes.length + 1);
+  // 2,880 at 288 a second, and 5 seconds of waiting
+  expect(rows[0]).toMatchObject({ id, name: "Short", by: "ANN", isMine: true, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 });
+  expect(rows[1]).toMatchObject({ by: null, kind: "farm" });
+  expect((await listRoutes(store, null)).rows[0]!.isMine).toBe(false);
+
+  await store.update(shared).set({ isHidden: true });
+  expect((await listRoutes(store, "ann")).rows).toHaveLength(routes.length);
+});
+
+test("a shared way is shown with its outpost, its places and its steps", () => {
+  const [outpost, leg] = legsOfWay(game, way, "Nahpui Quarter");
+  expect(outpost).toMatchObject({ map: 216, town: true });
+  expect(leg!.steps.map((it) => it.name)).toEqual(["Run in from Nahpui Quarter", "Kill"]);
+  expect(leg!.steps[1]).toMatchObject({ about: "all at 2880, 0, wait 5 s", parts: [{ do: "fight", points: [[2_880, 0]] }] });
+});

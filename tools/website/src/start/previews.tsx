@@ -185,6 +185,25 @@ export const StarsPreview = () => (
   </div>
 );
 
+const TRIPS: [name: string, maps: number, time: string][] = [["Mantids", 1, "90 s"], ["Vaettirs", 3, "40 min"], ["Raptors", 1, "80 s"], ["Voltaic", 2, "16 min"]];
+
+/** Some of our bots, with a dot for each map that they go over. */
+export const TripsPreview = () => (
+  <div className="trips">
+    {TRIPS.map(([name, maps, time]) => (
+      <span key={name}>
+        <b>{name}</b>
+        <i>
+          {Array.from({ length: maps }, (_, at) => (
+            <span key={at} />
+          ))}
+        </i>
+        <small>{time}</small>
+      </span>
+    ))}
+  </div>
+);
+
 const CLASSES = ["ranger", "assassin", "monk", "necromancer", "warrior", "elementalist"];
 const ITEMS: [name: string, kind: string | null][] = [["Plague Idol", null], ["Jade Bracelet", null], ["Sapphire", "rare material"], ["Warden Horn", null], ["Naga Skin", null], ["Putrid Cyst", null]];
 const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];

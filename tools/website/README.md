@@ -15,7 +15,8 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
-| `/shared` | [Shared teams and farm routes](#shared), and `/shared/k3x9mpq2a` is one of them |
+| `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
+| `/shared` | [Shared teams](#shared), and `/shared/k3x9mpq2a` is one of them |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
@@ -71,7 +72,17 @@ make others admins too. With `npm run dev` the code is what the variable `ADMIN_
 "Share" in the build editor and in the route planner shows a team or a way to everybody, under the name of the account. Others give it stars, open it
 or save a copy. Sharing it again under the same name changes it, and it keeps its stars. The server only takes what the tools can read
 (`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
-Whoever reports one tells the admins, who can hide it.
+Whoever reports one tells the admins, who can hide it. Shared ways are among the [routes](#routes).
+
+## Routes
+
+Where all our bots go, and the ways that people share from the route planner, in one list (`src/community`). The page of a route tells it map by map:
+some go over several of them. It also says what is done once before the first run, such as out into the area and straight back in, so that everybody who
+resigns comes back to that exit, and on which map each later run begins.
+
+Our routes are in `src/community/bots.json`. Nobody writes that file: `python3 scripts/bot-routes/trace.py` plays each bot in a made-up game that only
+notes the places, and writes down where it went. Run it again after a bot has changed, which a test finds out. Bots that go wherever something is left to
+do, as the cartographer, have no route.
 
 ## Leaderboards
 
@@ -188,7 +199,7 @@ Draw a way over a map, say where to pull, fight, use a skill or wait, and see wh
 [bot](../../docs/bot-format.md) that leaves its outpost: each part of a step is one action of it (`src/route-planner/way.ts`), and the
 farms of `bots/farms` are the examples.
 
-- **Everybody** can save a way, copy a link that carries the whole way with its team, and share it, see [Shared](#shared).
+- **Everybody** can save a way, copy a link that carries the whole way with its team, and share it, see [Routes](#routes).
 - **Only admins** see "Make a bot out of it", here and at each shared way (`src/route-planner/bot.tsx`). It saves a file for the bot window. "The
   file of a bot" under "Open" is only for them too, and opens any other bot that does nothing but what the planner knows. Neither is a secret:
   a shared way is public, and the page that plays it in the simulation makes the same bot.
