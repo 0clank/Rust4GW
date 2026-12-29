@@ -21,7 +21,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "farm-finder": "coins",
   leaderboard: "podium",
   routes: "flag",
-  shared: "star",
+  teams: "star",
   campaign: "book",
   foes: "skull",
   items: "bag",

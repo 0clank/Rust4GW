@@ -1,4 +1,4 @@
-// All teams that people share: /shared. Ways are among the routes: src/community
+// All teams that people share: /teams. Ways are among the routes: src/community
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Classes as ClassFilter, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
@@ -88,8 +88,8 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
 
   return (
     <ListPage
-      title="Shared teams"
-      ways={<Ways at="shared" />}
+      title="Teams"
+      ways={<Ways at="teams" />}
       hint="Name, player or map"
       chosen={chosen}
       chips={chips}
@@ -119,7 +119,7 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
         chosen={chosen}
         keyOf={(it) => it.id}
         map={() => null}
-        details={(it) => linkTo("shared", it.id)}
+        details={(it) => linkTo("teams", it.id)}
         short={(it) => ({ picture: <Sign of="team" size={20} />, name: it.name, about: `${placeOf(it)}, by ${it.by}`, ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }) })}
         foot="The best ones are first. One vote alone does not count much."
         empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : rows.length === 0 ? 'Nobody has shared a team yet. Be the first: "Share" is in the build editor.' : "Nothing is like that. Take a filter away."}

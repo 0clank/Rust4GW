@@ -16,7 +16,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
-| `/shared` | [Shared teams](#shared), and `/shared/k3x9mpq2a` is one of them |
+| `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
@@ -246,11 +246,13 @@ npm run measure                # or for some maps only, by number: npm run measu
 
 ## Farm finder
 
-What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, one of **our bots** for farms and runs, or a way that a
+What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, one of **our farms**, or a way that a
 **player** has shared. Whoever wants "One item" sees whose foes can drop it.
 
 - Whole maps are counted in the recorded runs of `world/world.db`: `seen_run`. Only the sums of a run are on the website, never a recording.
-- A recorded run in which only a part of a map was killed belongs to one of our bots if the map, the number of people and about the time fit.
+- Our farms are those that our bots play. Each is in the list once: `SAME_FARM` in `src/farm-finder/hunts.ts` has the routes that are only another way to
+  do one, for another class or a small team. The chosen farm links to them.
+- A recorded run in which only a part of a map was killed belongs to one of our farms if the map, the number of people and about the time fit.
   Only the mantids have one so far.
 - For all others the page says "about", or that it is not known yet. The foes are those that were recorded within earshot of where the route
   fights, or, for a bot that does not say where, those of its kind along its way. The gold items are the part of the player of what so many

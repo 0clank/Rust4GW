@@ -33,8 +33,8 @@ const ALL = [
     name: "Community",
     tools: [
       { key: "leaderboard", name: "Leaderboard", what: "The best teams overall and on each map" },
-      { key: "routes", name: "Routes", what: "Farms and vanquishes, of our bots and of other players" },
-      { key: "shared", name: "Shared teams", what: "Teams of others, with stars" },
+      { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },
+      { key: "teams", name: "Teams", what: "Whole teams of other players, with stars" },
       { key: "campaign", name: "Campaign", what: "Every main quest and mission, step by step" },
     ],
   },

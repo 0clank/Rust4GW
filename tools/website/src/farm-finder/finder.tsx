@@ -29,7 +29,7 @@ const WORDS: Record<After, { name: string; column: string; unit: string }> = {
 const COLUMNS: After[] = ["gold", "coins", "foes"];
 const FROM: Record<Sort, { name: string; sign: Glyph }> = {
   map: { name: "Whole maps", sign: "map" },
-  bot: { name: "Our bots", sign: "bot" },
+  ours: { name: "Our farms", sign: "swords" },
   shared: { name: "Of players", sign: "route" },
 };
 const TIMES = ["20", "30", "45", "60"];
@@ -71,7 +71,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
   const fitting = all.filter(
     (it) =>
       (!time || (it.seconds !== null && it.seconds <= Number(time) * 60)) &&
-      // Our bots without a number go with any party, and a map without one was never recorded
+      // Our farms without a number go with any party, and a map without one was never recorded
       (!party || (it.party === null ? it.trip !== null : it.party <= Number(party))) &&
       (!region || regionsOf(it).some((name) => slugOf(name) === region)),
   );
@@ -219,7 +219,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
         <section className="pane list" aria-label="Farms">
           <header className="from">
             {sorts}
-            {asked === "failed" && <span className="quiet">Our bots and what players share could not be loaded.</span>}
+            {asked === "failed" && <span className="quiet">Our farms and those of players could not be loaded.</span>}
           </header>
           <div className="rows">
             {rows.length === 0 ? (
@@ -357,7 +357,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
     <>
       <div className="head">
         <h2>{row.name}</h2>
-        <small>{trip.by === null ? "our bot" : `by ${trip.by}`}</small>
+        <small>{trip.by === null ? "our farm" : `by ${trip.by}`}</small>
       </div>
       <p className="where quiet">{[...(trip.by === null ? [about] : [about.replace(`by ${trip.by}, `, "")]), ...(row.mode === "hard" ? ["hard mode"] : []), row.party === null ? "any party" : row.party === 1 ? "alone" : `a party of ${row.party}`].join(", ")}</p>
       {main && place && pointsOf(main) >= (place.hasGround ? 1 : 3) && (
@@ -380,6 +380,16 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
         </p>
       )}
       <Drops of={drops} files={files} map={map && met.length > 0 ? { slug: map.slug, mode: met.some((it) => it.spot[1] === 1) ? "hard" : "normal" } : null} />
+      {row.others.length > 0 && (
+        <>
+          <h3>Other ways to do it</h3>
+          <ul className="links">
+            {row.others.map((it) => (
+              <Line key={it.id} href={linkTo("routes", it.id)} name={it.name} about={it.seconds === null ? "" : `${timeOf(it.seconds)} for a run`} />
+            ))}
+          </ul>
+        </>
+      )}
       <div className="card-buttons">
         <a className="button is-main" href={linkTo("routes", trip.id)}>
           {trip.by === null ? "See its route and its team" : "See its route"}

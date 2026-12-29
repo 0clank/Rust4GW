@@ -1,4 +1,4 @@
-// What a farm gives in an hour. A farm is a map that is vanquished in hard mode, one of our bots, or a way that somebody shares. What is
+// What a farm gives in an hour. A farm is a map that is vanquished in hard mode, one of our farms, or a way that somebody shares. What is
 // recorded comes first. Where nothing is, the foes on the way count, and the gold items that so many foes drop in recorded runs.
 
 import type { Mode } from "../build-editor/team";
@@ -7,14 +7,14 @@ import { spotsIn } from "../database/model";
 import { RANGES, type Point } from "../route-planner/way";
 import { RARITIES, type FoeOf, type Foes, type ItemOf, type MapOf, type Rarity, type RunOf, type Spot } from "../site/data";
 import { nameOfMap } from "../site/now";
-import { HUNTS, IN_WAVES, ROUNDS } from "./hunts";
+import { HUNTS, IN_WAVES, ROUNDS, SAME_FARM } from "./hunts";
 
 /** What one can be after. */
 export const AFTER = ["gold", "coins", "foes", "item"] as const;
 export type After = (typeof AFTER)[number];
 
-/** What a farm is: a map as a whole, one of our bots, or a way that somebody shares. */
-export const SORTS = ["map", "bot", "shared"] as const;
+/** What a farm is: a map as a whole, one of ours, or a way that somebody shares. */
+export const SORTS = ["map", "ours", "shared"] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The recorded runs of a farm. */
@@ -39,6 +39,8 @@ export interface Row {
   name: string;
   /** What is not a map as a whole. */
   trip: Trip | null;
+  /** Other ways to do the same farm, for another class or party. */
+  others: Trip[];
   maps: readonly number[];
   mode: Mode | null;
   /** `null`: any. */
@@ -106,6 +108,7 @@ export function mapRows(farms: readonly Farm[], maps: ReadonlyMap<number, MapOf>
       sort: "map",
       name: nameOfMap(map),
       trip: null,
+      others: [],
       maps: [map.id],
       mode: "hard",
       party,
@@ -156,7 +159,7 @@ export interface Prey {
   rounds: number;
 }
 
-/** Whom a bot or a shared way kills. `null`: nobody knows, or it only runs. */
+/** Whom one of our farms or a shared way kills. `null`: nobody knows, or it only runs. */
 export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey | null {
   const hunted = huntedBy(trip, files);
   const isOurs = trip.by === null;
@@ -178,25 +181,30 @@ export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey |
   return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })), rounds: (isOurs && ROUNDS[trip.id]) || 1 };
 }
 
-/** A recorded run is one of a bot if it took at most so many times as long as the bot says, or as short. */
+/** A recorded run is one of our farm if it took at most so many times as long as the farm says, or as short. */
 const LIKE = 2;
 
-/** Runs of one of our bots. The recordings do not say whose they are: it is the same map, as many people and about the time that it takes. */
+/** Runs of one of our farms. The recordings do not say whose they are: it is the same map, as many people and about the time that it takes. */
 function runsOf({ by, maps, mode, party, seconds }: Trip, parts: readonly RunOf[]): RunOf[] {
   if (by !== null || maps.length !== 1 || mode !== "hard" || party === null || seconds === null) return [];
   return parts.filter((it) => it.map === maps[0] && it.party === party && it.seconds <= seconds * LIKE && it.seconds >= seconds / LIKE);
 }
 
-/** Our bots and what people share. With an item only those that kill somebody who can drop it. */
+/** The farm that this is another way of. `null`: it is a farm itself. */
+const farmOf = ({ id }: Trip): string | null => (Object.hasOwn(SAME_FARM, id) ? SAME_FARM[id]! : null);
+
+/** Our farms, each once, and what people share. With an item only those that kill somebody who can drop it. */
 export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Foes, "foes" | "places">; runs: { runs: RunOf[]; parts: RunOf[] } }, item: Pick<ItemOf, "name"> | null): Row[] {
   const perFoe = goldOfFoe(runs.runs);
   const drops = (foe: FoeOf) => foe.drops.some(([name]) => name === item?.name);
   return trips.flatMap((trip): Row[] => {
+    const isOurs = trip.by === null;
+    if (isOurs && farmOf(trip)) return [];
     const prey = preyOf(trip, foes);
     if (item && !prey?.kinds.some(drops)) return [];
     const own = runsOf(trip, runs.parts);
     const recorded = own.length > 0 ? averageOf(own) : null;
-    const { id, name, by, maps, mode, party } = trip;
+    const { id, name, maps, mode, party } = trip;
     // What the recording does not have: the way back to the start
     const seconds = recorded ? Math.max(recorded.seconds, trip.seconds ?? 0) : trip.seconds;
     const counted = prey && prey.met.length > 0 ? prey.met.length * prey.rounds : null;
@@ -206,9 +214,10 @@ export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Fo
     return [
       {
         key: `route-${id}`,
-        sort: by === null ? "bot" : "shared",
+        sort: isOurs ? "ours" : "shared",
         name,
         trip,
+        others: isOurs ? trips.filter((it) => it.by === null && farmOf(it) === id) : [],
         maps,
         mode,
         party,
@@ -242,7 +251,7 @@ export function itemsOn(map: number, { foes }: Pick<Foes, "foes">): [name: strin
   return [...found].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-/** What those can drop whom a bot or a shared way kills, and how many of them have it. 0: nobody has recorded where they stand. */
+/** What those can drop whom one of our farms or a shared way kills, and how many of them have it. 0: nobody has recorded where they stand. */
 export function itemsOf({ kinds, met }: Pick<Prey, "kinds" | "met">): [name: string, foes: number][] {
   const found = new Map(kinds.flatMap((foe) => foe.drops.map(([name]): [string, number] => [name, 0])));
   for (const { foe } of met) for (const name of new Set(foe.drops.map(([name]) => name))) found.set(name, (found.get(name) ?? 0) + 1);

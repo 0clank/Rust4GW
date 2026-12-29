@@ -1,7 +1,7 @@
 // What the pages of the database load. Making it takes half a minute, so it is kept in a folder until one of the databases changes.
 // The container makes it while it is built, and the own computer when the page is started.
 
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
@@ -39,13 +39,16 @@ export async function prepare(home: string): Promise<void> {
     if (key) made.set(`outlines-${key}`, Object.fromEntries(maps.map(({ id }) => [id, coarse.get(id)])));
   }
   // Whoever reads them meanwhile still gets the old ones
-  const fresh = `${folder}-new`;
-  await rm(fresh, { recursive: true, force: true });
-  await mkdir(fresh, { recursive: true });
+  // Each program has a folder of its own: when two of them made the files in the same one, some were missing in the end
+  const fresh = await mkdtemp(`${folder}-new-`);
   for (const [name, content] of made) await writeFile(join(fresh, `${name}.json.gz`), await pack(JSON.stringify(content)));
   await writeFile(join(fresh, FROM), from);
   await rm(folder, { recursive: true, force: true });
-  await rename(fresh, folder);
+  await rename(fresh, folder).catch(async (error: unknown) => {
+    // Another program was faster
+    await rm(fresh, { recursive: true, force: true });
+    if ((await readFile(join(folder, FROM), "utf8").catch(() => "")) !== from) throw error;
+  });
 }
 
 /** The files by their address, such as `foes.json` or `outlines-239.json`. `null` if there is none with this name. */

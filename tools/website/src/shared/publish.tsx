@@ -19,7 +19,7 @@ export function Publish({ kind, name, content, close }: { kind: SharedKind; name
     setWrong("");
     try {
       const id = await shareThis({ data: { kind, content: content(), note } });
-      location.assign(linkTo(kind === "way" ? "routes" : "shared", id));
+      location.assign(linkTo(kind === "way" ? "routes" : "teams", id));
     } catch (error) {
       setWrong(error instanceof Error ? error.message : String(error));
       setBusy(false);

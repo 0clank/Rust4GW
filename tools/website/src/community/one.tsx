@@ -44,7 +44,7 @@ export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; map
         <div className="head">
           <h1>{name}</h1>
           <span className="last quiet">
-            <Sign of="bot" size={16} /> our bot
+            <Sign of="swords" size={16} /> our own
           </span>
         </div>
         <p className="about">

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Trip } from "../src/community/routes";
 import { droppersOf, farmsOf, itemsOf, itemsOn, mapRows, preyOf, ranked, tripRows } from "../src/farm-finder/farms";
-import { HUNTS, IN_WAVES, ROUNDS } from "../src/farm-finder/hunts";
+import { HUNTS, IN_WAVES, ROUNDS, SAME_FARM } from "../src/farm-finder/hunts";
 import type { FoeOf, MapOf, RunOf } from "../src/site/data";
 import { OURS } from "../server/routes";
 
@@ -46,7 +46,7 @@ test("a bot that nobody has recorded gets as many foes and gold items as its way
   const files = { foes: { foes: [mantid], places: [] }, runs: { runs: [run(1, 1_800, { items: { gold: 1 } })], parts: [] } };
   const [row] = tripRows([fights], files, null);
   // 2 foes in 90 seconds are 80 in an hour, and with 0.08 for each one there are 6.4 gold items for two people
-  expect(row).toMatchObject({ key: "route-fights", sort: "bot", recorded: null, killed: 2, foes: 80, coins: null });
+  expect(row).toMatchObject({ key: "route-fights", sort: "ours", recorded: null, killed: 2, foes: 80, coins: null });
   expect(row!.gold).toBeCloseTo(3.2);
   // The recorded runs are all in hard mode, and nobody knows how many share the items if any party will do
   expect(tripRows([{ ...fights, mode: "normal" }], files, null)[0]).toMatchObject({ killed: 1, gold: null });
@@ -95,7 +95,17 @@ test("what is known comes first, and then the short ones", () => {
   expect(ranked(rows, "gold").map((it) => it.name)).toEqual(["Bazaar", "short", "long", "any"]);
 });
 
+test("a farm that can be done in several ways is in the list once", () => {
+  // Somebody else can call a way like one of ours, and that is a farm of its own
+  const rows = tripRows([trip("feathers"), trip("feathers-assassin"), trip("kappa"), trip("feathers-assassin", { by: "Bea" })], NOBODY, null);
+  expect(rows.map((it) => [it.name, it.sort, it.others.map((other) => other.id)])).toEqual([
+    ["feathers", "ours", ["feathers-assassin"]],
+    ["kappa", "ours", []],
+    ["feathers-assassin", "shared", []],
+  ]);
+});
+
 test("all that is written down about farms belongs to one of our bots", () => {
   const ids = OURS.routes.map((it) => it.id);
-  expect([...Object.keys(HUNTS), ...Object.keys(ROUNDS), ...IN_WAVES].filter((it) => !ids.includes(it))).toEqual([]);
+  expect([...Object.keys(HUNTS), ...Object.keys(ROUNDS), ...IN_WAVES, ...Object.entries(SAME_FARM).flat()].filter((it) => !ids.includes(it))).toEqual([]);
 });

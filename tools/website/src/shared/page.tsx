@@ -12,14 +12,14 @@ import type { SharedOne } from "./shared";
 
 /** `one` is `undefined` for the list, and `null` if there is none with this address. */
 export function Shared({ one }: { one: SharedOne | null | undefined }) {
-  const chosen = useChosen(one === undefined ? "shared" : undefined);
+  const chosen = useChosen(one === undefined ? "teams" : undefined);
   const { files, failed } = useFiles("maps");
   return (
     <>
-      <Bar at={one?.kind === "way" ? "routes" : "shared"} choose={chosen.choose} />
+      <Bar at={one?.kind === "way" ? "routes" : "teams"} choose={chosen.choose} />
       {one === null ? (
         <p className="starting">
-          This is not there any more. <a href="/shared">See what others share</a>
+          This is not there any more. <a href="/teams">See the teams of other players</a>
         </p>
       ) : !files ? (
         <Waiting failed={failed} what="list" />

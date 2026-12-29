@@ -51,7 +51,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   "farm-finder": ({ start }) => <FarmPreview farms={start.farms} />,
   leaderboard: () => <PodiumPreview />,
   routes: () => <TripsPreview />,
-  shared: () => <StarsPreview />,
+  teams: () => <StarsPreview />,
   campaign: () => <StoryPreview />,
 };
 

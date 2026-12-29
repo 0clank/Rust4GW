@@ -1,4 +1,4 @@
-// One team or way that somebody shares: /shared/k3x9…
+// One team or way that somebody shares: /teams/k3x9…
 
 import { useEffect, useState } from "react";
 import { me } from "../account/me";
@@ -162,7 +162,7 @@ export function Members({ game, members }: { game: Game; members: readonly Membe
 function TakeBack({ one }: { one: SharedOne }) {
   const { wrong, act } = useDoing();
   const [isSure, setSure] = useState(false);
-  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo(one.kind === "way" ? "routes" : "shared", null, { mine: "1" }))));
+  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo(one.kind === "way" ? "routes" : "teams", null, { mine: "1" }))));
   return (
     <div className="card-buttons">
       <button type="button" className="button danger" onClick={() => (isSure ? void take() : setSure(true))}>

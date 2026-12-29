@@ -1,4 +1,4 @@
-// Whom each of our farm bots is after, by the name of its route. A `*` stands for the rest of a name. The bots do not say so in a way that
+// Whom each of our farms is after, by the name of its route. A `*` stands for the rest of a name. The bots do not say so in a way that
 // a program can read, so this is from their descriptions in `bots/farms`. Those that fight at places of their own are not in it, because there
 // all foes count. Foes that live on none of the farm's maps do not count, if there are others.
 
@@ -41,3 +41,14 @@ export const ROUNDS: Readonly<Record<string, number>> = { "am-fah-600-spirit-bon
 
 /** Their foes come in waves, so those who stand on the way without the quest tell nothing: https://wiki.guildwars.com/wiki/Protect_the_Halcyon */
 export const IN_WAVES: readonly string[] = ["outcast-halcyon", "gemstones"];
+
+/** Routes that are another way to do a farm that is in the list already: for another class, or for a small team. */
+export const SAME_FARM: Readonly<Record<string, string>> = {
+  "elite-tomes-ranger": "elite-tomes",
+  "feathers-assassin": "feathers",
+  "feathers-assassin-fast": "feathers",
+  "ministerial-commendations-assassin": "ministerial-commendations",
+  "pongmei-assassin": "pongmei",
+  "spirit-slaves-assassin": "spirit-slaves",
+  "tunnels-of-the-forsaken-small-team": "tunnels-of-the-forsaken",
+};

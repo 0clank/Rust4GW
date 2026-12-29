@@ -3,4 +3,4 @@ dist/
 dist-server/
 dist-scripts/
 prepared/
-prepared-new/
+prepared-new-*/

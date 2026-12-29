@@ -45,7 +45,7 @@ function Reported({ of, again }: { of: ReportedRow; again: () => Promise<void> }
   return (
     <article>
       <h3>
-        <a href={`/shared/${of.id}`}>{of.name}</a> <span className="quiet">{of.kind === "team" ? "team" : "farm route"} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
+        <a href={`/teams/${of.id}`}>{of.name}</a> <span className="quiet">{of.kind === "team" ? "team" : "farm route"} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
       </h3>
       <ul>
         {of.reports.map((it, at) => (

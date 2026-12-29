@@ -45,7 +45,7 @@ export function Opened({ of, game, place, note, children }: { of: Pick<Placed, "
           <OpenButton game={game} team={team} text="Open in the build editor" />
           <OpenButton game={game} team={team} runs={1} text="Watch a run" />
           {of.shared && (
-            <a className="button" href={linkTo("shared", of.shared)}>
+            <a className="button" href={linkTo("teams", of.shared)}>
               See who shares it
             </a>
           )}
