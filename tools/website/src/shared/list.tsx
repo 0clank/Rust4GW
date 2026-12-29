@@ -9,6 +9,7 @@ import { Sign } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { askShared } from "./calls";
 import type { SharedRow } from "./shared";
+import { Ways } from "./ways";
 
 export const Stars = ({ stars, ratings }: Pick<SharedRow, "stars" | "ratings">) =>
   stars === null ? (
@@ -88,6 +89,7 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
   return (
     <ListPage
       title="Shared teams"
+      ways={<Ways at="shared" />}
       hint="Name, player or map"
       chosen={chosen}
       chips={chips}

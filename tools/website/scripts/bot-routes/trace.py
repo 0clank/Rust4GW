@@ -28,7 +28,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parents[4]
 BOTS = HOME / "bots"
 OUT = HOME / "tools/website/src/community/bots.json"
-KINDS = {"farms": "farm", "runs": "run", "vanquishes": "vanquish", "missions": "mission", "campaign": "campaign", "titles": "title"}
+FOLDERS = {"farms", "runs", "vanquishes", "missions", "campaign", "titles"}
 # They have no way of their own: they go wherever something is left to do
 WITHOUT_WAY = {"titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"}
 MOST_CALLS = 60_000
@@ -719,6 +719,14 @@ def mark_of(key, bot):
     return hashlib.sha256("".join(texts).encode()).hexdigest()[:10]
 
 
+def kind_of(key, bot):
+    """The missions of the story belong to the campaign. All others are played for what they give, as a farm is."""
+    folder = key.split("/")[0]
+    if folder == "campaign" or "story" in bot:
+        return "campaign"
+    return "vanquish" if folder == "vanquishes" else "farm"
+
+
 def told(key, bot, game, name=None):
     legs, first, again = tidy(game)
     party = bot.get("party", {})
@@ -728,7 +736,7 @@ def told(key, bot, game, name=None):
         "id": slug(name or bot["name"]),
         "file": key,
         "of": mark_of(key, bot),
-        "kind": KINDS[key.split("/")[0]] if bot.get("category") != "Farms" else "farm",
+        "kind": kind_of(key, bot),
         "name": name or bot["name"],
         "about": bot.get("description") or bot.get("note") or "",
         "minutes": bot.get("duration"),
@@ -777,7 +785,7 @@ def read(file):
     key = str(file.relative_to(BOTS).with_suffix(""))
     bot = json.loads(file.read_text())
     # Some missions are played by a step of the campaign, which is there by itself
-    if folder not in KINDS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
+    if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
         return
     if "script" not in bot:
         yield told(key, bot, play_actions(bot)), 1, 1, set()

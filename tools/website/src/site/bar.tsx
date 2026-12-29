@@ -22,6 +22,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   leaderboard: "podium",
   routes: "flag",
   shared: "star",
+  campaign: "book",
   foes: "skull",
   items: "bag",
   pets: "paw",

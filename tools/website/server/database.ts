@@ -12,6 +12,7 @@ import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
 import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
 import { floorOf, outlineOf } from "./outline";
+import { readStory } from "./story";
 
 type Row = Record<string, SqlValue>;
 
@@ -379,7 +380,7 @@ export const readDatabase = (home: string): Promise<Files> => withWorld(home, fi
 function filesFrom(db: Database, world: World): Files {
   const maps = readMaps(db, world);
   const npcs = readNpcs(db, maps);
-  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), runs: readRuns(db) };
+  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), runs: readRuns(db), story: readStory(db) };
   return { ...all, names: namesOf(all), start: startOf(db, all) };
 }
 

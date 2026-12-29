@@ -5,16 +5,14 @@ import type { Mode } from "../build-editor/team";
 import { reachOf, type Part, type Point } from "../route-planner/way";
 import type { MapOf } from "../site/data";
 
-/** What our bots do with their routes. All that people share are farms. */
+/** What our bots do with their routes. All that people share are farms. Those of the campaign are not in the list: src/campaign */
 export const ROUTE_KINDS = {
   farm: { one: "Farm", many: "Farms" },
-  run: { one: "Run", many: "Runs" },
   vanquish: { one: "Vanquish", many: "Vanquishes" },
-  mission: { one: "Mission", many: "Missions" },
-  campaign: { one: "Step of the campaign", many: "Campaign" },
-  title: { one: "Title", many: "Titles" },
+  campaign: { one: "Part of the campaign", many: "Campaign" },
 } as const;
 export type RouteKind = keyof typeof ROUTE_KINDS;
+export type ListedKind = Exclude<RouteKind, "campaign">;
 
 /** `use` is anything that is clicked on, `exit` leads to the next map, and at `stay` the heroes wait. */
 export type RouteDoing = "walk" | "fight" | "pull" | "among" | "talk" | "use" | "exit" | "stay";
@@ -80,7 +78,7 @@ export interface BotRoutes {
 export interface RouteRow {
   id: string;
   name: string;
-  kind: RouteKind;
+  kind: ListedKind;
   /** `null`: it is one of ours. */
   by: string | null;
   isMine: boolean;

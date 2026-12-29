@@ -36,11 +36,6 @@
 .opened-team .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
 .leaderboard .on-phone { display: none; }
 
-
-.ways { display: inline-flex; gap: 2px; justify-self: start; padding: 2px; background: var(--deep); border-radius: 4px; }
-.ways a { display: flex; align-items: center; min-height: 28px; padding: 0 11px; color: var(--soft); text-decoration: none; white-space: nowrap; border-radius: 3px; }
-.ways a:hover { color: var(--ink); }
-.ways a[aria-current] { color: var(--accent); background: var(--chosen); }
 .leaderboard .choices { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 12px; border-bottom: 1px solid var(--thin); }
 .leaderboard .rules { display: grid; gap: 8px; margin: 0; padding: 10px 12px 12px; list-style: none; }
 .leaderboard .on-maps { border-top: 1px solid var(--thin); }
@@ -54,9 +49,6 @@
   .leaderboard { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
   .leaderboard .pane { border-radius: 0; }
   .leaderboard .ways { margin: 0 12px; }
-  .top > .ways { flex: 1 0 100%; }
-  .ways a { flex: 1; justify-content: center; }
-  .ways a { min-height: 40px; }
   .leaderboard td.team button { flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 0; }
   .opened-team .row .button { min-height: 44px; }
 }

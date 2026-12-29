@@ -4,13 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Classes as ClassFilter, Lines, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
 import { Classes } from "../measured/maps";
 import { Stars } from "../shared/list";
+import { Ways } from "../shared/ways";
 import type { MapOf } from "../site/data";
 import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { askRoutes } from "./calls";
 import { placesFrom, type PlaceOfRoute } from "./places";
-import { ROUTE_KINDS, type RouteKind, type RouteList, type RouteRow } from "./routes";
+import { ROUTE_KINDS, type ListedKind, type RouteList, type RouteRow } from "./routes";
+
+const KINDS: ListedKind[] = ["farm", "vanquish"];
 
 /** More classes than this only say that the class does not matter. */
 const MOST_CLASSES = 5;
@@ -39,8 +42,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
     });
   }, [all]);
 
-  const wanted = address.get("kind");
-  const kind = wanted && Object.hasOwn(ROUTE_KINDS, wanted) ? (wanted as RouteKind) : null;
+  const kind = KINDS.find((it) => it === address.get("kind")) ?? null;
   const by = BY.find((it) => it.value === address.get("by")) ?? null;
   const profession = address.get("class");
   const mode = address.get("only");
@@ -106,6 +108,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
   return (
     <ListPage
       title="Routes"
+      ways={<Ways at="routes" />}
       hint="Name, player or map"
       chosen={chosen}
       chips={chips}
@@ -119,7 +122,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
           </Part>
           <Part name="For">
             <Lines
-              options={[{ value: null, name: "All" }, ...Object.entries(ROUTE_KINDS).map(([value, { many }]) => ({ value, name: many }))].map((it) => ({ ...it, count: rows.filter((row) => it.value === null || row.kind === it.value).length }))}
+              options={[{ value: null, name: "All" }, ...KINDS.map((it) => ({ value: it, name: ROUTE_KINDS[it].many }))].map((it) => ({ ...it, count: rows.filter((row) => it.value === null || row.kind === it.value).length }))}
               value={kind}
               choose={(value) => set({ kind: value })}
             />
@@ -152,7 +155,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
           about: [`by ${it.by ?? "Rust4GW"}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
           ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }),
         })}
-        foot="The best ones of players are first, and then come our bots, with their farms at the top."
+        foot="The best ones of players are first, and then come our bots, with their farms at the top. Quests and missions are in the campaign."
         empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : "Nothing is like that. Take a filter away."}
       />
     </ListPage>

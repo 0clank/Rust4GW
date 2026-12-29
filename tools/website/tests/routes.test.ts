@@ -14,6 +14,8 @@ import { game, player, skill, team } from "./facts";
 
 const BOTS = join(import.meta.dirname, "../../../bots");
 const { routes } = OURS;
+/** Quests and missions are in the campaign. */
+const listed = routes.filter((it) => it.kind !== "campaign").length;
 const of = (id: string) => routes.find((it) => it.id === id)!;
 
 interface BotFile {
@@ -102,14 +104,14 @@ test("what people share is among the routes before ours, and teams are not", asy
   await share(store, game, "bob", { kind: "team", content: members(), note: "" });
   const id = await share(store, game, "ann", { kind: "way", content: way, note: "" });
   const { rows } = await listRoutes(store, "ann");
-  expect(rows).toHaveLength(routes.length + 1);
+  expect(rows).toHaveLength(listed + 1);
   // 2,880 at 288 a second, and 5 seconds of waiting
   expect(rows[0]).toMatchObject({ id, name: "Short", by: "ANN", isMine: true, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 });
   expect(rows[1]).toMatchObject({ by: null, kind: "farm" });
   expect((await listRoutes(store, null)).rows[0]!.isMine).toBe(false);
 
   await store.update(shared).set({ isHidden: true });
-  expect((await listRoutes(store, "ann")).rows).toHaveLength(routes.length);
+  expect((await listRoutes(store, "ann")).rows).toHaveLength(listed);
 });
 
 test("a shared way is shown with its outpost, its places and its steps", () => {

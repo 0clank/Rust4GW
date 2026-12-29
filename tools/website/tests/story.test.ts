@@ -1,0 +1,47 @@
+import { join } from "node:path";
+import { beforeAll, expect, test } from "vitest";
+import { partOf, partsFor, routesOf, type Story } from "../src/campaign/story";
+import { readDatabase } from "../server/database";
+import { campaignRoutes, listRoutes, OURS, playedBy } from "../server/routes";
+import { openOwn } from "../server/store/open";
+
+let story: Story;
+beforeAll(async () => void ({ story } = await readDatabase(join(import.meta.dirname, "../../.."))), 120_000);
+const campaign = (slug: string) => story.campaigns.find((it) => it.slug === slug)!;
+const all = () => story.campaigns.flatMap((it) => it.chapters.flatMap((chapter) => chapter.parts));
+
+test("each campaign goes from its first quest to its last mission", () => {
+  expect(story.campaigns.map((it) => it.name)).toEqual(["Prophecies", "Factions", "Nightfall", "Eye of the North"]);
+  // The places in the story that bots/missions/factions has, 1 to 13
+  const missions = campaign("factions").chapters.flatMap((it) => it.parts).filter((it) => it.isMission).map((it) => it.name);
+  expect(missions).toEqual([
+    "Minister Cho's Estate", "Zen Daijun", "Vizunah Square", "Nahpui Quarter", "Tahnnakai Temple", "Arborstone", "Boreas Seabed", "Sunjiang District",
+    "The Eternal Grove", "Gyala Hatchery", "Unwaking Waters", "Raisu Palace", "Imperial Sanctum",
+  ]);
+  // Two pages of the wiki are about this name, and both are in the story
+  const surmia = all().filter((it) => it.name === "Ruins of Surmia");
+  expect(surmia.map((it) => [it.slug, it.isMission])).toEqual([["ruins-of-surmia-quest", false], ["ruins-of-surmia", true]]);
+  expect(new Set(all().map((it) => it.slug)).size).toBe(all().length);
+});
+
+test("a class only sees its own quests, and nobody sees notes of the wiki", () => {
+  const [island] = campaign("factions").chapters;
+  const numbers = [null, "monk"].map((it) => partsFor(island!, it).length);
+  expect(numbers[1]! - numbers[0]!).toBe(6);
+  const steps = all().flatMap((it) => it.steps);
+  expect(steps.filter((it) => /\[(\d|s\]| ?sic)/.test(it))).toEqual([]);
+});
+
+test("every route of our bots for the campaign is at one of its quests or missions, and not in the list of routes", async () => {
+  const lost = campaignRoutes().filter((route) => partOf(story, route) === null);
+  expect(lost).toEqual([]);
+  // One quest, and two steps of the bot: on foot to Sifhalla, and then what happens there
+  expect(playedBy("tracking-the-nornbear").map((it) => it.route.id)).toEqual(["travel-to-sifhalla", "tracking-the-nornbear"]);
+  expect(playedBy("arborstone")).toEqual([]);
+  const kinds = new Map(OURS.routes.map((it) => [it.id, it.kind]));
+  const { rows } = await listRoutes(await openOwn(), null);
+  expect(rows.filter((it) => kinds.get(it.id) === "campaign")).toEqual([]);
+  expect(new Set(rows.map((it) => it.kind))).toEqual(new Set(["farm", "vanquish"]));
+  expect(rows.find((it) => it.id === "mantids")).toBeDefined();
+  expect(routesOf("mantids", (id) => campaignRoutes().includes(id))).toEqual([]);
+});

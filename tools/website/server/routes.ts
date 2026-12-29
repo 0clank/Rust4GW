@@ -1,7 +1,8 @@
 // The routes of the tab Community: those of our bots, and those that people share.
 
 import bots from "../src/community/bots.json";
-import { mapsOf, placed, ROUTE_KINDS, type BotRoutes, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
+import { routesOf } from "../src/campaign/story.ts";
+import { mapsOf, placed, type BotRoute, type BotRoutes, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
 import { secondsOfAll } from "../src/route-planner/way.ts";
 import { listShared, stepsOfShared } from "./shared.ts";
 import type { Store } from "./store/open.ts";
@@ -9,9 +10,12 @@ import type { Store } from "./store/open.ts";
 // The file is written by a program that knows nothing about types
 export const OURS = bots as unknown as BotRoutes;
 
-const kinds = Object.keys(ROUTE_KINDS);
-const inOrder = (a: RouteRow, b: RouteRow) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.name.localeCompare(b.name);
-const ours: RouteRow[] = OURS.routes.map(({ id, name, kind, legs, mode, minutes, players }) => ({
+type Listed = BotRoute & { kind: ListedKind };
+/** The campaign has a page of its own. */
+const listed = OURS.routes.filter((it): it is Listed => it.kind !== "campaign");
+/** Farms, and then vanquishes. */
+const inOrder = (a: RouteRow, b: RouteRow) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name);
+const ours: RouteRow[] = listed.map(({ id, name, kind, legs, mode, minutes, players }) => ({
   id,
   name,
   kind,
@@ -37,7 +41,7 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
 }
 
 const ourTrips: Trip[] = OURS.routes
-  .filter((it) => it.kind === "farm" || it.kind === "run")
+  .filter((it) => it.kind === "farm")
   .map(({ id, name, about, legs, mode, minutes, size }) => ({
     id,
     name,
@@ -50,7 +54,7 @@ const ourTrips: Trip[] = OURS.routes
     legs: legs.filter((it) => !it.town).map(({ map, steps }) => ({ map, parts: steps.flatMap((it) => it.parts) })),
   }));
 
-/** The farms and runs of our bots, and what people share, with their places. */
+/** The farms of our bots, and what people share, with their places. */
 export async function listTrips(store: Store): Promise<Trips> {
   const [shared, steps] = await Promise.all([listShared(store, null, "way"), stepsOfShared(store)]);
   const theirs = shared.map(({ id, name, by, map, mode, classes }): Trip => {
@@ -66,3 +70,10 @@ export function ourRoute(id: string): OneOfOurs | null {
   const used = new Set([...route.legs.map((it) => it.map), ...(route.first ? [route.first.map] : [])].map(String));
   return { unseen: Object.fromEntries(Object.entries(OURS.maps).filter(([map]) => used.has(map))), route };
 }
+
+/** Those of our routes that are a part of the campaign. */
+const played = OURS.routes.filter((it) => it.kind === "campaign").map((it) => it.id);
+export const campaignRoutes = (): string[] => played;
+
+/** How our bots play a quest or a mission. Nothing if none of them does. */
+export const playedBy = (slug: string): OneOfOurs[] => routesOf(slug, (id) => played.includes(id)).flatMap((id) => ourRoute(id) ?? []);

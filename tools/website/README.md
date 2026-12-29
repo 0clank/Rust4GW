@@ -17,6 +17,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/shared` | [Shared teams](#shared), and `/shared/k3x9mpq2a` is one of them |
+| `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
@@ -76,13 +77,21 @@ Whoever reports one tells the admins, who can hide it. Shared ways are among the
 
 ## Routes
 
-Where all our bots go, and the ways that people share from the route planner, in one list (`src/community`). The page of a route tells it map by map:
+Farms and vanquishes, those of our bots and those that people share from the route planner, in one list (`src/community`). Dungeons, chests and titles are
+farms too, and quests and missions are in the [campaign](#campaign). The page of a route tells it map by map:
 some go over several of them. It also says what is done once before the first run, such as out into the area and straight back in, so that everybody who
 resigns comes back to that exit, and on which map each later run begins.
 
 Our routes are in `src/community/bots.json`. Nobody writes that file: `python3 scripts/bot-routes/trace.py` plays each bot in a made-up game that only
 notes the places, and writes down where it went. Run it again after a bot has changed, which a test finds out. Bots that go wherever something is left to
 do, as the cartographer, have no route.
+
+## Campaign
+
+All main quests and missions of the four campaigns in their order (`src/campaign`), with what the quest log says about each. The order and the steps are
+from the wiki: `wiki_main_quest` and `wiki_quest_step` of `world/world.db`. Where one of our bots plays a quest or a mission, its way is there too, drawn
+like any other route. The ones of `bots/missions` have the name of their mission. Those of `bots/campaign` do not always have the name of a quest, so
+`src/campaign/story.ts` says which of them plays what, and a test finds each one that is missing there.
 
 ## Leaderboards
 

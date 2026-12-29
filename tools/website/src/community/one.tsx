@@ -71,8 +71,8 @@ export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; map
         )}
         {players.length + heroes.length === 0 && <p className="about">{game ? "It goes with the build and the party that you have." : "Loading"}</p>}
         <div className="card-buttons">
-          <a className="button" href={linkTo("routes", null, { kind })}>
-            All {ROUTE_KINDS[kind].many.toLowerCase()}
+          <a className="button" href={kind === "campaign" ? linkTo("campaign", null) : linkTo("routes", null, { kind })}>
+            {kind === "campaign" ? "See the campaign" : `All ${ROUTE_KINDS[kind].many.toLowerCase()}`}
           </a>
         </div>
       </aside>

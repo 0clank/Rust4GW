@@ -27,6 +27,7 @@ import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiDiscordRouteImport } from './routes/api/discord'
+import { Route as CampaignChar123PartChar125RouteImport } from './routes/campaign.{-$part}'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -132,6 +133,12 @@ const ApiDiscordRoute = ApiDiscordRouteImport.update({
   path: '/api/discord',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignChar123PartChar125Route =
+  CampaignChar123PartChar125RouteImport.update({
+    id: '/campaign/{-$part}',
+    path: '/campaign/{-$part}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -223,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -257,6 +265,7 @@ export interface FileRoutesByTo {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -292,6 +301,7 @@ export interface FileRoutesById {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/campaign/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -362,6 +373,7 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/campaign/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -396,6 +408,7 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/campaign/{-$part}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -431,6 +444,7 @@ export interface RootRouteChildren {
   WorldDotdbRoute: typeof WorldDotdbRoute
   AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
   ApiDiscordRoute: typeof ApiDiscordRoute
+  CampaignChar123PartChar125Route: typeof CampaignChar123PartChar125Route
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
@@ -576,6 +590,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDiscordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaign/{-$part}': {
+      id: '/campaign/{-$part}'
+      path: '/campaign/{-$part}'
+      fullPath: '/campaign/{-$part}'
+      preLoaderRoute: typeof CampaignChar123PartChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -695,6 +716,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorldDotdbRoute: WorldDotdbRoute,
   AdminChar123PartChar125Route: AdminChar123PartChar125Route,
   ApiDiscordRoute: ApiDiscordRoute,
+  CampaignChar123PartChar125Route: CampaignChar123PartChar125Route,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,

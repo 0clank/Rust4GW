@@ -1,5 +1,6 @@
 // What the pages of the database know, as the server makes it from world/world.db and world/ground.db: server/database.ts.
 
+import type { Story } from "../campaign/story";
 import type { What } from "../map-viewer/names";
 
 export interface MapOf {
@@ -248,6 +249,8 @@ export interface Files {
   npcs: Npcs;
   pets: Pets;
   runs: Runs;
+  /** The main quests and missions of the campaigns. */
+  story: Story;
   names: Found[];
   start: Start;
 }
