@@ -6,6 +6,7 @@ mod bots;
 mod builds;
 #[cfg(test)]
 mod mission_ways;
+mod points;
 mod runs;
 mod server;
 mod way;
@@ -28,6 +29,7 @@ mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
+mcp find-ground GW_DAT ROUTES
 mcp way FROM TO
 mcp arrivals GW_DAT MAP
 mcp props GW_DAT [FOLDER]
@@ -54,6 +56,9 @@ mcp simulated [N]
   ground       reads the ground and the heights of all maps from the file Gw.dat of the game, and shows how it fits to what was
                recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
                ground stays. For the first time, and after the game has changed. FOLDER as above
+  find-ground  looks in the file Gw.dat for the ground of maps whose file nobody knows: that on which all points are where our bots
+               walk. ROUTES is the file with them, tools/website/src/community/bots.json. Nothing is saved: what it finds
+               belongs into crates/gw-record/src/landscape/maps.txt, and then `ground` reads it
   way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
                LIONS_ARCH or \"Bukdek Byway\". The game is not needed
   props        reads the walls, bridges, rocks and so on that block the view on all maps from the file Gw.dat, and writes them to
@@ -93,6 +98,8 @@ enum Task {
     World(PathBuf, Which, bool),
     /// From this file, and whether it is saved.
     Ground(PathBuf, PathBuf, bool),
+    /// From this file, by the points of our bots in the other one.
+    FindGround(PathBuf, PathBuf),
     Way(String, String),
     /// From this file.
     Arrivals(PathBuf, String),
@@ -128,6 +135,10 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "ground" {
         return ground_task(arguments);
+    }
+    if name == "find-ground" {
+        let task = Task::FindGround(arguments.next()?.into(), arguments.next()?.into());
+        return arguments.next().is_none().then_some(task);
     }
     if name == "way" || name == "arrivals" {
         let (first, second) = (arguments.next()?, arguments.next()?);
@@ -258,6 +269,10 @@ fn main() -> ExitCode {
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Ground(folder, archive, is_saved) => landscape::load(&folder, &archive, is_saved)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::FindGround(archive, routes) => points::of_routes(&routes)
+            .and_then(|points| landscape::find(&archive, &points))
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Way(from, to) => way::describe(&from, &to)

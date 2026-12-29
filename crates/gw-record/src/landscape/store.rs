@@ -64,17 +64,17 @@ pub(super) fn write(
         }
         for MapPlace { placed, edges } in places {
             let sql = "INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            let at = placed.rectangle;
+            let (continent, at) = placed.place.unzip();
             let [west, south, east, north] = edges;
             let values = (
                 placed.map.0,
                 name_of(placed.map),
                 placed.landscape,
-                placed.continent.0,
-                at.left,
-                at.top,
-                at.right,
-                at.bottom,
+                continent.map(|it| it.0),
+                at.map(|it| it.left),
+                at.map(|it| it.top),
+                at.map(|it| it.right),
+                at.map(|it| it.bottom),
                 west,
                 south,
                 east,

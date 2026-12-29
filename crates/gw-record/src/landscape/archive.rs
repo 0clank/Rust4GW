@@ -94,6 +94,30 @@ impl<R: Read + Seek> Archive<R> {
         })
     }
 
+    /// The numbers of all files that have such a part, each part once.
+    pub fn files(&self, stream: u8) -> Vec<u32> {
+        let mut found: Vec<_> = self
+            .places
+            .iter()
+            .filter_map(|(file, place)| Some((self.part(*place, stream)?, *file)))
+            .collect();
+        found.sort_unstable();
+        found.dedup_by_key(|(place, _)| *place);
+        found.into_iter().map(|(_, file)| file).collect()
+    }
+
+    /// Where the part of a file is in the list, beginning at its first one.
+    fn part(&self, mut place: usize, stream: u8) -> Option<usize> {
+        for _ in 0..MOST_LINKS {
+            let entry = self.entries.get(place).filter(|_| place >= FIRST)?;
+            if entry.stream == stream {
+                return (entry.is_used && entry.size > 0).then_some(place);
+            }
+            place = entry.next;
+        }
+        None
+    }
+
     /// The content of a file. One number can stand for several, of which `stream` says the right one.
     pub fn file(&mut self, file: u32, stream: u8) -> Answer<Vec<u8>> {
         let failed = |why: &str| format!("the file {file:#x} {why}");

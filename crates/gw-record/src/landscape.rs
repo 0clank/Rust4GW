@@ -15,12 +15,14 @@ use crate::world;
 mod archive;
 mod arrivals;
 mod boxes;
+mod find;
 mod inflate;
 mod map_file;
 mod props;
 mod store;
 
 use archive::Archive;
+pub use find::find;
 pub use props::Side;
 
 type Answer<T> = Result<T, String>;
@@ -32,12 +34,12 @@ const STREAM: u8 = 1;
 /// Between two heights in the file.
 const UNIT: f32 = 96.0;
 
-/// A map that has a place on the map of its continent.
+/// A map with the file of its ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Placed {
     pub map: MapId,
-    pub continent: Continent,
-    pub rectangle: WorldRectangle,
+    /// Where it is on the map of its continent. Dungeons are nowhere.
+    pub place: Option<(Continent, WorldRectangle)>,
     /// Number of the file with its ground. Several maps can share one.
     pub landscape: u32,
 }
@@ -111,22 +113,25 @@ fn maps() -> impl Iterator<Item = Placed> {
 }
 
 fn placed(line: &str) -> Option<Placed> {
-    let mut words = line.split(' ');
-    let mut number = || words.next()?.parse().ok();
-    let map = MapId(number()?);
-    let continent = Continent(number()?);
-    let rectangle = WorldRectangle {
-        left: number()?,
-        top: number()?,
-        right: number()?,
-        bottom: number()?,
+    let words: Vec<_> = line.split(' ').collect();
+    let (map, place, file) = match words[..] {
+        [map, "-", file] => (map, None, file),
+        [map, continent, left, top, right, bottom, file] => {
+            let rectangle = WorldRectangle {
+                left: left.parse().ok()?,
+                top: top.parse().ok()?,
+                right: right.parse().ok()?,
+                bottom: bottom.parse().ok()?,
+            };
+            let place = (Continent(continent.parse().ok()?), rectangle);
+            (map, Some(place), file)
+        }
+        _ => return None,
     };
-    let landscape = u32::from_str_radix(words.next()?.strip_prefix("0x")?, 16).ok()?;
     Some(Placed {
-        map,
-        continent,
-        rectangle,
-        landscape,
+        map: MapId(map.parse().ok()?),
+        place,
+        landscape: u32::from_str_radix(file.strip_prefix("0x")?, 16).ok()?,
     })
 }
 
@@ -269,7 +274,9 @@ fn load_from<R: Read + Seek>(
     let places: Vec<_> = places.collect();
     for MapPlace { placed, edges } in &places {
         // The heights and the place on the world map have to be about the same area
-        let at = placed.rectangle;
+        let Some((_, at)) = placed.place else {
+            continue;
+        };
         let sizes = [edges[2] - edges[0], edges[3] - edges[1]].map(|size| size / UNIT);
         let terrain = &landscapes[&placed.landscape].terrain;
         let expected = [at.right - at.left, at.bottom - at.top];

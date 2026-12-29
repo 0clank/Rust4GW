@@ -366,7 +366,7 @@ export class World {
   /** Those of which some map can be drawn. */
   continents(): Continent[] {
     if (!this.placed) return [];
-    const known = new Set(this.rows("SELECT DISTINCT continent FROM map_place").map((r) => Number(r.continent)));
+    const known = new Set(this.rows("SELECT DISTINCT continent FROM map_place WHERE continent IS NOT NULL").map((r) => Number(r.continent)));
     return CONTINENTS.filter(({ number }) => known.has(number));
   }
 
@@ -524,7 +524,7 @@ export class World {
 
   /** Those of one map, with its own X and Y. A map without a place on a continent has none. */
   private bossesOf(map: number): Boss[] {
-    const [place] = this.placed ? this.rows("SELECT * FROM map_place WHERE map = ?", map) : [];
+    const [place] = this.placed ? this.rows("SELECT * FROM map_place WHERE map = ? AND continent IS NOT NULL", map) : [];
     if (!place) return [];
     const area = areaOf(Number(place.landscape), [], place as Row & Placed);
     return this.bosses("w.map = ?", map).filter((boss) => isIn(area, boss)).map((boss) => ({ ...boss, ...inMap(area, boss) }));

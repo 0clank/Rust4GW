@@ -402,6 +402,44 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
 }
 
 #[test]
+fn the_file_of_a_map_is_found_by_points_on_its_ground() {
+    let good = archive(WAJJUN, &packed(&map_file()), true);
+    // Two on the pieces, one on the bridge, and one beside everything. Wajjun Bazaar is in the list already
+    let points = vec![
+        (10.0, 500.0),
+        (900.0, -900.0),
+        (150.0, -1500.0),
+        (500.0, -1500.0),
+    ];
+    let points = BTreeMap::from([(582, points.clone()), (239, points)]);
+    let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &points).unwrap();
+    assert!(
+        said.contains("(582), 4 points\n  0x265ef: 3 on its 3 pieces"),
+        "{said}"
+    );
+    assert!(!said.contains("(239)"), "{said}");
+
+    let other = archive(WAJJUN, b"ffna", false);
+    assert!(find::find_in(Archive::new(Cursor::new(other)).unwrap(), &points).is_err());
+}
+
+#[test]
+fn a_dungeon_has_ground_and_no_place_on_the_world_map() {
+    // The Fissure of Woe
+    let home = Home::new("nowhere");
+    let said = home
+        .load(archive(0xF652, &map_file(), false), true)
+        .unwrap();
+    assert!(said.contains("1 maps with 1 landscapes"), "{said}");
+    assert!(!said.contains("units large"), "{said}");
+    assert!(world::ground(&home.0, 34).unwrap().is_some());
+    let place = "SELECT count(*) FROM map_place WHERE map = 34 AND continent IS NULL AND left IS NULL AND west = -9600";
+    let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
+    let count: u32 = db.query_row(place, [], |row| row.get(0)).unwrap();
+    assert_eq!(count, 1);
+}
+
+#[test]
 fn recorded_ground_stays_and_is_compared() {
     let home = Home::new("compared");
     // The first piece with the real heights: at its corners 100 and 110 steps to the east, 262 and 272 to the south. The

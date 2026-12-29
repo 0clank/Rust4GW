@@ -245,6 +245,15 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
 
 - `Gw.dat` only has the maps that the game has downloaded so far. `Gw.exe -image` downloads all of them and closes by itself.
 - Only numbers are taken from the file, no pictures or models.
+- Which file belongs to which map is in `crates/gw-record/src/landscape/maps.txt`. Dungeons and some other maps are in there without a place on
+  the world map, and are only drawn by themselves.
+- For a map whose file nobody knows, `find-ground` looks for the ground on which all points of our bots are. Add what it finds to `maps.txt`,
+  and then read the ground again:
+
+```bash
+cargo run -p mcp --release -- find-ground "C:\Program Files (x86)\Guild Wars\Gw.dat" tools/website/src/community/bots.json
+```
+
 - It has two tables, `landscape` and `map_place`, described in `crates/gw-record/src/landscape/ground.sql`. The ground is
   packed, so it cannot be asked with SQL.
 - Maps can share a landscape, such as Tsumei Village and Sunqua Vale. It is in there once.

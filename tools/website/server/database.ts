@@ -74,7 +74,7 @@ function readMaps(db: Database, world: World): MapOf[] {
     rows(db, "SELECT m.id, r.name, r.campaign FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region ORDER BY a.id"),
     "id",
   );
-  const lies = new Map(rows(db, "SELECT * FROM map_place").map((it) => [Number(it.map), it]));
+  const lies = new Map(rows(db, "SELECT * FROM map_place WHERE continent IS NOT NULL").map((it) => [Number(it.map), it]));
   const foes = by(rows(db, "SELECT g.map, g.hard, count(*) AS count FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group GROUP BY 1, 2"), "map");
   const give = slugs();
   const entrances = entrancesFrom(connections);
@@ -177,7 +177,7 @@ function readFoes(db: Database, maps: MapOf[]): Foes {
   const seconds = of("SELECT foe, secondary FROM seen_foe WHERE foe IS NOT NULL AND secondary IS NOT NULL");
   const bosses = of(
     `SELECT b.foe, w.id, w.map, w.hard_only, w.seldom, p.x, p.y, m.* FROM boss_spawn_point p JOIN boss_spawn w ON w.id = p.spawn
-     JOIN boss b ON b.id = w.boss JOIN map_place m ON m.map = w.map WHERE b.foe IS NOT NULL ORDER BY w.id, p.place`,
+     JOIN boss b ON b.id = w.boss JOIN map_place m ON m.map = w.map WHERE b.foe IS NOT NULL AND m.continent IS NOT NULL ORDER BY w.id, p.place`,
   );
   const elites = of("SELECT DISTINCT b.foe, w.elite FROM boss_spawn w JOIN boss b ON b.id = w.boss WHERE b.foe IS NOT NULL AND w.elite IS NOT NULL");
   const when = by(rows(db, "SELECT * FROM boss_spawn_when ORDER BY spawn, place"), "spawn");
