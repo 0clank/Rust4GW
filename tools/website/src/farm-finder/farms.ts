@@ -7,7 +7,7 @@ import { spotsIn } from "../database/model";
 import { RANGES, type Point } from "../route-planner/way";
 import { RARITIES, type FoeOf, type Foes, type ItemOf, type MapOf, type Rarity, type RunOf, type Spot } from "../site/data";
 import { nameOfMap } from "../site/now";
-import { HUNTS } from "./hunts";
+import { HUNTS, IN_WAVES, ROUNDS } from "./hunts";
 
 /** What one can be after. */
 export const AFTER = ["gold", "coins", "foes", "item"] as const;
@@ -152,11 +152,15 @@ export interface Prey {
   kinds: FoeOf[];
   /** Those that stand where it goes, as they were recorded. */
   met: { foe: FoeOf; spot: Spot }[];
+  /** How often it kills them in one run. */
+  rounds: number;
 }
 
 /** Whom a bot or a shared way kills. `null`: nobody knows, or it only runs. */
 export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey | null {
   const hunted = huntedBy(trip, files);
+  const isOurs = trip.by === null;
+  if (hunted && isOurs && IN_WAVES.includes(trip.id)) return { kinds: hunted, met: [], rounds: 1 };
   if (!hunted && !trip.legs.some((leg) => leg.parts.some(isFight))) return null;
   const met = new Map<Spot, FoeOf>();
   for (const { map, parts } of trip.legs) {
@@ -171,7 +175,7 @@ export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey |
     const inMode = here.filter(({ spot }) => spot[1] === (trip.mode === "normal" ? 0 : 1));
     for (const { foe, spot } of inMode.length > 0 ? inMode : here) if (isMet([spot[3], spot[4]])) met.set(spot, foe);
   }
-  return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })) };
+  return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })), rounds: (isOurs && ROUNDS[trip.id]) || 1 };
 }
 
 /** A recorded run is one of a bot if it took at most so many times as long as the bot says, or as short. */
@@ -195,10 +199,10 @@ export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Fo
     const { id, name, by, maps, mode, party } = trip;
     // What the recording does not have: the way back to the start
     const seconds = recorded ? Math.max(recorded.seconds, trip.seconds ?? 0) : trip.seconds;
-    const counted = prey && prey.met.length > 0 ? prey.met.length : null;
+    const counted = prey && prey.met.length > 0 ? prey.met.length * prey.rounds : null;
     const killed = recorded ? recorded.killed : counted;
     const gold = recorded ? recorded.items.gold : killed !== null && party !== null && mode === "hard" ? (killed * perFoe) / party : null;
-    const here = item && counted !== null ? prey!.met.filter((it) => drops(it.foe)).length : null;
+    const here = item && counted !== null ? prey!.met.filter((it) => drops(it.foe)).length * prey!.rounds : null;
     return [
       {
         key: `route-${id}`,
@@ -239,7 +243,7 @@ export function itemsOn(map: number, { foes }: Pick<Foes, "foes">): [name: strin
 }
 
 /** What those can drop whom a bot or a shared way kills, and how many of them have it. 0: nobody has recorded where they stand. */
-export function itemsOf({ kinds, met }: Prey): [name: string, foes: number][] {
+export function itemsOf({ kinds, met }: Pick<Prey, "kinds" | "met">): [name: string, foes: number][] {
   const found = new Map(kinds.flatMap((foe) => foe.drops.map(([name]): [string, number] => [name, 0])));
   for (const { foe } of met) for (const name of new Set(foe.drops.map(([name]) => name))) found.set(name, (found.get(name) ?? 0) + 1);
   return [...found].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

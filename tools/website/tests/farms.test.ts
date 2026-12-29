@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Trip } from "../src/community/routes";
 import { droppersOf, farmsOf, itemsOf, itemsOn, mapRows, preyOf, ranked, tripRows } from "../src/farm-finder/farms";
-import { HUNTS } from "../src/farm-finder/hunts";
+import { HUNTS, IN_WAVES, ROUNDS } from "../src/farm-finder/hunts";
 import type { FoeOf, MapOf, RunOf } from "../src/site/data";
 import { OURS } from "../server/routes";
 
@@ -75,6 +75,13 @@ test("a bot that only runs kills nobody, and is after whoever has the item if it
   expect(preyOf({ ...all[1]!, by: "Bea" }, files.foes)).toBeNull();
 });
 
+test("a bot with several rounds in a run kills its foes in each one, and who comes in waves is not counted", () => {
+  const files = { ...NOBODY, foes: { foes: [foe("Am Fah Healer", ["Cape"], [[1, 1, 26, 5_000, 0], [1, 1, 26, 6_000, 0]]), foe("Outcast Warrior", ["Cape"], [[1, 1, 26, 5_000, 0]])], places: [] } };
+  // 4 rounds with 2 foes, in half an hour
+  const all = [trip("am-fah-600-spirit-bond", { seconds: 1_800 }), trip("outcast-halcyon")];
+  expect(tripRows(all, files, { name: "Cape" }).map((it) => [it.killed, it.foes, it.droppers, it.item])).toEqual([[8, 16, 8, 16], [null, null, null, null]]);
+});
+
 test("a recorded run of a part of the map counts for the bot that it fits", () => {
   const runs = { runs: [], parts: [run(1, 60, { party: 2, killed: 18, coins: 100, items: { gold: 1 } }), run(1, 60, { killed: 50 }), run(1, 600, { party: 2 })] };
   const [bot, longer, theirs] = tripRows([trip("bot"), trip("longer", { seconds: 2_000 }), trip("theirs", { by: "Bea" })], { ...NOBODY, runs }, null);
@@ -88,7 +95,7 @@ test("what is known comes first, and then the short ones", () => {
   expect(ranked(rows, "gold").map((it) => it.name)).toEqual(["Bazaar", "short", "long", "any"]);
 });
 
-test("everybody whom the farms are after belongs to one of our bots", () => {
+test("all that is written down about farms belongs to one of our bots", () => {
   const ids = OURS.routes.map((it) => it.id);
-  expect(Object.keys(HUNTS).filter((it) => !ids.includes(it))).toEqual([]);
+  expect([...Object.keys(HUNTS), ...Object.keys(ROUNDS), ...IN_WAVES].filter((it) => !ids.includes(it))).toEqual([]);
 });

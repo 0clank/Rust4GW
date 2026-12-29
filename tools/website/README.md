@@ -239,9 +239,10 @@ What gives the most gold items, coins or foes in an hour: a **whole map** in har
 - A recorded run in which only a part of a map was killed belongs to one of our bots if the map, the number of people and about the time fit.
   Only the mantids have one so far.
 - For all others the page says "about", or that it is not known yet. The foes are those that were recorded within earshot of where the route
-  fights, or, for a bot that does not say where, those of its kind along its way: `src/farm-finder/hunts.ts` has whom each one is after. A new
-  bot of that sort needs a line there. The gold items are the part of the player of what so many foes drop in the recorded whole maps. That is
-  only for hard mode, because nobody has recorded loot in the other one.
+  fights, or, for a bot that does not say where, those of its kind along its way. The gold items are the part of the player of what so many
+  foes drop in the recorded whole maps. That is only for hard mode, because nobody has recorded loot in the other one.
+- `src/farm-finder/hunts.ts` has whom each bot is after, which ones do several rounds in one run, and whose foes come in waves. A new bot of
+  one of these sorts needs a line there.
 
 ## Build editor
 

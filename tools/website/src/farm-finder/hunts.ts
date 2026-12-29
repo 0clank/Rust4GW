@@ -35,3 +35,9 @@ export const HUNTS: Readonly<Record<string, readonly string[]>> = {
   "uw-chamber-traps": ["Bladed Aatxe"],
   "am-fah-600-spirit-bond": ["Am Fah *"],
 };
+
+/** Those that kill their foes several times before a run is over: after a round they come in again, and all foes are back. */
+export const ROUNDS: Readonly<Record<string, number>> = { "am-fah-600-spirit-bond": 4, "spirit-slaves": 4, "spirit-slaves-assassin": 4, vaettirs: 10 };
+
+/** Their foes come in waves, so those who stand on the way without the quest tell nothing: https://wiki.guildwars.com/wiki/Protect_the_Halcyon */
+export const IN_WAVES: readonly string[] = ["outcast-halcyon", "gemstones"];
