@@ -1,14 +1,24 @@
-// What a farm gives in an hour, from the recorded runs. A farm is a map that is vanquished in hard mode.
+// What a farm gives in an hour. A farm is a map that is vanquished in hard mode, one of our bots, or a way that somebody shares. What is
+// recorded comes first. Where nothing is, the foes on the way count, and the gold items that so many foes drop in recorded runs.
 
+import type { Mode } from "../build-editor/team";
+import { lineOf, type Trip, type RoutePart } from "../community/routes";
 import { spotsIn } from "../database/model";
-import { RARITIES, type Foes, type ItemOf, type MapOf, type Rarity, type RunOf } from "../site/data";
+import { RANGES, type Point } from "../route-planner/way";
+import { RARITIES, type FoeOf, type Foes, type ItemOf, type MapOf, type Rarity, type RunOf, type Spot } from "../site/data";
+import { nameOfMap } from "../site/now";
+import { HUNTS } from "./hunts";
 
 /** What one can be after. */
 export const AFTER = ["gold", "coins", "foes", "item"] as const;
 export type After = (typeof AFTER)[number];
 
-export interface Farm {
-  map: MapOf;
+/** What a farm is: a map as a whole, one of our bots, or a way that somebody shares. */
+export const SORTS = ["map", "bot", "shared"] as const;
+export type Sort = (typeof SORTS)[number];
+
+/** The recorded runs of a farm. */
+export interface Recorded {
   runs: number;
   party: number;
   /** All of these are for one run, on average. */
@@ -18,11 +28,28 @@ export interface Farm {
   items: Record<Rarity, number>;
 }
 
-export interface Row {
+export interface Farm extends Recorded {
   map: MapOf;
-  /** Nothing if nobody has recorded a whole run. */
-  farm: Farm | null;
-  /** In an hour. Nothing without a run. */
+}
+
+export interface Row {
+  /** In the address. Some runs are called after their map, so those of the routes begin with `route-`. */
+  key: string;
+  sort: Sort;
+  name: string;
+  /** What is not a map as a whole. */
+  trip: Trip | null;
+  maps: readonly number[];
+  mode: Mode | null;
+  /** `null`: any. */
+  party: number | null;
+  /** Of one run, recorded or as its author says. */
+  seconds: number | null;
+  /** In one run. */
+  killed: number | null;
+  /** Nothing if nobody has recorded a run. Then all the numbers are only about right. */
+  recorded: Recorded | null;
+  /** In an hour. Nothing if it is not known. */
   gold: number | null;
   coins: number | null;
   foes: number | null;
@@ -32,22 +59,25 @@ export interface Row {
 }
 
 const HOUR = 3_600;
-const mean = (all: number[]) => all.reduce((sum, it) => sum + it, 0) / all.length;
+const sum = (all: readonly number[]) => all.reduce((total, it) => total + it, 0);
+const mean = (all: number[]) => sum(all) / all.length;
+
+function averageOf(runs: readonly RunOf[]): Recorded {
+  const of = (what: (run: RunOf) => number) => mean(runs.map(what));
+  return {
+    runs: runs.length,
+    party: Math.max(...runs.map((it) => it.party)),
+    seconds: of((it) => it.seconds),
+    killed: of((it) => it.killed),
+    coins: of((it) => it.coins),
+    items: Object.fromEntries(RARITIES.map((rarity) => [rarity, of((it) => it.items[rarity] ?? 0)])) as Record<Rarity, number>,
+  };
+}
 
 export function farmsOf(runs: readonly RunOf[], maps: ReadonlyMap<number, MapOf>): Farm[] {
   return [...Map.groupBy(runs, (it) => it.map)].flatMap(([id, own]) => {
     const map = maps.get(id);
-    if (!map) return [];
-    const of = (what: (run: RunOf) => number) => mean(own.map(what));
-    return {
-      map,
-      runs: own.length,
-      party: Math.max(...own.map((it) => it.party)),
-      seconds: of((it) => it.seconds),
-      killed: of((it) => it.killed),
-      coins: of((it) => it.coins),
-      items: Object.fromEntries(RARITIES.map((rarity) => [rarity, of((it) => it.items[rarity] ?? 0)])) as Record<Rarity, number>,
-    };
+    return map ? [{ map, ...averageOf(own) }] : [];
   });
 }
 
@@ -61,26 +91,141 @@ export function droppersOf(item: Pick<ItemOf, "name">, { foes }: Pick<Foes, "foe
   return found;
 }
 
-/** All farms, and with an item only those with foes that can drop it, also where nobody has recorded a run. The best one is the first. */
-export function rowsOf(farms: readonly Farm[], maps: ReadonlyMap<number, MapOf>, after: After, droppers: ReadonlyMap<number, number> | null): Row[] {
-  const inHour = (farm: Farm, value: number) => (value / farm.seconds) * HOUR;
+const inHour = (value: number | null, seconds: number | null) => (value === null || seconds === null || seconds === 0 ? null : (value / seconds) * HOUR);
+
+/** The maps as a whole, and with an item only those with foes that can drop it, also where nobody has recorded a run. */
+export function mapRows(farms: readonly Farm[], maps: ReadonlyMap<number, MapOf>, droppers: ReadonlyMap<number, number> | null): Row[] {
   const byMap = new Map(farms.map((it) => [it.map.id, it]));
   const wanted = droppers ? [...droppers.keys()].flatMap((it) => maps.get(it) ?? []) : farms.map((it) => it.map);
-  const rows = wanted.map((map): Row => {
-    const farm = byMap.get(map.id) ?? null;
+  return wanted.map((map): Row => {
+    const recorded = byMap.get(map.id) ?? null;
+    const { party = null, seconds = null, killed = null } = recorded ?? {};
     const here = droppers?.get(map.id) ?? null;
     return {
-      map,
-      farm,
-      gold: farm && inHour(farm, farm.items.gold),
-      coins: farm && inHour(farm, farm.coins),
-      foes: farm && inHour(farm, farm.killed),
+      key: map.slug,
+      sort: "map",
+      name: nameOfMap(map),
+      trip: null,
+      maps: [map.id],
+      mode: "hard",
+      party,
+      seconds,
+      killed,
+      recorded,
+      gold: inHour(recorded && recorded.items.gold, seconds),
+      coins: inHour(recorded && recorded.coins, seconds),
+      foes: inHour(killed, seconds),
       droppers: here,
-      item: farm && here !== null ? inHour(farm, here) : null,
+      item: inHour(here, seconds),
     };
   });
+}
+
+/** Gold items for each foe that a party kills, all of the party together. Only a part of them is for the player. */
+export const goldOfFoe = (runs: readonly RunOf[]): number => sum(runs.map((it) => it.items.gold ?? 0)) / Math.max(1, sum(runs.map((it) => it.killed / it.party)));
+
+function distance([x, y]: Point, [fromX, fromY]: Point, [toX, toY]: Point): number {
+  const [wide, high] = [toX - fromX, toY - fromY];
+  const long = wide * wide + high * high;
+  const part = long === 0 ? 0 : Math.min(1, Math.max(0, ((x - fromX) * wide + (y - fromY) * high) / long));
+  return Math.hypot(x - fromX - part * wide, y - fromY - part * high);
+}
+
+const isFight = (it: RoutePart) => it.do === "fight" || it.do === "pull" || it.do === "among";
+
+const isNamed = (name: string, wanted: string) => {
+  const [start, end] = wanted.split("*") as [string, string?];
+  return end === undefined ? name === start : name.length > start.length + end.length && name.startsWith(start) && name.endsWith(end);
+};
+
+/** Whom a farm is after. `null`: whoever stands where it fights. */
+function huntedBy({ id, by, maps }: Trip, { foes, places }: Pick<Foes, "foes" | "places">): FoeOf[] | null {
+  const names = by === null && Object.hasOwn(HUNTS, id) ? HUNTS[id]! : null;
+  if (!names) return null;
+  const all = foes.filter((foe) => names.some((it) => isNamed(foe.name, it)));
+  const here = all.filter((foe) => foe.places.some((at) => maps.includes(places[at]!.map ?? -1)) || foe.spots.some(([map]) => maps.includes(map)));
+  return here.length > 0 ? here : all;
+}
+
+export interface Prey {
+  /** Everybody whom it is after, also where nobody has recorded them. */
+  kinds: FoeOf[];
+  /** Those that stand where it goes, as they were recorded. */
+  met: { foe: FoeOf; spot: Spot }[];
+}
+
+/** Whom a bot or a shared way kills. `null`: nobody knows, or it only runs. */
+export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey | null {
+  const hunted = huntedBy(trip, files);
+  if (!hunted && !trip.legs.some((leg) => leg.parts.some(isFight))) return null;
+  const met = new Map<Spot, FoeOf>();
+  for (const { map, parts } of trip.legs) {
+    const line = lineOf([{ parts }]);
+    const fights = parts.filter(isFight);
+    const isMet = (at: Point) =>
+      hunted
+        ? line.some((it, index) => distance(at, line[index - 1] ?? it, it) <= RANGES.earshot)
+        : fights.some((it) => it.points.some((point) => distance(at, point, point) <= (it.reach ?? RANGES.earshot)));
+    const here = (hunted ?? files.foes).flatMap((foe) => foe.spots.filter((spot) => spot[0] === map).map((spot) => ({ foe, spot })));
+    // Most maps were only recorded in one of the modes. The same foes stand there in the other one
+    const inMode = here.filter(({ spot }) => spot[1] === (trip.mode === "normal" ? 0 : 1));
+    for (const { foe, spot } of inMode.length > 0 ? inMode : here) if (isMet([spot[3], spot[4]])) met.set(spot, foe);
+  }
+  return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })) };
+}
+
+/** A recorded run is one of a bot if it took at most so many times as long as the bot says, or as short. */
+const LIKE = 2;
+
+/** Runs of one of our bots. The recordings do not say whose they are: it is the same map, as many people and about the time that it takes. */
+function runsOf({ by, maps, mode, party, seconds }: Trip, parts: readonly RunOf[]): RunOf[] {
+  if (by !== null || maps.length !== 1 || mode !== "hard" || party === null || seconds === null) return [];
+  return parts.filter((it) => it.map === maps[0] && it.party === party && it.seconds <= seconds * LIKE && it.seconds >= seconds / LIKE);
+}
+
+/** Our bots and what people share. With an item only those that kill somebody who can drop it. */
+export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Foes, "foes" | "places">; runs: { runs: RunOf[]; parts: RunOf[] } }, item: Pick<ItemOf, "name"> | null): Row[] {
+  const perFoe = goldOfFoe(runs.runs);
+  const drops = (foe: FoeOf) => foe.drops.some(([name]) => name === item?.name);
+  return trips.flatMap((trip): Row[] => {
+    const prey = preyOf(trip, foes);
+    if (item && !prey?.kinds.some(drops)) return [];
+    const own = runsOf(trip, runs.parts);
+    const recorded = own.length > 0 ? averageOf(own) : null;
+    const { id, name, by, maps, mode, party } = trip;
+    // What the recording does not have: the way back to the start
+    const seconds = recorded ? Math.max(recorded.seconds, trip.seconds ?? 0) : trip.seconds;
+    const counted = prey && prey.met.length > 0 ? prey.met.length : null;
+    const killed = recorded ? recorded.killed : counted;
+    const gold = recorded ? recorded.items.gold : killed !== null && party !== null && mode === "hard" ? (killed * perFoe) / party : null;
+    const here = item && counted !== null ? prey!.met.filter((it) => drops(it.foe)).length : null;
+    return [
+      {
+        key: `route-${id}`,
+        sort: by === null ? "bot" : "shared",
+        name,
+        trip,
+        maps,
+        mode,
+        party,
+        seconds,
+        killed,
+        recorded,
+        gold: inHour(gold, seconds),
+        coins: inHour(recorded && recorded.coins, seconds),
+        foes: inHour(killed, seconds),
+        droppers: here,
+        item: inHour(here, seconds),
+      },
+    ];
+  });
+}
+
+/** The best one is the first. Those of which nothing is known are the last, the short ones before the long ones. */
+export function ranked(rows: readonly Row[], after: After): Row[] {
   const value = (row: Row) => row[after] ?? -1;
-  return rows.sort((a, b) => value(b) - value(a) || (b.droppers ?? 0) - (a.droppers ?? 0) || (b.foes ?? 0) - (a.foes ?? 0) || a.map.name.localeCompare(b.map.name));
+  const time = (row: Row) => row.seconds ?? Number.MAX_VALUE;
+  return rows.toSorted((a, b) => value(b) - value(a) || (b.droppers ?? 0) - (a.droppers ?? 0) || (b.foes ?? 0) - (a.foes ?? 0) || time(a) - time(b) || a.name.localeCompare(b.name));
 }
 
 /** The items that the most foes of a map can drop in hard mode. */
@@ -90,5 +235,12 @@ export function itemsOn(map: number, { foes }: Pick<Foes, "foes">): [name: strin
     const here = spotsIn(foe, "hard").filter(([id]) => id === map).length;
     if (here > 0) for (const name of new Set(foe.drops.map(([name]) => name))) found.set(name, (found.get(name) ?? 0) + here);
   }
+  return [...found].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** What those can drop whom a bot or a shared way kills, and how many of them have it. 0: nobody has recorded where they stand. */
+export function itemsOf({ kinds, met }: Prey): [name: string, foes: number][] {
+  const found = new Map(kinds.flatMap((foe) => foe.drops.map(([name]): [string, number] => [name, 0])));
+  for (const { foe } of met) for (const name of new Set(foe.drops.map(([name]) => name))) found.set(name, (found.get(name) ?? 0) + 1);
   return [...found].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }

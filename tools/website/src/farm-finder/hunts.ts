@@ -1,0 +1,37 @@
+// Whom each of our farm bots is after, by the name of its route. A `*` stands for the rest of a name. The bots do not say so in a way that
+// a program can read, so this is from their descriptions in `bots/farms`. Those that fight at places of their own are not in it, because there
+// all foes count. Foes that live on none of the farm's maps do not count, if there are others.
+
+export const HUNTS: Readonly<Record<string, readonly string[]>> = {
+  brightclaw: ["Chkkr Brightclaw"],
+  corsairs: ["Corsair *"],
+  "dragon-moss": ["Dragon Moss"],
+  "drake-flesh": ["Irontooth Drake", "Steelfang Drake"],
+  feathers: ["Sensali *"],
+  "feathers-assassin": ["Sensali *"],
+  "feathers-assassin-fast": ["Sensali *"],
+  "focus-of-hanaku": ["Focus of Hanaku"],
+  "gemstone-margonite": ["Margonite Anur *"],
+  "gemstone-stygian": ["Stygian Brute", "Stygian Fiend", "Stygian Golem", "Stygian Horror", "Stygian Hunger"],
+  "gemstone-torment": ["* Tormentor"],
+  gemstones: ["Margonite Anur *", "Stygian Brute", "Stygian Fiend", "Stygian Golem", "Stygian Horror", "Stygian Hunger", "* Tormentor"],
+  "jade-brotherhood": ["Jade Brotherhood *"],
+  "missing-daughter": ["Jade Brotherhood *"],
+  kappa: ["Kappa"],
+  kournans: ["Kournan *"],
+  "outcast-halcyon": ["Outcast *"],
+  raptors: ["Raptor", "Raptor Nestling"],
+  "siege-golems": ["Siege Ice Golem"],
+  "skale-fins": ["Frigid Skale", "Ridgeback Skale", "Skale *"],
+  skrees: ["Skree *", "Elder Skree *"],
+  "spirit-slaves": ["Slave Spirit"],
+  "spirit-slaves-assassin": ["Slave Spirit"],
+  vaettirs: ["Mist Vaettir", "Scourge Vaettir", "Shadow Vaettir"],
+  "varajar-berserkers": ["Berserking *"],
+  warden: ["Warden of *"],
+  wingstorm: ["Bezzr Wingstorm"],
+  zodiac: ["Greater Blood Drinker"],
+  "fow-tower-of-courage": ["Abyssal", "Shadow Ranger"],
+  "uw-chamber-traps": ["Bladed Aatxe"],
+  "am-fah-600-spirit-bond": ["Am Fah *"],
+};

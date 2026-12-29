@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
-import { farmsOf, rowsOf } from "../src/farm-finder/farms";
+import { farmsOf, mapRows, ranked } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
 import { shortName } from "../src/map-viewer/names";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
@@ -346,17 +346,18 @@ const MOST_LEFT = 0.02;
 
 function readRuns(db: Database): Files["runs"] {
   const drops = Map.groupBy(rows(db, "SELECT recording, rarity, count FROM seen_run_drop"), (it) => it.recording);
-  const runs = rows(db, "SELECT * FROM seen_run WHERE dead_before = 0 ORDER BY map, seconds, killed").filter((it) => Number(it.still_left) <= Number(it.killed) * MOST_LEFT);
-  return {
-    runs: runs.map((it) => ({
+  const isWhole = (it: Row) => Number(it.still_left) <= Number(it.killed) * MOST_LEFT;
+  const all = rows(db, "SELECT * FROM seen_run WHERE dead_before = 0 ORDER BY map, seconds, killed");
+  const read = (runs: typeof all) =>
+    runs.map((it) => ({
       map: Number(it.map),
       party: Number(it.party),
       seconds: Number(it.seconds),
       killed: Number(it.killed),
       coins: Number(it.coins),
       items: Object.fromEntries((drops.get(it.recording!) ?? []).map(({ rarity, count }) => [rarity, Number(count)])),
-    })),
-  };
+    }));
+  return { runs: read(all.filter(isWhole)), parts: read(all.filter((it) => !isWhole(it))) };
 }
 
 /** Opens both databases for as long as `use` takes. `home` is the folder of the repository. */
@@ -391,7 +392,7 @@ function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, runs }
   return {
     counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length },
     map: { id, slug, name, foes: foes.foes.flatMap((foe) => foe.spots.filter(([map, hard]) => map === id && hard === 1).map(([, , , x, y]): [number, number] => [x, y])) },
-    farms: rowsOf(farmsOf(runs.runs, byId), byId, "gold", null).slice(0, 5).map((it): [string, number] => [it.map.name, Math.round((it.gold ?? 0) * 10) / 10]),
+    farms: ranked(mapRows(farmsOf(runs.runs, byId), byId, null), "gold").slice(0, 5).map((it): [string, number] => [byId.get(it.maps[0]!)!.name, Math.round((it.gold ?? 0) * 10) / 10]),
     skills: rows(db, "SELECT id, name, profession, elite FROM skill WHERE list != 'monster' ORDER BY id").map((it) => [Number(it.id), String(it.name), text(it.profession), it.elite === 1 ? 1 : 0]),
   };
 }

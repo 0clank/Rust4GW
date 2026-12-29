@@ -1,0 +1,7 @@
+.leg-picture svg { display: block; width: 100%; max-height: 420px; background: var(--deep); }
+.leg-picture .way { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.leg-picture .pin { fill: var(--gold); stroke: var(--deep); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.leg-picture .pin:is(.is-talk, .is-use) { fill: #fff; }
+.leg-picture .pin.is-stay { fill: #8a7fa1; }
+.leg-picture .begin { fill: var(--accent); stroke: var(--deep); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.leg-picture .end { fill: var(--deep); stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }

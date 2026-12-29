@@ -198,6 +198,8 @@ export interface RunOf {
 
 export interface Runs {
   runs: RunOf[];
+  /** Those in which only a part of the area was killed: farms, and vanquishes that somebody gave up. */
+  parts: RunOf[];
 }
 
 /** The ground of a map from above. Y grows to the north, so it is upside down in a picture. */

@@ -1,6 +1,6 @@
 // A route map by map: where it goes on the ground, what happens there, and what is done before the first run and between two of them.
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useOutline } from "../database/details";
 import type { Point } from "../route-planner/way";
 import { Sign, useSeen } from "../site/ui";
@@ -127,8 +127,8 @@ export function frameOf(points: readonly Point[]): { west: number; north: number
   return { west: middle(west, east) - width / 2, north: middle(south, north) + height / 2, width, height };
 }
 
-/** The ground with the way on it, and a pin for each place where more is done than to walk. */
-function Picture({ map, hasGround, steps, label }: { map: number; hasGround: boolean; steps: readonly RouteStep[]; label: string }) {
+/** The ground with the way on it, and a pin for each place where more is done than to walk. `children` are between the two, in the X and Y of the map. */
+export function Picture({ map, hasGround, steps, label, children }: { map: number; hasGround: boolean; steps: readonly Pick<RouteStep, "parts">[]; label: string; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const ground = useOutline(map, useSeen(box) && hasGround);
   const line = lineOf(steps);
@@ -144,6 +144,7 @@ function Picture({ map, hasGround, steps, label }: { map: number; hasGround: boo
       <svg viewBox={`${west} ${-north} ${width} ${height}`} role="img" aria-label={label}>
         <g transform="scale(1 -1)">
           {ground && <path className="ground" d={ground.path} />}
+          {children}
           <polyline className="way" points={line.map((it) => it.join(" ")).join(" ")} />
           {pins.map(({ at: [x, y], do: what }, at) => (
             <circle key={at} className={`pin is-${what}`} cx={x} cy={y} r={isMany ? unit * 0.7 : unit * 1.2}>

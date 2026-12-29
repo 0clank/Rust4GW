@@ -1,6 +1,7 @@
 import "../site/look.css";
 import "../site/lists.css";
 import "../database/style.css";
+import "../community/picture.css";
 import "../community/style.css";
 import "./style.css";
 import { useChosen, useFiles, Waiting } from "../database/frame";

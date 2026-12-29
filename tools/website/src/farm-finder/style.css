@@ -3,8 +3,19 @@
 .farms h1 { font-size: inherit; font-weight: 400; color: var(--soft); }
 .wants button { min-height: 32px; padding: 0 12px; }
 .choices { display: flex; gap: 8px; margin-left: auto; }
+.farms .from { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.sorts small { color: var(--soft); }
+.farms td .bare { display: flex; align-items: center; gap: 8px; max-width: 300px; text-align: left; white-space: nowrap; }
+.farms td .bare svg { flex: none; color: var(--soft); }
+.farms td .bare .quiet { overflow: hidden; text-overflow: ellipsis; }
+.chosen > .where, .scrolls > .where { padding: 9px 14px; }
+.farms .leg-picture { flex: none; }
+.farms .leg-picture svg { max-height: clamp(170px, 34dvh, 320px); }
+.farms .leg-picture .dots path { stroke-width: 5; }
+.farms .leg-picture .dots .edge { stroke-width: 7; }
+.trip-about { padding: 11px 14px; border-bottom: 1px solid var(--thin); }
 
-.farms .bar { --of: var(--bad); display: inline-block; vertical-align: middle; width: 80px; height: 6px; margin-left: 10px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
+.farms .bar { --of: var(--bad); display: inline-block; vertical-align: middle; width: 64px; height: 6px; margin-left: 10px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
 .farms .bar.of-gold { --of: var(--gold); }
 .farms .bar.of-coins { --of: #b3a369; }
 .farms .bar.of-item { --of: var(--accent); }
@@ -42,11 +53,14 @@
   .asks { display: grid; gap: 8px; padding: 14px 14px 12px; }
   .wants { flex-wrap: nowrap; }
   .wants button { flex: 1; justify-content: center; min-height: 44px; padding: 0 4px; white-space: nowrap; }
+  .sorts { flex-wrap: nowrap; }
+  .sorts button { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 0; min-height: 46px; padding: 0 4px; line-height: 1.25; white-space: nowrap; }
   .farm-list button { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 7px 10px; width: 100%; padding: 13px 14px; font-weight: 400; text-align: left; background: none; border: 0; border-top: 1px solid var(--thin); border-radius: 0; }
   .farm-list button > span:not(.bar) { font-size: 16px; font-weight: 500; }
   .farm-list b { color: var(--bad); }
   .farm-list b.of-gold, .farm-list b.of-coins { color: var(--gold); }
   .farm-list b.of-item { color: var(--accent); }
+  .farm-list .where { grid-column: 2; }
   .farm-list .bar { grid-column: 2; align-self: center; width: 100%; margin: 0; }
   .farm-list small { color: var(--soft); font-size: 14px; }
   .farms > .note { background: var(--pane); }

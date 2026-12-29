@@ -232,8 +232,16 @@ npm run measure                # or for some maps only, by number: npm run measu
 
 ## Farm finder
 
-Which vanquish gives the most gold items, coins or foes in an hour, counted in the recorded runs of `world/world.db`: `seen_run`. With "One item" it
-counts the foes that can drop it. Only the sums of a run are on the website, never a recording.
+What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, one of **our bots** for farms and runs, or a way that a
+**player** has shared. Whoever wants "One item" sees whose foes can drop it.
+
+- Whole maps are counted in the recorded runs of `world/world.db`: `seen_run`. Only the sums of a run are on the website, never a recording.
+- A recorded run in which only a part of a map was killed belongs to one of our bots if the map, the number of people and about the time fit.
+  Only the mantids have one so far.
+- For all others the page says "about", or that it is not known yet. The foes are those that were recorded within earshot of where the route
+  fights, or, for a bot that does not say where, those of its kind along its way: `src/farm-finder/hunts.ts` has whom each one is after. A new
+  bot of that sort needs a line there. The gold items are the part of the player of what so many foes drop in the recorded whole maps. That is
+  only for hard mode, because nobody has recorded loot in the other one.
 
 ## Build editor
 

@@ -2,6 +2,7 @@ import "../site/look.css";
 import "../site/lists.css";
 import "../database/style.css";
 import "../shared/style.css";
+import "./picture.css";
 import "./style.css";
 import { useChosen, useFiles, Waiting } from "../database/frame";
 import { SharedPage } from "../shared/one";

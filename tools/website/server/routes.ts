@@ -1,7 +1,7 @@
 // The routes of the tab Community: those of our bots, and those that people share.
 
 import bots from "../src/community/bots.json";
-import { mapsOf, ROUTE_KINDS, type BotRoutes, type OneOfOurs, type RouteList, type RouteRow } from "../src/community/routes.ts";
+import { mapsOf, placed, ROUTE_KINDS, type BotRoutes, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
 import { secondsOfAll } from "../src/route-planner/way.ts";
 import { listShared, stepsOfShared } from "./shared.ts";
 import type { Store } from "./store/open.ts";
@@ -34,6 +34,30 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
     return { id, name, kind: "farm", by, isMine, maps: [map], mode, classes: classes.slice(0, 1), seconds: own.length > 0 ? secondsOfAll(own) : null, stars, ratings, copies };
   });
   return { unseen: OURS.maps, rows: [...theirs, ...ours] };
+}
+
+const ourTrips: Trip[] = OURS.routes
+  .filter((it) => it.kind === "farm" || it.kind === "run")
+  .map(({ id, name, about, legs, mode, minutes, size }) => ({
+    id,
+    name,
+    by: null,
+    about,
+    maps: mapsOf(legs),
+    mode,
+    seconds: minutes === null ? null : minutes * 60,
+    party: size,
+    legs: legs.filter((it) => !it.town).map(({ map, steps }) => ({ map, parts: steps.flatMap((it) => it.parts) })),
+  }));
+
+/** The farms and runs of our bots, and what people share, with their places. */
+export async function listTrips(store: Store): Promise<Trips> {
+  const [shared, steps] = await Promise.all([listShared(store, null, "way"), stepsOfShared(store)]);
+  const theirs = shared.map(({ id, name, by, map, mode, classes }): Trip => {
+    const own = steps.get(id) ?? [];
+    return { id, name, by, about: "", maps: [map], mode, seconds: own.length > 0 ? secondsOfAll(own) : null, party: classes.length, legs: [{ map, parts: own.flatMap((it) => it.parts.flatMap(placed)) }] };
+  });
+  return { unseen: OURS.maps, trips: [...theirs, ...ourTrips] };
 }
 
 export function ourRoute(id: string): OneOfOurs | null {

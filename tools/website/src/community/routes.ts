@@ -2,7 +2,7 @@
 
 import type { FarmMember } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
-import type { Point } from "../route-planner/way";
+import { reachOf, type Part, type Point } from "../route-planner/way";
 import type { MapOf } from "../site/data";
 
 /** What our bots do with their routes. All that people share are farms. */
@@ -19,10 +19,17 @@ export type RouteKind = keyof typeof ROUTE_KINDS;
 /** `use` is anything that is clicked on, `exit` leads to the next map, and at `stay` the heroes wait. */
 export type RouteDoing = "walk" | "fight" | "pull" | "among" | "talk" | "use" | "exit" | "stay";
 
+export interface RoutePart {
+  do: RouteDoing;
+  points: Point[];
+  /** How far around the points it is about foes, if somebody has said so. */
+  reach?: number;
+}
+
 export interface RouteStep {
   /** Empty if nobody has given it a name. */
   name: string;
-  parts: { do: RouteDoing; points: Point[] }[];
+  parts: RoutePart[];
 }
 
 /** All that happens on one map before the next one. */
@@ -92,6 +99,20 @@ export interface RouteList {
   rows: RouteRow[];
 }
 
+/** A route that kills something or opens chests, as the farm finder wants it. */
+export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "maps" | "mode" | "seconds"> {
+  about: string;
+  /** With the player. `null`: any. */
+  party: number | null;
+  /** Without outposts. */
+  legs: { map: number; parts: RoutePart[] }[];
+}
+
+export interface Trips {
+  unseen: Unseen;
+  trips: Trip[];
+}
+
 /** One of ours with those of its maps that nobody has recorded. */
 export interface OneOfOurs {
   unseen: Unseen;
@@ -105,4 +126,20 @@ export function mapsOf(legs: readonly Pick<RouteLeg, "map" | "town">[]): number[
 }
 
 /** Where the player goes on a map, one after the other. */
-export const lineOf = (steps: readonly RouteStep[]): Point[] => steps.flatMap((it) => it.parts.filter((part) => part.do !== "stay").flatMap((part) => part.points));
+export const lineOf = (steps: readonly Pick<RouteStep, "parts">[]): Point[] => steps.flatMap((it) => it.parts.filter((part) => part.do !== "stay").flatMap((part) => part.points));
+
+/** What happens on the ground when somebody has drawn this. What happens wherever the player is has no place of its own. */
+export function placed(part: Part): RoutePart[] {
+  switch (part.do) {
+    case "walk":
+      return [{ do: "walk", points: part.points }];
+    case "pull":
+    case "among":
+    case "fight":
+      return [{ do: part.do, points: [part.at], ...(part.range === undefined ? {} : { reach: reachOf(part.range) }) }];
+    case "stay":
+      return [{ do: "stay", points: [part.at] }];
+    default:
+      return [];
+  }
+}

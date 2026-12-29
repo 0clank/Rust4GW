@@ -1,19 +1,22 @@
 import { expect, test } from "vitest";
-import { droppersOf, farmsOf, itemsOn, rowsOf } from "../src/farm-finder/farms";
+import type { Trip } from "../src/community/routes";
+import { droppersOf, farmsOf, itemsOf, itemsOn, mapRows, preyOf, ranked, tripRows } from "../src/farm-finder/farms";
+import { HUNTS } from "../src/farm-finder/hunts";
 import type { FoeOf, MapOf, RunOf } from "../src/site/data";
+import { OURS } from "../server/routes";
 
-const map = (id: number, name: string) => ({ id, name, slug: name.toLowerCase() }) as MapOf;
+const map = (id: number, name: string) => ({ id, name, slug: name.toLowerCase(), what: null }) as MapOf;
 const maps = new Map([map(1, "Bazaar"), map(2, "Tunnels"), map(3, "Crater")].map((it) => [it.id, it]));
 const run = (map: number, seconds: number, more: Partial<RunOf> = {}): RunOf => ({ map, seconds, party: 8, killed: 100, coins: 0, items: {}, ...more });
-const foe = (name: string, drops: string[], spots: FoeOf["spots"]) => ({ slug: name, name, drops: drops.map((it) => [it]), spots }) as unknown as FoeOf;
+const foe = (name: string, drops: string[], spots: FoeOf["spots"]) => ({ slug: name, name, drops: drops.map((it) => [it]), spots, places: [] }) as unknown as FoeOf;
 
 test("a farm is the average of its runs, and its numbers are for an hour", () => {
   // One run without any gold: that counts too
   const farms = farmsOf([run(1, 1_000, { items: { gold: 3 }, coins: 500 }), run(1, 2_000, { items: { white: 4 }, killed: 200 }), run(2, 1_800, { items: { gold: 1 } })], maps);
   expect(farms[0]).toMatchObject({ runs: 2, seconds: 1_500, killed: 150, coins: 250, items: { gold: 1.5, white: 2, blue: 0 } });
-  const rows = rowsOf(farms, maps, "gold", null);
+  const rows = ranked(mapRows(farms, maps, null), "gold");
   // 1.5 in 25 minutes, and 1 in 30
-  expect(rows.map((it) => [it.map.name, it.gold])).toEqual([["Bazaar", 3.6], ["Tunnels", 2]]);
+  expect(rows.map((it) => [it.name, it.gold])).toEqual([["Bazaar", 3.6], ["Tunnels", 2]]);
   // 150 foes in 25 minutes are more than 100 in 30
   expect(rows.map((it) => it.foes)).toEqual([360, 200]);
 });
@@ -27,7 +30,65 @@ test("for one item only maps with foes that drop it count, also those that nobod
   const droppers = droppersOf({ name: "Idol" }, { foes });
   // The thief of the Tunnels only stands there in normal mode
   expect([...droppers]).toEqual([[1, 2], [3, 3]]);
-  const rows = rowsOf(farmsOf([run(1, 1_800), run(2, 1_800)], maps), maps, "item", droppers);
-  expect(rows.map((it) => [it.map.name, it.droppers, it.item])).toEqual([["Bazaar", 2, 4], ["Crater", 3, null]]);
+  const rows = ranked(mapRows(farmsOf([run(1, 1_800), run(2, 1_800)], maps), maps, droppers), "item");
+  expect(rows.map((it) => [it.name, it.droppers, it.item])).toEqual([["Bazaar", 2, 4], ["Crater", 3, null]]);
   expect(itemsOn(3, { foes })).toEqual([["Idol", 3], ["Cloth", 1]]);
+});
+
+const trip = (id: string, more: Partial<Trip> = {}): Trip => ({ id, name: id, by: null, about: "", maps: [1], mode: "hard", seconds: 90, party: 2, legs: [{ map: 1, parts: [{ do: "walk", points: [[0, 0], [10_000, 0]] }] }], ...more });
+const NOBODY = { foes: { foes: [], places: [] }, runs: { runs: [], parts: [] } };
+
+test("a bot that nobody has recorded gets as many foes and gold items as its way is good for", () => {
+  // Two close to the place where it fights, one too far away, one on another map, and one that is only there in normal mode
+  const mantid = foe("Mantid", ["Pincer"], [[1, 1, 26, 10_000, 500], [1, 1, 26, 9_500, 0], [1, 1, 26, 10_000, 1_100], [2, 1, 26, 10_000, 0], [1, 0, 20, 10_000, 0]]);
+  const fights = trip("fights", { legs: [{ map: 1, parts: [{ do: "walk", points: [[0, 0]] }, { do: "fight", points: [[10_000, 0]] }] }] });
+  // 8 people killed 100 foes, and 1 gold item was for the player: 0.08 for each foe
+  const files = { foes: { foes: [mantid], places: [] }, runs: { runs: [run(1, 1_800, { items: { gold: 1 } })], parts: [] } };
+  const [row] = tripRows([fights], files, null);
+  // 2 foes in 90 seconds are 80 in an hour, and with 0.08 for each one there are 6.4 gold items for two people
+  expect(row).toMatchObject({ key: "route-fights", sort: "bot", recorded: null, killed: 2, foes: 80, coins: null });
+  expect(row!.gold).toBeCloseTo(3.2);
+  // The recorded runs are all in hard mode, and nobody knows how many share the items if any party will do
+  expect(tripRows([{ ...fights, mode: "normal" }], files, null)[0]).toMatchObject({ killed: 1, gold: null });
+  expect(tripRows([{ ...fights, party: null }], files, null)[0]!.gold).toBeNull();
+  // Who has drawn a way can say how far it is about foes
+  const wide = trip("wide", { by: "Bea", legs: [{ map: 1, parts: [{ do: "pull", points: [[10_000, 0]], reach: 1_248 }] }] });
+  expect(tripRows([wide], files, null)[0]).toMatchObject({ sort: "shared", killed: 3 });
+});
+
+test("a bot that only runs kills nobody, and is after whoever has the item if it hunts them", () => {
+  const files = {
+    ...NOBODY,
+    foes: {
+      foes: [foe("Sensali Claw", ["Feather"], [[1, 1, 26, 5_000, 900], [1, 1, 26, 5_000, 1_100]]), foe("Raptor", ["Bone"], []), foe("Thief", ["Feather", "Bone"], [[1, 1, 26, 5_000, 0]])],
+      places: [],
+    },
+  };
+  // The thief stands on the way too, but the bot is not after him
+  const all = [trip("runs"), trip("feathers"), trip("raptors")];
+  expect(tripRows(all, files, null).map((it) => it.killed)).toEqual([null, 1, null]);
+  expect(tripRows(all, files, { name: "Feather" }).map((it) => [it.name, it.droppers, it.item])).toEqual([["feathers", 1, 40]]);
+  // Nobody has recorded a raptor, but it is known what they drop
+  expect(tripRows(all, files, { name: "Bone" }).map((it) => [it.name, it.droppers])).toEqual([["raptors", null]]);
+  expect(itemsOf(preyOf(all[2]!, files.foes)!)).toEqual([["Bone", 0]]);
+  // Somebody else can give a way the address of one of our bots, but not its foes
+  expect(preyOf({ ...all[1]!, by: "Bea" }, files.foes)).toBeNull();
+});
+
+test("a recorded run of a part of the map counts for the bot that it fits", () => {
+  const runs = { runs: [], parts: [run(1, 60, { party: 2, killed: 18, coins: 100, items: { gold: 1 } }), run(1, 60, { killed: 50 }), run(1, 600, { party: 2 })] };
+  const [bot, longer, theirs] = tripRows([trip("bot"), trip("longer", { seconds: 2_000 }), trip("theirs", { by: "Bea" })], { ...NOBODY, runs }, null);
+  // It took a minute until the last one was dead, and a minute and a half with the way back
+  expect(bot).toMatchObject({ recorded: { runs: 1, killed: 18 }, seconds: 90, foes: 720, gold: 40, coins: 4_000 });
+  expect([longer!.recorded, theirs!.recorded]).toEqual([null, null]);
+});
+
+test("what is known comes first, and then the short ones", () => {
+  const rows = [...tripRows([trip("long", { seconds: 600 }), trip("short"), trip("any", { seconds: null })], NOBODY, null), ...mapRows(farmsOf([run(1, 1_000)], maps), maps, null)];
+  expect(ranked(rows, "gold").map((it) => it.name)).toEqual(["Bazaar", "short", "long", "any"]);
+});
+
+test("everybody whom the farms are after belongs to one of our bots", () => {
+  const ids = OURS.routes.map((it) => it.id);
+  expect(Object.keys(HUNTS).filter((it) => !ids.includes(it))).toEqual([]);
 });
