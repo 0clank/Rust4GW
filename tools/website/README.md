@@ -189,6 +189,13 @@ straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser
 does not say how often a foe drops something. Exact places are only known on maps that were recorded. Where somebody who gives a quest was not
 recorded, its page shows the map and says so, and it also says when we do not have the reward, as for most missions.
 
+## Loading screens
+
+Each page says what it is waiting for, with the size and the time of each file, in the look of the map viewer. `src/site/needs.ts` is the list of what
+each page needs. The server sends this screen in place of the page, so it is there before any script is, and `src/site/loading.tsx` goes on with it. If a
+file does not come, it says which one, and the page can be tried again. A list, a map or a pane that is filled later shows `LoadingPart`, never only a text.
+A new page that loads something adds its files to `needs.ts`. What is not a file of the server goes through `follow` in `src/site/load.ts`.
+
 ## What stays in the browser
 
 Teams, simulations, ways, guides and filters are there again the next time. `src/site/kept.ts` keeps all of it, and is the only file that knows where:

@@ -11,6 +11,9 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
 
 const written = new Intl.NumberFormat("en-US");
 /** "2,779" */
+/** What went wrong, in words. */
+export const whyOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export const amount = (value: number) => written.format(value);
 
 /** "1 foe" and "2,779 foes" */

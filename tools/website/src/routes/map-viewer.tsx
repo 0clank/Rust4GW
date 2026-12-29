@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
+import { Opening } from "../site/loading";
 import { titled } from "../site/titled";
 import { asksForPlaces } from "../site/pages";
 
@@ -10,5 +11,5 @@ const Places = lazy(() => import("../places/main"));
 export const Route = createFileRoute("/map-viewer")({ head: () => titled("Map viewer"), component: Maps });
 
 function Maps() {
-  return <Suspense>{asksForPlaces(location.search) ? <Places /> : <MapViewer />}</Suspense>;
+  return <Suspense fallback={<Opening />}>{asksForPlaces(location.search) ? <Places /> : <MapViewer />}</Suspense>;
 }

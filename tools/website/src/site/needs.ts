@@ -1,0 +1,69 @@
+// What each page needs before it can show anything. The loading screen lists it: loading.tsx
+
+import { asksForPlaces, GROUPS, type ToolKey } from "./pages";
+
+/** The names of all steps. Those with a file of the server are called like the file. */
+export const STEPS = {
+  page: "The page",
+  world: "Foes, NPCs and quests",
+  ground: "Ground of all maps",
+  unpack: "Unpack them",
+  draw: "Draw the map",
+  maps: "Maps",
+  foes: "Foes",
+  items: "Items",
+  npcs: "NPCs",
+  pets: "Pets",
+  quests: "Quests",
+  runs: "Recorded runs",
+  story: "Main quests and missions",
+  start: "Names of the skills",
+  facts: "Skills, armor and rules",
+  teams: "Teams and their results",
+  trips: "Our farms and those of players",
+};
+export type Step = keyof typeof STEPS;
+
+export const NEEDS = {
+  "build-editor": ["facts"],
+  "team-finder": ["maps", "facts", "teams"],
+  "map-viewer": ["world", "ground", "unpack", "draw"],
+  "route-planner": ["maps", "foes", "facts"],
+  "vanquish-guide": ["maps", "foes", "runs", "facts", "teams"],
+  "farm-finder": ["maps", "foes", "items", "runs", "trips"],
+  leaderboard: ["maps", "facts"],
+  routes: ["maps"],
+  teams: ["maps"],
+  campaign: ["maps", "story"],
+  foes: ["maps", "foes", "items", "start"],
+  items: ["maps", "foes", "items", "npcs"],
+  pets: ["maps", "pets", "npcs"],
+  npcs: ["maps", "npcs", "items", "foes"],
+  quests: ["maps", "npcs", "quests", "items", "start"],
+} as const satisfies Record<ToolKey, readonly Step[]>;
+
+/** The map viewer with one question, such as where an item drops, is a page of its own. */
+export const PLACES = ["maps", "foes", "items", "npcs", "pets"] as const satisfies readonly Step[];
+
+export interface Opened {
+  /** Such as "the farm finder". */
+  what: string;
+  /** Besides the page itself, which is always the first one. */
+  steps: readonly Step[];
+}
+
+export function openedTool(at: ToolKey): Opened {
+  const { name } = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at)!;
+  // "NPCs" stays as it is
+  const isShort = /^[A-Z]{2}/.test(name);
+  return { what: `the ${isShort ? name : name.charAt(0).toLowerCase() + name.slice(1)}`, steps: NEEDS[at] };
+}
+
+export const PLACES_OPENED: Opened = { what: "the places", steps: PLACES };
+
+/** What is at an address, before the scripts of the page are there. */
+export function openedAt(path: string, search: string): Opened {
+  const key = path.split("/")[1] ?? "";
+  if (key === "map-viewer" && asksForPlaces(search)) return PLACES_OPENED;
+  return key in NEEDS ? openedTool(key as ToolKey) : { what: "the page", steps: [] };
+}

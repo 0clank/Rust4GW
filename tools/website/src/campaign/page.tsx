@@ -12,10 +12,12 @@ import { askPlayed, askPlayedQuests } from "../community/calls";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import type { OneOfOurs } from "../community/routes";
-import { Choice, useChosen, useFiles, Waiting } from "../database/frame";
+import { Choice, useChosen, useFiles } from "../database/frame";
 import { listed, stepOf } from "../database/words";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
+import { LoadingPart, LoadingScreen } from "../site/loading";
+import { NEEDS, openedTool } from "../site/needs";
 import { linkTo } from "../site/now";
 import { Sign, useNarrow } from "../site/ui";
 import { capital, CLASSES, count } from "../site/words";
@@ -36,13 +38,13 @@ function conditionOf({ isNative, onlyIf, profession }: StoryPart, { name }: Camp
 /** `slug` is `null` for the list alone, which a wide screen shows with its first quest. */
 export function CampaignPage({ slug }: { slug: string | null }) {
   const chosen = useChosen(slug === null ? "campaign" : undefined);
-  const { files, failed } = useFiles("story", "maps");
+  const { files, failed } = useFiles(...NEEDS.campaign);
   const [drawn, setDrawn] = useState<ReadonlySet<string> | null>(null);
   useEffect(() => void askPlayedQuests().then((it) => setDrawn(new Set(it)), console.error), []);
   return (
     <>
       <Bar at="campaign" choose={chosen.choose} />
-      {files ? <Opened campaigns={files.story.campaigns} maps={files.maps.maps} slug={slug} drawn={drawn} chosen={chosen} /> : <Waiting failed={failed} what="campaign" />}
+      {files ? <Opened campaigns={files.story.campaigns} maps={files.maps.maps} slug={slug} drawn={drawn} chosen={chosen} /> : <LoadingScreen of={openedTool("campaign")} failed={failed} />}
     </>
   );
 }
@@ -181,7 +183,7 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
         </>
       )}
       {played === null ? (
-        <p className="about quiet">{failed ? `The way could not be loaded. ${failed}` : "Loading the way"}</p>
+        failed ? <p className="about wrong">The way could not be loaded. {failed}</p> : <LoadingPart what="Loading the way" />
       ) : played.length === 0 ? (
         <p className="about quiet">None of our bots plays this yet, so there is no way to show.</p>
       ) : (

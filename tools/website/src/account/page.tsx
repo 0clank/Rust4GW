@@ -7,6 +7,7 @@ import { OWNED, readOwned } from "../database/owned";
 import { useArrived } from "../site/arrived";
 import { Bar } from "../site/bar";
 import { keep } from "../site/kept";
+import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, count } from "../site/words";
@@ -210,7 +211,7 @@ function DeleteButton({ act }: { act: ReturnType<typeof useDoing>["act"] }) {
 
 function YourHave() {
   const { known, wrong } = useKnown();
-  if (!known) return <p className="empty">{wrong || "Reading heroes and builds"}</p>;
+  if (!known) return wrong ? <p className="empty wrong">{wrong}</p> : <LoadingPart what="Loading heroes and builds" />;
   return <HaveOf known={known} />;
 }
 

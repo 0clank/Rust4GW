@@ -7,6 +7,7 @@ import type { Game } from "../build-editor/numbers";
 import type { Member } from "../build-editor/team";
 import { Members, readGame } from "../shared/one";
 import type { MapOf } from "../site/data";
+import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { count } from "../site/words";
@@ -69,7 +70,7 @@ export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; map
             {game && <Members game={game} members={heroes} />}
           </section>
         )}
-        {players.length + heroes.length === 0 && <p className="about">{game ? "It goes with the build and the party that you have." : "Loading"}</p>}
+        {players.length + heroes.length === 0 && (game ? <p className="about">It goes with the build and the party that you have.</p> : <LoadingPart what="Loading the team" />)}
         <div className="card-buttons">
           <a className="button" href={kind === "campaign" ? linkTo("campaign", null) : linkTo("routes", null, { kind })}>
             {kind === "campaign" ? "See the campaign" : `All ${ROUTE_KINDS[kind].many.toLowerCase()}`}

@@ -7,6 +7,7 @@ import { me } from "../account/me";
 import type { Found, MapOf } from "./data";
 import type { Glyph } from "./glyphs";
 import { load } from "./load";
+import { LoadingPart } from "./loading";
 import { linkTo, nameOfMap, openTeam, savedTeams, setNow, useNow, type Mode } from "./now";
 import { GROUPS, type ToolKey } from "./pages";
 import { addressOf, ALL_KINDS, find, HINT } from "./search";
@@ -201,7 +202,7 @@ export function Bar({ at, choose, team }: BarProps) {
       </Dialog>
       <Dialog isOpen={shown === "map"} close={close} label="Map" kind="site-search">
         <MapPicker
-          maps={maps ?? []}
+          maps={maps}
           map={map}
           mode={now.mode}
           change={(map, mode, isDone) => {
@@ -252,7 +253,7 @@ function Finder<T>(props: {
   results: (text: string) => { key: string; it: T; name: string; about: string }[];
   open: (it: T) => void;
   link?: (it: T) => string;
-  empty: (text: string) => string;
+  empty: (text: string) => ReactNode;
   children?: ReactNode;
 }) {
   const [text, setText] = useState("");
@@ -294,7 +295,7 @@ function Finder<T>(props: {
         />
       </label>
       {props.children}
-      {found.length === 0 && <p className="site-empty">{props.empty(text)}</p>}
+      {found.length === 0 && <div className="site-empty">{props.empty(text)}</div>}
       <ul ref={list}>
         {found.map(({ key, it, name, about }, index) => {
           const inside = (
@@ -337,7 +338,7 @@ function Search() {
   const empty = (text: string) => {
     if (failed) return `The names could not be loaded. ${failed}`;
     if (text.trim().length < 2) return `${ALL_KINDS}: write at least two letters.`;
-    return names ? `Nothing is called "${text}".` : "Loading the names";
+    return names ? `Nothing is called "${text}".` : <LoadingPart what="Loading the names" />;
   };
   return (
     <Finder
@@ -351,8 +352,9 @@ function Search() {
   );
 }
 
-function MapPicker(props: { maps: MapOf[]; map: MapOf | null; mode: Mode; change: (map: MapOf | null, mode: Mode, isDone: boolean) => void }) {
-  const { maps, map, mode, change } = props;
+function MapPicker(props: { maps: MapOf[] | null; map: MapOf | null; mode: Mode; change: (map: MapOf | null, mode: Mode, isDone: boolean) => void }) {
+  const { map, mode, change } = props;
+  const maps = props.maps ?? [];
   const results = useMemo(
     () => (text: string) => {
       const wanted = text.trim().toLowerCase();
@@ -368,10 +370,10 @@ function MapPicker(props: { maps: MapOf[]; map: MapOf | null; mode: Mode; change
           about: [it.region, foes(it) > 0 ? `${foes(it)} foes` : ""].filter(Boolean).join(", "),
         }));
     },
-    [maps, mode],
+    [props.maps, mode],
   );
   return (
-    <Finder label="Find a map" hint="Name of a map or a region" results={results} open={(it) => change(it, mode, true)} empty={() => (maps.length === 0 ? "Loading the maps" : "No map is called so.")}>
+    <Finder label="Find a map" hint="Name of a map or a region" results={results} open={(it) => change(it, mode, true)} empty={() => (props.maps === null ? <LoadingPart what="Loading the maps" /> : maps.length === 0 ? "The maps could not be loaded." : "No map is called so.")}>
       <div className="site-modes" role="group" aria-label="Mode">
         {(["normal", "hard"] as const).map((it) => (
           <button key={it} type="button" aria-pressed={it === mode} onClick={() => change(map, it, false)}>

@@ -2,9 +2,13 @@ import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
 import { useEffect, useState } from "react";
-import type { Facts } from "../build-editor/facts";
 import { Game } from "../build-editor/numbers";
-import { useFiles, Waiting } from "../database/frame";
+import { useFiles } from "../database/frame";
+import { Bar } from "../site/bar";
+import { loadFacts } from "../site/load";
+import { LoadingScreen } from "../site/loading";
+import { openedTool } from "../site/needs";
+import { whyOf } from "../site/words";
 import { RoutePlanner } from "./planner";
 import { readLink } from "./store";
 import type { Way } from "./way";
@@ -15,9 +19,7 @@ interface Known {
 }
 
 async function readKnown(): Promise<Known> {
-  const facts = await fetch("/facts.json");
-  if (!facts.ok) throw new Error("The facts about the game could not be read from world/world.db.");
-  const game = new Game((await facts.json()) as Facts);
+  const game = new Game(await loadFacts());
   const link = await readLink(game, location.hash);
   // What is changed from now on is not in the link any more
   if (link !== null) history.replaceState(null, "", location.pathname + location.search);
@@ -28,6 +30,12 @@ export function RoutePlannerPage() {
   const { files, failed } = useFiles("maps", "foes");
   const [known, setKnown] = useState<Known | null>(null);
   const [wrong, setWrong] = useState("");
-  useEffect(() => void readKnown().then(setKnown, (error: unknown) => setWrong(String(error))), []);
-  return files && known ? <RoutePlanner maps={files.maps.maps} foes={files.foes.foes} {...known} /> : <Waiting failed={failed || wrong} what="map" />;
+  useEffect(() => void readKnown().then(setKnown, (error: unknown) => setWrong(whyOf(error))), []);
+  if (files && known) return <RoutePlanner maps={files.maps.maps} foes={files.foes.foes} {...known} />;
+  return (
+    <>
+      <Bar at="route-planner" />
+      <LoadingScreen of={openedTool("route-planner")} failed={failed || wrong} />
+    </>
+  );
 }

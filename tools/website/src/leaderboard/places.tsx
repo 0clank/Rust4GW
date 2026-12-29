@@ -95,7 +95,7 @@ export function PlacesList({ rows: all, game, maps, chosen, failed }: { rows: re
           <ModePart chosen={chosen} />
           <Part name="What">
             <Lines
-              options={[{ value: null, name: "All", count: inMode.length }, ...Object.entries(KINDS).map(([value, name]) => ({ value, name, count: inMode.filter((it) => it.kind === value).length }))]}
+              options={[{ value: null, name: "All", count: all ? inMode.length : undefined }, ...Object.entries(KINDS).map(([value, name]) => ({ value, name, count: all ? inMode.filter((it) => it.kind === value).length : undefined }))]}
               value={kind}
               choose={(value) => set({ kind: value })}
             />
@@ -121,7 +121,8 @@ export function PlacesList({ rows: all, game, maps, chosen, failed }: { rows: re
           ...(it.best ? { number: sharesOf(it.best.result) } : {}),
         })}
         foot="The time and the deaths are averages of one run."
-        empty={failed ? `The leaderboards could not be loaded. ${failed}` : all === null ? "Loading" : "Nothing is like that. Take a filter away."}
+        loading={all === null && !failed ? "Loading the leaderboards" : null}
+        empty={failed ? `The leaderboards could not be loaded. ${failed}` : "Nothing is like that. Take a filter away."}
       />
     </ListPage>
   );

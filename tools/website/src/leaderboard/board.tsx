@@ -5,6 +5,7 @@ import type { Game } from "../build-editor/numbers";
 import type { Mode } from "../build-editor/team";
 import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
+import { LoadingPart } from "../site/loading";
 import { linkTo, setAddress } from "../site/now";
 import { Sign, SkillTile } from "../site/ui";
 import { capital, clock, count } from "../site/words";
@@ -81,7 +82,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
               No team is on this leaderboard yet. A team needs {LEAST_RUNS} runs, and our server plays {LEAST_CHECKED} of them again. Press "Help on this map" to add some.
             </p>
           )}
-          {!board && <p className={failed ? "empty wrong" : "empty"}>{failed ? `This leaderboard could not be loaded. ${failed}` : "Loading"}</p>}
+          {!board && (failed ? <p className="empty wrong">This leaderboard could not be loaded. {failed}</p> : <LoadingPart what="Loading the leaderboard" isBig />)}
         </section>
         {board && board.waiting.length > 0 && (
           <section className="pane" aria-label="Waiting">

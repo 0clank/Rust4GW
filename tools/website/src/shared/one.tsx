@@ -4,7 +4,6 @@ import { Fragment, useEffect, useState } from "react";
 import { me } from "../account/me";
 import { judgeThis } from "../admin/calls";
 import { useDoing } from "../account/sign-in";
-import type { Facts } from "../build-editor/facts";
 import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
@@ -16,6 +15,7 @@ import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
 import { legsOf, readWay, secondsOf } from "../route-planner/way";
 import type { MapOf } from "../site/data";
+import { loadFacts } from "../site/load";
 import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
 import { capital, count } from "../site/words";
@@ -24,11 +24,7 @@ import { countCopy, rateThis, reportThis, takeThisBack } from "./calls";
 import { dayOf, Stars } from "./list";
 import { MOST_WHY, type SharedOne } from "./shared";
 
-export async function readGame(): Promise<Game> {
-  const answer = await fetch("/facts.json");
-  if (!answer.ok) throw new Error("The facts about the game could not be loaded.");
-  return new Game((await answer.json()) as Facts);
-}
+export const readGame = async (): Promise<Game> => new Game(await loadFacts());
 
 export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonly MapOf[] }) {
   const [one, setOne] = useState(first);

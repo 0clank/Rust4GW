@@ -5,12 +5,15 @@ import "../shared/style.css";
 import "./style.css";
 import { useEffect, useState } from "react";
 import { Game } from "../build-editor/numbers";
-import type { Facts } from "../build-editor/facts";
 import { MODES, type Mode } from "../build-editor/team";
-import { useChosen, useFiles, Waiting } from "../database/frame";
+import { useChosen, useFiles } from "../database/frame";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
+import { loadFacts } from "../site/load";
+import { LoadingScreen } from "../site/loading";
+import { openedTool } from "../site/needs";
 import { linkTo, readNow, setNow } from "../site/now";
+import { whyOf } from "../site/words";
 import { BestTeams } from "./best";
 import { PlaceBoard } from "./board";
 import { askPlaces } from "./calls";
@@ -24,15 +27,15 @@ export function LeaderboardPage({ slug }: { slug: string | undefined }) {
   const [game, setGame] = useState<Game | null>(null);
   const [wrong, setWrong] = useState("");
   useEffect(() => {
-    fetch("/facts.json")
-      .then(async (it) => setGame(new Game((await it.json()) as Facts)))
-      .catch((error: unknown) => setWrong(String(error)));
+    loadFacts()
+      .then((it) => setGame(new Game(it)))
+      .catch((error: unknown) => setWrong(whyOf(error)));
   }, []);
   if (!files || (slug !== ALL_PLACES && !game)) {
     return (
       <>
         <Bar at="leaderboard" />
-        <Waiting failed={failed || wrong} what="leaderboard" />
+        <LoadingScreen of={openedTool("leaderboard")} failed={failed || wrong} />
       </>
     );
   }

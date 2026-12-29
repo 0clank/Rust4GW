@@ -10,6 +10,7 @@ import { bytes } from "../admin/admin";
 import { dayOf } from "../shared/list";
 import { Bar, useMaps } from "../site/bar";
 import type { MapOf } from "../site/data";
+import { LoadingPart } from "../site/loading";
 import { nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
 import { clock, count } from "../site/words";
@@ -56,7 +57,7 @@ export function RecordingsPage() {
               <div className="head">
                 <h2>Your recordings</h2>
               </div>
-              {own && own.length > 0 ? <Own rows={own} maps={maps ?? []} again={read} /> : <p className={failed ? "empty wrong" : "empty"}>{failed || (own ? "You haven't sent any yet." : "Loading")}</p>}
+              {own && own.length > 0 ? <Own rows={own} maps={maps ?? []} again={read} /> : own || failed ? <p className={failed ? "empty wrong" : "empty"}>{failed || "You haven't sent any yet."}</p> : <LoadingPart what="Loading your recordings" />}
             </section>
           )}
         </div>

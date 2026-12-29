@@ -14,7 +14,8 @@ import { areaAt } from "./picture";
 import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
 import { FOES, foeLayerOf, foeLayers, isMission } from "./missions";
 import { foeKinds, type FoeKind } from "./foes";
-import { Loading, download } from "./loading";
+import { download } from "../site/download";
+import { Loading } from "./loading";
 import { moreAbout } from "./more";
 import { aboutMap, foesElsewhere, titleOfMap, type MapEntry } from "./names";
 import { Picker } from "./picker";
@@ -1055,6 +1056,8 @@ void document.fonts.ready.then(() => view.redraw());
 /** Escape stops the download. */
 const stop = new AbortController();
 loading.begin(settings.title);
+// It began when the address was opened
+loading.finish("page");
 void open(async () => {
   const fetchFile = async (step: "world" | "ground") => {
     await loading.start(step);

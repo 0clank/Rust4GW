@@ -1,15 +1,61 @@
-// Fetches what the server made for the pages of the database, each file once.
+// Fetches what the server made for the pages, each file once, and keeps how far that is for the loading screen.
 
+import type { Facts } from "../build-editor/facts";
 import { DATA, type Files, type Floor, type Group, type Outline } from "./data";
+import { read, type Progress } from "./download";
+
+export interface Load {
+  /** Null for what is no file. */
+  progress: Progress | null;
+  /** Milliseconds since the page was opened. */
+  began: number;
+  ended: number | null;
+  failed: boolean;
+}
+
+const loads = new Map<string, Load>();
+const hearing = new Set<() => void>();
+let changes = 0;
+
+/** Undefined as long as nobody has asked for it. */
+export const loadOf = (name: string): Load | undefined => loads.get(name);
+/** Another number after each change. */
+export const loadChanges = () => changes;
+export function hearLoads(told: () => void): () => void {
+  hearing.add(told);
+  return () => void hearing.delete(told);
+}
+
+function put(name: string, load: Load) {
+  loads.set(name, load);
+  changes += 1;
+  for (const told of hearing) told();
+}
+
+/** Something that takes a while. The loading screen shows it under this name. */
+export async function follow<T>(name: string, work: (told: (progress: Progress) => void) => Promise<T>): Promise<T> {
+  let now: Load = { progress: null, began: performance.now(), ended: null, failed: false };
+  const change = (some: Partial<Load>) => put(name, (now = { ...now, ...some }));
+  change({});
+  try {
+    const made = await work((progress) => change({ progress }));
+    change({ ended: performance.now() });
+    return made;
+  } catch (error) {
+    change({ ended: performance.now(), failed: true });
+    throw error;
+  }
+}
 
 const asked = new Map<string, Promise<unknown>>();
 
-function fetched<T>(name: string): Promise<T> {
+function fetched<T>(name: string, address = `${DATA}${name}.json`): Promise<T> {
   let file = asked.get(name) as Promise<T> | undefined;
   if (!file) {
-    file = fetch(`${DATA}${name}.json`).then(async (answer) => {
+    file = follow(name, async (told) => {
+      const answer = await fetch(address);
       if (!answer.ok) throw new Error(`The server did not send ${name} (${answer.status}).`);
-      return (await answer.json()) as T;
+      return JSON.parse(new TextDecoder().decode(await read(answer, told))) as T;
     });
     // It can be asked for again
     file.catch(() => asked.delete(name));
@@ -19,6 +65,9 @@ function fetched<T>(name: string): Promise<T> {
 }
 
 export const load = <K extends keyof Files>(name: K): Promise<Files[K]> => fetched(name);
+
+/** Skills, armor, maps and rules, for the teams and the simulation. */
+export const loadFacts = (): Promise<Facts> => fetched("facts", "/facts.json");
 
 /** The ground of one map. */
 export const loadOutline = (map: number): Promise<Outline> => fetched(`outlines-${map}`);

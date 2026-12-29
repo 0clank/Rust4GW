@@ -5,6 +5,7 @@ import type { Example } from "./examples";
 import { teamOfFarm } from "./farms";
 import { ABOUT_PETS, loadExperiments, teamOf, type Experiment, type Experiments, type Kind, type Measured } from "./experiments";
 import { type Game } from "./numbers";
+import { LoadingPart } from "../site/loading";
 import { capital } from "../site/words";
 import {
   addressOf,
@@ -370,7 +371,7 @@ export function Library(props: {
         </label>
       </div>
       {presets === "failed" && <p className="wrong">The presets could not be loaded. Close this and try it again.</p>}
-      {presets === null && <p className="quiet">Loading.</p>}
+      {presets === null && <LoadingPart what="Loading the presets" />}
       {presets !== null && presets !== "failed" && (
         <>
           {view === "builds" && <Builds {...shared} at={at} builds={presets.builds} take={take} />}

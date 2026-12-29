@@ -118,11 +118,11 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
       filters={
         <>
           <Part name="From">
-            <Lines options={[{ value: null, name: "All" }, ...BY].map((it) => ({ ...it, count: rows.filter((row) => isBy(row, it.value)).length }))} value={by?.value ?? null} choose={(value) => set({ by: value })} />
+            <Lines options={[{ value: null, name: "All" }, ...BY].map((it) => ({ ...it, count: all ? rows.filter((row) => isBy(row, it.value)).length : undefined }))} value={by?.value ?? null} choose={(value) => set({ by: value })} />
           </Part>
           <Part name="For">
             <Lines
-              options={[{ value: null, name: "All" }, ...KINDS.map((it) => ({ value: it, name: ROUTE_KINDS[it].many }))].map((it) => ({ ...it, count: rows.filter((row) => it.value === null || row.kind === it.value).length }))}
+              options={[{ value: null, name: "All" }, ...KINDS.map((it) => ({ value: it, name: ROUTE_KINDS[it].many }))].map((it) => ({ ...it, count: all ? rows.filter((row) => it.value === null || row.kind === it.value).length : undefined }))}
               value={kind}
               choose={(value) => set({ kind: value })}
             />
@@ -156,7 +156,8 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
           ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }),
         })}
         foot="The best ones of players are first, and then come ours, farms before vanquishes. Quests and missions are in the campaign."
-        empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : "Nothing is like that. Take a filter away."}
+        loading={all === null && !failed ? "Loading the routes" : null}
+        empty={failed ? `They could not be loaded. ${failed}` : "Nothing is like that. Take a filter away."}
       />
     </ListPage>
   );

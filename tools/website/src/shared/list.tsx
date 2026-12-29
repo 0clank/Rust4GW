@@ -122,7 +122,8 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
         details={(it) => linkTo("teams", it.id)}
         short={(it) => ({ picture: <Sign of="team" size={20} />, name: it.name, about: `${placeOf(it)}, by ${it.by}`, ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }) })}
         foot="The best ones are first. One vote alone does not count much."
-        empty={failed ? `They could not be loaded. ${failed}` : all === null ? "Loading" : rows.length === 0 ? 'Nobody has shared a team yet. Be the first: "Share" is in the build editor.' : "Nothing is like that. Take a filter away."}
+        loading={all === null && !failed ? "Loading the teams" : null}
+        empty={failed ? `They could not be loaded. ${failed}` : rows.length === 0 ? 'Nobody has shared a team yet. Be the first: "Share" is in the build editor.' : "Nothing is like that. Take a filter away."}
       />
     </ListPage>
   );

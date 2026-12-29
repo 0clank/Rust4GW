@@ -2,6 +2,7 @@
 
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Field } from "../site/field";
+import { LoadingPart } from "../site/loading";
 import { isPhone, simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
@@ -151,11 +152,7 @@ function Playing({ session, stop }: { session: Session; stop: () => void }) {
           Stop
         </button>
       </div>
-      <p className="quiet">
-        {session.isLoading
-          ? "The browser gets the simulation ready. The first time it downloads about 8 MB."
-          : `${session.runs.length} of ${count(session.wanted, "run")} done.`}
-      </p>
+      {session.isLoading ? <LoadingPart what="Getting the simulation ready. The first time it downloads about 8 MB." /> : <p className="quiet">{`${session.runs.length} of ${count(session.wanted, "run")} done.`}</p>}
       <ul>
         {now.map(([seed, { seconds, killed, left }]) => (
           <li key={seed}>

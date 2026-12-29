@@ -4,9 +4,11 @@ import "../database/style.css";
 import "../shared/style.css";
 import "./picture.css";
 import "./style.css";
-import { useChosen, useFiles, Waiting } from "../database/frame";
+import { useChosen, useFiles } from "../database/frame";
 import { SharedPage } from "../shared/one";
 import { Bar } from "../site/bar";
+import { LoadingScreen } from "../site/loading";
+import { openedTool } from "../site/needs";
 import type { AnyRoute } from "./calls";
 import { Routes } from "./list";
 import { OurRoute } from "./one";
@@ -23,7 +25,7 @@ export function Community({ one }: { one: AnyRoute | null | undefined }) {
           This is not there any more. <a href="/routes">See all routes</a>
         </p>
       ) : !files ? (
-        <Waiting failed={failed} what="list" />
+        <LoadingScreen of={openedTool("routes")} failed={failed} />
       ) : !one ? (
         <Routes maps={files.maps.maps} chosen={chosen} />
       ) : "ours" in one ? (

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import initSqlJs, { type Database } from "sql.js";
+import { UNPACKED } from "../src/site/download.ts";
 
 /** All of them are below this address. */
 export const ADDRESS = "/simulation/";
@@ -142,11 +143,14 @@ export async function answerFile(files: (name: string) => Promise<Packed | null>
 
 export const nothing = () => new Response("There is nothing here.", { status: 404 });
 
+/** The last four bytes of a packed file say how long it is unpacked. */
+const unpackedSize = (bytes: Buffer) => (bytes.length < 18 ? 0 : bytes.readUInt32LE(bytes.length - 4));
+
 export function answerPacked(file: Packed | null, request: Request): Response {
   if (!file) return nothing();
   const headers: Record<string, string> = { etag: file.tag, "cache-control": "no-cache" };
   if (request.headers.get("if-none-match")?.includes(file.tag)) return new Response(null, { status: 304, headers });
   // Every browser that can play it can unpack this
-  Object.assign(headers, { "content-type": file.kind, "content-encoding": "gzip", "content-length": String(file.bytes.length) });
+  Object.assign(headers, { "content-type": file.kind, "content-encoding": "gzip", "content-length": String(file.bytes.length), [UNPACKED]: String(unpackedSize(file.bytes)) });
   return new Response(new Uint8Array(file.bytes), { headers });
 }

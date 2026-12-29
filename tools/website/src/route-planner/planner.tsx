@@ -19,6 +19,7 @@ import { around, type Area } from "../site/board";
 import { type Entrance, type FoeOf, type MapOf } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { loadFloor } from "../site/load";
+import { LoadingPart } from "../site/loading";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { Icon, Menu, Sign, Tabs, useNarrow } from "../site/ui";
 import { count } from "../site/words";
@@ -702,7 +703,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                     watched={watched}
                   />
                 ) : (
-                  <p className="starting quiet">Loading the map</p>
+                  <LoadingPart what="Loading the map" isBig />
                 )}
                 {!watched && (
                   <div className="tools" role="group" aria-label="What a click on the map does">

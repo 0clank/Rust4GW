@@ -1,6 +1,7 @@
 // The first page of the dashboard: what to do, how many people there are, and how the server is.
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { LoadingPart } from "../site/loading";
 import { GROUPS } from "../site/pages";
 import { Sign } from "../site/ui";
 import { amount, count } from "../site/words";
@@ -23,7 +24,7 @@ export function OverviewPart() {
   return (
     <>
       {failed && <p className="wrong">{failed}</p>}
-      {answer ? <Shown of={answer} span={span} choose={setSpan} /> : !failed && <p className="empty">Loading</p>}
+      {answer ? <Shown of={answer} span={span} choose={setSpan} /> : !failed && <LoadingPart what="Counting everything" isBig />}
     </>
   );
 }

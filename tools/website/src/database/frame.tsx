@@ -6,10 +6,11 @@ import { useAddress, type Address, type Values } from "../site/address";
 import { openMaps } from "../site/bar";
 import { slugOf, type Files, type MapOf } from "../site/data";
 import { load } from "../site/load";
+import { LoadingPart } from "../site/loading";
 import { nameOfMap, setNow, useNow, type Mode } from "../site/now";
 import { CAMPAIGNS } from "../site/quests";
 import { Icon, Sign, useNarrow } from "../site/ui";
-import { amount, capital, CLASSES, LETTERS } from "../site/words";
+import { amount, capital, CLASSES, LETTERS, whyOf } from "../site/words";
 import type { WantedPlace } from "./model";
 
 /** Files of the server, once all of them are there. */
@@ -18,17 +19,11 @@ export function useFiles<K extends keyof Files>(...names: K[]): { files: Pick<Fi
   useEffect(() => {
     Promise.all(names.map(async (name) => [name, await load(name)] as const)).then(
       (all) => setState({ files: Object.fromEntries(all) as unknown as Pick<Files, K>, failed: "" }),
-      (error: unknown) => setState({ files: null, failed: String(error) }),
+      (error: unknown) => setState({ files: null, failed: whyOf(error) }),
     );
   }, []);
   return state;
 }
-
-export const Waiting = ({ failed, what }: { failed: string; what: string }) => (
-  <p className={failed ? "starting wrong" : "starting quiet"} role="status">
-    {failed ? `The ${what} could not be loaded. ${failed}` : `Loading the ${what}`}
-  </p>
-);
 
 // Filters
 
@@ -49,7 +44,7 @@ export interface Option {
   /** `null` is the one without a filter. */
   value: string | null;
   name: string;
-  count?: number;
+  count?: number | undefined;
 }
 
 /** One of a few, with how many there are of each. */
@@ -383,6 +378,8 @@ export function List<Row>(props: {
   opensDetails?: boolean;
   short: (row: Row) => Short;
   foot: string;
+  /** What it waits for, such as "Loading the teams". Null once it is there. */
+  loading?: string | null;
   empty: string;
 }) {
   const { rows, columns, chosen, keyOf } = props;
@@ -411,7 +408,7 @@ export function List<Row>(props: {
   return (
     <section className="pane list" aria-label="List">
       <div className="rows" ref={box}>
-        {all.length === 0 && <p className="empty">{props.empty}</p>}
+        {all.length === 0 && (props.loading ? <LoadingPart what={props.loading} isBig /> : <p className="empty">{props.empty}</p>)}
         {isNarrow ? (
           <ul>
             {some.map((row) => {
@@ -482,7 +479,7 @@ export function List<Row>(props: {
       {!isNarrow && (
         <footer>
           <span>{props.foot}</span>
-          <span>{`${amount(Math.min(shown, all.length))} of ${amount(all.length)}`}</span>
+          {!props.loading && <span>{`${amount(Math.min(shown, all.length))} of ${amount(all.length)}`}</span>}
         </footer>
       )}
     </section>

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { askTrips } from "../community/calls";
+import { useMemo, useState } from "react";
 import { Picture } from "../community/legs";
 import { timeOf } from "../community/list";
 import { placesFrom, type PlaceOf } from "../community/places";
@@ -47,7 +46,8 @@ const some = (value: number) => (Number.isInteger(value) || value >= 10 ? amount
 
 type Tab = "farms" | "filter" | "chosen";
 
-export function FarmFinder({ files }: { files: FarmFiles }) {
+/** `asked` is null if our farms and those of players could not be loaded. */
+export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | null }) {
   const address = useAddress("farm-finder");
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("farms");
@@ -55,9 +55,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
   const [written, setWritten] = useState<string | null>(null);
   const maps = useMemo(() => new Map(files.maps.maps.map((it) => [it.id, it])), []);
   const farms = useMemo(() => farmsOf(files.runs.runs, maps), []);
-  const [asked, setAsked] = useState<Trips | "failed" | null>(null);
-  useEffect(() => void askTrips().then(setAsked, (error: unknown) => (console.error(error), setAsked("failed"))), []);
-  const { trips, unseen } = asked === null || asked === "failed" ? { trips: [], unseen: {} } : asked;
+  const { trips, unseen } = asked ?? { trips: [], unseen: {} };
   const placeOf = useMemo(() => placesFrom(files.maps.maps, unseen), [asked]);
 
   // The pages of the items only say which item
@@ -111,6 +109,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
       ))}
     </div>
   );
+  const missing = asked === null && <span className="quiet">Our farms and those of players could not be loaded.</span>;
   const pick = after === "item" && (
     <label className="search-field">
       <Sign of="search" size={16} />
@@ -169,6 +168,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
                 {wants}
                 {pick}
                 {sorts}
+                {missing}
               </div>
               {rows.length === 0 && none}
               <ol className="farm-list">
@@ -219,7 +219,7 @@ export function FarmFinder({ files }: { files: FarmFiles }) {
         <section className="pane list" aria-label="Farms">
           <header className="from">
             {sorts}
-            {asked === "failed" && <span className="quiet">Our farms and those of players could not be loaded.</span>}
+            {missing}
           </header>
           <div className="rows">
             {rows.length === 0 ? (

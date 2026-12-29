@@ -6,6 +6,7 @@ import { MODES, type Mode } from "../build-editor/team";
 import { Classes } from "../measured/maps";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
+import { LoadingPart } from "../site/loading";
 import { linkTo, readNow, setAddress, setNow } from "../site/now";
 import { capital, clock, count } from "../site/words";
 import { askOverall } from "./calls";
@@ -118,7 +119,7 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
                 No team is on this list yet. A team has to play on half of the maps for {size} people{board.maps.length > 0 && `, which are ${leastMaps(board.maps.length)} at the moment`}. Press "Help simulate" to add some runs.
               </p>
             )}
-            {!board && <p className={failed ? "empty wrong" : "empty"}>{failed ? `This list could not be loaded. ${failed}` : "Loading"}</p>}
+            {!board && (failed ? <p className="empty wrong">This list could not be loaded. {failed}</p> : <LoadingPart what="Loading the best teams" isBig />)}
           </section>
         </div>
         <aside>

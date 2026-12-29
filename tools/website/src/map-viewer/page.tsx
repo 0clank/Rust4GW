@@ -5,12 +5,18 @@ import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-ext-400.css";
 import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
+import "../site/loading.css";
 import "./style.css";
 import { useEffect } from "react";
+import { Loading } from "./loading";
 
 export default function MapViewer() {
   useEffect(() => {
     document.body.dataset.sheet = "none";
+    // Until main.ts is there, and draws the same again
+    const loading = new Loading(document.getElementById("loading")!);
+    loading.begin(null);
+    void loading.start("page");
     void import("./main");
   }, []);
   return (
@@ -49,7 +55,7 @@ export default function MapViewer() {
           <p id="turning" hidden>Drag with the right mouse button or two fingers to turn, or use Q, E, R and F.</p>
           <div id="scale"><span id="cursor"></span><span id="bar"></span></div>
           <p id="unpacking" role="status" hidden></p>
-          <div id="loading" role="status" aria-live="off"></div>
+          <div id="loading" className="loading-screen" role="status" aria-live="off"></div>
           <div id="open" hidden>
             <h2>Open a world database</h2>
             <p id="open-why"></p>

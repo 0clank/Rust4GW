@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { VERSION } from "../src/build-editor/equipment.ts";
 import type { Facts, Where } from "../src/build-editor/facts";
+import { UNPACKED } from "../src/site/download.ts";
 import { answerFile, answerPacked, filesForBrowser, nothing, programForBrowser, type Packed } from "./browser.ts";
 import { readFacts } from "./facts.ts";
 import { findHome } from "./home.ts";
@@ -51,7 +52,10 @@ export function answersFrom(home: string, plays: Where): Answers {
 
   return {
     facts,
-    factsFile: async () => Response.json(await facts(), { headers: { "cache-control": "no-store" } }),
+    factsFile: async () => {
+      const text = Buffer.from(JSON.stringify(await facts()));
+      return new Response(text, { headers: { "content-type": "application/json", "cache-control": "no-store", [UNPACKED]: String(text.length) } });
+    },
     data: async (name, request) => answerPacked(await prepared(name), request),
     file: prepared,
     simulation: async (name, request) => {

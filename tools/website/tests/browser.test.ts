@@ -59,6 +59,12 @@ afterAll(async () => {
   await rm(home, { recursive: true });
 });
 
+test("says how long a packed file is unpacked, so that a page can show how far it is", async () => {
+  const answer = await get("texts.json");
+  expect(answer.headers.get("content-encoding")).toBe("gzip");
+  expect(answer.headers.get("x-unpacked-size")).toBe(String((await answer.arrayBuffer()).byteLength));
+});
+
 test("the browser gets the ground of one map, and everything else from the database", async () => {
   expect(await ask("2/ground.db", "SELECT file FROM landscape")).toEqual([80]);
   expect(await ask("2/ground.db", "SELECT count(*) FROM map_place")).toEqual([3]);
