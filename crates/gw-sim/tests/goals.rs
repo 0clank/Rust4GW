@@ -116,16 +116,16 @@ fn a_mission_is_won_by_killing_its_boss_and_leads_to_the_next_map() {
     assert!((7.27..=7.45).contains(&won), "{won}");
     // The cinematic still plays
     assert_eq!(sim.map().unwrap().id, HERE);
-    assert_eq!(sim.world(|world| world.left_behind()), None);
+    assert!(sim.world(|world| world.left_behind().is_empty()));
     wait(&sim, 10.0);
     assert_eq!(sim.map().unwrap().id, AFTER);
     assert!(when(&sim, &Happened::Defeated).is_none());
-    let left = LeftBehind {
-        map: HERE,
-        living_foes: 2,
-        hidden_foes: 0,
-    };
-    assert_eq!(sim.world(|world| world.left_behind()), Some(left));
+    let left = sim.world(|world| world.left_behind().to_vec());
+    let [left]: [LeftBehind; 1] = left.try_into().unwrap();
+    assert_eq!((left.map, left.to), (HERE, AFTER));
+    // Shiro, and the two others
+    let numbers = (left.dead_foes, left.living_foes.len(), left.hidden_foes);
+    assert_eq!(numbers, (1, 2, 0));
 }
 
 #[test]
@@ -505,4 +505,47 @@ fn a_step_is_left_out_once_another_one_has_happened() {
     };
     assert!(happens(10_000));
     assert!(!happens(3_000));
+}
+
+/// https://wiki.guildwars.com/wiki/Zoning: "Both zones are recreated (which re-populates foes)".
+#[test]
+fn each_map_that_the_party_leaves_is_remembered_and_begins_anew_when_it_comes_back() {
+    let begin = |keeps_ids: bool| {
+        let here = Map::explorable(HERE, at(0.0)).foe(foe(-900.0).named("Yeti"));
+        let here = here.foe(foe(-1_200.0)).exit(at(1_000.0), AFTER, at(0.0));
+        let there = Map::explorable(AFTER, at(0.0)).foe(foe(-900.0));
+        let member = || Character::new().health(5_000).fighter(fighter(0));
+        let scenario = Scenario::new(here).map(there.exit(at(1_000.0), HERE, at(0.0)));
+        let scenario = scenario.player(member()).hero(HeroId(1), member());
+        match keeps_ids {
+            true => scenario.party_keeps_ids().start(),
+            false => scenario.start(),
+        }
+    };
+    let ids = |sim: &Sim| {
+        let (player, heroes) = sim.world(|world| (world.player(), world.heroes()));
+        let party = player.into_iter().chain(heroes).map(|it| it.id);
+        party.collect::<Vec<_>>()
+    };
+    let sim = begin(true);
+    let party = ids(&sim);
+    assert_eq!(party.len(), 2);
+    kill_all(&sim, "Yeti");
+    walk(&sim, 1_000.0, 20.0);
+    assert_eq!(sim.map().unwrap().id, AFTER);
+    assert_eq!(ids(&sim), party);
+    walk(&sim, 1_000.0, 20.0);
+    assert_eq!(ids(&sim), party);
+    assert_eq!(living(&sim, "Yeti"), 1);
+    let left = sim.world(|world| world.left_behind().to_vec());
+    let left = left.iter();
+    let left = left.map(|it| (it.map, it.to, it.dead_foes, it.living_foes.len()));
+    let left: Vec<_> = left.collect();
+    assert_eq!(left, [(HERE, AFTER, 1, 1), (AFTER, HERE, 0, 1)]);
+
+    // In the game all have new ones
+    let sim = begin(false);
+    let party = ids(&sim);
+    walk(&sim, 1_000.0, 20.0);
+    assert!(ids(&sim).iter().all(|id| !party.contains(id)));
 }

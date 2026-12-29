@@ -3230,15 +3230,18 @@ fn losing_all_effects_comes_to_an_end() {
     assert_eq!(most, 550);
 }
 
-/// https://wiki.guildwars.com/wiki/Heart_of_the_Norn: only while the title is shown.
+/// https://wiki.guildwars.com/wiki/Heart_of_the_Norn: only while the title is shown, and only where the Norn live.
 #[test]
-fn a_title_works_as_long_as_it_is_shown() {
+fn a_title_works_as_long_as_it_is_shown_and_only_in_its_region() {
     let title = TitleId(41);
-    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(900.0));
+    let here = Position::new(0.0, 0.0);
+    let exit = Position::new(-600.0, 0.0);
     let stay = Stay::new(LONG).gives(Gives::Health(100));
-    let sim = Scenario::new(field)
+    let field = Map::explorable(MapId(1), here).foe(idle(900.0));
+    let field = field.title_gives(title, SkillId(2373), stay);
+    let sim = Scenario::new(field.exit(exit, MapId(2), here))
+        .map(Map::explorable(MapId(2), here))
         .player(player([]))
-        .title_gives(title, SkillId(2373), stay)
         .start();
     let most_after = |shown| {
         send(&sim, Command::ShowTitle(shown));
@@ -3246,8 +3249,12 @@ fn a_title_works_as_long_as_it_is_shown() {
         sim.world(|world| world.player().unwrap().max_health)
     };
     assert_eq!(most_after(None), 500);
-    assert_eq!(most_after(Some(title)), 600);
     assert_eq!(most_after(Some(TitleId(20))), 500);
+    assert_eq!(most_after(Some(title)), 600);
+    send(&sim, Command::Move(exit));
+    wait(&sim, 20_000);
+    assert_eq!(sim.world(|world| world.left_behind().len()), 1);
+    assert_eq!(most_after(Some(title)), 500);
 }
 
 /// https://wiki.guildwars.com/wiki/Splinter_Shot_(monster_skill): two more foes near the target.

@@ -74,6 +74,17 @@ pub fn best_way_in(
     ways.max_by_key(|(foes, _)| *foes).map(|(_, way)| way)
 }
 
+/// Whoever goes to one of these maps comes in there as [`comes_in`] says, and not in the middle of the exit that leads back.
+/// `ways_in` are the exits of a map, each with that place.
+pub fn arrive_at(portals: &mut [Portal], map: MapId, ways_in: &[(Position, Position)]) {
+    for (to, arrive) in portals.iter_mut().filter_map(|it| it.leads.as_mut()) {
+        let way_in = ways_in.iter().find(|(exit, _)| exit == arrive);
+        if let (true, Some((_, place))) = (*to == map, way_in) {
+            *arrive = *place;
+        }
+    }
+}
+
 pub fn put(portals: &[Portal], map: Map) -> Map {
     portals.iter().fold(map, |map, portal| match portal.leads {
         Some((to, arrive)) => map.early_exit(portal.at, portal.begins, to, arrive),
@@ -81,9 +92,10 @@ pub fn put(portals: &[Portal], map: Map) -> Map {
     })
 }
 
-/// The maps behind the portals. Whoever gets there has left the simulated one, so nothing is on them.
-pub fn behind(portals: &[Portal], scenario: Scenario) -> Scenario {
+/// The maps behind the portals, without those that are simulated themselves. Whoever gets there has left the run, so nothing is on them.
+pub fn behind(portals: &[Portal], simulated: &[MapId], scenario: Scenario) -> Scenario {
     let leads = portals.iter().filter_map(|portal| portal.leads);
+    let leads = leads.filter(|(to, _)| !simulated.contains(to));
     leads.fold(scenario, |scenario, (to, arrive)| {
         scenario.map(Map::explorable(to, arrive))
     })

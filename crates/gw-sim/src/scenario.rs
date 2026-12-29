@@ -36,7 +36,7 @@ pub struct Scenario {
     pub(crate) factions: Factions,
     pub(crate) experience: u32,
     pub(crate) titles: Vec<(TitleId, u32)>,
-    pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
+    pub(crate) keeps_ids: bool,
     pub(crate) food_effects: Vec<(SkillId, crate::fight::Stay)>,
     pub(crate) begins_with: Vec<(bool, SimSkill)>,
     pub(crate) ghost: Option<SimSkill>,
@@ -75,7 +75,7 @@ impl Scenario {
             factions: Factions::default(),
             experience: 0,
             titles: Vec::new(),
-            title_effects: Vec::new(),
+            keeps_ids: false,
             food_effects: Vec::new(),
             begins_with: Vec::new(),
             ghost: None,
@@ -111,6 +111,13 @@ impl Scenario {
     /// Another map, reached by travel or an exit.
     pub fn map(mut self, map: Map) -> Self {
         self.maps.push(map);
+        self
+    }
+
+    /// The player and the heroes have the same IDs on each map, so that the log tells who did something on all of them. In the game they
+    /// have new ones, and a bot must not count on it.
+    pub fn party_keeps_ids(mut self) -> Self {
+        self.keeps_ids = true;
         self
     }
 
@@ -153,12 +160,6 @@ impl Scenario {
     /// What the character has at first. More comes from foes and [`World::gain_experience`](crate::World::gain_experience).
     pub fn experience(mut self, points: u32) -> Self {
         self.experience = points;
-        self
-    }
-
-    /// What the player has on while this title is shown.
-    pub fn title_gives(mut self, title: TitleId, skill: SkillId, stay: crate::fight::Stay) -> Self {
-        self.title_effects.push((title, skill, stay));
         self
     }
 
@@ -365,6 +366,8 @@ pub struct Map {
     pub(crate) area: AreaInfo,
     pub(crate) edges: Option<MapEdges>,
     pub(crate) mission: Option<Arc<Mission>>,
+    /// What titles give here.
+    pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
     groups: u32,
 }
 
@@ -544,8 +547,15 @@ impl Map {
             area: plain(instance),
             edges: None,
             mission: None,
+            title_effects: Vec::new(),
             groups: 0,
         }
+    }
+
+    /// What the player has on while this title is shown. Many titles only count in one region.
+    pub fn title_gives(mut self, title: TitleId, skill: SkillId, stay: crate::fight::Stay) -> Self {
+        self.title_effects.push((title, skill, stay));
+        self
     }
 
     /// Walking to this point leads to a point on another map.
@@ -1789,6 +1799,11 @@ impl Foe {
     pub fn hides(mut self) -> Self {
         self.hides = true;
         self
+    }
+
+    /// Where it stands when the party comes to the map. `None` if it only comes later.
+    pub fn begins_at(&self) -> Option<Position> {
+        (!self.hides && self.wave == 0).then_some(self.position)
     }
 
     /// Comes only when all of its group with a lower number are dead. 0 is there from the beginning, if it does not hide.

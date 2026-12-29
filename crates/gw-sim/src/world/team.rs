@@ -156,7 +156,7 @@ impl World {
     /// What the player always has on, and whether it is so now: what the title that is shown gives, and nothing of any other, and what
     /// it has eaten.
     fn titles_and_food(&self) -> impl Iterator<Item = (SkillId, &Stay, bool)> {
-        let titles = self.title_effects.iter();
+        let titles = self.here().into_iter().flat_map(|map| &map.title_effects);
         let shown = self.title;
         let titles = titles.map(move |(title, skill, stay)| (*skill, stay, shown == Some(*title)));
         let effects = &self.units[0].effects;

@@ -21,6 +21,7 @@ mod few_effects;
 pub mod fight;
 mod gear;
 mod ground;
+mod journey;
 mod last_effects;
 mod minions;
 mod mission_skills;
@@ -74,12 +75,13 @@ use gw_sim::fight::{
 use gw_sim::mission::Mission;
 use gw_sim::{
     Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
-    Summoned, Terrain, Who, World, skills,
+    Summoned, Terrain, Who, skills,
 };
 
 use builds::Skills;
 use camps::Camp;
 use gear::{Gear, Wearer};
+use journey::Journey;
 use team::Team;
 
 type Answer<T> = Result<T, String>;
@@ -378,7 +380,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let farm = farms::named(home, &options.map)?;
     let id = match (&farm, missions::named(home, &options.map)?) {
-        (Some(farm), _) => farm.way.to,
+        (Some(farm), _) => farm.way.legs[0].map,
         (None, Some(mission)) => mission,
         (None, None) => gw_data::maps::by_text(&options.map, SystemTime::now())
             .ok_or_else(|| format!("there is no map {:?}", options.map))?,
@@ -405,9 +407,28 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     };
     let chosen_file = chosen_bot.map(|_| bot_file(BOT)).transpose()?;
     let way = chosen_file.as_ref().and_then(farms::Way::of);
-    let way = way.filter(|way| way.to == id);
+    let way = way.filter(|way| way.legs[0].map == id);
     loader.comes_from = way.as_ref().map(|way| way.from);
     let map = loader.map(id, came_in)?;
+    let mut maps = vec![map];
+    let legs = way.iter().flat_map(|way| way.legs.windows(2));
+    for (from, to) in legs.map(|pair| (pair[0].map, pair[1].map)) {
+        if connections::exits(from).all(|exit| exit.to != to) {
+            let [from, to] = [from, to].map(map_name);
+            return Err(format!("no exit of {from} leads to {to}"));
+        }
+        if maps.iter().any(|map| map.id == to) {
+            continue;
+        }
+        loader.comes_from = Some(from);
+        let next = loader.map(to, None)?;
+        if let Some((told, _)) = &next.mission {
+            return Err(format!("nobody can walk into the mission {}", told.name));
+        }
+        maps.push(next);
+    }
+    connect(&mut maps);
+    let map = &maps[0];
     let mut party = match &chosen {
         Some(team) => loader.chosen_party(team)?,
         None => loader.party(options.team.as_deref())?,
@@ -441,7 +462,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let rules = rules.map(|it| Arc::new(RuleBook::clone(&it).with_swaps(swaps)));
     let names = loader.names_of_foes();
     if options.json {
-        println!("{}", statistics::map(home, &map, loader.is_hard)?);
+        for map in &maps {
+            println!("{}", statistics::map(home, map, loader.is_hard)?);
+        }
     }
     let known_foes = Arc::new(world::places_of_foes(home)?);
 
@@ -456,7 +479,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             None => JsonBot::new(&file, choices),
         };
         let bot = bot.map_err(|it| format!("{it:?}"))?;
-        let mut scenario = table.scenario(&map, &party, !options.normal);
+        let mut scenario = table.scenario(&maps, &party, !options.normal);
         if let Some((told, _)) = &map.mission {
             scenario = scenario.map(Map::outpost(told.leads_to, Position::default()));
         }
@@ -471,19 +494,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         let sim = scenario.seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
-        let walked = Arc::new(Mutex::new(Vec::new()));
-        let places = walked.clone();
-        sim.world(|world| follow(world, places));
+        let journey = Arc::new(Mutex::new(Journey::new(way.as_ref(), &maps)));
+        let own = journey.clone();
+        sim.world(|world| journey::follow(world, own));
         let seen = options.events.as_ref().map(|_| events::watch(&sim));
-        // Nobody expects of a farm that it kills all others too
-        let wanted: Option<BTreeSet<AgentId>> = way.as_ref().map(|way| {
-            let foes = sim.world(|world| world.foes()).into_iter();
-            let foes = foes.filter(|foe| way.is_for(foe.position));
-            foes.map(|foe| foe.id).collect()
-        });
         let watched = options.json.then(|| {
-            let sums = statistics::watch(&sim, seed, size, wanted.clone());
-            (sums, details::watch(&sim, size))
+            let sums = statistics::watch(&sim, seed, size, journey.clone());
+            (sums, details::watch(&sim, size, journey.clone()))
         });
         let session = Session::new(&sim, Control::new(), 1, |event| {
             if let (Event::Step { number, .. }, Some((sums, _))) = (event, &watched) {
@@ -499,30 +516,25 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             let _ = session.sleep(UNTIL_DEAD);
         }
         let mut run = Run::read(&sim.log(), size);
-        let walked = walked.lock().map_err(|error| error.to_string())?;
-        run.add_way(&walked);
+        let journey = journey.lock().map_err(|error| error.to_string())?;
+        (run.way, run.lasted) = journey.walked();
         if let (Some(folder), Some(seen)) = (&options.events, seen) {
             events::write(&folder.join(format!("{seed}.jsonl")), &seen, &sim.log())?;
         }
-        let (living, hidden) = sim.world(|world| match world.left_behind() {
-            Some(left) => (left.living_foes, left.hidden_foes),
-            None => {
-                let foes = world.foes();
-                let living = foes.iter().filter(|foe| !foe.is_dead());
-                match &wanted {
-                    Some(all) => (living.filter(|foe| all.contains(&foe.id)).count(), 0),
-                    None => (living.count(), world.hidden_foes()),
-                }
-            }
-        });
-        (run.left, run.hidden) = (living as u32, hidden as u32);
+        let count = sim.world(|world| journey.count(world));
+        (run.left, run.hidden) = (count.left as u32, count.hidden as u32);
         let error = ended.err().map(|error| error.to_string());
         if let Some((sums, all)) = &watched {
-            let all = details::read(&sim, all, &map.effects)?;
-            let told = map.mission.as_ref().map(|(told, _)| told.numbers(&run));
+            let effects = maps.iter().flat_map(|map| &map.effects);
+            let all = details::read(&sim, all, effects)?;
+            let mission = map.mission.as_ref();
+            let ended = statistics::Ended {
+                mission: mission.map(|(told, _)| told.numbers(&run)),
+                error: error.as_deref(),
+            };
             println!(
                 "{}",
-                statistics::tell(&sim, sums, &run, told, &names, &error, &all)?
+                statistics::tell(&sim, sums, &journey, &run, ended, &names, &all)?
             );
         }
         Ok((run, error))
@@ -610,20 +622,6 @@ fn all_at_once<T: Sync, R: Send>(all: &[T], each: impl Fn(&T) -> R + Sync) -> Ve
         results[place] = Some(result);
     }
     results
-}
-
-/// Notes where the player is, again and again, until the party leaves the map.
-fn follow(world: &mut World, places: Arc<Mutex<Vec<(Duration, Position)>>>) {
-    if world.left_behind().is_some() {
-        return;
-    }
-    if let Some(player) = world.player()
-        && let Ok(mut places) = places.lock()
-    {
-        let now = LOOK * places.len() as u32;
-        places.push((now, player.position));
-    }
-    world.after(LOOK, |world| follow(world, places));
 }
 
 /// In small letters, and without what tells it from the skill of players with the same name.
@@ -759,17 +757,6 @@ impl Run {
         run
     }
 
-    fn add_way(&mut self, places: &[(Duration, Position)]) {
-        for pair in places.windows(2) {
-            let step = pair[0].1.distance_to(pair[1].1);
-            // Nobody walks so far in that time: a shrine brought them there
-            if step <= FASTEST * LOOK.as_secs_f32() {
-                self.way += step;
-            }
-            self.lasted = pair[1].0;
-        }
-    }
-
     fn end_fight(&mut self, fight: Option<(Duration, Duration)>) {
         if let Some((first, last)) = fight {
             self.fights += 1;
@@ -844,6 +831,10 @@ struct Place {
     allies: Vec<MapAlly>,
     shrines: Vec<shrines::Shrine>,
     portals: Vec<portals::Portal>,
+    /// The exits, each with the place where a party stands that comes in through it.
+    ways_in: Vec<(Position, Position)>,
+    /// What the titles that count here give.
+    titles: Vec<(TitleId, SkillId, Stay)>,
     /// How close the party has to come to a shrine before it is active.
     shrines_wake: f32,
     mission: Option<(missions::Told, Mission)>,
@@ -861,6 +852,10 @@ impl Place {
         };
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         let map = self.foes.iter().cloned().fold(map, Map::foe);
+        let titles = self.titles.iter().cloned();
+        let map = titles.fold(map, |map, (title, skill, stay)| {
+            map.title_gives(title, skill, stay)
+        });
         let map = self.allies.iter().cloned().fold(map, Map::ally);
         let map = self.bells.iter().cloned().fold(map, |map, bell| {
             let (to, plane) = bell.comes_to();
@@ -876,48 +871,62 @@ impl Place {
     }
 }
 
+fn map_name(id: MapId) -> String {
+    gw_data::maps::display_name(id).map_or_else(|| format!("map {id}"), str::to_owned)
+}
+
+/// Whoever goes from one of the maps to another comes in there where a party does.
+fn connect(maps: &mut [Place]) {
+    let ways_in: Vec<_> = maps
+        .iter()
+        .map(|map| (map.id, map.ways_in.clone()))
+        .collect();
+    for map in maps {
+        for (to, ways_in) in &ways_in {
+            portals::arrive_at(&mut map.portals, *to, ways_in);
+        }
+    }
+}
+
 /// The player and the heroes.
 type Party = (Character, Vec<(HeroId, Character)>);
 
 /// What everybody begins with, on any map.
 struct Table {
-    titles: Vec<(TitleId, SkillId, Stay)>,
     food: Vec<(SkillId, Stay)>,
     feast: Stuff,
 }
 
 impl Table {
     fn of(loader: &Loader) -> Answer<Self> {
-        let titles = loader.title_stays()?;
         let food = loader.food()?;
         let feast = gw_data::ITEMS.id(FEAST).ok_or("there is no feast")?;
         let feast = food.iter().fold(Stuff::new(feast), |feast, (effect, _)| {
             feast.own_effect(*effect, FEAST_LASTS)
         });
-        Ok(Self {
-            titles,
-            food,
-            feast,
-        })
+        Ok(Self { food, feast })
     }
 
     fn has_food(&self) -> bool {
         !self.food.is_empty()
     }
 
-    fn scenario(&self, map: &Place, party: &Party, is_hard: bool) -> Scenario {
-        let scenario = Scenario::new(map.build()).player(party.0.clone());
+    /// The party begins on the first of the maps, and there has to be one.
+    fn scenario(&self, maps: &[Place], party: &Party, is_hard: bool) -> Scenario {
+        let scenario = Scenario::new(maps[0].build()).player(party.0.clone());
+        let others = maps.iter().skip(1).map(Place::build);
+        let scenario = others.fold(scenario, Scenario::map);
         let scenario = scenario
+            .party_keeps_ids()
             .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
             .sleeps_longer(SLEEPS_LONGER)
             .ping_varies(PING_VARIES)
             .shows_ready_after(SHOWS_READY_AFTER);
-        let mut scenario = portals::behind(&map.portals, scenario);
+        let ids: Vec<_> = maps.iter().map(|map| map.id).collect();
+        let behind = |scenario, map: &Place| portals::behind(&map.portals, &ids, scenario);
+        let mut scenario = maps.iter().fold(scenario, behind);
         for (hero, character) in &party.1 {
             scenario = scenario.hero(*hero, character.clone());
-        }
-        for (title, skill, stay) in &self.titles {
-            scenario = scenario.title_gives(*title, *skill, stay.clone());
         }
         for (effect, stay) in &self.food {
             scenario = scenario.food_gives(*effect, stay.clone());
@@ -1270,9 +1279,10 @@ impl<'a> Loader<'a> {
         let portals = portals::of_map(id, &ground.exits);
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
-        let entrances = connections::exits(id);
-        let entrances = entrances.map(|exit| portals::comes_in(exit.begins(), &walkable));
-        let entrances: Vec<_> = entrances.collect();
+        let ways_in = connections::exits(id);
+        let ways_in = ways_in.map(|it| (it.at, portals::comes_in(it.begins(), &walkable)));
+        let ways_in: Vec<_> = ways_in.collect();
+        let entrances: Vec<_> = ways_in.iter().map(|(_, place)| *place).collect();
         // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
         let doors = world::doors(self.home, id.0)?;
         let doors = match &mission {
@@ -1388,6 +1398,8 @@ impl<'a> Loader<'a> {
             mission,
             bells,
             portals,
+            ways_in,
+            titles: self.title_stays()?,
             shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })
     }
@@ -2366,7 +2378,7 @@ mod tests {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let place = Loader::new(&home).unwrap().map(MapId(195), None).unwrap();
         let scenario = Scenario::new(place.build());
-        let sim = portals::behind(&place.portals, scenario).start();
+        let sim = portals::behind(&place.portals, &[place.id], scenario).start();
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let exits = session.walkable().unwrap().exits.unwrap();
         assert_eq!(exits.len(), 9);
@@ -2387,7 +2399,8 @@ mod tests {
         let is_between = |at: Position| (-14_600.0..-13_300.0).contains(&at.x) && at.y < begins.y;
         assert!(!is_between(place.start) && !stands.any(is_between));
 
-        let sim = portals::behind(&place.portals, Scenario::new(place.build())).start();
+        let sim =
+            portals::behind(&place.portals, &[place.id], Scenario::new(place.build())).start();
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let exits = session.walkable().unwrap().exits.unwrap();
         assert!(exits.contains(&Position::new(-14_071.0, -14_169.0)));

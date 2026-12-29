@@ -351,7 +351,9 @@ impl<'a> Again<'a> {
         choices.skill_rules = self.rules.clone();
         choices.known_foes = self.known_foes.clone();
         let bot = JsonBot::on_its_map(file, choices).map_err(|it| format!("{it:?}"))?;
-        let scenario = self.table.scenario(&self.place, party, is_hard);
+        let scenario = self
+            .table
+            .scenario(std::slice::from_ref(&self.place), party, is_hard);
         let sim = scenario.seed(seed).start();
         let longest = self.longest;
         sim.world(|world| world.after(longest, |world| world.close_client()));

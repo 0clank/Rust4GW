@@ -1,10 +1,11 @@
-//! The bots of farms. Each begins in an outpost, plays on one map behind it and has its own party, so that all of it is in its file.
-//! The simulation has no outposts: the party begins on the map, where it comes in from there.
+//! The bots of farms. Each begins in an outpost, plays on the map behind it and has its own party, so that all of it is in its file. It can
+//! go on through an exit to another map. The simulation has no outposts: the party begins on the first map, where it comes in from there.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use gw_core::{HeroId, MapId, Position};
+use gw_data::outposts;
 use gw_json::format::{ActionKind, Play};
 use gw_json::{File, read_file};
 use gw_sim::Character;
@@ -17,9 +18,17 @@ const FOLDER: &str = "bots/farms";
 #[derive(Clone, Debug, PartialEq)]
 pub struct Way {
     pub from: MapId,
-    pub to: MapId,
+    /// At least one.
+    pub legs: Vec<Leg>,
+}
+
+/// All that it does on a map before it goes to the next one. It can come back to a map, and all foes are there again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Leg {
+    pub map: MapId,
     /// Where it pulls foes or fights them, and from how far around.
     aims: Vec<(Position, f32)>,
+    wants_all: bool,
 }
 
 impl Way {
@@ -29,27 +38,57 @@ impl Way {
         let Play::Actions(actions) = &bot.play else {
             return None;
         };
-        let mut ways = actions.iter().filter_map(|action| match action.kind {
-            ActionKind::LeaveOutpost { map, .. } => Some(map),
-            _ => None,
-        });
-        let aims = actions.iter().filter_map(|action| match action.kind {
-            ActionKind::Pull { at, range } => Some((at, range)),
-            ActionKind::Clear { at } => Some((at, action.fight.range)),
-            _ => None,
-        });
+        let mut legs: Vec<Leg> = Vec::new();
+        for action in actions {
+            let aim = match action.kind {
+                ActionKind::LeaveOutpost { map, .. } if legs.is_empty() => {
+                    legs.push(Leg::new(map));
+                    continue;
+                }
+                // Before it leaves the outpost, that is a way through towns
+                ActionKind::Exit {
+                    map, part: false, ..
+                } if !legs.is_empty() => {
+                    // Nobody fights there, so the run is over
+                    if outposts::all().iter().any(|it| it.id == map) {
+                        break;
+                    }
+                    legs.push(Leg::new(map));
+                    continue;
+                }
+                ActionKind::Pull { at, range } => (at, range),
+                ActionKind::Clear { at } => (at, action.fight.range),
+                _ => continue,
+            };
+            if let Some(leg) = legs.last_mut() {
+                leg.aims.push(aim);
+            }
+        }
+        // One that never says whom it is after wants all of them. If it does so on one of its maps, it only runs through the others
+        let has_aims = legs.iter().any(|leg| !leg.aims.is_empty());
+        if has_aims {
+            legs.iter_mut().for_each(|leg| leg.wants_all = false);
+        }
         Some(Self {
             from: bot.start?,
-            to: ways.next()?,
-            aims: aims.collect(),
+            legs: (!legs.is_empty()).then_some(legs)?,
         })
     }
+}
 
-    /// Whether the bot wants to kill the foe that stands here at the beginning. It leaves all others alone. One that never says whom it
-    /// is after wants all of them.
+impl Leg {
+    fn new(map: MapId) -> Self {
+        Self {
+            map,
+            aims: Vec::new(),
+            wants_all: true,
+        }
+    }
+
+    /// Whether the bot wants to kill the foe that stands here at the beginning. It leaves all others alone.
     pub fn is_for(&self, at: Position) -> bool {
         let mut aims = self.aims.iter();
-        self.aims.is_empty() || aims.any(|(place, range)| place.distance_to(at) <= *range)
+        self.wants_all || aims.any(|(place, range)| place.distance_to(at) <= *range)
     }
 }
 
@@ -126,11 +165,12 @@ mod tests {
         assert!(named(&home, "Jaya Bluffs").unwrap().is_none());
         let farm = named(&home, "mantids").unwrap().unwrap();
         // Nahpui Quarter and Wajjun Bazaar
-        assert_eq!((farm.way.from, farm.way.to), (MapId(216), MapId(239)));
+        let maps: Vec<_> = farm.way.legs.iter().map(|leg| leg.map).collect();
+        assert_eq!((farm.way.from, maps), (MapId(216), vec![MapId(239)]));
         let mut loader = Loader::new(&home).unwrap();
         loader.comes_from = Some(farm.way.from);
-        let place = loader.map(farm.way.to, None).unwrap();
-        let mut exits = connections::exits(farm.way.to);
+        let place = loader.map(MapId(239), None).unwrap();
+        let mut exits = connections::exits(MapId(239));
         let exit = exits.find(|it| it.to == farm.way.from).unwrap();
         let away = place.start.distance_to(exit.begins());
         assert!(away < 1_500.0, "{away}");
@@ -149,7 +189,8 @@ mod tests {
     #[test]
     fn a_bot_wants_the_foes_that_it_pulls_or_fights_and_otherwise_all() {
         let place = |x: f32| Position::new(x, 0.0);
-        let wants = |way: &Way| [0.0, 900.0, 5_000.0, 6_100.0].map(|x| way.is_for(place(x)));
+        let wants =
+            |way: &Way| [0.0, 900.0, 5_000.0, 6_100.0].map(|x| way.legs[0].is_for(place(x)));
         let way = way_of(
             r#"{"do": "pull", "at": [0, 0], "range": 1000}, {"do": "clear", "at": [5000, 0], "range": 1200}"#,
         );
@@ -158,6 +199,83 @@ mod tests {
         assert_eq!(wants(&way), [false, false, true, false]);
         let way = way_of(r#"{"do": "run_past", "points": [[0, 0]]}"#);
         assert_eq!(wants(&way), [true; 4]);
+    }
+
+    #[test]
+    fn a_way_goes_on_through_the_exits_until_it_comes_to_an_outpost() {
+        let place = |x: f32| Position::new(x, 0.0);
+        let way = way_of(
+            r#"{"do": "exit", "at": [1, 1], "map": "WAJJUN_BAZAAR", "part": true}, {"do": "clear", "at": [0, 0], "range": 1000},
+               {"do": "exit", "at": [17384, 5240], "map": "XAQUANG_SKYWAY"}, {"do": "run", "points": [[0, 0]]},
+               {"do": "exit", "at": [-16408, 8312], "map": "WAJJUN_BAZAAR"}, {"do": "clear", "at": [5000, 0], "range": 1000},
+               {"do": "exit", "at": [9064, -20030], "map": "NAHPUI_QUARTER"}, {"do": "clear", "at": [9000, 0], "range": 1000}"#,
+        );
+        let legs = way.legs.iter();
+        let legs = legs.map(|leg| {
+            (
+                leg.map.0,
+                [0.0, 5_000.0, 9_000.0].map(|x| leg.is_for(place(x))),
+            )
+        });
+        // It only runs through Xaquang Skyway, so it wants nobody there
+        let expected = [
+            (239, [true, false, false]),
+            (31, [false; 3]),
+            (239, [false, true, false]),
+        ];
+        assert_eq!(legs.collect::<Vec<_>>(), expected);
+    }
+
+    /// Out of Ran Musu Gardens and through Kinya Province.
+    fn through_kinya_province(then: &str) -> String {
+        let bot = format!(
+            r#"{{"format": "BotsHub bot", "version": 1, "name": "Two maps", "category": "Farms", "duration": 3, "start": "RAN_MUSU_GARDENS",
+                "actions": [{{"do": "leave_outpost", "map": "KINYA_PROVINCE", "way": [[0, 0]]}}, {then}]}}"#
+        );
+        played_by(&bot, "Kinya Province", &["--normal"])
+    }
+
+    /// Three of the Crimson Skull are close to where one comes into Sunqua Vale: one stands there, and two only come out when somebody is
+    /// near. Nobody is on the way there.
+    #[test]
+    fn a_farm_goes_on_to_the_next_map_and_fights_there() {
+        let fight = r#"{"do": "clear", "at": [-16500, 7500], "range": 4000}"#;
+        let exit = r#"{"do": "exit", "at": [16860, 1188], "map": "SUNQUA_VALE"}"#;
+        let told = through_kinya_province(&format!(
+            r#"{{"do": "run", "points": [[16860, 1188]]}}, {exit}, {fight}"#
+        ));
+        assert!(told.contains("Run 1: 3 foes killed, 0 left"), "{told}");
+        // Whoever does not get there has left them alive
+        let told = through_kinya_province(&format!(r#"{exit}, {fight}"#));
+        assert!(told.contains("Run 1: 0 foes killed, 1 left"), "{told}");
+    }
+
+    #[test]
+    fn a_farm_can_only_go_where_an_exit_leads() {
+        let told = through_kinya_province(
+            r#"{"do": "exit", "at": [16860, 1188], "map": "WAJJUN_BAZAAR"}"#,
+        );
+        assert_eq!(told, "no exit of Kinya Province leads to Wajjun Bazaar");
+    }
+
+    /// What `mcp simulate` prints about this bot, or why it cannot be played.
+    fn played_by(bot: &str, map: &str, more: &[&str]) -> String {
+        let file = file_with(bot);
+        let order = [map, "--bot", file.to_str().unwrap()];
+        let order = order.iter().chain(more).map(|it| (*it).to_owned());
+        let options = Options::read(order).unwrap();
+        let told = run(&home(), &options);
+        std::fs::remove_file(&file).unwrap();
+        told.unwrap_or_else(|error| error.to_string())
+    }
+
+    /// Each has a name of its own, because tests run at the same time.
+    fn file_with(text: &str) -> PathBuf {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = (std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let file = std::env::temp_dir().join(format!("farm-{}-{}.json", number.0, number.1));
+        std::fs::write(&file, text).unwrap();
+        file
     }
 
     /// The party that `bots/farms/mantids.json` asks for. The weapon has energy +5 and makes enchantments 20% longer, and the shield has
@@ -176,10 +294,7 @@ mod tests {
 
     /// What `mcp simulate Mantids` prints about so many runs with this party.
     fn played(party: &str, runs: u32) -> String {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let number = (std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let file = std::env::temp_dir().join(format!("mantids-{}-{}.json", number.0, number.1));
-        std::fs::write(&file, party).unwrap();
+        let file = file_with(party);
         let runs = runs.to_string();
         let order = [
             "Mantids",

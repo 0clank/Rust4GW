@@ -336,10 +336,13 @@ struct Loss {
 }
 
 /// Who was still on a map when the party left it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftBehind {
     pub map: MapId,
-    pub living_foes: usize,
+    /// The map that the party went to.
+    pub to: MapId,
+    pub living_foes: Vec<AgentId>,
+    pub dead_foes: usize,
     /// See [`World::hidden_foes`].
     pub hidden_foes: usize,
 }
@@ -392,7 +395,6 @@ pub struct World {
     known_skills: Vec<SimSkill>,
     title: Option<TitleId>,
     /// What the player has on while a title is shown.
-    title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
     food_effects: Vec<(SkillId, crate::fight::Stay)>,
     /// What the player or the whole party uses on arrival.
     begins_with: Vec<(bool, SimSkill)>,
@@ -402,7 +404,9 @@ pub struct World {
 
     map: MapState,
     loading: Option<Loading>,
-    left_behind: Option<LeftBehind>,
+    left_behind: Vec<LeftBehind>,
+    /// Those of the party, if it keeps them from map to map.
+    kept_ids: Option<Vec<AgentId>>,
     outage: Option<Outage>,
     /// The last one, by its place in the list of maps.
     outpost: Option<usize>,
@@ -538,9 +542,9 @@ impl World {
         self.shown(Unit::is_foe)
     }
 
-    /// The last map that the party left, for any other or for the same one again.
-    pub fn left_behind(&self) -> Option<LeftBehind> {
-        self.left_behind
+    /// The maps that the party left, for any other or for the same one again, one after the other.
+    pub fn left_behind(&self) -> &[LeftBehind] {
+        &self.left_behind
     }
 
     /// Everybody who can fight, with the health that is left.
@@ -926,14 +930,14 @@ impl World {
             available_heroes: scenario.available,
             known_skills,
             title: None,
-            title_effects: scenario.title_effects,
             food_effects: scenario.food_effects,
             begins_with: scenario.begins_with,
             ghost: scenario.ghost,
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
-            left_behind: None,
+            left_behind: Vec::new(),
+            kept_ids: scenario.keeps_ids.then(Vec::new),
             outage: None,
             outpost: None,
             units: units::Units::new(),
@@ -1119,9 +1123,13 @@ impl World {
             return;
         }
         self.happened(Happened::Left(self.map.id));
-        self.left_behind = Some(LeftBehind {
+        let (dead, living): (Vec<_>, Vec<_>) =
+            self.foes().into_iter().partition(|foe| foe.is_dead());
+        self.left_behind.push(LeftBehind {
             map: self.map.id,
-            living_foes: self.foes().iter().filter(|foe| !foe.is_dead()).count(),
+            to: self.maps[to].id,
+            living_foes: living.iter().map(|foe| foe.id).collect(),
+            dead_foes: dead.len(),
             hidden_foes: self.hidden_foes(),
         });
         self.map.instance = Instance::Loading;
@@ -1188,12 +1196,13 @@ impl World {
             self.send_surplus_away();
         }
 
-        let mut player = Unit::character(self.new_id(), Role::Player, at, &self.character);
+        let id_of_player = self.id_of_member(0);
+        let mut player = Unit::character(id_of_player, Role::Player, at, &self.character);
         player.agent.login_number = self.login_number;
         self.units.push(player);
         self.find_footing();
         for index in 0..self.hero_characters.len() {
-            let id = self.new_id();
+            let id = self.id_of_member(index + 1);
             let place = at.towards(index as f32, follow_distance(index + 1));
             let hero = &self.hero_characters[index].1;
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
@@ -1413,6 +1422,19 @@ impl World {
 
     fn happened(&mut self, what: Happened) {
         self.log.push(Entry { at: self.now, what });
+    }
+
+    /// For somebody of the party who comes to a map: the player has the number 0. In the game everybody is new there.
+    fn id_of_member(&mut self, number: usize) -> AgentId {
+        let kept = self.kept_ids.as_ref().and_then(|ids| ids.get(number));
+        if let Some(id) = kept {
+            return *id;
+        }
+        let id = self.new_id();
+        if let Some(ids) = &mut self.kept_ids {
+            ids.push(id);
+        }
+        id
     }
 
     fn new_id(&mut self) -> AgentId {

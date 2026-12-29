@@ -23,7 +23,9 @@ pub fn maps(home: &Path) -> Answer<String> {
         all.extend(playable(home, MapId(map), &names, None)?);
     }
     for farm in farms::all(home)? {
-        all.extend(playable(home, farm.way.to, &names, Some(&farm))?);
+        let first = farm.way.legs.first();
+        let first = first.map(|leg| playable(home, leg.map, &names, Some(&farm)));
+        all.extend(first.transpose()?.flatten());
     }
     all.sort_by(|(one, _), (other, _)| one.cmp(other));
     let lines = all.iter().map(|(_, line)| line.to_string());
@@ -46,15 +48,36 @@ fn playable(
     let Some(seen) = world::map(home, id.0)? else {
         return Ok(None);
     };
-    let is_wanted = |foe: &&Spawn| {
-        farm.is_none_or(|farm| farm.way.is_for(Position::new(foe.x as f32, foe.y as f32)))
+    // A farm can go on to other maps, and needs all of them
+    let legs = farm.map_or(&[][..], |farm| &farm.way.legs);
+    let mut later = Vec::new();
+    for leg in legs.iter().skip(1) {
+        match (
+            world::map(home, leg.map.0)?,
+            world::ground(home, leg.map.0)?,
+        ) {
+            (Some(seen), Some(_)) => later.push(seen),
+            _ => return Ok(None),
+        }
+    }
+    let stays = std::iter::once(&seen).chain(&later);
+    let stays: Vec<_> = stays
+        .enumerate()
+        .map(|(at, seen)| (seen, legs.get(at)))
+        .collect();
+    let is_wanted = |foe: &Spawn, leg: Option<&farms::Leg>| {
+        leg.is_none_or(|leg| leg.is_for(Position::new(foe.x as f32, foe.y as f32)))
     };
     // Which foes it has in a mode, and whether they were recorded in the other one
     let of_mode = |is_hard: bool| {
         let mode = modes::to_play(&seen, is_hard);
-        let groups = seen.groups.iter().filter(|it| it.hard == mode);
-        let groups = groups.filter(|_| hard.as_ref().is_none_or(|it| !it.has_only_teams()));
-        let foes = groups.flat_map(|it| &it.foes).filter(is_wanted);
+        let foes = stays.iter().flat_map(|(seen, leg)| {
+            let mode = modes::to_play(seen, is_hard);
+            let groups = seen.groups.iter().filter(move |it| it.hard == mode);
+            let groups = groups.filter(|_| hard.as_ref().is_none_or(|it| !it.has_only_teams()));
+            let foes = groups.flat_map(|it| &it.foes);
+            foes.filter(move |foe| is_wanted(foe, *leg))
+        });
         let foes = foes.map(|foe| foe.model);
         let later = hard.iter().flat_map(missions::Known::models_of_teams);
         let mut count = BTreeMap::<&str, u32>::new();

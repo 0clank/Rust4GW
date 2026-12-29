@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::details::Details;
+use super::journey::{self, Journey};
 use super::ways::{Step, Way};
 use super::{Answer, CALM, Place, Run, VERSION};
 
@@ -42,6 +43,7 @@ struct Seen {
 }
 
 /// The party at one moment.
+#[derive(Clone)]
 struct Look {
     at: (i32, i32),
     members: Vec<State>,
@@ -63,8 +65,6 @@ struct State {
 pub struct Watched {
     seed: u64,
     members: u32,
-    /// The only foes that the bot wants to kill. `None` for all.
-    wanted: Option<BTreeSet<AgentId>>,
     seen: BTreeMap<AgentId, Seen>,
     /// Of each foe.
     ways: BTreeMap<AgentId, Way>,
@@ -73,24 +73,17 @@ pub struct Watched {
     actions: Vec<(Duration, usize)>,
 }
 
-impl Watched {
-    fn wants(&self, foe: AgentId) -> bool {
-        self.wanted.as_ref().is_none_or(|it| it.contains(&foe))
-    }
-}
-
 type Shared = Arc<Mutex<Watched>>;
 
 /// Looks at the party again and again, and tells now and then how far it is.
-pub fn watch(sim: &Sim, seed: u64, members: u32, wanted: Option<BTreeSet<AgentId>>) -> Shared {
+pub fn watch(sim: &Sim, seed: u64, members: u32, journey: journey::Shared) -> Shared {
     let watched = Shared::new(Mutex::new(Watched {
         seed,
         members,
-        wanted,
         ..Watched::default()
     }));
     let own = watched.clone();
-    sim.world(|world| look(world, own));
+    sim.world(|world| look(world, own, journey));
     watched
 }
 
@@ -106,10 +99,16 @@ fn whole(at: gw_core::Position) -> (i32, i32) {
     (at.x.round() as i32, at.y.round() as i32)
 }
 
-fn look(world: &mut World, watched: Shared) {
-    // On the next map there is nothing to see
-    if world.left_behind().is_some() {
+fn look(world: &mut World, watched: Shared, journey: journey::Shared) {
+    // On the map after the last one there is nothing to see
+    if journey.lock().is_ok_and(|it| it.is_over(world)) {
         return;
+    }
+    if let (None, Ok(mut watched)) = (world.player(), watched.lock())
+        && let Some(last) = watched.looks.last().cloned()
+    {
+        // While the next map loads, all stays as it was, so that the number of a look still tells when it was
+        watched.looks.push(last);
     }
     if let (Some(player), Ok(mut watched)) = (world.player(), watched.lock()) {
         let mut members = vec![State::default(); watched.members as usize];
@@ -147,21 +146,21 @@ fn look(world: &mut World, watched: Shared) {
             at: whole(player.position),
             members,
         });
-        if watched.looks.len().is_multiple_of(TELLS) {
-            let foes = world.foes().into_iter();
-            let foes = foes.filter(|foe| foe.is_dead() || watched.wants(foe.id));
-            let (dead, left): (Vec<_>, Vec<_>) = foes.partition(|foe| foe.is_dead());
+        if watched.looks.len().is_multiple_of(TELLS)
+            && let Ok(journey) = journey.lock()
+        {
+            let count = journey.count(world);
             let line = json!({
                 "is": "progress",
                 "seed": watched.seed,
                 "seconds": watched.looks.len() as u64 * EVERY.as_millis() as u64 / 1_000,
-                "killed": dead.len(),
-                "left": left.len(),
+                "killed": count.killed,
+                "left": count.left,
             });
             println!("{line}");
         }
     }
-    world.after(EVERY, |world| look(world, watched));
+    world.after(EVERY, |world| look(world, watched, journey));
 }
 
 /// The ground of a map, to draw it. Each piece has y, left and right of its upper side, and then those of the lower side.
@@ -352,14 +351,21 @@ impl Names<'_> {
     }
 }
 
+pub struct Ended<'a> {
+    /// What a mission says about it.
+    pub mission: Option<Value>,
+    /// Why the bot stopped.
+    pub error: Option<&'a str>,
+}
+
 /// One line about a run that is over. `names` are those of foes, by model.
 pub fn tell(
     sim: &Sim,
     watched: &Shared,
+    journey: &Journey,
     run: &Run,
-    mission: Option<Value>,
+    ended: Ended,
     names: &BTreeMap<u32, String>,
-    error: &Option<String>,
     details: &Details,
 ) -> Answer<String> {
     let watched = watched.lock().map_err(|error| error.to_string())?;
@@ -369,7 +375,7 @@ pub fn tell(
         of_models: names,
         members: watched.members,
     };
-    let (told, kinds) = Told::read(&sim.log(), &arrows, &watched, &names);
+    let (told, kinds) = Told::read(&sim.log(), &arrows, &watched, journey, &names);
     let seen = watched.seen.iter().map(|(id, seen)| {
         json!({
             "id": id.0,
@@ -386,9 +392,11 @@ pub fn tell(
     let line = json!({
         "is": "run",
         "seed": watched.seed,
-        "error": error,
-        "mission": mission,
-        "is_farm": watched.wanted.is_some(),
+        "error": ended.error,
+        "mission": ended.mission,
+        "is_farm": journey.is_farm(),
+        // From when on it was on which map, in milliseconds
+        "maps": journey.stays().map(|(came, map)| (came.as_millis() as u64, map.0)).collect::<Vec<_>>(),
         "seconds": run.lasted.as_secs(),
         "way": run.way,
         "killed": run.foes_died,
@@ -444,6 +452,7 @@ impl Told {
         log: &[Entry],
         arrows: &[ByArrows],
         watched: &Watched,
+        journey: &Journey,
         names: &Names,
     ) -> (Self, BTreeMap<AgentId, usize>) {
         let mut told = Self {
@@ -636,7 +645,7 @@ impl Told {
                 way: watched.ways.get(id).map(Way::short).unwrap_or_default(),
                 died: died.get(id).map(|it| it.0),
                 by: died.get(id).and_then(|it| it.1),
-                aside: !watched.wants(*id),
+                aside: !journey.wants(*id),
             })
             .collect();
         told.read_looks(&watched.looks);
@@ -815,7 +824,8 @@ mod tests {
             at: Duration::from_millis(*t),
             what: what.clone(),
         });
-        Told::read(&log.collect::<Vec<_>>(), arrows, &watched, &names).0
+        let journey = Journey::new(None, &[]);
+        Told::read(&log.collect::<Vec<_>>(), arrows, &watched, &journey, &names).0
     }
 
     #[test]

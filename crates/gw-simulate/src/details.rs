@@ -12,6 +12,8 @@ use gw_sim::fight::Condition;
 use gw_sim::{ByArrows, Entry, GroundEffect, Happened, HasOn, Sim, World};
 use serde::Serialize;
 
+use super::journey;
+
 /// Between two looks at what somebody has on, and at skills that recharge.
 const EVERY: Duration = Duration::from_millis(100);
 /// So many looks between two at what arrows did.
@@ -101,7 +103,7 @@ pub struct Watched {
 
 pub type Shared = Arc<Mutex<Watched>>;
 
-pub fn watch(sim: &Sim, members: u32) -> Shared {
+pub fn watch(sim: &Sim, members: u32, journey: journey::Shared) -> Shared {
     let watched = Shared::new(Mutex::new(Watched {
         looks: 0,
         members,
@@ -115,18 +117,18 @@ pub fn watch(sim: &Sim, members: u32) -> Shared {
         energised: Arrows::default(),
     }));
     let own = watched.clone();
-    sim.world(|world| look(world, own));
+    sim.world(|world| look(world, own, journey));
     watched
 }
 
-fn look(world: &mut World, watched: Shared) {
-    if let Ok(mut watched) = watched.lock() {
-        if world.left_behind().is_some() {
+fn look(world: &mut World, watched: Shared, journey: journey::Shared) {
+    if let (Ok(mut watched), Ok(journey)) = (watched.lock(), journey.lock()) {
+        if journey.is_over(world) {
             return watched.end(world);
         }
         watched.look(world);
     }
-    world.after(EVERY, |world| look(world, watched));
+    world.after(EVERY, |world| look(world, watched, journey));
 }
 
 impl Watched {
@@ -251,7 +253,11 @@ fn name(condition: Condition) -> &'static str {
 }
 
 /// Everything about a run that is over.
-pub fn read(sim: &Sim, watched: &Shared, ground: &[GroundEffect]) -> Result<Details, String> {
+pub fn read<'a>(
+    sim: &Sim,
+    watched: &Shared,
+    ground: impl Iterator<Item = &'a GroundEffect>,
+) -> Result<Details, String> {
     let mut watched = watched.lock().map_err(|error| error.to_string())?;
     sim.world(|world| watched.end(world));
     let mut details = Details::of_log(&sim.log());
@@ -271,7 +277,7 @@ pub fn read(sim: &Sim, watched: &Shared, ground: &[GroundEffect]) -> Result<Deta
     details.recharging = spent.recharging.into_iter().map(of_member).collect();
     details.recharges_begin_with_uses();
     details.unpaid = spent.unpaid.into_iter().map(of_member).collect();
-    details.of_ground = ground.iter().map(|it| it.skill().0).collect();
+    details.of_ground = ground.map(|it| it.skill().0).collect();
     Ok(details)
 }
 
@@ -550,7 +556,8 @@ mod tests {
         let player = Character::new().health(5_000).energy(50);
         let player = player.fighter(fighter()).skill(hex).skill(dear);
         let sim = Scenario::new(map).player(player).start();
-        let watched = watch(&sim, 1);
+        let journey = Arc::new(Mutex::new(journey::Journey::new(None, &[])));
+        let watched = watch(&sim, 1, journey);
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let foe = sim.world(|world| world.foes()[0].id);
         let slot = SkillSlot::new(1).unwrap();
@@ -558,7 +565,7 @@ mod tests {
         session.send(Command::UseSkill { slot, target }).unwrap();
         session.sleep(seconds(10)).unwrap();
 
-        let details = super::read(&sim, &watched, &[]).unwrap();
+        let details = super::read(&sim, &watched, [].iter()).unwrap();
         let (from, to, on, by, skill, condition) = details.on[0];
         assert_eq!((on, by, skill, condition), (foe.0, PLAYER.0, 7, None));
         assert!((3_900..=4_100).contains(&(to - from)), "{:?}", details.on);
