@@ -1,4 +1,5 @@
-// The route planner: somebody draws a way over a map, the simulation walks it many times, and what works can become a bot.
+// The route planner: somebody draws a way over a map, the simulation walks it many times, and what works is shared. Only admins can make a
+// bot out of it.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field } from "../site/field";
@@ -10,15 +11,17 @@ import { simulate, type Line, type Run } from "../build-editor/runs";
 import { lastTeam, savedTeams } from "../build-editor/store";
 import { newTeam, type Mode, type Team } from "../build-editor/team";
 import { useOutline } from "../database/details";
+import { me } from "../account/me";
 import { Bar, openMaps } from "../site/bar";
 import type { Area } from "../site/board";
-import { slugOf, type Entrance, type FoeOf, type MapOf } from "../site/data";
+import { type Entrance, type FoeOf, type MapOf } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { loadFloor } from "../site/load";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { Icon, Menu, Sign, Tabs, useNarrow } from "../site/ui";
 import { count } from "../site/words";
 import { Publish } from "../shared/publish";
+import { MakeBot } from "./bot";
 import { examples, wayFrom } from "./examples";
 import { Plan } from "./map";
 import { gridOf, isGround, until, wayBetween, type Grid } from "./path";
@@ -26,7 +29,7 @@ import { usualRun } from "./result";
 import { Panel, StepList } from "./steps";
 import { forgetWay, keepOpen, keepPlayed, lastPlayed, linkOf, openWay, SAVED, savedWays, saveWay } from "./store";
 import { Health, Verdict, type Played } from "./verdict";
-import { drawn, placesOf, toBot, type Part, type Point, type Step, type Way } from "./way";
+import { drawn, placesOf, secondsOf, toBot, type Part, type Point, type Step, type Way } from "./way";
 
 /** For one press of the button. */
 const RUNS = 20;
@@ -40,8 +43,6 @@ const FASTER = 8;
 const BEFORE_FOES = 1_500;
 /** Steps back that "Undo" knows. */
 const MOST_BACK = 100;
-/** Way per second without anything that makes faster: https://wiki.guildwars.com/wiki/Movement_speed */
-const SPEED = 288;
 
 interface Props {
   maps: MapOf[];
@@ -333,7 +334,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     setWatched(null);
   };
   const usual = useMemo(() => (played && !isOld ? usualRun(played.runs) : undefined), [played, isOld]);
-  const time = usual ? usual.seconds : guess(way.steps, start);
+  const time = usual ? usual.seconds : secondsOf(way.steps, start);
 
   // Keeping it
 
@@ -350,14 +351,6 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
       () => say("The link is copied. Whoever opens it sees this way with your team."),
       () => prompt("Copy this link:", address),
     );
-  };
-  const makeBot = () => {
-    const { bot } = toBot(game, { ...way, name }, entrance, Math.max(1, time / 60 + 0.5));
-    const address = URL.createObjectURL(new Blob([`${JSON.stringify(bot, null, "\t")}\n`], { type: "application/json" }));
-    const link = Object.assign(document.createElement("a"), { href: address, download: `${slugOf(name)}.json` });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(address), 10_000);
-    say("Put the file into the folder conf/bots of Rust4GW, and press Reload in the window of the bots.");
   };
   const read = async (chosen: File) => {
     try {
@@ -390,12 +383,13 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
       Try it {RUNS} times
     </button>
   );
-  const botButton = (
-    <button type="button" className={isNarrow ? "" : "act"} disabled={way.steps.length === 0} onClick={makeBot}>
-      <Sign of="bot" size={16} />
-      Make it a bot
+  const shareButton = (
+    <button type="button" className={isNarrow ? "" : "act"} title="Show this way to everybody" disabled={way.steps.length === 0} onClick={() => setPublishing(true)}>
+      <Sign of="star" size={16} />
+      Share it
     </button>
   );
+  const isAdmin = me().user?.isAdmin === true;
 
   const shows = (own: Tab) => !isNarrow || tab === own;
   return (
@@ -446,11 +440,13 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                   </button>
                 </li>
               ))}
-              <li>
-                <button type="button" onClick={() => file.current?.click()}>
-                  The file of a bot
-                </button>
-              </li>
+              {isAdmin && (
+                <li>
+                  <button type="button" onClick={() => file.current?.click()}>
+                    The file of a bot
+                  </button>
+                </li>
+              )}
             </ul>
           </Menu>
           <input
@@ -471,10 +467,6 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
           <button type="button" aria-label="Copy link" onClick={() => void copy()}>
             <Sign of="link" size={15} />
             <span className="wide">Copy link</span>
-          </button>
-          <button type="button" aria-label="Share" title="Show this way to everybody" disabled={way.steps.length === 0} onClick={() => setPublishing(true)}>
-            <Sign of="star" size={15} />
-            <span className="wide">Share</span>
           </button>
           <button type="button" className="ghost" disabled={back.length === 0} title="Undo (Ctrl Z)" aria-label="Undo" onClick={undo}>
             <Icon of="undo" />
@@ -647,10 +639,11 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                 </p>
               )}
             </div>
-            {!isNarrow && (
+            {(!isNarrow || isAdmin) && (
               <div className="go">
-                {botButton}
-                <p className="quiet">Saves a file that the bot on your PC can open.</p>
+                {!isNarrow && shareButton}
+                {!isNarrow && <p className="quiet">Others can rate it, and try it with their own team.</p>}
+                <MakeBot game={game} way={{ ...way, name }} entrance={entrance} seconds={time} said={say} />
               </div>
             )}
           </section>
@@ -660,7 +653,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         <div className="plan-bottom">
           <div>
             {tryButton}
-            {botButton}
+            {shareButton}
           </div>
           <Tabs tabs={[["steps", "Steps"], ["map", "Map"], ["result", played ? "Result" : "Does it work?"]]} at={tab} show={setTab} />
         </div>
@@ -679,11 +672,3 @@ const MORE: [string, Glyph, (at: Point) => Part][] = [
   ["The heroes come back", "flag", () => ({ do: "come" })],
   ["Open chests", "bag", () => ({ do: "chests" })],
 ];
-
-/** Seconds, as long as nobody has played it. */
-function guess(steps: readonly Step[], start: Point): number {
-  const line = drawn(steps, start);
-  const length = line.slice(1).reduce((sum, [x, y], at) => sum + Math.hypot(x - line[at]![0], y - line[at]![1]), 0);
-  const waits = steps.flatMap((it) => it.parts).reduce((sum, it) => sum + (it.do === "wait" ? it.seconds : 0), 0);
-  return length / SPEED + waits;
-}

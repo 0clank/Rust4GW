@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { Foe, Run } from "../src/build-editor/runs";
 import { endOf, healthOf, killedIn, nameOfWanted, pieces, usualRun, verdictOf } from "../src/route-planner/result";
-import { drawn, fromBot, placesOf, readWay, toBot, type Part, type Step, type Way } from "../src/route-planner/way";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { me, meIs, NOBODY } from "../src/account/me";
+import { MakeBot } from "../src/route-planner/bot";
+import { drawn, fromBot, placesOf, readWay, secondsOf, toBot, type Part, type Step, type Way } from "../src/route-planner/way";
 import { entrancesFrom } from "../server/database";
 import { fight, game, hero, player, run, team } from "./facts";
 
@@ -104,6 +108,24 @@ describe("a way as a bot", () => {
     expect(placesOf(steps, [0, 0])).toEqual([[0, 0], [2, 2], [2, 2], [9, 9]]);
     expect(drawn(steps, [0, 0])).toEqual([[0, 0], [1, 1], [2, 2], [9, 9]]);
   });
+});
+
+test("only admins can make a bot out of a way", () => {
+  const way = wayOf([step({ do: "walk", points: [[1, 2]] })]);
+  const shown = () => renderToStaticMarkup(createElement(MakeBot, { game, way, entrance, seconds: 60, said: () => {} }));
+  const user = { id: "ann", name: "Ann", email: null, isAdmin: false };
+  expect(shown()).toBe("");
+  meIs({ ...me(), user });
+  expect(shown()).toBe("");
+  meIs({ ...me(), user: { ...user, isAdmin: true } });
+  expect(shown()).toContain("Make a bot out of it");
+  meIs(NOBODY);
+});
+
+test("a way that nobody has played takes as long as walking it and waiting", () => {
+  // 2,880 at 288 in a second, and there and back again
+  const steps = [step({ do: "walk", points: [[0, 1_440], [0, 2_880]] }, { do: "wait", seconds: 3 }), step({ do: "loot", rounds: 1 }, { do: "fight", at: [0, 0] })];
+  expect(secondsOf(steps, [0, 0])).toBe(23);
 });
 
 describe("the runs of a way", () => {

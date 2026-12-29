@@ -9,8 +9,9 @@ import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
 import { readTeam, type Team } from "../build-editor/team";
+import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
-import { readWay, type Way } from "../route-planner/way";
+import { placeOfPart, readWay, secondsOf, type Way } from "../route-planner/way";
 import type { MapOf, Outline } from "../site/data";
 import { loadOutline } from "../site/load";
 import { linkTo, nameOfMap } from "../site/now";
@@ -64,6 +65,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
       setOne({ ...one, own, ratings, stars: ratings === 0 ? null : sum / ratings });
     });
   const { user } = me();
+  const entrance = way && (place?.from?.find((it) => it.outpost === way.from) ?? place?.from?.[0]);
 
   return (
     <main className="shared-one">
@@ -91,6 +93,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           <button type="button" className="button" disabled={isBusy || !team} onClick={() => void save()}>
             {one.kind === "team" ? "Save to my teams" : "Save to my ways"}
           </button>
+          {game && way && entrance && <MakeBot game={game} way={way} entrance={entrance} seconds={secondsOf(way.steps, entrance.back)} said={setSaid} />}
         </div>
         {(said || wrong) && <p className={wrong ? "wrong about" : "good about"}>{wrong || said}</p>}
         {!one.isMine && (
@@ -154,7 +157,8 @@ function WayPicture({ way }: { way: Way }) {
   useEffect(() => void loadOutline(way.map).then(setGround, () => null), []);
   if (!ground) return null;
   const parts = way.steps.flatMap((it) => it.parts);
-  const points = parts.flatMap((it) => (it.do === "walk" ? it.points : "at" in it ? [it.at] : []));
+  // Where the heroes stay is no place that the player goes to
+  const points = parts.flatMap((it) => (it.do === "walk" ? it.points : (placeOfPart(it) ? [placeOfPart(it)!] : [])));
   if (points.length === 0) return null;
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   const room = 1_500;

@@ -185,13 +185,16 @@ until somebody stops it: it swaps a build or a skill, and keeps what is surely b
 ## Route planner
 
 Draw a way over a map, say where to pull, fight, use a skill or wait, and see whether a team survives it. A way is the same as a
-[bot](../../docs/bot-format.md) that leaves its outpost: each part of a step is one action of it (`src/route-planner/way.ts`). So "Make it a bot"
-saves a file for the bot window, and the farms of `bots/farms` are the examples. "The file of a bot" opens any other bot that does nothing but
-what the planner knows.
+[bot](../../docs/bot-format.md) that leaves its outpost: each part of a step is one action of it (`src/route-planner/way.ts`), and the
+farms of `bots/farms` are the examples.
+
+- **Everybody** can save a way, copy a link that carries the whole way with its team, and share it, see [Shared](#shared).
+- **Only admins** see "Make a bot out of it", here and at each shared way (`src/route-planner/bot.tsx`). It saves a file for the bot window. "The
+  file of a bot" under "Open" is only for them too, and opens any other bot that does nothing but what the planner knows. Neither is a secret:
+  a shared way is public, and the page that plays it in the simulation makes the same bot.
 
 "Try it 20 times" plays the bot in the simulation, in the browser of the visitor. A click far away becomes a walk around the walls
-(`src/route-planner/path.ts`), with the floors that the server makes of `world/ground.db`. Ways are saved in the browser, and a link carries a
-whole way with its team.
+(`src/route-planner/path.ts`), with the floors that the server makes of `world/ground.db`.
 
 ## Vanquish guide
 

@@ -350,3 +350,14 @@ export function drawn(steps: readonly Step[], start: Point): Point[] {
   const parts = steps.flatMap((it) => it.parts);
   return [start, ...parts.flatMap((part) => (part.do === "walk" ? part.points : (placeOfPart(part) ? [placeOfPart(part)!] : [])))];
 }
+
+/** Way per second without anything that makes faster: https://wiki.guildwars.com/wiki/Movement_speed */
+const SPEED = 288;
+
+/** How long it takes, as long as nobody has played it. */
+export function secondsOf(steps: readonly Step[], start: Point): number {
+  const line = drawn(steps, start);
+  const length = line.slice(1).reduce((sum, [x, y], at) => sum + Math.hypot(x - line[at]![0], y - line[at]![1]), 0);
+  const waits = steps.flatMap((it) => it.parts).reduce((sum, it) => sum + (it.do === "wait" ? it.seconds : 0), 0);
+  return length / SPEED + waits;
+}
