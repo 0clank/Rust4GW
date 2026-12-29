@@ -11,7 +11,7 @@ import { readAll } from "./database.ts";
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 13;
+const VERSION = 14;
 /** Says which databases the files are from. */
 const FROM = "from.txt";
 

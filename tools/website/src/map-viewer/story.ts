@@ -10,8 +10,6 @@ const BEGIN: Record<string, string[]> = {
   Nightfall: [...CORE, "paragon", "dervish"],
 };
 
-/** In the order they came out. */
-export const CAMPAIGNS = ["Prophecies", "Factions", "Nightfall", "Eye of the North"];
 export const CLASSES = [...CORE, "assassin", "ritualist", "paragon", "dervish"];
 
 /** Whether somebody of this class can begin in the campaign. If not, they come from another one. */

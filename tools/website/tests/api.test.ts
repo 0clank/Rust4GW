@@ -35,7 +35,7 @@ beforeAll(async () => {
   await share(store, game, "ann", { kind: "team", content: spirits, note: "" });
   const runs = Array.from({ length: 6 }, (_, at) => ({ seed: 1 + at, isCleared: at > 0, seconds: 1_500, deaths: at, left: 0 }));
   await collect(store, game, "v1", null, { version: "v1", map: 239, farm: null, mode: "hard", teams: [{ team: spirits, runs }] });
-  const kept = new Map(await Promise.all((["maps", "foes", "items", "npcs", "pets"] as const).map(async (it) => [it as string, await read(it)] as const)));
+  const kept = new Map(await Promise.all((["maps", "foes", "items", "npcs", "pets", "quests"] as const).map(async (it) => [it as string, await read(it)] as const)));
   from = {
     file: async <K extends keyof Files>(name: K) => kept.get(name) as Files[K],
     part: async <T>(name: string) => (await read(name)) as T | null,
@@ -69,7 +69,7 @@ test.each(ENDPOINTS.map((it) => [it.path, it] as const))("%s answers its example
 
 test("everything that is in a list can be asked for, and is as documented", async () => {
   const asked = { from, origin: HOME };
-  for (const [list, one] of [["/maps", "/maps/{map}"], ["/foes", "/foes/{foe}"], ["/npcs", "/npcs/{npc}"], ["/pets", "/pets/{pet}"], ["/skills", "/skills/{skill}"]]) {
+  for (const [list, one] of [["/maps", "/maps/{map}"], ["/foes", "/foes/{foe}"], ["/npcs", "/npcs/{npc}"], ["/pets", "/pets/{pet}"], ["/quests", "/quests/{quest}"], ["/skills", "/skills/{skill}"]]) {
     const [all, each] = [ENDPOINTS.find((it) => it.path === list)!, ENDPOINTS.find((it) => it.path === one)!];
     const rows = (await all.answer(asked, "", {} as never)) as { slug: string }[];
     expect(new Set(rows.map((it) => it.slug)).size, list).toBe(rows.length);
@@ -81,6 +81,15 @@ test("everything that is in a list can be asked for, and is as documented", asyn
     expect(wrong, one).toEqual([]);
   }
 }, 60_000);
+
+// https://wiki.guildwars.com/wiki/Track_Down_Panaku
+test("quests are found by their class and by what one gets for them", async () => {
+  expect(await slugs("/quests?profession=assassin&kind=main&limit=1000")).toContain("track-down-panaku");
+  expect(await slugs("/quests?profession=monk&limit=1000")).not.toContain("track-down-panaku");
+  expect(await slugs("/quests?reward=healing-breeze")).toEqual(["monk-test"]);
+  const { quests } = await get("/npcs/jinzo");
+  expect(quests).toContainEqual({ slug: "track-down-panaku", name: "Track Down Panaku", gives: true });
+});
 
 // https://wiki.guildwars.com/wiki/Plague_Idol and https://wiki.guildwars.com/wiki/Am_Fah_Marksman
 test("foes are found by what they are, do and drop", async () => {

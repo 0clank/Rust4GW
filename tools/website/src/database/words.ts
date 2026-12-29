@@ -1,9 +1,9 @@
 // How the database says what something is and where.
 
-import type { NpcOf, PetOf, Ware } from "../site/data";
+import type { NpcOf, PetOf, QuestOf, Ware } from "../site/data";
 import type { Glyph } from "../site/glyphs";
-import { count } from "../site/words";
-import type { DropKind, Got, OnMap } from "./model";
+import { amount as written, count } from "../site/words";
+import { classOf, partsOf, REFORGED, rewardKind, type DropKind, type Got, type OnMap, type RewardKind, type SkillNames } from "./model";
 
 const and = new Intl.ListFormat("en-GB");
 /** "A, B and C" */
@@ -23,7 +23,7 @@ export function whereWords(on: readonly OnMap[]): [string, string] {
 /** "a tiger", "an eagle" */
 export const one = (name: string) => `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 
-const plural = (word: string) =>
+export const plural = (word: string) =>
   word.endsWith("s") ? word : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : /(?:x|ch|sh)$/.test(word) ? `${word}es` : `${word}s`;
 
 /** "5 Plague Idols", "2 Piles of Glittering Dust" */
@@ -97,3 +97,39 @@ export const seconds = (value: number) => `${Number(value.toFixed(2))} s`;
 /** "Slashing" for most, and what a dire one does as well. */
 export const damageOf = ({ damage, damageIfDire }: Pick<PetOf, "damage" | "damageIfDire">) =>
   damageIfDire && damageIfDire !== damage ? `${damage}, ${damageIfDire} as a dire one` : damage;
+
+/** What one can look for in the rewards of quests. */
+export const REWARDS: Partial<Record<RewardKind, string>> = { skill: "Skill", points: "Skill or attribute points", hero: "Hero", title: "Title points", faction: "Faction", item: "Items" };
+export const REWARD_SIGNS: Record<RewardKind, Glyph> = { experience: "spark", gold: "coins", skill: "book", points: "plus", hero: "team", title: "cup", faction: "flag", item: "bag", other: "check" };
+
+/** "3,000 experience", "2 Lockpicks", "500 Luxon Faction" */
+export function rewardWords(what: string, amount: number, kind: RewardKind): string {
+  const { name } = partsOf(what);
+  if (kind === "experience" || kind === "gold") return `${written(amount)} ${name.toLowerCase()}`;
+  if (amount === 1) return kind === "other" ? what : name;
+  return kind === "faction" ? `${written(amount)} ${name}` : several(amount, name);
+}
+
+/** What a quest gives besides experience and gold, in a few words. */
+export function alsoGives(quest: Pick<QuestOf, "rewards">, skills: SkillNames): string {
+  const all = quest.rewards
+    .filter(([, , onlyIf]) => onlyIf !== REFORGED)
+    .map((it) => ({ it, kind: rewardKind(it[0], skills) }))
+    .filter(({ kind }) => kind !== "experience" && kind !== "gold");
+  const words = all.filter(({ it, kind }) => classOf(it) === null && kind !== "other").map(({ it: [what, amount], kind }) => rewardWords(what, amount, kind));
+  const ofClasses = all.filter(({ it }) => classOf(it) !== null);
+  if (ofClasses.length > 0) words.push(ofClasses.every(({ kind }) => kind === "skill") ? "Skills for each class" : "Something for each class");
+  return some([...new Set(words)], 2);
+}
+
+export interface Step {
+  text: string;
+  /** Such as "Bonus". Nothing: it has to be done from the beginning on. */
+  mark: string | null;
+}
+const MARKS: Record<string, string> = { bonus: "Bonus", optional: "Optional", added: "Comes later" };
+/** The quest log marks steps with "*BONUS*", "Optional:", "Bonus Objective:" and "ADDED:". */
+export function stepOf(step: string): Step {
+  const [all, mark] = /^\*? ?(bonus|optional|added)(?: objective)? ?(?:\*:?|[:.]) ?/i.exec(step) ?? [];
+  return all ? { text: step.slice(all.length), mark: MARKS[mark!.toLowerCase()]! } : { text: step, mark: null };
+}

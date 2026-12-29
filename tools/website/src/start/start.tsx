@@ -9,7 +9,7 @@ import { lastDone, linkTo, readNow } from "../site/now";
 import { GROUPS, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, GuidePreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, SYMBOLS, TeamPreview, TripsPreview } from "./previews";
+import { FarmPreview, GuidePreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, StoryPreview, SYMBOLS, TeamPreview, TripsPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof GROUPS)[number]["tools"][number];
@@ -52,6 +52,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   leaderboard: () => <PodiumPreview />,
   routes: () => <TripsPreview />,
   shared: () => <StarsPreview />,
+  campaign: () => <StoryPreview />,
 };
 
 function Tile({ tool, shown }: { tool: Tool; shown: Shown | null }) {
@@ -74,6 +75,7 @@ const COUNTED: Partial<Record<ToolKey, { of: keyof Start["counts"]; many: string
   items: { of: "items", many: "items" },
   pets: { of: "pets", many: "pets" },
   npcs: { of: "npcs", many: "NPCs" },
+  quests: { of: "quests", many: "quests" },
 };
 
 function DataTile({ tool, shown }: { tool: Tool; shown: Shown | null }) {

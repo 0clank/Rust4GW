@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { partOf, partsFor, routesOf, type Story } from "../src/campaign/story";
 import { readDatabase } from "../server/database";
+import { stepSaid } from "../server/quest-words";
 import { campaignRoutes, listRoutes, OURS, playedBy } from "../server/routes";
 import { openOwn } from "../server/store/open";
 
@@ -30,6 +31,9 @@ test("a class only sees its own quests, and nobody sees notes of the wiki", () =
   expect(numbers[1]! - numbers[0]!).toBe(6);
   const steps = all().flatMap((it) => it.steps);
   expect(steps.filter((it) => /\[(\d|s\]| ?sic)/.test(it))).toEqual([]);
+  expect(["You have [3..0] group[s] remaining.", "[0..6]/6 Oberan's Minions slain.", "[10 of 10 groups remaining.", "See Greywind [Skills].", "Reach [ sic ] it."].map(stepSaid)).toEqual([
+    "You have 3 to 0 groups remaining.", "0/6 Oberan's Minions slain.", "10 of 10 groups remaining.", "See Greywind [Skills].", "Reach it.",
+  ]);
 });
 
 test("every route of our bots for the campaign is at one of its quests or missions, and not in the list of routes", async () => {

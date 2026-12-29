@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { readDatabase } from "../server/database";
 import { outlineOf } from "../server/outline";
-import type { Files } from "../src/site/data";
+import { slugOf, type Files } from "../src/site/data";
 
 let all: Files;
 beforeAll(async () => {
@@ -10,10 +10,11 @@ beforeAll(async () => {
 }, 60_000);
 
 const map = (slug: string) => all.maps.maps.find((it) => it.slug === slug)!;
+const quest = (slug: string) => all.quests.quests.find((it) => it.slug === slug)!;
 const foe = (slug: string) => all.foes.foes.find((it) => it.slug === slug)!;
 
 test("nothing has the address of another one", () => {
-  const lists = { maps: all.maps.maps, foes: all.foes.foes, items: all.items.items, npcs: all.npcs.npcs, pets: all.pets.pets };
+  const lists = { maps: all.maps.maps, foes: all.foes.foes, items: all.items.items, npcs: all.npcs.npcs, pets: all.pets.pets, quests: all.quests.quests };
   for (const [name, list] of Object.entries(lists)) {
     const slugs = list.map((it) => it.slug);
     expect(slugs.length - new Set(slugs).size, name).toBe(0);
@@ -41,12 +42,48 @@ test("an item says who takes it, and they say what they give", () => {
   expect(kegai.spots.map(([id]) => id)).toContain(map("wajjun-bazaar").id);
 });
 
+// https://wiki.guildwars.com/wiki/Track_Down_Panaku and https://wiki.guildwars.com/wiki/The_Great_Northern_Wall
+test("a quest says who gives it, what to do, what one gets and what comes next", () => {
+  expect(quest("track-down-panaku")).toMatchObject({
+    kind: "main", campaign: "Factions", story: { chapter: "Shing Jea Island" }, classes: ["assassin"], before: ["Opening Strike"], after: ["Dual Strike"],
+    steps: ["Seek out Panaku in Kinya Province."], rewards: [["Experience", 600], ["Gold", 50]], npcs: [["jinzo", true], ["panaku", false]], place: null,
+  });
+  const jinzo = all.npcs.npcs.find((it) => it.slug === "jinzo")!;
+  expect(jinzo.quests).toContainEqual(["Track Down Panaku", true, "track-down-panaku"]);
+  const wall = quest("the-great-northern-wall");
+  expect(all.quests.places[wall.place!]).toMatchObject({ map: map("the-great-northern-wall").id, region: "Ascalon" });
+});
+
+test("a mission is not on the area with its name", () => {
+  // 219 is the mission Boreas Seabed, and 247 the area
+  expect(all.quests.places[quest("boreas-seabed").place!]!.map).toBe(219);
+  // The same with 225 and 233, but our list calls 225 "Raisu Palace (outpost)"
+  expect(all.quests.places[quest("raisu-palace").place!]!.map).toBe(225);
+});
+
+test("quests are written without the marks of the wiki, and each reward always in the same way", () => {
+  const { quests } = all.quests;
+  const words = quests.flatMap((it) => [...it.steps, ...it.needs.map(({ text }) => text), ...it.rewards.map(([what]) => what)]);
+  expect(words.filter((it) => /\[ ?(?:sic|\d|s\])|\]\]| \.(?: |$)/.test(it))).toEqual([]);
+  const rewards = new Set(quests.flatMap((it) => it.rewards.map(([what]) => what)));
+  expect([...rewards].filter((it) => /^(?:gold|xp|experience)\b/i.test(it)).sort()).toEqual(["Experience", "Gold", "Gold Zaishen Coin"]);
+  expect(rewards.size - new Set([...rewards].map((it) => it.toLowerCase())).size).toBe(0);
+});
+
+test("only a few of the quests that others name have no page", () => {
+  const pages = new Set(all.quests.quests.map((it) => it.slug));
+  const missing = all.quests.quests.flatMap((it) => [...it.before, ...it.after]).filter((it) => !pages.has(slugOf(it)));
+  expect(missing.filter((it) => it.startsWith("Talk:"))).toEqual([]);
+  expect(new Set(missing).size).toBeLessThan(12);
+});
+
 test("everything that a list names is there", () => {
   const items = new Set(all.items.items.map((it) => it.name));
   const missing = all.foes.foes.flatMap((it) => it.drops.map(([item]) => item)).filter((it) => !items.has(it));
   expect(missing).toEqual([]);
   const npcs = new Set(all.npcs.npcs.map((it) => it.slug));
   expect(all.items.items.flatMap((it) => it.taken).filter(([npc]) => !npcs.has(npc))).toEqual([]);
+  expect(all.quests.quests.flatMap((it) => it.npcs).filter(([npc]) => !npcs.has(npc))).toEqual([]);
   const maps = new Set(all.maps.maps.map((it) => it.id));
   const used = [...all.foes.foes.flatMap((it) => it.spots), ...all.pets.pets.flatMap((it) => it.spots), ...all.npcs.npcs.flatMap((it) => it.spots)];
   expect(used.filter(([id]) => !maps.has(id))).toEqual([]);

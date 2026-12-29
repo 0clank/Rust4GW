@@ -36,6 +36,7 @@ test("the search has the whole name first, then beginnings, and does not care fo
   expect(find(all, "ba", 1).map((it) => it[1])).toEqual(["the-bazaar"]);
   expect(find(all, "b", 9)).toEqual([]);
   expect(addressOf(all[0]!)).toBe("/map-viewer?map=jaya-bluffs");
+  expect(addressOf(["quest", "track-down-panaku", "Track Down Panaku", ""])).toBe("/quests/track-down-panaku");
 });
 
 test("only maps that need it say what they are", () => {

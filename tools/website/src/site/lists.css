@@ -49,6 +49,7 @@
 .links svg { color: var(--soft); }
 .links > li > a > svg:last-child { flex: none; }
 .links .npc-tile svg { color: currentColor; }
+.links > li > :is(a, div) > .picture { width: 26px; font-size: 10px; }
 .facts > div { display: flex; justify-content: space-between; gap: 14px; min-height: 34px; padding: 7px 12px; border-bottom: 1px solid var(--thin); }
 .facts > div:last-child { border: 0; }
 .facts dt { color: var(--soft); }
@@ -103,7 +104,7 @@ select.is-set { border-color: var(--accent); }
   .toggles { gap: 8px; }
   .toggles button { min-height: 40px; padding: 0 13px; }
   .links > li > :is(a, div), .skill-line, .wares > li { min-height: 52px; padding: 9px 14px; }
-  .links :is(.item-tile, .npc-tile), .skill-line > .picture { width: 36px; }
+  .links :is(.item-tile, .npc-tile), .links > li > :is(a, div) > .picture, .skill-line > .picture { width: 36px; }
   .links small { font-size: 14px; }
   .facts > div { min-height: 42px; padding: 9px 14px; }
   .classes { gap: 7px; }

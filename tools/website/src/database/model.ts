@@ -1,8 +1,10 @@
 // What the lists of the database go by: where something is, and which of it a filter wants. Without anything of the page, so that it can be
 // tested.
 
-import { slugOf, type FoeOf, type Foes, type ItemOf, type MapOf, type NpcOf, type PetOf, type PlaceOf, type SkillOf, type Ware } from "../site/data";
+import { slugOf, type FoeOf, type Foes, type ItemOf, type MapOf, type NpcOf, type Npcs, type PetOf, type PlaceOf, type QuestOf, type Quests, type QuestKind, type SkillOf, type Ware } from "../site/data";
 import type { Mode } from "../site/now";
+import { CAMPAIGNS } from "../site/quests";
+import { CLASSES } from "../site/words";
 
 /** How many of something stand on a map. */
 export interface OnMap {
@@ -363,3 +365,143 @@ export function isWantedNpc(row: NpcRow, wanted: WantedNpc, attributes: Readonly
   if (wanted.profession !== null && !wares.some((it) => isFor(it, wanted.profession!, attributes))) return false;
   return says(wanted.text, npc.name, ...npc.services, ...names, ...npc.wares.map((it) => it.name), ...npc.quests.map(([quest]) => quest));
 }
+
+// Quests
+
+export type RewardKind = "experience" | "gold" | "skill" | "points" | "hero" | "title" | "faction" | "item" | "other";
+/** By name. Without the skills, those would be items. */
+export type SkillNames = ReadonlyMap<string, unknown>;
+
+/** "Deadly Cesta (Truncheon skin)" in two parts. */
+export function partsOf(what: string): { name: string; more: string } {
+  const [name, ...more] = what.split(/ \((?=.*\))/);
+  return { name: name!, more: more.map((it) => it.replace(/\)$/, "")).join(", ") };
+}
+
+/** More words than this are a sentence about what happens. */
+const LONGEST_NAME = 6;
+export function rewardKind(what: string, skills: SkillNames): RewardKind {
+  const { name } = partsOf(what);
+  if (name === "Experience") return "experience";
+  if (name === "Gold") return "gold";
+  if (skills.has(name)) return "skill";
+  if (/joins your party|^hero: /i.test(name)) return "hero";
+  if (name.split(" ").length > LONGEST_NAME || /^can be | (?:unlocked|available)\b/i.test(name)) return "other";
+  if (/^(?:skill|attribute) points?$/i.test(name)) return "points";
+  if (/\b(?:reputation|promotion|lightbringer) points\b/i.test(name)) return "title";
+  return / faction$/i.test(name) ? "faction" : "item";
+}
+
+/** Only in the mode of the game with more rewards. */
+export const REFORGED = "Reforged Mode only";
+type Reward = QuestOf["rewards"][number];
+/** Whether a reward is only for one class. */
+export const classOf = ([, , onlyIf]: Reward) => (onlyIf && CLASSES.includes(onlyIf) ? onlyIf : null);
+
+/** So much of it for everybody, or else for some. */
+function most(quest: QuestOf, what: string): number {
+  const own = quest.rewards.filter(([name, , onlyIf]) => name === what && onlyIf !== REFORGED);
+  const all = own.filter(([, , onlyIf]) => !onlyIf);
+  return Math.max(0, ...(all.length > 0 ? all : own).map(([, amount]) => amount));
+}
+
+export interface QuestRow {
+  quest: QuestOf;
+  givers: NpcOf[];
+  /** Everybody else who has to do with it. */
+  others: NpcOf[];
+  /** Where it begins, or where the mission is. */
+  where: Where;
+  on: OnMap[];
+  /** The maps on which it begins. A mission has a map of its own name, so this is its region. */
+  names: string[];
+  experience: number;
+  gold: number;
+  rewards: Set<RewardKind>;
+}
+
+const BEFORE_THE_SEARING = "Ascalon (pre-Searing)";
+
+/**
+ * Where somebody stands who gives a quest: not where they only are for a while, such as during another quest. Some go along through a whole
+ * campaign. Of their places, those count that fit to what is known about the quest.
+ */
+function usually(npc: NpcOf, quest: QuestOf, places: readonly PlaceOf[]): { places: PlaceOf[]; spots: NpcOf["spots"] } {
+  const { story } = quest;
+  const isBefore = story?.chapter === "Ascalon before the Searing" || quest.needs.some((it) => it.text === "Character in pre-Searing");
+  const fits: ((it: PlaceOf) => boolean)[] = [
+    // The wiki also names quests as places, and those have no region
+    (it) => it.region !== null,
+    (it) => it.campaign === (story?.campaign ?? quest.campaign),
+    (it) => (it.region === BEFORE_THE_SEARING) === isBefore,
+    // "Echovald Forest, one of two ways"
+    (it) => story !== null && story.chapter.startsWith(it.region!),
+  ];
+  const always = npc.places.filter(([, onlyIf]) => !onlyIf).map(([at]) => places[at]!);
+  let own = always.length > 0 ? always : npc.places.map(([at]) => places[at]!);
+  for (const fit of fits) {
+    const some = own.filter(fit);
+    if (some.length > 0) own = some;
+  }
+  const others = new Set(npc.places.map(([at]) => places[at]!.map).filter((map) => map !== null && !own.some((it) => it.map === map)));
+  return { places: own, spots: npc.spots.filter(([map]) => !others.has(map)) };
+}
+
+export function questRows({ quests, places: ofMissions }: Quests, { npcs, places }: Npcs, maps: ReadonlyMap<number, MapOf>, skills: SkillNames): QuestRow[] {
+  const bySlug = new Map(npcs.map((it) => [it.slug, it]));
+  return quests.map((quest) => {
+    const people = (gives: boolean) => quest.npcs.filter((it) => it[1] === gives).flatMap(([slug]) => bySlug.get(slug) ?? []);
+    const givers = people(true);
+    const usual = givers.map((it) => usually(it, quest, places));
+    const own = quest.place === null ? usual.flatMap((it) => it.places) : [ofMissions[quest.place]!];
+    const spots = usual.flatMap((it) => it.spots).map(([map]) => map);
+    const on = onMaps(maps, spots);
+    return {
+      quest,
+      givers,
+      others: people(false),
+      where: whereOf(maps, own, spots),
+      on,
+      names: quest.kind === "mission" ? own.flatMap((it) => it.region ?? []) : namesOf([...on.map((it) => it.map.name), ...own.map((it) => it.name)]),
+      experience: most(quest, "Experience"),
+      gold: most(quest, "Gold"),
+      rewards: new Set(quest.rewards.filter(([, , onlyIf]) => onlyIf !== REFORGED).map(([what]) => rewardKind(what, skills))),
+    };
+  });
+}
+
+/** The main story of each campaign in its order, and the others after it. */
+export function byStory({ quest: a }: QuestRow, { quest: b }: QuestRow): number {
+  const at = (it: QuestOf) => {
+    const place = CAMPAIGNS.indexOf(it.story?.campaign ?? it.campaign ?? "");
+    return place < 0 ? CAMPAIGNS.length : place;
+  };
+  const place = (it: QuestOf) => it.story?.place ?? Infinity;
+  return at(a) - at(b) || (place(a) === place(b) ? 0 : place(a) - place(b)) || a.name.localeCompare(b.name);
+}
+
+export interface WantedQuest extends WantedPlace {
+  text: string;
+  kind: QuestKind | null;
+  profession: string | null;
+  reward: RewardKind | null;
+  isRepeatable: boolean;
+  isAlone: boolean;
+  isMaster: boolean;
+}
+
+export function isWantedQuest(row: QuestRow, wanted: WantedQuest): boolean {
+  const { quest, where, givers, others, names, rewards } = row;
+  if (wanted.kind !== null && quest.kind !== wanted.kind) return false;
+  if (wanted.profession !== null && !quest.classes.includes(wanted.profession)) return false;
+  if (wanted.reward !== null && !rewards.has(wanted.reward)) return false;
+  if ((wanted.isRepeatable && !quest.isRepeatable) || (wanted.isAlone && !quest.isAlone) || (wanted.isMaster && !quest.isMaster)) return false;
+  // Whoever gives a quest can stand in another campaign than the one it belongs to
+  const { campaign, ...place } = wanted;
+  if (campaign !== null && quest.campaign !== campaign && !(quest.campaign === null && where.campaigns.has(campaign))) return false;
+  if (!isAt(where, { ...place, campaign: null })) return false;
+  return says(wanted.text, quest.name, ...names, ...[...givers, ...others].map((it) => it.name), ...quest.rewards.map(([what]) => what), ...quest.steps);
+}
+
+/** Those that follow on a quest or come before it, with their pages if they have one. */
+export const linked = (names: readonly string[], all: ReadonlyMap<string, QuestRow>) => names.map((name) => ({ name, row: all.get(slugOf(name)) }));

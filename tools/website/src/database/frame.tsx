@@ -7,6 +7,7 @@ import { openMaps } from "../site/bar";
 import { slugOf, type Files, type MapOf } from "../site/data";
 import { load } from "../site/load";
 import { nameOfMap, setNow, useNow, type Mode } from "../site/now";
+import { CAMPAIGNS } from "../site/quests";
 import { Icon, Sign, useNarrow } from "../site/ui";
 import { amount, capital, CLASSES, LETTERS } from "../site/words";
 import type { WantedPlace } from "./model";
@@ -182,8 +183,6 @@ export function ModePart({ chosen }: { chosen: Chosen }) {
   );
 }
 export const modeChip = (chosen: Chosen): Chip[] => (chosen.mode === "hard" ? [{ name: "Hard mode", clear: () => chosen.setMode("normal") }] : []);
-
-const CAMPAIGNS = ["Prophecies", "Factions", "Nightfall", "Eye of the North"];
 
 /** The filters for a campaign, a region and the map of the bar. */
 export function usePlaces({ address, set }: Chosen, maps: readonly MapOf[]) {
@@ -380,6 +379,8 @@ export function List<Row>(props: {
   /** The map viewer with all its places, if there are any. */
   map: (row: Row) => string | null;
   details: (row: Row) => string;
+  /** A click on a row opens its page, and not the map. */
+  opensDetails?: boolean;
   short: (row: Row) => Short;
   foot: string;
   empty: string;
@@ -405,7 +406,7 @@ export function List<Row>(props: {
   const by = (key: string) => chosen.set({ sort: sort === key ? `-${key}` : key === props.sort ? null : key });
   const open = (event: MouseEvent, row: Row) => {
     if ((event.target as Element).closest("a, button, input") || getSelection()?.toString()) return;
-    location.assign(props.map(row) ?? props.details(row));
+    location.assign((props.opensDetails ? null : props.map(row)) ?? props.details(row));
   };
   return (
     <section className="pane list" aria-label="List">

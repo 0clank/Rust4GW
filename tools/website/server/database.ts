@@ -10,8 +10,10 @@ import { shortName } from "../src/map-viewer/names";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
-import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type Ware } from "../src/site/data";
+import { QUEST_NAMES } from "../src/site/quests";
+import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type QuestKind, type QuestOf, type Ware } from "../src/site/data";
 import { floorOf, outlineOf } from "./outline";
+import { said, stepSaid } from "./quest-words";
 import { readStory } from "./story";
 
 type Row = Record<string, SqlValue>;
@@ -236,6 +238,14 @@ function readFoes(db: Database, maps: MapOf[]): Foes {
   return { skills, places, levels: byLevel, foes };
 }
 
+/** The parts of the addresses of all quests, by their names. */
+function questSlugs(db: Database): Map<string, string> {
+  const give = slugs();
+  return new Map(rows(db, "SELECT name FROM wiki_quest ORDER BY name").map((it) => [keyOf(it.name), give(String(it.name))]));
+}
+/** The wiki does not always write the same name with the same capitals. */
+const keyOf = (name: SqlValue | undefined) => String(name).toLowerCase();
+
 function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
   const pictures = readPictures(db);
   const { places, placeAt } = placesFrom(db, maps);
@@ -246,6 +256,7 @@ function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
   const wares = of("SELECT * FROM wiki_npc_ware ORDER BY npc, place");
   const costs = of("SELECT * FROM wiki_npc_ware_cost ORDER BY npc, place, item");
   const quests = of("SELECT * FROM wiki_npc_quest ORDER BY gives DESC, quest");
+  const pages = questSlugs(db);
   const spots = of("SELECT o.wiki_npc AS npc, n.map, n.x, n.y FROM npc_of_wiki o JOIN npc n ON n.id = o.npc ORDER BY n.map, n.id");
   const give = slugs();
   const known = rows(db, "SELECT * FROM wiki_npc ORDER BY name, id").map((it): NpcOf => {
@@ -266,7 +277,10 @@ function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
         gold: number(row.gold),
         costs: (paid.get(Number(row.place)) ?? []).map((cost) => [String(cost.item), Number(cost.amount)]),
       })),
-      quests: (quests.get(id) ?? []).map((row) => [String(row.quest), row.gives === 1]),
+      quests: (quests.get(id) ?? []).map((row): NpcOf["quests"][number] => {
+        const page = pages.get(keyOf(row.quest));
+        return page ? [String(row.quest), row.gives === 1, page] : [String(row.quest), row.gives === 1];
+      }),
       picture: pictures.get(String(it.source)) ?? null,
       source: String(it.source),
     };
@@ -290,6 +304,83 @@ function readNpcs(db: Database, maps: MapOf[]): Files["npcs"] {
     source: null,
   }));
   return { places, npcs: [...known, ...seen].sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+const KINDS_OF_QUESTS: Record<string, QuestKind> = { "Primary quest": "main", "Secondary quest": "side", Mission: "mission", "Mini-mission": "mission", "Festival quest": "festival" };
+
+/** Each reward as most pages write it: "gold" is "Gold". */
+function rewardNames(all: Row[]): (reward: SqlValue | undefined) => string {
+  const names = new Map<string, string>([["xp", "Experience"]]);
+  const spelled = Map.groupBy(all.map((it) => said(it.reward)), keyOf);
+  for (const [key, same] of spelled) {
+    if (names.has(key)) continue;
+    const counts = Map.groupBy(same, (it) => it);
+    names.set(key, [...counts].sort((a, b) => b[1].length - a[1].length)[0]![0]);
+  }
+  return (reward) => names.get(keyOf(said(reward)))!;
+}
+/** "Experience (when repeated)" has in its brackets who gets it. */
+function parted(it: Row): Row {
+  const [, reward, when] = /^(Experience|.+ points) [([](.+?)\.?[)\]]$/.exec(String(it.reward)) ?? [];
+  return reward ? { ...it, reward, only_if: it.only_if ?? when! } : it;
+}
+
+function readQuests(db: Database, maps: MapOf[], npcs: NpcOf[]): Files["quests"] {
+  const { places, placeAt } = placesFrom(db, maps);
+  const pages = questSlugs(db);
+  const of = (sql: string) => Map.groupBy(rows(db, sql), (it) => keyOf(it.quest));
+  const needs = of("SELECT * FROM wiki_quest_requirement ORDER BY quest, place");
+  const steps = of("SELECT * FROM wiki_quest_step ORDER BY quest, place");
+  const gives = rows(db, "SELECT * FROM wiki_quest_reward ORDER BY quest, place").filter((it) => it.reward !== "None").map(parted);
+  const nameOf = rewardNames(gives);
+  const rewards = Map.groupBy(gives, (it) => keyOf(it.quest));
+  const classes = of("SELECT * FROM wiki_quest_class ORDER BY quest, profession");
+  const story = of("SELECT * FROM wiki_main_quest");
+  // A page about the discussion of a page is no quest
+  const links = rows(db, "SELECT quest, next FROM wiki_quest_next ORDER BY quest, next").filter((it) => !/^Talk:/.test(`${it.quest}`) && !/^Talk:/.test(`${it.next}`));
+  const [after, before] = [Map.groupBy(links, (it) => keyOf(it.quest)), Map.groupBy(links, (it) => keyOf(it.next))];
+  const people = new Map<string, [string, boolean][]>();
+  for (const { slug, quests } of npcs) {
+    for (const [, isGiven, quest] of quests) if (quest) people.set(quest, [...(people.get(quest) ?? []), [slug, isGiven]]);
+  }
+  const locations = new Map(rows(db, "SELECT l.id, l.name FROM location l JOIN area a ON a.location = l.id").map((it) => [keyOf(it.name), it.id]));
+  const missions = new Map(maps.filter((it) => it.what === "mission").map((it) => [keyOf(it.name.replace(/ \(outpost\)$/, "")), it.id]));
+  /** Where a mission is. Some have the name of an area, which is another map. */
+  const placeOf = (name: string): number | null => {
+    const key = keyOf(name.replace(/ \(mission.*\)$/, ""));
+    const location = locations.get(key);
+    if (location === undefined) return null;
+    const { region, campaign } = places[placeAt(location)]!;
+    return places.push({ name: name.replace(/ \(mission.*\)$/, ""), map: missions.get(key) ?? null, region, campaign }) - 1;
+  };
+  const quests = rows(db, "SELECT * FROM wiki_quest ORDER BY name").map((it): QuestOf => {
+    const name = String(it.name);
+    const key = keyOf(name);
+    const all = (table: Map<string, Row[]>) => table.get(key) ?? [];
+    const [part] = all(story);
+    const slug = pages.get(key)!;
+    const kind = KINDS_OF_QUESTS[String(it.kind)] ?? "side";
+    return {
+      slug,
+      name,
+      kind,
+      campaign: text(it.campaign) ?? text(part?.campaign),
+      story: part ? { campaign: String(part.campaign), chapter: String(part.chapter), place: Number(part.place) } : null,
+      classes: all(classes).map((row) => String(row.profession)),
+      isRepeatable: it.is_repeatable === 1,
+      isAlone: it.is_alone === 1,
+      isMaster: it.is_master === 1,
+      needs: all(needs).map((row) => ({ kind: String(row.kind), text: said(row.needs) })),
+      before: all(before).map((row) => String(row.quest)),
+      after: all(after).map((row) => String(row.next)),
+      steps: all(steps).map((row) => stepSaid(row.step)),
+      rewards: all(rewards).map((row): QuestOf["rewards"][number] => (row.only_if === null ? [nameOf(row.reward), Number(row.amount)] : [nameOf(row.reward), Number(row.amount), String(row.only_if)])),
+      npcs: (people.get(slug) ?? []).sort((a, b) => Number(b[1]) - Number(a[1])),
+      place: kind === "mission" ? placeOf(name) : null,
+      source: String(it.source),
+    };
+  });
+  return { places, quests };
 }
 
 function readItems(db: Database, npcs: NpcOf[]): ItemOf[] {
@@ -380,18 +471,18 @@ export const readDatabase = (home: string): Promise<Files> => withWorld(home, fi
 function filesFrom(db: Database, world: World): Files {
   const maps = readMaps(db, world);
   const npcs = readNpcs(db, maps);
-  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), runs: readRuns(db), story: readStory(db) };
+  const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), quests: readQuests(db, maps, npcs.npcs), runs: readRuns(db), story: readStory(db) };
   return { ...all, names: namesOf(all), start: startOf(db, all) };
 }
 
 /** The map on the start page. */
 const EXAMPLE = "wajjun-bazaar";
 
-function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, runs }: Omit<Files, "names" | "start">): Files["start"] {
+function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, quests, runs }: Omit<Files, "names" | "start">): Files["start"] {
   const { id, slug, name } = maps.find((it) => it.slug === EXAMPLE) ?? maps[0]!;
   const byId = new Map(maps.map((it) => [it.id, it]));
   return {
-    counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length },
+    counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length, quests: quests.quests.length },
     map: { id, slug, name, foes: foes.foes.flatMap((foe) => foe.spots.filter(([map, hard]) => map === id && hard === 1).map(([, , , x, y]): [number, number] => [x, y])) },
     farms: ranked(mapRows(farmsOf(runs.runs, byId), byId, null), "gold").slice(0, 5).map((it): [string, number] => [byId.get(it.maps[0]!)!.name, Math.round((it.gold ?? 0) * 10) / 10]),
     skills: rows(db, "SELECT id, name, profession, elite FROM skill WHERE list != 'monster' ORDER BY id").map((it) => [Number(it.id), String(it.name), text(it.profession), it.elite === 1 ? 1 : 0]),
@@ -401,7 +492,7 @@ function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, runs }
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the search goes by. */
-function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start">): Found[] {
+function namesOf({ maps, foes, items, npcs, pets, quests }: Omit<Files, "names" | "start">): Found[] {
   const elites = foes.skills.filter((it) => it.elite && it.isForPlayers);
   return [
     ...maps.maps.map((it): Found => ["map", it.slug, it.name, [capital(it.what ?? "map"), it.region].filter(Boolean).join(", ")]),
@@ -410,6 +501,7 @@ function namesOf({ maps, foes, items, npcs, pets }: Omit<Files, "names" | "start
     ...items.items.map((it): Found => ["item", it.slug, it.name, it.kind ? capital(it.kind === "unique" ? "unique item" : it.kind) : "Item"]),
     ...pets.pets.map((it): Found => ["pet", it.slug, it.name, `Pet, ${it.family}`]),
     ...npcs.npcs.map((it): Found => ["npc", it.slug, it.name, capital(it.services[0] ?? "NPC")]),
+    ...quests.quests.map((it): Found => ["quest", it.slug, it.name, [QUEST_NAMES[it.kind].one, it.campaign].filter(Boolean).join(", ")]),
   ];
 }
 

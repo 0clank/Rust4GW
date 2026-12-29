@@ -147,7 +147,8 @@ export interface NpcOf {
   /** Where it was recorded: the map, X and Y. */
   spots: [map: number, x: number, y: number][];
   wares: Ware[];
-  quests: [name: string, gives: boolean][];
+  /** Its quests, and whether one gets them there. Without a page of ours, `slug` is missing. */
+  quests: [name: string, gives: boolean, slug?: string][];
   picture: string | null;
   source: string | null;
 }
@@ -179,6 +180,41 @@ export interface Pets {
   places: PlaceOf[];
   evolutions: { name: string; health: number; damage: [least: number, most: number] }[];
   pets: PetOf[];
+}
+
+export const QUEST_KINDS = ["main", "side", "mission", "festival"] as const;
+export type QuestKind = (typeof QUEST_KINDS)[number];
+
+export interface QuestOf {
+  slug: string;
+  name: string;
+  kind: QuestKind;
+  campaign: string | null;
+  /** Its part of the main story of a campaign, and its place in the order of that. */
+  story: { campaign: string; chapter: string; place: number } | null;
+  /** The only classes that it is for. Without any, it is for all. */
+  classes: string[];
+  isRepeatable: boolean;
+  /** Without a party. */
+  isAlone: boolean;
+  /** The game calls it difficult. */
+  isMaster: boolean;
+  needs: { kind: string; text: string }[];
+  /** The names of the quests and missions before and after it. A few of them are no quests, and have no page. */
+  before: string[];
+  after: string[];
+  steps: string[];
+  rewards: [what: string, amount: number, onlyIf?: string][];
+  /** Who has to do with it, by their place in the list of NPCs. */
+  npcs: [npc: string, gives: boolean][];
+  /** Where a mission is, by its place in `places`. Quests begin where somebody gives them. */
+  place: number | null;
+  source: string;
+}
+
+export interface Quests {
+  places: PlaceOf[];
+  quests: QuestOf[];
 }
 
 export const RARITIES = ["white", "blue", "purple", "gold", "green"] as const;
@@ -225,14 +261,14 @@ export interface Floor {
   runs: number[];
 }
 
-export type FoundKind = "map" | "foe" | "elite" | "item" | "pet" | "npc";
+export type FoundKind = "map" | "foe" | "elite" | "item" | "pet" | "npc" | "quest";
 
 /** What the search knows of one thing: its kind, its part of the address, its name, and some words that tell it from others. */
 export type Found = [kind: FoundKind, slug: string, name: string, about: string];
 
 /** What the start page shows of the database. */
 export interface Start {
-  counts: { maps: number; foes: number; items: number; pets: number; npcs: number };
+  counts: { maps: number; foes: number; items: number; pets: number; npcs: number; quests: number };
   /** An example for a picture: where its foes stand in hard mode. */
   map: { id: number; slug: string; name: string; foes: [x: number, y: number][] };
   /** The farms with the most gold items, and how many in an hour. */
@@ -248,6 +284,7 @@ export interface Files {
   items: Items;
   npcs: Npcs;
   pets: Pets;
+  quests: Quests;
   runs: Runs;
   /** The main quests and missions of the campaigns. */
   story: Story;

@@ -12,8 +12,15 @@ import { foeRows, gotOf, npcRows, onMaps, spotsIn, TRADES } from "./model";
 import { mapOfNpc, NpcTile, skillsByName, type NpcFiles } from "./npcs";
 import { detailsOf, kindOf, listed, several, some } from "./words";
 
-/** The ground around somebody, with the foes that drop what they take. */
-function Around({ map, name, at, foes }: { map: MapOf; name: string; at: readonly Point[]; foes: readonly Point[] }) {
+interface Person {
+  name: string;
+  at: readonly Point[];
+}
+
+const NO_FOES: readonly Point[] = [];
+
+/** The ground around somebody, with the foes that drop what they take. The first one stands out. */
+export function Around({ map, people, foes = NO_FOES }: { map: MapOf; people: readonly Person[]; foes?: readonly Point[] }) {
   const outline = useOutline(map.id, map.hasGround);
   const ground = useMemo(
     () =>
@@ -28,21 +35,24 @@ function Around({ map, name, at, foes }: { map: MapOf; name: string; at: readonl
   if (!outline) return <div className="board" />;
   return (
     <Board
-      label={`Where ${name} stands on ${map.name}`}
+      label={people.length > 0 ? `Where ${listed(people.map((it) => it.name))} ${people.length === 1 ? "stands" : "stand"} on ${map.name}` : map.name}
       area={outline}
       ground={ground}
       marks={({ at: place }) =>
-        at.map(([x, y]) => {
-          const [left, top] = place(x, y);
-          return (
-            <g key={`${x} ${y}`} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
-              <path className="person" d="M0-8 8 0 0 8-8 0z" />
-              <text x={12} y={5}>
-                {name}
-              </text>
-            </g>
-          );
-        })
+        people
+          .flatMap(({ name, at }, index) => at.map(([x, y]) => ({ name, x, y, isFirst: index === 0 })))
+          .reverse()
+          .map(({ name, x, y, isFirst }) => {
+            const [left, top] = place(x, y);
+            return (
+              <g key={`${name} ${x} ${y}`} transform={`translate(${Math.round(left)} ${Math.round(top)})`}>
+                <path className={isFirst ? "person" : "person is-other"} d="M0-8 8 0 0 8-8 0z" />
+                <text x={12} y={5}>
+                  {name}
+                </text>
+              </g>
+            );
+          })
       }
     />
   );
@@ -77,13 +87,13 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
   const at = shown ? npc.spots.filter(([map]) => map === shown.map.id).map(([, x, y]): Point => [x, y]) : [];
   const others = takes ? rows.filter((it) => it !== row && it.npc.wares.some((ware) => ware.kind === "collector" && ware.costs.some(([item]) => item === takes[0]))) : [];
   const near = shown ? rows.filter((it) => it !== row && TRADES.includes(it.npc.kind) && it.where.maps.has(shown.map.id)) : [];
-  const gives = npc.quests.filter(([, gives]) => gives).map(([name]) => name);
-  const inOthers = npc.quests.filter(([, gives]) => !gives).map(([name]) => name);
+  // Those that begin here come first
+  const quests = [...npc.quests].sort((a, b) => Number(b[1]) - Number(a[1]));
   const item = takes && items.get(takes[0]);
   const showFoes = item && linkTo("map-viewer", null, { drops: item.slug, map: here.length > 0 ? shown?.map.slug : null, mode });
   const services = npc.services.filter((it) => it !== npc.kind && it.toLowerCase() !== one.toLowerCase());
   const about = [
-    `${one || (services[0] ? capital(services[0]) : gives.length > 0 ? "Gives quests" : "Somebody")}${names.length > 0 ? ` in ${some(names, 2)}` : ""}.`,
+    `${one || (services[0] ? capital(services[0]) : quests[0]?.[1] ? "Gives quests" : "Somebody")}${names.length > 0 ? ` in ${some(names, 2)}` : ""}.`,
     takes ? `Takes ${several(takes[1], takes[0])} for one thing.` : "",
   ].join(" ");
   const everywhere = onMaps(maps, dropping.map(([map]) => map));
@@ -156,8 +166,8 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
           <Pane title={npc.quests.length > 0 ? "Quests" : "What is known"}>
             {npc.quests.length > 0 ? (
               <ul className="links">
-                <Some all={[...gives.map((it) => [it, true] as const), ...inOthers.map((it) => [it, false] as const)]} most={14} what="quests">
-                  {([name, isGiven]) => <Line key={name} name={name} right={isGiven ? "gives it" : "is part of it"} />}
+                <Some all={quests} most={14} what="quests">
+                  {([name, isGiven, page]) => <Line key={name} href={page && linkTo("quests", page)} name={name} right={isGiven ? "gives it" : "is part of it"} />}
                 </Some>
               </ul>
             ) : (
@@ -184,7 +194,7 @@ export function NpcPage({ files, chosen, slug }: { files: NpcFiles; chosen: Chos
         foot={here.length > 0 && takes ? <span className="with-dot is-foe">{`${count(here.length, "foe")} that can drop ${several(2, takes[0]).slice(2)}`}</span> : undefined}
       >
         {shown ? (
-          <Around map={shown.map} name={npc.name} at={at} foes={here} />
+          <Around map={shown.map} people={[{ name: npc.name, at }]} foes={here} />
         ) : (
           <p className="empty">{names.length > 0 ? `Nobody has recorded the place yet. The wiki names ${listed(names)}.` : "The wiki names no map."}</p>
         )}

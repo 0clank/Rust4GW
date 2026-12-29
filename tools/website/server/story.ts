@@ -1,15 +1,13 @@
 // The main quests and missions of world/world.db for the page of the campaign.
 
 import type { Database, SqlValue } from "sql.js";
-import { CAMPAIGNS, type Chapter, type Story } from "../src/campaign/story";
+import type { Chapter, Story } from "../src/campaign/story";
 import { slugOf } from "../src/site/data";
+import { CAMPAIGNS } from "../src/site/quests";
+import { stepSaid } from "./quest-words";
 
 /** The wiki says what a page is about if something else has the same name: "Ruins of Surmia (quest)". */
 const plain = (name: string) => name.replace(/ \((\w+ )?quest\)$/, "");
-/** What editors of the wiki add to the words of the game. */
-const withoutSic = (step: string) => step.replace(/ ?\[ ?sic ?\]/g, "");
-/** "You have [5] group[s] left", as the wiki writes numbers that change. */
-const clean = (step: string) => withoutSic(step).replace(/\[s\]/g, "s").replace(/\[(\d+)\]/g, "$1").replace(/\[(\d+)\.{2,3}(\d+)\]/g, "$1 to $2").trim();
 
 function rowsOf(db: Database, sql: string): Record<string, SqlValue>[] {
   const [answer] = db.exec(sql);
@@ -32,7 +30,7 @@ export function readStory(db: Database): Story {
         slug: slugOf(String(it.name)),
         name: plain(String(it.name)),
         isMission: it.kind === "Mission",
-        steps: (steps.get(String(it.name).toLowerCase()) ?? []).map((row) => clean(String(row.step))),
+        steps: (steps.get(String(it.name).toLowerCase()) ?? []).map((row) => stepSaid(row.step)),
         profession: it.profession === null ? null : String(it.profession).toLowerCase(),
         isNative: it.is_native === null ? null : it.is_native === 1,
         onlyIf: it.only_if === null ? null : String(it.only_if),

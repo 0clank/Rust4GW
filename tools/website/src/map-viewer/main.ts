@@ -1,11 +1,12 @@
 import initSqlJs from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import { putBar } from "../site/bar";
-import type { MapOf } from "../site/data";
+import { slugOf, type MapOf } from "../site/data";
 import { load as loadData } from "../site/load";
 import { loadMeasured, loadOverview } from "../measured/measured";
 import { keep, readKept } from "../site/kept";
 import { linkTo, readNow, remember, setAddress, setNow } from "../site/now";
+import { CAMPAIGNS } from "../site/quests";
 import { LETTERS } from "../site/words";
 import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
@@ -21,7 +22,7 @@ import { COLORS, HEXAGON, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitN
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { OUTPOSTS, OUTPOST_KINDS, type OutpostKind } from "./outposts";
 import { questsOf, type Told } from "./quests";
-import { CAMPAIGNS, CLASSES, canBegin, wayOf } from "./story";
+import { CLASSES, canBegin, wayOf } from "./story";
 import { waresOf, type List } from "./wares";
 import { World, type Foe, type GameMap, type Group, type Point } from "./world";
 
@@ -760,7 +761,8 @@ function questRow(quest: Told, more: HTMLElement[] = []): HTMLElement {
     all.append(...rows.map((row) => element("div", row)));
     facts.append(element("dt", title), all);
   }
-  one.append(summary, facts, ...more, ...(quest.source ? [pageOf(quest.source)] : []));
+  // Whatever the wiki has a page for, we have one for too
+  one.append(summary, facts, ...more, ...(quest.source ? [linkOf(linkTo("quests", slugOf(quest.name)), "Everything about it"), pageOf(quest.source)] : []));
   return one;
 }
 
@@ -843,10 +845,16 @@ get("story-open").addEventListener("click", () => {
 });
 
 function pageOf(source: string): HTMLElement {
-  const link = element("a", "Its page in the wiki") as HTMLAnchorElement;
-  link.href = source;
+  const line = linkOf(source, "Its page in the wiki");
+  const link = line.firstElementChild as HTMLAnchorElement;
   link.target = "_blank";
   link.rel = "noreferrer";
+  return line;
+}
+
+function linkOf(address: string, words: string): HTMLElement {
+  const link = element("a", words) as HTMLAnchorElement;
+  link.href = address;
   const line = element("p");
   line.append(link);
   return line;

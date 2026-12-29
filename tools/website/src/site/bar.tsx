@@ -27,6 +27,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   items: "bag",
   pets: "paw",
   npcs: "user",
+  quests: "quest",
 };
 
 const initial = (name: string) => [...name][0]?.toUpperCase() ?? "";

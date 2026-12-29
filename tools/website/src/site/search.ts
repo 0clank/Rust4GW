@@ -1,4 +1,4 @@
-// One search for everything: maps, foes, elite skills, items, pets and NPCs.
+// One search for everything: maps, foes, elite skills, items, pets, NPCs and quests.
 
 import type { Found, FoundKind } from "./data";
 import { linkTo } from "./now";
@@ -12,6 +12,7 @@ export const KINDS: Record<FoundKind, { name: string; one: string; tool: ToolKey
   item: { name: "Items", one: "item", tool: "items" },
   pet: { name: "Pets", one: "pet", tool: "pets" },
   npc: { name: "NPCs", one: "NPC", tool: "npcs" },
+  quest: { name: "Quests", one: "quest", tool: "quests" },
 };
 const shown = Object.values(KINDS);
 
@@ -31,6 +32,7 @@ export function addressOf([kind, slug]: Found): string {
     case "item": return linkTo("items", slug);
     case "pet": return linkTo("pets", slug);
     case "npc": return linkTo("npcs", slug);
+    case "quest": return linkTo("quests", slug);
   }
 }
 

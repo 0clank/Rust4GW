@@ -30,8 +30,6 @@ export interface Story {
   campaigns: Campaign[];
 }
 
-export const CAMPAIGNS = ["Prophecies", "Factions", "Nightfall", "Eye of the North"];
-
 /**
  * The routes of bots/campaign that play a quest with another name, or more than one quest. All others are called as their quest or
  * mission. A quest without a route here and without one of its name is not played by any of our bots yet.

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { capturesOf } from "../src/database/captures";
-import { ATTRIBUTES, fightsLike, foeRows, gotOf, isFor, isWantedFoe, isWantedItem, isWantedNpc, itemRows, namesOf, npcRows, onMaps, type WantedFoe, type WantedItem, type WantedNpc } from "../src/database/model";
+import { ATTRIBUTES, byStory, fightsLike, foeRows, gotOf, isFor, isWantedFoe, isWantedItem, isWantedNpc, isWantedQuest, itemRows, namesOf, npcRows, onMaps, questRows, rewardKind, type WantedFoe, type WantedItem, type WantedNpc, type WantedQuest } from "../src/database/model";
 import { armorOf, healthOf } from "../src/database/strength";
-import { detailsOf, several, some } from "../src/database/words";
-import type { FoeOf, Foes, ItemOf, MapOf, NpcOf, PetOf, Ware } from "../src/site/data";
+import { alsoGives, detailsOf, rewardWords, several, some, stepOf } from "../src/database/words";
+import type { FoeOf, Foes, ItemOf, MapOf, NpcOf, PetOf, PlaceOf, QuestOf, Ware } from "../src/site/data";
 
 const map = (id: number, name: string, region: string, campaign = "Factions"): MapOf => ({
   id, name, region, campaign, slug: name.toLowerCase(), what: "area", continent: "cantha", foes: { normal: 0, hard: 0 }, hasGround: true, at: [0, 0],
@@ -118,6 +118,79 @@ test("weapon and class have to fit the same thing", () => {
   expect(found({ takes: "Idol" })).toEqual(["Kegai"]);
   expect(found({ givesQuests: true })).toEqual(["Guard"]);
   expect(rows[0]!.takes).toEqual(["Idol", 5]);
+});
+
+const quest = (name: string, more: Partial<QuestOf> = {}): QuestOf => ({
+  slug: name.toLowerCase(), name, kind: "side", campaign: "Factions", story: null, classes: [], isRepeatable: false, isAlone: false, isMaster: false,
+  needs: [], before: [], after: [], steps: [], rewards: [], npcs: [], place: null, source: "", ...more,
+});
+const story = (chapter: string, place = 0, campaign = "Factions") => ({ campaign, chapter, place });
+const learnable = new Map([["Healing Breeze", 1]]);
+const anyQuest: WantedQuest = { ...anyPlace, text: "", kind: null, profession: null, reward: null, isRepeatable: false, isAlone: false, isMaster: false };
+
+test("a quest begins where its giver stands in that part of the story", () => {
+  const places: PlaceOf[] = [
+    { name: "Bazaar", map: 1, region: "Kaineng City", campaign: "Factions" },
+    { name: "Forest", map: 3, region: "Echovald Forest", campaign: "Factions" },
+    { name: "Coast", map: 4, region: "Istan", campaign: "Nightfall" },
+    { name: "Another Quest", map: null, region: null, campaign: null },
+    { name: "Tunnels", map: 2, region: "Kaineng City", campaign: "Factions" },
+    { name: "Lakeside County", map: null, region: "Ascalon (pre-Searing)", campaign: "Prophecies" },
+    { name: "Old Ascalon", map: null, region: "Ascalon", campaign: "Prophecies" },
+  ];
+  const npc = { slug: "togo", name: "Togo", places: [[0], [1], [2], [3], [4, "only during The Raid"], [5], [6]], spots: [[1, 5, 5], [2, 7, 7]], quests: [], services: [], wares: [] } as unknown as NpcOf;
+  const names = (more: Partial<QuestOf>) => questRows({ places, quests: [quest("One", { npcs: [["togo", true]], ...more })] }, { places, npcs: [npc] }, maps, learnable)[0]!.names;
+  expect(names({})).toEqual(["Bazaar", "Forest"]);
+  expect(names({ story: story("Echovald Forest, one of two ways") })).toEqual(["Forest"]);
+  expect(names({ campaign: "Nightfall" })).toEqual(["Coast"]);
+  expect(names({ campaign: "Prophecies" })).toEqual(["Old Ascalon"]);
+  expect(names({ campaign: "Prophecies", needs: [{ kind: "other", text: "Character in pre-Searing" }] })).toEqual(["Lakeside County"]);
+  // The wiki knows nothing that fits, so all places are left but those of other quests
+  expect(names({ campaign: "Eye of the North" })).toEqual(["Bazaar", "Forest", "Coast", "Old Ascalon"]);
+});
+
+test("quests are found by their campaign, class, reward and what they say", () => {
+  const quests = [
+    quest("Heal", { classes: ["monk"], rewards: [["Healing Breeze", 1, "monk"], ["Experience", 500]], steps: ["Talk to the monk."] }),
+    quest("Extra", { campaign: "Nightfall", rewards: [["Skill Point", 1, "Reforged Mode only"], ["Koss joins your party", 1]], isRepeatable: true }),
+    quest("Wall", { kind: "mission", place: 0 }),
+  ];
+  const rows = questRows({ quests, places: [{ name: "Wall", map: 1, region: "Kaineng City", campaign: "Factions" }] }, { npcs: [], places: [] }, maps, learnable);
+  const found = (wanted: Partial<WantedQuest>) => rows.filter((it) => isWantedQuest(it, { ...anyQuest, ...wanted })).map((it) => it.quest.name);
+  expect(found({ campaign: "Factions" })).toEqual(["Heal", "Wall"]);
+  expect(found({ profession: "monk" })).toEqual(["Heal"]);
+  expect(found({ reward: "skill" })).toEqual(["Heal"]);
+  // What only the Reforged Mode gives does not count
+  expect(found({ reward: "points" })).toEqual([]);
+  expect(found({ reward: "hero" })).toEqual(["Extra"]);
+  expect(found({ region: "Kaineng City" })).toEqual(["Wall"]);
+  expect(found({ map: 1, kind: "mission" })).toEqual(["Wall"]);
+  expect(found({ isRepeatable: true })).toEqual(["Extra"]);
+  expect(found({ text: "the MONK" })).toEqual(["Heal"]);
+  expect(rows[0]).toMatchObject({ experience: 500, gold: 0 });
+});
+
+test("the story of a campaign comes before its other quests, and campaigns in the order they came out", () => {
+  const quests = [quest("B"), quest("Second", { story: story("Kaineng City", 2) }), quest("A"), quest("First", { story: story("Kaineng City", 1) }), quest("Old", { campaign: "Prophecies" }), quest("Any", { campaign: null })];
+  const rows = questRows({ quests, places: [] }, { npcs: [], places: [] }, maps, learnable);
+  expect(rows.sort(byStory).map((it) => it.quest.name)).toEqual(["Old", "First", "Second", "A", "B", "Any"]);
+});
+
+test("rewards are told by what they are", () => {
+  const kinds = ["Healing Breeze", "Attribute Points", "Hero: Vekk", "Norn reputation points", "Luxon Faction", "Deadly Cesta (Truncheon skin)", "You gain 5 Norn reputation points for killing your foe"].map((it) => rewardKind(it, learnable));
+  expect(kinds).toEqual(["skill", "points", "hero", "title", "faction", "item", "other"]);
+  expect([rewardWords("Experience", 3000, "experience"), rewardWords("Luxon Faction", 500, "faction"), rewardWords("Lockpick", 2, "item"), rewardWords("Deadly Cesta (Truncheon skin)", 1, "item")]).toEqual(["3,000 experience", "500 Luxon Faction", "2 Lockpicks", "Deadly Cesta"]);
+  expect(alsoGives({ rewards: [["Gold", 50], ["Healing Breeze", 1, "monk"], ["Belt Pouch", 1], ["Ruby", 1, "Reforged Mode only"]] }, learnable)).toBe("Belt Pouch and Skills for each class");
+});
+
+test("steps lose the marks of the quest log", () => {
+  expect(["*BONUS* Win.", "* BONUS * Win.", "*BONUS*: Win.", "Bonus Objective: Win.", "ADDED: Win.", "ADDED. Win.", "*OPTIONAL* Win.", "Bonus rooms open.", "Win the BONUS."].map(stepOf)).toEqual([
+    ...Array.from({ length: 4 }, () => ({ text: "Win.", mark: "Bonus" })),
+    ...Array.from({ length: 2 }, () => ({ text: "Win.", mark: "Comes later" })),
+    { text: "Win.", mark: "Optional" },
+    { text: "Bonus rooms open.", mark: null },
+    { text: "Win the BONUS.", mark: null },
+  ]);
 });
 
 test("pets with another speed do not fight the same", () => {

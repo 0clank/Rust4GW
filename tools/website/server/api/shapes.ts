@@ -1,6 +1,7 @@
 // What the public API answers. The documentation is made of this too, so each description is for people who have never seen this program.
 
 import { z } from "zod";
+import { QUEST_KINDS } from "../../src/site/data.ts";
 
 const text = z.string();
 const maybe = text.nullable();
@@ -100,7 +101,28 @@ export const npc = npcRow.extend({
       costs: z.array(z.strictObject({ item: text, amount: whole })),
     }),
   ),
-  quests: z.array(z.strictObject({ name: text, gives: z.boolean().describe("Whether one gets it there") })),
+  quests: z.array(z.strictObject({ slug: maybe.describe("Nothing if there is no page about it"), name: text, gives: z.boolean().describe("Whether one gets it there") })),
+  source,
+});
+
+export const questRow = named.extend({
+  kind: z.enum(QUEST_KINDS),
+  campaign: maybe,
+  classes: z.array(text).describe("The only classes that it is for. Without any, it is for all"),
+  repeatable: z.boolean(),
+  page,
+});
+export const quest = questRow.extend({
+  story: z.strictObject({ campaign: text, chapter: text, place: whole.describe("In the order of the main quests and missions of the campaign") }).nullable().describe("Only of what belongs to the main story"),
+  alone: z.boolean().describe("Whether one has to go without a party"),
+  difficult: z.boolean().describe("Whether the game says so"),
+  needs: z.array(z.strictObject({ kind: text.describe("`profession`, `character`, `level`, `campaign`, `hero` or `other`"), text })),
+  before: z.array(text).describe("The names of the quests and missions that come before it"),
+  after: z.array(text).describe("The names of those that follow on it"),
+  steps: z.array(text).describe("What the quest log says"),
+  rewards: z.array(z.strictObject({ what: text, amount: whole, onlyIf })),
+  place: place.nullable().describe("Where a mission is. Quests begin where somebody gives them"),
+  npcs: z.array(named.extend({ gives: z.boolean().describe("Whether one gets it there") })),
   source,
 });
 

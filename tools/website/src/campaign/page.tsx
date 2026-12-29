@@ -13,6 +13,7 @@ import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import type { OneOfOurs } from "../community/routes";
 import { Choice, useChosen, useFiles, Waiting } from "../database/frame";
+import { stepOf } from "../database/words";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
 import { linkTo } from "../site/now";
@@ -143,13 +144,6 @@ function Chapters({ chapters, profession, part, isDrawn, link }: { chapters: Cha
   );
 }
 
-/** What the quest log puts in front of some steps. */
-const KINDS = [
-  { name: "Bonus", of: /^\*\s*bonus\s*\*\s*/i },
-  { name: "Optional", of: /^\*\s*optional\s*\*\s*/i },
-  { name: "Later", of: /^added:\s*/i },
-];
-
 function Step(props: { part: StoryPart; campaign: Campaign; number: number; before: StoryPart | undefined; after: StoryPart | undefined; link: (it: StoryPart) => string; maps: readonly MapOf[] }) {
   const { part, campaign, number, before, after, link, maps } = props;
   const [played, setPlayed] = useState<OneOfOurs[] | null>(null);
@@ -164,6 +158,10 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
     <section className="pane story-step">
       <div className="head">
         <h1>{part.name}</h1>
+        <a className="button" href={linkTo("quests", part.slug)}>
+          <Sign of="quest" size={15} />
+          About the {part.isMission ? "mission" : "quest"}
+        </a>
       </div>
       <p className="about">
         Step {number} of {campaign.name}, {part.isMission ? "a mission" : "a quest"} in the chapter "{chapter.name}".{condition && ` ${condition}.`}
@@ -172,15 +170,12 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
         <>
           <h2>What to do</h2>
           <ol className="todo">
-            {part.steps.map((it, at) => {
-              const kind = KINDS.find(({ of }) => of.test(it));
-              return (
-                <li key={at}>
-                  {kind && <b>{kind.name}: </b>}
-                  {kind ? it.replace(kind.of, "") : it}
-                </li>
-              );
-            })}
+            {part.steps.map(stepOf).map(({ text, mark }, at) => (
+              <li key={at}>
+                {mark && <b>{mark}: </b>}
+                {text}
+              </li>
+            ))}
           </ol>
         </>
       )}

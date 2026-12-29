@@ -6,7 +6,7 @@ import type { Facts, Skill } from "../../src/build-editor/facts.ts";
 import type { Board, Place, PlaceRow } from "../../src/leaderboard/leaderboard.ts";
 import { SIZES, type Overall, type OverallBoard } from "../../src/leaderboard/overall.ts";
 import { linkToBest, nameOfPlace, slugOfPlace } from "../../src/leaderboard/words.ts";
-import { slugOf, type Files, type Floor, type FoeOf, type Group, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf } from "../../src/site/data.ts";
+import { slugOf, type Files, type Floor, type FoeOf, type Group, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type QuestOf } from "../../src/site/data.ts";
 import { fileAddress, itemAddress, pictureAddress } from "../../src/site/wiki.ts";
 import * as shapes from "./shapes.ts";
 
@@ -35,7 +35,7 @@ export class NotThere extends Error {}
 export interface Endpoint {
   /** With `{…}` for what one fills in. */
   path: string;
-  group: "Maps" | "Foes" | "Items" | "NPCs" | "Pets" | "Skills" | "Leaderboards";
+  group: "Maps" | "Foes" | "Items" | "NPCs" | "Pets" | "Quests" | "Skills" | "Leaderboards";
   what: string;
   /** What `{…}` is. */
   about?: string;
@@ -123,6 +123,7 @@ const petOf = ({ origin }: Asked, places: readonly PlaceOf[], it: PetOf): z.infe
   picture: inWiki(it.picture),
   page: `${origin}/pets/${it.slug}`,
 });
+const questRow = ({ origin }: Asked, it: QuestOf): z.infer<typeof shapes.questRow> => ({ slug: it.slug, name: it.name, kind: it.kind, campaign: it.campaign, classes: it.classes, repeatable: it.isRepeatable, page: `${origin}/quests/${it.slug}` });
 const skillRow = (it: Skill): z.infer<typeof shapes.skillRow> => ({
   id: it.id,
   slug: slugOf(it.name),
@@ -359,7 +360,7 @@ export const ENDPOINTS: readonly Endpoint[] = [
         places: it.places.map(([at, onlyIf]) => ({ ...places[at]!, onlyIf: onlyIf ?? null })),
         spots: it.spots.map(([map, x, y]) => ({ map, x, y })),
         wares: it.wares.map(({ costs, ...ware }) => ({ ...ware, costs: costs.map(([item, amount]) => ({ item, amount })) })),
-        quests: it.quests.map(([name, gives]) => ({ name, gives })),
+        quests: it.quests.map(([name, gives, slug]) => ({ slug: slug ?? null, name, gives })),
         source: it.source,
       };
     },
@@ -386,6 +387,53 @@ export const ENDPOINTS: readonly Endpoint[] = [
     async answer(asked, key) {
       const { pets, places } = await asked.from.file("pets");
       return petOf(asked, places, found(pets, key, "pet"));
+    },
+  }),
+  list({
+    path: "/quests",
+    group: "Quests",
+    what: "All quests and missions",
+    query: { q, kind: word("`main`, `side`, `mission` or `festival`"), campaign: word("Such as `factions`"), profession: word("Only those for this class, such as `monk`"), reward: word("The slug of a skill or an item that one gets for it") },
+    shape: shapes.questRow,
+    example: "/quests?kind=main&campaign=factions",
+    async answer(asked, _, query) {
+      const { quests } = await asked.from.file("quests");
+      return quests
+        .filter(
+          (it) =>
+            has(it.name, query.q) &&
+            same(it.kind, query.kind) &&
+            same(it.campaign, query.campaign) &&
+            (query.profession === undefined || it.classes.some((one) => same(one, query.profession))) &&
+            (query.reward === undefined || it.rewards.some(([what]) => same(what, query.reward))),
+        )
+        .map((it) => questRow(asked, it));
+    },
+  }),
+  one({
+    path: "/quests/{quest}",
+    group: "Quests",
+    what: "One quest or mission: what to do, what one gets, and what comes next",
+    about: "The slug of a quest",
+    shape: shapes.quest,
+    example: "/quests/track-down-panaku",
+    async answer(asked, key) {
+      const [{ quests, places }, { npcs }] = await Promise.all([asked.from.file("quests"), asked.from.file("npcs")]);
+      const it = found(quests, key, "quest");
+      return {
+        ...questRow(asked, it),
+        story: it.story,
+        alone: it.isAlone,
+        difficult: it.isMaster,
+        needs: it.needs,
+        before: it.before,
+        after: it.after,
+        steps: it.steps,
+        rewards: it.rewards.map(([what, amount, onlyIf]) => ({ what, amount, onlyIf: onlyIf ?? null })),
+        place: it.place === null ? null : places[it.place]!,
+        npcs: it.npcs.map(([slug, gives]) => ({ slug, name: npcs.find((one) => one.slug === slug)?.name ?? slug, gives })),
+        source: it.source,
+      };
     },
   }),
   list({

@@ -204,10 +204,34 @@ export const TripsPreview = () => (
   </div>
 );
 
+const STORY: [number: number, name: string, isMission?: true][] = [[14, "Mayhem in the Market"], [15, "Welcome to Cantha"], [16, "Vizunah Square", true], [17, "Finding The Oracle"], [18, "Closer to the Stars"], [19, "Nahpui Quarter", true]];
+
+/** Some steps of Factions, with a flag at the missions. */
+export const StoryPreview = () => (
+  <div className="story-steps">
+    {STORY.map(([number, name, isMission]) => (
+      <span key={number}>
+        <i>{number}</i>
+        <b>{name}</b>
+        {isMission && <Sign of="flag" size={15} />}
+      </span>
+    ))}
+  </div>
+);
+
 const CLASSES = ["ranger", "assassin", "monk", "necromancer", "warrior", "elementalist"];
 const ITEMS: [name: string, kind: string | null][] = [["Plague Idol", null], ["Jade Bracelet", null], ["Sapphire", "rare material"], ["Warden Horn", null], ["Naga Skin", null], ["Putrid Cyst", null]];
 const PETS = ["cat", "bird", "reptile", "bear", "wolf-or-dog", "rat-or-boar"];
 const NPCS: [kind: string, sign: Glyph][] = [["collector", "swap"], ["merchant", "bag"], ["weapons", "swords"], ["armor", "cloth"], ["dyes", "flesh"], ["materials", "gem"]];
+
+const QUESTS: [kind: string, sign: Glyph][] = [["quest-main", "quest"], ["quest-mission", "flag"], ["quest-side", "quest"], ["reward-gold", "coins"], ["reward-experience", "spark"], ["reward-hero", "team"]];
+
+const tilesOf = (all: [kind: string, sign: Glyph][]) =>
+  all.map(([kind, sign]) => (
+    <span key={kind} className={`npc-tile is-${kind}`}>
+      <Sign of={sign} />
+    </span>
+  ));
 
 /** A few symbols of what each part of the database has. */
 export const SYMBOLS: Partial<Record<ToolKey, () => ReactNode>> = {
@@ -219,10 +243,6 @@ export const SYMBOLS: Partial<Record<ToolKey, () => ReactNode>> = {
         <Portrait file={null} sign="paw" />
       </span>
     )),
-  npcs: () =>
-    NPCS.map(([kind, sign]) => (
-      <span key={kind} className={`npc-tile is-${kind}`}>
-        <Sign of={sign} />
-      </span>
-    )),
+  npcs: () => tilesOf(NPCS),
+  quests: () => tilesOf(QUESTS),
 };

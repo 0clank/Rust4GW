@@ -22,7 +22,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
 | `/api` | Documentation of the [public API](#public-api), which is below `/api/v1` |
-| `/foes`, `/items`, `/pets`, `/npcs` | [Database](#database), and `/items/plague-idol` is the page of one item |
+| `/foes`, `/items`, `/pets`, `/npcs`, `/quests` | [Database](#database), and `/items/plague-idol` is the page of one item |
 
 ## Start it
 
@@ -42,7 +42,7 @@ Its pages simulate in the browser of the visitor. To try that here:
 npm run build && npm start   # then open http://localhost:8080
 ```
 
-What the pages show of foes, items, pets, NPCs and maps is made from `world/world.db` and `world/ground.db` into the folder `prepared`
+What the pages show of foes, items, pets, NPCs, quests and maps is made from `world/world.db` and `world/ground.db` into the folder `prepared`
 (`server/database.ts`, `server/prepared.ts`). That takes half a minute, and only happens again after one of the two has changed.
 
 ## Accounts
@@ -128,7 +128,7 @@ With `npm run dev` nothing is sent, because there `mcp simulate` plays.
 
 ## Public API
 
-Anybody can ask `/api/v1` for maps with their ground, foes, items, NPCs, pets, skills and leaderboards, from any program or website and without an
+Anybody can ask `/api/v1` for maps with their ground, foes, items, NPCs, pets, quests, skills and leaderboards, from any program or website and without an
 account. The two databases can be loaded as a whole. `/api` explains each part and lets one try it.
 
 - **Where it is**: `server/api/endpoints.ts` has each part with what one can ask, and `shapes.ts` what it answers. The documentation and
@@ -170,18 +170,23 @@ npm test
 
 ## Database
 
-Four lists with a page for every entry, made from `world/world.db`. What stands in the wiki and what was recorded are both in there.
+Five lists with a page for every entry, made from `world/world.db`. What stands in the wiki and what was recorded are both in there.
 
 - **Foes**: where each kind stands, its level, health and armor, its skills, and what it drops. With "Elite to capture" the list goes by
   elite skills: which boss has it, when it is there, and the shortest tour for all that your team needs. You can tick those you have.
 - **Items**: who drops it, on which map the most of them are, and which collector gives what for it.
 - **Pets**: by type, damage, speed, region and level, with what each one can become.
 - **NPCs**: traders, collectors, trainers and all others, by what they take, what they give, and for which class.
+- **Quests**: all quests and missions, by kind, place, class and reward. The page of one has what to do, what it gives, what it takes, who gives it
+  and where, and what comes before and after it. Those of the main story and their step in the [campaign](#campaign) have links to each other, with
+  the same name in the address. `server/quest-words.ts` takes the marks of the wiki out of the words, for both of them.
 
 A click on a row opens the map viewer with one question, such as `/map-viewer?drops=plague-idol`: who drops this item, or where is this foe,
-this pet or this NPC. It shows one map or the whole continent, and all maps with it. "Details" opens the page of the entry. The pictures and the words about skills and items come
+this pet or this NPC. It shows one map or the whole continent, and all maps with it. "Details" opens the page of the entry. A quest opens its page
+right away, and "Map" shows who gives it. The pictures and the words about skills and items come
 straight from the [Guild Wars Wiki](https://wiki.guildwars.com) into the browser of the visitor, and none of them is kept here. The wiki
-does not say how often a foe drops something. Exact places are only known on maps that were recorded.
+does not say how often a foe drops something. Exact places are only known on maps that were recorded. Where somebody who gives a quest was not
+recorded, its page shows the map and says so, and it also says when we do not have the reward, as for most missions.
 
 ## What stays in the browser
 

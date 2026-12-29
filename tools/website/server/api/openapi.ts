@@ -15,6 +15,7 @@ const GROUPS: Record<Endpoint["group"] | "Files", string> = {
   Items: "Who drops something, and who takes it",
   NPCs: "Traders, collectors, henchmen and all others who are no foes",
   Pets: "Animals to tame",
+  Quests: "Quests and missions: what to do, what one gets, and what comes next",
   Skills: "What a skill costs and does",
   Leaderboards: "The best teams in our simulation",
   Files: "Whole databases, for whoever wants more than the rest of the API has",
@@ -71,7 +72,7 @@ export function openApi(home: string) {
       title: "Rust4GW",
       version: "1",
       description:
-        "Data about the game Guild Wars: maps with their ground, foes, items, NPCs, pets and skills. It is free, needs no account, and can be asked from any website. Most of it is from the Guild Wars Wiki, and places and numbers of foes are from our own recordings. If you show it, please say where it is from. Nothing about users of this website is in it.",
+        "Data about the game Guild Wars: maps with their ground, foes, items, NPCs, pets, quests and skills. It is free, needs no account, and can be asked from any website. Most of it is from the Guild Wars Wiki, and places and numbers of foes are from our own recordings. If you show it, please say where it is from. Nothing about users of this website is in it.",
     },
     servers: [{ url: home }],
     tags: Object.entries(GROUPS).map(([name, description]) => ({ name, description })),

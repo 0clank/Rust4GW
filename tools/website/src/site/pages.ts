@@ -45,6 +45,7 @@ const ALL = [
       { key: "items", name: "Items", what: "Who drops it, and what you get for it" },
       { key: "pets", name: "Pets", what: "Where to find each one, and what it does" },
       { key: "npcs", name: "NPCs", what: "Traders, collectors, crafters and all others" },
+      { key: "quests", name: "Quests", what: "What to do, what you get, and what comes next" },
     ],
   },
 ] as const satisfies Group[];

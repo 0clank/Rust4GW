@@ -16,14 +16,17 @@ import { NpcPage } from "./npc";
 import { NpcsPage } from "./npcs";
 import { PetPage } from "./pet";
 import { PetsPage } from "./pets";
+import { QuestPage } from "./quest";
+import { QuestsPage } from "./quests";
 
-type Shown = "foes" | "items" | "pets" | "npcs";
+type Shown = "foes" | "items" | "pets" | "npcs" | "quests";
 
 const PAGES: Record<Shown, { files: (keyof Files)[]; Page: (props: { files: Files; chosen: Chosen; slug: string }) => ReactNode }> = {
   foes: { files: ["maps", "foes", "items", "start"], Page: (it) => (it.slug ? <FoePage {...it} /> : <FoesPage {...it} />) },
   items: { files: ["maps", "foes", "items", "npcs"], Page: (it) => (it.slug ? <ItemPage {...it} /> : <ItemsPage {...it} />) },
   pets: { files: ["maps", "pets", "npcs"], Page: (it) => (it.slug ? <PetPage {...it} /> : <PetsPage {...it} />) },
   npcs: { files: ["maps", "npcs", "items", "foes"], Page: (it) => (it.slug ? <NpcPage {...it} /> : <NpcsPage {...it} />) },
+  quests: { files: ["maps", "npcs", "quests", "items", "start"], Page: (it) => (it.slug ? <QuestPage {...it} /> : <QuestsPage {...it} />) },
 };
 
 function Database({ at, slug }: { at: Shown; slug: string }) {
