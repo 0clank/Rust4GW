@@ -142,7 +142,8 @@ export function placed(part: Part): RoutePart[] {
     case "fight":
       return [{ do: part.do, points: [part.at], ...(part.range === undefined ? {} : { reach: reachOf(part.range) }) }];
     case "stay":
-      return [{ do: "stay", points: [part.at] }];
+    case "exit":
+      return [{ do: part.do, points: [part.at] }];
     default:
       return [];
   }

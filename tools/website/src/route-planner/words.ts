@@ -3,10 +3,10 @@
 import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
 import type { Glyph } from "../site/glyphs";
-import { RANGES, type Doing, type OfSkill, type Part, type Point, type Range, type Step } from "./way";
+import { exitOf, RANGES, type Doing, type OfSkill, type Part, type Point, type Range, type Step } from "./way";
 
 /** Doing them is what a step with several parts is for, the most important one first. */
-const FIRST: Doing[] = ["fight", "pull", "loot", "chests", "among", "walk", "skill", "stay", "come", "wait"];
+const FIRST: Doing[] = ["exit", "fight", "pull", "loot", "chests", "among", "walk", "skill", "stay", "come", "wait"];
 
 export const mainOf = ({ parts }: Step): Part => parts.toSorted((a, b) => FIRST.indexOf(a.do) - FIRST.indexOf(b.do))[0]!;
 
@@ -21,6 +21,7 @@ const SIGNS: Record<Doing, Glyph> = {
   come: "flag",
   loot: "bag",
   chests: "bag",
+  exit: "right",
 };
 export const signOf = (step: Step): Glyph => SIGNS[mainOf(step).do];
 
@@ -35,6 +36,7 @@ export const NAMES: Record<Doing, string> = {
   come: "The heroes come back",
   loot: "Pick up the loot",
   chests: "Open chests",
+  exit: "Go to the next map",
 };
 
 /** What the page says about a part below its name. */
@@ -48,7 +50,11 @@ export const ABOUT: Record<Exclude<Doing, "skill">, string> = {
   come: "The heroes follow you again.",
   loot: "Picks up what your loot settings want.",
   chests: "Opens the chests around you.",
+  exit: "Goes past all foes to the exit and through it. All steps behind it are on the next map.",
 };
+
+/** How a map is called, by its number. */
+export type NameOf = (map: number) => string;
 
 export const pointOf = ([x, y]: Point) => `${Math.round(x)}, ${Math.round(y)}`;
 export const wordsOfRange = (range: Range) => (typeof range === "number" ? String(range) : `${range} range`);
@@ -59,11 +65,12 @@ export function skillOf(game: Game, team: Team, { who, slot }: OfSkill): { id: n
   return { id, name: id ? game.skillName(id) : `empty slot ${slot}` };
 }
 
-/** `start` is the outpost, for the first step. */
-export function titleOf(step: Step, isFirst: boolean, start: string | null): string {
+/** `from` is the outpost or the map that the player comes from, for the first step on a map. */
+export function titleOf(step: Step, from: string | null, nameOf: NameOf): string {
   if (step.name) return step.name;
   const main = mainOf(step);
-  return isFirst && start && main.do === "walk" ? `Run in from ${start}` : NAMES[main.do];
+  if (main.do === "exit") return `Go to ${nameOf(main.map)}`;
+  return from && main.do === "walk" ? `Run in from ${from}` : NAMES[main.do];
 }
 
 const MOST_WORDS = 3;
@@ -71,7 +78,11 @@ const MOST_WORDS = 3;
 /** "to 700, -16700, Shadow Form, 2 s". Few words, so that they fit into one line. */
 export function aboutOf(game: Game, team: Team, step: Step): string {
   const words: string[] = [];
+  const exit = exitOf(step);
+  if (exit) words.push(`through the exit at ${pointOf(exit.at)}`);
   for (const part of step.parts) {
+    // Everybody has to walk to an exit
+    if (part.do === "walk" && exit) continue;
     if (part.do === "walk") words.push(`${words.some((it) => it.startsWith("to ")) ? "then" : "to"} ${pointOf(part.points.at(-1)!)}`);
     else if (part.do === "pull") words.push(`the foes at ${pointOf(part.at)}`);
     else if (part.do === "fight") words.push(`all at ${pointOf(part.at)}`);

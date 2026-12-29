@@ -69,6 +69,13 @@ test("the browser gets the ground of one map, and everything else from the datab
   }
 });
 
+test("a way over several maps gets the ground of all of them", async () => {
+  expect(await ask("1-2/ground.db", "SELECT file FROM landscape ORDER BY file")).toEqual([70, 80]);
+  expect(await ask("1-2/props.db", "SELECT box FROM props ORDER BY landscape")).toEqual(["wall", "rock"]);
+  // One that cannot be played, the same maps in another order, one of them twice, and more than a way can have
+  for (const name of ["1-3", "2-1", "1-1", "1-2-3-4-5-6-7"]) expect((await get(`${name}/ground.db`)).status).toBe(404);
+});
+
 test("only what the simulation reads can be asked for", async () => {
   // Each with the bot of its mission
   expect(await (await get("texts.json")).json()).toEqual({

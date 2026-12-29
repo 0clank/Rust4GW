@@ -3,8 +3,8 @@ import { readWays } from "./ways";
 
 test("an exit leads there and back", () => {
   expect(readWays("# map x y map x y\n17 100 -200 18 300 400\n\n")).toEqual([
-    { from: 17, to: 18, x: 100, y: -200, isGate: false },
-    { from: 18, to: 17, x: 300, y: 400, isGate: false },
+    { from: 17, to: 18, x: 100, y: -200, there: [300, 400], isGate: false },
+    { from: 18, to: 17, x: 300, y: 400, there: [100, -200], isGate: false },
   ]);
 });
 

@@ -81,12 +81,12 @@ export const playersHere = (runs: number) => playersFor(runs, navigator.hardware
 export async function simulateHere(
   game: Game,
   team: Team,
-  { runs, seed, bot }: Asked,
+  { runs, seed, bot, others }: Asked,
   hear: (line: Line) => void,
   signal: AbortSignal,
 ): Promise<void> {
   hear({ is: "loading" });
-  const { equipment, version } = await equip(team.map, [game.partyFile(team)], signal, { bot });
+  const { equipment, version } = await equip(team.map, [game.partyFile(team)], signal, { bot, ...(others ? { others } : {}) });
   const own = bot ? ["--bot", BOT_FILE] : [];
   const orders = Array.from({ length: runs }, (_, at) => [...orderFor(team, 0, seed + at), ...own]);
   const tell = (line: Line) => {

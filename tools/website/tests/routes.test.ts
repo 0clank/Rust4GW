@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { legsOfWay } from "../src/community/drawn";
 import { frameOf } from "../src/community/legs";
+import { placesFrom } from "../src/community/places";
 import { lineOf, mapsOf } from "../src/community/routes";
 import type { Way } from "../src/route-planner/way";
-import { listRoutes, OURS, ourRoute } from "../server/routes";
+import { listRoutes, listTrips, OURS, ourRoute } from "../server/routes";
 import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
 import { shared, user } from "../server/store/tables";
@@ -114,8 +115,39 @@ test("what people share is among the routes before ours, and teams are not", asy
   expect((await listRoutes(store, "ann")).rows).toHaveLength(listed);
 });
 
+/** Out of Ran Musu Gardens, through Kinya Province and its exit at 16860, 1188 to Sunqua Vale, where one comes out at -20004, 7332. */
+const overTwo: Way = {
+  ...way,
+  name: "Two maps",
+  map: 236,
+  from: 251,
+  steps: [
+    { name: "", parts: [{ do: "walk", points: [[16_860, 4_068], [16_860, 2_628]] }, { do: "exit", at: [16_860, 1_188], map: 238 }] },
+    { name: "", parts: [{ do: "walk", points: [[-20_004, 8_772]] }] },
+    { name: "Kill", parts: [{ do: "fight", at: [-20_004, 10_212] }] },
+  ],
+};
+
+test("a way over two maps is listed and hunted on both of them", async () => {
+  await share(store, game, "ann", { kind: "way", content: overTwo, note: "" });
+  // 2,880 on each map at 288 a second
+  expect((await listRoutes(store, null)).rows[0]).toMatchObject({ name: "Two maps", maps: [236, 238], seconds: 20 });
+  const { trips } = await listTrips(store);
+  expect(trips[0]).toMatchObject({ maps: [236, 238], seconds: 20 });
+  expect(trips[0]!.legs.map(({ map, parts }) => [map, parts.map((it) => it.do)])).toEqual([[236, ["walk", "exit"]], [238, ["walk", "fight"]]]);
+});
+
+const placeOf = placesFrom([], { 236: { name: "Kinya Province", region: null, campaign: null }, 238: { name: "Sunqua Vale", region: null, campaign: null } });
+
+test("each map of a shared way has its own steps", () => {
+  const legs = legsOfWay(game, overTwo, placeOf);
+  expect(legs.map((it) => [it.map, it.town])).toEqual([[251, true], [236, false], [238, false]]);
+  expect(legs.map((it) => it.steps.map((step) => step.name))).toEqual([[], ["Go to Sunqua Vale"], ["Run in from Kinya Province", "Kill"]]);
+  expect(legs[1]!.steps[0]).toMatchObject({ about: "through the exit at 16860, 1188" });
+});
+
 test("a shared way is shown with its outpost, its places and its steps", () => {
-  const [outpost, leg] = legsOfWay(game, way, "Nahpui Quarter");
+  const [outpost, leg] = legsOfWay(game, way, placeOf);
   expect(outpost).toMatchObject({ map: 216, town: true });
   expect(leg!.steps.map((it) => it.name)).toEqual(["Run in from Nahpui Quarter", "Kill"]);
   expect(leg!.steps[1]).toMatchObject({ about: "all at 2880, 0, wait 5 s", parts: [{ do: "fight", points: [[2_880, 0]] }] });

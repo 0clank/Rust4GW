@@ -175,3 +175,17 @@ export function until(from: Point, way: readonly Point[], before: number): Point
   const [stopX, stopY] = at(low);
   return [...points.slice(1, last + 1), [Math.round(stopX), Math.round(stopY)]];
 }
+
+/** Closer than this to an exit, one can be through it already. */
+const CLOSE = 300;
+/** From here on a bot goes straight to the exit and through it. */
+const STRAIGHT = 1_500;
+
+/** The part of a way that ends before an exit, from where it is only straight ahead. */
+export function toExit(from: Point, way: readonly Point[], exit: Point): Point[] {
+  const away = ([x, y]: Point) => Math.hypot(x - exit[0], y - exit[1]);
+  const corners = way.slice(0, -1);
+  while (corners.length > 0 && away(corners.at(-1)!) < CLOSE) corners.pop();
+  const last = corners.at(-1) ?? from;
+  return away(last) > STRAIGHT ? [...corners, ...until(last, [exit], STRAIGHT)] : corners;
+}

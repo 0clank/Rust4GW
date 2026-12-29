@@ -42,6 +42,8 @@
 .steps :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steps b { font-weight: 500; }
 .steps small { font-family: var(--condensed); font-size: 13px; color: var(--soft); }
+.steps-map { display: flex; gap: 8px; width: 100%; min-height: 32px; padding: 0 12px; font-weight: 600; color: var(--soft); background: none; border: 0; border-bottom: 1px solid var(--thin); border-radius: 0; }
+.steps-map[aria-pressed="true"] { color: var(--accent); }
 .adds { display: grid; gap: 8px; padding: 10px 12px; }
 .adds > button { justify-content: center; min-height: 32px; }
 
@@ -73,6 +75,14 @@
 .tools { position: absolute; top: 10px; left: 10px; right: 56px; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; }
 .tools button { min-height: 32px; pointer-events: auto; }
 .tools button[aria-pressed="true"] { color: var(--accent); background: var(--chosen); border-color: var(--accent); }
+.plan-board { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.way-maps { flex: none; display: flex; gap: 4px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.way-maps button { flex: none; min-height: 32px; white-space: nowrap; }
+.way-maps button[aria-pressed="true"] { color: var(--accent); background: var(--chosen); border-color: var(--accent); }
+.exit { cursor: pointer; }
+.board .exit circle { fill: var(--gold); stroke: var(--deep); stroke-width: 2; }
+.exit path { fill: none; stroke: var(--deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.board .exit text { fill: var(--ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; }
 .plan-map .ground { fill: #554b68; stroke: #e8e3f0; stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
 .board polyline { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .board .planned { stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 1 6; }
@@ -154,6 +164,7 @@
   .tools button { flex: 1; justify-content: center; min-width: 0; min-height: 44px; padding: 0; box-shadow: 0 1px 6px rgb(0 0 0 / 40%); }
   .tools span { display: none; }
   .steps button { min-height: 58px; }
+  .steps-map, .way-maps button { min-height: 44px; }
   .skill-bar .picture { width: 38px; }
   .choices button { min-height: 44px; }
   .step-name .icon-only { width: 40px; }

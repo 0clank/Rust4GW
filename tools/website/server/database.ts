@@ -7,6 +7,7 @@ import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { farmsOf, mapRows, ranked } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
 import { shortName } from "../src/map-viewer/names";
+import { WAYS } from "../src/map-viewer/ways";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
@@ -535,7 +536,7 @@ interface All {
   files: Files;
   outlines: Map<number, Outline>;
   coarse: Map<number, Outline>;
-  /** Only of maps on which one can plan a way */
+  /** Only of maps on which one can plan a way, from an outpost or from another map. */
   floors: Map<number, Floor>;
   groups: Map<number, Group[]>;
 }
@@ -544,6 +545,8 @@ interface All {
 export const readAll = (home: string): Promise<All> =>
   withWorld(home, async (db, world) => {
     const files = filesFrom(db, world);
+    // Somebody can come there from another map, and go on with a way
+    const isBehind = (map: number) => !OUTPOSTS.has(map) && WAYS.has(map);
     const [outlines, coarse, floors] = [new Map<number, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];
     for (const { id, hasGround, from } of files.maps.maps) {
       if (!hasGround) continue;
@@ -552,7 +555,7 @@ export const readAll = (home: string): Promise<All> =>
       const [outline, small] = [outlineOf(inside), outlineOf(inside, COARSE)];
       if (outline) outlines.set(id, outline);
       if (small) coarse.set(id, small);
-      if (from) floors.set(id, floorOf(inside));
+      if (from || isBehind(id)) floors.set(id, floorOf(inside));
     }
     return { files, outlines, coarse, floors, groups: groupsOf(db) };
   });

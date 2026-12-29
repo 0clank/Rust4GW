@@ -113,6 +113,8 @@ export interface Run {
   kinds: OfKind[];
   foes: Foe[];
   shrines: [t: number, at: [number, number]][];
+  /** When the party came to which map. A farm can go over several ones. */
+  maps: [t: number, map: number][];
   /** When the bot began which of its actions, counted from 1. */
   actions: [t: number, action: number][];
   looks: { every: number; at: [number, number][]; health: number[][]; energy: number[][] };
@@ -144,6 +146,8 @@ export interface Asked {
   seed: number;
   /** What plays instead of the usual bot of the map, or of the farm: docs/bot-format.md. */
   bot?: object | undefined;
+  /** The other maps that this bot goes to. */
+  others?: number[];
 }
 
 /** Plays the team on the own computer, by the server of the page, and hands over each line as soon as it is there. */

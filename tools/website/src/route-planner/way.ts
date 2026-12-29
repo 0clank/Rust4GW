@@ -1,11 +1,13 @@
-// A way over a map that somebody has drawn, with what to do on it. It is the same as a bot that leaves its outpost, step by step: what is
-// drawn becomes one, and one that does nothing else can be opened here. docs/bot-format.md says what each action does.
+// A way over a map that somebody has drawn, with what to do on it. It can go on through an exit to the next map. It is the same as a bot that
+// leaves its outpost, step by step: what is drawn becomes one, and one that does nothing else can be opened here. docs/bot-format.md says
+// what each action does.
 
 import type { Farm } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import { templateOf } from "../build-editor/rules";
 import { readTeam, SLOTS, type Mode, type Team } from "../build-editor/team";
 import { OUTPOSTS } from "../map-viewer/outposts";
+import { WAYS } from "../map-viewer/ways";
 import type { Entrance } from "../site/data";
 
 export type Point = [x: number, y: number];
@@ -33,7 +35,15 @@ export type Part =
   | { do: "stay"; at: Point }
   | { do: "come" }
   | { do: "loot"; rounds: number }
-  | { do: "chests"; range?: Range };
+  | { do: "chests"; range?: Range }
+  | OfExit;
+
+/** Through an exit to the next map, which is straight ahead and close. The step ends with it. */
+export interface OfExit {
+  do: "exit";
+  at: Point;
+  map: number;
+}
 
 export interface OfSkill {
   do: "skill";
@@ -63,7 +73,7 @@ export interface Step {
 
 export interface Way {
   name: string;
-  /** The number of the map. */
+  /** The number of the map that it begins on. */
   map: number;
   mode: Mode;
   /** The outpost that it begins in. */
@@ -77,10 +87,14 @@ export interface Way {
 /** More than any way needs, but not so many that a page gets stuck with a broken link. */
 const MOST_STEPS = 200;
 const MOST_POINTS = 500;
+/** One after the other. Whoever plays it has to load the ground of all of them. */
+export const MOST_LEGS = 6;
 
 const FORMAT = "BotsHub bot";
-/** Minutes for a way that was never played. */
+/** Minutes for a way that was never played, at least. */
 const USUAL_DURATION = 2;
+/** Seconds that a fight can take on top of the way. */
+const FIGHT = 60;
 
 // To a bot
 
@@ -115,6 +129,8 @@ function actionOf(part: Part): Fields {
       return { do: "loot", rounds: part.rounds };
     case "chests":
       return { do: "open_chests", ...(part.range === undefined ? {} : { range: part.range }) };
+    case "exit":
+      return { do: "exit", at: part.at, map: part.map };
   }
 }
 
@@ -137,8 +153,14 @@ function slotsOf({ steps }: Way): Map<number, number[]> {
   return all;
 }
 
+/** How long a way may take that was never played. A bot gives up after twice this time, and that must not happen on a long way. */
+function minutesFor(way: Way, start: Point): number {
+  const fights = way.steps.flatMap((it) => it.parts).filter((it) => it.do === "fight").length;
+  return Math.max(USUAL_DURATION, (2 * secondsOf(way, start) + FIGHT * fights) / 60);
+}
+
 /** `entrance` is where it comes in from the outpost, and `minutes` how long it takes, if that is known. */
-export function toBot(game: Game, way: Way, entrance: Entrance, minutes = USUAL_DURATION): AsBot {
+export function toBot(game: Game, way: Way, entrance: Entrance, minutes = minutesFor(way, entrance.back)): AsBot {
   const [you, ...heroes] = way.team.members;
   const actions: Fields[] = [{ do: "leave_outpost", map: way.map, way: [entrance.out], back: [entrance.back] }];
   const stepOf: AsBot["stepOf"] = [undefined, undefined];
@@ -217,6 +239,8 @@ function readPart(value: unknown, size: number): Part | null {
       return isWhole(value.rounds, 1, 100) ? { do: "loot", rounds: value.rounds } : null;
     case "chests":
       return { do: "chests", ...(isRange(range) ? { range } : {}) };
+    case "exit":
+      return isPoint(at) && isWhole(value.map, 1, 10_000) ? { do: "exit", at, map: value.map } : null;
     default:
       return null;
   }
@@ -235,11 +259,12 @@ export function readWay(game: Game, value: unknown): Way | null {
     if (parts.length === 0 || !parts.every((it) => it !== null)) return null;
     steps.push({ name: typeof step.name === "string" ? step.name.slice(0, 80) : "", parts });
   }
+  if (whyNoLegs({ map, steps })) return null;
   return { name: name.slice(0, 80), map, from, mode: mode === "normal" ? "normal" : "hard", isStill: isStill === true, steps, team };
 }
 
 /** The fields of a part from those of an action. Nothing for actions that a way does not have. */
-function partOf(action: Fields): Fields | null {
+function partOf(action: Fields, maps: Iterable<{ id: number; name: string }>): Fields | null {
   const { at, range } = action;
   switch (action.do) {
     case "run_past":
@@ -265,6 +290,9 @@ function partOf(action: Fields): Fields | null {
       return action.model === undefined && action.at === undefined ? { do: "loot", rounds: action.rounds ?? 1 } : null;
     case "open_chests":
       return { do: "chests", range };
+    case "exit":
+      // One into another part of the same map cannot be drawn
+      return action.part === true ? null : { do: "exit", at, map: mapFrom(action.map, maps) };
     default:
       return null;
   }
@@ -298,15 +326,17 @@ export function fromBot(value: unknown, maps: Iterable<{ id: number; name: strin
   const steps: Step[] = [];
   let last: string | null = null;
   for (const [at, action] of rest.entries()) {
-    const fields = isObject(action) ? partOf(action) : null;
+    const fields = isObject(action) ? partOf(action, all) : null;
     const part = fields && readPart(fields, heroes.length + 1);
     if (!part) throw new Error(`The way cannot have action ${at + 2} of this bot, "${isObject(action) ? String(action.do) : "?"}".`);
     const name = isObject(action) && typeof action.note === "string" ? action.note : "";
-    // The notes of a bot say what several actions are good for together
-    if (name && name === last) steps.at(-1)!.parts.push(part);
+    // The notes of a bot say what several actions are good for together, and nothing of a step happens on the next map
+    if (name && name === last && !exitOf(steps.at(-1)!)) steps.at(-1)!.parts.push(part);
     else steps.push({ name, parts: [part] });
     last = name;
   }
+  const why = whyNoLegs({ map, steps });
+  if (why) throw new Error(why);
   const [you] = Array.isArray(value.player) ? value.player.filter(isObject) : [];
   const member = (hero: string | null, { profession, build, equipment }: Fields): Farm["party"][number] => ({
     hero,
@@ -327,16 +357,62 @@ export function fromBot(value: unknown, maps: Iterable<{ id: number; name: strin
   };
 }
 
+// Maps
+
+/** All that happens on a map before the next one. */
+export interface Leg {
+  map: number;
+  /** The place of its first step in the way. */
+  first: number;
+  steps: Step[];
+  /** Where one comes in. Only the first one does not know it, because that depends on the outpost. */
+  start: Point | null;
+}
+
+/** How a step ends, if it leads to another map. */
+export function exitOf({ parts }: Step): OfExit | null {
+  const last = parts.at(-1);
+  return last?.do === "exit" ? last : null;
+}
+
+/** Where one comes out on the map behind an exit, or nothing if no exit of a map leads there. */
+function behind(from: number, { at: [x, y], map }: OfExit): Point | null {
+  const ways = (WAYS.get(from) ?? []).filter((it) => it.to === map);
+  const near = ways.toSorted((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  return near?.there ?? null;
+}
+
+/** The maps of a way, one after the other. It can come back to one of them. */
+export function legsOf({ map, steps }: Pick<Way, "map" | "steps">): Leg[] {
+  let leg: Leg = { map, first: 0, steps: [], start: null };
+  const legs = [leg];
+  for (const [at, step] of steps.entries()) {
+    leg.steps.push(step);
+    const exit = exitOf(step);
+    if (exit) legs.push((leg = { map: exit.map, first: at + 1, steps: [], start: behind(leg.map, exit) }));
+  }
+  return legs;
+}
+
+/** Why nobody can go this way from map to map, or nothing. */
+function whyNoLegs(way: Pick<Way, "map" | "steps">): string | null {
+  if (way.steps.some(({ parts }) => parts.slice(0, -1).some((it) => it.do === "exit"))) return "Something would still have to be done on a map that the player has left.";
+  const legs = legsOf(way);
+  if (legs.length > MOST_LEGS) return `A way can go over ${MOST_LEGS} maps at most.`;
+  if (legs.some((it) => OUTPOSTS.has(it.map))) return "The way would lead into an outpost.";
+  return legs.slice(1).some((it) => it.start === null) ? "No exit leads from one map of this way to the next one." : null;
+}
+
 // Places
 
 /** Where a part brings the player, or what it is aimed at. Nothing if it happens wherever the player is. */
 export function placeOfPart(part: Part): Point | null {
   if (part.do === "walk") return part.points.at(-1)!;
-  if (part.do === "pull" || part.do === "among" || part.do === "fight") return part.at;
+  if (part.do === "pull" || part.do === "among" || part.do === "fight" || part.do === "exit") return part.at;
   return null;
 }
 
-/** Where the player is at the end of each step, as far as that can be said before it was played. */
+/** Where the player is at the end of each step of a map, as far as that can be said before it was played. */
 export function placesOf(steps: readonly Step[], start: Point): Point[] {
   let at = start;
   return steps.map(({ parts }) => {
@@ -345,7 +421,7 @@ export function placesOf(steps: readonly Step[], start: Point): Point[] {
   });
 }
 
-/** The way as it was drawn, from the start on. */
+/** The way on a map as it was drawn, from the start on. */
 export function drawn(steps: readonly Step[], start: Point): Point[] {
   const parts = steps.flatMap((it) => it.parts);
   return [start, ...parts.flatMap((part) => (part.do === "walk" ? part.points : (placeOfPart(part) ? [placeOfPart(part)!] : [])))];
@@ -354,13 +430,14 @@ export function drawn(steps: readonly Step[], start: Point): Point[] {
 /** Way per second without anything that makes faster: https://wiki.guildwars.com/wiki/Movement_speed */
 const SPEED = 288;
 
-/** How long it takes, as long as nobody has played it. */
-export function secondsOf(steps: readonly Step[], start: Point): number {
+/** How long it takes on a map, as long as nobody has played it. */
+function secondsOn(steps: readonly Step[], start: Point): number {
   const line = drawn(steps, start);
   const length = line.slice(1).reduce((sum, [x, y], at) => sum + Math.hypot(x - line[at]![0], y - line[at]![1]), 0);
   const waits = steps.flatMap((it) => it.parts).reduce((sum, it) => sum + (it.do === "wait" ? it.seconds : 0), 0);
   return length / SPEED + waits;
 }
 
-/** The same without knowing where the outpost leads to. */
-export const secondsOfAll = (steps: readonly Step[]): number => secondsOf(steps, drawn(steps, [0, 0])[1] ?? [0, 0]);
+/** How long it takes, as long as nobody has played it. Without `start` it is not known where the outpost leads to. */
+export const secondsOf = (way: Pick<Way, "map" | "steps">, start?: Point): number =>
+  legsOf(way).reduce((sum, leg) => sum + secondsOn(leg.steps, leg.start ?? start ?? drawn(leg.steps, [0, 0])[1] ?? [0, 0]), 0);

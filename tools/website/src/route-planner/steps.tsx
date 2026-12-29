@@ -1,35 +1,65 @@
 // The list of steps, and what the chosen one does with all its options.
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Field } from "../site/field";
 import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
 import { Icon, Sign, SkillTile } from "../site/ui";
-import { ABOUT, aboutOf, NAMES, pointOf, RANGE_NAMES, signOf, skillOf, titleOf, wordsOfRange } from "./words";
-import { RANGES, type OfSkill, type Part, type Range, type Step, type Way } from "./way";
+import { ABOUT, aboutOf, NAMES, pointOf, RANGE_NAMES, signOf, skillOf, titleOf, wordsOfRange, type NameOf } from "./words";
+import { exitOf, legsOf, RANGES, type OfSkill, type Part, type Range, type Step, type Way } from "./way";
 
 /** Percent of the health, for a new wish to be healed. */
 const HEAL_BELOW = 50;
 const WAIT_FOR = 30;
 
-export function StepList(props: { game: Game; way: Way; start: string | null; chosen: number | null; choose: (step: number) => void }) {
-  const { game, way, start, chosen } = props;
-  return (
-    <ol className="steps">
-      {way.steps.map((step, at) => (
-        <li key={at}>
-          <button type="button" aria-pressed={at === chosen} onClick={() => props.choose(at)}>
-            <i>{at + 1}</i>
-            <span>
-              <b>{titleOf(step, at === 0, start)}</b>
-              <small>{aboutOf(game, way.team, step)}</small>
-            </span>
-            <Sign of={signOf(step)} size={17} />
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
+/** Where the player comes from in the first step on each map, by the place of this step. `start` is the name of the outpost. */
+export const comesFrom = (way: Way, start: string, nameOf: NameOf): Map<number, string> =>
+  new Map(legsOf(way).map(({ first }, leg, all) => [first, leg > 0 ? nameOf(all[leg - 1]!.map) : start]));
+
+export interface StepListProps {
+  game: Game;
+  way: Way;
+  start: string;
+  nameOf: NameOf;
+  chosen: number | null;
+  choose: (step: number) => void;
+  /** Which of its maps is shown: 0 is the first one. */
+  leg: number;
+  show: (leg: number) => void;
+}
+
+/** All steps, by the maps that they are on if there are several. */
+export function StepList(props: StepListProps) {
+  const { game, way, start, nameOf, chosen } = props;
+  const from = comesFrom(way, start, nameOf);
+  const legs = legsOf(way);
+  return legs.map(({ map, first, steps }, leg) => (
+    <Fragment key={leg}>
+      {legs.length > 1 && (
+        <button type="button" className="steps-map" aria-pressed={leg === props.leg} onClick={() => props.show(leg)}>
+          <Sign of="map" size={14} />
+          {nameOf(map)}
+        </button>
+      )}
+      <ol className="steps" start={first + 1}>
+        {steps.map((step, own) => {
+          const at = first + own;
+          return (
+            <li key={at}>
+              <button type="button" aria-pressed={at === chosen} onClick={() => props.choose(at)}>
+                <i>{at + 1}</i>
+                <span>
+                  <b>{titleOf(step, from.get(at) ?? null, nameOf)}</b>
+                  <small>{aboutOf(game, way.team, step)}</small>
+                </span>
+                <Sign of={signOf(step)} size={17} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </Fragment>
+  ));
 }
 
 const Option = ({ on, change, children }: { on: boolean; change: (on: boolean) => void; children: ReactNode }) => (
@@ -90,7 +120,7 @@ function Bar({ game, team, who, slot, take }: { game: Game; team: Team; who: num
 }
 
 /** Whoever is not in the team any more has no skills that a step could use. */
-const nameOf = (team: Team, who: number) => (who === 0 ? "You" : (team.members[who]?.name ?? `Hero ${who}`));
+const nameOfMember = (team: Team, who: number) => (who === 0 ? "You" : (team.members[who]?.name ?? `Hero ${who}`));
 
 interface OfPart<P extends Part> {
   game: Game;
@@ -225,7 +255,8 @@ export interface PanelProps {
   game: Game;
   way: Way;
   at: number;
-  start: string | null;
+  start: string;
+  nameOf: NameOf;
   change: (step: Step) => void;
   add: (part: Part) => void;
   remove: () => void;
@@ -234,19 +265,25 @@ export interface PanelProps {
 }
 
 /** The chosen step. */
-export function Panel({ game, way, at, start, change, add, remove, shift }: PanelProps) {
+export function Panel({ game, way, at, start, nameOf, change, add, remove, shift }: PanelProps) {
   const { team, steps } = way;
   const step = steps[at]!;
+  const from = comesFrom(way, start, nameOf);
+  const isExit = exitOf(step) !== null;
+  // A step stays on its map, and the exit is the last thing there
+  const next = steps[at + 1];
+  const isFirst = isExit || from.has(at);
+  const isLast = isExit || !next || exitOf(next) !== null;
   const withPart = (index: number, part: Part | null): Step => ({ ...step, parts: step.parts.flatMap((it, own) => (own === index ? (part ? [part] : []) : [it])) });
   return (
     <section className="step-panel" aria-label={`Step ${at + 1}`}>
       <div className="step-name">
         <b>Step {at + 1}</b>
-        <Field key={at} aria-label="Name of the step" placeholder={titleOf({ ...step, name: "" }, at === 0, start)} value={step.name} maxLength={80} write={(text) => change({ ...step, name: text.trim() })} />
-        <button type="button" className="icon-only ghost" aria-label="Earlier" title="Earlier" disabled={at === 0} onClick={() => shift(-1)}>
+        <Field key={at} aria-label="Name of the step" placeholder={titleOf({ ...step, name: "" }, from.get(at) ?? null, nameOf)} value={step.name} maxLength={80} write={(text) => change({ ...step, name: text.trim() })} />
+        <button type="button" className="icon-only ghost" aria-label="Earlier" title="Earlier" disabled={isFirst} onClick={() => shift(-1)}>
           <Icon of="up" />
         </button>
-        <button type="button" className="icon-only ghost" aria-label="Later" title="Later" disabled={at === steps.length - 1} onClick={() => shift(1)}>
+        <button type="button" className="icon-only ghost" aria-label="Later" title="Later" disabled={isLast} onClick={() => shift(1)}>
           <Icon of="down" />
         </button>
         <button type="button" className="icon-only ghost" aria-label="Delete this step" title="Delete this step" onClick={remove}>
@@ -256,22 +293,22 @@ export function Panel({ game, way, at, start, change, add, remove, shift }: Pane
       {step.parts.map((part, index) => (
         <div key={index} className="step-part">
           <p>
-            <b>{part.do === "skill" ? `${nameOf(team, part.who)}: ${skillOf(game, team, part).name}` : NAMES[part.do]}</b>
-            {step.parts.length > 1 && (
+            <b>{part.do === "skill" ? `${nameOfMember(team, part.who)}: ${skillOf(game, team, part).name}` : part.do === "exit" ? `Go to ${nameOf(part.map)}` : NAMES[part.do]}</b>
+            {step.parts.length > 1 && part.do !== "exit" && (
               <button type="button" className="bare quiet" aria-label="Take it out of this step" title="Take it out of this step" onClick={() => change(withPart(index, null))}>
                 <Icon of="close" />
               </button>
             )}
           </p>
-          {part.do !== "skill" && step.parts.length === 1 && <p className="quiet">{ABOUT[part.do]}</p>}
+          {part.do !== "skill" && (step.parts.length === 1 || part.do === "exit") && <p className="quiet">{ABOUT[part.do]}</p>}
           <PartOptions game={game} team={team} part={part} change={(it) => change(withPart(index, it))} />
         </div>
       ))}
       <div className="step-more">
-        <p className="quiet">Then use in this step</p>
+        <p className="quiet">{isExit ? "Before the exit, use" : "Then use in this step"}</p>
         {team.members.map((_, who) => (
           <div key={who}>
-            <span>{nameOf(team, who)}</span>
+            <span>{nameOfMember(team, who)}</span>
             <Bar game={game} team={team} who={who} take={(slot) => add({ do: "skill", who, slot })} />
           </div>
         ))}

@@ -6,7 +6,7 @@ import { clock as timeOf, type Run } from "../build-editor/runs";
 import { Icon, Sign } from "../site/ui";
 import { amount } from "../site/words";
 import { beginsOf, endOf, healthOf, isThrough, killedIn, nameOfWanted, verdictOf, type Ended } from "./result";
-import { titleOf } from "./words";
+import { titleOf, type NameOf } from "./words";
 import type { AsBot, Way } from "./way";
 
 /** What was played, and of which way. */
@@ -43,7 +43,7 @@ export function Verdict(props: { game: Game; played: Played; isOld: boolean; wat
   const ended = example && endOf(example, played.stepOf);
   const isSafe = through >= runs.length * 0.9;
   const kills =
-    wanted === null || through === 0 ? "" : verdict.complete === through ? ` All of them kill all ${amount(wanted)} ${name}.` : ` ${verdict.complete} of them kill all ${amount(wanted)} ${name}.`;
+    wanted === 0 ? " No foes stand where it pulls or fights." : wanted === null || through === 0 ? "" : verdict.complete === through ? ` All of them kill all ${amount(wanted)} ${name}.` : ` ${verdict.complete} of them kill all ${amount(wanted)} ${name}.`;
   return (
     <div className={props.isOld ? "verdict is-old" : "verdict"}>
       {props.isOld && <p className="fair">You have changed the way since then. Try it again.</p>}
@@ -110,7 +110,7 @@ const WIDTH = 1_000;
 const HEIGHT = 100;
 
 /** The health of the player over the time. While a run is watched, it is that of this run, and a click goes to that moment. */
-export function Health({ played, watched, close }: { played: Played; watched: { run: Run; clock: Clock } | null; close: () => void }) {
+export function Health({ played, watched, close, nameOf }: { played: Played; watched: { run: Run; clock: Clock } | null; close: () => void; nameOf: NameOf }) {
   const health = watched ? healthOf([watched.run]) : healthOf(played.runs);
   if (!health || health.usual.length < 2) return null;
   const { every, usual, least, most } = health;
@@ -139,7 +139,7 @@ export function Health({ played, watched, close }: { played: Played; watched: { 
           {!watched && <path className="area" d={`M${line(most).join("L")}L${line(least).reverse().join("L")}Z`} />}
           <path className="usual" d={`M${line(usual).join("L")}`} />
         </svg>
-        {begins && [...begins].map(([step, t]) => <i key={step} style={{ left: `${Math.min(100, (100 * t) / end)}%` }} title={titleOf(played.way.steps[step]!, false, null)}>{step + 1}</i>)}
+        {begins && [...begins].map(([step, t]) => <i key={step} style={{ left: `${Math.min(100, (100 * t) / end)}%` }} title={titleOf(played.way.steps[step]!, null, nameOf)}>{step + 1}</i>)}
         {watched && <Scrub clock={watched.clock} end={end} />}
       </div>
       <div className="times">

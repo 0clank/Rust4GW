@@ -50,14 +50,23 @@ export interface Equipped {
   version: string | null;
 }
 
-/** `from` is the address of the server, which a page does not need. */
-export async function equip(map: number, parties: object[], signal: AbortSignal, { bot, from = "" }: { bot?: object | undefined; from?: string } = {}): Promise<Equipped> {
+interface Besides {
+  bot?: object | undefined;
+  /** The other maps that this bot goes to. */
+  others?: readonly number[];
+  /** The address of the server, which a page does not need. */
+  from?: string;
+}
+
+export async function equip(map: number, parties: object[], signal: AbortSignal, { bot, others = [], from = "" }: Besides = {}): Promise<Equipped> {
+  // Always in the same order, so that the server makes the files of the same maps only once
+  const maps = [...new Set([map, ...others])].sort((a, b) => a - b).join("-");
   const loading: Loading = { signal, from, versions: new Set() };
   const [program, world, ground, props, texts] = await Promise.all([
     load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), loading),
     load("world.db", bytesOf, loading),
-    load(`${map}/ground.db`, bytesOf, loading),
-    load(`${map}/props.db`, bytesOf, loading),
+    load(`${maps}/ground.db`, bytesOf, loading),
+    load(`${maps}/props.db`, bytesOf, loading),
     load("texts.json", async (answer) => (await answer.json()) as Record<string, string>, loading),
   ]);
   const words = new TextEncoder();

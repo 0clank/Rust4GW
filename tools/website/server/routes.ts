@@ -2,7 +2,7 @@
 
 import bots from "../src/community/bots.json";
 import { mapsOf, placed, type BotRoute, type BotRoutes, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
-import { secondsOfAll } from "../src/route-planner/way.ts";
+import { legsOf, secondsOf } from "../src/route-planner/way.ts";
 import { listShared, stepsOfShared } from "./shared.ts";
 import type { Store } from "./store/open.ts";
 
@@ -34,7 +34,7 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
   const [shared, steps] = await Promise.all([listShared(store, me, "way"), stepsOfShared(store)]);
   const theirs = shared.map(({ id, name, by, isMine, map, mode, classes, stars, ratings, copies }): RouteRow => {
     const own = steps.get(id) ?? [];
-    return { id, name, kind: "farm", by, isMine, maps: [map], mode, classes: classes.slice(0, 1), seconds: own.length > 0 ? secondsOfAll(own) : null, stars, ratings, copies };
+    return { id, name, kind: "farm", by, isMine, maps: [...new Set(legsOf({ map, steps: own }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, stars, ratings, copies };
   });
   return { unseen: OURS.maps, rows: [...theirs, ...ours] };
 }
@@ -58,7 +58,8 @@ export async function listTrips(store: Store): Promise<Trips> {
   const [shared, steps] = await Promise.all([listShared(store, null, "way"), stepsOfShared(store)]);
   const theirs = shared.map(({ id, name, by, map, mode, classes }): Trip => {
     const own = steps.get(id) ?? [];
-    return { id, name, by, about: "", maps: [map], mode, seconds: own.length > 0 ? secondsOfAll(own) : null, party: classes.length, legs: [{ map, parts: own.flatMap((it) => it.parts.flatMap(placed)) }] };
+    const legs = legsOf({ map, steps: own }).map(({ map, steps }) => ({ map, parts: steps.flatMap((it) => it.parts.flatMap(placed)) }));
+    return { id, name, by, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, legs };
   });
   return { unseen: OURS.maps, trips: [...theirs, ...ourTrips] };
 }

@@ -10,10 +10,11 @@ export const isDead = (run: Run) => (run.error?.includes(DIED) ?? false) || (run
 /** The way was gone to its end. */
 export const isThrough = (run: Run) => run.error === null && !isDead(run);
 
-/** How many foes the way is after, or `null` if it never says whom: then nobody expects it to kill the whole map. */
+/** How many foes the way is after on all its maps, or `null` if it never says whom: then nobody expects it to kill the whole map. */
 export function wantedBy(steps: readonly Step[], run: Run): number | null {
   const says = steps.some((it) => it.parts.some((part) => part.do === "pull" || part.do === "fight"));
-  return says ? run.foes.filter((it) => !it.aside).length : null;
+  // Those of a map that the run did not come to are only among the ones that are left
+  return says ? killedIn(run) + run.left : null;
 }
 
 /** Of those that it is after. Others can die on the way too. */
@@ -62,8 +63,7 @@ export function endOf(run: Run, stepOf: AsBot["stepOf"]): Ended | null {
   const death = run.fights.flatMap((it) => it.deaths).find((it) => it.member === 0) ?? null;
   const [, number, why] = /^action (\d+) (?:\(.*?\) )?failed: (.*)$/s.exec(run.error ?? "") ?? [];
   const time = death?.t ?? run.actions.at(-1)?.[0] ?? run.seconds * 1_000;
-  const left = run.foes.filter((it) => !it.aside && it.died === null).length;
-  return { step: number ? stepOf[Number(number)] : stepAt(run, time, stepOf), time, death, why: why ?? run.error ?? "the player died", left };
+  return { step: number ? stepOf[Number(number)] : stepAt(run, time, stepOf), time, death, why: why ?? run.error ?? "the player died", left: run.left };
 }
 
 const middle = <T>(all: readonly T[], of: (one: T) => number): T | undefined => all.toSorted((a, b) => of(a) - of(b))[Math.floor((all.length - 1) / 2)];
@@ -104,10 +104,16 @@ export interface Piece {
   points: Point[];
 }
 
-/** The way of a run in pieces, each with the health that the player had there. Neighbors share a point, so that nothing is missing in between. */
-export function pieces({ looks }: Run): Piece[] {
+/** On which of the maps of its way a run was at some time: 0 is the first one. */
+export const legAt = ({ maps }: Pick<Run, "maps">, time: number): number => Math.max(0, maps.findLastIndex(([came]) => came <= time));
+
+/** The way of a run on one of its maps in pieces, each with the health that the player had there. Neighbors share a point, so that nothing is
+ * missing in between. */
+export function pieces(run: Pick<Run, "maps" | "looks">, leg = 0): Piece[] {
+  const { looks } = run;
   const all: Piece[] = [];
   looks.at.forEach(([x, y], look) => {
+    if (legAt(run, look * looks.every) !== leg) return;
     const level = levelOf(looks.health[look]?.[0] ?? 0);
     const last = all.at(-1);
     if (last?.level === level) last.points.push([x, y]);

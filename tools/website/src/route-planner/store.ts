@@ -11,7 +11,7 @@ import { readWay, type Way } from "./way";
 const OPEN = "route-planner.open";
 export const SAVED = "route-planner.saved";
 /** What happened on the way of each map the last time. */
-const PLAYED = new Shelf<Played>("route-planner.played", { most: 30, version: 1 });
+const PLAYED = new Shelf<Played>("route-planner.played", { most: 30, version: 2 });
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 

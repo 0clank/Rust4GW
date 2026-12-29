@@ -1,6 +1,6 @@
 // One team or way that somebody shares: /teams/k3x9…
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { me } from "../account/me";
 import { judgeThis } from "../admin/calls";
 import { useDoing } from "../account/sign-in";
@@ -14,7 +14,7 @@ import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
-import { readWay, secondsOf } from "../route-planner/way";
+import { legsOf, readWay, secondsOf } from "../route-planner/way";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
@@ -35,7 +35,8 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
   const [game, setGame] = useState<Game | null>(null);
   const [said, setSaid] = useState("");
   const { wrong, act, isBusy } = useDoing();
-  const place = maps.find((it) => it.id === one.map) ?? null;
+  const placeWith = (id: number) => maps.find((it) => it.id === id) ?? null;
+  const place = placeWith(one.map);
   useEffect(() => {
     document.title = `${one.name} - Rust4GW`;
     void act(async () => setGame(await readGame()));
@@ -67,6 +68,9 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
       setOne({ ...one, own, ratings, stars: ratings === 0 ? null : sum / ratings });
     });
   const { user } = me();
+  const placeOf = placesFrom(maps, {});
+  /** All maps that it goes over, each once. */
+  const places = way ? [...new Set(legsOf(way).map((it) => it.map))].map(placeWith) : [place];
   const entrance = way && (place?.from?.find((it) => it.outpost === way.from) ?? place?.from?.[0]);
 
   return (
@@ -79,12 +83,19 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           </span>
         </div>
         <p className="about">
-          {one.kind === "team" ? "A team" : "A farm route"} by <b>{one.by}</b> for {place ? <a href={linkTo("map-viewer", null, { map: place.slug, mode: one.mode })}>{nameOfMap(place)}</a> : "a map"}, {one.mode} mode. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
+          {one.kind === "team" ? "A team" : "A farm route"} by <b>{one.by}</b> for{" "}
+          {places.map((it, at) => (
+            <Fragment key={at}>
+              {at === 0 ? "" : at === places.length - 1 ? " and " : ", "}
+              {it ? <a href={linkTo("map-viewer", null, { map: it.slug, mode: one.mode })}>{nameOfMap(it)}</a> : "a map"}
+            </Fragment>
+          ))}
+          , {one.mode} mode. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
         </p>
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {one.note && <p className="note-text">{one.note}</p>}
         {team && team.notes !== "" && team.notes !== one.note && <p className="note-text quiet">{team.notes}</p>}
-        {game && way && <Legs legs={legsOfWay(game, way, entrance?.name ?? null)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placesFrom(maps, {})} />}
+        {game && way && <Legs legs={legsOfWay(game, way, placeOf)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placeOf} />}
         {game && team && one.kind === "team" && <Members game={game} members={team.members} />}
       </section>
       <aside className="pane">
@@ -95,7 +106,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           <button type="button" className="button" disabled={isBusy || !team} onClick={() => void save()}>
             {one.kind === "team" ? "Save to my teams" : "Save to my ways"}
           </button>
-          {game && way && entrance && <MakeBot game={game} way={way} entrance={entrance} seconds={secondsOf(way.steps, entrance.back)} said={setSaid} />}
+          {game && way && entrance && <MakeBot game={game} way={way} entrance={entrance} seconds={secondsOf(way, entrance.back)} said={setSaid} />}
         </div>
         {(said || wrong) && <p className={wrong ? "wrong about" : "good about"}>{wrong || said}</p>}
         {game && way && (

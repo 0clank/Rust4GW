@@ -1,5 +1,5 @@
-// What the browser needs to play simulations by itself: the program, and the files that it reads. The databases are large, so it gets the
-// ground of only one map at a time.
+// What the browser needs to play simulations by itself: the program, and the files that it reads. The databases are large, so it gets only
+// the ground of the maps that it plays on.
 
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -22,6 +22,11 @@ const FARMS = "bots/farms";
 const OF_SIMULATED = '"leave_outpost"';
 /** Ground that was recorded, in world.db. The later ones belong to the first. */
 const RECORDED_GROUND = ["ground_link", "ground_height", "ground_piece"];
+
+/** So many maps a way can have: MOST_LEGS in src/route-planner/way.ts. */
+const MOST_MAPS = 6;
+/** Ways over several maps need files of their own. Of those, only the last ones are kept. */
+const MOST_KEPT = 20;
 
 export interface Packed {
   kind: string;
@@ -102,13 +107,24 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
       const changes = RECORDED_GROUND.map((table) => `DELETE FROM ${table} WHERE map NOT IN (${known})`);
       return keep(`${name} with ${known}`, [world(name)], () => smaller(world(name), ...changes));
     }
-    const [, map, of] = /^(\d{1,6})\/(ground|props)\.db$/.exec(name) ?? [];
-    if (!map || !(await maps()).includes(Number(map))) return null;
+    const [, list = "", of] = /^(\d{1,6}(?:-\d{1,6})*)\/(ground|props)\.db$/.exec(name) ?? [];
+    const wanted = list.split("-").map(Number);
+    const known = await maps();
+    // Each once and in their order, so that the same maps have only one address
+    const isInOrder = wanted.every((it, at) => at === 0 || wanted[at - 1]! < it);
+    if (!list || wanted.length > MOST_MAPS || !isInOrder || !wanted.every((it) => known.includes(it))) return null;
+    if (wanted.length > 1) {
+      // The one that was asked for last is the last one
+      const own = kept.get(name);
+      if (own) kept.delete(name) && kept.set(name, own);
+      const others = [...kept.keys()].filter((it) => it !== name && it.split("/")[0]!.includes("-"));
+      for (const old of others.slice(0, Math.max(0, others.length + 1 - MOST_KEPT))) kept.delete(old);
+    }
     return keep(name, [world("ground.db"), world("props.db")], async () => {
-      const place = `SELECT landscape FROM map_place WHERE map = ${map}`;
-      if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${place})`);
-      const landscape = await withCopy(world("ground.db"), (db) => Number(db.exec(place)[0]?.values[0]?.[0] ?? -1));
-      return smaller(world("props.db"), `DELETE FROM props WHERE landscape <> ${landscape}`);
+      const places = `SELECT landscape FROM map_place WHERE map IN (${wanted.join(",")})`;
+      if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${places})`);
+      const landscapes = await withCopy(world("ground.db"), (db) => (db.exec(places)[0]?.values ?? []).map(([it]) => Number(it)));
+      return smaller(world("props.db"), `DELETE FROM props WHERE landscape NOT IN (${landscapes.join(",")})`);
     });
   };
 }

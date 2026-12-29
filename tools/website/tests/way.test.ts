@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { Foe, Run } from "../src/build-editor/runs";
-import { endOf, healthOf, killedIn, nameOfWanted, pieces, usualRun, verdictOf } from "../src/route-planner/result";
+import { endOf as endOfRun, healthOf, killedIn, legAt, nameOfWanted, pieces, usualRun, verdictOf } from "../src/route-planner/result";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { me, meIs, NOBODY } from "../src/account/me";
 import { MakeBot } from "../src/route-planner/bot";
-import { drawn, fromBot, placesOf, readWay, secondsOf, toBot, type Part, type Step, type Way } from "../src/route-planner/way";
+import { changed, endOf, exitStep, placeBefore, placeFor } from "../src/route-planner/change";
+import { drawn, fromBot, legsOf, placesOf, readWay, secondsOf, toBot, type Part, type Point, type Step, type Way } from "../src/route-planner/way";
 import { entrancesFrom } from "../server/database";
 import { fight, game, hero, player, run, team } from "./facts";
 
@@ -125,7 +126,92 @@ test("only admins can make a bot out of a way", () => {
 test("a way that nobody has played takes as long as walking it and waiting", () => {
   // 2,880 at 288 in a second, and there and back again
   const steps = [step({ do: "walk", points: [[0, 1_440], [0, 2_880]] }, { do: "wait", seconds: 3 }), step({ do: "loot", rounds: 1 }, { do: "fight", at: [0, 0] })];
-  expect(secondsOf(steps, [0, 0])).toBe(23);
+  expect(secondsOf({ map: 239, steps }, [0, 0])).toBe(23);
+});
+
+describe("a way over several maps", () => {
+  // connections.txt: 238 -20004 7332 236 16860 1188
+  const exit: Part = { do: "exit", at: [16_860, 1_188], map: 238 };
+  const back: Part = { do: "exit", at: [-20_004, 7_332], map: 236 };
+  const steps = [step({ do: "walk", points: [[1, 2]] }), step({ do: "walk", points: [[3, 4]] }, exit), step({ do: "pull", at: [5, 6], range: "area" })];
+  const way = wayOf(steps, { map: 236, from: 251 });
+
+  test("each map has its own steps and begins behind the exit", () => {
+    expect(legsOf(way)).toEqual([
+      { map: 236, first: 0, steps: steps.slice(0, 2), start: null },
+      { map: 238, first: 2, steps: steps.slice(2), start: [-20_004, 7_332] },
+    ]);
+    // There and back again, and nothing is done there
+    expect(legsOf({ map: 236, steps: [step(exit), step(back)] }).map((it) => [it.map, it.first, it.steps.length])).toEqual([[236, 0, 1], [238, 1, 1], [236, 2, 0]]);
+  });
+
+  test("a bot that is opened and saved again takes the same exits", () => {
+    const { bot, stepOf } = toBot(game, way, entrance);
+    const actions = bot.actions as Record<string, unknown>[];
+    expect(actions[3]).toEqual({ do: "exit", at: [16_860, 1_188], map: 238 });
+    expect(stepOf).toEqual([undefined, undefined, 0, 1, 1, 2]);
+    // Notes that are the same on both sides of an exit do not make one step of both maps
+    const noted = { ...mantids, actions: [{ do: "leave_outpost", map: "KINYA_PROVINCE" }, ...actions.slice(1).map((it) => ({ ...it, note: "Running" }))] };
+    (noted.actions[3] as Record<string, unknown>).map = "SUNQUA_VALE";
+    const names = [{ id: 236, name: "Kinya Province" }, { id: 238, name: "Sunqua Vale" }];
+    const opened = fromBot(noted, names).way;
+    expect(legsOf(opened).map((it) => [it.map, it.steps.length])).toEqual([[236, 1], [238, 1]]);
+    expect(() => fromBot({ ...noted, actions: [noted.actions[0], { do: "exit", at: [0, 0], map: 251 }] }, names)).toThrow("into an outpost");
+    expect(() => fromBot({ ...noted, actions: [noted.actions[0], { do: "exit", at: [0, 0], map: 238, part: true }] }, names)).toThrow('"exit"');
+  });
+
+  test("nobody can go where no exit leads", () => {
+    const kept = (steps: Step[]) => readWay(game, JSON.parse(JSON.stringify({ ...way, steps })));
+    expect(kept(steps)).toEqual(way);
+    expect(kept([step({ ...exit, map: 239 } as Part)])).toBeNull();
+    expect(kept([step(exit), step(exit)])).toBeNull();
+    expect(kept([step(exit, { do: "come" })])).toBeNull();
+    expect(kept([1, 2, 3].flatMap(() => [step(exit), step(back)]))).toBeNull();
+  });
+
+  test("a bot has time for a long way before it gives up", () => {
+    // 288 a second: 10 minutes. Twice of it, and a minute for the fight
+    const long = [step({ do: "walk", points: [[entrance.back[0], entrance.back[1] + 288 * 600]] }, { do: "fight", at: [entrance.back[0], entrance.back[1] + 288 * 600] })];
+    expect(toBot(game, wayOf(long), entrance).bot.duration).toBe(21);
+    expect(toBot(game, wayOf([step({ do: "come" })]), entrance).bot.duration).toBe(2);
+  });
+
+  /** Straight ahead, but around a corner at 0, 0. */
+  const walkTo = (_: Point, to: Point): Point[] => [[0, 0], to];
+  const first = () => legsOf(way)[0]!;
+
+  test("the walk to an exit ends where it is only straight ahead", () => {
+    const [walk, last] = exitStep([500, 500], { at: [0, 4_000], map: 238 }, walkTo).parts;
+    expect(last).toEqual({ do: "exit", at: [0, 4_000], map: 238 });
+    const [corner, stop] = (walk as Part & { do: "walk" }).points;
+    expect([corner, stop![0]]).toEqual([[0, 0], 0]);
+    // 1,500 before it
+    expect(Math.abs(stop![1] - 2_500)).toBeLessThan(5);
+    // Close to it, walking would already lead through it
+    expect(exitStep([1_000, 0], { at: [0, 200], map: 238 }, walkTo).parts).toEqual([{ do: "exit", at: [0, 200], map: 238 }]);
+    expect(exitStep([1_000, 0], { at: [0, 1_000], map: 238 }, walkTo).parts[0]).toEqual({ do: "walk", points: [[0, 0]] });
+  });
+
+  test("new steps stay on their map, before its exit", () => {
+    expect([endOf(first()), placeFor(first(), null), placeFor(first(), 0), placeFor(first(), 1), placeFor(first(), 2)]).toEqual([1, 1, 1, 1, 1]);
+    const second = legsOf(way)[1]!;
+    expect([placeFor(second, null), placeFor(second, 0), placeFor(second, 2)]).toEqual([3, 3, 3]);
+    expect(placeBefore(first(), 1, [9, 9])).toEqual([1, 2]);
+    expect(placeBefore(first(), 0, [9, 9])).toEqual([9, 9]);
+  });
+
+  test("the way to the exit begins where the step before it ends", () => {
+    const more = first().steps.toSpliced(1, 0, step({ do: "walk", points: [[100, 100]] }));
+    const all = changed(steps, first(), more, [9, 9], walkTo);
+    expect(all).toHaveLength(4);
+    const [walk, last] = all[2]!.parts;
+    expect(last).toEqual(exit);
+    // Around the corner, and no more on the old way
+    expect(walk).toMatchObject({ do: "walk", points: [[0, 0], expect.anything()] });
+    expect(all[3]).toEqual(steps[2]);
+    // It stays as it is if somebody only waits there
+    expect(changed(steps, first(), first().steps.toSpliced(1, 0, step({ do: "wait", seconds: 1 })), [9, 9], walkTo)[2]).toEqual(steps[1]);
+  });
 });
 
 describe("the runs of a way", () => {
@@ -137,13 +223,14 @@ describe("the runs of a way", () => {
   const actions: Run["actions"] = [[0, 1], [0, 2], [2_000, 3], [4_000, 4]];
   const good = run({ is_farm: true, seconds: 60, kinds, foes: [foe(0), foe(1), foe(2, { aside: true, died: null })], looks: looks(100, 80, 40, 10), actions });
   const slow = { ...good, seconds: 80, looks: looks(100, 100, 50, 30) };
-  const half = { ...good, seconds: 70, foes: [foe(0), foe(1, { died: null })], looks: looks(100, 90, 60, 20) };
+  const half = { ...good, seconds: 70, foes: [foe(0), foe(1, { died: null })], left: 1, looks: looks(100, 90, 60, 20) };
   const death = { t: 4_500, member: 0, by: "Mantid Monitor", skill: 281, hits: [] };
   const dead = run({
     ...good,
     seconds: 20,
     error: "action 4 (Bringing them together) failed: the player died",
     foes: [foe(0), foe(1, { died: null })],
+    left: 1,
     fights: [{ ...fight(0), deaths: [{ ...death, member: 1 }, death] }],
     looks: looks(100, 0),
   });
@@ -160,10 +247,10 @@ describe("the runs of a way", () => {
   });
 
   test("tell in which step the player died, and of what", () => {
-    expect(endOf(good, stepOf)).toBeNull();
-    expect(endOf(dead, stepOf)).toEqual({ step: 1, time: 4_500, death, why: "the player died", left: 1 });
+    expect(endOfRun(good, stepOf)).toBeNull();
+    expect(endOfRun(dead, stepOf)).toEqual({ step: 1, time: 4_500, death, why: "the player died", left: 1 });
     // Without a number, the time of the death tells it
-    expect(endOf({ ...dead, error: null, members: [{ ...good.members[0]!, deaths: 1 }] }, stepOf)).toMatchObject({ step: 1 });
+    expect(endOfRun({ ...dead, error: null, members: [{ ...good.members[0]!, deaths: 1 }] }, stepOf)).toMatchObject({ step: 1 });
   });
 
   test("the health is that of the run in the middle, between the best and the worst that came through", () => {
@@ -178,6 +265,15 @@ describe("the runs of a way", () => {
       { level: "fair", points: [[200, 0], [300, 0]] },
       { level: "bad", points: [[300, 0]] },
     ]);
+  });
+
+  test("on the next map the way goes on somewhere else", () => {
+    const over = { ...good, maps: [[0, 236], [1_500, 238]] as Run["maps"] };
+    expect([0, 1_499, 1_500, 9_000].map((it) => legAt(over, it))).toEqual([0, 0, 1, 1]);
+    expect(pieces(over, 0)).toEqual([{ level: "good", points: [[0, 0], [100, 0]] }]);
+    expect(pieces(over, 1).map((it) => it.points)).toEqual([[[200, 0], [300, 0]], [[300, 0]]]);
+    // Two mantids of the next map are left if the run did not come there
+    expect(verdictOf(steps, [{ ...dead, left: 3 }])).toMatchObject({ wanted: 4 });
   });
 
   test("foes are called by the word that they share", () => {

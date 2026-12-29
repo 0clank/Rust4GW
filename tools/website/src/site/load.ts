@@ -23,7 +23,7 @@ export const load = <K extends keyof Files>(name: K): Promise<Files[K]> => fetch
 /** The ground of one map. */
 export const loadOutline = (map: number): Promise<Outline> => fetched(`outlines-${map}`);
 
-/** Where one can walk on a map. Only of those that an outpost leads to. */
+/** Where one can walk on a map. Only of those that an exit leads to, and not of outposts. */
 export const loadFloor = (map: number): Promise<Floor> => fetched(`floors-${map}`);
 
 /** The groups of foes of a map in hard mode. Only of those on which somebody has recorded some. */

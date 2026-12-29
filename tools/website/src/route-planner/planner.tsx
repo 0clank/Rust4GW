@@ -1,5 +1,5 @@
-// The route planner: somebody draws a way over a map, the simulation walks it many times, and what works is shared. Only admins can make a
-// bot out of it.
+// The route planner: somebody draws a way over a map and through its exits to the next ones, the simulation walks it many times, and what
+// works is shared. Only admins can make a bot out of it.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field } from "../site/field";
@@ -11,9 +11,11 @@ import { simulate, type Line, type Run } from "../build-editor/runs";
 import { lastTeam, savedTeams } from "../build-editor/store";
 import { newTeam, type Mode, type Team } from "../build-editor/team";
 import { useOutline } from "../database/details";
+import { OUTPOSTS } from "../map-viewer/outposts";
+import { WAYS } from "../map-viewer/ways";
 import { me } from "../account/me";
 import { Bar, openMaps } from "../site/bar";
-import type { Area } from "../site/board";
+import { around, type Area } from "../site/board";
 import { type Entrance, type FoeOf, type MapOf } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { loadFloor } from "../site/load";
@@ -22,14 +24,15 @@ import { Icon, Menu, Sign, Tabs, useNarrow } from "../site/ui";
 import { count } from "../site/words";
 import { Publish } from "../shared/publish";
 import { MakeBot } from "./bot";
+import { changed, endOf, exitStep, placeBefore, placeFor } from "./change";
 import { examples, wayFrom } from "./examples";
-import { Plan } from "./map";
+import { Plan, useWatchedLeg, type ExitTo } from "./map";
 import { gridOf, isGround, until, wayBetween, type Grid } from "./path";
 import { usualRun } from "./result";
 import { Panel, StepList } from "./steps";
 import { forgetWay, keepOpen, keepPlayed, lastPlayed, linkOf, openWay, SAVED, savedWays, saveWay } from "./store";
 import { Health, Verdict, type Played } from "./verdict";
-import { drawn, placesOf, secondsOf, toBot, type Part, type Point, type Step, type Way } from "./way";
+import { drawn, exitOf, legsOf, MOST_LEGS, secondsOf, toBot, type Leg, type Part, type Point, type Step, type Way } from "./way";
 
 /** For one press of the button. */
 const RUNS = 20;
@@ -51,9 +54,17 @@ interface Props {
   link: Way | "broken" | null;
 }
 
-/** Maps with foes that the simulation can play, and an outpost to come from. */
-const canPlan = (game: Game, map: MapOf | undefined): map is MapOf & { from: Entrance[] } =>
-  map?.from !== undefined && game.facts.maps.some((it) => it.id === map.id && !it.farm && !it.isMission);
+/** Maps with foes that the simulation can play. */
+const canPlay = (game: Game, map: number) => game.facts.maps.some((it) => it.id === map && !it.farm && !it.isMission);
+/** Those of them with an outpost to come from. */
+const canPlan = (game: Game, map: MapOf | undefined): map is MapOf & { from: Entrance[] } => map?.from !== undefined && canPlay(game, map.id);
+
+/** The exits of a map that a way can go through. Nobody has to fight in an outpost, and without its ground no map can be shown. */
+const exitsOf = (map: number, maps: readonly MapOf[]): ExitTo[] =>
+  (WAYS.get(map) ?? []).flatMap(({ to, x, y }) => {
+    const next = maps.find((it) => it.id === to);
+    return next?.hasGround && !OUTPOSTS.has(to) ? [{ at: [x, y], map: to, name: nameOfMap(next) }] : [];
+  });
 
 const emptyWay = (game: Game, map: MapOf & { from: Entrance[] }, mode: Mode): Way => ({
   name: "",
@@ -153,7 +164,9 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("map");
   const [{ way, back }, setState] = useState<{ way: Way; back: Way[] }>({ way: first, back: [] });
-  const [chosen, choose] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  /** Which of the maps of the way was chosen: 0 is the first one. */
+  const [openLeg, setOpenLeg] = useState(0);
   const [tool, setTool] = useState<Tool>(first.steps.length === 0 ? "walk" : "move");
   /** The next click with "Walk" begins a new step. */
   const [isNew, setNew] = useState(true);
@@ -161,7 +174,6 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   const [isPublishing, setPublishing] = useState(false);
   useArrived(SAVED, () => setSaved(savedWays(game)));
   const [said, say] = useState(isBroken ? "This link is broken, so here is your own way." : "");
-  const outline = useOutline(map.id, map.hasGround);
   const file = useRef<HTMLInputElement>(null);
 
   const edit = (next: Partial<Way>, isMore = false) =>
@@ -193,36 +205,73 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     return () => removeEventListener("keydown", press);
   }, []);
 
-  // The map
+  // The maps
+
+  const nameOf = (id: number) => {
+    const own = maps.find((it) => it.id === id);
+    return own ? nameOfMap(own) : `map ${id}`;
+  };
+  const [watched, setWatched] = useState<{ run: Run; clock: Clock } | null>(null);
+  const watchedLeg = useWatchedLeg(watched);
+  const legs = useMemo(() => legsOf(way), [way.map, way.steps]);
+  const at = Math.min(watched ? watchedLeg : openLeg, legs.length - 1);
+  /** The one that is shown. */
+  const leg = legs[at]!;
+  const legWith = (step: number) => legs.findLastIndex((it) => it.first <= step);
+  const choose = (step: number | null) => {
+    setChosen(step);
+    if (step !== null) setOpenLeg(legWith(step));
+  };
+  const showLeg = (next: number) => {
+    if (watched) {
+      const [came] = watched.run.maps[next] ?? [];
+      return came === undefined ? say("This run did not come so far.") : watched.clock.set(came);
+    }
+    setOpenLeg(next);
+    setChosen(null);
+    setNew(true);
+  };
+  const outline = useOutline(leg.map, maps.find((it) => it.id === leg.map)?.hasGround);
+  const exits = useMemo(() => exitsOf(leg.map, maps), [leg.map]);
+  const canLeave = endOf(leg) === leg.first + leg.steps.length;
 
   const entrance = map.from.find((it) => it.outpost === way.from) ?? map.from[0]!;
   /** Where the simulation has put the party when it came from an outpost. */
   const [starts, setStarts] = useState<Record<number, Point>>({});
-  const start = starts[entrance.outpost] ?? entrance.back;
+  const startOf = (leg: Leg): Point => leg.start ?? starts[entrance.outpost] ?? entrance.back;
+  const start = startOf(leg);
   const stand = useMemo(() => {
     const id = way.mode === "hard" ? 1 : 0;
-    const all = foes.flatMap((foe) => foe.spots.filter((it) => it[0] === map.id).map((spot) => ({ spot, name: foe.name })));
+    const all = foes.flatMap((foe) => foe.spots.filter((it) => it[0] === leg.map).map((spot) => ({ spot, name: foe.name })));
     const own = all.filter((it) => it.spot[1] === id);
     // The simulation takes those of the other mode as well if nobody has recorded this one
     return (own.length > 0 ? own : all).map(({ spot, name }) => ({ at: [spot[3], spot[4]] as Point, name }));
-  }, [way.mode]);
+  }, [way.mode, leg.map]);
   const dots = useMemo(() => stand.map((it) => it.at), [stand]);
   const area = useMemo<Area | null>(() => {
-    if (!outline || first.steps.length === 0) return outline;
-    const line = drawn(first.steps, start);
+    if (!outline) return null;
+    // Exits lie at the edge
+    if (leg.steps.length === 0) return around([outline, ...exits.map(({ at: [x, y] }) => ({ west: x, east: x, south: y, north: y }))]);
+    const line = drawn(leg.steps, start);
     const [xs, ys] = [line.map((it) => it[0]), line.map((it) => it[1])];
     return { west: Math.min(...xs) - BESIDE, east: Math.max(...xs) + BESIDE, south: Math.min(...ys) - BESIDE, north: Math.max(...ys) + BESIDE };
-  }, [outline]);
+  }, [outline, at]);
 
-  const [grid, setGrid] = useState<Grid | null>(null);
+  const [grids, setGrids] = useState<Partial<Record<number, Grid>>>({});
+  const grid = grids[leg.map];
   useEffect(() => {
+    if (grid) return;
     let isGone = false;
     // Without it all walks are straight
-    loadFloor(map.id).then((it) => !isGone && setGrid(gridOf(it)), () => say("The walls of this map could not be loaded, so walks go straight."));
+    loadFloor(leg.map).then(
+      (it) => !isGone && setGrids((all) => ({ ...all, [leg.map]: gridOf(it) })),
+      () => !isGone && say("The walls of this map could not be loaded, so walks go straight."),
+    );
     return () => void (isGone = true);
-  }, []);
-  /** Around the walls to a point. */
-  const walkTo = (from: Point, to: Point): Point[] => {
+  }, [leg.map]);
+  /** Around the walls of a map to a point. */
+  const walkTo = (from: Point, to: Point, map = leg.map): Point[] => {
+    const grid = grids[map];
     if (!grid) return [to];
     const found = wayBetween(grid, from, to);
     if (!found) say("There is no way on foot to this point, so the walk goes straight to it.");
@@ -234,15 +283,38 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     choose(0);
   }, [grid]);
 
-  const setStep = (at: number, step: Step, isMore = false) => edit({ steps: way.steps.map((it, own) => (own === at ? step : it)) }, isMore);
-  /** Behind the chosen step, or at the end. */
+  /** Other steps for one of the maps. */
+  const setSteps = (leg: Leg, steps: Step[]) => edit({ steps: changed(way.steps, leg, steps, startOf(leg), (from, to) => walkTo(from, to, leg.map)) });
+  const setStep = (at: number, step: Step) => {
+    const own = legs[legWith(at)]!;
+    setSteps(own, own.steps.with(at - own.first, step));
+  };
+  const next = placeFor(leg, chosen);
   const insert = (...parts: Part[]) => {
-    const at = chosen === null ? way.steps.length : chosen + 1;
-    edit({ steps: way.steps.toSpliced(at, 0, ...parts.map((part) => ({ name: "", parts: [part] }))) });
-    choose(at + parts.length - 1);
+    setSteps(leg, leg.steps.toSpliced(next - leg.first, 0, ...parts.map((part) => ({ name: "", parts: [part] }))));
+    choose(next + parts.length - 1);
   };
   /** Where the player is when the next step begins. */
-  const here = (): Point => placesOf(way.steps, start)[chosen ?? way.steps.length - 1] ?? start;
+  const here = () => placeBefore(leg, next, start);
+  const leaveBy = (exit: ExitTo) => {
+    if (legs.length >= MOST_LEGS) return say(`A way can go over ${MOST_LEGS} maps at most.`);
+    edit({ steps: [...way.steps, exitStep(placeBefore(leg, endOf(leg), start), exit, walkTo)] });
+    setOpenLeg(legs.length);
+    setChosen(null);
+    setTool("walk");
+    setNew(true);
+    say(`Your way goes on in ${exit.name}. ${canPlay(game, exit.map) ? HINTS.walk : "Nobody has recorded its foes yet, so this way can be shared, but not tried."}`);
+  };
+  const remove = (at: number) => {
+    const own = legs[legWith(at)]!;
+    const exit = exitOf(way.steps[at]!);
+    if (exit) {
+      // The way does not come to the other maps any more
+      edit({ steps: way.steps.slice(0, at) });
+      if (at + 1 < way.steps.length) say(`The steps behind the exit to ${nameOf(exit.map)} are gone too. Undo brings them back.`);
+    } else setSteps(own, own.steps.toSpliced(at - own.first, 1));
+    setChosen(null);
+  };
   const put = (x: number, y: number) => {
     const at: Point = [Math.round(x), Math.round(y)];
     if (grid && !isGround(grid, at)) return say("Nobody can walk there.");
@@ -250,7 +322,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
       const step = chosen === null ? undefined : way.steps[chosen];
       const last = step?.parts.at(-1);
       const points = walkTo(here(), at);
-      if (!isNew && step && last?.do === "walk") setStep(chosen!, { ...step, parts: [...step.parts.slice(0, -1), { ...last, points: [...last.points, ...points] }] });
+      if (!isNew && step && last?.do === "walk" && next === chosen! + 1) setStep(chosen!, { ...step, parts: [...step.parts.slice(0, -1), { ...last, points: [...last.points, ...points] }] });
       else insert({ do: "walk", points });
       setNew(false);
       return;
@@ -284,7 +356,6 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   const [played, setPlayed] = useState<Played | null>(null);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [failed, setFailed] = useState("");
-  const [watched, setWatched] = useState<{ run: Run; clock: Clock } | null>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => {
     void lastPlayed(game, map.id).then((last) => setPlayed((it) => it ?? last));
@@ -294,6 +365,13 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   const isOld = useMemo(() => played !== null && !sameAs(played.way, way), [played, way]);
   const isPlaying = progress !== null;
   const tryIt = async () => {
+    const others = [...new Set(legs.map((it) => it.map))].filter((it) => it !== way.map);
+    const unknown = others.find((it) => !canPlay(game, it));
+    if (unknown !== undefined) {
+      const why = `Nobody has recorded the foes of ${nameOf(unknown)} yet, so the simulation cannot play this way. You can still share it.`;
+      setFailed(why);
+      return say(why);
+    }
     const stop = new AbortController();
     running.current = stop;
     const { bot, stepOf } = toBot(game, way, entrance);
@@ -305,7 +383,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     setProgress({ done: 0, of: RUNS });
     const hear = (line: Line) => {
       if (line.is === "failed") setFailed(line.error);
-      if (line.is === "map") setStarts((it) => ({ ...it, [entrance.outpost]: line.start }));
+      if (line.is === "map" && line.id === way.map) setStarts((it) => ({ ...it, [entrance.outpost]: line.start }));
       if (line.is !== "run") return;
       runs.push(line);
       const played = { way, stepOf, runs: runs.toSorted((a, b) => a.seed - b.seed), first: seed };
@@ -316,7 +394,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     try {
       const team: Team = { ...way.team, map: way.map, farm: null, mode: way.mode };
       const play = game.facts.plays === "server" ? simulate : simulateHere;
-      await play(game, team, { runs: RUNS, seed, bot }, hear, stop.signal);
+      await play(game, team, { runs: RUNS, seed, bot, others }, hear, stop.signal);
       remember({ tool: "route-planner", title: way.name || `A way on ${map.name}`, note: `${nameOfMap(map)}, ${way.mode}`, link: linkTo("route-planner", null, { map: map.slug, mode: way.mode }) });
     } catch (error) {
       if (!stop.signal.aborted) setFailed(error instanceof Error ? error.message : String(error));
@@ -331,14 +409,15 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
   };
   const leave = () => {
     watched?.clock.stop();
+    setOpenLeg(at);
     setWatched(null);
   };
   const usual = useMemo(() => (played && !isOld ? usualRun(played.runs) : undefined), [played, isOld]);
-  const time = usual ? usual.seconds : secondsOf(way.steps, start);
+  const time = usual ? usual.seconds : secondsOf(way, startOf(legs[0]!));
 
   // Keeping it
 
-  const name = way.name || `Way on ${map.name}`;
+  const name = way.name || (legs.length > 1 ? `Way from ${map.name} to ${nameOf(legs.at(-1)!.map)}` : `Way on ${map.name}`);
   const save = () => {
     const own = { ...way, name };
     if (!way.name) edit({ name });
@@ -484,7 +563,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
           <section className="pane way" aria-label="Your way">
             <div className="head">
               <h2>Your way</h2>
-              <small>{way.steps.length === 0 ? "no steps yet" : `${count(way.steps.length, "step")}, about ${Math.round(time)} s`}</small>
+              <small>{way.steps.length === 0 ? "no steps yet" : `${count(way.steps.length, "step")}${legs.length > 1 ? ` on ${legs.length} maps` : ""}, about ${Math.round(time)} s`}</small>
             </div>
             <div className="way-from">
               <label>
@@ -509,11 +588,14 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                 game={game}
                 way={way}
                 start={entrance.name}
+                nameOf={nameOf}
                 chosen={chosen}
                 choose={(at) => {
                   choose(at === chosen ? null : at);
                   setNew(true);
                 }}
+                leg={at}
+                show={showLeg}
               />
               <div className="adds">
                 {way.steps.length === 0 && <p className="quiet">Click on the map to walk there. Then pull or fight the foes, use skills and pick up the loot.</p>}
@@ -521,7 +603,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                   button={
                     <>
                       <Icon of="plus" />
-                      Add a step{chosen === null ? "" : ` after ${chosen + 1}`}
+                      Add a step{chosen !== null && next > leg.first ? ` after ${next}` : legs.length > 1 ? ` on ${nameOf(leg.map)}` : ""}
                     </>
                   }
                 >
@@ -548,6 +630,15 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                         </button>
                       </li>
                     ))}
+                    {canLeave &&
+                      exits.map((exit) => (
+                        <li key={exit.at.join()}>
+                          <button type="button" onClick={() => (leaveBy(exit), setTab("map"))}>
+                            <Sign of="right" size={15} />
+                            Go to {exit.name}
+                          </button>
+                        </li>
+                      ))}
                   </ul>
                 </Menu>
               </div>
@@ -559,14 +650,14 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                 way={way}
                 at={chosen}
                 start={entrance.name}
+                nameOf={nameOf}
                 change={(next) => setStep(chosen, next)}
-                add={(part) => setStep(chosen, { ...step, parts: [...step.parts, part] })}
-                remove={() => {
-                  edit({ steps: way.steps.toSpliced(chosen, 1) });
-                  choose(null);
-                }}
+                add={(part) => setStep(chosen, { ...step, parts: step.parts.toSpliced(exitOf(step) ? -1 : step.parts.length, 0, part) })}
+                remove={() => remove(chosen)}
                 shift={(by) => {
-                  edit({ steps: way.steps.toSpliced(chosen, 1).toSpliced(chosen + by, 0, step) });
+                  const own = legs[legWith(chosen)]!;
+                  const place = chosen - own.first;
+                  setSteps(own, own.steps.toSpliced(place, 1).toSpliced(place + by, 0, step));
                   choose(chosen + by);
                 }}
               />
@@ -577,45 +668,61 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         {shows("map") && (
           <div className="plan-map">
             <section className="pane" aria-label="Map">
-              {outline && area ? (
-                <Plan
-                  label={`The way on ${map.name}`}
-                  outline={outline}
-                  area={area}
-                  foes={dots}
-                  steps={way.steps}
-                  start={start}
-                  chosen={chosen}
-                  choose={(at) => {
-                    choose(at);
-                    setNew(true);
-                  }}
-                  put={tool === "move" || watched ? null : put}
-                  move={(at, next, isFirst) => setStep(at, next, !isFirst)}
-                  shown={usual}
-                  watched={watched}
-                />
-              ) : (
-                <p className="starting quiet">{map.hasGround ? "Loading the map" : "The ground of this map is not known."}</p>
-              )}
-              {!watched && (
-                <div className="tools" role="group" aria-label="What a click on the map does">
-                  {TOOLS.map(([key, name, sign]) => (
-                    <button key={key} type="button" aria-pressed={key === tool} title={HINTS[key]} aria-label={name} onClick={() => take(key)}>
-                      <Sign of={sign} size={16} />
-                      <span>{name}</span>
-                    </button>
-                  ))}
-                  {actions.map(([name, sign, part]) => (
-                    <button key={name} type="button" aria-label={`Add a step: ${name}`} onClick={() => doNow(part)}>
-                      <Sign of={sign} size={16} />
-                      <span>{name}</span>
+              {legs.length > 1 && (
+                <div className="way-maps" role="group" aria-label="The maps of the way">
+                  {legs.map((it, own) => (
+                    <button key={own} type="button" aria-pressed={own === at} onClick={() => showLeg(own)}>
+                      {nameOf(it.map)}
                     </button>
                   ))}
                 </div>
               )}
+              <div className="plan-board">
+                {outline && area ? (
+                  <Plan
+                    key={at}
+                    label={`The way on ${nameOf(leg.map)}`}
+                    outline={outline}
+                    area={area}
+                    foes={dots}
+                    steps={leg.steps}
+                    first={leg.first}
+                    start={start}
+                    exits={exits}
+                    leave={leaveBy}
+                    leg={at}
+                    chosen={chosen}
+                    choose={(at) => {
+                      choose(at);
+                      setNew(true);
+                    }}
+                    put={tool === "move" || watched ? null : put}
+                    move={(at, next, isFirst) => edit({ steps: way.steps.with(at, next) }, !isFirst)}
+                    shown={usual}
+                    watched={watched}
+                  />
+                ) : (
+                  <p className="starting quiet">Loading the map</p>
+                )}
+                {!watched && (
+                  <div className="tools" role="group" aria-label="What a click on the map does">
+                    {TOOLS.map(([key, name, sign]) => (
+                      <button key={key} type="button" aria-pressed={key === tool} title={HINTS[key]} aria-label={name} onClick={() => take(key)}>
+                        <Sign of={sign} size={16} />
+                        <span>{name}</span>
+                      </button>
+                    ))}
+                    {actions.map(([name, sign, part]) => (
+                      <button key={name} type="button" aria-label={`Add a step: ${name}`} onClick={() => doNow(part)}>
+                        <Sign of={sign} size={16} />
+                        <span>{name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </section>
-            {played && (!isOld || watched) && <Health played={played} watched={watched} close={leave} />}
+            {played && (!isOld || watched) && <Health played={played} watched={watched} close={leave} nameOf={nameOf} />}
           </div>
         )}
 

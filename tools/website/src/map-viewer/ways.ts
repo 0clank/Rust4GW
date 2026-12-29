@@ -8,6 +8,8 @@ export interface Way {
   to: number;
   x: number;
   y: number;
+  /** Where one comes out on `to`: its exit that leads back. */
+  there: [x: number, y: number];
   /** There and here are the same place, because both maps have the same ground */
   isGate: boolean;
 }
@@ -19,7 +21,7 @@ export const readWays = (text: string): Way[] =>
     if (from === undefined || x === undefined || y === undefined || to === undefined || thereX === undefined || thereY === undefined) return [];
     if (![from, x, y, to, thereX, thereY].every(Number.isFinite)) return [];
     const isGate = x === thereX && y === thereY;
-    return [{ from, to, x, y, isGate }, { from: to, to: from, x: thereX, y: thereY, isGate }];
+    return [{ from, to, x, y, there: [thereX, thereY], isGate }, { from: to, to: from, x: thereX, y: thereY, there: [x, y], isGate }];
   });
 
 /** From each map. */

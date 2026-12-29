@@ -219,8 +219,14 @@ farms of `bots/farms` are the examples.
   file of a bot" under "Open" is only for them too, and opens any other bot that does nothing but what the planner knows. Neither is a secret:
   a shared way is public, and the page that plays it in the simulation makes the same bot.
 
-"Try it 20 times" plays the bot in the simulation, in the browser of the visitor. A click far away becomes a walk around the walls
-(`src/route-planner/path.ts`), with the floors that the server makes of `world/ground.db`.
+A way can go over up to 6 maps. A click on an exit, or "Go to Sunqua Vale" under "Add a step", walks there and goes on where one comes out on the
+next map. Each map has its own steps and is shown by itself, and while a run is watched, the page follows it from map to map. Exits to outposts
+are left out, because a run ends there. Exits come from `crates/gw-data/src/connections.txt`, and `src/route-planner/change.ts` keeps each step on
+its map and the exit at the end.
+
+"Try it 20 times" plays the bot in the simulation, in the browser of the visitor, which gets the ground of all maps of the way. Somebody must have
+recorded the foes of each of them. Without that, a way can still be drawn and shared, and the page says why it cannot be tried. A click far away
+becomes a walk around the walls (`src/route-planner/path.ts`), with the floors that the server makes of `world/ground.db`.
 
 ## Vanquish guide
 
