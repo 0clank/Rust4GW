@@ -142,11 +142,14 @@ mod tests {
             let place = loader.map(MapId(map as u32), None).unwrap();
             assert_eq!(place.mission.is_some(), is_mission);
         }
-        // Nobody knows a way into Monastery Overlook, nor the ground of Verdant Cascades
-        for map in [212, 566] {
+        // Nobody knows a way into Monastery Overlook, nor the ground of the Fissure of Woe
+        for map in [212, 34] {
             assert!(!all.iter().any(|it| id(it) == Some(map)));
             assert!(loader.map(MapId(map as u32), None).is_err());
         }
+        // Verdant Cascades has the same landscape as Umbral Grotto
+        assert!(all.iter().any(|it| id(it) == Some(566)));
+        assert!(loader.map(MapId(566), None).is_ok());
         let shiro = all.iter().find(|it| id(it) == Some(226)).unwrap();
         assert_eq!(shiro["rewards"]["normal"]["master_below"], 150);
         // https://wiki.guildwars.com/wiki/Zen_Daijun
