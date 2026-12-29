@@ -332,6 +332,33 @@ fn a_talk_that_the_quest_needs_ends_the_campaign_when_nothing_works() {
     assert_eq!(played.warnings_with("What do you sell?"), 1);
 }
 
+/// Somebody whose place nobody has written down. Two others are nearer.
+#[test]
+fn a_talk_finds_somebody_by_name() {
+    let quest = QuestId(0x33E);
+    let answer = DialogId(0x83_3E01);
+    let field = || {
+        let other = |x| Npc::at(x, 500.0).name("Guardsman Chow");
+        field().npc(other(700.0)).npc(other(900.0))
+    };
+    let talk = r#"{"do": "talk", "name": "mhenlo", "dialogs": ["0x833E01"]}"#;
+    let folder = Folder::new("by-name", &[("0001_EotN_All_First", &[EXIT, talk])]);
+    let mhenlo = Npc::at(2_000.0, 500.0).name("Brother Mhenlo");
+    let mhenlo = mhenlo.answer(answer, move |world| world.take_quest(quest));
+    let sim = scenario(field().npc(mhenlo)).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.world(|world| world.quests()), [quest]);
+
+    // Nobody else is asked instead
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    assert!(
+        played.error().contains("somebody called mhenlo"),
+        "{}",
+        played.error()
+    );
+}
+
 #[test]
 fn a_wrong_dialog_is_replaced_by_the_quest_that_is_offered() {
     let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
@@ -540,6 +567,55 @@ fn a_step_is_left_out_if_the_character_does_not_get_its_quest() {
     }
 }
 
+/// A blessing on the way does not count: it says nothing about the quest.
+#[test]
+fn an_optional_talk_does_not_decide_about_a_step() {
+    let blessing = r#"{"do": "talk", "at": [600, 500], "dialogs": ["0x85"], "optional": true}"#;
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    let fields = format!(
+        r#""start": "ASPENWOOD_GATE_LUXON", "optional": true, "actions": [{blessing}, {talk}, {EXIT}]"#
+    );
+    let folder = Folder::new("blessing", &[]).and("0001_EotN_All_Quest", &fields);
+    let answer = DialogId(0x83_3E01);
+    let npc = Npc::at(1_500.0, 500.0).answer(answer, |world| world.take_quest(QuestId(0x33E)));
+    let sim = scenario(field()).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 0, "without the quest");
+    let sim = Scenario::new(gate().npc(npc)).map(field());
+    let player = Character::new().professions(Profession::Mesmer, None);
+    let sim = sim.player(player).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 1, "with the quest");
+}
+
+#[test]
+fn a_step_that_only_opens_an_outpost_is_left_out_when_it_is_open() {
+    let fields = format!(
+        r#""start": "ASPENWOOD_GATE_LUXON", "opens": "CAVALON", "actions": [{EXIT}, {BACK}]"#
+    );
+    let folder = Folder::new("opens", &[]).and("0001_EotN_All_Way", &fields);
+    for (scenario, enters) in [(scenario(field()), 0), (scenario(field()).locked(TOWN), 1)] {
+        let sim = scenario.start();
+        let _ = std::fs::remove_dir_all(folder.0.join("conf"));
+        assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+        assert_eq!(arrivals(&sim, FIELD).len(), enters);
+    }
+}
+
+/// A side quest in a part of the world where the character has never been.
+#[test]
+fn an_optional_step_is_left_out_if_nobody_can_get_to_its_outpost() {
+    let step = |optional| {
+        format!(r#""start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT", {optional} "actions": [{ROUTE}]"#)
+    };
+    let kamadan = MapId(449);
+    let sim = || scenario(field()).locked(kamadan).start();
+    let folder = Folder::new("far", &[]).and("0001_EotN_All_Side", &step(r#""optional": true,"#));
+    assert_eq!(play(&folder.bot(), &sim()).result, Ok(()));
+    let folder = Folder::new("far-main", &[]).and("0001_EotN_All_Main", &step(""));
+    assert!(play(&folder.bot(), &sim()).result.is_err());
+}
+
 #[test]
 fn a_hero_that_a_quest_asks_for_comes_along() {
     // GWA2_ID_Heroes.au3
@@ -609,10 +685,11 @@ fn all_steps_of_the_original_are_there_and_can_be_played() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots/campaign");
     let files = std::fs::read_dir(folder).unwrap();
     let campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
-    assert_eq!(campaigns.len(), 1);
-    assert_eq!(campaigns[0].name, "EotN");
-    assert_eq!(campaigns[0].steps.len(), 29);
-    for step in &campaigns[0].steps {
+    let names: Vec<_> = campaigns.iter().map(|it| it.name.as_str()).collect();
+    assert_eq!(names, ["EotN", "Factions", "Nightfall", "Prophecies"]);
+    // The 29 of the original, and the way from Lion's Arch
+    assert_eq!(campaigns[0].steps.len(), 30);
+    for step in campaigns.iter().flat_map(|it| &it.steps) {
         assert_eq!(read_file(&step.path, june()).unwrap().not_built_yet(), []);
     }
 }

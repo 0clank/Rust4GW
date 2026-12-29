@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Thunderhead Keep",
+	"note": "Mission",
+	"bot": "../missions/prophecies/thunderhead_keep.json"
+}

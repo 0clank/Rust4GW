@@ -1,0 +1,34 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "War Preparations, Recruit Training",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-3915, 5352],
+			"dialogs": [{"ask": "WAR_PREPARATIONS_RECRUIT_TRAINING"}, {"take": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]
+		},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "exit", "at": [-9270, 16806], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Talk to Kormir", "at": [16504, 2244], "dialogs": [{"go_on": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]},
+		{
+			"do": "talk",
+			"note": "Talk to Nerashi",
+			"at": [17238, 1677],
+			"dialogs": [{"go_on": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]
+		},
+		{"do": "route", "note": "Clear the foes", "points": [[6297, -11273], [5615, -11959]]},
+		{"do": "route", "note": "To Ahtok", "points": [[6682, -9365], [16503, 926]]},
+		{"do": "talk", "note": "Talk to Ahtok", "at": [17845, 1421], "dialogs": [{"go_on": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]},
+		{"do": "talk", "note": "Talk to Rojis", "at": [18211, 1439], "dialogs": [{"go_on": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: reward",
+			"at": [-4126, 5338],
+			"dialogs": [{"reward": "WAR_PREPARATIONS_RECRUIT_TRAINING"}]
+		}
+	]
+}

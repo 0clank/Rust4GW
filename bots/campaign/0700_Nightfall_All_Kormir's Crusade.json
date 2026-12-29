@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Kormir's Crusade",
+	"start": "GATE_OF_FEAR",
+	"actions": [
+		{"do": "talk", "note": "Rahmor: the quest", "at": [9728, 20952], "dialogs": [{"take": "KORMIRS_CRUSADE"}]},
+		{"do": "exit", "at": [8322, 19037], "map": "DOMAIN_OF_FEAR"},
+		{"do": "route", "points": [[9801, 5698]]},
+		{"do": "wait", "seconds": 44},
+		{"do": "talk", "note": "Talk to Kormir", "at": [9801, 5698], "dialogs": [{"go_on": "KORMIRS_CRUSADE"}]},
+		{"do": "route", "note": "To Pehai", "points": [[5363, 6263], [4528, 9747], [3918, 10515], [2690, 11697], [-9627, -2096]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "exit", "at": [-10441, -2732], "map": "GATE_OF_SECRETS"},
+		{"do": "talk", "note": "Keeper Halyssi: reward", "at": [14165, -2801], "dialogs": [{"reward": "KORMIRS_CRUSADE"}]}
+	]
+}

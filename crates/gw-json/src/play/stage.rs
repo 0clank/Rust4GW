@@ -69,6 +69,7 @@ pub(crate) struct TalkKey {
     pub map: MapId,
     pub model: Option<ModelId>,
     pub at: Option<(u32, u32)>,
+    pub name: Option<String>,
     pub dialogs: Vec<Answer>,
 }
 

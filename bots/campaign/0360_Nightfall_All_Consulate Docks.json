@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Consulate Docks",
+	"note": "Mission",
+	"bot": "../missions/nightfall/consulate_docks.json"
+}

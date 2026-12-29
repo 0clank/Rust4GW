@@ -1,0 +1,42 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Proof of Courage and Suwash the Pirate",
+	"note": "Two side quests",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Poturi: the quest Proof of Courage",
+			"at": [-4358, 6535],
+			"dialogs": [{"take": "PROOF_OF_COURAGE"}]
+		},
+		{
+			"do": "talk",
+			"note": "Sehti: the quest Suwash the Pirate",
+			"at": [-4558, 4693],
+			"dialogs": [{"take": "SUWASH_THE_PIRATE"}],
+			"optional": true
+		},
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Blessing", "at": [-1237, 3188], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "To the chest of the corsairs", "points": [[-3972, 1703], [-6784, -3484]]},
+		{"do": "use", "note": "Corsair chest", "at": [-6418, -3759]},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "To Suwash", "points": [[-5950, -6889], [-10278, -7011], [-10581, -11798]]},
+		{"do": "talk", "note": "Blessing", "at": [-16795, -12217], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "Kill the corsairs around Suwash", "points": [[-15896, -10190]]},
+		{"do": "wait", "seconds": 2},
+		{"do": "talk", "note": "Suwash", "at": [-15573, -9638], "dialogs": [{"go_on": "SUWASH_THE_PIRATE"}], "optional": true},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Poturi: reward", "at": [-4367, 6542], "dialogs": [{"reward": "PROOF_OF_COURAGE"}]},
+		{
+			"do": "talk",
+			"note": "Sehti: reward",
+			"at": [-4558, 4693],
+			"dialogs": [{"reward": "SUWASH_THE_PIRATE"}],
+			"optional": true
+		}
+	]
+}

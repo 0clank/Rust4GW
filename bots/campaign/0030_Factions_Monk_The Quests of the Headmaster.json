@@ -1,0 +1,66 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Amara and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Amara: reward for finding the way",
+			"at": [-7092, 7498],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_AMARA"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Amara: the quest", "at": [-7092, 7498], "dialogs": [{"take": "LOCATE_SISTER_TAI"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Sister Tai", "points": [[17065, -7227]]},
+		{
+			"do": "talk",
+			"note": "Sister Tai: reward and the next quest",
+			"at": [9445, 3657],
+			"dialogs": [{"reward": "LOCATE_SISTER_TAI"}, {"take": "STALE_MATE"}],
+			"here": "SUNQUA_VALE"
+		},
+		{
+			"do": "talk",
+			"note": "Sister Tai again, to begin",
+			"at": [9445, 3657],
+			"dialogs": [{"go_on": "STALE_MATE"}],
+			"optional": true
+		},
+		{"do": "route", "note": "To the warrior student", "points": [[9970, 2771]]},
+		{"do": "hold", "note": "Keep the student alive", "at": [9970, 2771], "seconds": 90, "quiet": 15},
+		{
+			"do": "talk",
+			"note": "Sister Tai: reward and the next quest",
+			"at": [9445, 3657],
+			"dialogs": [{"reward": "STALE_MATE"}, {"take": "TRACK_DOWN_BROTHER_PE_WAN"}]
+		},
+		{"do": "exit", "at": [-20746, 7473], "map": "KINYA_PROVINCE"},
+		{
+			"do": "talk",
+			"note": "Brother Pe Wan: reward and the next quest",
+			"at": [4726, -2729],
+			"dialogs": [{"reward": "TRACK_DOWN_BROTHER_PE_WAN"}, {"take": "SEEKING_A_CURE"}],
+			"here": "KINYA_PROVINCE"
+		},
+		{"do": "use", "note": "Nong berries", "at": [6609, 4560]},
+		{"do": "use", "note": "Tai ling buds", "at": [9603, 12303]},
+		{
+			"do": "talk",
+			"note": "Brother Pe Wan: reward and the next quest",
+			"at": [4726, -2729],
+			"dialogs": [{"reward": "SEEKING_A_CURE"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_MONK"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_MONK"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Jokanur Diggings",
+	"note": "Mission",
+	"bot": "../missions/nightfall/jokanur_diggings.json"
+}

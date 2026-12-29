@@ -1,0 +1,21 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "And a Hero Shall Lead Them",
+	"start": "SUNSPEAR_SANCTUARY",
+	"needs": ["Koss"],
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Lonai: the quest",
+			"at": [-755, 1625],
+			"dialogs": [{"ask": "AND_A_HERO_SHALL_LEAD_THEM"}, {"take": "AND_A_HERO_SHALL_LEAD_THEM"}]
+		},
+		{"do": "exit", "at": [-480, 3916], "map": "COMMAND_POST"},
+		{"do": "route", "note": "To Sunward Marches", "points": [[-2716, 8121]]},
+		{"do": "exit", "at": [-3393, 9260], "map": "SUNWARD_MARCHES"},
+		{"do": "talk", "note": "Talk to Commander Suha", "at": [21494, 13243], "dialogs": ["0x84", "0x85"]},
+		{"do": "wait_map", "map": "VENTA_CEMETERY"},
+		{"do": "talk", "note": "Rojis: reward", "at": [25434, 14990], "dialogs": [{"reward": "AND_A_HERO_SHALL_LEAD_THEM"}]}
+	]
+}

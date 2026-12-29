@@ -1,0 +1,21 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Road Less Traveled",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward of Journey to the Master and the next quest",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "JOURNEY_TO_THE_MASTER"}, {"take": "THE_ROAD_LESS_TRAVELED"}],
+			"here": "LINNOK_COURTYARD"
+		},
+		{"do": "talk", "note": "Guard Tsukaro, to the Saoshang Trail", "at": [538, 10125], "dialogs": ["0x80000B"]},
+		{"do": "wait_map", "map": "SAOSHANG_TRAIL"},
+		{"do": "talk", "note": "Brother Pe Wan", "at": [1254, 10875], "dialogs": [{"go_on": "THE_ROAD_LESS_TRAVELED"}]},
+		{"do": "exit", "at": [16600, 13150], "map": "SEITUNG_HARBOR"},
+		{"do": "talk", "note": "Brother Pe Wan: reward", "at": [16435, 12047], "dialogs": [{"reward": "THE_ROAD_LESS_TRAVELED"}]}
+	]
+}

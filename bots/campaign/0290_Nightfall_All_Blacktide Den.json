@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Blacktide Den",
+	"note": "Mission",
+	"bot": "../missions/nightfall/blacktide_den.json"
+}

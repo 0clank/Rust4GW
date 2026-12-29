@@ -1,0 +1,51 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Pledge of the Merchant Princes",
+	"start": "THE_KODASH_BAZAAR",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Zerai the Learner: the quest",
+			"at": [-2563, -2221],
+			"dialogs": [{"ask": "PLEDGE_OF_THE_MERCHANT_PRINCES"}, {"take": "PLEDGE_OF_THE_MERCHANT_PRINCES"}]
+		},
+		{"do": "travel", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "exit", "at": [113, 8086], "map": "THE_MIRROR_OF_LYSS"},
+		{
+			"do": "route",
+			"note": "To Mihanu Township",
+			"points": [
+				[-5801, 2279], [-8469, 1653], [-13301, 2248], [-16880, 8166], [-17979, 9985], [-21171, 10988], [-21933, 15372]
+			]
+		},
+		{"do": "exit", "at": [-22673, 16523], "map": "MIHANU_TOWNSHIP"},
+		{"do": "exit", "at": [-374, 4553], "map": "HOLDINGSOFCHOKHIN"},
+		{"do": "route", "points": [[9638, 5630]]},
+		{"do": "wait", "seconds": 40},
+		{"do": "route", "note": "To Messenger Of Lyssa", "points": [[12737, -177]]},
+		{
+			"do": "talk",
+			"note": "Talk to Messenger of Lyssa",
+			"at": [8719, 4537],
+			"dialogs": [{"go_on": "PLEDGE_OF_THE_MERCHANT_PRINCES"}]
+		},
+		{"do": "travel", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "exit", "at": [2682, 8095], "map": "THE_MIRROR_OF_LYSS"},
+		{"do": "route", "points": [[6326, 3262], [7956, 2979]]},
+		{"do": "wait", "seconds": 3},
+		{
+			"do": "talk",
+			"note": "Talk to Morgahn",
+			"at": [7956, 2979],
+			"dialogs": [{"go_on": "PLEDGE_OF_THE_MERCHANT_PRINCES"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{
+			"do": "talk",
+			"note": "Head Priest Vahmani: reward",
+			"at": [1489, 6756],
+			"dialogs": [{"reward": "PLEDGE_OF_THE_MERCHANT_PRINCES"}]
+		}
+	]
+}

@@ -80,6 +80,8 @@ pub struct Written {
     pub start: MapId,
     /// The step is left out if its first talk does nothing, because some characters do not get its quest.
     pub optional: bool,
+    /// All that the step is for: it is left out if the character can travel to this outpost already.
+    pub opens: Option<MapId>,
     /// They have to be in the user's team. The quest asks for them.
     pub needs: Vec<&'static Hero>,
     /// Never empty.
@@ -344,10 +346,12 @@ pub enum ActionKind {
     },
     /// Travel to an outpost.
     Travel { map: MapId },
-    /// Talk to an NPC. At least one of `at` and `model` is there.
+    /// Talk to an NPC. At least one of `at`, `model` and `name` is there.
     Talk {
         at: Option<Position>,
         model: Option<ModelId>,
+        /// Part of its name, for somebody whose place nobody has written down. Names that are the same in every language only.
+        name: Option<String>,
         dialogs: Vec<Answer>,
         expect: Option<Expect>,
         /// Left out if the quest log shows that the quest is taken, or that there is no reward for it.

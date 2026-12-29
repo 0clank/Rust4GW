@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Althea's Ashes",
+	"note": "Side quest of Piken Square",
+	"start": "PIKEN_SQUARE",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Duke Barradin: the quest",
+			"at": [20667, 9084],
+			"dialogs": [{"ask": "ALTHEAS_ASHES"}, {"take": "ALTHEAS_ASHES"}]
+		},
+		{"do": "travel", "map": "GRENDICH_COURTHOUSE"},
+		{"do": "exit", "at": [1854, 13590], "map": "DIESSA_LOWLANDS"},
+		{
+			"do": "route",
+			"note": "To Flame Temple Corridor",
+			"points": [[6190, 9828], [15764, 7523], [21129, 15655], [21431, 16614]]
+		},
+		{"do": "exit", "at": [21365, 17259], "map": "FLAME_TEMPLE_CORRIDOR"},
+		{"do": "route", "note": "To Charr Altar", "points": [[-15736, -6954], [-5938, -2411], [-5984, -2488]]},
+		{"do": "use", "note": "Charr Altar", "at": [-6041, -2480]},
+		{"do": "travel", "map": "PIKEN_SQUARE"},
+		{"do": "talk", "note": "Duke Barradin: reward", "at": [20667, 9084], "dialogs": [{"reward": "ALTHEAS_ASHES"}]}
+	]
+}

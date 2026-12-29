@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Honorable General",
+	"start": "JOKANUR_DIGGINGS",
+	"actions": [
+		{"do": "talk", "note": "Digmaster Gatah: the quest", "at": [2922, 2126], "dialogs": [{"take": "THE_HONORABLE_GENERAL"}]},
+		{"do": "travel", "map": "THE_ASTRALARIUM"},
+		{"do": "exit", "at": [-4647, 156], "map": "ZEHLON_REACH"},
+		{"do": "route", "points": [[16916, -4019], [17288, -5024]]},
+		{"do": "wait", "seconds": 15},
+		{
+			"do": "talk",
+			"note": "Talk to General Morgahn",
+			"at": [17288, -5024],
+			"dialogs": [{"go_on": "THE_HONORABLE_GENERAL"}, "0x84"]
+		},
+		{"do": "route", "note": "To General Morgahn", "points": [[18490, -5864]]},
+		{"do": "talk", "note": "Talk to General Morgahn", "at": [17312, -5081], "dialogs": [{"go_on": "THE_HONORABLE_GENERAL"}]},
+		{"do": "travel", "map": "THE_ASTRALARIUM"},
+		{"do": "talk", "note": "Emissary Dajmir: reward", "at": [-1743, 3698], "dialogs": [{"reward": "THE_HONORABLE_GENERAL"}]}
+	]
+}

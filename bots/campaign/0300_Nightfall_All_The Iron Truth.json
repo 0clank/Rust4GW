@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Iron Truth",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4114, 5239],
+			"dialogs": [{"ask": "THE_IRON_TRUTH"}, {"take": "THE_IRON_TRUTH"}]
+		},
+		{"do": "exit", "at": [-3070, 3914], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Talk to Jerek", "at": [-4000, 2388], "dialogs": [{"go_on": "THE_IRON_TRUTH"}]},
+		{"do": "travel", "map": "BLACKTIDE_DEN"},
+		{"do": "talk", "note": "Talk to Savage Nunbe", "at": [2107, 844], "dialogs": [{"go_on": "THE_IRON_TRUTH"}]},
+		{"do": "travel", "map": "KODLONU_HAMLET"},
+		{"do": "exit", "at": [4338, -3671], "map": "MEHTANI_KEYS"},
+		{"do": "route", "note": "To Ironfist", "points": [[-6401, -5666], [436, -11007], [3842, -13987], [9085, -13336]]},
+		{"do": "wait", "seconds": 3},
+		{"do": "route", "points": [[8164, -10115], [8459, -12639], [8906, -13387]]},
+		{"do": "wait", "seconds": 3},
+		{"do": "talk", "note": "Talk to Ironfist", "at": [8906, -13387], "dialogs": [{"go_on": "THE_IRON_TRUTH"}]},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "exit", "at": [-3119, 3920], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Jerek: reward", "at": [-4074, 2424], "dialogs": [{"reward": "THE_IRON_TRUTH"}]}
+	]
+}

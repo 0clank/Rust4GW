@@ -1,0 +1,25 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Hidden Threat",
+	"note": "Side quest, opens the Astralarium",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Shaurom: the quest", "at": [-1835, 6505], "dialogs": [{"take": "A_HIDDEN_THREAT"}]},
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Blessing", "at": [-1237, 3188], "dialogs": ["0x85"], "optional": true},
+		{
+			"do": "route",
+			"note": "To the Astralarium",
+			"points": [
+				[-4680, 1867], [-13276, -151], [-17946, 2427], [-18553, 4336], [-17615, 11700], [-18657, 14602],
+				[-16911, 19039]
+			]
+		},
+		{"do": "wait", "seconds": 5},
+		{"do": "exit", "at": [-20136, 16757], "map": "THE_ASTRALARIUM"},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Shaurom: reward", "at": [-1835, 6505], "dialogs": [{"reward": "A_HIDDEN_THREAT"}]}
+	]
+}

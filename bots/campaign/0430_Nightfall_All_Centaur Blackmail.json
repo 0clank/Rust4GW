@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Centaur Blackmail",
+	"start": "SUNSPEAR_SANCTUARY",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Lonai: the quest",
+			"at": [-737, 1618],
+			"dialogs": [{"ask": "CENTAUR_BLACKMAIL"}, {"take": "CENTAUR_BLACKMAIL"}]
+		},
+		{"do": "exit", "at": [-449, 3896], "map": "COMMAND_POST"},
+		{"do": "talk", "note": "Talk to Zhed Shadowhoof", "at": [1999, 5706], "dialogs": [{"go_on": "CENTAUR_BLACKMAIL"}]},
+		{"do": "route", "note": "To Jahai Bluffs", "points": [[4640, 7583]]},
+		{"do": "exit", "at": [5180, 7655], "map": "JAHAI_BLUFFS"},
+		{"do": "route", "note": "To Master Of Whispers", "points": [[-6077, 9970]]},
+		{"do": "talk", "note": "Talk to Master of Whispers", "at": [-4347, 8729], "dialogs": [{"go_on": "CENTAUR_BLACKMAIL"}]},
+		{
+			"do": "talk",
+			"note": "Talk to Haroj Firemane",
+			"at": [21040, -15935],
+			"dialogs": [{"go_on": "CENTAUR_BLACKMAIL"}, "0x84", "0x85"]
+		},
+		{"do": "wait", "seconds": 10},
+		{"do": "wait_map", "map": "KODONUR_CROSSROADS"},
+		{"do": "talk", "note": "Estate Guard Rikesh: reward", "at": [-872, 2644], "dialogs": [{"reward": "CENTAUR_BLACKMAIL"}]}
+	]
+}

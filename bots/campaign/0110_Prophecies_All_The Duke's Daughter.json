@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Duke's Daughter",
+	"note": "Side quest of Piken Square",
+	"start": "PIKEN_SQUARE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Viggo: the quest", "name": "Viggo", "dialogs": [{"take": "THE_DUKES_DAUGHTER"}]},
+		{"do": "travel", "map": "GRENDICH_COURTHOUSE"},
+		{"do": "exit", "at": [1926, 13682], "map": "DIESSA_LOWLANDS"},
+		{"do": "talk", "note": "Talk to Ghost of Althea", "at": [10503, -7820], "dialogs": [{"go_on": "THE_DUKES_DAUGHTER"}]},
+		{"do": "travel", "map": "PIKEN_SQUARE"},
+		{"do": "talk", "note": "Duke Barradin: reward", "at": [20667, 9084], "dialogs": [{"reward": "THE_DUKES_DAUGHTER"}]}
+	]
+}

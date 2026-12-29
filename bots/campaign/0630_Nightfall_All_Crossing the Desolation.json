@@ -1,0 +1,58 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Crossing the Desolation",
+	"start": "SUNSPEAR_SANCTUARY",
+	"needs": ["Zhed Shadowhoof"],
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Lonai: the quest",
+			"at": [-895, 1710],
+			"dialogs": [{"ask": "CROSSING_THE_DESOLATION_FROM_LONAI"}, {"take": "CROSSING_THE_DESOLATION_FROM_LONAI"}]
+		},
+		{"do": "exit", "at": [-431, 3902], "map": "COMMAND_POST"},
+		{"do": "talk", "note": "Talk to Kormir", "at": [1001, 5580], "dialogs": [{"go_on": "CROSSING_THE_DESOLATION_FROM_LONAI"}]},
+		{"do": "route", "note": "To Turais Procession", "points": [[1091, 8372]]},
+		{"do": "exit", "at": [1719, 8816], "map": "TURAIS_PROCESSION"},
+		{
+			"do": "talk",
+			"note": "Talk to Mirza Veldrunner",
+			"at": [-2988, -5430],
+			"dialogs": [{"go_on": "CROSSING_THE_DESOLATION_FROM_LONAI"}]
+		},
+		{"do": "route", "note": "To Gate of Desolation", "points": [[-13138, 25524]]},
+		{"do": "exit", "at": [-14079, 25885], "map": "GATE_OF_DESOLATION"},
+		{"do": "exit", "at": [-4885, 4724], "map": "THE_SULFUROUS_WASTES"},
+		{
+			"do": "talk",
+			"note": "Talk to Mirza Veldrunner",
+			"at": [17321, -8640],
+			"dialogs": [{"go_on": "CROSSING_THE_DESOLATION_FROM_LONAI"}]
+		},
+		{"do": "travel", "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "exit", "at": [-429, 3942], "map": "COMMAND_POST"},
+		{"do": "talk", "note": "Talk to Kormir", "at": [863, 5631], "dialogs": [{"go_on": "CROSSING_THE_DESOLATION_FROM_LONAI"}]},
+		{"do": "route", "note": "To Jahai Bluffs", "points": [[4584, 7591]]},
+		{"do": "exit", "at": [5212, 7645], "map": "JAHAI_BLUFFS"},
+		{"do": "route", "points": [[-4097, 12170]]},
+		{"do": "wait", "seconds": 45},
+		{"do": "route", "note": "To the monument", "points": [[-4241, 14193]]},
+		{"do": "use", "note": "Monument to the Defeat of Palawa Joko", "at": [-4189, 14508]},
+		{"do": "travel", "map": "GATE_OF_DESOLATION"},
+		{"do": "exit", "at": [4652, -4950], "map": "TURAIS_PROCESSION"},
+		{
+			"do": "talk",
+			"note": "Talk to Dirah Traptail",
+			"at": [-11311, 14974],
+			"dialogs": [{"go_on": "CROSSING_THE_DESOLATION_FROM_LONAI"}, "0x84", "0x85"]
+		},
+		{"do": "travel", "map": "GATE_OF_DESOLATION"},
+		{
+			"do": "talk",
+			"note": "Laph Longmane: reward",
+			"at": [2209, -304],
+			"dialogs": [{"reward": "CROSSING_THE_DESOLATION_FROM_LONAI"}]
+		}
+	]
+}

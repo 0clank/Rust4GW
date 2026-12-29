@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Signs and Portents",
+	"start": "THE_ASTRALARIUM",
+	"needs": ["Koss"],
+	"actions": [
+		{"do": "talk", "note": "Emissary Dajmir: the quest", "at": [-1690, 3754], "dialogs": [{"take": "SIGNS_AND_PORTENTS"}]},
+		{"do": "exit", "at": [-4661, 178], "map": "ZEHLON_REACH"},
+		{"do": "talk", "note": "Talk to Sunspear Scout", "at": [19726, -4147], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Talk to Emissary Dajmir", "at": [16647, -3808], "dialogs": [{"go_on": "SIGNS_AND_PORTENTS"}]},
+		{"do": "talk", "note": "Talk to Melonni", "at": [-2004, -13641], "dialogs": [{"go_on": "SIGNS_AND_PORTENTS"}, "0x84"]},
+		{
+			"do": "talk",
+			"note": "Talk to Inscribed Wall",
+			"at": [-17887, -17582],
+			"dialogs": [{"go_on": "SIGNS_AND_PORTENTS"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "JOKANUR_DIGGINGS"},
+		{"do": "talk", "note": "Digmaster Gatah: reward", "at": [2943, 2079], "dialogs": [{"reward": "SIGNS_AND_PORTENTS"}]}
+	]
+}

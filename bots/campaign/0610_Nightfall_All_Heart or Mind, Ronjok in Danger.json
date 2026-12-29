@@ -1,0 +1,38 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Heart or Mind, Ronjok in Danger",
+	"start": "THE_KODASH_BAZAAR",
+	"needs": ["Melonni"],
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Zerai the Learner: the quest",
+			"at": [-2666, -2234],
+			"dialogs": [{"ask": "HEART_OR_MIND_RONJOK_IN_DANGER"}, {"take": "HEART_OR_MIND_RONJOK_IN_DANGER"}]
+		},
+		{"do": "travel", "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "exit", "at": [361, -7053], "map": "MARGA_COAST"},
+		{
+			"do": "talk",
+			"note": "Talk to Elder Jonah",
+			"at": [8281, 12742],
+			"dialogs": [{"go_on": "HEART_OR_MIND_RONJOK_IN_DANGER"}]
+		},
+		{"do": "route", "points": [[7582, 3151], [2453, 8712], [-112, 14255], [-1526, 12747], [-225, 13442], [-216, 14584]]},
+		{"do": "wait", "seconds": 10},
+		{
+			"do": "talk",
+			"note": "Talk to Dreamer Hahla",
+			"at": [-216, 14584],
+			"dialogs": [{"go_on": "HEART_OR_MIND_RONJOK_IN_DANGER"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "NUNDU_BAY"},
+		{
+			"do": "talk",
+			"note": "Dreamer Raja: reward",
+			"at": [-15821, -7587],
+			"dialogs": [{"reward": "HEART_OR_MIND_RONJOK_IN_DANGER"}]
+		}
+	]
+}

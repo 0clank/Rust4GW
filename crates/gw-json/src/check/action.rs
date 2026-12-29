@@ -210,8 +210,11 @@ impl Reader<'_> {
             },
             // CampaignStoryTalk
             "talk" => {
-                if !fields.left.contains_key("at") && !fields.left.contains_key("model") {
-                    self.report(&fields.place, "needs `at` or `model`");
+                if !["at", "model", "name"]
+                    .iter()
+                    .any(|key| fields.left.contains_key(*key))
+                {
+                    self.report(&fields.place, "needs `at`, `model` or `name`");
                 }
                 let dialogs = self.maybe(fields, "dialogs", |r, node| r.list(node, Self::answer));
                 let skip_if_done = only_in_bots(self, fields, "skip_if_done");
@@ -225,6 +228,7 @@ impl Reader<'_> {
                 ActionKind::Talk {
                     at: self.maybe(fields, "at", Self::point),
                     model: self.maybe(fields, "model", Self::model),
+                    name: self.maybe(fields, "name", Self::text),
                     dialogs: dialogs.unwrap_or_default(),
                     skip_if_done,
                     expect: self.maybe(fields, "expect", |r, node| {

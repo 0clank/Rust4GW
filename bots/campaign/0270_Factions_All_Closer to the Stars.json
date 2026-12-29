@@ -1,0 +1,33 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Closer to the Stars",
+	"start": "DRAGONS_THROAT",
+	"actions": [
+		{"do": "exit", "at": [-12083, 9886], "map": "SHADOWS_PASSAGE"},
+		{"do": "route", "note": "To Bukdek Byway", "points": [[-13016, 15540]]},
+		{"do": "exit", "at": [-14453, 15755], "map": "BUKDEK_BYWAY"},
+		{"do": "route", "note": "To Nika", "points": [[7364, -4304]]},
+		{
+			"do": "talk",
+			"note": "Nika: the quest",
+			"at": [7364, -4304],
+			"dialogs": [{"take": "CLOSER_TO_THE_STARS"}],
+			"here": "BUKDEK_BYWAY"
+		},
+		{"do": "route", "note": "To Marketplace", "points": [[-13871, -11052]]},
+		{"do": "exit", "at": [-14110, -13509], "map": "THE_MARKETPLACE"},
+		{"do": "exit", "at": [10496, 14777], "map": "WAJJUN_BAZAAR"},
+		{"do": "talk", "note": "Talk to Fishmonger Bihzun", "at": [-225, 10850], "dialogs": [{"go_on": "CLOSER_TO_THE_STARS"}]},
+		{"do": "hold", "note": "Defend the fishmonger", "at": [-238, 10847], "seconds": 150},
+		{"do": "talk", "note": "Talk to Fishmonger Bihzun", "at": [-238, 10847], "dialogs": [{"go_on": "CLOSER_TO_THE_STARS"}]},
+		{
+			"do": "talk",
+			"note": "Talk to Loud Kou",
+			"at": [8979, -19670],
+			"dialogs": [{"go_on": "CLOSER_TO_THE_STARS"}, "0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "NAHPUI_QUARTER"},
+		{"do": "talk", "note": "Adept Nai: reward", "at": [-19804, 9222], "dialogs": [{"reward": "CLOSER_TO_THE_STARS"}]}
+	]
+}

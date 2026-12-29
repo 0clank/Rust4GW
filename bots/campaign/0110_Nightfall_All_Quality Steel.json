@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Quality Steel",
+	"note": "Side quest",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Chorben: the quest", "at": [-11208, 8815], "dialogs": [{"take": "QUALITY_STEEL"}]},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Castellan Puuba", "at": [-4076, 5362], "dialogs": [{"go_on": "QUALITY_STEEL"}]},
+		{"do": "talk", "note": "For the blessing", "at": [-2866, 7093], "dialogs": ["0x84"]},
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Blessing", "at": [-1237, 3188], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "Kill the foes", "points": [[-3225, 1749], [-995, -2423], [-513, 67]]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "talk", "note": "Chorben: reward", "at": [-11208, 8815], "dialogs": [{"reward": "QUALITY_STEEL"}]}
+	]
+}

@@ -1,0 +1,15 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Way to Zen Daijun",
+	"note": "Opens the outpost of the mission on foot",
+	"start": "SEITUNG_HARBOR",
+	"opens": "ZEN_DAIJUN",
+	"actions": [
+		{"do": "route", "points": [[18000, 11650], [19000, 13000]]},
+		{"do": "exit", "at": [16777, 17540], "map": "JAYA_BLUFFS"},
+		{"do": "exit", "at": [23616, 1587], "map": "HAIJU_LAGOON"},
+		{"do": "talk", "note": "Into Zen Daijun", "at": [16489, -22213], "dialogs": ["0x80000B"]},
+		{"do": "wait_map", "map": "ZEN_DAIJUN"}
+	]
+}

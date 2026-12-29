@@ -1,0 +1,13 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Personal Vault",
+	"note": "Side quest, opens the storage",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Xunlai Agent Jueh: the quest", "at": [-9251, 11826], "dialogs": [{"take": "A_PERSONAL_VAULT"}]},
+		{"do": "talk", "note": "Xunlai Agent", "at": [-7761, 14393], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Xunlai Agent Jueh: reward", "at": [-9251, 11826], "dialogs": [{"reward": "A_PERSONAL_VAULT"}]}
+	]
+}

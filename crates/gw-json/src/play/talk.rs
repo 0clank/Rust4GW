@@ -6,7 +6,10 @@ use gw_api::npc::NpcFilter;
 use gw_api::quests::{QuestStep, find_quest, is_needless, quest_of};
 use gw_api::travel::travel_to;
 use gw_api::vanquish::set_difficulty;
-use gw_core::{Answer, Completion, Difficulty, Error, Instance, MapId, Result, Session};
+use gw_core::{
+    Agent, AgentKind, Answer, Command, Completion, Difficulty, Error, Instance, MapId, Named,
+    Position, Result, Session,
+};
 use gw_data::connections;
 use gw_data::maps::without_festival;
 use gw_engine::talk::offer_text;
@@ -20,13 +23,15 @@ use crate::format::{Action, ActionKind, Expect, Fight};
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_MS, CampaignStoryTalk
 const FIND_LIMIT: Duration = Duration::from_secs(20);
 const FIND_LIMIT_OPTIONAL: Duration = Duration::from_secs(5);
+/// Between two looks at the names of those in sight.
+const NAME_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Stage<'_> {
     /// Talks to an NPC. In a campaign step the quest goes on with it, so there more is tried before it fails.
     // CampaignStory.au3: CampaignStoryTalk
     pub fn talk(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
-        let (Some(talk), Some(key)) = (talk_of(action), self.key(action)?) else {
+        let Some(key) = self.key(action)? else {
             return Err(Error::Failed("this is not a talk".into()));
         };
         if let ActionKind::Talk {
@@ -39,6 +44,9 @@ impl Stage<'_> {
             session.info("The quest log shows that this talk is not needed");
             return Ok(Ended::Done);
         }
+        let Some(talk) = self.talk_of(action)? else {
+            return Err(Error::Failed("this is not a talk".into()));
+        };
         let take_overs = session.take_overs();
         match self.walker()?.talk(session, &talk)? {
             Talked::Done => {
@@ -76,7 +84,7 @@ impl Stage<'_> {
     /// Last resort in a campaign step.
     pub fn look_for_quest(&mut self, action: &Action) -> Result<Talked> {
         let session = self.session;
-        match talk_of(action) {
+        match self.talk_of(action)? {
             Some(talk) => self.walker()?.look_for_quest(session, &talk),
             None => Ok(Talked::InVain),
         }
@@ -126,7 +134,11 @@ impl Stage<'_> {
 
     fn key(&self, action: &Action) -> Result<Option<TalkKey>> {
         let ActionKind::Talk {
-            at, model, dialogs, ..
+            at,
+            model,
+            name,
+            dialogs,
+            ..
         } = &action.kind
         else {
             return Ok(None);
@@ -134,8 +146,44 @@ impl Stage<'_> {
         Ok(Some(TalkKey {
             map: self.loaded_map()?.id,
             model: *model,
+            name: name.clone(),
             at: at.map(|at| (at.x.to_bits(), at.y.to_bits())),
             dialogs: dialogs.clone(),
+        }))
+    }
+
+    /// `None` for any other action. Somebody who is only known by name is looked for first.
+    fn talk_of<'a>(&self, action: &'a Action) -> Result<Option<Talk<'a>>> {
+        let ActionKind::Talk {
+            at,
+            model,
+            name,
+            dialogs,
+            expect,
+            ..
+        } = &action.kind
+        else {
+            return Ok(None);
+        };
+        let find_limit = match action.optional {
+            true => FIND_LIMIT_OPTIONAL,
+            false => FIND_LIMIT,
+        };
+        let npc = match name {
+            Some(name) => find_named(self.session, name, *at, find_limit)?,
+            None => NpcFilter {
+                at: *at,
+                model: *model,
+            },
+        };
+        Ok(Some(Talk {
+            npc,
+            answers: dialogs,
+            expect: expect.map(|expect| match expect {
+                Expect::Bundle => gw_engine::Expect::Bundle,
+                Expect::Cinematic => gw_engine::Expect::Cinematic,
+            }),
+            find_limit,
         }))
     }
 
@@ -166,6 +214,22 @@ impl Stage<'_> {
 }
 
 impl Stage<'_> {
+    /// Whether the character can travel to an outpost. `None` if the game does not tell.
+    pub fn has_unlocked(&self, outpost: MapId) -> Result<Option<bool>> {
+        let unlocked = match self.session.completion(Completion::Unlocked) {
+            Ok(unlocked) => unlocked,
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            Err(_) => return Ok(None),
+        };
+        if unlocked.iter().next().is_none() {
+            return Ok(None);
+        }
+        let is_known = |map| unlocked.contains(map);
+        Ok(Some(
+            is_known(outpost) || is_known(without_festival(outpost)),
+        ))
+    }
+
     /// Walks to an outpost in which the character has never been, because nobody can travel there. Only in a campaign: the
     /// story leads through outposts for the first time. Does nothing if no way on foot is known, for example over the sea.
     pub fn unlock(&mut self, outpost: MapId) -> Result<()> {
@@ -175,14 +239,8 @@ impl Stage<'_> {
         if self.step.is_none() || without_festival(map.id) == to {
             return Ok(());
         }
-        let unlocked = match session.completion(Completion::Unlocked) {
-            Ok(unlocked) => unlocked,
-            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
-            // Travelling tells
-            Err(_) => return Ok(()),
-        };
-        let is_known = |map| unlocked.contains(map);
-        if unlocked.iter().next().is_none() || is_known(outpost) || is_known(to) {
+        // If nobody knows, travelling tells
+        if self.has_unlocked(outpost)? != Some(false) {
             return Ok(());
         }
         if connections::way(map.id, None, to, &[]).is_none() {
@@ -223,32 +281,39 @@ fn is_done(session: &Session, answers: &[Answer]) -> Result<bool> {
     Ok(true)
 }
 
-/// `None` for any other action.
-fn talk_of(action: &Action) -> Option<Talk<'_>> {
-    let ActionKind::Talk {
-        at,
-        model,
-        dialogs,
-        expect,
-        ..
-    } = &action.kind
-    else {
-        return None;
-    };
-    Some(Talk {
-        npc: NpcFilter {
-            at: *at,
-            model: *model,
-        },
-        answers: dialogs,
-        expect: expect.map(|expect| match expect {
-            Expect::Bundle => gw_engine::Expect::Bundle,
-            Expect::Cinematic => gw_engine::Expect::Cinematic,
-        }),
-        find_limit: if action.optional {
-            FIND_LIMIT_OPTIONAL
-        } else {
-            FIND_LIMIT
-        },
-    })
+/// The nearest NPC in sight whose name has this in it. The game tells names only a moment after it was asked for them.
+fn find_named(
+    session: &Session,
+    name: &str,
+    near: Option<Position>,
+    limit: Duration,
+) -> Result<NpcFilter> {
+    session.send(Command::WatchDialogs)?;
+    let wanted = name.to_lowercase();
+    let mut found = None;
+    let what = format!("somebody called {name}");
+    session.wait_until(&what, limit, NAME_INTERVAL, || {
+        let near = match near {
+            Some(near) => near,
+            None => session.player()?.position,
+        };
+        let mut people = session.agents()?;
+        people.retain(|agent| agent.is_npc() && agent.kind == AgentKind::Living);
+        people.sort_by(|a, b| {
+            let distance = |agent: &Agent| agent.position.distance_to(near);
+            distance(a).total_cmp(&distance(b))
+        });
+        // Asks for all of them at once, or each would cost a moment
+        for agent in people {
+            let name = session.name(Named::Agent(agent.id))?;
+            if found.is_none() && name.is_some_and(|name| name.to_lowercase().contains(&wanted)) {
+                found = Some(NpcFilter {
+                    at: Some(agent.position),
+                    model: Some(agent.model),
+                });
+            }
+        }
+        Ok(found.is_some())
+    })?;
+    found.ok_or_else(|| Error::Failed(format!("{what} is not here")))
 }

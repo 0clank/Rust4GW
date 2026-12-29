@@ -1,0 +1,52 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Urgent Warning",
+	"note": "After White Mantle Wrath: A Helping Hand, which no bot plays. The way begins in Quarrel Falls again",
+	"start": "QUARREL_FALLS",
+	"actions": [
+		{"do": "exit", "at": [1950, -2300], "map": "SILVERWOOD"},
+		{"do": "route", "note": "To Councilor Vaylor", "points": [[2030, -140], [-933, 394], [-2405, -1373], [-3601, -5423]]},
+		{"do": "route", "note": "To Councilor Vaylor", "points": [[-4638, -6690], [-6456, -9027]]},
+		{
+			"do": "route",
+			"note": "To Councilor Vaylor",
+			"points": [[-8218, -10502], [-10695, -13087], [-13552, -13392], [-14712, -16862], [-12739, -18888]]
+		},
+		{"do": "route", "note": "To Ettin's Back", "points": [[-11629, -18777], [-9806, -19777]]},
+		{"do": "exit", "at": [-9800, -20000], "map": "ETTINS_BACK"},
+		{
+			"do": "route",
+			"note": "To Vaylor",
+			"points": [
+				[-19314, 12858], [-20259, 10973], [-18314, 8292], [-23444, 5531], [-23741, 4345], [-20351, 563],
+				[-17363, -1148], [-15532, -50]
+			]
+		},
+		{
+			"do": "talk",
+			"note": "Councilor Vaylor: the quest",
+			"at": [-15405, 7],
+			"dialogs": [{"ask": "URGENT_WARNING"}, {"take": "URGENT_WARNING"}],
+			"here": "ETTINS_BACK"
+		},
+		{"do": "exit", "at": [-15000, 450], "map": "VENTARIS_REFUGE"},
+		{"do": "exit", "at": [-15050, 400], "map": "ETTINS_BACK"},
+		{
+			"do": "route",
+			"note": "To Gretchen's Scout",
+			"points": [
+				[-16720, -742], [-14675, -4311], [-13116, -7296], [-11331, -5355], [-7797, 354], [-2891, -1380], [1567, 877],
+				[7402, 1212], [10711, 2856], [13645, 4237], [17275, 792], [22096, 2278]
+			]
+		},
+		{"do": "talk", "note": "Talk to Gretchen's Scout", "at": [22279, 2186], "dialogs": [{"go_on": "URGENT_WARNING"}]},
+		{
+			"do": "route",
+			"note": "To Aurora Glade",
+			"points": [[22064, 2698], [21552, 6952], [22353, 10167], [24571, 10041], [24471, 11819], [23356, 12579]]
+		},
+		{"do": "exit", "at": [23200, 12650], "map": "AURORA_GLADE"},
+		{"do": "talk", "note": "Elder Gretchen: reward", "at": [-16848, 5092], "dialogs": [{"reward": "URGENT_WARNING"}]}
+	]
+}

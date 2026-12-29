@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To Kill a Demon",
+	"start": "KODONUR_CROSSROADS",
+	"actions": [
+		{"do": "exit", "at": [3282, -4413], "map": "DEJARIN_ESTATE"},
+		{"do": "route", "note": "To Master of Whispers", "points": [[-4738, 16914]]},
+		{
+			"do": "talk",
+			"note": "Master of Whispers: the quest",
+			"at": [-6397, 17116],
+			"dialogs": [{"take": "TO_KILL_A_DEMON"}],
+			"here": "DEJARIN_ESTATE"
+		},
+		{"do": "travel", "map": "KODONUR_CROSSROADS"},
+		{"do": "exit", "at": [4862, 4408], "map": "THE_FLOODPLAIN_OF_MAHNKELON"},
+		{"do": "talk", "note": "Talk to Master of Whispers", "at": [-18894, -13512], "dialogs": [{"go_on": "TO_KILL_A_DEMON"}]},
+		{"do": "route", "note": "To Dehjah", "points": [[-15662, -7617], [-14242, -5346], [-13974, -5072]]},
+		{"do": "talk", "note": "Talk to Dehjah", "at": [-14178, -5295], "dialogs": ["0x85"]},
+		{"do": "wait_map", "map": "RILOHN_REFUGE"},
+		{"do": "talk", "note": "Dehjah: reward", "at": [-15858, 11098], "dialogs": [{"reward": "TO_KILL_A_DEMON"}]}
+	]
+}

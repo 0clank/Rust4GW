@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Gates of Kryta",
+	"note": "Mission",
+	"bot": "../missions/prophecies/gates_of_kryta.json"
+}

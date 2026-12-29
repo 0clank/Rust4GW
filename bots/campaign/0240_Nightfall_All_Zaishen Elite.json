@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Zaishen Elite",
+	"note": "Side quest",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-5939, 14953], "map": "SUN_DOCKS"},
+		{"do": "talk", "note": "Field General Hayao: the quest", "at": [-3593, 14687], "dialogs": [{"take": "ZAISHEN_ELITE"}]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "exit", "at": [-9242, 16816], "map": "PLAIN_OF_JARIN"},
+		{"do": "route", "points": [[13488, 3279]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Field General Hayao: reward", "at": [13033, 3537], "dialogs": [{"reward": "ZAISHEN_ELITE"}]}
+	]
+}

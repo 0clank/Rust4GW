@@ -1,0 +1,37 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "War Preparations",
+	"note": "With the test of the profession",
+	"start": "ASCALON_CITY_PRESEARING",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Warmaster Tydus: the quest",
+			"at": [11683, 3447],
+			"dialogs": [{"take": "WAR_PREPARATIONS_ELEMENTALIST"}]
+		},
+		{"do": "route", "note": "To Lakeside County", "points": [[7607, 5552]]},
+		{"do": "exit", "at": [7175, 5229], "map": "LAKESIDE_COUNTY"},
+		{
+			"do": "talk",
+			"note": "Howland the Elementalist: reward",
+			"at": [6189, 4058],
+			"dialogs": [{"reward": "WAR_PREPARATIONS_ELEMENTALIST"}]
+		},
+		{
+			"do": "talk",
+			"note": "Howland the Elementalist: the test",
+			"at": [6189, 4058],
+			"dialogs": [{"take": "ELEMENTALIST_TEST"}]
+		},
+		{"do": "route", "note": "Kill the foes of the test", "points": [[4187, -948], [4207, -2892]]},
+		{"do": "route", "note": "Back to the trainer", "points": [[3771, -1729], [6069, 3865]]},
+		{
+			"do": "talk",
+			"note": "Howland the Elementalist: reward",
+			"at": [6189, 4058],
+			"dialogs": [{"reward": "ELEMENTALIST_TEST"}]
+		}
+	]
+}

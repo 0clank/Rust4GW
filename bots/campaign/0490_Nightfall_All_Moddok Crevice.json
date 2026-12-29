@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Moddok Crevice",
+	"note": "Mission",
+	"bot": "../missions/nightfall/moddok_crevice.json"
+}

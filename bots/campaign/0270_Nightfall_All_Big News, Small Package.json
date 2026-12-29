@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Big News, Small Package",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4046, 5237],
+			"dialogs": [{"ask": "BIG_NEWS_SMALL_PACKAGE"}, {"take": "BIG_NEWS_SMALL_PACKAGE"}]
+		},
+		{"do": "exit", "at": [-3186, 3906], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Talk to Jerek", "at": [-4088, 2485], "dialogs": [{"go_on": "BIG_NEWS_SMALL_PACKAGE"}]},
+		{"do": "travel", "map": "KODLONU_HAMLET"},
+		{"do": "exit", "at": [4355, -3709], "map": "MEHTANI_KEYS"},
+		{"do": "route", "points": [[-7141, -2778]]},
+		{"do": "loot", "note": "Bag of Kournan Coins", "model": 15793, "seconds": 10},
+		{"do": "loot", "note": "Cryptic Scroll Piece", "model": 17075, "seconds": 10},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "exit", "at": [-3085, 3895], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Jerek: reward", "at": [-3918, 2329], "dialogs": [{"reward": "BIG_NEWS_SMALL_PACKAGE"}]}
+	]
+}

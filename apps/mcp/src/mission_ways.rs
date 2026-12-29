@@ -1,15 +1,17 @@
-//! Whether the bots of missions can get to all their places, on the ground from the files of the game. Most missions cannot be
-//! simulated, because nobody has recorded their foes. This is what can be tested of them without the game.
+//! Whether the bots of missions and the steps of the campaigns can get to all their places, on the ground from the files of the
+//! game. Most of them cannot be simulated, because nobody has recorded their foes. This is what can be tested without the game.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::UNIX_EPOCH;
 
 use gw_core::{MapId, Position};
+use gw_data::connections::{Connection, exits};
 use gw_engine::GoOptions;
 use gw_engine::pathing::WalkMap;
-use gw_json::format::Play;
+use gw_json::format::{Play, StepPlay};
 use gw_json::{Action, ActionKind, Content, read_file};
 use gw_record::world;
 
@@ -137,4 +139,121 @@ fn bots_of_missions_get_to_all_their_places() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert!(checked > 30, "only {checked} missions were checked");
+}
+
+/// Exits that lead somewhere else during a quest: from a map, to a map, instead of this one.
+const DURING_A_QUEST: [(MapId, MapId, MapId); 1] = [
+    // Marga Coast to Secure the Refuge, during Hunted!. It becomes Sunspear Sanctuary
+    (MapId(371), MapId(420), MapId(387)),
+];
+
+/// A place of the original for an exit that the game does not have there. The way before it leads through the one to
+/// Doomlore Shrine.
+const FROM_THE_ORIGINAL: (MapId, Position) = (MapId(647), Position::new(-16_740.0, 17_124.0));
+
+/// So far from the place in a step the walker looks for the exit as the game has it.
+// EXIT_RANGE in stay.rs of gw-engine
+const EXIT_RANGE: f32 = 2_500.0;
+
+/// What is wrong with an exit of a step: the walker takes the one of the game nearest to it.
+fn wrong_exit(of_game: &[Position], from: MapId, at: Position, to: MapId) -> Option<String> {
+    let far = |exit: &&Position| exit.distance_to(at);
+    let near = of_game.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+    let near = near.filter(|exit| exit.distance_to(at) < EXIT_RANGE);
+    let Some(near) = near else {
+        return Some(format!("no exit near {}, {}", at.x, at.y));
+    };
+    let is_it = |exit: &&Connection| exit.at.distance_to(*near) < 200.0;
+    let instead = DURING_A_QUEST.iter().find(|it| (it.0, it.1) == (from, to));
+    let to = instead.map_or(to, |it| it.2);
+    let mut there = exits(from).filter(|exit| exit.to == to).peekable();
+    if there.peek().is_some() {
+        let is_right = there.any(|exit| is_it(&exit));
+        return (!is_right).then(|| format!("the exit to {to} is not at {}, {}", near.x, near.y));
+    }
+    let other = exits(from).find(is_it)?;
+    Some(format!(
+        "the exit at {}, {} leads to {}, not to {to}",
+        near.x, near.y, other.to
+    ))
+}
+
+#[test]
+fn steps_of_the_campaigns_get_to_all_their_places() {
+    let close = GoOptions::default().close_enough;
+    let mut grounds = HashMap::new();
+    let mut ground = |map: MapId| {
+        let known = grounds.entry(map).or_insert_with(|| {
+            let ground = world::ground(&home(), map.0).unwrap()?;
+            let exits = ground.exits.iter();
+            let exits = exits.map(|&(x, y)| Position::new(x as f32, y as f32));
+            Some(Rc::new((
+                exits.collect(),
+                WalkMap::new(&gw_simulate::walkable(&ground)),
+            )))
+        });
+        known.clone()
+    };
+    let mut files: Vec<_> = fs::read_dir(home().join("bots/campaign"))
+        .unwrap()
+        .collect();
+    files.sort_by_key(|file| file.as_ref().unwrap().path());
+    let mut wrong = Vec::new();
+    let (mut checked, mut unknown) = (0, 0);
+    for file in files {
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|end| end != "json") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let Content::Step(step) = read_file(&path, UNIX_EPOCH).unwrap().content else {
+            continue;
+        };
+        let StepPlay::Written(step) = step.play else {
+            continue;
+        };
+        let mut map = step.start;
+        let mut here: Option<Rc<(Vec<Position>, WalkMap)>> = ground(map);
+        let mut reached = None;
+        for (number, action) in step.actions.iter().enumerate() {
+            let mut miss = |what: String| {
+                wrong.push(format!("{name}, action {}, map {map}: {what}", number + 1));
+            };
+            if let (ActionKind::Exit { at, map: to, .. }, Some(here)) = (&action.kind, &here)
+                && (map, *at) != FROM_THE_ORIGINAL
+                && let Some(what) = wrong_exit(&here.0, map, *at, *to)
+            {
+                miss(what);
+            }
+            if let Some(here) = &here {
+                let ground = &here.1;
+                for at in places(action) {
+                    let found = match &reached {
+                        Some(search) => ground.nearest_reached(search, at, close),
+                        None => ground.nearest_walkable(at, None, 3),
+                    };
+                    match found {
+                        Some(cell) if reached.is_none() => {
+                            reached = Some(ground.search_from(cell));
+                        }
+                        Some(_) => {}
+                        None => miss(format!("no way to {}, {}", at.x, at.y)),
+                    }
+                    checked += 1;
+                }
+            } else {
+                unknown += places(action).len();
+            }
+            if let Some(next) = action.kind.leads_to() {
+                map = next;
+                here = ground(map);
+                reached = None;
+            }
+        }
+    }
+    assert!(
+        checked > 1_000,
+        "{checked} places, {unknown} without ground"
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

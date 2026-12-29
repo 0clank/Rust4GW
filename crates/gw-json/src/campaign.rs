@@ -447,10 +447,9 @@ impl gw_core::Bot for CampaignBot {
             let (key, time) = (progress::key_of(&step.path), (self.choices.local_time)());
             match played {
                 Played::Done => values.insert(1, (&key, &time)),
-                Played::LeftOut => session.info(format!(
-                    "Step {} is left out: this character does not get its quest",
-                    step.label()
-                )),
+                Played::LeftOut(why) => {
+                    session.info(format!("Step {} is left out: {why}", step.label()));
+                }
             }
             self.note(session, &values);
         }

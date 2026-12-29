@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To Kaineng Center",
+	"note": "Opens the outpost on foot",
+	"start": "THE_MARKETPLACE",
+	"opens": "KAINENG_CENTER_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [16640, 19882], "map": "BUKDEK_BYWAY"},
+		{
+			"do": "route",
+			"note": "To Kaineng Center",
+			"points": [[-10254, -1759], [-10332, 1442], [-10965, 9309], [-9467, 14207], [-8601, 17420], [-6857, 19098]]
+		},
+		{"do": "exit", "at": [-6706, 20388], "map": "KAINENG_CENTER_DEFAULT"}
+	]
+}

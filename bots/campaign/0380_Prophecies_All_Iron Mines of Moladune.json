@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Iron Mines of Moladune",
+	"note": "Mission",
+	"bot": "../missions/prophecies/iron_mines_of_moladune.json"
+}

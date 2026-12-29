@@ -1,0 +1,26 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Passage Through The Dark River",
+	"start": "HENGE_OF_DENRAVI",
+	"actions": [
+		{"do": "talk", "note": "Shadow: the quest", "at": [4981, -4354], "dialogs": [{"take": "PASSAGE_THROUGH_THE_DARK_RIVER"}]},
+		{"do": "exit", "at": [6200, -10650], "map": "TANGLE_ROOT"},
+		{
+			"do": "route",
+			"note": "To Old Joness",
+			"points": [
+				[12566, 12158], [14655, 8635], [17417, 6812], [19783, 2474], [21057, -49], [22319, -4402], [24534, -5286],
+				[25876, -7722], [23570, -9965]
+			]
+		},
+		{"do": "talk", "note": "Talk to Old Joness", "at": [23599, -10038], "dialogs": ["0x2", "0x15", "0x3", "0x1F", "0x4"]},
+		{"do": "wait_map", "map": "RIVERSIDE_PROVINCE"},
+		{
+			"do": "talk",
+			"note": "Derrikk Deathblade: reward",
+			"at": [-22117, 7501],
+			"dialogs": [{"reward": "PASSAGE_THROUGH_THE_DARK_RIVER"}]
+		}
+	]
+}

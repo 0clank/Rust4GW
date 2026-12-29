@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Never Fight Alone",
+	"note": "Side quest, for having somebody in the party",
+	"start": "CHAHBEK_VILLAGE",
+	"optional": true,
+	"needs": ["Koss"],
+	"actions": [
+		{"do": "talk", "note": "Jibehr: the quest", "at": [3433, -5900], "dialogs": [{"take": "NEVER_FIGHT_ALONE"}]},
+		{
+			"do": "talk",
+			"note": "Jibehr: reward",
+			"at": [3433, -5900],
+			"dialogs": [{"reward": "NEVER_FIGHT_ALONE"}],
+			"optional": true
+		}
+	]
+}

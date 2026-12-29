@@ -1,0 +1,32 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Elegy for Those Left Behind",
+	"note": "Side quest of Piken Square, holds the pyres in the tunnels",
+	"start": "PIKEN_SQUARE",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [20212, 7645], "map": "THE_BREACH"},
+		{
+			"do": "talk",
+			"note": "Ghost of Althea: the quest",
+			"at": [18208, -1661],
+			"dialogs": [{"take": 1458}],
+			"here": "THE_BREACH"
+		},
+		{"do": "exit", "at": [17755, -1482], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_1"},
+		{"do": "route", "note": "To the pyre", "points": [[-6973, -10209]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "route", "note": "To the pyre", "points": [[-6973, -10209]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "route", "note": "To the pyre", "points": [[-5511, -7451]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "route", "note": "To the pyre", "points": [[-5511, -7451]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "route", "note": "To the pyre", "points": [[-4764, -12726]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "route", "note": "To the pyre", "points": [[-4764, -12726]]},
+		{"do": "wait", "seconds": 50},
+		{"do": "talk", "note": "Ghost of Althea: reward", "at": [-7467, -9525], "dialogs": [{"reward": 1458}]}
+	]
+}

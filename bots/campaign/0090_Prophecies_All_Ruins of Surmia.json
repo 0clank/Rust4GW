@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Ruins of Surmia",
+	"note": "Mission",
+	"bot": "../missions/prophecies/ruins_of_surmia.json"
+}

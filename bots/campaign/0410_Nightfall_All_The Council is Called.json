@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Council is Called",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Dockmaster Ahlaro: the quest",
+			"at": [-4625, 10059],
+			"dialogs": [{"take": "THE_COUNCIL_IS_CALLED"}]
+		},
+		{"do": "exit", "at": [-5928, 16758], "map": "CONSULATE"},
+		{"do": "route", "note": "To Elder Dahut", "points": [[-5187, 16716]]},
+		{"do": "talk", "note": "Talk to Elder Dahut", "at": [-4707, 16582], "dialogs": [{"go_on": "THE_COUNCIL_IS_CALLED"}]},
+		{"do": "route", "note": "To Elder Nahlo", "points": [[-5187, 16716]]},
+		{"do": "talk", "note": "Talk to Elder Nahlo", "at": [-4664, 16850], "dialogs": [{"go_on": "THE_COUNCIL_IS_CALLED"}]},
+		{"do": "route", "note": "To Elder Suhl", "points": [[-5187, 16716]]},
+		{"do": "talk", "note": "Talk to Elder Suhl", "at": [-4374, 16819], "dialogs": [{"go_on": "THE_COUNCIL_IS_CALLED"}]},
+		{"do": "wait", "seconds": 60},
+		{"do": "talk", "note": "Elder Suhl: reward", "at": [-4374, 16819], "dialogs": [{"reward": "THE_COUNCIL_IS_CALLED"}]}
+	]
+}

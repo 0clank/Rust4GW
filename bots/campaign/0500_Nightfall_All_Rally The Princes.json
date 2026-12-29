@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Rally The Princes",
+	"start": "WEHHAN_TERRACES",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Kuwame: the quest",
+			"at": [397, 685],
+			"dialogs": [{"ask": "RALLY_THE_PRINCES"}, {"take": "RALLY_THE_PRINCES"}]
+		},
+		{"do": "exit", "at": [-4786, -1335], "map": "YATENDI_CANYONS"},
+		{"do": "talk", "note": "Talk to Kehanni", "at": [16486, -18280], "dialogs": [{"go_on": "RALLY_THE_PRINCES"}]},
+		{"do": "route", "note": "To Chantry of Secrets", "points": [[-5231, -1587]]},
+		{"do": "exit", "at": [-6495, -1571], "map": "CHANTRY_OF_SECRETS"},
+		{"do": "talk", "note": "Talk to Seeker of Whispers", "at": [-11913, 2316], "dialogs": ["0x8B"]},
+		{"do": "exit", "at": [-6359, -1580], "map": "YATENDI_CANYONS"},
+		{"do": "route", "note": "To Vehtendi Valley", "points": [[10178, 9791], [14880, 19882], [19912, 19665]]},
+		{"do": "exit", "at": [20202, 20186], "map": "VEHTENDI_VALLEY"},
+		{"do": "route", "note": "To Forum Highlands", "points": [[-11506, -5139], [-13358, -5413]]},
+		{"do": "exit", "at": [-14085, -6052], "map": "FORUM_HIGHLANDS"},
+		{"do": "route", "note": "To Priestess Haila", "points": [[19661, -8567], [17652, -1076], [11606, 951]]},
+		{"do": "talk", "note": "Talk to Priestess Haila", "at": [11993, 11414], "dialogs": ["0x85"]},
+		{"do": "wait", "seconds": 9},
+		{"do": "wait_map", "map": "TIHARK_ORCHARD"},
+		{"do": "talk", "note": "Event Planner Kazsha: reward", "at": [-1362, 13992], "dialogs": [{"reward": "RALLY_THE_PRINCES"}]}
+	]
+}

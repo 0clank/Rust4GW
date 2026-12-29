@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Following the Trail",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"needs": ["Tahlkora"],
+	"actions": [
+		{"do": "exit", "at": [-3087, 3925], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Jerek: the quest", "at": [-4013, 2411], "dialogs": [{"take": "FOLLOWING_THE_TRAIL"}]},
+		{"do": "travel", "map": "JOKANUR_DIGGINGS"},
+		{"do": "exit", "at": [4735, -4401], "map": "CLIFFS_OF_DOJOK"},
+		{"do": "route", "note": "To Captain Mindhebeh", "points": [[-21348, 2581], [-19095, -3427]]},
+		{
+			"do": "talk",
+			"note": "Talk to Captain Mindhebeh",
+			"at": [-15804, -6771],
+			"dialogs": [{"go_on": "FOLLOWING_THE_TRAIL"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "BLACKTIDE_DEN"},
+		{"do": "talk", "note": "Savage Nunbe: reward", "at": [1931, 754], "dialogs": [{"reward": "FOLLOWING_THE_TRAIL"}]}
+	]
+}

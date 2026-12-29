@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Belt Pouch",
+	"note": "Side quest, gives a belt pouch",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Neing the Tanner: the quest", "at": [-9763, 9686], "dialogs": [{"take": "A_BELT_POUCH"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Tsumei Village", "points": [[-4577, -12529]]},
+		{"do": "exit", "at": [-4842, -13267], "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{"do": "talk", "note": "Herder Tsiyingju", "at": [18180, 7276], "dialogs": [{"go_on": "A_BELT_POUCH"}]},
+		{"do": "route", "note": "Kill the Crimson Skull", "points": [[19767, 10781]]},
+		{"do": "talk", "note": "Herder Tsiyingju", "at": [18180, 7276], "dialogs": [{"go_on": "A_BELT_POUCH"}]},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "talk", "note": "Neing the Tanner: reward", "at": [-9763, 9686], "dialogs": [{"reward": "A_BELT_POUCH"}]}
+	]
+}

@@ -1,0 +1,33 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Master's Burden",
+	"start": "SEITUNG_HARBOR",
+	"actions": [
+		{"do": "talk", "note": "First Mate Xiang: the quest", "at": [16927, 9004], "dialogs": [{"take": "A_MASTERS_BURDEN"}]},
+		{"do": "talk", "note": "First Mate Xiang, to Kaineng City", "at": [16927, 9004], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": "KAINENG_DOCKS"},
+		{"do": "talk", "note": "Headmaster Greico", "at": [9955, 20033], "dialogs": [{"go_on": "A_MASTERS_BURDEN"}]},
+		{"do": "exit", "at": [12003, 18529], "map": "THE_MARKETPLACE"},
+		{"do": "exit", "at": [11430, 15200], "map": "WAJJUN_BAZAAR"},
+		{
+			"do": "route",
+			"note": "To Master Togo",
+			"points": [
+				[10034, 13838], [11637, 11838], [10008, 10951], [8201, 12134], [8133, 7630], [5329, 7627], [4145, 6584],
+				[-1664, 7114]
+			]
+		},
+		{"do": "talk", "note": "Master Togo", "at": [-1893, 6922], "model": 3171, "dialogs": [{"go_on": "A_MASTERS_BURDEN"}]},
+		{
+			"do": "route",
+			"note": "To Yijo's mother, Jia",
+			"points": [[4207, 6227], [4944, 3398], [4402, 618], [5803, -2296], [4672, -5008]]
+		},
+		{"do": "talk", "note": "Jia", "at": [10774, -6636], "model": 3307, "dialogs": [{"go_on": "A_MASTERS_BURDEN"}]},
+		{"do": "travel", "map": "THE_MARKETPLACE"},
+		{"do": "route", "points": [[12250, 18236]]},
+		{"do": "exit", "at": [10343, 20329], "map": "KAINENG_DOCKS"},
+		{"do": "talk", "note": "Headmaster Greico: reward", "at": [9950, 20033], "dialogs": [{"reward": "A_MASTERS_BURDEN"}]}
+	]
+}

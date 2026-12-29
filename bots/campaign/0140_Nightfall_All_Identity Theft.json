@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Identity Theft",
+	"note": "Side quest",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Shatam: the quest", "at": [-10461, 15229], "dialogs": [{"take": "IDENTITY_THEFT"}]},
+		{"do": "travel", "map": "CHAMPIONS_DAWN"},
+		{"do": "talk", "note": "Kupekanu", "at": [25345, 8604], "dialogs": [{"go_on": "IDENTITY_THEFT"}]},
+		{"do": "exit", "at": [22483, 6115], "map": "CLIFFS_OF_DOJOK"},
+		{"do": "talk", "note": "Blessing", "at": [20215, 5285], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "Kill the corsairs with the crate", "points": [[14429, 10337]]},
+		{"do": "loot", "note": "Shipment crate", "model": 15850, "seconds": 10},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "talk", "note": "Shatam: reward", "at": [-10461, 15229], "dialogs": [{"reward": "IDENTITY_THEFT"}]}
+	]
+}

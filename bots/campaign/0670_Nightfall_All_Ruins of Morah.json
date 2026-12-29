@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Ruins of Morah",
+	"note": "Mission",
+	"bot": "../missions/nightfall/ruins_of_morah.json"
+}

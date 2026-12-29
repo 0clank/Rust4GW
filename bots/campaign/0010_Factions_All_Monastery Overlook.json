@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Monastery Overlook",
+	"note": "Ends the tutorial",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Ludo, into the monastery", "at": [-7048, 5817], "dialogs": ["0x85"], "here": "MONASTERY_OVERLOOK"},
+		{
+			"do": "talk",
+			"note": "Ludo, into the monastery",
+			"at": [-7048, 5817],
+			"dialogs": ["0x85"],
+			"here": "MONASTERY_OVERLOOK_2",
+			"optional": true
+		},
+		{"do": "wait_map", "map": "SHING_JEA_MONASTERY_DEFAULT"}
+	]
+}

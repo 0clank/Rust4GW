@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Riverside Province",
+	"note": "Mission",
+	"bot": "../missions/prophecies/riverside_province.json"
+}

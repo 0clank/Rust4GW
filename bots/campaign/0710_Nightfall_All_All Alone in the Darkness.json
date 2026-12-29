@@ -1,0 +1,30 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "All Alone in the Darkness",
+	"start": "GATE_OF_SECRETS",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Keeper Halyssi: the quest",
+			"at": [14165, -2801],
+			"dialogs": [{"take": "ALL_ALONE_IN_THE_DARKNESS"}]
+		},
+		{"do": "exit", "at": [11900, -1728], "map": "DOMAIN_OF_SECRETS"},
+		{"do": "talk", "note": "Talk to Kormir", "at": [13655, 18542], "dialogs": [{"go_on": "ALL_ALONE_IN_THE_DARKNESS"}]},
+		{"do": "route", "note": "To Scout Ahtok", "points": [[-13159, -11636]]},
+		{
+			"do": "talk",
+			"note": "Talk to Scout Ahtok",
+			"at": [-11746, -11708],
+			"dialogs": [{"go_on": "ALL_ALONE_IN_THE_DARKNESS"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "GATE_OF_MADNESS"},
+		{
+			"do": "talk",
+			"note": "Runic Oracle: reward",
+			"at": [-11265, -9877],
+			"dialogs": [{"reward": "ALL_ALONE_IN_THE_DARKNESS"}]
+		}
+	]
+}

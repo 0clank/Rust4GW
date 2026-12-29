@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Kodonur Crossroads",
+	"note": "Mission",
+	"bot": "../missions/nightfall/kodonur_crossroads.json"
+}

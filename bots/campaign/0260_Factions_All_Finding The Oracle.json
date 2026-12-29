@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Finding The Oracle",
+	"start": "DRAGONS_THROAT",
+	"actions": [
+		{"do": "talk", "note": "Messenger Gosuh: the quest", "at": [-11925, 5841], "dialogs": [{"take": "FINDING_THE_ORACLE"}]},
+		{"do": "exit", "at": [-12083, 9886], "map": "SHADOWS_PASSAGE"},
+		{"do": "talk", "note": "Talk to Brother Mhenlo", "name": "Mhenlo", "dialogs": [{"go_on": "FINDING_THE_ORACLE"}]},
+		{"do": "route", "note": "To Bukdek Byway", "points": [[-13016, 15540]]},
+		{"do": "exit", "at": [-14453, 15755], "map": "BUKDEK_BYWAY"},
+		{"do": "route", "note": "To Nika", "points": [[7364, -4304]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Nika: reward", "at": [7364, -4304], "dialogs": [{"reward": "FINDING_THE_ORACLE"}]}
+	]
+}

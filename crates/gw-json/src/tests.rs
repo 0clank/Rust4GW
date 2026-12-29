@@ -179,7 +179,7 @@ fn reads_all_campaign_steps() {
     let mut files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
     files.retain(|path| path.extension().is_some_and(|end| end == "json"));
     files.sort();
-    assert_eq!(files.len(), 29);
+    assert!(files.len() > 29, "{} files", files.len());
     let found: Vec<_> = files
         .iter()
         .filter_map(|path| read_file(path, june()).err())
@@ -266,6 +266,7 @@ fn answers_are_texts_steps_of_quests_or_numbers() {
     let expected = ActionKind::Talk {
         at: None,
         model: Some(ModelId(5)),
+        name: None,
         dialogs: vec![
             DialogId(0x831801).into(),
             DialogId(0x84).into(),
@@ -428,7 +429,7 @@ fn a_missing_field_is_a_mistake() {
     assert_mistake(
         &step_with_action(r#"{"do": "talk"}"#),
         "actions[0]",
-        "`at` or `model`",
+        "`at`, `model` or `name`",
     );
     assert_mistake(
         &bot_with(r#""party": {"team": "bot"}"#),

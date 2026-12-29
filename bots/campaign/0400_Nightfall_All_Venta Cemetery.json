@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Venta Cemetery",
+	"note": "Mission",
+	"bot": "../missions/nightfall/venta_cemetery.json"
+}

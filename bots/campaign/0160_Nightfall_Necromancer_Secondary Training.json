@@ -1,0 +1,13 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Secondary Training",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "First Spear Dehvad: the quest", "at": [-7910, 9740], "dialogs": [{"take": "SECONDARY_TRAINING"}]},
+		{"do": "talk", "note": "Second Spear Binah, to Churrhir Fields", "at": [-7525, 6288], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": "CHUURHIR_FIELDS"},
+		{"do": "talk", "note": "The trainer of another profession", "at": [-7149, 1830], "dialogs": ["0x7F"]},
+		{"do": "talk", "note": "First Spear Dehvad: reward", "at": [-7161, 4808], "dialogs": [{"reward": "SECONDARY_TRAINING"}]}
+	]
+}

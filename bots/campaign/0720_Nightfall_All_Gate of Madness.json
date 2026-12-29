@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Gate of Madness",
+	"note": "Mission",
+	"bot": "../missions/nightfall/gate_of_madness.json"
+}

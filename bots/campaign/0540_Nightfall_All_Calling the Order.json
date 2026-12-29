@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Calling the Order",
+	"start": "GRAND_COURT_OF_SEBELKEH",
+	"needs": ["Master of Whispers"],
+	"actions": [
+		{"do": "talk", "note": "Head Priest Vahmani: the quest", "at": [1497, 6912], "dialogs": [{"take": "CALLING_THE_ORDER"}]},
+		{"do": "travel", "map": "CHANTRY_OF_SECRETS"},
+		{"do": "talk", "note": "Talk to Whispers Acolyte", "at": [-9827, 2945], "dialogs": [{"go_on": "CALLING_THE_ORDER"}]},
+		{"do": "exit", "at": [-6329, -1564], "map": "YATENDI_CANYONS"},
+		{"do": "route", "note": "To Disciple Of Secrets", "points": [[9055, 12474]]},
+		{"do": "talk", "note": "Talk to Disciple of Secrets", "at": [7341, 12834], "dialogs": ["0x85"]},
+		{"do": "wait", "seconds": 10},
+		{"do": "route", "note": "Clear the melee fighters", "points": [[8748, 12196], [9660, 15817], [8810, 12414]]},
+		{"do": "route", "note": "Clear the rangers", "points": [[7785, 8869]]},
+		{"do": "talk", "note": "Talk to Norgu", "at": [9178, 12440], "dialogs": [{"go_on": "CALLING_THE_ORDER"}]},
+		{"do": "travel", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "exit", "at": [2667, 8076], "map": "THE_MIRROR_OF_LYSS"},
+		{
+			"do": "talk",
+			"note": "Talk to Prince Ahmtur the Mighty",
+			"at": [20457, 10274],
+			"dialogs": [{"go_on": "CALLING_THE_ORDER"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "DZAGONUR_BASTION"},
+		{"do": "talk", "note": "Lieutenant Murunda: reward", "at": [1713, 2500], "dialogs": [{"reward": "CALLING_THE_ORDER"}]}
+	]
+}

@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Cash Crops",
+	"note": "Side quest",
+	"start": "TSUMEI_VILLAGE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Villager Hijai: the quest", "at": [-10791, -15901], "dialogs": [{"take": "CASH_CROPS"}]},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{"do": "talk", "note": "Farmer Xeng Jo", "at": [9037, 15382], "dialogs": [{"go_on": "CASH_CROPS"}]},
+		{"do": "route", "note": "Field 1", "points": [[12817, 8359]]},
+		{"do": "kneel"},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Field 2", "points": [[17030, 7921]]},
+		{"do": "kneel"},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Field 3", "points": [[17039, 1928]]},
+		{"do": "kneel"},
+		{"do": "wait", "seconds": 2},
+		{"do": "travel", "map": "TSUMEI_VILLAGE"},
+		{"do": "talk", "note": "Villager Hijai: reward", "at": [-10791, -15901], "dialogs": [{"reward": "CASH_CROPS"}]}
+	]
+}

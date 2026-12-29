@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Hero's Challenge",
+	"note": "Side quest of Droknar's Forge",
+	"start": "DROKNARS_FORGE_DEFAULT",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Vanyi: the quest",
+			"at": [-2122, 7481],
+			"dialogs": [{"ask": "THE_HEROS_CHALLENGE"}, {"take": "THE_HEROS_CHALLENGE"}]
+		},
+		{"do": "travel", "map": "IRON_MINES_OF_MOLADUNE"},
+		{"do": "exit", "at": [-7355, -31759], "map": "FROZEN_FOREST"},
+		{"do": "route", "points": [[-18119, 8968], [-10243, 12232]]},
+		{"do": "wait", "seconds": 100},
+		{"do": "route", "points": [[-9511, 11986], [-10163, 11753], [-10036, 12274]]},
+		{"do": "travel", "map": "DROKNARS_FORGE_DEFAULT"},
+		{"do": "talk", "note": "Vanyi: reward", "at": [-2102, 7486], "dialogs": [{"reward": "THE_HEROS_CHALLENGE"}]}
+	]
+}

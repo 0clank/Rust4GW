@@ -1,0 +1,34 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "War Preparations, Ghost Reconnaissance",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4086, 5343],
+			"dialogs": [{"ask": "WAR_PREPARATIONS_GHOST_RECONNAISSANCE"}, {"take": "WAR_PREPARATIONS_GHOST_RECONNAISSANCE"}]
+		},
+		{"do": "travel", "map": "BLACKTIDE_DEN"},
+		{"do": "exit", "at": [347, -4492], "map": "LAHTEDA_BOG"},
+		{"do": "route", "points": [[11315, 2931], [11429, 4772]]},
+		{"do": "wait", "seconds": 1},
+		{"do": "kneel"},
+		{"do": "wait", "seconds": 28},
+		{"do": "route", "note": "To Sogolon The Protector", "points": [[11552, 4953], [11199, 4782], [11433, 4435]]},
+		{
+			"do": "talk",
+			"note": "Talk to Sogolon the Protector",
+			"at": [11347, 4715],
+			"dialogs": [{"go_on": "WAR_PREPARATIONS_GHOST_RECONNAISSANCE"}]
+		},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: reward",
+			"at": [-4006, 5326],
+			"dialogs": [{"reward": "WAR_PREPARATIONS_GHOST_RECONNAISSANCE"}]
+		}
+	]
+}

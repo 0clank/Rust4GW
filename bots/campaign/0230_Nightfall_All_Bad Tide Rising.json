@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Bad Tide Rising",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "First Spear Dehvad: the quest", "at": [-7971, 9807], "dialogs": [{"take": "BAD_TIDE_RISING"}]},
+		{"do": "exit", "at": [-5878, 14918], "map": "SUN_DOCKS"},
+		{
+			"do": "talk",
+			"note": "Talk to General Yurukaro",
+			"at": [-3530, 14673],
+			"dialogs": [{"go_on": "BAD_TIDE_RISING"}, "0x86", "0x84"]
+		},
+		{"do": "wait_map", "map": "BAD_TIDE_RISING_KAMADAN_EXPLORABLE"},
+		{"do": "route", "points": [[-9895, 15317], [-11780, 11934], [-10534, 9391], [-8005, 9094]]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "talk", "note": "First Spear Dehvad: reward", "at": [-8011, 9783], "dialogs": [{"reward": "BAD_TIDE_RISING"}]}
+	]
+}

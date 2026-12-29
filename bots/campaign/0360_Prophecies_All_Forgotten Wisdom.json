@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Forgotten Wisdom",
+	"note": "Side quest of the desert",
+	"start": "AUGURY_ROCK",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-15248, 2187], "map": "SKYWARD_REACH"},
+		{
+			"do": "talk",
+			"note": "Sariss Yassith: the quest",
+			"at": [6449, -6568],
+			"dialogs": [{"take": "FORGOTTEN_WISDOM"}],
+			"here": "SKYWARD_REACH"
+		},
+		{"do": "route", "note": "To The Arid Sea", "points": [[6856, -18390]]},
+		{"do": "exit", "at": [7093, -19256], "map": "THE_ARID_SEA"},
+		{"do": "route", "note": "To Siliss Yassith", "points": [[14190, -7863], [7525, -7063]]},
+		{"do": "talk", "note": "Siliss Yassith: reward", "at": [773, -6599], "dialogs": [{"reward": "FORGOTTEN_WISDOM"}]}
+	]
+}

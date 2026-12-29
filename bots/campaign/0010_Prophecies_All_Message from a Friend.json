@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Message from a Friend",
+	"start": "ASCALON_CITY_PRESEARING",
+	"actions": [
+		{"do": "talk", "note": "Town Crier: the quest", "at": [9983, -483], "dialogs": [{"take": "MESSAGE_FROM_A_FRIEND"}]},
+		{"do": "talk", "note": "Warmaster Tydus: reward", "at": [11686, 3444], "dialogs": [{"reward": "MESSAGE_FROM_A_FRIEND"}]}
+	]
+}

@@ -1,0 +1,30 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Leaving a Legacy",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "First Spear Dehvad: the quest",
+			"at": [-7874, 9799],
+			"dialogs": [{"take": "LEAVING_A_LEGACY"}],
+			"optional": true
+		},
+		{"do": "travel", "map": "CHAMPIONS_DAWN"},
+		{"do": "talk", "note": "Quarrymaster Bohanna", "at": [22884, 7641], "dialogs": [{"go_on": "LEAVING_A_LEGACY"}]},
+		{"do": "exit", "at": [22483, 6115], "map": "CLIFFS_OF_DOJOK"},
+		{"do": "talk", "note": "Blessing", "at": [20215, 5285], "dialogs": ["0x85"], "optional": true},
+		{"do": "talk", "note": "Dunkoro", "at": [18008, 6024], "dialogs": [{"go_on": "LEAVING_A_LEGACY"}]},
+		{"do": "route", "points": [[13677, 6800], [7255, 5150]]},
+		{"do": "talk", "note": "Hamar", "at": [-13255, 6535], "dialogs": ["0x84"]},
+		{
+			"do": "route",
+			"note": "Kill the skree harpies with Hamar",
+			"points": [[-11211, 5204], [-11572, 3116], [-11532, 583], [-10282, -4254], [-6608, -711]]
+		},
+		{"do": "route", "note": "To Jokanur Diggings", "points": [[-25149, 12787]]},
+		{"do": "exit", "at": [-27657, 14482], "map": "JOKANUR_DIGGINGS"},
+		{"do": "talk", "note": "Digmaster Gatah: reward", "at": [2888, 2207], "dialogs": [{"reward": "LEAVING_A_LEGACY"}]}
+	]
+}

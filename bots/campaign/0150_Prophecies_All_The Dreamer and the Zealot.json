@@ -1,0 +1,40 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Dreamer and the Zealot",
+	"note": "Side quest of Piken Square, in the Tunnels of the Forsaken",
+	"start": "PIKEN_SQUARE",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [20212, 7645], "map": "THE_BREACH"},
+		{"do": "route", "note": "To the tunnels", "points": [[18144, -1984]]},
+		{"do": "exit", "at": [17759, -1435], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_1"},
+		{
+			"do": "talk",
+			"note": "Ghost of Althea: the quest",
+			"at": [-7569, -9231],
+			"dialogs": [{"take": 1460}],
+			"here": "TUNNELS_OF_THE_FORSAKEN_LVL_1"
+		},
+		{"do": "route", "points": [[-8906, -4811]]},
+		{"do": "loot", "note": "Elemental Keystone", "model": 38301, "seconds": 10},
+		{"do": "route", "note": "To level 2 of the tunnels", "points": [[-8744, 3134], [-8702, 3909]]},
+		{"do": "exit", "at": [-8692, 4687], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_2"},
+		{"do": "route", "note": "To level 3 of the tunnels", "points": [[-524, 19425], [-16516, 5885], [-16693, 5225]]},
+		{"do": "exit", "at": [-16773, 4430], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_3"},
+		{"do": "route", "points": [[-17022, -1566], [-12479, -5705]]},
+		{"do": "loot", "note": "Boss Key[s]", "model": 25416, "seconds": 10},
+		{"do": "route", "note": "To Boss Lock", "points": [[-6256, -4310]]},
+		{"do": "use", "note": "Boss Lock", "at": [-6471, -4283]},
+		{
+			"do": "route",
+			"note": "To the Zealot's Chest",
+			"points": [
+				[-9551, -8035], [-13331, -8604], [-13746, -7877], [-14061, -8130], [-13214, -8943], [-13631, -7805],
+				[-14089, -9093], [-12917, -8624], [-13500, -7703], [-14271, -8268], [-15863, -8644]
+			]
+		},
+		{"do": "use", "note": "Zealot's Chest", "at": [-16068, -8484]},
+		{"do": "talk", "note": "Ghost of Althea: reward", "at": [-15863, -8644], "dialogs": [{"reward": 1460}]}
+	]
+}

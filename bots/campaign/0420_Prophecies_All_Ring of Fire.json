@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Ring of Fire",
+	"note": "Mission",
+	"bot": "../missions/prophecies/ring_of_fire.json"
+}

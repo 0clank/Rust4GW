@@ -1,0 +1,11 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Honing your Skills",
+	"note": "Needs level 5",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "First Spear Dehvad: the quest", "at": [-7874, 9799], "dialogs": [{"take": "HONING_YOUR_SKILLS"}]},
+		{"do": "talk", "note": "First Spear Dehvad: reward", "at": [-7874, 9799], "dialogs": [{"reward": "HONING_YOUR_SKILLS"}]}
+	]
+}

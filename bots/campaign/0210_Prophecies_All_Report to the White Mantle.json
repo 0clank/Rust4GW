@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Report to the White Mantle",
+	"note": "Only for characters of other campaigns",
+	"start": "LIONS_ARCH_DEFAULT",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Armen the Guide: the quest",
+			"at": [2376, 9268],
+			"dialogs": [{"ask": "REPORT_TO_THE_WHITE_MANTLE"}, {"take": "REPORT_TO_THE_WHITE_MANTLE"}]
+		},
+		{"do": "exit", "at": [200, 12400], "map": "NORTH_KRYTA_PROVINCE"},
+		{
+			"do": "route",
+			"note": "To D'Alessio Seaboard",
+			"points": [[5294, -16988], [1043, -16842], [-3345, -16503], [-8249, -15776], [-10616, -16863], [-11547, -19370]]
+		},
+		{"do": "exit", "at": [-11700, -19700], "map": "DALESSIO_SEABOARD"},
+		{
+			"do": "talk",
+			"note": "Mantle Knight Karriya: reward",
+			"at": [21771, 9699],
+			"dialogs": [{"reward": "REPORT_TO_THE_WHITE_MANTLE"}]
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "War Preparations",
+	"note": "With the test of the profession",
+	"start": "ASCALON_CITY_PRESEARING",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Warmaster Tydus: the quest",
+			"at": [11683, 3447],
+			"dialogs": [{"take": "WAR_PREPARATIONS_NECROMANCER"}]
+		},
+		{"do": "route", "note": "To Lakeside County", "points": [[7607, 5552]]},
+		{"do": "exit", "at": [7175, 5229], "map": "LAKESIDE_COUNTY"},
+		{
+			"do": "talk",
+			"note": "Verata the Necromancer: reward",
+			"at": [6146, 4197],
+			"dialogs": [{"reward": "WAR_PREPARATIONS_NECROMANCER"}]
+		},
+		{"do": "talk", "note": "Verata the Necromancer: the test", "at": [6146, 4197], "dialogs": [{"take": "NECROMANCER_TEST"}]},
+		{"do": "route", "note": "Kill the foes of the test", "points": [[4187, -948], [4207, -2892]]},
+		{"do": "route", "note": "Back to the trainer", "points": [[3771, -1729], [6069, 3865]]},
+		{"do": "talk", "note": "Verata the Necromancer: reward", "at": [6146, 4197], "dialogs": [{"reward": "NECROMANCER_TEST"}]}
+	]
+}

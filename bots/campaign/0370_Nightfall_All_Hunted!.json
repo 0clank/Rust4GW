@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Hunted!",
+	"start": "YOHLON_HAVEN",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Sunspear Modiki: the quest",
+			"at": [2095, 307],
+			"dialogs": ["0x84", "0x85", "0x86", {"take": "HUNTED"}]
+		},
+		{"do": "talk", "note": "Talk to Zudash Dejarin", "at": [-976, 1524], "dialogs": [{"go_on": "HUNTED"}]},
+		{"do": "exit", "at": [-5001, 4859], "map": "MARGA_COAST"},
+		{"do": "talk", "note": "Talk to Elder Jonah", "at": [8252, 12668], "dialogs": [{"go_on": "HUNTED"}]},
+		{"do": "talk", "note": "Talk to Guardsman Bahsi", "at": [11927, 14638], "optional": true},
+		{"do": "exit", "at": [12858, 14874], "map": "SECURE_THE_REFUGE"},
+		{"do": "route", "note": "Clear the sanctuary", "points": [[1402, -1952], [2870, 1221], [-567, 810], [-3804, 1821]]},
+		{"do": "exit", "at": [-3432, -2436], "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "talk", "note": "Lonai: reward", "at": [-840, 1572], "dialogs": [{"reward": "HUNTED"}]}
+	]
+}

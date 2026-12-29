@@ -1,0 +1,27 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Search for a Cure",
+	"note": "Side quest, gives attribute points",
+	"start": "KAINENG_CENTER_DEFAULT",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Imperial Agent Hanjo: the quest",
+			"at": [3772, -961],
+			"dialogs": [{"take": "THE_SEARCH_FOR_A_CURE"}]
+		},
+		{"do": "talk", "note": "Bujo", "at": [1784, 991], "dialogs": [{"go_on": "THE_SEARCH_FOR_A_CURE"}]},
+		{"do": "travel", "map": "THE_MARKETPLACE"},
+		{"do": "exit", "at": [11430, 15200], "map": "WAJJUN_BAZAAR"},
+		{
+			"do": "route",
+			"note": "Kill the Jade Brotherhood for 3 capes",
+			"points": [[10350, 14100], [8300, 14100], [10350, 14100]],
+			"loot": 6496
+		},
+		{"do": "travel", "map": "KAINENG_CENTER_DEFAULT"},
+		{"do": "talk", "note": "Bujo: reward", "at": [1784, 991], "dialogs": [{"reward": "THE_SEARCH_FOR_A_CURE"}]}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Warning the Tengu",
+	"start": "RAN_MUSU_GARDENS",
+	"actions": [
+		{"do": "talk", "note": "Ang the Ephemeral: the quest", "at": [15846, 19013], "dialogs": [{"take": "WARNING_THE_TENGU"}]},
+		{"do": "exit", "at": [14730, 15176], "map": "KINYA_PROVINCE"},
+		{"do": "route", "note": "To Aerie", "points": [[1429, 12768]]},
+		{"do": "talk", "note": "Soar Honorclaw", "at": [-1023, 4844], "dialogs": [{"go_on": "WARNING_THE_TENGU"}]},
+		{"do": "route", "note": "Kill the afflicted creature", "points": [[-5011, 732]]},
+		{
+			"do": "talk",
+			"note": "Soar Honorclaw: reward and the next quest",
+			"at": [-1023, 4844],
+			"dialogs": [{"reward": "WARNING_THE_TENGU"}, {"take": "THE_THREAT_GROWS"}]
+		}
+	]
+}

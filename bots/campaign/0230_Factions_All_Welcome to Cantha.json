@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Welcome to Cantha",
+	"note": "Only for characters of other campaigns, who got the quest in Kaineng Center",
+	"start": "KAINENG_CENTER_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [4102, -5899], "map": "BUKDEK_BYWAY"},
+		{"do": "talk", "note": "Talk to Brother Mhenlo", "name": "Mhenlo", "dialogs": [{"go_on": "WELCOME_TO_CANTHA"}]},
+		{"do": "route", "note": "To Cyn", "points": [[5042, 6789]]},
+		{"do": "wait", "seconds": 30},
+		{
+			"do": "talk",
+			"note": "Talk to Guardsman Chow",
+			"at": [12150, 4916],
+			"dialogs": [{"go_on": "WELCOME_TO_CANTHA"}, "0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "VIZUNAH_SQUARE_FOREIGN_QUARTER"},
+		{"do": "talk", "note": "Guardsman Chow: reward", "name": "Chow", "dialogs": [{"reward": "WELCOME_TO_CANTHA"}]}
+	]
+}

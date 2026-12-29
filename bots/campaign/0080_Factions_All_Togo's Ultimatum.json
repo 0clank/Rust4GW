@@ -1,0 +1,15 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Togo's Ultimatum",
+	"note": "Side quest",
+	"start": "TSUMEI_VILLAGE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "The Emperor's Blade: the quest", "at": [-5157, -15497], "dialogs": [{"take": "TOGOS_ULTIMATUM"}]},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{"do": "talk", "note": "Captain Quimang", "at": [-14308, -11235], "dialogs": [{"go_on": "TOGOS_ULTIMATUM"}]},
+		{"do": "travel", "map": "TSUMEI_VILLAGE"},
+		{"do": "talk", "note": "The Emperor's Blade: reward", "at": [-5157, -15497], "dialogs": [{"reward": "TOGOS_ULTIMATUM"}]}
+	]
+}

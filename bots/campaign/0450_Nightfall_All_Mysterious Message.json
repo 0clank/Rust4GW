@@ -1,0 +1,25 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Mysterious Message",
+	"start": "SUNSPEAR_SANCTUARY",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Lonai: the quest",
+			"at": [-797, 1635],
+			"dialogs": [{"ask": "MYSTERIOUS_MESSAGE_NIGHTFALL"}, {"take": "MYSTERIOUS_MESSAGE_NIGHTFALL"}]
+		},
+		{"do": "exit", "at": [-421, 3890], "map": "COMMAND_POST"},
+		{"do": "route", "note": "To Jahai Bluffs", "points": [[4443, 7496]]},
+		{"do": "exit", "at": [5239, 7534], "map": "JAHAI_BLUFFS"},
+		{"do": "route", "points": [[-4325, 14179]]},
+		{"do": "wait", "seconds": 60},
+		{
+			"do": "talk",
+			"note": "Whispers Adept: reward",
+			"at": [-4325, 14179],
+			"dialogs": [{"reward": "MYSTERIOUS_MESSAGE_NIGHTFALL"}]
+		}
+	]
+}

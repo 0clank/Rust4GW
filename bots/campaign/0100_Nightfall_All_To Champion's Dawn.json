@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To Champion's Dawn",
+	"note": "Opens the outpost on foot",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"opens": "CHAMPIONS_DAWN",
+	"actions": [
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Blessing", "at": [-1237, 3188], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "To Champion's Dawn", "points": [[-4507, 616], [-7611, -5953], [-18083, -11907]]},
+		{"do": "exit", "at": [-19518, -13021], "map": "CHAMPIONS_DAWN"}
+	]
+}

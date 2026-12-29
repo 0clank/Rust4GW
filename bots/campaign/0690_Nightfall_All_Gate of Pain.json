@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Gate of Pain",
+	"note": "Mission",
+	"bot": "../missions/nightfall/gate_of_pain.json"
+}

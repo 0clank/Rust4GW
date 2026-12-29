@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Warning Kehanni",
+	"start": "HONUR_HILL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Royal Finance Minister Oluda: the quest",
+			"at": [-19023, 15665],
+			"dialogs": [{"take": "WARNING_KEHANNI"}]
+		},
+		{"do": "travel", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "exit", "at": [129, 8100], "map": "THE_MIRROR_OF_LYSS"},
+		{"do": "route", "note": "To Kehanni", "points": [[-5419, 4825], [-6451, 4649], [-5493, 3724]]},
+		{"do": "talk", "note": "Talk to Kehanni", "at": [-2814, 5953], "dialogs": [{"go_on": "WARNING_KEHANNI"}]},
+		{"do": "travel", "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "talk", "note": "Head Priest Vahmani: reward", "at": [1495, 6835], "dialogs": [{"reward": "WARNING_KEHANNI"}]}
+	]
+}

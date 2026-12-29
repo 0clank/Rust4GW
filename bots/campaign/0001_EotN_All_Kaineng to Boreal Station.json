@@ -4,6 +4,7 @@
 	"name": "Kaineng to Boreal Station",
 	"note": "Quest I Feel the Earth Move Under Cantha's Feet, through the tunnels to Boreal Station",
 	"start": 194,
+	"opens": "BOREAL_STATION",
 	"actions": [
 		{"do": "talk", "note": "Take the quest", "at": [3747, -2174], "dialogs": [{"take": "I_FEEL_THE_EARTH_MOVE_UNDER_CANTHA_S_FEET"}], "optional": true},
 		{"do": "exit", "at": [3243, -4911], "map": 240},

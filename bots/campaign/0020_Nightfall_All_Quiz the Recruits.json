@@ -1,0 +1,13 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Quiz the Recruits",
+	"start": "CHAHBEK_VILLAGE",
+	"actions": [
+		{"do": "talk", "note": "First Spear Jahdugar: the quest", "at": [3493, -5247], "dialogs": [{"take": "QUIZ_THE_RECRUITS"}]},
+		{"do": "talk", "note": "Recruit 1", "at": [4750, -6105], "dialogs": [{"go_on": "QUIZ_THE_RECRUITS"}]},
+		{"do": "talk", "note": "Recruit 2", "at": [5019, -6940], "dialogs": [{"go_on": "QUIZ_THE_RECRUITS"}]},
+		{"do": "talk", "note": "Recruit 3", "at": [3540, -6253], "dialogs": [{"go_on": "QUIZ_THE_RECRUITS"}]},
+		{"do": "talk", "note": "First Spear Jahdugar: reward", "at": [3485, -5246], "dialogs": [{"reward": "QUIZ_THE_RECRUITS"}]}
+	]
+}

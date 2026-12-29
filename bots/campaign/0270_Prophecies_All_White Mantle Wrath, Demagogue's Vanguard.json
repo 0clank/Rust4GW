@@ -1,0 +1,38 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "White Mantle Wrath, Demagogue's Vanguard",
+	"start": "QUARREL_FALLS",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Gareth Quickblade: the quest",
+			"at": [533, -4100],
+			"dialogs": [{"take": "WHITE_MANTLE_WRATH_DEMAGOGUE_S_VANGUARD"}]
+		},
+		{"do": "exit", "at": [1950, -2300], "map": "SILVERWOOD"},
+		{"do": "route", "note": "White Mantle group 1", "points": [[2030, -140], [-933, 394], [-2405, -1373], [-3601, -5423]]},
+		{"do": "route", "note": "White Mantle group 2", "points": [[-4638, -6690], [-6456, -9027]]},
+		{
+			"do": "route",
+			"note": "White Mantle group 3",
+			"points": [[-8218, -10502], [-10695, -13087], [-13552, -13392], [-14712, -16862], [-12739, -18888]]
+		},
+		{"do": "route", "note": "To Ettin's Back", "points": [[-11629, -18777], [-9806, -19777]]},
+		{"do": "exit", "at": [-9800, -20000], "map": "ETTINS_BACK"},
+		{
+			"do": "route",
+			"note": "To Vaylor",
+			"points": [
+				[-19314, 12858], [-20259, 10973], [-18314, 8292], [-23444, 5531], [-23741, 4345], [-20351, 563],
+				[-17363, -1148], [-15532, -50]
+			]
+		},
+		{
+			"do": "talk",
+			"note": "Councilor Vaylor: reward",
+			"at": [-15405, 7],
+			"dialogs": [{"reward": "WHITE_MANTLE_WRATH_DEMAGOGUE_S_VANGUARD"}]
+		}
+	]
+}

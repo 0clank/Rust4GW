@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To Vabbi!",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-5977, 16718], "map": "CONSULATE"},
+		{"do": "talk", "note": "Elder Suhl: the quest", "at": [-4938, 17129], "dialogs": [{"take": "TO_VABBI"}]},
+		{"do": "travel", "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "exit", "at": [-489, 3940], "map": "COMMAND_POST"},
+		{"do": "talk", "note": "Talk to Dunkoro", "at": [770, 6616], "dialogs": [{"go_on": "TO_VABBI"}]},
+		{"do": "route", "note": "To Jahai Bluffs", "points": [[4277, 7539]]},
+		{"do": "exit", "at": [5248, 7608], "map": "JAHAI_BLUFFS"},
+		{"do": "talk", "note": "Talk to Nerashi", "at": [-7600, 8970], "dialogs": [{"go_on": "TO_VABBI"}, "0x85"]},
+		{
+			"do": "route",
+			"points": [[199, 6757], [6760, 7209], [11726, 7343], [17021, 1657], [20628, 2554], [17419, 1817], [15957, -332]]
+		},
+		{"do": "travel", "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "talk", "note": "Lonai: reward", "at": [-701, 1551], "dialogs": [{"reward": "TO_VABBI"}]}
+	]
+}

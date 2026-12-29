@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Uncharted Territory",
+	"start": "GATE_OF_TORMENT",
+	"needs": ["Dunkoro"],
+	"actions": [
+		{"do": "talk", "note": "Pehai: the quest", "at": [-972, 8443], "dialogs": [{"take": "UNCHARTED_TERRITORY"}]},
+		{"do": "exit", "at": [-7849, 13854], "map": "NIGHTFALLEN_JAHAI"},
+		{"do": "talk", "note": "Talk to Kormir", "at": [-2475, -14276], "dialogs": [{"go_on": "UNCHARTED_TERRITORY"}]},
+		{"do": "route", "note": "To the shrine", "points": [[3241, -1519]]},
+		{"do": "talk", "note": "Talk to Tortured Sunspear", "at": [19690, 16090], "dialogs": ["0x85"]},
+		{"do": "wait_map", "map": "GATE_OF_PAIN"},
+		{"do": "talk", "note": "Jarindok: reward", "at": [-15068, 3333], "dialogs": [{"reward": "UNCHARTED_TERRITORY"}]}
+	]
+}

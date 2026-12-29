@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Dzagonur Bastion",
+	"note": "Mission",
+	"bot": "../missions/nightfall/dzagonur_bastion.json"
+}

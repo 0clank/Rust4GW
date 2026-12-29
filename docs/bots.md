@@ -16,7 +16,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | Obsolete | 14 |
 | **All** | **101** |
 
-The 29 steps of the Eye of the North campaign are not `.au3` files and are not counted. They are ported, in `bots/campaign`.
+The 29 steps of the Eye of the North campaign are not `.au3` files and are not counted. They are ported, in `bots/campaign`. The steps
+of the other campaigns there are not from the original, see decisions 994 to 996.
 
 ## How to read the tables
 

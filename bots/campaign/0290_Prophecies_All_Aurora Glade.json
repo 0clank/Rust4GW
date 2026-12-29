@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Aurora Glade",
+	"note": "Mission",
+	"bot": "../missions/prophecies/aurora_glade.json"
+}

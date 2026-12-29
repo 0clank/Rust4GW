@@ -1,0 +1,25 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Brains or Brawn",
+	"note": "Side quest",
+	"start": "THE_KODASH_BAZAAR",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Zerai the Learner: the quest",
+			"at": [-2593, -2192],
+			"dialogs": [{"ask": "BRAINS_OR_BRAWN"}, {"take": "BRAINS_OR_BRAWN"}]
+		},
+		{"do": "travel", "map": "HONUR_HILL"},
+		{"do": "exit", "at": [-18753, 13565], "map": "RESPLENDENT_MAKUUN"},
+		{
+			"do": "talk",
+			"note": "Talk to Zerai the Learner",
+			"at": [-12488, 5983],
+			"dialogs": [{"go_on": "BRAINS_OR_BRAWN"}, "0x9"]
+		},
+		{"do": "talk", "note": "Norgu: reward", "at": [-12669, 5480], "dialogs": [{"reward": "BRAINS_OR_BRAWN"}]}
+	]
+}

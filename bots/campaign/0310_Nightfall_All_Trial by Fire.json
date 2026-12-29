@@ -1,0 +1,30 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Trial by Fire",
+	"note": "A trial, mostly waiting for the others to speak",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{"do": "exit", "at": [-3070, 3910], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Jerek: the quest", "at": [-4066, 2448], "dialogs": [{"take": "TRIAL_BY_FIRE"}, "0x84"]},
+		{"do": "wait_map", "map": "THE_TRIBUNAL"},
+		{"do": "route", "points": [[-4983, 16725]]},
+		{"do": "wait", "seconds": 43},
+		{"do": "talk", "note": "Talk to Elder Suhl", "at": [-4782, 16649], "dialogs": ["0x88"]},
+		{"do": "route", "points": [[-4896, 16735]]},
+		{"do": "wait", "seconds": 64},
+		{"do": "talk", "note": "Talk to General Morgahn", "at": [-4751, 16829], "dialogs": ["0x85"]},
+		{"do": "talk", "note": "Talk to Elder Suhl", "at": [-4722, 16656], "dialogs": ["0x84"]},
+		{"do": "route", "points": [[-4868, 16673]]},
+		{"do": "wait", "seconds": 78},
+		{"do": "talk", "note": "Talk to General Morgahn", "at": [-4727, 16823], "dialogs": ["0x87"]},
+		{"do": "talk", "note": "Talk to Elder Suhl", "at": [-4720, 16641], "dialogs": ["0x86"]},
+		{"do": "route", "points": [[-4877, 16694]]},
+		{"do": "wait", "seconds": 56},
+		{"do": "talk", "note": "Talk to General Morgahn", "at": [-4733, 16843], "dialogs": ["0x8A"]},
+		{"do": "route", "points": [[-4831, 16741]]},
+		{"do": "wait", "seconds": 88},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Castellan Puuba: reward", "at": [-4000, 5319], "dialogs": [{"reward": "TRIAL_BY_FIRE"}]}
+	]
+}

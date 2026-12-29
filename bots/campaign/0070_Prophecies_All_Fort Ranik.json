@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Fort Ranik",
+	"note": "Mission",
+	"bot": "../missions/prophecies/fort_ranik.json"
+}

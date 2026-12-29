@@ -1,0 +1,31 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Cost of Survival",
+	"note": "Side quest of Piken Square, in the Tunnels of the Forsaken",
+	"start": "PIKEN_SQUARE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Kopp the Quick: the quest", "at": [22634, 10267], "dialogs": [{"take": 1459}]},
+		{"do": "exit", "at": [20218, 7644], "map": "THE_BREACH"},
+		{"do": "route", "note": "To level 1 of the tunnels", "points": [[18144, -1984]]},
+		{"do": "exit", "at": [17759, -1435], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_1"},
+		{"do": "talk", "note": "Talk to Ghost of Althea", "at": [-7426, -9351], "dialogs": [{"go_on": 1459}, {"go_on": 1459}]},
+		{"do": "route", "points": [[-8760, -6086]]},
+		{"do": "loot", "note": "Elemental Keystone", "model": 38301, "seconds": 10},
+		{"do": "route", "note": "To level 2 of the tunnels", "points": [[-8654, 3322], [-8621, 4130]]},
+		{"do": "exit", "at": [-8645, 4672], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_2"},
+		{
+			"do": "route",
+			"note": "To Duke Willgrove",
+			"points": [[1408, 16426], [-7437, 20924], [-16195, 19388], [-19326, 16501], [-6780, 17707], [-10618, 16002]]
+		},
+		{"do": "talk", "note": "Talk to Duke Willgrove", "at": [-16598, 9208], "dialogs": [{"go_on": 1459}]},
+		{"do": "travel", "map": "PIKEN_SQUARE"},
+		{"do": "exit", "at": [20206, 7645], "map": "THE_BREACH"},
+		{"do": "route", "note": "To level 1 of the tunnels", "points": [[18213, -2167]]},
+		{"do": "exit", "at": [17765, -1422], "map": "TUNNELS_OF_THE_FORSAKEN_LVL_1"},
+		{"do": "talk", "note": "Talk to Ghost of Althea", "at": [-7471, -9318], "dialogs": [{"go_on": 1459}]},
+		{"do": "talk", "note": "Ghost of Althea: reward", "at": [-7614, -9268], "dialogs": [{"reward": 1459}]}
+	]
+}

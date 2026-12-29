@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Abaddon's Mouth",
+	"note": "Mission",
+	"bot": "../missions/prophecies/abaddons_mouth.json"
+}

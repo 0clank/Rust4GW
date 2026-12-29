@@ -1,6 +1,8 @@
 # Exits that lead from one map to another on foot, from GWToolboxpp (https://github.com/gwdevhub/GWToolboxpp) as of 2026-12-24:
 # GWToolboxdll/Windows/Pathfinding/portal_connections.json. Each line counts in both directions.
 # Left out: 35 connections by an NPC or a point set by hand, and 2 whose places are not those of an exit in Gw.dat.
+# Changed: 3 connections that have the wrong one of two maps on the same ground there. From the exits that the wiki names, and for
+# Command Post from its two exits in Gw.dat, of which only one can lead to Sunspear Sanctuary: 380 to 436, 406 to 399, 446 to 438.
 # The places of all others were compared with the exits in Gw.dat, except on 28 maps that are not in maps.txt of gw-record.
 #
 # MIT License
@@ -257,7 +259,7 @@
 379 -19764 -20447 426 4513 3663
 380 -19994 -14524 381 4369 850
 380 -18165 -78 371 21860 -1092
-380 -14014 16718 436 -466 3939
+380 -14014 16718 436 5014 3801
 380 10227 18910 369 -2386 -16772
 380 20718 -20176 426 -3645 4170
 381 -5037 4926 371 22614 -16588
@@ -282,7 +284,7 @@
 403 -19853 20016 419 22923 -16607
 403 -18759 13601 402 -18759 13601
 404 -19925 1298 433 4580 1331
-406 -14076 -5985 428 23372 -10877
+406 -14076 -5985 399 23372 -10877
 406 13426 -11629 407 -4812 766
 407 -4372 5886 406 13947 -6291
 407 4741 4428 402 -19821 -20132
@@ -318,7 +320,7 @@
 440 1818 -1795 439 1818 -1795
 441 -26901 -7255 446 20112 18306
 444 -4222 17154 545 1909 -4358
-446 19595 -2808 437 -19932 7320
+446 19595 -2808 438 -19932 7320
 448 13466 20976 439 -18750 1740
 449 -5928 14931 543 -5928 14931
 456 -7233 6242 449 -7297 6184

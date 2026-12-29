@@ -1,0 +1,71 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Zhan and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Zhan: reward for finding the way",
+			"at": [-7040, 7326],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_ZHAN"}],
+			"optional": true
+		},
+		{
+			"do": "talk",
+			"note": "Headmaster Zhan: the quest",
+			"at": [-7040, 7326],
+			"dialogs": [{"take": "LOCATE_TALON_SILVERWING"}]
+		},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Talon Silverwing", "points": [[17065, -7227], [15051, -1352]]},
+		{
+			"do": "talk",
+			"note": "Talon Silverwing: reward and the next quest",
+			"at": [11398, 7258],
+			"dialogs": [{"reward": "LOCATE_TALON_SILVERWING"}, {"take": "TALONS_DUEL"}],
+			"here": "SUNQUA_VALE"
+		},
+		{
+			"do": "talk",
+			"note": "Talon Silverwing again, to begin",
+			"at": [11398, 7258],
+			"dialogs": [{"go_on": "TALONS_DUEL"}],
+			"optional": true
+		},
+		{"do": "hold", "note": "The duel", "at": [11398, 7258], "seconds": 60, "quiet": 10},
+		{
+			"do": "talk",
+			"note": "Talon Silverwing: reward and the next quest",
+			"at": [11398, 7258],
+			"dialogs": [{"reward": "TALONS_DUEL"}, {"take": "TRACK_DOWN_WENG_GHA"}]
+		},
+		{"do": "route", "note": "To Tsumei Village", "points": [[-4577, -12529]]},
+		{"do": "exit", "at": [-4842, -13267], "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{
+			"do": "talk",
+			"note": "Weng Gha: reward and the next quest",
+			"at": [6679, 6318],
+			"dialogs": [{"reward": "TRACK_DOWN_WENG_GHA"}, {"take": "THE_CROP_THIEVES"}],
+			"here": "PANJANG_PENINSULA"
+		},
+		{"do": "route", "note": "Kill the crop thieves", "points": [[10887, 12441]]},
+		{
+			"do": "talk",
+			"note": "Weng Gha: reward and the next quest",
+			"at": [6679, 6318],
+			"dialogs": [{"reward": "THE_CROP_THIEVES"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_WARRIOR"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_WARRIOR"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Special Delivery",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "First Spear Dehvad: the quest", "at": [-7989, 9766], "dialogs": [{"take": "SPECIAL_DELIVERY"}]},
+		{"do": "exit", "at": [-5928, 14961], "map": "SUN_DOCKS"},
+		{"do": "talk", "note": "Talk to Field General Hayao", "at": [-3754, 14612], "dialogs": [{"go_on": "SPECIAL_DELIVERY"}]},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Talk to Castellan Puuba", "at": [-4090, 5389], "dialogs": [{"go_on": "SPECIAL_DELIVERY"}]},
+		{"do": "travel", "map": "KODLONU_HAMLET"},
+		{"do": "exit", "at": [-4689, -2313], "map": "ISSNUR_ISLES"},
+		{"do": "route", "note": "To Jerek", "points": [[26388, 6196], [22440, 2495], [15986, 1620], [14049, 1067]]},
+		{"do": "wait", "seconds": 3},
+		{"do": "talk", "note": "Talk to Jerek", "at": [13938, 934], "dialogs": [{"go_on": "SPECIAL_DELIVERY"}]},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "talk", "note": "Castellan Puuba: reward", "at": [-4071, 5342], "dialogs": [{"reward": "SPECIAL_DELIVERY"}]}
+	]
+}

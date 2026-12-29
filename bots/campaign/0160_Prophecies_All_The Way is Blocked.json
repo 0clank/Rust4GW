@@ -1,0 +1,25 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Way is Blocked",
+	"start": "YAKS_BEND",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Captain Osric: the quest",
+			"at": [9086, 5816],
+			"dialogs": [{"ask": "THE_WAY_IS_BLOCKED"}, {"take": "THE_WAY_IS_BLOCKED"}]
+		},
+		{"do": "exit", "at": [9200, 4000], "map": "TRAVELERS_VALE"},
+		{
+			"do": "route",
+			"note": "To Borlis Pass",
+			"points": [
+				[7508, -1496], [3061, -4286], [2134, -9007], [135, -11701], [-1453, -12890], [-5887, -12414], [-8536, -9960],
+				[-10752, -8461]
+			]
+		},
+		{"do": "exit", "at": [-11100, -8500], "map": "BORLIS_PASS"},
+		{"do": "talk", "note": "Beccum Reedly: reward", "at": [23672, -2776], "dialogs": [{"reward": "THE_WAY_IS_BLOCKED"}]}
+	]
+}

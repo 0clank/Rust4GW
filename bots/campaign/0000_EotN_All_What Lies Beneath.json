@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "What Lies Beneath",
+	"note": "The way from Lion's Arch to Boreal Station, for those who have not been in Kaineng Center",
+	"start": "LIONS_ARCH_DEFAULT",
+	"optional": true,
+	"opens": "BOREAL_STATION",
+	"actions": [
+		{"do": "talk", "note": "Len Caldoron: the quest", "at": [6251, 9421], "dialogs": [{"take": "WHAT_LIES_BENEATH"}]},
+		{"do": "exit", "at": [310, 12279], "map": "NORTH_KRYTA_PROVINCE"},
+		{"do": "route", "note": "To Crevasse", "points": [[10129, -11419]]},
+		{"do": "talk", "note": "Talk to Crevasse", "at": [8213, -9498], "dialogs": ["0x86", "0x84"]},
+		{"do": "wait_map", "map": "BENEATH_LIONS_ARCH"},
+		{"do": "route", "points": [[2940, 8744], [3024, 12659], [6464, 14161], [9997, 14424], [10128, 17026]]},
+		{"do": "wait", "seconds": 3},
+		{
+			"do": "route",
+			"note": "To Boreal Station",
+			"points": [[4544, 15271], [238, 18431], [-5223, 17352], [-10128, 16472], [-14250, 18795], [-18206, 18636]]
+		},
+		{"do": "exit", "at": [-18709, 19068], "map": "BOREAL_STATION"}
+	]
+}

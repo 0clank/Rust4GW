@@ -239,6 +239,10 @@ A quest is a name such as `"MISSING_DAUGHTER"`, its name in the game such as `"M
 
 ### Answers to NPCs
 
+A `talk` finds its NPC by `at` (the nearest to that point), by `model`, or by `name`: a part of the name, for somebody whose place is not
+known, such as `{"do": "talk", "name": "Mhenlo"}`. Everybody in sight is looked at then, so a `route` has to lead near them first. Use it only
+for names that are the same in every language of the game.
+
 The key `dialogs` of `talk` is a list of answers, given one after the other. Also in campaign steps:
 
 ```

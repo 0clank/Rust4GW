@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Horde of Darkness",
+	"start": "BONE_PALACE",
+	"actions": [
+		{"do": "talk", "note": "Priest Kehmtut: the quest", "at": [-14240, 6753], "dialogs": [{"take": "HORDE_OF_DARKNESS"}]},
+		{"do": "exit", "at": [-19878, 7305], "map": "THE_ALKALI_PAN"},
+		{"do": "route", "points": [[18128, -4181]]},
+		{"do": "wait", "seconds": 2},
+		{"do": "use", "note": "Wurm Spoor", "at": [18043, -4123]},
+		{"do": "route", "points": [[2816, 6198]]},
+		{"do": "flag", "at": [4968, 3627]},
+		{"do": "wait", "seconds": 3},
+		{"do": "flag", "at": [1999, 6807]},
+		{"do": "unflag"},
+		{"do": "route", "note": "To Solitary Colossus", "points": [[54, 6309], [-1503, 8285]]},
+		{"do": "route", "note": "To Captain Mehhan", "points": [[563, 6305]]},
+		{
+			"do": "talk",
+			"note": "Talk to Captain Mehhan",
+			"at": [-2805, 11512],
+			"dialogs": [{"go_on": "HORDE_OF_DARKNESS"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "RUINS_OF_MORAH"},
+		{"do": "talk", "note": "Captain Mehhan: reward", "at": [-4747, 13034], "dialogs": [{"reward": "HORDE_OF_DARKNESS"}]}
+	]
+}

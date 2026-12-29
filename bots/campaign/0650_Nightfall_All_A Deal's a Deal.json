@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Deal's a Deal",
+	"start": "REMAINS_OF_SAHLAHJA",
+	"actions": [
+		{"do": "talk", "note": "Sahlahjar the Dead: the quest", "at": [-631, 72], "dialogs": [{"take": "A_DEALS_A_DEAL"}]},
+		{"do": "exit", "at": [1206, 4522], "map": "JOKOS_DOMAIN"},
+		{"do": "talk", "note": "Talk to Palawa Joko", "at": [-2095, -19092], "dialogs": [{"go_on": "A_DEALS_A_DEAL"}]},
+		{"do": "route", "note": "To Wurm Spoor", "points": [[-4317, -13046], [-5016, -13083], [-4281, -13057]]},
+		{"do": "wait", "seconds": 3},
+		{"do": "use", "note": "Wurm Spoor", "at": [-4246, -12950], "times": 2},
+		{"do": "flag", "at": [1962, -7704]},
+		{"do": "wait", "seconds": 2},
+		{"do": "unflag"},
+		{"do": "route", "note": "To Wurm Spoor", "points": [[-359, -8338], [1706, -7280], [1962, -7704], [3447, -4798]]},
+		{"do": "use", "note": "Wurm Spoor", "at": [2801, -5251], "times": 2},
+		{"do": "route", "points": [[1706, -7280], [3447, -4798], [4000, -4303], [6941, -3453]]},
+		{"do": "route", "points": [[5448, 5313]]},
+		{"do": "wait", "seconds": 1},
+		{"do": "talk", "note": "Talk to General Huduh", "at": [5018, 5300], "dialogs": [{"go_on": "A_DEALS_A_DEAL"}]},
+		{"do": "route", "points": [[-1670, 6929], [-1897, 10502]]},
+		{"do": "wait", "seconds": 10},
+		{"do": "use", "note": "Wurm Spoor", "at": [-1999, 10578], "times": 2},
+		{"do": "route", "note": "To Bone Palace", "points": [[-7653, 4806], [-8458, 5193]]},
+		{"do": "exit", "at": [-14613, 3400], "map": "BONE_PALACE"},
+		{"do": "talk", "note": "Priest Kehmtut: reward", "at": [-14281, 6755], "dialogs": [{"reward": "A_DEALS_A_DEAL"}]}
+	]
+}

@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Nundu Bay",
+	"note": "Mission",
+	"bot": "../missions/nightfall/nundu_bay.json"
+}

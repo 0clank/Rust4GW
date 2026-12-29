@@ -1,0 +1,15 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Forgotten Ones",
+	"note": "Side quest of the desert",
+	"start": "DESTINYS_GORGE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Annelle Fipps: the quest", "at": [-14899, 18776], "dialogs": [{"take": "THE_FORGOTTEN_ONES"}]},
+		{"do": "route", "points": [[-14833, 18798]]},
+		{"do": "travel", "map": "AUGURY_ROCK"},
+		{"do": "exit", "at": [-15248, 2187], "map": "SKYWARD_REACH"},
+		{"do": "talk", "note": "Sariss Yassith: reward", "at": [6357, -6758], "dialogs": [{"reward": "THE_FORGOTTEN_ONES"}]}
+	]
+}

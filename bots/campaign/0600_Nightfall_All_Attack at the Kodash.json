@@ -1,0 +1,35 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Attack at the Kodash",
+	"start": "THE_KODASH_BAZAAR",
+	"needs": ["Koss", "Melonni"],
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Zerai the Learner: the quest",
+			"at": [-2625, -2221],
+			"dialogs": [{"ask": "ATTACK_AT_THE_KODASH"}, {"take": "ATTACK_AT_THE_KODASH"}]
+		},
+		{"do": "exit", "at": [-4973, -4964], "map": "FORUM_HIGHLANDS"},
+		{"do": "talk", "note": "Talk to Butoh the Bold", "at": [11373, 10492], "dialogs": [{"go_on": "ATTACK_AT_THE_KODASH"}]},
+		{"do": "route", "points": [[11752, 10883]]},
+		{"do": "wait", "seconds": 10},
+		{
+			"do": "route",
+			"note": "Around the place",
+			"points": [
+				[10921, 8196], [8666, 7240], [7653, 9658], [8599, 10885], [10418, 13317], [14175, 13442], [11991, 9973],
+				[11505, 10683]
+			]
+		},
+		{
+			"do": "route",
+			"note": "Around the place",
+			"points": [[10921, 8196], [8666, 7240], [7653, 9658], [8599, 10885], [10418, 13317], [14175, 13442], [11991, 9973]]
+		},
+		{"do": "talk", "note": "Talk to Butoh the Bold", "at": [11505, 10683], "dialogs": [{"go_on": "ATTACK_AT_THE_KODASH"}]},
+		{"do": "travel", "map": "THE_KODASH_BAZAAR"},
+		{"do": "talk", "note": "Zerai the Learner: reward", "at": [-2530, -2236], "dialogs": [{"reward": "ATTACK_AT_THE_KODASH"}]}
+	]
+}

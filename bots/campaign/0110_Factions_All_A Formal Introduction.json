@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Formal Introduction",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: the quest",
+			"at": [-92, 9217],
+			"dialogs": [{"take": "A_FORMAL_INTRODUCTION"}],
+			"here": "LINNOK_COURTYARD"
+		},
+		{"do": "exit", "at": [-3762, 9471], "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Minister Cho's Estate", "points": [[16183, -7842], [6612, 15848]]},
+		{"do": "talk", "note": "Guardsman Zui, into the estate", "at": [6637, 16147], "dialogs": ["0x80000B"]},
+		{"do": "wait_map", "map": "MINISTER_CHOS_ESTATE"},
+		{"do": "talk", "note": "Guardsman Kayao: reward", "at": [7884, -10029], "dialogs": [{"reward": "A_FORMAL_INTRODUCTION"}]}
+	]
+}

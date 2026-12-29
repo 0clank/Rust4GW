@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Grand Court of Sebelkeh",
+	"note": "Mission",
+	"bot": "../missions/nightfall/grand_court_of_sebelkeh.json"
+}

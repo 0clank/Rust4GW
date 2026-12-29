@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Role of a Lifetime",
+	"note": "Side quest",
+	"start": "HONUR_HILL",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-18768, 13571], "map": "RESPLENDENT_MAKUUN"},
+		{"do": "talk", "note": "Norgu: the quest", "at": [-12646, 5445], "dialogs": [{"take": "THE_ROLE_OF_A_LIFETIME"}]},
+		{"do": "travel", "map": "THE_KODASH_BAZAAR"},
+		{"do": "exit", "at": [4351, -4857], "map": "VEHTENDI_VALLEY"},
+		{"do": "route", "note": "To Norgu", "points": [[-7774, 10533], [-5998, 8262], [-6639, 5484]]},
+		{"do": "talk", "note": "Talk to Norgu", "at": [-10793, -4443], "dialogs": ["0x84", "0x85", "0x88", "0x8B"]},
+		{"do": "route", "points": [[-10886, -4831]]},
+		{"do": "wait", "seconds": 85},
+		{"do": "route", "points": [[-6021, 8257]]},
+		{"do": "wait", "seconds": 8},
+		{"do": "route", "points": [[-3366, 14400]]},
+		{"do": "wait", "seconds": 8},
+		{"do": "travel", "map": "THE_KODASH_BAZAAR"},
+		{
+			"do": "talk",
+			"note": "Records Keeper Palin: reward",
+			"at": [-2723, -563],
+			"dialogs": [{"reward": "THE_ROLE_OF_A_LIFETIME"}]
+		}
+	]
+}

@@ -1,0 +1,33 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Isle of the Dead",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "First Spear Dehvad: the quest",
+			"at": [-7963, 9784],
+			"dialogs": [{"ask": "ISLE_OF_THE_DEAD"}, {"take": "ISLE_OF_THE_DEAD"}]
+		},
+		{"do": "travel", "map": "CHAMPIONS_DAWN"},
+		{"do": "exit", "at": [23393, 6421], "map": "CLIFFS_OF_DOJOK"},
+		{"do": "route", "note": "To Nerashi", "points": [[880, -2573], [748, -2473]]},
+		{"do": "talk", "note": "Talk to Nerashi", "at": [772, -2774], "dialogs": [{"go_on": "ISLE_OF_THE_DEAD"}]},
+		{"do": "route", "note": "To Beknur Harbor", "points": [[13908, -8511]]},
+		{"do": "exit", "at": [14920, -10868], "map": "BEKNUR_HARBOR_2"},
+		{"do": "exit", "at": [-15820, 11247], "map": "ISSNUR_ISLES"},
+		{"do": "route", "note": "Undead group 1", "points": [[-10842, 11359]]},
+		{"do": "route", "note": "Undead group 2", "points": [[20, 3297]]},
+		{"do": "route", "note": "Undead group 3", "points": [[14391, 1898], [17580, 2618]]},
+		{"do": "route", "note": "Undead group 4", "points": [[18765, 12778], [16115, 12694], [17343, 11915]]},
+		{"do": "route", "note": "To Kodlonu Hamlet", "points": [[28311, 6972]]},
+		{"do": "exit", "at": [29206, 6895], "map": "KODLONU_HAMLET"},
+		{"do": "exit", "at": [4343, -3643], "map": "MEHTANI_KEYS"},
+		{"do": "route", "note": "Undead group 5", "points": [[-15276, 15823], [-14642, 14596], [-15452, 13806]]},
+		{"do": "route", "note": "Undead group 6", "points": [[-3491, 7240], [-3486, 8402], [-2536, 6577]]},
+		{"do": "route", "note": "Undead group 7", "points": [[4826, -7656], [6995, -8878]]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "talk", "note": "First Spear Dehvad: reward", "at": [-7981, 9822], "dialogs": [{"reward": "ISLE_OF_THE_DEAD"}]}
+	]
+}

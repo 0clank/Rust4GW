@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Student Sousuke",
+	"note": "Side quest, unlocks the hero Sousuke",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-5924, 14948], "map": "SUN_DOCKS"},
+		{
+			"do": "talk",
+			"note": "Field General Hayao: the quest",
+			"at": [-3634, 14638],
+			"dialogs": [{"ask": "STUDENT_SOUSUKE"}, {"take": "STUDENT_SOUSUKE"}]
+		},
+		{"do": "travel", "map": "THE_ASTRALARIUM"},
+		{"do": "exit", "at": [-4705, 157], "map": "ZEHLON_REACH"},
+		{"do": "route", "note": "Fight the Eternals", "points": [[16934, -9707], [17517, -10644]]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "exit", "at": [-5918, 14907], "map": "SUN_DOCKS"},
+		{"do": "talk", "note": "Field General Hayao: reward", "at": [-3601, 14650], "dialogs": [{"reward": "STUDENT_SOUSUKE"}]}
+	]
+}

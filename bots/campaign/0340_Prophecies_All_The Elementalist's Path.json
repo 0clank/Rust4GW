@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Elementalist's Path",
+	"note": "Side quest of the desert",
+	"start": "HEROES_AUDIENCE",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Cembrien: the quest", "at": [-18390, -17652], "dialogs": [{"take": "THE_ELEMENTALIST_S_PATH"}]},
+		{"do": "travel", "map": "AUGURY_ROCK"},
+		{"do": "exit", "at": [-20011, -301], "map": "PROPHETS_PATH"},
+		{"do": "route", "points": [[4166, -2345], [4328, -3822], [3903, -1628]]},
+		{"do": "loot", "note": "Kree Minotaur Hide", "model": 2546, "seconds": 10},
+		{"do": "travel", "map": "HEROES_AUDIENCE"},
+		{"do": "talk", "note": "Cembrien: reward", "at": [-18442, -17662], "dialogs": [{"reward": "THE_ELEMENTALIST_S_PATH"}]}
+	]
+}

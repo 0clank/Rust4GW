@@ -1,0 +1,61 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Vhang and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Vhang: reward for finding the way",
+			"at": [-7893, 6929],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_VHANG"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Vhang: the quest", "at": [-7893, 6929], "dialogs": [{"take": "LOCATE_RONSU"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{
+			"do": "talk",
+			"note": "Ronsu: reward and the next quest",
+			"at": [10981, -8381],
+			"dialogs": [{"reward": "LOCATE_RONSU"}, {"take": "SPARK_OF_INTEREST"}],
+			"here": "SUNQUA_VALE"
+		},
+		{"do": "route", "note": "To the beach", "points": [[14419, -18024]]},
+		{"do": "use", "note": "Stone of the Elements", "at": [14419, -18024]},
+		{"do": "route", "note": "Back to Ronsu", "points": [[14615, -15139], [12896, -11721]]},
+		{
+			"do": "talk",
+			"note": "Ronsu: reward and the next quest",
+			"at": [10981, -8381],
+			"dialogs": [{"reward": "SPARK_OF_INTEREST"}, {"take": "TRACK_DOWN_KAI_YING"}]
+		},
+		{"do": "route", "note": "To Tsumei Village", "points": [[-4577, -12529]]},
+		{"do": "exit", "at": [-4842, -13267], "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{
+			"do": "talk",
+			"note": "Kai Ying: reward and the next quest",
+			"at": [15067, 7242],
+			"dialogs": [{"reward": "TRACK_DOWN_KAI_YING"}, {"take": "SPARRING_ELEMENTS"}],
+			"here": "PANJANG_PENINSULA"
+		},
+		{"do": "route", "note": "Beat the other students", "points": [[14787, 5764]]},
+		{
+			"do": "talk",
+			"note": "Kai Ying: reward and the next quest",
+			"at": [15067, 7242],
+			"model": 3364,
+			"dialogs": [{"reward": "SPARRING_ELEMENTS"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_ELEMENTALIST"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_ELEMENTALIST"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

@@ -1,0 +1,77 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Quin and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Quin: reward for finding the way",
+			"at": [-7786, 7335],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_QUIN"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Quin: the quest", "at": [-7786, 7335], "dialogs": [{"take": "LOCATE_PROFESSOR_GAI"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{
+			"do": "talk",
+			"note": "Professor Gai: reward and the next quest",
+			"at": [9037, -12521],
+			"dialogs": [{"reward": "LOCATE_PROFESSOR_GAI"}, {"take": "MINION_GONE_WILD"}],
+			"here": "SUNQUA_VALE"
+		},
+		{
+			"do": "talk",
+			"note": "Professor Gai again, to begin",
+			"at": [9037, -12521],
+			"dialogs": [{"go_on": "MINION_GONE_WILD"}],
+			"optional": true
+		},
+		{"do": "hold", "note": "Destroy the wild minions", "at": [8567, -13654], "seconds": 90, "quiet": 10},
+		{
+			"do": "talk",
+			"note": "Professor Gai: reward and the next quest",
+			"at": [9037, -12521],
+			"dialogs": [{"reward": "MINION_GONE_WILD"}, {"take": "TRACK_DOWN_ANG_THE_EPHEMERAL"}]
+		},
+		{"do": "route", "note": "To Tsumei Village", "points": [[-4577, -12529]]},
+		{"do": "exit", "at": [-4842, -13267], "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{
+			"do": "talk",
+			"note": "Ang the Ephemeral: reward and the next quest",
+			"at": [-6721, 9800],
+			"dialogs": [{"reward": "TRACK_DOWN_ANG_THE_EPHEMERAL"}, {"take": "SHACKLED_SPIRITS"}],
+			"here": "PANJANG_PENINSULA"
+		},
+		{
+			"do": "talk",
+			"note": "Ang the Ephemeral again, to begin",
+			"at": [-6721, 9800],
+			"dialogs": [{"go_on": "SHACKLED_SPIRITS"}],
+			"optional": true
+		},
+		{"do": "use", "note": "Shackled spirit 1", "at": [-6733, 10686]},
+		{"do": "use", "note": "Shackled spirit 2", "at": [-6149, 10056]},
+		{"do": "use", "note": "Shackled spirit 3", "at": [-6990, 8780]},
+		{"do": "use", "note": "Shackled spirit 4", "at": [-7514, 7961]},
+		{"do": "use", "note": "Shackled spirit 5", "at": [-7868, 9335]},
+		{
+			"do": "talk",
+			"note": "Ang the Ephemeral: reward and the next quest",
+			"at": [-6721, 9800],
+			"model": 3383,
+			"dialogs": [{"reward": "SHACKLED_SPIRITS"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_RITUALIST"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_RITUALIST"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Pest Control",
+	"note": "Side quest",
+	"start": "TSUMEI_VILLAGE",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{"do": "talk", "note": "Farmer Zinhao: the quest", "at": [12269, 5380], "dialogs": [{"take": "PEST_CONTROL"}]},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "talk", "note": "Suhkaro", "at": [-7446, 10365], "dialogs": [{"go_on": "PEST_CONTROL"}]},
+		{"do": "travel", "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11659, -17174], "map": "PANJANG_PENINSULA"},
+		{"do": "talk", "note": "Farmer Zinhao: reward", "at": [12269, 5380], "dialogs": [{"reward": "PEST_CONTROL"}]}
+	]
+}

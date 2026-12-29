@@ -1,0 +1,33 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Further Adventures",
+	"note": "With Unsettling Rumors. Opens Ashford Abbey",
+	"start": "ASCALON_CITY_PRESEARING",
+	"actions": [
+		{"do": "exit", "at": [6817, 4892], "map": "LAKESIDE_COUNTY"},
+		{
+			"do": "talk",
+			"note": "Haversdan: the quest",
+			"at": [5985, 3824],
+			"dialogs": [{"take": "FURTHER_ADVENTURES"}],
+			"here": "LAKESIDE_COUNTY"
+		},
+		{
+			"do": "talk",
+			"note": "Devona: reward and the quest Unsettling Rumors",
+			"at": [-7868, -15039],
+			"dialogs": [{"reward": "FURTHER_ADVENTURES"}, {"take": "UNSETTLING_RUMORS"}]
+		},
+		{"do": "exit", "at": [-11890, -6071], "map": "ASHFORD_ABBEY"},
+		{"do": "talk", "note": "Meerak", "at": [-12290, -6519], "dialogs": [{"go_on": "UNSETTLING_RUMORS"}]},
+		{"do": "travel", "map": "ASCALON_CITY_PRESEARING"},
+		{"do": "route", "note": "To Armin Saberlin", "points": [[9874, 4899]]},
+		{
+			"do": "talk",
+			"note": "Armin Saberlin: reward and the quest A Second Profession",
+			"at": [11953, 3115],
+			"dialogs": [{"reward": "UNSETTLING_RUMORS"}, {"take": "A_SECOND_PROFESSION"}]
+		}
+	]
+}

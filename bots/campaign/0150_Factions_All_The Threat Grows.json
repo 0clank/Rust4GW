@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Threat Grows",
+	"note": "The quest is taken in the step before",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Tsumei Village", "points": [[18246, -9448]]},
+		{"do": "route", "note": "To Tsumei Village", "points": [[-4577, -12529]]},
+		{"do": "exit", "at": [-4842, -13267], "map": "TSUMEI_VILLAGE"},
+		{"do": "exit", "at": [-11600, -17400], "map": "PANJANG_PENINSULA"},
+		{"do": "route", "note": "Kill the sickened guards in Kaitan Village", "points": [[10078, 8048]]},
+		{
+			"do": "talk",
+			"note": "Sister Tai: reward and the next quest",
+			"at": [10078, 8048],
+			"model": 3367,
+			"dialogs": [{"reward": "THE_THREAT_GROWS"}, {"take": "JOURNEY_TO_THE_MASTER"}]
+		}
+	]
+}

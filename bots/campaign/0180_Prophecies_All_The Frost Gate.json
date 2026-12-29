@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Frost Gate",
+	"note": "Mission",
+	"bot": "../missions/prophecies/the_frost_gate.json"
+}

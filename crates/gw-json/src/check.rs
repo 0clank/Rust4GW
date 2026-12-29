@@ -138,6 +138,7 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
 fn written(r: &mut Reader, fields: &mut Fields) -> Option<Written> {
     let start = r.need(fields, "start", Reader::map);
     let optional = r.maybe(fields, "optional", Reader::flag);
+    let opens = r.maybe(fields, "opens", Reader::map);
     let needs = r.maybe(fields, "needs", |r, node| r.some(node, Reader::hero_name));
     let actions = r.need(fields, "actions", |r, node| {
         r.some(node, Reader::step_action)
@@ -145,6 +146,7 @@ fn written(r: &mut Reader, fields: &mut Fields) -> Option<Written> {
     Some(Written {
         start: start?,
         optional: optional.unwrap_or(false),
+        opens,
         needs: needs.unwrap_or_default(),
         actions: actions?,
     })

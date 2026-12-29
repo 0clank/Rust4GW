@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Revenge of the Yeti",
+	"note": "Side quest",
+	"start": "TSUMEI_VILLAGE",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-4678, -12903], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Wulk Cragfist", "points": [[-14676, -3652], [-17246, -1337], [-13282, -575]]},
+		{"do": "talk", "note": "Wulk Cragfist: the quest", "at": [-12288, 437], "dialogs": [{"take": "REVENGE_OF_THE_YETI"}]},
+		{"do": "follow", "note": "Follow Wulk Cragfist", "model": 4004, "until": [-13717, 7714], "radius": 1000, "range": 1000},
+		{"do": "hold", "note": "Kill the Sensali", "at": [-13717, 7714], "seconds": 90, "quiet": 10},
+		{
+			"do": "talk",
+			"note": "Wulk Cragfist: reward",
+			"at": [-13717, 7714],
+			"model": 4004,
+			"dialogs": [{"reward": "REVENGE_OF_THE_YETI"}]
+		}
+	]
+}

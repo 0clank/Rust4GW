@@ -1,0 +1,80 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Greico and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Greico: reward for finding the way",
+			"at": [-7715, 6728],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_GREICO"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Greico: the quest", "at": [-7715, 6728], "dialogs": [{"take": "LOCATE_SUJUN"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Sujun", "points": [[17065, -7227]]},
+		{
+			"do": "talk",
+			"note": "Sujun: reward and the next quest",
+			"at": [5153, -4831],
+			"dialogs": [{"reward": "LOCATE_SUJUN"}, {"take": "FREE_THE_FUR"}],
+			"here": "SUNQUA_VALE"
+		},
+		{
+			"do": "talk",
+			"note": "Sujun again, to begin",
+			"at": [5153, -4831],
+			"dialogs": [{"go_on": "FREE_THE_FUR"}],
+			"optional": true
+		},
+		{"do": "use", "note": "Rabbit trap 1", "at": [9584, -5397]},
+		{"do": "hold", "note": "Kill those who come", "at": [9584, -5397], "seconds": 30, "quiet": 8},
+		{"do": "use", "note": "Rabbit trap 2", "at": [7113, -8899]},
+		{"do": "hold", "note": "Kill those who come", "at": [7113, -8899], "seconds": 30, "quiet": 8},
+		{"do": "route", "points": [[6339, -10888], [4371, -12063]]},
+		{"do": "use", "note": "Rabbit trap 3", "at": [2083, -11528]},
+		{"do": "hold", "note": "Kill those who come", "at": [2083, -11528], "seconds": 30, "quiet": 8},
+		{
+			"do": "talk",
+			"note": "Sujun: reward and the next quest",
+			"at": [5153, -4831],
+			"model": 3377,
+			"dialogs": [{"reward": "FREE_THE_FUR"}, {"take": "TRACK_DOWN_ZHO"}]
+		},
+		{"do": "exit", "at": [-20746, 7473], "map": "KINYA_PROVINCE"},
+		{
+			"do": "talk",
+			"note": "Zho: reward and the next quest",
+			"at": [9761, 5169],
+			"dialogs": [{"reward": "TRACK_DOWN_ZHO"}, {"take": "THE_YETI_HUNT"}],
+			"here": "KINYA_PROVINCE"
+		},
+		{
+			"do": "talk",
+			"note": "Zho again, to begin",
+			"at": [9761, 5169],
+			"dialogs": [{"go_on": "THE_YETI_HUNT"}],
+			"optional": true
+		},
+		{"do": "route", "note": "Hunt the Yeti", "points": [[8665, 1559], [10121, 2451]]},
+		{"do": "hold", "note": "Kill the Yeti", "at": [8665, 1559], "seconds": 60, "quiet": 10},
+		{
+			"do": "talk",
+			"note": "Zho: reward and the next quest",
+			"at": [8426, 1537],
+			"model": 3380,
+			"dialogs": [{"reward": "THE_YETI_HUNT"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_RANGER"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_RANGER"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

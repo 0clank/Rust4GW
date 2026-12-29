@@ -1,0 +1,46 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Material Girl",
+	"note": "Side quest, with Map Travel Inventor. Opens the Sunspear Great Hall",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Material Girl: the quest", "at": [-11363, 9066], "dialogs": [{"take": "MATERIAL_GIRL"}]},
+		{"do": "exit", "at": [-9326, 18151], "map": "PLAIN_OF_JARIN"},
+		{"do": "talk", "note": "Blessing", "at": [18460, 1002], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "points": [[9675, 1038]]},
+		{"do": "talk", "note": "Ask about the materials", "at": [9282, -1199], "dialogs": [{"go_on": "MATERIAL_GIRL"}]},
+		{
+			"do": "route",
+			"note": "Kill the foes",
+			"points": [[9464, -2639], [11183, -7728], [9681, -9300], [7555, -6791], [5073, -4850]]
+		},
+		{"do": "talk", "note": "Tell that they are dead", "at": [9292, -1220], "dialogs": [{"go_on": "MATERIAL_GIRL"}]},
+		{
+			"do": "talk",
+			"note": "Take the quest Map Travel Inventor",
+			"at": [-1782, 2790],
+			"dialogs": [{"take": "MAP_TRAVEL_INVENTOR"}],
+			"optional": true
+		},
+		{"do": "route", "note": "To the Sunspear Great Hall", "points": [[-3145, 2412]]},
+		{"do": "exit", "at": [-3236, 4503], "map": "SUNSPEAR_GREAT_HALL"},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{
+			"do": "talk",
+			"note": "Map Travel Inventor",
+			"at": [-10024, 8590],
+			"dialogs": [{"go_on": "MAP_TRAVEL_INVENTOR"}],
+			"optional": true
+		},
+		{
+			"do": "talk",
+			"note": "Map Travel Inventor: reward",
+			"at": [-10024, 8590],
+			"dialogs": [{"reward": "MAP_TRAVEL_INVENTOR"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Material Girl: reward", "at": [-11356, 9066], "dialogs": [{"reward": "MATERIAL_GIRL"}]}
+	]
+}

@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Nolani Academy",
+	"note": "Mission",
+	"bot": "../missions/prophecies/nolani_academy.json"
+}

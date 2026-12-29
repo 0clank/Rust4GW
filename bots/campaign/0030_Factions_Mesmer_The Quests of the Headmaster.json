@@ -1,0 +1,60 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Kaa and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Kaa: reward for finding the way",
+			"at": [-7351, 7584],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_KAA"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Kaa: the quest", "at": [-7351, 7584], "dialogs": [{"take": "LOCATE_MEI_LING"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Mei Ling", "points": [[17065, -7227]]},
+		{
+			"do": "talk",
+			"note": "Mei Ling: reward and the next quest",
+			"at": [6805, -1273],
+			"dialogs": [{"reward": "LOCATE_MEI_LING"}, {"take": "CLEANSING_THE_SHRINE"}],
+			"here": "SUNQUA_VALE"
+		},
+		{"do": "route", "note": "To the Shrine of Maat", "points": [[-8735, 3583]]},
+		{"do": "route", "note": "To Brother Sitai", "points": [[-7333, 6847]]},
+		{
+			"do": "talk",
+			"note": "Mei Ling: reward and the next quest",
+			"at": [6805, -1273],
+			"dialogs": [{"reward": "CLEANSING_THE_SHRINE"}, {"take": "TRACK_DOWN_LO_SHA"}]
+		},
+		{"do": "exit", "at": [-20746, 7473], "map": "KINYA_PROVINCE"},
+		{"do": "route", "note": "To Lo Sha", "points": [[11958, 3481], [8016, -2144], [6869, -8670], [4062, -13737]]},
+		{
+			"do": "talk",
+			"note": "Lo Sha: reward and the next quest",
+			"at": [5362, -13625],
+			"dialogs": [{"reward": "TRACK_DOWN_LO_SHA"}, {"take": "LO_SHAS_GIFT"}],
+			"here": "KINYA_PROVINCE"
+		},
+		{"do": "route", "note": "To the bandit camp", "points": [[9502, -10771], [11039, -13347]]},
+		{"do": "use", "note": "Chest with Lo Sha's gift", "at": [11039, -13347]},
+		{
+			"do": "talk",
+			"note": "Lo Sha: reward and the next quest",
+			"at": [5362, -13625],
+			"dialogs": [{"reward": "LO_SHAS_GIFT"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_MESMER"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_MESMER"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

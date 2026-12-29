@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Ice Caves of Sorrow",
+	"note": "Mission",
+	"bot": "../missions/prophecies/ice_caves_of_sorrow.json"
+}

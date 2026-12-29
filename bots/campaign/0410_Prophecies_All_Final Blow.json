@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Final Blow",
+	"start": "EMBER_LIGHT_CAMP",
+	"actions": [
+		{"do": "talk", "note": "Shadow: the quest", "at": [3415, -10984], "dialogs": [{"take": "FINAL_BLOW"}]},
+		{"do": "exit", "at": [3802, -8636], "map": "PERDITION_ROCK"},
+		{
+			"do": "route",
+			"note": "Through Perdition Rock",
+			"points": [[4602, -6403], [3762, -904], [405, 1578], [-3137, 4954], [-6485, 4724], [-8433, 3640]]
+		},
+		{"do": "talk", "note": "Talk to Captain Grumby", "at": [-8487, 4509], "dialogs": ["0x2"]},
+		{"do": "wait_map", "map": "RING_OF_FIRE"},
+		{"do": "talk", "note": "Fogard Axemighty: reward", "at": [6365, -7458], "dialogs": [{"reward": "FINAL_BLOW"}]}
+	]
+}

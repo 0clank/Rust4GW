@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quest Ruins of Surmia",
+	"start": "FRONTIER_GATE",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Warmaster Riga: the quest",
+			"at": [-16475, 3899],
+			"dialogs": [{"ask": "RUINS_OF_SURMIA"}, {"take": "RUINS_OF_SURMIA"}]
+		},
+		{"do": "exit", "at": [-14000, 4350], "map": "EASTERN_FRONTIER"},
+		{
+			"do": "route",
+			"note": "To Ruins of Surmia",
+			"points": [[-10719, 4271], [-8020, 9803], [-12602, 11498], [-13260, 14111], [-17824, 11671], [-19766, 10999]]
+		},
+		{"do": "exit", "at": [-19990, 10900], "map": "RUINS_OF_SURMIA"},
+		{"do": "talk", "note": "Captain Miken: reward", "at": [-3503, -13764], "dialogs": [{"reward": "RUINS_OF_SURMIA"}]}
+	]
+}

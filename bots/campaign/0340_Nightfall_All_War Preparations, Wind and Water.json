@@ -1,0 +1,38 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "War Preparations, Wind and Water",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4018, 5311],
+			"dialogs": [{"ask": "WAR_PREPARATIONS_WIND_AND_WATER"}, {"take": "WAR_PREPARATIONS_WIND_AND_WATER"}]
+		},
+		{"do": "travel", "map": "KODLONU_HAMLET"},
+		{
+			"do": "talk",
+			"note": "Talk to Captain Bolduhr",
+			"at": [-3460, 2108],
+			"dialogs": [{"go_on": "WAR_PREPARATIONS_WIND_AND_WATER"}]
+		},
+		{"do": "exit", "at": [4343, -3686], "map": "MEHTANI_KEYS"},
+		{"do": "route", "points": [[-15203, 8261]]},
+		{"do": "wait", "seconds": 20},
+		{"do": "route", "note": "To Kinya Kela", "points": [[-15405, 8144], [-14826, 8499], [-15535, 7993], [-14913, 8371]]},
+		{
+			"do": "talk",
+			"note": "Talk to Kinya Kela",
+			"at": [-15419, 8030],
+			"dialogs": [{"go_on": "WAR_PREPARATIONS_WIND_AND_WATER"}]
+		},
+		{"do": "travel", "map": "SUNSPEAR_GREAT_HALL"},
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: reward",
+			"at": [-4004, 5335],
+			"dialogs": [{"reward": "WAR_PREPARATIONS_WIND_AND_WATER"}]
+		}
+	]
+}

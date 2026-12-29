@@ -1,0 +1,47 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To Kryta",
+	"note": "The quests Refugees, The Ice Cave and Journey's End",
+	"start": "BEACONS_PERCH",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Armin Saberlin: the quest",
+			"at": [-10183, 35115],
+			"dialogs": [{"ask": "TO_KRYTA_REFUGEES"}, {"take": "TO_KRYTA_REFUGEES"}]
+		},
+		{"do": "exit", "at": [-10800, 35400], "map": "DELDRIMOR_BOWL"},
+		{
+			"do": "route",
+			"points": [
+				[16456, -14885], [13831, -13262], [7011, -16575], [3708, -20223], [-562, -19354], [-3197, -17726],
+				[-6971, -17766]
+			]
+		},
+		{"do": "talk", "note": "Ranger Olson: reward", "at": [-7070, -18028], "dialogs": [{"reward": "TO_KRYTA_REFUGEES"}]},
+		{"do": "route", "note": "To Griffon's Mouth", "points": [[-7086, -20774], [-10818, -21968]]},
+		{"do": "exit", "at": [-13820, -23050], "map": "GRIFFONS_MOUTH"},
+		{
+			"do": "talk",
+			"note": "Master Seeker Nathaniel: the quest",
+			"at": [7376, 5948],
+			"dialogs": [{"take": "TO_KRYTA_THE_ICE_CAVE"}]
+		},
+		{
+			"do": "route",
+			"points": [
+				[3191, 8329], [-126, 7270], [-2977, 7689], [-5901, 3994], [-6562, -154], [-3521, -1323], [-1601, -3120],
+				[-2302, -7371]
+			]
+		},
+		{"do": "talk", "note": "Aidan: reward", "at": [-2206, -7537], "dialogs": [{"reward": "TO_KRYTA_THE_ICE_CAVE"}]},
+		{"do": "talk", "note": "Aidan: the quest", "at": [-2206, -7537], "dialogs": [{"take": "TO_KRYTA_JOURNEYS_END"}]},
+		{"do": "route", "note": "To Scoundrel's Rise", "points": [[-4224, -6972], [-6140, -6063], [-7719, -7262]]},
+		{"do": "exit", "at": [-7750, -7500], "map": "SCOUNDRELS_RISE"},
+		{"do": "talk", "note": "Talk to Ambassador Braun", "at": [7630, 7520], "dialogs": [{"go_on": "TO_KRYTA_JOURNEYS_END"}]},
+		{"do": "route", "note": "To Kryta", "points": [[7435, 6732], [6179, 3505], [4165, -1131], [1043, -2484], [-2181, -5573]]},
+		{"do": "exit", "at": [-1200, -7100], "map": "GATES_OF_KRYTA"},
+		{"do": "talk", "note": "Witness Casori: reward", "at": [425, 23794], "dialogs": [{"reward": "TO_KRYTA_JOURNEYS_END"}]}
+	]
+}

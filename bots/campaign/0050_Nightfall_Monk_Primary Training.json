@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Primary Training",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "Second Spear Binah, to Churrhir Fields", "at": [-7525, 6288], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": "CHUURHIR_FIELDS"},
+		{
+			"do": "talk",
+			"note": "First Spear Dehvad: the quest",
+			"at": [-7235, 4794],
+			"dialogs": [{"take": "PRIMARY_TRAINING"}],
+			"here": "CHUURHIR_FIELDS"
+		},
+		{"do": "talk", "note": "The trainer of your profession", "at": [-11658, -1414], "dialogs": ["0x7F"]},
+		{"do": "route", "note": "Back", "points": [[-12200, 473]]},
+		{"do": "talk", "note": "First Spear Dehvad: reward", "at": [-7235, 4794], "dialogs": [{"reward": "PRIMARY_TRAINING"}]}
+	]
+}

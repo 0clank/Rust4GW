@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Take the Shortcut",
+	"note": "Skips the tutorial on the Island of Shehkah",
+	"start": "CHAHBEK_VILLAGE",
+	"optional": true,
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Skip the tutorial",
+			"at": [10289, 6405],
+			"dialogs": [{"take": "TAKE_THE_SHORTCUT_SKIP_TUTORIAL"}],
+			"here": "ISLAND_OF_SHEKHAH"
+		},
+		{"do": "travel", "map": "CHAHBEK_VILLAGE"},
+		{
+			"do": "talk",
+			"note": "First Spear Jahdugar: reward",
+			"at": [3493, -5247],
+			"dialogs": [{"reward": "TAKE_THE_SHORTCUT_SKIP_TUTORIAL"}]
+		}
+	]
+}

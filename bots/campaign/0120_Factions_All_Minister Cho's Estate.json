@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Minister Cho's Estate",
+	"note": "Mission",
+	"bot": "../missions/factions/minister_chos_estate.json"
+}

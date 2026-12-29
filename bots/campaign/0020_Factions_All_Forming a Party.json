@@ -1,0 +1,13 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Forming a Party",
+	"note": "Side quest, for having somebody in the party",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"optional": true,
+	"actions": [
+		{"do": "talk", "note": "Ludo: the quest", "at": [-14063, 10044], "dialogs": [{"take": "FORMING_A_PARTY"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "talk", "note": "Ludo: reward", "at": [19673, -6982], "dialogs": [{"reward": "FORMING_A_PARTY"}]}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Hog Hunt",
+	"note": "Side quest",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"optional": true,
+	"actions": [
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{"do": "route", "points": [[-1840, 2433]]},
+		{"do": "talk", "note": "Blessing", "at": [-1297, 3229], "dialogs": ["0x85"], "optional": true},
+		{"do": "route", "note": "Kill the foes around Nehdukah", "points": [[-269, 1981], [-1894, 2403]]},
+		{"do": "talk", "note": "Nehdukah: the quest", "name": "Nehdukah", "dialogs": [{"take": "HOG_HUNT"}]},
+		{"do": "route", "note": "Kill the hogs", "points": [[-6038, 2229], [-10118, 3935], [-12970, 9102]]},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "The second group", "points": [[-12743, 8789]]},
+		{"do": "route", "note": "Back to Nehdukah", "points": [[-8176, 7331], [-6763, 2302], [-149, 1838], [-1158, 1918]]},
+		{"do": "talk", "note": "Nehdukah: reward", "name": "Nehdukah", "dialogs": [{"reward": "HOG_HUNT"}]}
+	]
+}

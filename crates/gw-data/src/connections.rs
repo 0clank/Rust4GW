@@ -20,13 +20,21 @@ static ALL: LazyLock<Vec<Connection>> = LazyLock::new(|| {
 
 /// Exits that begin early. The list is by hand: where recordings of a player end on a map, compared with the exit that it left
 /// through. At all others that were recorded so far, that was less than 200 before the exit.
-const EARLY: [(MapId, EarlyExit); 1] = [
+const EARLY: [(MapId, EarlyExit); 2] = [
     // Bukdek Byway to The Marketplace, on 2026-12-26: at the mouth of an alley, 2,904 before the exit at its end
     (
         MapId(240),
         EarlyExit {
             at: Position::new(-14_071.0, -14_169.0),
             begins: Position::new(-13_837.0, -11_274.0),
+        },
+    ),
+    // Joko's Domain to Bone Palace. Not recorded: the way in Py4GW ends there, 4,315 before the exit, and waits for the next map
+    (
+        MapId(437),
+        EarlyExit {
+            at: Position::new(-14_613.0, 3_400.0),
+            begins: Position::new(-10_596.0, 4_977.0),
         },
     ),
 ];

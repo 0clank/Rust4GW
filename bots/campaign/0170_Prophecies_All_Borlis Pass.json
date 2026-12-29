@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Borlis Pass",
+	"note": "Mission",
+	"bot": "../missions/prophecies/borlis_pass.json"
+}

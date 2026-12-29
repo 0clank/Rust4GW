@@ -11,6 +11,9 @@ File names: `<index>_<campaign>_<class or faction>_<name>.json`
 | class or faction | `All` (or left out) for every class, a profession (`Warrior`...`Dervish`), a faction (`Kurzick`, `Luxon`), or both (`Warrior-Kurzick`) |
 | name | Free text, shown in the list of steps |
 
+The steps of Prophecies, Factions and Nightfall are numbered in tens, so that there is room for more between them. EotN has one way
+to Boreal Station from Lion's Arch (`0000`) and one from Kaineng Center (`0001`). The second is left out when the first was played.
+
 Several files can share an index: each character plays the one made for its class and faction, else the one for every class,
 and skips the step when there is none.
 
@@ -19,10 +22,26 @@ Each step is played exactly as it was recorded: the Action Playback settings are
 Progress is kept for each character in `conf/campaign_progress.ini`: the steps it completed (shown with a checkmark, by file name)
 and the step to resume from. Renaming a step file loses its checkmark. **Clear checkmarks** forgets the character's progress in the campaign.
 
+## What the campaigns play
+
+| Campaign | Quests and other steps | Missions by our bots | Left to the player |
+| --- | --- | --- | --- |
+| EotN | 30 | they are part of the quests | nothing |
+| Nightfall | 69 | 17 | the choice of the second profession |
+| Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
+| Factions | 28 | 5 | the second profession, "To Zen Daijun", and most of the story after "Closer to the Stars" |
+
+- The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
+  `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.
+- Factions has the quests of the headmaster for each of its 8 classes, and Prophecies the first quests of its 6 classes.
+- A character of another campaign does not get the first quests. In Nightfall it begins with Battle Preparations, Securing
+  Champion's Dawn and A Land of Heroes, which are up to the player.
+- The choices are those of one way through the story: in Nightfall that of the Master of Whispers, where there are two.
+
 ## Written steps
 
 A step can also be written by hand: the file says what to do and the bot finds the way, fighting the foes it meets.
-All steps of EotN (`0001` to `0029`) are made this way. Same file names, same progress.
+All steps in this folder are made this way. Same file names, same progress.
 
 ```json
 {
@@ -49,11 +68,12 @@ A `talk` that does nothing is done 3 times. Then the bot chooses what looks like
 quest of the step first. If that does nothing either the run is cancelled, because the quest cannot go on: the step is not
 started over. An `optional` talk is left out instead.
 
-Two more keys, beside `start` and `actions`:
+More keys, beside `start` and `actions`:
 
 | Key | Meaning |
 | --- | --- |
-| `optional` | true: some characters do not get this quest, such as those from another campaign. The step is left out, without a checkmark, if its first talk does nothing and the quest is not in the log |
+| `optional` | true: some characters do not get this quest, such as those from another campaign. The step is left out, without a checkmark, if its first talk does nothing and the quest is not in the log. Talks that are `optional` themselves, such as blessings, do not count. It is also left out if the character has never been in its outpost and cannot go there on foot |
+| `opens` | All that the step is for: the way to this outpost on foot. The step is left out if the character can travel there already |
 | `needs` | Heroes that the quest wants in the party, such as `["Koss"]`. The step fails at once if one of them is not in the team |
 
 ## Steps that another bot plays
@@ -96,7 +116,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `exit` | Leave the map | `at`, `map`: where it leads |
 | `wait_map` | Wait to be in a map (mission start or end) | `map`, `seconds` |
 | `travel` | Travel to an outpost | `map` |
-| `talk` | Talk to the NPC nearest to a point, or of a model | `at` and/or `model`, `dialogs`: the answers, see `docs/bot-format.md`; `expect`: `"bundle"` when it gives something to carry, `"cinematic"` when it starts one |
+| `talk` | Talk to the NPC nearest to a point, of a model, or with a name | `at` and/or `model`, or `name`: a part of the name; `dialogs`: the answers, see `docs/bot-format.md`; `expect`: `"bundle"` when it gives something to carry, `"cinematic"` when it starts one |
 | `use` | Use a lever, gate or chest | `at` |
 | `loot` | Pick up an item | `model`, `seconds` |
 | `drop` | Drop what is carried | |

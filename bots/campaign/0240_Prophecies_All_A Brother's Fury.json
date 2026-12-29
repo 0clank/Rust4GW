@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Brother's Fury",
+	"start": "DRUIDS_OVERLOOK",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Trader Versai: the quest",
+			"at": [4575, -9946],
+			"dialogs": [{"ask": "A_BROTHER_S_FURY"}, {"take": "A_BROTHER_S_FURY"}]
+		},
+		{"do": "exit", "at": [3150, -9450], "map": "SAGE_LANDS"},
+		{"do": "route", "note": "To Thommis", "points": [[1520, -8305], [1269, -6183]]},
+		{"do": "talk", "note": "Talk to Justiciar Thommis", "at": [1520, -8305], "dialogs": [{"go_on": "A_BROTHER_S_FURY"}]},
+		{"do": "talk", "note": "Talk to House Ranger Amon", "at": [2817, -5953], "dialogs": [{"go_on": "A_BROTHER_S_FURY"}]},
+		{"do": "route", "note": "To Lanalt", "points": [[638, -3198], [166, -2255], [0, -1750]]},
+		{"do": "talk", "note": "Talk to Lanalt", "at": [-40, -1859], "dialogs": [{"go_on": "A_BROTHER_S_FURY"}]},
+		{"do": "route", "note": "To Rionel", "points": [[-946, 1488], [-4337, 2136], [-6339, 3538]]},
+		{"do": "talk", "note": "Talk to Rionel", "at": [-6438, 3482], "dialogs": [{"go_on": "A_BROTHER_S_FURY"}]},
+		{
+			"do": "route",
+			"note": "To the Wilds",
+			"points": [[-5414, 6430], [-7885, 7607], [-10742, 11073], [-13928, 9755], [-16480, 10137]]
+		},
+		{"do": "exit", "at": [-16900, 9900], "map": "THE_WILDS"},
+		{"do": "talk", "note": "Witness Giselle: reward", "at": [24113, -12030], "dialogs": [{"reward": "A_BROTHER_S_FURY"}]}
+	]
+}

@@ -1,0 +1,81 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of the Headmaster",
+	"note": "All quests of Headmaster Lee and those whom they send you to",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Lee: reward for finding the way",
+			"at": [-7850, 6815],
+			"dialogs": [{"reward": "SEEK_OUT_HEADMASTER_LEE"}],
+			"optional": true
+		},
+		{"do": "talk", "note": "Headmaster Lee: the quest", "at": [-7850, 6815], "dialogs": [{"take": "LOCATE_JINZO"}]},
+		{"do": "exit", "at": [-14961, 11453], "map": "SUNQUA_VALE"},
+		{"do": "route", "note": "To Jinzo", "points": [[17065, -7227], [15051, -1352]]},
+		{
+			"do": "talk",
+			"note": "Jinzo: reward and the next quest",
+			"at": [13882, 4428],
+			"dialogs": [{"reward": "LOCATE_JINZO"}, {"take": "OPENING_STRIKE"}],
+			"here": "SUNQUA_VALE"
+		},
+		{
+			"do": "talk",
+			"note": "Jinzo again, to begin",
+			"at": [13882, 4428],
+			"dialogs": [{"go_on": "OPENING_STRIKE"}],
+			"optional": true
+		},
+		{"do": "hold", "note": "Kill the target minions", "at": [13882, 4428], "seconds": 90, "quiet": 10},
+		{
+			"do": "talk",
+			"note": "Jinzo: reward and the next quest",
+			"at": [13882, 4428],
+			"dialogs": [{"reward": "OPENING_STRIKE"}, {"take": "TRACK_DOWN_PANAKU"}]
+		},
+		{"do": "exit", "at": [-20746, 7473], "map": "KINYA_PROVINCE"},
+		{"do": "route", "note": "To Panaku", "points": [[11958, 3481], [8016, -2144], [5694, -5870], [1768, -8106]]},
+		{
+			"do": "talk",
+			"note": "Panaku: reward and the next quest",
+			"at": [-324, -7779],
+			"dialogs": [{"reward": "TRACK_DOWN_PANAKU"}, {"take": "DUAL_STRIKE"}],
+			"here": "KINYA_PROVINCE"
+		},
+		{
+			"do": "talk",
+			"note": "Panaku again, to begin",
+			"at": [-324, -7779],
+			"dialogs": [{"go_on": "DUAL_STRIKE"}],
+			"optional": true
+		},
+		{
+			"do": "follow",
+			"note": "Follow Panaku to the Tengu village",
+			"model": 3350,
+			"until": [-3304, 1352],
+			"radius": 1250,
+			"range": 1000
+		},
+		{"do": "route", "note": "Kill Swift Honorclaw", "points": [[-2671, 2908]]},
+		{
+			"do": "talk",
+			"note": "Panaku: reward and the next quest",
+			"at": [-3304, 1352],
+			"model": 3350,
+			"dialogs": [{"reward": "DUAL_STRIKE"}, {"take": "AUDIENCE_WITH_MASTER_TOGO_ASSASSIN"}]
+		},
+		{"do": "travel", "map": "SHING_JEA_MONASTERY_DEFAULT"},
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "talk",
+			"note": "Master Togo: reward",
+			"at": [-92, 9217],
+			"dialogs": [{"reward": "AUDIENCE_WITH_MASTER_TOGO_ASSASSIN"}],
+			"here": "LINNOK_COURTYARD"
+		}
+	]
+}

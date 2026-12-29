@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Chahbek Village",
+	"note": "Mission",
+	"bot": "../missions/nightfall/chahbek_village.json"
+}

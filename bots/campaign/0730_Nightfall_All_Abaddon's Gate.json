@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Abaddon's Gate",
+	"note": "Mission",
+	"bot": "../missions/nightfall/abaddons_gate.json"
+}

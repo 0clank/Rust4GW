@@ -1,0 +1,31 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Great Escape",
+	"start": "SUNSPEAR_SANCTUARY",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Lonai: the quest",
+			"at": [-753, 1588],
+			"dialogs": [{"ask": "THE_GREAT_ESCAPE"}, {"take": "THE_GREAT_ESCAPE"}]
+		},
+		{"do": "exit", "at": [-480, 3913], "map": "COMMAND_POST"},
+		{"do": "route", "note": "To Arkjok Ward", "points": [[3689, 4609]]},
+		{"do": "exit", "at": [5032, 3847], "map": "ARKJOK_WARD"},
+		{"do": "talk", "note": "Talk to Nerashi", "at": [-14185, 13346], "dialogs": [{"go_on": "THE_GREAT_ESCAPE"}]},
+		{
+			"do": "route",
+			"note": "To Koss",
+			"points": [
+				[-6844, 8329], [7287, 1842], [5769, -8954], [9590, -1760], [12850, -3249], [11435, -6714], [11273, -11690],
+				[8873, -11517]
+			]
+		},
+		{"do": "talk", "note": "Talk to Koss", "at": [9799, -10868], "dialogs": [{"go_on": "THE_GREAT_ESCAPE"}]},
+		{"do": "route", "note": "To Pogahn Passage", "points": [[12518, -13342], [19975, -19365]]},
+		{"do": "exit", "at": [20686, -20173], "map": "POGAHN_PASSAGE"},
+		{"do": "travel", "map": "SUNSPEAR_SANCTUARY"},
+		{"do": "talk", "note": "Lonai: reward", "at": [-789, 1596], "dialogs": [{"reward": "THE_GREAT_ESCAPE"}]}
+	]
+}

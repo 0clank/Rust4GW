@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Vizunah Square",
+	"note": "Mission",
+	"bot": "../missions/factions/vizunah_square.json"
+}

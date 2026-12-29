@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Wilds",
+	"note": "Mission",
+	"bot": "../missions/prophecies/the_wilds.json"
+}

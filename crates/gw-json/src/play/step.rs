@@ -29,11 +29,11 @@ pub(crate) struct Checkpoint {
 }
 
 /// How a step ended that did not fail.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Played {
     Done,
-    /// This character does not get its quest.
-    LeftOut,
+    /// Why this character does not need it, or cannot play it.
+    LeftOut(String),
 }
 
 /// Plays the steps of a campaign, one after the other.
@@ -81,6 +81,12 @@ impl<'a> StepPlayer<'a> {
         save: &dyn Fn(Checkpoint),
     ) -> Result<Played> {
         let session = self.stage.session;
+        if let Some(opens) = step.opens
+            && self.stage.has_unlocked(opens)? == Some(true)
+        {
+            let why = format!("{} is unlocked already", map_name(opens));
+            return Ok(Played::LeftOut(why));
+        }
         if let Some(stage) = &mut self.stage.step {
             stage.team = self.team.clone().with_needed(&step.needs);
         }
@@ -114,9 +120,23 @@ impl<'a> StepPlayer<'a> {
     ) -> Result<Played> {
         let session = self.stage.session;
         let count = step.actions.len();
-        let is_talk = |action: &Action| matches!(action.kind, ActionKind::Talk { .. });
-        let first_talk = step.actions.iter().position(is_talk);
-        let mut index = self.begin(step, *from)?;
+        // A blessing on the way says nothing about the quest
+        let has_to_work = |it: &Action| matches!(it.kind, ActionKind::Talk { .. }) && !it.optional;
+        let first_talk = step.actions.iter().position(has_to_work);
+        let mut index = match self.begin(step, *from) {
+            Ok(index) => index,
+            Err(error) if is_end(&error) => return Err(error),
+            // A side quest in another part of the world is not worth stopping for
+            Err(error) => {
+                return match step.optional && self.stage.has_unlocked(step.start)? == Some(false) {
+                    true => {
+                        let name = map_name(step.start);
+                        Ok(Played::LeftOut(format!("{name} is not unlocked")))
+                    }
+                    false => Err(error),
+                };
+            }
+        };
         self.stage.previous = index
             .checked_sub(1)
             .map(|before| step.actions[before].clone());
@@ -166,7 +186,8 @@ impl<'a> StepPlayer<'a> {
             {
                 if !self.stage.has_quest_of(action)? {
                     session.info(format!("{}: {error}", step_name(action)));
-                    return Ok(Played::LeftOut);
+                    let why = "this character does not get its quest";
+                    return Ok(Played::LeftOut(why.into()));
                 }
                 session.info("The quest is in the log already");
                 result = Ok(());

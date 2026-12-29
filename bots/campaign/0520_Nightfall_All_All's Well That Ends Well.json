@@ -1,0 +1,47 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "All's Well That Ends Well",
+	"start": "THE_KODASH_BAZAAR",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Royal Food Taster Rendu: the quest",
+			"at": [-3006, -2253],
+			"dialogs": [{"take": "ALL_S_WELL_THAT_ENDS_WELL"}]
+		},
+		{"do": "exit", "at": [-881, 4595], "map": "THE_MIRROR_OF_LYSS"},
+		{"do": "route", "note": "To Kehanni", "points": [[-17243, -11616], [-12108, -11122], [-10164, -7599], [-6296, -5908]]},
+		{"do": "talk", "note": "Talk to Kehanni", "at": [-3864, 4879], "dialogs": [{"go_on": "ALL_S_WELL_THAT_ENDS_WELL"}]},
+		{"do": "route", "note": "To Grand Court of Sebelkeh", "points": [[-365, 7523]]},
+		{"do": "exit", "at": [192, 8054], "map": "GRAND_COURT_OF_SEBELKEH"},
+		{"do": "exit", "at": [2670, 8092], "map": "THE_MIRROR_OF_LYSS"},
+		{"do": "route", "note": "To Honur Hill", "points": [[13328, -2135], [22396, -16076]]},
+		{"do": "exit", "at": [23096, -16802], "map": "HONUR_HILL"},
+		{"do": "exit", "at": [-18740, 13550], "map": "RESPLENDENT_MAKUUN"},
+		{"do": "route", "note": "To Prince Bokka The Magnificent", "points": [[-14847, 4893], [-11178, 4885], [-8954, 3272]]},
+		{
+			"do": "talk",
+			"note": "Talk to Prince Bokka the Magnificent",
+			"at": [-7595, -471],
+			"dialogs": [{"go_on": "ALL_S_WELL_THAT_ENDS_WELL"}]
+		},
+		{"do": "route", "note": "To Bokka Amphitheatre", "points": [[-2901, -1270]]},
+		{"do": "exit", "at": [-2399, -1605], "map": "BOKKA_AMPHITHEATRE"},
+		{
+			"do": "talk",
+			"note": "Talk to Vaughn the Venerable",
+			"at": [746, -4419],
+			"dialogs": [{"go_on": "ALL_S_WELL_THAT_ENDS_WELL"}]
+		},
+		{"do": "wait", "seconds": 190},
+		{"do": "route", "points": [[1181, -4206], [613, -4720], [1038, -4282]]},
+		{"do": "travel", "map": "HONUR_HILL"},
+		{
+			"do": "talk",
+			"note": "Royal Finance Minister Oluda: reward",
+			"at": [-19022, 15646],
+			"dialogs": [{"reward": "ALL_S_WELL_THAT_ENDS_WELL"}]
+		}
+	]
+}

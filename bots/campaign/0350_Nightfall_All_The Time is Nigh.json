@@ -1,0 +1,31 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Time is Nigh",
+	"note": "Needs the rank Sunspear Captain or level 17",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4043, 5316],
+			"dialogs": [{"ask": "THE_TIME_IS_NIGH_1"}, {"take": "THE_TIME_IS_NIGH_1"}]
+		},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "talk", "note": "Talk to Second Spear Binah", "at": [-7447, 6474], "dialogs": ["0x81", "0x84"]},
+		{"do": "wait_map", "map": "CHUURHIR_FIELDS"},
+		{"do": "route", "points": [[-1277, 1099]]},
+		{"do": "wait", "seconds": 42},
+		{"do": "talk", "note": "Talk to Kormir", "at": [-1277, 1099], "dialogs": [{"go_on": "THE_TIME_IS_NIGH_1"}]},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "exit", "at": [-5954, 16721], "map": "CONSULATE"},
+		{
+			"do": "talk",
+			"note": "Talk to Assistant Hahnna",
+			"at": [-4746, 16739],
+			"dialogs": [{"go_on": "THE_TIME_IS_NIGH_1"}, "0x84", "0x85"]
+		},
+		{"do": "wait_map", "map": "CONSULATE_DOCKS"},
+		{"do": "talk", "note": "Raidmarshal Mehdara: reward", "at": [-1631, 16737], "dialogs": [{"reward": "THE_TIME_IS_NIGH_2"}]}
+	]
+}

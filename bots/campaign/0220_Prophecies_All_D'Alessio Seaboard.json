@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "D'Alessio Seaboard",
+	"note": "Mission",
+	"bot": "../missions/prophecies/dalessio_seaboard.json"
+}
