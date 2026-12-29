@@ -3,11 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { legsOfWay } from "../src/community/drawn";
-import { frameOf } from "../src/community/legs";
+import { frameOf, hasPicture } from "../src/community/legs";
 import { placesFrom } from "../src/community/places";
-import { lineOf, mapsOf } from "../src/community/routes";
-import type { Way } from "../src/route-planner/way";
-import { listRoutes, listTrips, OURS, ourRoute } from "../server/routes";
+import { lineOf, linesOf, mapsOf } from "../src/community/routes";
+import type { Point, Way } from "../src/route-planner/way";
+import { OURS } from "../server/ours";
+import { listRoutes, listTrips, ourRoute } from "../server/routes";
 import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
 import { shared, user } from "../server/store/tables";
@@ -71,6 +72,52 @@ test("a route over several maps is told map by map, and where its later runs beg
   expect(mapsOf(vaettirs.legs)).toEqual([482, 546]);
   expect(ourRoute("vaettirs")!.unseen).toEqual({ 482: OURS.maps[482], 546: OURS.maps[546] });
   expect(ourRoute("nothing")).toBeNull();
+});
+
+/** From a point to the nearest one on a line. */
+const awayFrom = (line: readonly Point[], [x, y]: Point): number =>
+  Math.min(
+    ...line.map(([toX, toY], at) => {
+      const [fromX, fromY] = line[at - 1] ?? [toX, toY];
+      const long = (toX - fromX) ** 2 + (toY - fromY) ** 2;
+      const part = long === 0 ? 0 : Math.min(1, Math.max(0, ((x - fromX) * (toX - fromX) + (y - fromY) * (toY - fromY)) / long));
+      return Math.hypot(fromX + (toX - fromX) * part - x, fromY + (toY - fromY) * part - y);
+    }),
+  );
+
+test("each map of our routes has its way on foot, past all places of the bot", () => {
+  const wrong = OURS.routes.flatMap(({ id, legs }) =>
+    legs.flatMap((leg) => {
+      const places = lineOf(leg.steps);
+      // Foes behind a wall are hit from the other side of it: BESIDE in apps/mcp/src/ways.rs, and a square more
+      const isMissed = (at: Point) => !leg.walk?.lines.some((line) => awayFrom(line, at) < 1_600);
+      return places.some(isMissed) ? [`${id}: ${leg.map}`] : [];
+    }),
+  );
+  expect(wrong, "Run python3 tools/website/scripts/bot-routes/trace.py").toEqual([]);
+});
+
+test("a way begins at the exit through which the player comes in", () => {
+  // From Kaineng Center to the tunnel in Bukdek Byway. connections.txt: 194 3139 -4695 240 -6677 20382
+  const [, byway, tunnels] = of("kaineng-to-boreal-station").legs;
+  expect(byway).toMatchObject({ map: 240, walk: { in: true } });
+  const [line] = linesOf(byway!);
+  expect([line![0], line!.at(-1)]).toEqual([[-6_677, 20_382], [-10_103, 16_493]]);
+  expect(line!.length).toBeGreaterThan(2);
+  // Somebody brings the player into the tunnels, and their ground is not known
+  expect(tunnels!.walk!.in).toBeUndefined();
+  expect(tunnels!.walk!.on).toBe(0);
+});
+
+test("a map has a picture if there is a way to see on it", () => {
+  const leg = (town: boolean, points: Point[], on?: number) => ({ map: 1, town, steps: [{ parts: [{ do: "walk" as const, points: points.slice(-1) }] }], walk: { ...(on === undefined ? {} : { on }), lines: [points] } });
+  const [one, two, three]: Point[][] = [[[0, 0]], [[0, 0], [1, 1]], [[0, 0], [1, 1], [2, 0]]];
+  const [known, unknown] = [{ hasGround: true }, { hasGround: false }];
+  expect([hasPicture(leg(false, one!), known), hasPicture(leg(true, one!), known), hasPicture(leg(true, two!), known)]).toEqual([true, false, true]);
+  // Without its ground, only a longer way says something
+  expect([hasPicture(leg(false, two!), unknown), hasPicture(leg(false, three!), unknown), hasPicture(leg(true, three!), unknown)]).toEqual([false, true, false]);
+  // On the ground of another map, or on an unknown one although that of its outpost is known
+  expect([hasPicture(leg(false, one!, 2), unknown), hasPicture(leg(false, two!, 0), known)]).toEqual([true, false]);
 });
 
 test("the picture of a route has all its points in it, also of one that goes straight ahead", () => {
@@ -140,14 +187,17 @@ test("a way over two maps is listed and hunted on both of them", async () => {
 const placeOf = placesFrom([], { 236: { name: "Kinya Province", region: null, campaign: null }, 238: { name: "Sunqua Vale", region: null, campaign: null } });
 
 test("each map of a shared way has its own steps", () => {
-  const legs = legsOfWay(game, overTwo, placeOf);
+  const legs = legsOfWay(game, overTwo, placeOf, [16_860, 9_000]);
   expect(legs.map((it) => [it.map, it.town])).toEqual([[251, true], [236, false], [238, false]]);
   expect(legs.map((it) => it.steps.map((step) => step.name))).toEqual([[], ["Go to Sunqua Vale"], ["Run in from Kinya Province", "Kill"]]);
   expect(legs[1]!.steps[0]).toMatchObject({ about: "through the exit at 16860, 1188" });
+  // From the outpost, and on the next map from where that exit leads to: connections.txt
+  expect(legs[1]!.walk).toEqual({ in: true, lines: [[[16_860, 9_000], [16_860, 4_068], [16_860, 2_628], [16_860, 1_188]]] });
+  expect(legs[2]!.walk).toEqual({ in: true, lines: [[[-20_004, 7_332], [-20_004, 8_772], [-20_004, 10_212]]] });
 });
 
 test("a shared way is shown with its outpost, its places and its steps", () => {
-  const [outpost, leg] = legsOfWay(game, way, placeOf);
+  const [outpost, leg] = legsOfWay(game, way, placeOf, null);
   expect(outpost).toMatchObject({ map: 216, town: true });
   expect(leg!.steps.map((it) => it.name)).toEqual(["Run in from Nahpui Quarter", "Kill"]);
   expect(leg!.steps[1]).toMatchObject({ about: "all at 2880, 0, wait 5 s", parts: [{ do: "fight", points: [[2_880, 0]] }] });

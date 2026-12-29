@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Picture } from "../community/legs";
+import { hasPicture, Picture } from "../community/legs";
 import { timeOf } from "../community/list";
 import { placesFrom, type PlaceOf } from "../community/places";
-import type { Trip, Trips } from "../community/routes";
+import { walkFrom, type Trip, type Trips } from "../community/routes";
 import type { Mode } from "../build-editor/team";
 import { Choice, Part } from "../database/frame";
 import { Line, useOutline } from "../database/details";
@@ -353,6 +353,9 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
   const isWith = (foe: FoeOf) => item === null || foe.drops.some(([name]) => name === item);
   const dots = (is: boolean) => met.filter((it) => it.spot[0] === main?.map && isWith(it.foe) === is).map((it) => toPoint(it.spot));
   const map = files.maps.maps.find((it) => it.id === main?.map);
+  // A shared way does not say where one comes in from its outpost
+  const entrance = main === trip.legs[0] ? map?.from?.find((it) => it.outpost === trip.from) : undefined;
+  const walk = main && entrance ? walkFrom(entrance.back, [main]) : main?.walk;
   return (
     <>
       <div className="head">
@@ -360,8 +363,8 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
         <small>{trip.by === null ? "our farm" : `by ${trip.by}`}</small>
       </div>
       <p className="where quiet">{[...(trip.by === null ? [about] : [about.replace(`by ${trip.by}, `, "")]), ...(row.mode === "hard" ? ["hard mode"] : []), row.party === null ? "any party" : row.party === 1 ? "alone" : `a party of ${row.party}`].join(", ")}</p>
-      {main && place && pointsOf(main) >= (place.hasGround ? 1 : 3) && (
-        <Picture map={main.map} hasGround={place.hasGround} steps={[main]} label={`The way on ${place.name}`}>
+      {main && place && hasPicture({ ...main, town: false, steps: [main] }, place) && (
+        <Picture map={main.map} hasGround={place.hasGround} steps={[main]} walk={walk} label={`The way on ${place.name}`}>
           <Dots at={dots(false)} kind="other" />
           <Dots at={dots(true)} />
         </Picture>

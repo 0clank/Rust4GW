@@ -1,17 +1,21 @@
 // What the pages of the database load. Making it takes half a minute, so it is kept in a folder until one of the databases changes.
 // The container makes it while it is built, and the own computer when the page is started.
 
+import { createHash } from "node:crypto";
 import { chmod, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { asPacked, type Packed } from "./browser.ts";
 import { readAll } from "./database.ts";
+import { WALKED } from "./ours.ts";
 
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 15;
+const VERSION = 16;
+/** The pictures of the ground also have where our bots walk. */
+const WAYS = createHash("sha256").update(JSON.stringify([...WALKED])).digest("hex");
 /** Says which databases the files are from. */
 const FROM = "from.txt";
 
@@ -20,7 +24,7 @@ const pack = promisify(gzip);
 async function sourcesOf(home: string): Promise<string> {
   const all = await Promise.all(SOURCES.map((it) => stat(join(home, it))));
   // A container only keeps the seconds
-  return [VERSION, ...all.map((it) => `${it.size} ${Math.floor(it.mtimeMs / 1000)}`)].join("\n");
+  return [VERSION, WAYS, ...all.map((it) => `${it.size} ${Math.floor(it.mtimeMs / 1000)}`)].join("\n");
 }
 
 /** Makes the files unless they are there. `home` is the folder of the repository. */

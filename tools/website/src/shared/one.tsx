@@ -91,7 +91,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {one.note && <p className="note-text">{one.note}</p>}
         {team && team.notes !== "" && team.notes !== one.note && <p className="note-text quiet">{team.notes}</p>}
-        {game && way && <Legs legs={legsOfWay(game, way, placeOf)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placeOf} />}
+        {game && way && <Legs legs={legsOfWay(game, way, placeOf, entrance?.back ?? null)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placeOf} />}
         {game && team && one.kind === "team" && <Members game={game} members={team.members} />}
       </section>
       <aside className="pane">

@@ -1,6 +1,9 @@
 // A small picture of the ground of a map: its shape, traced around cells. The map viewer draws each piece, which is far more.
 
 import type { Piece } from "../src/map-viewer/ground";
+import { distance as far, splitAt } from "../src/map-viewer/portal";
+import { partsOf } from "../src/map-viewer/reach";
+import type { GameMap } from "../src/map-viewer/world";
 import type { Floor, Outline } from "../src/site/data";
 
 /** So many cells the longer side of a map has. */
@@ -36,6 +39,35 @@ export function outlineOf(pieces: Piece[], cells = CELLS): Outline | null {
   const at = ([x, y]: Point): string => `${Math.round(west + (x - 1) * cell)} ${Math.round(south + (y - 1) * cell)}`;
   const path = traced(filled, columns).map((shape) => `M${simple(shape).map(at).join("L")}Z`).join("");
   return { west: Math.round(west), south: Math.round(south), east: Math.round(east), north: Math.round(north), path };
+}
+
+/** The ways of our bots are looked at so often. */
+const EVERY = 200;
+/** Whoever is out of the map for less than this is only on the way through an exit. */
+const THROUGH = 1_000;
+
+/** The ground that a map seems not to have, but that somebody walks on along these lines: up to its next exits. */
+export function walkedOn({ pieces, links, exits, beyond }: Pick<GameMap, "pieces" | "links" | "exits" | "beyond">, lines: readonly Point[][]): Piece[] {
+  if (beyond.size === 0) return [];
+  const isAt = (piece: Piece, [x, y]: Point) => y >= piece.bottom && y <= piece.top && far(piece, { x, y }) === 0;
+  const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
+  const outside = lines.flatMap(alongside).filter((at) => !inside.some((piece) => isAt(piece, at)));
+  const isMuch = (points: readonly Point[]) => points.length * EVERY >= THROUGH;
+  if (!isMuch(outside)) return [];
+  const ground = splitAt(pieces, links, exits);
+  return partsOf(ground).flatMap((part) => {
+    const own = [...part.places].map((place) => ground.pieces.get(place)!);
+    return isMuch(outside.filter((at) => own.some((piece) => isAt(piece, at)))) ? own : [];
+  });
+}
+
+/** Points on a line, one after each stretch of this length. */
+function alongside(line: readonly Point[]): Point[] {
+  return line.slice(1).flatMap(([toX, toY], at) => {
+    const [x, y] = line[at]!;
+    const count = Math.ceil(Math.hypot(toX - x, toY - y) / EVERY);
+    return Array.from({ length: count }, (_, step): Point => [x + ((toX - x) * step) / count, y + ((toY - y) * step) / count]);
+  });
 }
 
 /** The edges between filled and empty cells, joined to closed shapes. What is filled is always on the left. */

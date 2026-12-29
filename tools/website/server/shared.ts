@@ -132,14 +132,14 @@ export async function listShared(store: Store, me: string | null, kind: SharedKi
   return rows.map((it) => rowOf(it as Row, me));
 }
 
-/** The steps of all ways that everybody may see. The rest of them is for whoever opens one. */
-export async function stepsOfShared(store: Store): Promise<Map<string, Step[]>> {
+/** The steps of all ways that everybody may see, and the outposts before them. The rest of them is for whoever opens one. */
+export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, "from" | "steps">>> {
   const rows = await store
-    .select({ id: shared.id, steps: sql<Step[]>`${shared.content} -> 'steps'` })
+    .select({ id: shared.id, from: sql<number>`${shared.content} -> 'from'`, steps: sql<Step[]>`${shared.content} -> 'steps'` })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .where(and(isShown, eq(shared.kind, "way")));
-  return new Map(rows.map((it) => [it.id, it.steps]));
+  return new Map(rows.map(({ id, ...way }) => [id, way]));
 }
 
 /** One of them, or `null` if it is not there for the one who asks. */

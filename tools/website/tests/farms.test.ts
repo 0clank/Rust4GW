@@ -3,7 +3,7 @@ import type { Trip } from "../src/community/routes";
 import { droppersOf, farmsOf, itemsOf, itemsOn, mapRows, preyOf, ranked, tripRows } from "../src/farm-finder/farms";
 import { HUNTS, IN_WAVES, ROUNDS, SAME_FARM } from "../src/farm-finder/hunts";
 import type { FoeOf, MapOf, RunOf } from "../src/site/data";
-import { OURS } from "../server/routes";
+import { OURS } from "../server/ours";
 
 const map = (id: number, name: string) => ({ id, name, slug: name.toLowerCase(), what: null }) as MapOf;
 const maps = new Map([map(1, "Bazaar"), map(2, "Tunnels"), map(3, "Crater")].map((it) => [it.id, it]));

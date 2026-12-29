@@ -247,6 +247,8 @@ export interface Outline {
   north: number;
   /** For an SVG, in the X and Y of the map. */
   path: string;
+  /** The same of more ground, where our bots walk although nobody else is known to be there: many missions have the number of their outpost. */
+  walked?: string;
 }
 
 /** Where one can walk on a map, as squares from its south-west corner on, one row after the other. */

@@ -30,12 +30,24 @@ export interface RouteStep {
   parts: RoutePart[];
 }
 
+/** The way on foot over a map, around its walls. For our bots, `mcp ways` finds it as the bot does in the game. */
+export interface Walk {
+  /** Another map, if it goes over the ground of that one. 0: nobody knows the ground. */
+  on?: number;
+  /** Whether it begins where the player comes in. If nobody knows where that is, it begins at the first place. */
+  in?: boolean;
+  /** From corner to corner. Nobody can walk from the end of one line to the next one: the game takes the player there, or a door opens. */
+  lines: Point[][];
+}
+
 /** All that happens on one map before the next one. */
 export interface RouteLeg {
   map: number;
   /** Whether it is an outpost. */
   town: boolean;
   steps: RouteStep[];
+  /** Nothing if nobody has to go anywhere. */
+  walk?: Walk;
 }
 
 export interface BotRoute {
@@ -108,8 +120,10 @@ export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "maps" | "mo
   about: string;
   /** With the player. `null`: any. */
   party: number | null;
+  /** The outpost before the first map of a way that somebody shares. */
+  from?: number;
   /** Without outposts. */
-  legs: { map: number; parts: RoutePart[] }[];
+  legs: { map: number; parts: RoutePart[]; walk?: Walk }[];
 }
 
 export interface Trips {
@@ -131,6 +145,18 @@ export function mapsOf(legs: readonly Pick<RouteLeg, "map" | "town">[]): number[
 
 /** Where the player goes on a map, one after the other. */
 export const lineOf = (steps: readonly Pick<RouteStep, "parts">[]): Point[] => steps.flatMap((it) => it.parts.filter((part) => part.do !== "stay").flatMap((part) => part.points));
+
+/** What tells where the player goes on a map. */
+export interface OnFoot {
+  steps: readonly Pick<RouteStep, "parts">[];
+  walk?: Walk | undefined;
+}
+
+/** The same as lines on the ground. Without the way on foot it goes straight from place to place. */
+export const linesOf = ({ walk, steps }: OnFoot): Point[][] => walk?.lines ?? [lineOf(steps)];
+
+/** Of what somebody has drawn: its points go around the walls already, but where one comes in is not one of them. */
+export const walkFrom = (start: Point | null, steps: readonly Pick<RouteStep, "parts">[]): Walk => (start ? { in: true, lines: [[start, ...lineOf(steps)]] } : { lines: [lineOf(steps)] });
 
 /** What happens on the ground when somebody has drawn this. What happens wherever the player is has no place of its own. */
 export function placed(part: Part): RoutePart[] {

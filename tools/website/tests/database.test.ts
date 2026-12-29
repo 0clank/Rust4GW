@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { readDatabase } from "../server/database";
-import { outlineOf } from "../server/outline";
+import { outlineOf, walkedOn } from "../server/outline";
 import { slugOf, type Files } from "../src/site/data";
 
 let all: Files;
@@ -99,4 +99,14 @@ test("the ground of a map gets one line around it, and one around each hole", ()
   expect([outline.west, outline.south, outline.east, outline.north]).toEqual([0, 0, 3000, 3000]);
   expect(outline.path.match(/M/g)).toHaveLength(2);
   expect(outlineOf([])).toBeNull();
+});
+
+test("the ground on which only our bots walk is found, but not what is behind an exit", () => {
+  const piece = (left: number, right: number) => ({ top: 1000, bottom: 0, topLeft: left, topRight: right, bottomLeft: left, bottomRight: right, plane: 0, links: [] });
+  // An outpost, and the mission with the same number on ground of its own, in two pieces
+  const pieces = new Map([[1, piece(0, 3000)], [2, piece(5000, 9000)], [3, piece(9000, 12_000)], [4, piece(20_000, 24_000)]]);
+  const map = { pieces, links: [[2, 3]], exits: [], beyond: new Set([2, 3, 4]) } as never;
+  expect(walkedOn(map, [[[5500, 500], [8000, 500]]])).toEqual([pieces.get(2), pieces.get(3)]);
+  // Only 600 of it are beside the outpost
+  expect(walkedOn(map, [[[1000, 500], [2500, 500]], [[5000, 500], [5600, 500]]])).toEqual([]);
 });

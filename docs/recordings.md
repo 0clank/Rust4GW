@@ -254,6 +254,8 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
 cargo run -p mcp --release -- find-ground "C:\Program Files (x86)\Guild Wars\Gw.dat" tools/website/src/community/bots.json
 ```
 
+- After new ground came in, `python3 tools/website/scripts/bot-routes/trace.py` finds the ways of our bots on it, for the pictures of the website.
+
 - It has two tables, `landscape` and `map_place`, described in `crates/gw-record/src/landscape/ground.sql`. The ground is
   packed, so it cannot be asked with SQL.
 - Maps can share a landscape, such as Tsumei Village and Sunqua Vale. It is in there once.

@@ -3,7 +3,8 @@ import { beforeAll, expect, test } from "vitest";
 import { partsFor, type Story } from "../src/campaign/story";
 import { readDatabase } from "../server/database";
 import { stepSaid } from "../server/quest-words";
-import { listRoutes, OURS, playedBy, playedQuests } from "../server/routes";
+import { OURS } from "../server/ours";
+import { listRoutes, playedBy, playedQuests } from "../server/routes";
 import { openOwn } from "../server/store/open";
 
 let story: Story;

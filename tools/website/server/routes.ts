@@ -1,13 +1,10 @@
 // The routes of the tab Community: those of our bots, and those that people share.
 
-import bots from "../src/community/bots.json";
-import { mapsOf, placed, type BotRoute, type BotRoutes, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
+import { mapsOf, placed, walkFrom, type BotRoute, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
 import { legsOf, secondsOf } from "../src/route-planner/way.ts";
-import { listShared, stepsOfShared } from "./shared.ts";
+import { OURS } from "./ours.ts";
+import { listShared, waysOfShared } from "./shared.ts";
 import type { Store } from "./store/open.ts";
-
-// The file is written by a program that knows nothing about types
-export const OURS = bots as unknown as BotRoutes;
 
 type Listed = BotRoute & { kind: ListedKind };
 /** The campaign has a page of its own. */
@@ -31,9 +28,9 @@ const ours: RouteRow[] = listed.map(({ id, name, kind, legs, mode, minutes, play
 
 /** Those that people share first, the best ones at the top, and then ours by what they are for and by their names. */
 export async function listRoutes(store: Store, me: string | null): Promise<RouteList> {
-  const [shared, steps] = await Promise.all([listShared(store, me, "way"), stepsOfShared(store)]);
+  const [shared, drawn] = await Promise.all([listShared(store, me, "way"), waysOfShared(store)]);
   const theirs = shared.map(({ id, name, by, isMine, map, mode, classes, stars, ratings, copies }): RouteRow => {
-    const own = steps.get(id) ?? [];
+    const own = drawn.get(id)?.steps ?? [];
     return { id, name, kind: "farm", by, isMine, maps: [...new Set(legsOf({ map, steps: own }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, stars, ratings, copies };
   });
   return { unseen: OURS.maps, rows: [...theirs, ...ours] };
@@ -50,16 +47,19 @@ const ourTrips: Trip[] = OURS.routes
     mode,
     seconds: minutes === null ? null : minutes * 60,
     party: size,
-    legs: legs.filter((it) => !it.town).map(({ map, steps }) => ({ map, parts: steps.flatMap((it) => it.parts) })),
+    legs: legs.filter((it) => !it.town).map(({ map, steps, walk }) => ({ map, parts: steps.flatMap((it) => it.parts), ...(walk ? { walk } : {}) })),
   }));
 
 /** The farms of our bots, and what people share, with their places. */
 export async function listTrips(store: Store): Promise<Trips> {
-  const [shared, steps] = await Promise.all([listShared(store, null, "way"), stepsOfShared(store)]);
+  const [shared, drawn] = await Promise.all([listShared(store, null, "way"), waysOfShared(store)]);
   const theirs = shared.map(({ id, name, by, map, mode, classes }): Trip => {
-    const own = steps.get(id) ?? [];
-    const legs = legsOf({ map, steps: own }).map(({ map, steps }) => ({ map, parts: steps.flatMap((it) => it.parts.flatMap(placed)) }));
-    return { id, name, by, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, legs };
+    const { from, steps: own = [] } = drawn.get(id) ?? {};
+    const legs = legsOf({ map, steps: own }).map(({ map, steps, start }) => {
+      const parts = steps.flatMap((it) => it.parts.flatMap(placed));
+      return { map, parts, walk: walkFrom(start, [{ parts }]) };
+    });
+    return { id, name, by, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, ...(from === undefined ? {} : { from }), legs };
   });
   return { unseen: OURS.maps, trips: [...theirs, ...ourTrips] };
 }

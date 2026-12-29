@@ -195,7 +195,8 @@ export const ENDPOINTS: readonly Endpoint[] = [
       const map = mapIn((await from.file("maps")).maps, key);
       const [outline, squares] = await Promise.all([from.part<Outline>(`outlines-${map.id}`), from.part<Floor>(`floors-${map.id}`)]);
       if (!outline) throw new NotThere(`Nobody knows the ground of "${map.name}" yet.`);
-      return { map: map.id, outline, squares };
+      const { walked: _, ...own } = outline;
+      return { map: map.id, outline: own, squares };
     },
   }),
   list({

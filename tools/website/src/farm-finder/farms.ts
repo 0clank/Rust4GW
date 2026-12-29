@@ -2,7 +2,7 @@
 // recorded comes first. Where nothing is, the foes on the way count, and the gold items that so many foes drop in recorded runs.
 
 import type { Mode } from "../build-editor/team";
-import { lineOf, type Trip, type RoutePart } from "../community/routes";
+import { linesOf, type Trip, type RoutePart } from "../community/routes";
 import { spotsIn } from "../database/model";
 import { RANGES, type Point } from "../route-planner/way";
 import { RARITIES, type FoeOf, type Foes, type ItemOf, type MapOf, type Rarity, type RunOf, type Spot } from "../site/data";
@@ -166,12 +166,12 @@ export function preyOf(trip: Trip, files: Pick<Foes, "foes" | "places">): Prey |
   if (hunted && isOurs && IN_WAVES.includes(trip.id)) return { kinds: hunted, met: [], rounds: 1 };
   if (!hunted && !trip.legs.some((leg) => leg.parts.some(isFight))) return null;
   const met = new Map<Spot, FoeOf>();
-  for (const { map, parts } of trip.legs) {
-    const line = lineOf([{ parts }]);
+  for (const { map, parts, walk } of trip.legs) {
+    const lines = linesOf({ steps: [{ parts }], walk });
     const fights = parts.filter(isFight);
     const isMet = (at: Point) =>
       hunted
-        ? line.some((it, index) => distance(at, line[index - 1] ?? it, it) <= RANGES.earshot)
+        ? lines.some((line) => line.some((it, index) => distance(at, line[index - 1] ?? it, it) <= RANGES.earshot))
         : fights.some((it) => it.points.some((point) => distance(at, point, point) <= (it.reach ?? RANGES.earshot)));
     const here = (hunted ?? files.foes).flatMap((foe) => foe.spots.filter((spot) => spot[0] === map).map((spot) => ({ foe, spot })));
     // Most maps were only recorded in one of the modes. The same foes stand there in the other one

@@ -13,7 +13,8 @@ import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World } from "../src/map-viewer/world";
 import { QUEST_NAMES } from "../src/site/quests";
 import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type QuestKind, type QuestOf, type Ware } from "../src/site/data";
-import { floorOf, outlineOf } from "./outline";
+import { floorOf, outlineOf, walkedOn } from "./outline";
+import { WALKED } from "./ours";
 import { said, stepSaid } from "./quest-words";
 import { readStory } from "./story";
 
@@ -550,10 +551,12 @@ export const readAll = (home: string): Promise<All> =>
     const [outlines, coarse, floors] = [new Map<number, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];
     for (const { id, hasGround, from } of files.maps.maps) {
       if (!hasGround) continue;
-      const { pieces, beyond } = await world.load(id);
+      const map = await world.load(id);
+      const { pieces, beyond } = map;
       const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
       const [outline, small] = [outlineOf(inside), outlineOf(inside, COARSE)];
-      if (outline) outlines.set(id, outline);
+      const walked = outlineOf(walkedOn(map, WALKED.get(id) ?? []))?.path;
+      if (outline) outlines.set(id, walked ? { ...outline, walked } : outline);
       if (small) coarse.set(id, small);
       if (from || isBehind(id)) floors.set(id, floorOf(inside));
     }

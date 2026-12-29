@@ -1,11 +1,14 @@
 """Finds out where the bots go, for the routes in the tab Community: plays each one in a made-up game that only notes the places.
 
-    python3 tools/website/scripts/bot-routes/trace.py          # writes tools/website/src/community/bots.json
+    python3 tools/website/scripts/bot-routes/trace.py          # writes bots.json and ways.json in tools/website/src/community
     python3 tools/website/scripts/bot-routes/trace.py farms/raptors   # only shows this one
 
 Bots in Python run as they are, with another module `gw`. In it nobody dies, every walk succeeds, and foes stand wherever a bot looks for
 them and die after a while. Only places that are written in the script are noted, never those of made-up foes. So what comes out is the way
 as its author has drawn it, and nothing about what happens on it.
+
+A bot is written with a few places, and goes around the walls between them. That way is in ways.json: `mcp ways` finds it on the ground of
+the maps, from the exit through which the player comes in.
 """
 
 import ast
@@ -20,6 +23,7 @@ import multiprocessing
 import random
 import re
 import sqlite3
+import subprocess
 import sys
 import types
 import warnings
@@ -28,6 +32,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parents[4]
 BOTS = HOME / "bots"
 OUT = HOME / "tools/website/src/community/bots.json"
+WAYS = OUT.with_name("ways.json")
 FOLDERS = {"farms", "runs", "vanquishes", "missions", "campaign", "titles"}
 # They have no way of their own: they go wherever something is left to do
 WITHOUT_WAY = {"titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"}
@@ -961,3 +966,5 @@ if __name__ == "__main__":
         used = {leg["map"] for it in routes for leg in it["legs"]} | {it["first"]["map"] for it in routes if it["first"]}
         text = ",\n".join(map(line, routes))
         OUT.write_text(f'{{"maps":{line(names_of(used))},"routes":[\n{text}\n]}}\n')
+        walked = subprocess.run(["cargo", "run", "-q", "-p", "mcp", "--release", "--", "ways", str(OUT)], cwd=HOME, stdout=subprocess.PIPE, check=True)
+        WAYS.write_bytes(walked.stdout)

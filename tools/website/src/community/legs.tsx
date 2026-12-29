@@ -7,7 +7,7 @@ import { Sign, useSeen } from "../site/ui";
 import type { Glyph } from "../site/glyphs";
 import { count } from "../site/words";
 import type { PlaceOf, PlaceOfRoute } from "./places";
-import { lineOf, type BotRoute, type RouteDoing, type RouteLeg, type RouteStep } from "./routes";
+import { linesOf, type BotRoute, type OnFoot, type RouteDoing, type RouteLeg, type RouteStep } from "./routes";
 
 const DOING: Record<RouteDoing, { name: string; sign: Glyph }> = {
   walk: { name: "Walk", sign: "route" },
@@ -42,7 +42,8 @@ const MOST_PINS = 30;
 export function Legs({ legs, first, again, placeOf }: Pick<BotRoute, "first" | "again"> & { legs: readonly ShownLeg[]; placeOf: PlaceOf }) {
   const back = again === null ? null : legs[again];
   /** The first one without ground says so for all others. */
-  const bare = legs.findIndex((it) => hasPicture(it, placeOf(it.map)) && !placeOf(it.map).hasGround);
+  const bare = legs.findIndex((it) => hasPicture(it, placeOf(it.map)) && groundOf(it, placeOf(it.map).hasGround) === null);
+  const nameOf = (leg: ShownLeg | undefined) => leg && placeOf(leg.map, leg.town).name;
   return (
     <>
       {first && (
@@ -55,7 +56,7 @@ export function Legs({ legs, first, again, placeOf }: Pick<BotRoute, "first" | "
       )}
       <ol className="legs">
         {legs.map((leg, at) => (
-          <Leg key={at} leg={leg} number={at + 1} place={placeOf(leg.map, leg.town)} saysBare={at === bare} />
+          <Leg key={at} leg={leg} number={at + 1} place={placeOf(leg.map, leg.town)} from={nameOf(legs[at - 1])} to={nameOf(legs[at + 1])} saysBare={at === bare} />
         ))}
       </ol>
       {back && again !== null && again > 0 && (
@@ -70,10 +71,17 @@ export function Legs({ legs, first, again, placeOf }: Pick<BotRoute, "first" | "
   );
 }
 
-/** A short line without anything around it says nothing. */
-const hasPicture = ({ town, steps }: ShownLeg, { hasGround }: PlaceOfRoute) => !town && steps.flatMap((it) => it.parts.flatMap((part) => part.points)).length >= (hasGround ? 1 : 3);
+/** The map with the ground that is walked on. `null`: nobody knows it. */
+const groundOf = ({ map, walk }: Pick<RouteLeg, "map" | "walk">, hasGround: boolean): number | null => (walk?.on === undefined ? (hasGround ? map : null) : walk.on || null);
 
-function Leg({ leg, number, place, saysBare }: { leg: ShownLeg; number: number; place: PlaceOfRoute; saysBare: boolean }) {
+/** A short line without anything around it says nothing, and one place in an outpost neither. */
+export function hasPicture(leg: Pick<RouteLeg, "map" | "town" | "walk"> & OnFoot, { hasGround }: Pick<PlaceOfRoute, "hasGround">): boolean {
+  const points = Math.max(linesOf(leg).flat().length, leg.steps.flatMap((it) => it.parts.flatMap((part) => part.points)).length);
+  const isKnown = groundOf(leg, hasGround) !== null;
+  return leg.town ? isKnown && points > 1 : points >= (isKnown ? 1 : 3);
+}
+
+function Leg({ leg, number, place, from, to, saysBare }: { leg: ShownLeg; number: number; place: PlaceOfRoute; from: string | undefined; to: string | undefined; saysBare: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const { steps } = leg;
   const shown = isOpen || steps.length <= MOST_STEPS + 2 ? steps : steps.slice(0, MOST_STEPS);
@@ -84,7 +92,7 @@ function Leg({ leg, number, place, saysBare }: { leg: ShownLeg; number: number; 
         {place.link ? <a href={place.link}>{place.name}</a> : place.name}
         {leg.town && <small>outpost</small>}
       </h2>
-      {hasPicture(leg, place) && <Picture map={leg.map} hasGround={place.hasGround} steps={steps} label={`The way on ${place.name}`} />}
+      {hasPicture(leg, place) && <Picture {...leg} hasGround={place.hasGround} from={from} to={to} label={`The way on ${place.name}`} />}
       {saysBare && <p className="quiet leg-bare">Nobody has recorded the ground of this map yet, so there is only the way.</p>}
       {steps.length > 0 && (
         <ol className="leg-steps">
@@ -127,13 +135,26 @@ export function frameOf(points: readonly Point[]): { west: number; north: number
   return { west: middle(west, east) - width / 2, north: middle(south, north) + height / 2, width, height };
 }
 
+interface OfPicture extends OnFoot {
+  map: number;
+  hasGround: boolean;
+  /** The maps before and after it. */
+  from?: string | undefined;
+  to?: string | undefined;
+  label: string;
+  children?: ReactNode;
+}
+
 /** The ground with the way on it, and a pin for each place where more is done than to walk. `children` are between the two, in the X and Y of the map. */
-export function Picture({ map, hasGround, steps, label, children }: { map: number; hasGround: boolean; steps: readonly Pick<RouteStep, "parts">[]; label: string; children?: ReactNode }) {
+export function Picture({ map, hasGround, steps, walk, from, to, label, children }: OfPicture) {
   const box = useRef<HTMLDivElement>(null);
-  const ground = useOutline(map, useSeen(box) && hasGround);
-  const line = lineOf(steps);
+  const isSeen = useSeen(box);
+  const under = groundOf({ map, ...(walk ? { walk } : {}) }, hasGround);
+  const ground = useOutline(under ?? map, isSeen && under !== null);
+  const lines = linesOf({ steps, walk }).filter((it) => it.length > 0);
+  const line = lines.flat();
   const parts = steps.flatMap((it) => it.parts);
-  const all = parts.flatMap((it) => it.points);
+  const all = [...line, ...parts.flatMap((it) => it.points)];
   const { west, north, width, height } = frameOf(all);
   const unit = Math.max(width, height) / 100;
   const pins = parts.filter((it) => it.do !== "walk" && it.do !== "exit").flatMap((it) => it.points.map((at) => ({ at, do: it.do })));
@@ -144,8 +165,14 @@ export function Picture({ map, hasGround, steps, label, children }: { map: numbe
       <svg viewBox={`${west} ${-north} ${width} ${height}`} role="img" aria-label={label}>
         <g transform="scale(1 -1)">
           {ground && <path className="ground" d={ground.path} />}
+          {ground?.walked && <path className="ground" d={ground.walked} />}
           {children}
-          <polyline className="way" points={line.map((it) => it.join(" ")).join(" ")} />
+          {lines.slice(1).map((it, at) => (
+            <polyline key={at} className="way is-jump" points={textOf([lines[at]!.at(-1)!, it[0]!])} />
+          ))}
+          {lines.map((it, at) => (
+            <polyline key={at} className="way" points={textOf(it)} />
+          ))}
           {pins.map(({ at: [x, y], do: what }, at) => (
             <circle key={at} className={`pin is-${what}`} cx={x} cy={y} r={isMany ? unit * 0.7 : unit * 1.2}>
               <title>{DOING[what].name}</title>
@@ -155,6 +182,27 @@ export function Picture({ map, hasGround, steps, label, children }: { map: numbe
           {end && line.length > 1 && <circle className="end" cx={end[0]} cy={end[1]} r={unit} />}
         </g>
       </svg>
+      {begin && line.length > 1 && (
+        <p className="leg-ends">
+          <span>
+            <Mark of="begin" />
+            {walk?.in ? `You come in ${from ? `from ${from}` : "here"}` : "First place"}
+          </span>
+          <span>
+            <Mark of="end" />
+            {to ? `On to ${to}` : "Last place"}
+          </span>
+        </p>
+      )}
     </div>
   );
 }
+
+const textOf = (line: readonly Point[]) => line.map((it) => it.join(" ")).join(" ");
+
+/** The same as on the picture beside it. */
+const Mark = ({ of }: { of: "begin" | "end" }) => (
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    {of === "begin" ? <rect className="begin" x={1} y={1} width={10} height={10} /> : <circle className="end" cx={6} cy={6} r={4.5} />}
+  </svg>
+);

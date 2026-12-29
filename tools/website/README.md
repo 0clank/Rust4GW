@@ -86,6 +86,12 @@ Our routes are in `src/community/bots.json`. Nobody writes that file: `python3 s
 notes the places, and writes down where it went. Run it again after a bot has changed, which a test finds out. Bots that go wherever something is left to
 do, as the cartographer, have no route.
 
+A bot is written with a few places, and in the game it goes around the walls between them. The pictures show that way: the same script asks
+`mcp ways` for it, which uses the path finding of the bots on the ground of `world/ground.db`, and writes `src/community/ways.json`. So run it again
+after ground of new maps came in too. A way begins at the exit through which the player comes in, if the map before ends at one. After somebody has
+taken the player there, and in most missions, nobody knows where that is, and it begins at the first place. The picture says which of the two it is.
+A dotted line is where nobody can walk, because the game takes the player on. On a map without ground the lines are straight.
+
 ## Campaign
 
 All main quests and missions of the four campaigns in their order (`src/campaign`), with what the quest log says about each. The order and the steps are
