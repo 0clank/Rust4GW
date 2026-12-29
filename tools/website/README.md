@@ -90,8 +90,9 @@ do, as the cartographer, have no route.
 
 All main quests and missions of the four campaigns in their order (`src/campaign`), with what the quest log says about each. The order and the steps are
 from the wiki: `wiki_main_quest` and `wiki_quest_step` of `world/world.db`. Where one of our bots plays a quest or a mission, its way is there too, drawn
-like any other route. The ones of `bots/missions` have the name of their mission. Those of `bots/campaign` do not always have the name of a quest, so
-`src/campaign/story.ts` says which of them plays what, and a test finds each one that is missing there.
+like any other route. The ones of `bots/missions` have the name of their mission. For those of `bots/campaign`, `trace.py`
+reads out of their dialogs which quests they play, and what is only on the way to one, such as a side quest. A test finds each one that is at no quest.
+A step for one class only is shown for this class.
 
 ## Leaderboards
 

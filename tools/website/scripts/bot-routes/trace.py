@@ -727,18 +727,115 @@ def kind_of(key, bot):
     return "vanquish" if folder == "vanquishes" else "farm"
 
 
+CLASSES = "Warrior Ranger Monk Necromancer Mesmer Elementalist Assassin Ritualist Paragon Dervish".split()
+# Quests whose constant is not what the wiki calls them
+QUESTS_CALLED = {
+    "CROSSING_THE_DESOLATION_FROM_LONAI": "Crossing the Desolation",
+    "MINION_GONE_WILD": "Minions Gone Wild",
+    "MYSTERIOUS_MESSAGE_NIGHTFALL": "Mysterious Message",
+    "TAKE_THE_SHORTCUT": "Take the Shortcut (Skip Tutorial)",
+    "THE_TIME_IS_NIGH1": "The Time is Nigh",
+    "THE_TIME_IS_NIGH2": "The Time is Nigh",
+}
+
+# The steps of the original for Eye of the North that play a quest with another name. All others there are called as their quest. What
+# they are rewarded for says little: many quests begin and end in the middle of another one
+PLAYED_IN_EOTN = {
+    "0001": ["I Feel the Earth Move Under Cantha's Feet"],
+    "0002": ["Against the Destroyers"],
+    "0003": ["Against the Destroyers"],
+    "0004": ["Northern Allies"],
+    "0005": ["Tracking the Nornbear"],
+    "0008": ["Flames of the Bear Spirit", "Blood Washes Blood"],
+    "0009": ["Vision of the Raven Spirit"],
+    "0012": ["The Missing Vanguard"],
+    "0013": ["Search for the Ebon Vanguard", "Against the Charr"],
+    "0014": ["The Dawn of Rebellion"],
+    "0018": ["The Knowledgeable Asura"],
+    "0021": ["Lab Space"],
+    "0025": ["Genius Operated Living Enchanted Manifestation"],
+    "0026": ["Heart of the Shiverpeaks"],
+}
+
+
+def plain(name):
+    return re.sub(r"[^a-z0-9]+", "", name.lower())
+
+
+def story():
+    """The quests and the missions of the wiki by their plain names, and which of them are in the story of a campaign."""
+    with contextlib.closing(sqlite3.connect(f"file:{HOME / 'world/world.db'}?mode=ro", uri=True)) as db:
+        named = db.execute("SELECT name, kind FROM wiki_quest").fetchall()
+        main = {name for (name,) in db.execute("SELECT quest FROM wiki_main_quest")}
+    quests, missions = {}, {}
+    # Two quests can have the same name. The one of the story counts
+    for name, kind in sorted(named, key=lambda it: it[0] in main):
+        (missions if kind == "Mission" else quests)[plain(re.sub(r" \((\w+ )?quest\)$", "", name))] = name
+    return quests, missions, main
+
+
+QUESTS, MISSIONS, MAIN = story()
+
+
+def quest_of(constant):
+    """What the wiki calls a quest of a dialog. `None` if it has no page, or the dialog only has its number."""
+    if not isinstance(constant, str):
+        return None
+    name = plain(QUESTS_CALLED.get(constant, constant))
+    # Some have a constant for each class
+    tries = [name, f"the{name}", f"an{name}", *(name.removesuffix(it.lower()) for it in CLASSES if name.endswith(it.lower()))]
+    return next((QUESTS[it] for it in tries if it in QUESTS), None)
+
+
+def quests_of(file, step):
+    """The quests and missions that a step of the campaign plays, as the wiki calls them."""
+    index, campaign, *_ = file.stem.split("_", 3)
+    if campaign == "EotN":
+        return [QUESTS[plain(it)] for it in PLAYED_IN_EOTN.get(index, [step["name"]])]
+    if "by_hand" in step or "bot" in step:
+        names = [plain(it) for it in step.get("by_hand", [step["name"]])]
+        return [it for name in names if (it := MISSIONS.get(name) or QUESTS.get(name))]
+    answers = [it for action in step["actions"] for it in action.get("dialogs", []) if isinstance(it, dict)]
+    # A step that only takes a quest leaves it to the next one
+    named = [quest for it in answers for do, quest in it.items() if do in ("go_on", "reward")]
+    found = [QUESTS.get(plain(step["name"])), *map(quest_of, named)]
+    return list(dict.fromkeys(it for it in found if it))
+
+
+def of_campaign(key, step):
+    """What the page of the campaign has to know of a route: its quests, for which class it is, and what it comes before in the story if
+    it is only on the way, such as a side quest."""
+    if key.startswith("missions/"):
+        return {"quests": [slug(MISSIONS[plain(step["name"])])]}
+    file = BOTS / f"{key}.json"
+    index, campaign, who, _ = file.stem.split("_", 3)
+    quests = quests_of(file, step)
+    told = {"quests": [slug(it) for it in quests]}
+    if who in CLASSES:
+        told["profession"] = who.lower()
+    if not MAIN.intersection(quests):
+        for later in sorted(file.parent.glob(f"*_{campaign}_*.json")):
+            next_one = [it for it in quests_of(later, json.loads(later.read_text())) if it in MAIN]
+            if later.name > file.name and next_one:
+                told["before"] = slug(next_one[0])
+                break
+    return told
+
+
 def told(key, bot, game, name=None):
     legs, first, again = tidy(game)
     party = bot.get("party", {})
     heroes = party.get("heroes", []) if party.get("team") == "bot" else []
     mode = bot.get("mode", "user")
+    campaign = of_campaign(key, bot) if kind_of(key, bot) == "campaign" else {}
     return {
-        "id": slug(name or bot["name"]),
+        "id": slug(" ".join([name or bot["name"], campaign.get("profession", "")])),
         "file": key,
         "of": mark_of(key, bot),
         "kind": kind_of(key, bot),
         "name": name or bot["name"],
         "about": bot.get("description") or bot.get("note") or "",
+        **campaign,
         "minutes": bot.get("duration"),
         "mode": None if mode == "user" else mode,
         "start": number_of(bot["start"]) if bot["start"] != "here" else None,
@@ -784,7 +881,7 @@ def read(file):
     folder = file.relative_to(BOTS).parts[0]
     key = str(file.relative_to(BOTS).with_suffix(""))
     bot = json.loads(file.read_text())
-    # Some missions are played by a step of the campaign, which is there by itself
+    # Missions that the campaign plays are there by themselves, and quests that nobody plays have no way
     if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
         return
     if "script" not in bot:
@@ -808,6 +905,7 @@ def read(file):
 CALLED = {
     "ASSAULT_THE_STRONGHOLD": "Assault on the Stronghold",
     "AUSPICIOUS_BEGINNINGS": "Auspicious Beginnings",
+    "BAD_TIDE_RISING_KAMADAN_EXPLORABLE": "Kamadan, Jewel of Istan",
     "CHUURHIR_FIELDS": "Churrhir Fields",
     "DROKNARS_FORGE_EXPLORABLE": "Droknar's Forge",
     "KAINENG_A_CHANCE_ENCOUNTER": "A Chance Encounter",

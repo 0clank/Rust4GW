@@ -25,6 +25,11 @@
 .todo { display: grid; gap: 5px; padding: 0 12px 14px 34px; max-width: 75ch; list-style: decimal; }
 .todo li::marker { color: var(--soft); }
 .todo b { color: var(--gold); font-weight: 600; }
+.story-before { border-top: 1px solid var(--line); }
+.story-before summary { padding: 10px 12px; cursor: pointer; }
+.story-before summary:hover { background: var(--raised); }
+.story-before summary span { color: var(--soft); }
+.story-step > .story-class { max-width: 340px; padding-top: 2px; }
 .story-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .story-next .is-main { margin-left: auto; }
 

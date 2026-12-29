@@ -48,6 +48,12 @@ export interface BotRoute {
   kind: RouteKind;
   name: string;
   about: string;
+  /** The quests and missions that a step of the campaign plays, by the names in their addresses. */
+  quests?: string[];
+  /** The quest or mission that it comes before, if it plays none of the story: a side quest, or the way to an outpost. */
+  before?: string;
+  /** Only for this class. */
+  profession?: string;
   /** Of one run, as its author says. */
   minutes: number | null;
   /** `null`: the one that is set in the game. */

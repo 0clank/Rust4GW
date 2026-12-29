@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { beforeAll, expect, test } from "vitest";
-import { partOf, partsFor, routesOf, type Story } from "../src/campaign/story";
+import { partsFor, type Story } from "../src/campaign/story";
 import { readDatabase } from "../server/database";
 import { stepSaid } from "../server/quest-words";
-import { campaignRoutes, listRoutes, OURS, playedBy } from "../server/routes";
+import { listRoutes, OURS, playedBy, playedQuests } from "../server/routes";
 import { openOwn } from "../server/store/open";
 
 let story: Story;
@@ -37,15 +37,25 @@ test("a class only sees its own quests, and nobody sees notes of the wiki", () =
 });
 
 test("every route of our bots for the campaign is at one of its quests or missions, and not in the list of routes", async () => {
-  const lost = campaignRoutes().filter((route) => partOf(story, route) === null);
-  expect(lost).toEqual([]);
+  const there = new Set(all().map((it) => it.slug));
+  const ofCampaign = OURS.routes.filter((it) => it.kind === "campaign");
+  const lost = ofCampaign.filter((it) => !it.quests?.some((quest) => there.has(quest)) && !there.has(it.before ?? ""));
+  expect(lost.map((it) => it.id)).toEqual([]);
   // One quest, and two steps of the bot: on foot to Sifhalla, and then what happens there
   expect(playedBy("tracking-the-nornbear").map((it) => it.route.id)).toEqual(["travel-to-sifhalla", "tracking-the-nornbear"]);
   expect(playedBy("arborstone")).toEqual([]);
+  // A mission has the way of its own bot, and a quest that of the step, also where the step has another name
+  expect(playedBy("chahbek-village").map((it) => [it.route.file, it.route.before])).toEqual([["campaign/0030_Nightfall_All_Never Fight Alone", "chahbek-village"], ["missions/nightfall/chahbek_village", undefined]]);
+  expect(playedBy("journey-to-the-master").map((it) => it.route.name)).toEqual(["The Road Less Traveled"]);
+  // Py4GW has these for each class. Everybody else gets those of the own one
+  expect(playedBy("stale-mate").map((it) => it.route.profession)).toEqual(["monk"]);
+  expect(playedBy("primary-training").map((it) => it.route.profession)).toEqual(["dervish", "elementalist", "mesmer", "monk", "necromancer", "paragon", "ranger", "warrior"]);
+  // What only the player can do has no way
+  expect(playedQuests()).not.toContain("a-second-profession");
   const kinds = new Map(OURS.routes.map((it) => [it.id, it.kind]));
   const { rows } = await listRoutes(await openOwn(), null);
   expect(rows.filter((it) => kinds.get(it.id) === "campaign")).toEqual([]);
   expect(new Set(rows.map((it) => it.kind))).toEqual(new Set(["farm", "vanquish"]));
   expect(rows.find((it) => it.id === "mantids")).toBeDefined();
-  expect(routesOf("mantids", (id) => campaignRoutes().includes(id))).toEqual([]);
+  expect(playedQuests()).toContain("the-iron-truth");
 });

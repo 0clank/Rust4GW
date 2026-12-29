@@ -7,19 +7,19 @@ import "../database/style.css";
 import "../community/picture.css";
 import "../community/style.css";
 import "./style.css";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { askOurs, askPlayed } from "../community/calls";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { askPlayed, askPlayedQuests } from "../community/calls";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import type { OneOfOurs } from "../community/routes";
 import { Choice, useChosen, useFiles, Waiting } from "../database/frame";
-import { stepOf } from "../database/words";
+import { listed, stepOf } from "../database/words";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
 import { linkTo } from "../site/now";
 import { Sign, useNarrow } from "../site/ui";
 import { capital, CLASSES, count } from "../site/words";
-import { partsFor, routesOf, type Campaign, type Chapter, type StoryPart } from "./story";
+import { partsFor, type Campaign, type Chapter, type StoryPart } from "./story";
 
 const partsOf = (campaign: Campaign, profession: string | null) => campaign.chapters.flatMap((it) => partsFor(it, profession));
 
@@ -37,17 +37,17 @@ function conditionOf({ isNative, onlyIf, profession }: StoryPart, { name }: Camp
 export function CampaignPage({ slug }: { slug: string | null }) {
   const chosen = useChosen(slug === null ? "campaign" : undefined);
   const { files, failed } = useFiles("story", "maps");
-  const [ours, setOurs] = useState<ReadonlySet<string> | null>(null);
-  useEffect(() => void askOurs().then((it) => setOurs(new Set(it)), console.error), []);
+  const [drawn, setDrawn] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => void askPlayedQuests().then((it) => setDrawn(new Set(it)), console.error), []);
   return (
     <>
       <Bar at="campaign" choose={chosen.choose} />
-      {files ? <Opened campaigns={files.story.campaigns} maps={files.maps.maps} slug={slug} ours={ours} chosen={chosen} /> : <Waiting failed={failed} what="campaign" />}
+      {files ? <Opened campaigns={files.story.campaigns} maps={files.maps.maps} slug={slug} drawn={drawn} chosen={chosen} /> : <Waiting failed={failed} what="campaign" />}
     </>
   );
 }
 
-function Opened({ campaigns, maps, slug, ours, chosen }: { campaigns: Campaign[]; maps: readonly MapOf[]; slug: string | null; ours: ReadonlySet<string> | null; chosen: ReturnType<typeof useChosen> }) {
+function Opened({ campaigns, maps, slug, drawn, chosen }: { campaigns: Campaign[]; maps: readonly MapOf[]; slug: string | null; drawn: ReadonlySet<string> | null; chosen: ReturnType<typeof useChosen> }) {
   const isNarrow = useNarrow();
   const { address } = chosen;
   const has = (campaign: Campaign) => campaign.chapters.some((it) => it.parts.some((part) => part.slug === slug));
@@ -56,7 +56,7 @@ function Opened({ campaigns, maps, slug, ours, chosen }: { campaigns: Campaign[]
   const profession = own?.profession ?? CLASSES.find((it) => it === address.get("class")) ?? null;
   const parts = partsOf(campaign, profession);
   const part = own ?? (slug === null ? parts[0]! : null);
-  const isDrawn = (it: StoryPart) => ours !== null && routesOf(it.slug, (id) => ours.has(id)).length > 0;
+  const isDrawn = (it: StoryPart) => drawn?.has(it.slug) ?? false;
   const link = (it: StoryPart) => linkTo("campaign", it.slug, { class: profession });
   if (!part) {
     return (
@@ -76,7 +76,7 @@ function Opened({ campaigns, maps, slug, ours, chosen }: { campaigns: Campaign[]
         ))}
       </div>
       <p className="story-about">
-        {count(parts.length, "step")}, and our bots play {ours ? parts.filter(isDrawn).length : "some"} of them. Those have their way on the maps.
+        {count(parts.length, "step")}, and our bots play {drawn ? parts.filter(isDrawn).length : "some"} of them. Those have their way on the maps.
       </p>
       {campaign.chapters.some((it) => it.parts.some((one) => one.profession !== null)) && slug === null && (
         <div className="story-class">
@@ -99,7 +99,7 @@ function Opened({ campaigns, maps, slug, ours, chosen }: { campaigns: Campaign[]
       ) : (
         list
       )}
-      <Step key={part.slug} part={part} campaign={campaign} number={at + 1} before={parts[at - 1]} after={parts[at + 1]} link={link} maps={maps} />
+      <Step key={part.slug} part={part} campaign={campaign} number={at + 1} before={parts[at - 1]} after={parts[at + 1]} profession={profession} link={link} maps={maps} />
     </main>
   );
 }
@@ -144,8 +144,8 @@ function Chapters({ chapters, profession, part, isDrawn, link }: { chapters: Cha
   );
 }
 
-function Step(props: { part: StoryPart; campaign: Campaign; number: number; before: StoryPart | undefined; after: StoryPart | undefined; link: (it: StoryPart) => string; maps: readonly MapOf[] }) {
-  const { part, campaign, number, before, after, link, maps } = props;
+function Step(props: { part: StoryPart; campaign: Campaign; number: number; before: StoryPart | undefined; after: StoryPart | undefined; profession: string | null; link: (it: StoryPart) => string; maps: readonly MapOf[] }) {
+  const { part, campaign, number, before, after, profession, link, maps } = props;
   const [played, setPlayed] = useState<OneOfOurs[] | null>(null);
   const [failed, setFailed] = useState("");
   useEffect(() => {
@@ -154,6 +154,7 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
   }, []);
   const chapter = campaign.chapters.find((it) => it.parts.includes(part))!;
   const condition = conditionOf(part, campaign);
+  const names = new Map(campaign.chapters.flatMap((it) => it.parts.map((one) => [one.slug, one.name])));
   return (
     <section className="pane story-step">
       <div className="head">
@@ -184,7 +185,7 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
       ) : played.length === 0 ? (
         <p className="about quiet">None of our bots plays this yet, so there is no way to show.</p>
       ) : (
-        played.map((it) => <Played key={it.route.id} one={it} maps={maps} isAlone={played.length === 1} />)
+        <Ways of={part.slug} played={played} names={names} profession={profession} maps={maps} />
       )}
       <nav className="story-next" aria-label="Other steps">
         {before && (
@@ -204,13 +205,57 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
   );
 }
 
-function Played({ one: { route, unseen }, maps, isAlone }: { one: OneOfOurs; maps: readonly MapOf[]; isAlone: boolean }) {
-  const placeOf = useMemo(() => placesFrom(maps, unseen), [maps]);
+/** What our bot does on the way to a quest or mission, and how it plays it. */
+function Ways({ of, played, names, profession, maps }: { of: string; played: OneOfOurs[]; names: ReadonlyMap<string, string>; profession: string | null; maps: readonly MapOf[] }) {
+  const classes = played.flatMap((it) => it.route.profession ?? []);
+  const [own, setOwn] = useState(classes.find((it) => it === profession) ?? classes[0] ?? null);
+  const ways = played.filter((it) => it.route.before === undefined && (it.route.profession ?? own) === own);
+  const before = played.filter((it) => it.route.before !== undefined);
   return (
     <>
-      <h2>{isAlone ? "The way of our bot" : route.name}</h2>
-      {route.about && <p className="note-text">{route.about}</p>}
-      <Legs legs={route.legs} first={route.first} again={route.again} placeOf={placeOf} />
+      {before.length > 0 && (
+        <>
+          <h2>What our bot does before it</h2>
+          {before.map((it) => (
+            <Before key={it.route.id} one={it} maps={maps} />
+          ))}
+        </>
+      )}
+      {ways.length === 0 && <p className="about quiet">None of our bots plays this one itself yet.</p>}
+      {ways.map(({ route, unseen }, at) => {
+        const others = (route.quests ?? []).filter((it) => it !== of).flatMap((it) => names.get(it) ?? []);
+        return (
+          <Fragment key={route.id}>
+            <h2>{ways.length === 1 ? "The way of our bot" : route.name}</h2>
+            {at === 0 && classes.length > 1 && (
+              <div className="story-class">
+                <Choice label="Your class" options={classes.map((it) => ({ value: it, name: `As a ${it}` }))} value={own} choose={setOwn} />
+              </div>
+            )}
+            {others.length > 0 && <p className="note-text">The bot plays it in one go with {listed(others)}.</p>}
+            {route.about && <p className="note-text">{route.about}</p>}
+            <Way route={route} unseen={unseen} maps={maps} />
+          </Fragment>
+        );
+      })}
     </>
   );
+}
+
+/** A side quest or the way to an outpost, which is only drawn when somebody wants to see it. */
+function Before({ one: { route, unseen }, maps }: { one: OneOfOurs; maps: readonly MapOf[] }) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <details className="story-before" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <b>{route.name}</b> <span>{route.about}</span>
+      </summary>
+      {isOpen && <Way route={route} unseen={unseen} maps={maps} />}
+    </details>
+  );
+}
+
+function Way({ route, unseen, maps }: OneOfOurs & { maps: readonly MapOf[] }) {
+  const placeOf = useMemo(() => placesFrom(maps, unseen), [maps, unseen]);
+  return <Legs legs={route.legs} first={route.first} again={route.again} placeOf={placeOf} />;
 }

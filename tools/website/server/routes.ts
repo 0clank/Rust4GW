@@ -1,7 +1,6 @@
 // The routes of the tab Community: those of our bots, and those that people share.
 
 import bots from "../src/community/bots.json";
-import { routesOf } from "../src/campaign/story.ts";
 import { mapsOf, placed, type BotRoute, type BotRoutes, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
 import { secondsOfAll } from "../src/route-planner/way.ts";
 import { listShared, stepsOfShared } from "./shared.ts";
@@ -71,9 +70,11 @@ export function ourRoute(id: string): OneOfOurs | null {
   return { unseen: Object.fromEntries(Object.entries(OURS.maps).filter(([map]) => used.has(map))), route };
 }
 
-/** Those of our routes that are a part of the campaign. */
-const played = OURS.routes.filter((it) => it.kind === "campaign").map((it) => it.id);
-export const campaignRoutes = (): string[] => played;
+/** Those of our routes that are a part of the campaign, in its order. */
+const played = OURS.routes.filter((it) => it.kind === "campaign");
 
-/** How our bots play a quest or a mission. Nothing if none of them does. */
-export const playedBy = (slug: string): OneOfOurs[] => routesOf(slug, (id) => played.includes(id)).flatMap((id) => ourRoute(id) ?? []);
+/** All quests and missions that our bots play, by the names in their addresses. */
+export const playedQuests = (): string[] => [...new Set(played.flatMap((it) => it.quests ?? []))];
+
+/** How our bots play a quest or a mission, and what they do right before it. Nothing if none of them does. */
+export const playedBy = (slug: string): OneOfOurs[] => played.filter((it) => it.quests?.includes(slug) || it.before === slug).flatMap((it) => ourRoute(it.id) ?? []);

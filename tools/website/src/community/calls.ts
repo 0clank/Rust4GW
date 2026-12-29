@@ -5,7 +5,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { withStore } from "../../server/asked";
 import { theAuth, whoIs } from "../../server/auth";
-import { campaignRoutes, listRoutes, listTrips, ourRoute, playedBy } from "../../server/routes";
+import { listRoutes, listTrips, ourRoute, playedBy, playedQuests } from "../../server/routes";
 import { oneShared } from "../../server/shared";
 import type { SharedOne } from "../shared/shared";
 import type { OneOfOurs } from "./routes";
@@ -16,8 +16,8 @@ export const askRoutes = asking.handler(async ({ context: { store } }) => listRo
 
 export const askTrips = asking.handler(async ({ context: { store } }) => listTrips(store));
 
-/** The names in the address of our routes that are a part of the campaign. */
-export const askOurs = createServerFn({ method: "GET" }).handler(async () => campaignRoutes());
+/** The quests and missions that our bots play, by the names in their addresses. */
+export const askPlayedQuests = createServerFn({ method: "GET" }).handler(async () => playedQuests());
 
 /** How our bots play a quest or a mission, as the text of `OneOfOurs[]`. */
 export const askPlayed = createServerFn({ method: "GET" })
