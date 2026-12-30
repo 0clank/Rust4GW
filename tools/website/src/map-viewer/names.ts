@@ -7,6 +7,25 @@ export type What = "area" | "mission" | "mission outpost" | "town" | "outpost";
 
 const SUFFIX = / (Explorable|Mission|Default)$/;
 
+/** What the program calls maps that have another name in the wiki. */
+const CALLED: Readonly<Record<string, string>> = {
+  "Assault The Stronghold": "Assault on the Stronghold",
+  "Snowmen Lair": "Secret Lair of the Snowmen",
+  "Warbands of Brothers": "Warband of Brothers",
+};
+/** The program has no names for these. */
+const UNNAMED: ReadonlyMap<number, string> = new Map([[880, "Tunnels of the Forsaken Lvl 1"], [881, "Tunnels of the Forsaken Lvl 2"], [882, "Tunnels of the Forsaken Lvl 3"]]);
+
+/** The name of a map as the wiki has it, as far as this tells it, and which level of a dungeon it is. */
+export function levelOf(id: number, name: string): { name: string; level: number | null } {
+  const [, own = "", level] = /^(.*?)(?: Lvl (\d+))?$/.exec(UNNAMED.get(id) ?? name) ?? [];
+  return { name: CALLED[own] ?? own, level: level === undefined ? null : Number(level) };
+}
+
+/** Quests and dungeons that are only in Eye of the North. The wiki has no region for most of the quests. */
+// GWA2_ID_Maps.au3: from ID_HALL_OF_MONUMENTS to ID_EPILOGUE
+export const isOfTheNorth = (id: number) => id >= 646 && id <= 710;
+
 /** Without what the program adds to tell maps apart. */
 export const shortName = (name: string) => name.replace(SUFFIX, "");
 

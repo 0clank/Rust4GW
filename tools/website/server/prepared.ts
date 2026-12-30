@@ -13,7 +13,7 @@ import { WALKED } from "./ours.ts";
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 16;
+const VERSION = 17;
 /** The pictures of the ground also have where our bots walk. */
 const WAYS = createHash("sha256").update(JSON.stringify([...WALKED])).digest("hex");
 /** Says which databases the files are from. */

@@ -122,6 +122,8 @@ export function beyondOf(maps: readonly Owner[], ground: Ground, exits: readonly
     const isSure = home.length === 1 && map.kind !== "mission";
     if (isSure) taken.add(home[0]!);
     else if (largest && !home.includes(largest) && (map.kind === "mission" || !taken.has(largest))) home = [...home, largest];
+    // A quest can have an area for itself, under another number. Nothing says where it is, so it is the same as the area
+    if (home.length === 0 && largest) home = [largest];
     const beyond = parts.filter((part) => !home.includes(part) && (isSure || part.exits.size > 0));
     found.set(map.id, new Set(beyond.flatMap((part) => [...part.places])));
   }

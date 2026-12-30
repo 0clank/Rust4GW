@@ -6,7 +6,7 @@ import { join } from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import { farmsOf, mapRows, ranked } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
-import { shortName } from "../src/map-viewer/names";
+import { isOfTheNorth, shortName } from "../src/map-viewer/names";
 import { WAYS } from "../src/map-viewer/ways";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import connections from "../../../crates/gw-data/src/connections.txt?raw";
@@ -92,7 +92,7 @@ function readMaps(db: Database, world: World): MapOf[] {
       name,
       what,
       region: text(region?.name) ?? outpost?.region ?? null,
-      campaign: text(region?.campaign) ?? outpost?.campaign ?? null,
+      campaign: text(region?.campaign) ?? outpost?.campaign ?? (isOfTheNorth(id) ? "Eye of the North" : null),
       continent: CONTINENTS.find((it) => it.number === place?.continent)?.key ?? null,
       foes: { normal: count(0), hard: count(1) },
       hasGround,

@@ -70,7 +70,8 @@ test("a route over several maps is told map by map, and where its later runs beg
   expect(vaettirs.legs.map((it) => it.map)).toEqual([650, 482, 546, 482]);
   expect(vaettirs.again).toBe(2);
   expect(mapsOf(vaettirs.legs)).toEqual([482, 546]);
-  expect(ourRoute("vaettirs")!.unseen).toEqual({ 482: OURS.maps[482], 546: OURS.maps[546] });
+  // Two levels of Slavers' Exile, whose ground is not known, and two maps before them with it
+  expect(ourRoute("vsf-perma-tank")!.unseen).toEqual({ 577: OURS.maps[577], 620: OURS.maps[620] });
   expect(ourRoute("nothing")).toBeNull();
 });
 
@@ -104,9 +105,11 @@ test("a way begins at the exit through which the player comes in", () => {
   const [line] = linesOf(byway!);
   expect([line![0], line!.at(-1)]).toEqual([[-6_677, 20_382], [-10_103, 16_493]]);
   expect(line!.length).toBeGreaterThan(2);
-  // Somebody brings the player into the tunnels, and their ground is not known
+  // Somebody brings the player into the tunnels
   expect(tunnels!.walk!.in).toBeUndefined();
-  expect(tunnels!.walk!.on).toBe(0);
+  expect(tunnels!.walk!.on).toBeUndefined();
+  // The ground of Slavers' Exile is not known
+  expect(of("voltaic").legs[2]).toMatchObject({ map: 577, walk: { on: 0 } });
 });
 
 test("a map has a picture if there is a way to see on it", () => {

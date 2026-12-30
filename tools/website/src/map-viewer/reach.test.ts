@@ -86,6 +86,14 @@ test("a town that shares its only exit with nobody known can be on both sides", 
   expect(beyond({ id: 1, portals: [west], kind: "town" }).get(1)).toEqual([7100, 8500]);
 });
 
+test("a quest on the ground of an area can go where the area is", () => {
+  // Blood Washes Blood is in Bjora Marches, and no exit is known to be on it
+  const found = beyond({ id: 1, portals: [west, east] }, { id: 2, portals: [], kind: "town" });
+  expect(found.get(1)).toEqual([1000, 2900, 7100, 8500, 20500]);
+  // It can also be on ground that no exit leads to
+  expect(found.get(2)).toEqual([1000, 2900, 7100, 8500]);
+});
+
 test("places of bosses tell more than the exits, but a single one on wrong ground does not", () => {
   const [there, wrong] = [{ x: 8500, y: 500 }, { x: 5000, y: 500 }];
   expect(beyond({ id: 1, portals: [west, east], known: [there, there, wrong] }).get(1)).toEqual([1000, 2900, 3100, 6900, 20500]);

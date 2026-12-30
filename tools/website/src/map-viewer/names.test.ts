@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { aboutMap, foesElsewhere, inOrder, titleOfMap, whatOf, whatOutpost, type MapEntry } from "./names";
+import { aboutMap, foesElsewhere, inOrder, levelOf, titleOfMap, whatOf, whatOutpost, type MapEntry } from "./names";
 
 const map = (id: number, name: string, what: MapEntry["what"], foes: number, landscape: number | null = 1): MapEntry =>
   ({ id, name, what, foes, landscape, hasGround: true });
@@ -48,4 +48,11 @@ test("a map without foes points to those on the same ground", () => {
   expect(foesElsewhere(216, all).map(({ id }) => id)).toEqual([265]);
   expect(foesElsewhere(265, all)).toEqual([]);
   expect(foesElsewhere(8, all)).toEqual([]);
+});
+
+test("the levels of a dungeon are told apart, and maps that the program calls differently have the name of the wiki", () => {
+  expect(levelOf(581, "Shards of Orr Lvl 1")).toEqual({ name: "Shards of Orr", level: 1 });
+  expect(levelOf(668, "Warbands of Brothers Lvl 3")).toEqual({ name: "Warband of Brothers", level: 3 });
+  expect(levelOf(881, "Map")).toEqual({ name: "Tunnels of the Forsaken", level: 2 });
+  expect(levelOf(482, "Bjora Marches")).toEqual({ name: "Bjora Marches", level: null });
 });

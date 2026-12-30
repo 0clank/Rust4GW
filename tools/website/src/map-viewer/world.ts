@@ -9,7 +9,7 @@ import { isKind, type Kind as NpcKind } from "./kinds";
 import { OUTPOSTS, placesOf, type About as AboutOutpost } from "./outposts";
 import portals from "./portals.json";
 import { isMission } from "./missions";
-import { inOrder, shortName, whatOf, whatOutpost, type MapEntry, type What } from "./names";
+import { levelOf, inOrder, shortName, whatOf, whatOutpost, type MapEntry, type What } from "./names";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
 import { WAYS } from "./ways";
@@ -814,10 +814,16 @@ function addPlaces(db: Database, ground: Database) {
   for (const r of places) {
     const outpost = OUTPOSTS.get(Number(r.map));
     // Some names of the program have mistakes, such as "Amtz Basin"
-    const name = outpost?.name ?? String(r.name);
+    const own = levelOf(Number(r.map), String(r.name));
+    const name = outpost?.name ?? own.name;
     const same = known.get(plain(name)) ?? [];
-    if (same.length === 0) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [name]);
-    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, same[0]?.name ?? name]);
+    const called = `${same[0]?.name ?? name}${own.level === null ? "" : `, level ${own.level}`}`;
+    if (same.length === 0 || own.level !== null) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [called]);
+    // Each level of a dungeon lies where the dungeon does
+    if (own.level !== null && same[0]) {
+      db.run("INSERT INTO area (location, region, type, source) SELECT (SELECT id FROM location WHERE name = ?), region, type, source FROM area WHERE location = ? LIMIT 1", [called, same[0].id!]);
+    }
+    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, called]);
     const types = new Set(same.map((of) => String(of.type)));
     const others = (alike.get(plain(shortName(String(r.name)))) ?? []).filter((other) => other !== r).map((other) => String(other.name));
     const isSettled = outpost !== undefined && outpost.kind !== "mission";
