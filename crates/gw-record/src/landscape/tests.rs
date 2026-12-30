@@ -411,10 +411,11 @@ fn the_file_of_a_map_is_found_by_points_on_its_ground() {
         (150.0, -1500.0),
         (500.0, -1500.0),
     ];
-    let points = BTreeMap::from([(582, points.clone()), (239, points)]);
+    // The third level of Heart of the Shiverpeaks, whose file nobody knows
+    let points = BTreeMap::from([(609, points.clone()), (239, points)]);
     let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &points).unwrap();
     assert!(
-        said.contains("(582), 4 points\n  0x265ef: 3 on its 3 pieces"),
+        said.contains("(609), 4 points\n  0x265ef: 3 on its 3 pieces"),
         "{said}"
     );
     assert!(!said.contains("(239)"), "{said}");

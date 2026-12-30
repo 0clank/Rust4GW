@@ -10,7 +10,7 @@ use std::time::UNIX_EPOCH;
 use gw_core::{MapId, Position};
 use gw_data::connections::{Connection, exits};
 use gw_engine::GoOptions;
-use gw_engine::pathing::WalkMap;
+use gw_engine::pathing::{Search, WalkMap};
 use gw_json::format::{Play, StepPlay};
 use gw_json::{Action, ActionKind, Content, read_file};
 use gw_record::world;
@@ -117,7 +117,9 @@ fn bots_of_missions_get_to_all_their_places() {
 }
 
 /// Exits that lead somewhere else during a quest: from a map, to a map, instead of this one.
-const DURING_A_QUEST: [(MapId, MapId, MapId); 1] = [
+const DURING_A_QUEST: [(MapId, MapId, MapId); 2] = [
+    // Jaga Moraine to Blood Washes Blood, during the quest of that name. It becomes Bjora Marches
+    (MapId(546), MapId(654), MapId(482)),
     // Marga Coast to Secure the Refuge, during Hunted!. It becomes Sunspear Sanctuary
     (MapId(371), MapId(420), MapId(387)),
 ];
@@ -125,6 +127,21 @@ const DURING_A_QUEST: [(MapId, MapId, MapId); 1] = [
 /// A place of the original for an exit that the game does not have there. The way before it leads through the one to
 /// Doomlore Shrine.
 const FROM_THE_ORIGINAL: (MapId, Position) = (MapId(647), Position::new(-16_740.0, 17_124.0));
+
+/// The files of these maps do not have the doors to the next level, or in Secure the Refuge the way out, and most of them no exit
+/// at all. So only the way to the door can be checked. All other maps have their exits.
+const WITHOUT_DOORS: [u32; 8] = [
+    420, // Secure the Refuge
+    581, // Shards of Orr, level 1
+    604, // Vloxen Excavations, level 1
+    607, // Heart of the Shiverpeaks, level 1
+    625, // Battledepths
+    655, 656, // A Gate Too Far, levels 1 and 2
+    670, // Destruction's Depths, level 1
+];
+/// Whoever is this close to a door goes through it.
+// EXIT_RADIUS in pathing of gw-engine
+const DOOR: f32 = 800.0;
 
 /// So far from the place in a step the walker looks for the exit as the game has it.
 // EXIT_RANGE in stay.rs of gw-engine
@@ -151,6 +168,23 @@ fn wrong_exit(of_game: &[Position], from: MapId, at: Position, to: MapId) -> Opt
         "the exit at {}, {} leads to {}, not to {to}",
         near.x, near.y, other.to
     ))
+}
+
+/// The exits of a map and its ground.
+type Here = (Vec<Position>, WalkMap);
+
+/// What is wrong with a door that is not in the file: nobody gets to it from the last place, or it is in the file after all.
+fn wrong_door((exits, ground): &Here, reached: Option<&Search>, at: Position) -> Option<String> {
+    let is_known = exits.iter().any(|exit| exit.distance_to(at) < EXIT_RANGE);
+    if is_known {
+        return Some(format!("the exit at {}, {} is in the file", at.x, at.y));
+    }
+    let end = match reached {
+        Some(search) => ground.nearest_reached(search, at, DOOR),
+        None => ground.nearest_walkable(at, None, 3),
+    };
+    let what = || format!("no way to the door at {}, {}", at.x, at.y);
+    end.is_none().then(what)
 }
 
 #[test]
@@ -188,7 +222,7 @@ fn steps_of_the_campaigns_get_to_all_their_places() {
             continue;
         };
         let mut map = step.start;
-        let mut here: Option<Rc<(Vec<Position>, WalkMap)>> = ground(map);
+        let mut here: Option<Rc<Here>> = ground(map);
         let mut reached = None;
         for (number, action) in step.actions.iter().enumerate() {
             let mut miss = |what: String| {
@@ -196,9 +230,13 @@ fn steps_of_the_campaigns_get_to_all_their_places() {
             };
             if let (ActionKind::Exit { at, map: to, .. }, Some(here)) = (&action.kind, &here)
                 && (map, *at) != FROM_THE_ORIGINAL
-                && let Some(what) = wrong_exit(&here.0, map, *at, *to)
             {
-                miss(what);
+                let wrong = if WITHOUT_DOORS.contains(&map.0) {
+                    wrong_door(here, reached.as_ref(), *at)
+                } else {
+                    wrong_exit(&here.0, map, *at, *to)
+                };
+                wrong.into_iter().for_each(&mut miss);
             }
             if let Some(here) = &here {
                 let ground = &here.1;
