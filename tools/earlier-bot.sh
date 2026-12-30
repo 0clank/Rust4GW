@@ -12,14 +12,14 @@ if [[ ${1:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     shift
 fi
 # The commit that made the bot of 0.2.0 into that of 0.3.0, see docs/versions.md
-newest=dd88be26
+newest=1a264da9
 # The commits of 0.1.0 and 0.2.0
-from=55613079be0a
-to=579660fdc25b
+from=95ba16b699f4
+to=ffd4b3b068a3
 # Later commits that only made the bot of 0.2.0 faster, the newest first. They are taken out before
-faster=(96894428df65)
+faster=(9f2ff04a1417)
 # Later commits for what no earlier bot does and that change the same lines, the newest first. They are taken out before everything else
-later=(b7765d50fdc8 f3c03501258d 7ff11f3b34c3 b5e99bc3cc88 225829a69031 ff6063d40cda)
+later=(33ff325b17ee 8f5490f75336 8603c3f4fe15 d4c9755257d7 e3b0934c4257 32a9f4c72c44)
 folder=${1:-../Rust4GW-$version}
 # What the simulated bot consists of. The simulated game is not in here, so it stays as it is now
 bot=(crates/gw-engine crates/gw-json apps/mcp/src/simulate.rs skills)

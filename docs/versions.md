@@ -5,9 +5,9 @@ compared. Changes to the simulated game, to the window or to the tools do not ch
 
 | Version | Commit | What is different |
 |---|---|---|
-| 0.1.0 | `55613079` | Everything until 2026-12-26. All recordings without a version are from it |
-| 0.2.0 | `579660fd` | Shorter ways when a map is searched. In hard mode, Auto Vanquish goes first to where recordings show foes. The bot stays away from the exit of Bukdek Byway that takes the player early |
-| 0.3.0 | `dd88be26` | The player uses the skills of its builds as they are meant: Assassin's Promise early enough, shouts during other skills, glyphs for spells that are worth them, enchantments before the fight, and casters whose spells hit around them go close. Decisions 838 to 843. The heroes are as before |
+| 0.1.0 | `95ba16b6` | Everything until 2026-12-26. All recordings without a version are from it |
+| 0.2.0 | `ffd4b3b0` | Shorter ways when a map is searched. In hard mode, Auto Vanquish goes first to where recordings show foes. The bot stays away from the exit of Bukdek Byway that takes the player early |
+| 0.3.0 | `1a264da9` | The player uses the skills of its builds as they are meant: Assassin's Promise early enough, shouts during other skills, glyphs for spells that are worth them, enchantments before the fight, and casters whose spells hit around them go close. Decisions 838 to 843. The heroes are as before |
 
 It is shown in the title of the window, in the first line of each recording (`program`), and in what `mcp simulate` prints.
 

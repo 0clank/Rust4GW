@@ -305,8 +305,8 @@ a recording hit by hit.
 With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
 recording does not have to be in the database, but it has to be unpacked.
 
-Compared with one recording each, on 2026-12-25 with 77c0158, 4 runs of the party of each recording. The old bot is that of
-04aa159 with the spell reach of 1,000 that the recorded ones had, so it is the fair comparison. The new one is that of 77c0158. In each
+Compared with one recording each, on 2026-12-25 with 7ed07c0, 4 runs of the party of each recording. The old bot is that of
+c4103cd with the spell reach of 1,000 that the recorded ones had, so it is the fair comparison. The new one is that of 7ed07c0. In each
 field the recorded number comes first, then the old bot and the new one:
 
 | | Seconds in fights | Health that the party lost | its spirits | its minions, about |
@@ -341,7 +341,7 @@ says, each on its piece of armor and with its condition. Without it, all wear th
 simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, and insignias for
 held items. What the party wears and none of this can do is named at the end of a run.
 
-Jaya Bluffs was recorded a second time with the same team and the version 1c1e51d. Both runs were alike: 5,110 and 5,298 health that
+Jaya Bluffs was recorded a second time with the same team and the version 73e4fc1. Both runs were alike: 5,110 and 5,298 health that
 the party lost. Eight simulated runs with that version, made before anybody looked at the fights, lost 2,155 on average, in 585 seconds of fights
 against 590. So the way the bot plays is not the reason there. A part of it is one boss, who hit up to five of the party at once.
 He lived 8 to 9 seconds under attack there, and 4 to 5 in the simulation.
@@ -355,7 +355,7 @@ Jaya Bluffs were recorded while the player hardly ever used Painful Bond and Spi
 | Damage in a second, recorded | 81 | 85 | 82 | 101 | 162 |
 | simulated | 88 | 86 | 82 | 98 | 197 |
 
-The mission of Zen Daijun in hard mode was simulated with cd26f68 before anybody looked at its fights, with the party of the
+The mission of Zen Daijun in hard mode was simulated with 11dd297 before anybody looked at its fights, with the party of the
 recording and 6 runs. Its foes and their places came from that recording. The simulated bot killed every foe each time:
 
 | | recorded | predicted |

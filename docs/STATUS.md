@@ -175,7 +175,7 @@ the game shows, and with the AutoIt version afterwards. Windows may ask for admi
 
 ## Gate 1: result so far
 
-Tested on 2026-12-22 on the user's PC with 859d0d6: login screen, character screen, two outposts and the travel between them.
+Tested on 2026-12-22 on the user's PC with 971d9ff: login screen, character screen, two outposts and the travel between them.
 Only reading, nothing was injected. The game kept running normally, and no administrator rights were needed.
 
 - Compared with the screen and right: character name, map (643, 644), party of 8 with 7 heroes, normal mode, health, energy,
@@ -215,7 +215,7 @@ Send back the output (it holds no names) and whether the game stayed stable.
 
 ## Gate 2: result so far
 
-On 2026-12-23, commit 4b1546f, in an outpost:
+On 2026-12-23, commit fe30ddb, in an outpost:
 
 - `--check`: main loop as expected, not changed yet.
 - `--step`: walked 200 units and back. This put the code into the game.
@@ -227,7 +227,7 @@ On 2026-12-23, commit 4b1546f, in an outpost:
 Open: using a skill, map changes while commands are sent, starting the program again in the middle, and 30 minutes. The user
 chose to go straight to a first bot, `bots/farms/first_try.json`, which uses skills and changes the map twice.
 
-First run of a bot, on b0496a9, with Augury Rock as its start: travelling there failed three times and the run ended with a message.
+First run of a bot, on ce4efcb, with Augury Rock as its start: travelling there failed three times and the run ended with a message.
 Not yet known whether the outpost was not unlocked or the travel command does not work. The user also changed the character in
 the middle of the run, and the bot went on with the other character. Corrected: such a run now ends.
 
@@ -254,7 +254,7 @@ settings say.
 map seen. The player died twice and was revived within about 5 seconds, no wipe, no errors. It went after one foe three times with
 other places in between, most likely because the foe walks around. Open: a run to the end, and in hard mode.
 
-**Ferndale vanquished in hard mode at the first try,** on 2026-12-23 with 7eae497 and 7 heroes: 242 killed, 0 left, in 43:11. All 121
+**Ferndale vanquished in hard mode at the first try,** on 2026-12-23 with e38afc2 and 7 heroes: 242 killed, 0 left, in 43:11. All 121
 steps went through, the bot travelled back, and nobody was seen dead. The counter follows in hard mode, and its total grew from 233
 to 242 during the run. The memory of the game stayed between 466 and 496 MB. Not yet known: whether the blessing was taken, and
 whether the chest that was found was opened.
@@ -381,11 +381,11 @@ For phase 4:
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
-  Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
+  Corrected with decision 121. The user tried it in the game on d94de33: "Seems to work". A game that an older version has changed
   has to be restarted once, or it still crashes at any NPC.
 - Python bots on the user's PC: Minotaurs started, stopped and played to the end on the simulated game, without the window.
   In the game: **Mantids** travelled, loaded both builds, left the outpost, went to its place and came back, but did not see the
-  mantids, because idle foes were left out (decision 130). With the fix (a93820b): **18 of 20 killed in 1:36**, all three groups
+  mantids, because idle foes were left out (decision 130). With the fix (1e30c7a): **18 of 20 killed in 1:36**, all three groups
   pulled, all 8 skills used, 6 items picked up, lowest health 44 %, no warnings. The first script to work in the game.
   The second run failed: the player waited among foes that had come early, and died. Corrected with decision 135, to be tried.
   Third run, still without that: all 20 killed in 1:42, lowest health 39 %.
@@ -396,7 +396,7 @@ For phase 4:
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
-For maps and foes (`recordings.md`), checked with three recorded runs of Mantids in hard mode by the user on 2026-12-23, with 1572b7c:
+For maps and foes (`recordings.md`), checked with three recorded runs of Mantids in hard mode by the user on 2026-12-23, with 2ac2f0a:
 
 - Attack time and factor are there: 1.75 s times 0.67 for the mantids. Health is 680 at level 25, as the wiki says. The three groups
   stand at the same places in all runs, up to 556 apart. All 20 mantids died each time.
@@ -405,7 +405,7 @@ For maps and foes (`recordings.md`), checked with three recorded runs of Mantids
 - Still open: whether attributes with runes, overcast and titles are what the game shows, and how long a look takes now.
 - Shadow Form was off for up to 0.6 s in one run, because the bot asks only every 0.5 s whether it is ready, as the original does.
 
-For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
+For recordings (`recordings.md`), tried on 2026-12-23 with b1ce908, by hand in an outpost: a look took at most 4 ms, no errors in
 301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
 place. Overcast was wrong for most skills and is corrected. Then 60 s and 168 s of Auto Vanquish in Verdant Cascades were recorded next to
 the running bot, without errors: places, `died`, `casts` and `recharges` are there. The summary counted corpses as kills and made
