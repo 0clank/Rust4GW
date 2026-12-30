@@ -341,7 +341,7 @@ pub fn is_fighter(stats: &[&Numbers]) -> Option<bool> {
     let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
     let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
     let all = hits + criticals;
-    (all >= ENOUGH_HITS).then(|| criticals as f32 / all as f32 > CRITICALS_OF_FIGHTERS)
+    (all >= ENOUGH_HITS).then_some(criticals as f32 / all as f32 > CRITICALS_OF_FIGHTERS)
 }
 
 /// What claws, teeth and the like do: numbers as those of [`Held::own_damage`], and what the best weapon of the type does. `is_item`:
