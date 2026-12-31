@@ -120,7 +120,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `sweep(first=(), hunt=True, cover=None)` | Searches the whole map as the action `sweep` does, see `bot-format.md`, but goes to the points of `first` before that. Ground closer than `cover` counts as seen. If `until` has ended it, the next call on this map goes on from there: it remembers what was seen and what is left of `first` |
 
 `walk_and_fight`, `kill_foes` and `sweep` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
-`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. `leave` and `also` are as for
+`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file, and `lead_out` always is. `leave` and `also` are as for
 `gw.items.pick_up_items`. With `until=` they also take a
 function of yours that is asked during and after each skill, and again and again on the way: once it says yes, they end at once as
 `DONE`. All functions for walking and fighting give back a
