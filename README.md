@@ -27,7 +27,7 @@ armor, conditions, hexes, spirits, minions, line of sight, death penalty and res
 [Guild Wars Wiki](https://wiki.guildwars.com). Where the wiki has no answer, such as whom foes attack, they come from recordings or are
 estimates. The party is played by the same code that plays the real game.
 
-- **Maps:** the 28 with foes recorded in hard mode, 27 of them in Cantha and one in the Far Shiverpeaks. Each further recording can
+- **Maps:** the 30 with foes recorded in hard mode, 29 of them in Cantha and one in the Far Shiverpeaks. Each further recording can
   add one.
 - **How close it is:** on 26 December 2026 the simulation matched 23 recordings to 87% on average, in seconds in fights, damage, and
   health lost by the party, its spirits and its minions. Simulated runs match each other to 89%, because luck makes each one different.
