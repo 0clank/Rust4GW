@@ -18,6 +18,10 @@ export interface Capture {
   words: string;
 }
 
+/** A mission takes longer than a walk from an outpost. */
+const MISSION = 1;
+export const effortOf = ({ map, when }: Pick<Capture, "map" | "when">) => COSTS[when] + (map.what === "area" ? 0 : MISSION);
+
 /** Where a boss can be found, one place for each map, the surest one. */
 export function capturesOf(row: FoeRow, maps: ReadonlyMap<number, MapOf>, isHard: boolean): Capture[] {
   const found = new Map<number, Capture>();

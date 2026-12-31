@@ -112,7 +112,7 @@ export function foeRows({ foes, places, skills }: Foes, maps: ReadonlyMap<number
       levels: levelsIn(foe, mode),
       on: onMaps(maps, spots.map(([map]) => map)),
       spots: spots.length,
-      elites: foe.skills.map(([at]) => skills[at]!).filter((it) => it.elite && it.isForPlayers),
+      elites: [...new Set(foe.skills.map(([at]) => at))].map((at) => skills[at]!).filter((it) => it.elite && it.isForPlayers),
     };
   });
 }

@@ -8,7 +8,7 @@ import { linkTo, nameOfMap, readOpen } from "../site/now";
 import { useOwned } from "../site/owned";
 import { SkillTile, Tabs, useNarrow } from "../site/ui";
 import { capital, count } from "../site/words";
-import { capturesOf, COSTS, type Capture } from "./captures";
+import { capturesOf, COSTS, effortOf, type Capture } from "./captures";
 import { Classes, Lines, ListPage, modeChip, Part, usePlaces, type Chip, type Chosen } from "./frame";
 import type { FoeFiles } from "./foes";
 import { canCapture, isAt, says, type FoeRow } from "./model";
@@ -17,9 +17,6 @@ import { listed } from "./words";
 
 /** Is sent when another team was chosen in the bar. */
 export const TEAM = "site-team";
-
-/** A mission takes longer than a walk from an outpost. */
-const MISSION = 1;
 
 export type EliteChoice = "my-team" | "missing" | "all";
 const NAMES: Record<EliteChoice, string> = { "my-team": "For my team", missing: "I don't have yet", all: "All" };
@@ -37,7 +34,7 @@ interface Stop {
 
 /** The maps of the tour, those of one continent together, and what to capture on each. */
 function tourOf(groups: Group[]): Stop[] {
-  const offers = groups.map(({ captures }) => captures.map(({ map, when }) => ({ map: map.id, cost: COSTS[when] + (map.what === "area" ? 0 : MISSION) })));
+  const offers = groups.map(({ captures }) => captures.map((it) => ({ map: it.map.id, cost: effortOf(it) })));
   const maps = new Set(shortestTour(offers));
   const stops = new Map<number, Stop>();
   for (const group of groups) {

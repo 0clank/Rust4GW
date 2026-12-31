@@ -2,6 +2,7 @@
 
 import type { Story } from "../campaign/story";
 import type { What } from "../map-viewer/names";
+import type { Sources } from "../shopping-list/sources";
 
 export interface MapOf {
   /** The number of the game. */
@@ -294,6 +295,8 @@ export interface Files {
   runs: Runs;
   /** The main quests and missions of the campaigns. */
   story: Story;
+  /** Where skills, runes and insignias are from. */
+  sources: Sources;
   names: Found[];
   start: Start;
 }

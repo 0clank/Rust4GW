@@ -16,6 +16,7 @@ import { outpostGround, slugOf, type Entrance, type Files, type Floor, type FoeO
 import { floorOf, outlineOf, walkedOn } from "./outline";
 import { WALKED } from "./ours";
 import { said, stepSaid } from "./quest-words";
+import { sourcesFrom } from "./sources";
 import { readStory } from "./story";
 
 type Row = Record<string, SqlValue>;
@@ -474,13 +475,26 @@ function filesFrom(db: Database, world: World): Files {
   const maps = readMaps(db, world);
   const npcs = readNpcs(db, maps);
   const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), quests: readQuests(db, maps, npcs.npcs), runs: readRuns(db), story: readStory(db) };
-  return { ...all, names: namesOf(all), start: startOf(db, all) };
+  const start = startOf(db, all);
+  const sources = sourcesFrom(all, new Set(start.skills.map(([, name]) => slugOf(name))), pricesOf(db));
+  return { ...all, sources, names: namesOf(all), start };
 }
+
+/** What a rune trader wanted for runes and insignias when somebody recorded it. The game writes them as `digits` among the upgrades of an item, as in
+ *  the view `ware_exactly`. */
+const pricesOf = (db: Database): Record<string, number> =>
+  Object.fromEntries(
+    rows(
+      db,
+      `SELECT u.mod, min(w.least_price) AS price FROM npc_ware w JOIN upgrade u ON u.kind IN ('runes', 'insignias') AND instr(w.mods, u.digits) > 0
+       WHERE w.kind = 8 AND w.least_price IS NOT NULL GROUP BY u.mod ORDER BY u.mod`,
+    ).map((it) => [String(it.mod), Number(it.price)]),
+  );
 
 /** The map on the start page. */
 const EXAMPLE = "wajjun-bazaar";
 
-function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, quests, runs }: Omit<Files, "names" | "start">): Files["start"] {
+function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, quests, runs }: Omit<Files, "sources" | "names" | "start">): Files["start"] {
   const { id, slug, name } = maps.find((it) => it.slug === EXAMPLE) ?? maps[0]!;
   const byId = new Map(maps.map((it) => [it.id, it]));
   return {
@@ -494,7 +508,7 @@ function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, quests
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What the search goes by. */
-function namesOf({ maps, foes, items, npcs, pets, quests }: Omit<Files, "names" | "start">): Found[] {
+function namesOf({ maps, foes, items, npcs, pets, quests }: Omit<Files, "sources" | "names" | "start">): Found[] {
   const elites = foes.skills.filter((it) => it.elite && it.isForPlayers);
   return [
     ...maps.maps.map((it): Found => ["map", it.slug, it.name, [capital(it.what ?? "map"), it.region].filter(Boolean).join(", ")]),
