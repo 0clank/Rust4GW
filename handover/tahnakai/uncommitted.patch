@@ -1,0 +1,376 @@
+diff --git a/crates/gw-engine/src/lib.rs b/crates/gw-engine/src/lib.rs
+index 03cbbf54..a27fecc8 100644
+--- a/crates/gw-engine/src/lib.rs
++++ b/crates/gw-engine/src/lib.rs
+@@ -56,7 +56,7 @@ pub use together::{Following, follow, gather};
+ pub use trade_town::TradeTown;
+ pub use walker::{
+     Follow, GoOptions, GolemBomb, Hold, ItemFilter, Journey, KegBoss, MissionFoe, MissionGoal,
+-    Sweep, Walker,
++    MissionOpener, Sweep, Walker,
+ };
+ 
+ /// How a walk or a fight ended without failing.
+diff --git a/crates/gw-engine/src/walker.rs b/crates/gw-engine/src/walker.rs
+index cdae2757..13f739b6 100644
+--- a/crates/gw-engine/src/walker.rs
++++ b/crates/gw-engine/src/walker.rs
+@@ -14,7 +14,7 @@ use std::sync::Arc;
+ use std::time::Duration;
+ 
+ pub use journey::Journey;
+-pub use mission::{MissionFoe, MissionGoal};
++pub use mission::{MissionFoe, MissionGoal, MissionOpener};
+ pub use special::{GolemBomb, KegBoss};
+ pub use stay::{Follow, Hold};
+ pub use sweep::Sweep;
+diff --git a/crates/gw-engine/src/walker/mission.rs b/crates/gw-engine/src/walker/mission.rs
+index 206381ab..22e3b253 100644
+--- a/crates/gw-engine/src/walker/mission.rs
++++ b/crates/gw-engine/src/walker/mission.rs
+@@ -26,6 +26,30 @@ pub struct MissionGoal {
+     pub passes_others: bool,
+     /// Somebody who has to live and goes along with the party. The player waits for it, and goes to the foes who fight it.
+     pub guarded: Option<ModelId>,
++    /// Who opens the door on the way. The player stays close to it until then.
++    pub opener: Option<MissionOpener>,
++}
++
++/// Somebody who opens a door once the party is there, such as a freed soul in Tahnnakai Temple.
++// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: "the bound spirits do not instantly open the gates when freed, but instead speak some
++// lines of dialogue when you run over to them, and finally cast a spell to open the gates"
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct MissionOpener {
++    pub model: ModelId,
++    /// Where it opens the door from. The player waits there as long as nobody sees it, and one of the same kind far away is another one.
++    pub at: Option<Position>,
++}
++
++impl MissionOpener {
++    /// Where the player waits for the door now.
++    pub(super) fn place(&self, agents: &[Agent], me: &Agent) -> Option<Position> {
++        let from = self.at.unwrap_or(me.position);
++        let away = |agent: &Agent| agent.position.distance_to(from);
++        let those = agents.iter().filter(|it| it.model == self.model);
++        let those = those.filter(|it| !it.is_dead() && away(it) <= AROUND);
++        let nearest = those.min_by(|one, other| away(one).total_cmp(&away(other)));
++        nearest.map(|it| it.position).or(self.at)
++    }
+ }
+ 
+ /// A foe that has to die.
+@@ -79,7 +103,7 @@ impl MissionGoal {
+         progress.is_reached = are_dead || is_weak || is_there;
+     }
+ 
+-    fn wanted(&self) -> Vec<ModelId> {
++    pub(super) fn wanted(&self) -> Vec<ModelId> {
+         let below = self.below.map(|(model, _)| model);
+         self.dead.iter().map(|it| it.model).chain(below).collect()
+     }
+@@ -141,7 +165,7 @@ impl Walker {
+                 continue;
+             }
+             session.info(format!("Next goal: {}", goal.name));
+-            self.turn_to(&goal.way, goal.wanted(), goal.passes_others, goal.guarded);
++            self.turn_to(goal);
+             let until = || is_reached(number);
+             let ended = self.sweep_until(session, &left(), &goal.way, between, Some(&until))?;
+             if ended != Ended::Done {
+@@ -149,7 +173,7 @@ impl Walker {
+             }
+             session.info(format!("Reached: {}", goal.name));
+         }
+-        self.turn_to(&[], Vec::new(), false, None);
++        self.turn_to(&MissionGoal::default());
+         Ok(Ended::Done)
+     }
+ }
+diff --git a/crates/gw-engine/src/walker/sweep.rs b/crates/gw-engine/src/walker/sweep.rs
+index 97b24cfa..5a1199c4 100644
+--- a/crates/gw-engine/src/walker/sweep.rs
++++ b/crates/gw-engine/src/walker/sweep.rs
+@@ -7,6 +7,7 @@ use gw_api::vanquish::{VanquishState, vanquish_state};
+ use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Session, range};
+ 
+ use super::course::Course;
++use super::mission::{MissionGoal, MissionOpener};
+ use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
+ use crate::Ended;
+ use crate::farm::Unstuck;
+@@ -164,6 +165,8 @@ pub(super) struct Swept {
+     passes_others: bool,
+     /// Somebody who has to live, see [`Walker::is_after_guarded`] and [`Walker::wait_for_guarded`].
+     guarded: Option<ModelId>,
++    /// Who opens the door on the way.
++    opener: Option<MissionOpener>,
+     /// Where that one stood when the player went back to it, and how often it was there.
+     went_back: Option<(Position, u32)>,
+     /// The game counts the foes, as this is hard mode.
+@@ -274,6 +277,7 @@ impl Walker {
+                 wanted: std::mem::take(&mut self.swept.wanted),
+                 passes_others: self.swept.passes_others,
+                 guarded: self.swept.guarded,
++                opener: self.swept.opener,
+                 ..Swept::default()
+             };
+             self.forget_foes();
+@@ -489,20 +493,15 @@ impl Walker {
+     }
+ 
+     /// From now on a search that was cut short is about this, see [`Sweep::MISSION`].
+-    pub(super) fn turn_to(
+-        &mut self,
+-        way: &[Position],
+-        wanted: Vec<ModelId>,
+-        passes_others: bool,
+-        guarded: Option<ModelId>,
+-    ) {
+-        self.swept.first = way.iter().copied().collect();
++    pub(super) fn turn_to(&mut self, goal: &MissionGoal) {
++        self.swept.first = goal.way.iter().copied().collect();
+         self.swept.first_failures = 0;
+         self.swept.began_at = None;
+         self.swept.course = None;
+-        self.swept.wanted = wanted;
+-        self.swept.passes_others = passes_others;
+-        self.swept.guarded = guarded;
++        self.swept.wanted = goal.wanted();
++        self.swept.passes_others = goal.passes_others;
++        self.swept.guarded = goal.guarded;
++        self.swept.opener = goal.opener;
+     }
+ 
+     /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.
+@@ -651,22 +650,45 @@ impl Walker {
+ 
+     /// Whoever could not be reached is tried again after it.
+     fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
+-        if !self.goes_to_guarded(watch)? {
++        if !self.goes_to_opener(watch)? {
+             watch.session.sleep(WAIT_FOR_MISSION)?;
+         }
+         self.forget_foes();
+         self.note_progress(watch)
+     }
+ 
++    /// Goes to whoever opens the door, and without one to whoever has to live. False if it is close, or cannot be reached.
++    fn goes_to_opener(&mut self, watch: &Watch) -> watch::Result<bool> {
++        let view = watch.look()?;
++        let opener = self.swept.opener;
++        match opener.and_then(|it| it.place(&view.agents, &view.me)) {
++            Some(at) => self.goes_near(watch, &view, at, None),
++            None => self.goes_to_guarded(watch),
++        }
++    }
++
+     /// Goes back to whoever has to live, after a fight that led away from it for example. False if it is close, or cannot be reached.
+     ///
+     /// In Vizunah Square, Master Togo also stops at some places until the player is with him.
+     fn goes_to_guarded(&mut self, watch: &Watch) -> watch::Result<bool> {
+         let view = watch.look()?;
+-        let guarded = self.guarded(&view).map(|it| it.position);
+-        let Some(at) = guarded.filter(|at| at.distance_to(view.me.position) > STANDS_BY) else {
++        match self.guarded(&view).map(|it| it.position) {
++            Some(at) => self.goes_near(watch, &view, at, Some(at)),
++            None => Ok(false),
++        }
++    }
++
++    /// Goes up to [`STANDS_BY`] to somebody. False if the player is there, or cannot get there. `follows` is for [`Stops`].
++    fn goes_near(
++        &mut self,
++        watch: &Watch,
++        view: &View,
++        at: Position,
++        follows: Option<Position>,
++    ) -> watch::Result<bool> {
++        if at.distance_to(view.me.position) <= STANDS_BY {
+             return Ok(false);
+-        };
++        }
+         let Some(search) = self.search_from(&view.me) else {
+             return Ok(false);
+         };
+@@ -681,7 +703,7 @@ impl Walker {
+         }
+         let stops = Stops {
+             foes: true,
+-            follows: Some(at),
++            follows,
+             ..Stops::default()
+         };
+         Ok(self.walk_way(watch, &search, to, stops)? != Walked::Stuck)
+diff --git a/crates/gw-json/src/check/action.rs b/crates/gw-json/src/check/action.rs
+index 7f7359ed..01c7bd24 100644
+--- a/crates/gw-json/src/check/action.rs
++++ b/crates/gw-json/src/check/action.rs
+@@ -3,8 +3,8 @@
+ use std::time::Duration;
+ 
+ use gw_api::quests::{QuestStep, quest_of};
+-use gw_core::{Answer, DialogId, Gold, SkillId, range};
+-use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MoveOptions};
++use gw_core::{Answer, DialogId, Gold, ModelId, Position, SkillId, range};
++use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MissionOpener, MoveOptions};
+ use serde_json::Value;
+ 
+ use super::reader::{Fields, Node, Reader};
+@@ -571,11 +571,8 @@ impl Reader<'_> {
+         let way = self.maybe(fields, "way", Self::points);
+         let dead = self.maybe(fields, "dead", |r, node| {
+             r.some(node, |r, node| {
+-                let mut fields = r.object(node)?;
+-                let model = r.need(&mut fields, "model", Self::model);
+-                let at = r.maybe(&mut fields, "at", Self::point);
+-                r.finish(fields);
+-                Some(MissionFoe { model: model?, at })
++                let (model, at) = r.model_at(node)?;
++                Some(MissionFoe { model, at })
+             })
+         });
+         let below = self.maybe(fields, "below", |r, node| {
+@@ -593,6 +590,10 @@ impl Reader<'_> {
+             r.finish(fields);
+             model
+         });
++        let opener = self.maybe(fields, "opener", |r, node| {
++            let (model, at) = r.model_at(node)?;
++            Some(MissionOpener { model, at })
++        });
+         self.finish(goal);
+         Some(MissionGoal {
+             name: name?,
+@@ -602,9 +603,19 @@ impl Reader<'_> {
+             reach,
+             passes_others: passes_others.unwrap_or(false),
+             guarded,
++            opener,
+         })
+     }
+ 
++    /// Somebody of this kind, and perhaps around which place.
++    fn model_at(&mut self, node: Node) -> Option<(ModelId, Option<Position>)> {
++        let mut fields = self.object(node)?;
++        let model = self.need(&mut fields, "model", Self::model);
++        let at = self.maybe(&mut fields, "at", Self::point);
++        self.finish(fields);
++        Some((model?, at))
++    }
++
+     fn heroes(&mut self, node: Node) -> Option<Heroes> {
+         self.some(node, Self::hero_index).map(Heroes::Some)
+     }
+diff --git a/crates/gw-json/src/tests.rs b/crates/gw-json/src/tests.rs
+index f27052de..5bbda856 100644
+--- a/crates/gw-json/src/tests.rs
++++ b/crates/gw-json/src/tests.rs
+@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
+ use std::time::{Duration, SystemTime, UNIX_EPOCH};
+ 
+ use gw_core::{Answer, DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
+-use gw_engine::ItemFilter;
++use gw_engine::{ItemFilter, MissionOpener};
+ 
+ use crate::format::*;
+ use crate::{File, Mistake, read_file, read_text};
+@@ -232,6 +232,28 @@ fn a_goal_of_a_mission_can_pass_foes_and_guard_somebody() {
+     );
+ }
+ 
++/// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: freed souls open the doors
++#[test]
++fn a_goal_of_a_mission_can_tell_who_opens_the_door() {
++    let opener = |key: &str| {
++        let text =
++            format!(r#"{{"do": "mission", "goals": [{{"name": "Go", "reach": [1, 2]{key}}}]}}"#);
++        match read_action(&bot_with_action(&text)).kind {
++            ActionKind::Mission { goals, .. } => goals[0].opener,
++            other => panic!("{other:?}"),
++        }
++    };
++    let kitah = |at| MissionOpener {
++        model: ModelId(3258),
++        at,
++    };
++    assert_eq!(opener(""), None);
++    let without_place = opener(r#", "opener": {"model": 3258}"#);
++    assert_eq!(without_place, Some(kitah(None)));
++    let with_place = opener(r#", "opener": {"model": 3258, "at": [3, 4]}"#);
++    assert_eq!(with_place, Some(kitah(Some(Position::new(3.0, 4.0)))));
++}
++
+ #[test]
+ fn a_step_has_the_defaults_of_the_original() {
+     let action = read_action(&step_with_action(r#"{"do": "hold", "at": [1, 2]}"#));
+diff --git a/crates/gw-record/src/world.rs b/crates/gw-record/src/world.rs
+index 4daf3a67..72a8bd87 100644
+--- a/crates/gw-record/src/world.rs
++++ b/crates/gw-record/src/world.rs
+@@ -380,6 +380,8 @@ struct Seen {
+     spawn: Option<usize>,
+     /// It runs far away from the party.
+     run: Option<Run>,
++    /// As it was first seen, if it used a skill then and nobody of the party was near.
++    used_a_skill: Option<Spawn>,
+     /// What was counted already, so that each foe counts once.
+     counted: BTreeSet<String>,
+     used: BTreeMap<u32, u64>,
+@@ -1967,6 +1969,8 @@ impl Stay {
+                     });
+                     if is_running && place.hp == 100 {
+                         foe.run = Some(Run::new(t, Some(first)));
++                    } else if place.f && !is_after_us && place.hp == 100 {
++                        foe.used_a_skill = Some(first);
+                     }
+                 } else {
+                     // Only its first way counts
+@@ -1990,6 +1994,19 @@ impl Stay {
+             } else if is_running && foe.run.is_none() {
+                 foe.run = Some(Run::new(t, None));
+             }
++            // Some keep up spirits and preparations while nobody is there. If it stands there in peace afterwards, that is its place
++            let is_over = !place.f || is_quick || foe.is_disturbed;
++            if let Some(first) = foe.used_a_skill.take_if(|_| is_over)
++                && !foe.is_disturbed
++                && !is_quick
++                && distance((first.x, first.y), here) <= STEP
++            {
++                let place = (first.model, first.x, first.y);
++                self.running.retain(|it| (it.model, it.x, it.y) != place);
++                foe.spawn = Some(self.spawns.len());
++                self.spawn_of.insert(who, self.spawns.len());
++                self.spawns.push(FoeLog::new(first, foe.placed_at));
++            }
+             let is_patrol = |run: &mut Run| !is_running || t - run.since >= QUIET_RUN;
+             if let Some(run) = foe.run.take_if(is_patrol) {
+                 if let Some(first) = run.first {
+diff --git a/crates/gw-record/tests/world.rs b/crates/gw-record/tests/world.rs
+index 43bcea03..cc4d59c1 100644
+--- a/crates/gw-record/tests/world.rs
++++ b/crates/gw-record/tests/world.rs
+@@ -978,6 +978,24 @@ fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
+     assert!(away.speed.is_empty(), "{away:?}");
+ }
+ 
++/// In a recording of Tahnnakai Temple, 7 of 124 foes kept up spirits and preparations when they came into sight.
++#[test]
++fn a_foe_that_used_a_skill_far_away_when_it_was_first_seen_has_its_place() {
++    let home = Home::new("preparation");
++    let lines = ARRIVED.to_owned()
++        + &foe(0, 7, 5, r#""x":4000,"y":0,"f":true"#)
++        + &foe(0, 8, 6, r#""x":0,"y":4000,"f":true"#)
++        + &foe(0, 9, 7, r#""x":0,"y":-1000,"f":true"#)
++        + r#"{"t":3000,"is":"places","all":[{"a":7,"x":4000,"y":0,"hp":100},{"a":8,"x":0,"y":3000,"hp":100},{"a":9,"x":0,"y":-1000,"hp":100}]}
++"#;
++    home.add(1, &lines);
++    // The second one had gone somewhere else, and the third one fought the player
++    let places = "SELECT seen_foe AS model, x, y FROM spawn";
++    assert_eq!(home.sql(places), "model\tx\ty\n5\t4000\t0");
++    let running = "SELECT seen_foe AS model FROM running_foe ORDER BY model";
++    assert_eq!(home.sql(running), "model\n6\n7");
++}
++
+ #[test]
+ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
+     let home = Home::new("anew").with_our_database();
