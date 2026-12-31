@@ -28,7 +28,7 @@ use gw_record::{
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
-mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
+mcp world [RECORDING... [--spots] | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
 mcp ground-maps [FOLDER]
 mcp find-ground GW_DAT ROUTES
@@ -54,7 +54,8 @@ mcp simulated [N]
   skills       saves all skills of the game to data/skills.json
   world        shows what these recordings from logs/recordings would add to the database world/world.db, and with --save
                adds it. --all takes all that are not in yet. --again forgets what it knew from recordings and reads all of
-               them again, for after an update. Without any of them it shows what is known and what is missing.
+               them again, for after an update. --spots takes only where the party fought and died and where loot lay, for
+               the heatmaps, also from recordings whose foes do not belong into it. Without any of them it shows what is known and what is missing.
                Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
   ground       reads all ground and its heights from the file Gw.dat of the game, and shows how it fits to what was
                recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
@@ -128,6 +129,8 @@ enum Task {
 enum Which {
     None,
     These(Vec<PathBuf>),
+    /// Only where the party fought and died in them, and where loot lay.
+    Spots(Vec<PathBuf>),
     /// All that are not in yet.
     New,
     /// All, and what they told before is forgotten.
@@ -229,18 +232,21 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
 
 fn world_task(arguments: impl Iterator<Item = String>) -> Option<Task> {
     let (mut files, mut folder, mut is_saved) = (Vec::new(), None, false);
-    let mut all = None;
+    let (mut all, mut only_spots) = (None, false);
     for argument in arguments {
         match argument.as_str() {
             "--save" => is_saved = true,
             "--all" if all.is_none() => all = Some(Which::New),
             "--again" if all.is_none() => all = Some(Which::Again),
+            "--spots" => only_spots = true,
             text if text.ends_with(".jsonl") => files.push(PathBuf::from(text)),
             text if text.starts_with("--") || folder.is_some() => return None,
             text => folder = Some(PathBuf::from(text)),
         }
     }
     let which = match (all, files.is_empty()) {
+        (None, false) if only_spots => Which::Spots(files),
+        _ if only_spots => return None,
         (Some(all), true) => all,
         (None, false) => Which::These(files),
         (None, true) if !is_saved => Which::None,
@@ -379,6 +385,7 @@ fn gather(home: &Path, which: Which, is_saved: bool) -> std::result::Result<(), 
             return Ok(());
         }
         Which::These(files) => world::add(home, &files, is_saved)?,
+        Which::Spots(files) => world::add_spots(home, &files, is_saved)?,
         Which::New => world::add(home, &world::recordings(home)?, is_saved)?,
         Which::Again => world::add_again(home, is_saved)?,
     };

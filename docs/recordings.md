@@ -139,6 +139,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `wiki_npc` and those that begin with `wiki_npc_` | From the wiki: each NPC once, with what it does, the maps it is on, what one can get from it for what, and its quests. Prices that change, those of traders, are not in there, and neither is where it stands |
 | `wiki_item`, `wiki_drop` | From the wiki: each item that a foe drops, or that an NPC sells, makes, gives or wants, and which kind of foe drops it. How often is not known, and every foe can also drop gold, runes and usual weapons. Who trades an item is in `wiki_npc_ware` and `wiki_npc_ware_cost`, by the same name |
 | `seen_run`, `seen_run_drop` | Recorded: each stay in hard mode in which foes of an area died, with its time until the last of them died, the coins and how many white, blue, purple, gold and green items lay on the ground. Which items they were is not in here |
+| `seen_stay`, `seen_spot` | Recorded, for the heatmaps of the website: where on a map somebody of the party died, how long it fought in each square of 250, and where coins and items of each rarity lay. For each stay by itself, in both modes and also in missions, without names and times |
 | `wiki_picture` | From the wiki: the name of the picture on the page of a foe, an animal or an NPC. The picture itself is not there |
 | `wiki_npc_skill`, `wiki_npc_rank`, `ally_must_live` | From the wiki: with which skills and ranks an NPC fights, by quest, map or level, and in which missions one of them has to live. `npc.goes_along` tells who followed the player in a recording, or was put next to the player by the game. Whoever was only there for a cutscene is left out, as far as that can be seen (decision 869). `npc_way` has the points between which a guard walks or runs back and forth, or the part of the way of a caravan that was seen, and `npc.patrol_speed` how fast. The simulation puts them on the map as allies |
 | `wiki_quest` and those that begin with `wiki_quest_` | From the wiki: each quest once, with whether it is a main quest (`Primary quest`), what it takes (profession, character, level, hero), the quests before and after it, what one has to do, and the reward. `wiki_npc_quest` has who gives it, by the same name. Missions are in it too |
@@ -166,6 +167,9 @@ cargo run -p mcp --release -- world "logs/recordings/2026-12-23_21-54-00.806_Man
 Several files can be named. `--all` takes all that are not in yet, and `--again` works out everything anew, for after an update that
 reads recordings better: what is from the wiki stays, and nothing is changed if a recording is gone. Without any of them, `world`
 shows what is known and what is missing for each foe. The game does not have to run.
+
+`--spots` only finds out where the party of the named recordings fought and died and where loot lay, for the heatmaps of the website, and changes nothing
+else in the database. New recordings bring it by themselves, so it is only for old ones.
 
 With `--save` it also writes `logs/visits/<number> <name>.json`: each visit of the map by itself, with the way of the player, and the
 first place and the way of each foe until the fight. It is for drawing maps, and is made again from the recordings if it is deleted.

@@ -12,7 +12,7 @@ use crate::entry::{Place, Playing, Side, What, Worn};
 /// The names of hits that take health.
 const HARMS: [&str; 3] = ["damage", "critical", "armor_ignoring"];
 /// Milliseconds without a hit after which a fight is over.
-const CALM: u64 = 8_000;
+pub(super) const CALM: u64 = 8_000;
 /// Milliseconds after a hit in which the places of the heroes are those of a fight.
 const JUST_NOW: u64 = 2_000;
 /// Milliseconds between the beginning of a skill and its recharge. After more, it was used another time.
@@ -21,6 +21,11 @@ const LONGEST_USE: u64 = 10_000;
 const NO_END: u64 = 10_000_000;
 /// So many times less than the most usual maximum energy, and it still counts as often.
 const OFTEN: u32 = 3;
+
+/// Whether a hit takes health. Others tell of heals, energy or casting times, and are no fight.
+pub(super) fn is_harm(name: Option<&str>, part: f32) -> bool {
+    part < 0.0 && name.is_some_and(|it| HARMS.contains(&it))
+}
 
 /// What a member of the party plays: whether it is a hero, its professions, and its skills.
 type Bar = (bool, Option<String>, Option<String>, Vec<u32>);
@@ -153,15 +158,13 @@ impl Party {
             What::Morale { member, percent } => {
                 self.morale.insert(*member, *percent);
             }
-            // Others tell of heals, energy or casting times, and are no fight
             What::Hit {
                 agent,
                 by,
                 name,
                 part,
                 ..
-            } if *part < 0.0
-                && name.as_ref().is_some_and(|it| HARMS.contains(&it.as_str()))
+            } if is_harm(name.as_deref(), *part)
                 && self.foes.contains(agent) != self.foes.contains(by) =>
             {
                 self.hears_hit(t);

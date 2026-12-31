@@ -10,6 +10,7 @@ use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::party::Party;
 use super::runs::Haul;
+use super::spots::Spots;
 use super::{
     ARRIVING, EDGE_OF_SIGHT, JUMP, MOMENT, MOST_POINTS, PATROL, Point, QUIET_RUN, STEP, WALKING,
     distance,
@@ -117,6 +118,7 @@ pub(super) struct Met {
     pub animals: Animals,
     pub party: Party,
     pub haul: Haul,
+    pub spots: Spots,
     /// The player, and where that is.
     me: Option<(u32, Option<(i32, i32)>)>,
     npcs: BTreeMap<u32, Person>,
@@ -255,6 +257,7 @@ impl Met {
             animals: Animals::default(),
             party: Party::default(),
             haul: Haul::default(),
+            spots: Spots::default(),
             me: None,
             npcs: BTreeMap::new(),
             gone: Vec::new(),
@@ -267,6 +270,7 @@ impl Met {
         self.animals.hears(what);
         self.party.hears(t, what);
         self.haul.hears(t.saturating_sub(self.began), what);
+        self.spots.hears(t, what);
         match what {
             What::Seen {
                 agent,

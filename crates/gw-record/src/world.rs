@@ -41,6 +41,7 @@ mod party;
 mod pets;
 mod runs;
 mod skills;
+mod spots;
 mod sql;
 mod wiki_npcs;
 
@@ -294,6 +295,8 @@ pub struct Added {
     pub parties: usize,
     /// Runs in hard mode of which the time and the loot are new.
     pub runs: usize,
+    /// Stays of which it is new where the party fought and died, and where loot lay.
+    pub stays: usize,
     /// One line for each map with new visits or new ground: what it had before and has then.
     pub maps: Vec<String>,
     /// Recordings that cannot be read, and why.
@@ -304,7 +307,7 @@ impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals, the party of {} visits, the loot of {} runs",
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals, the party of {} visits, the loot of {} runs, the spots of {} stays",
             self.visits,
             self.new_groups,
             self.new_kinds,
@@ -312,7 +315,8 @@ impl std::fmt::Display for Added {
             self.new_doors,
             self.new_animals,
             self.parties,
-            self.runs
+            self.runs,
+            self.stays
         )?;
         for map in &self.maps {
             write!(out, "\n  {map}")?;
@@ -511,6 +515,24 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
     world.finish(added, save)
 }
 
+/// Adds only where the party fought and died, and where loot lay: also of recordings that are in the database already, or of which the
+/// foes do not belong into it. `save` as in [`add`].
+pub fn add_spots(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
+    let world = World::open(home)?;
+    let mut added = Added::default();
+    for recording in recordings {
+        match stays(recording) {
+            Ok((_, met)) => {
+                for mut met in met {
+                    world.add_spots(&mut met, &mut added)?;
+                }
+            }
+            Err(error) => added.left_out.push(error),
+        }
+    }
+    world.finish(added, save)
+}
+
 /// Reads all recordings again, after a change in how they are understood. What was written by hand stays. Fails, and changes
 /// nothing, if a visit would be lost because its recording is gone or cannot be read. `save` as in [`add`].
 pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
@@ -546,8 +568,10 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
         .said()?;
     // The others stay, because some runs are known without a visit that would be missed
     for stay in &all {
-        let sql = "DELETE FROM seen_run WHERE recording = ?";
-        world.db.execute(sql, [&stay.visit.id]).said()?;
+        for table in ["seen_run", "seen_stay"] {
+            let sql = format!("DELETE FROM {table} WHERE recording = ?");
+            world.db.execute(&sql, [&stay.visit.id]).said()?;
+        }
     }
     let mut added = Added::default();
     for stay in all {
@@ -1199,6 +1223,7 @@ impl World {
                 .add(&self.db, met.map, met.name.as_deref(), &met.visit)
                 .said()?,
         );
+        self.add_spots(&mut met, added)?;
         if self.numbers_only.contains(&met.visit) {
             return Ok(());
         }
@@ -1207,6 +1232,13 @@ impl World {
             .add(&self.db, met.map, met.name.as_deref(), &met.visit)
             .said()?;
         added.npcs += self.npcs.add(&self.db, met).said()?;
+        Ok(())
+    }
+
+    fn add_spots(&self, met: &mut Met, added: &mut Added) -> Answer<()> {
+        let spots = std::mem::take(&mut met.spots);
+        let is_new = spots.add(&self.db, met.map, met.name.as_deref(), &met.visit);
+        added.stays += usize::from(is_new.said()?);
         Ok(())
     }
 

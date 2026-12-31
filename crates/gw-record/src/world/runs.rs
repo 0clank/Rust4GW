@@ -18,13 +18,13 @@ const NAMES: [(&str, &str); 5] = [
     ("RARITY_GREEN", "green"),
 ];
 
-fn name_of(rarity: u32) -> Option<&'static str> {
+pub(super) fn name_of(rarity: u32) -> Option<&'static str> {
     let is_it = |name: &str| RARITIES.id(name).is_some_and(|id| id.0 == rarity);
     let mut names = NAMES.iter();
     names.find(|(name, _)| is_it(name)).map(|(_, name)| *name)
 }
 
-fn is_coins(kind: u32) -> bool {
+pub(super) fn is_coins(kind: u32) -> bool {
     ITEM_TYPES
         .id("TYPE_MONEY")
         .is_some_and(|money| money.0 == kind)
