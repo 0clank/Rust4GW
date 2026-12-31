@@ -88,7 +88,20 @@ let read: { knows: Knows; until: number; made: Promise<OurCollection[]> } | null
 /** Those that have at least one team. */
 export function ourCollections(knows: Knows, now = Date.now()): Promise<OurCollection[]> {
   if (read?.knows === knows && read.until > now) return read.made;
-  const made = Promise.all(WANTED.map((it) => make(knows, it))).then((all) => all.filter((it) => it.about.teams.length > 0));
+  // What we have measured is there without the leaderboards too
+  let failed: unknown = null;
+  const all: Knows = {
+    ...knows,
+    board: (place) =>
+      knows.board(place).catch((error: unknown) => {
+        failed ??= error;
+        return null;
+      }),
+  };
+  const made = Promise.all(WANTED.map((it) => make(all, it))).then((all) => {
+    if (failed) console.error("Our collections are without the leaderboards:", failed);
+    return all.filter((it) => it.about.teams.length > 0);
+  });
   read = { knows, until: now + FRESH, made };
   made.catch(() => (read = null));
   return made;

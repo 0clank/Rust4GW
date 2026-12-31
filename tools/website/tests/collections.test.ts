@@ -232,7 +232,8 @@ test("ours have the best team for each map that somebody has played, and name th
   const measured = await measuredFor(known);
   const knows: Knows = {
     file: async <K extends keyof Files>(name: K) => files[name as "maps"] as Files[K],
-    board: async () => null,
+    // Without the leaderboards there is still what we have measured
+    board: async () => Promise.reject(new Error("The database does not answer.")),
     overall: async () => ({ maps: [], ranked: [] }),
     game: async () => game,
     known: async () => known,
