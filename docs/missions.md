@@ -147,6 +147,8 @@ The wiki does not say what happens to skills that were recharging. Here they are
 2. Read its page in the wiki. The goals, the gates and what comes when are there. The wiki counts where the two disagree.
 3. Write both files, and name in `sources` what is from where. `cargo test -p mcp missions` checks them.
 4. Simulate it with the team of the recording, and compare the times of the steps.
+5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
+   `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
 ## How the seven play out
 

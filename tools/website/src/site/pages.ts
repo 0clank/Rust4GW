@@ -33,7 +33,7 @@ const ALL = [
     name: "Community",
     tools: [
       { key: "today", name: "Today", what: "Zaishen mission, bounty and vanquish of today" },
-      { key: "leaderboard", name: "Leaderboard", what: "The best teams overall and on each map" },
+      { key: "leaderboard", name: "Leaderboard", what: "The best teams overall, on each map and in each mission" },
       { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },
       { key: "teams", name: "Teams", what: "Whole teams of other players, with stars" },
       { key: "campaign", name: "Campaign", what: "Every main quest and mission, step by step" },

@@ -6,7 +6,7 @@ import type { Knows } from "../server/knows";
 import { measuredFor, overallOf, standings } from "../server/overall";
 import { preparedFiles } from "../server/prepared";
 import { todayOf } from "../server/today";
-import { loadMeasured } from "../src/measured/measured";
+import { loadMeasured, loadTeams } from "../src/measured/measured";
 import type { Files } from "../src/site/data";
 import { placeOf } from "../src/today/places";
 import { beginOf, dayAfter, endOf, isDay, questDay, questsOf, ROTATIONS, ZAISHEN } from "../src/today/rotation";
@@ -28,7 +28,7 @@ beforeAll(async () => {
     },
     game: async () => game,
     known: () => knownFor(game),
-    measured: async (map) => (await loadMeasured(map)) ?? null,
+    measured: loadTeams,
     tested: async (id) => (await measuredFor(await knownFor(game))).teams.get(id)?.team,
   };
 }, 120_000);
@@ -103,6 +103,15 @@ test("a quest has the best team of its map, and the best one overall where nobod
   expect(mission).toMatchObject({ name: "Boreas Seabed", map: { slug: "boreas-seabed-mission" }, page: "/campaign/boreas-seabed", isPlayable: false, team: { isFromHere: false } });
   expect(bounty).toMatchObject({ name: "Rotscale", where: "Majesty's Rest", isAboutRight: true, targets: [{ slug: "rotscale", profession: "necromancer" }] });
   expect(bounty!.marks).toHaveLength(1);
+});
+
+test("a mission that we simulate has the best team of this mission, and not one for the map around it", async () => {
+  let day = "2027-01-01";
+  while (questsOf(day).mission !== "Zen Daijun") day = dayAfter(day);
+  const [mission] = (await todayOf(knows, day)).quests;
+  const measured = (await loadTeams("zen-daijun", "hard"))!.teams[0]!;
+  expect(mission).toMatchObject({ map: { id: 213, slug: "zen-daijun" }, isPlayable: true, team: { isFromHere: true, mode: "hard", result: { runs: measured.runs, cleared: measured.cleared } } });
+  expect(mission!.team!.members).toHaveLength(measured.classes.length);
 });
 
 test("says how long the quests are there and where they are", () => {

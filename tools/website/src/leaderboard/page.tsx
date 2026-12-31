@@ -18,10 +18,11 @@ import { BestTeams } from "./best";
 import { PlaceBoard } from "./board";
 import { askPlaces } from "./calls";
 import type { Place, PlaceRow } from "./leaderboard";
+import { MissionsPage } from "./missions";
 import { PlacesList } from "./places";
-import { ALL_PLACES, linkToPlaces, slugOfPlace } from "./words";
+import { ALL_PLACES, linkToPlaces, MISSIONS, slugOfPlace } from "./words";
 
-/** `slug` is the part of the address for one place, "maps" for all of them, and `undefined` for the best teams overall. */
+/** `slug` is the part of the address for one place, "maps" for all of them, "missions" for the missions, and `undefined` for the best teams overall. */
 export function LeaderboardPage({ slug }: { slug: string | undefined }) {
   const { files, failed } = useFiles("maps");
   const [game, setGame] = useState<Game | null>(null);
@@ -41,6 +42,7 @@ export function LeaderboardPage({ slug }: { slug: string | undefined }) {
   }
   const { maps } = files.maps;
   if (slug === ALL_PLACES) return <All game={game} maps={maps} />;
+  if (slug === MISSIONS) return <MissionsPage game={game!} maps={maps} />;
   return slug ? <One slug={slug} game={game!} maps={maps} /> : <BestTeams game={game!} maps={maps} />;
 }
 

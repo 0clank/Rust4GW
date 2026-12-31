@@ -172,6 +172,12 @@ test("the best teams overall come by size, with where they are good", async () =
   expect(data[0].members).toHaveLength(6);
   expect(data[0].maps.map((it: { map: string }) => it.map)).toContain("haiju-lagoon");
   expect(data[0].page).toMatch(/^https:\/\/builds\.example\.com\/leaderboard\?size=6&mode=hard&team=\w+$/);
+  const missions = await get("/best-teams?on=missions&limit=1");
+  expect(missions.data[0].page).toMatch(/\/leaderboard\/missions\?size=8&mode=hard&team=\w+$/);
+  const rows = (await get("/leaderboards?mode=hard&limit=100")).data as { place: string; isMission: boolean }[];
+  const isMission = new Map(rows.map((it) => [it.place, it.isMission]));
+  expect(missions.data[0].maps.every((it: { map: string }) => isMission.get(it.map))).toBe(true);
+  expect(isMission.get("wajjun-bazaar")).toBe(false);
   expect((await ask("/best-teams?size=5")).status).toBe(400);
 });
 

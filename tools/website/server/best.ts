@@ -28,13 +28,13 @@ export async function bestTeams(knows: Knows, game: Game, { slug, ...place }: Pl
   });
   const placed = (await Promise.all(found)).flat();
   const map = game.facts.maps.find((it) => it.id === place.map && !it.farm);
-  if (placed.length > 0 || place.farm || place.mode !== "hard" || !map) return placed;
-  const [known, measured] = await Promise.all([knows.known(), knows.measured(slug)]);
+  if (placed.length > 0 || place.farm || !map) return placed;
+  const [known, measured] = await Promise.all([knows.known(), knows.measured(slug, place.mode)]);
   const teams = new Map(teamsFor(known, map, place.mode).map((it) => [it.key, it.team]));
   return (measured?.teams ?? [])
     .flatMap((it) => {
       const team = teams.get(it.key);
-      return team ? [{ name: shortOf(it.name), team, result: it, link: linkTo("team-finder", null, { map: slug, mode: "hard" }) }] : [];
+      return team ? [{ name: shortOf(it.name), team, result: it, link: linkTo("team-finder", null, { map: slug, mode: place.mode }) }] : [];
     })
     .slice(0, most);
 }

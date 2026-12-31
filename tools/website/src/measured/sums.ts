@@ -1,8 +1,8 @@
 // What the runs on a map come to: those of one team in the vanquish guide, and those of all known teams in scripts/measure.
 
-import { isStranded, type Death, type OfSkill, type Run } from "../build-editor/runs";
+import { isStranded, type Death, type Mission, type OfSkill, type Run } from "../build-editor/runs";
 import type { Group } from "../site/data";
-import type { Danger, MeasuredFoe, MeasuredMap, MeasuredTeam, Share } from "./measured";
+import type { Danger, Lost, MeasuredFoe, MeasuredMap, MeasuredMission, MeasuredTeam, Share } from "./measured";
 import { better } from "./results";
 
 /** What is kept of a simulated run. */
@@ -21,6 +21,8 @@ export interface Kept {
   way: [number, number][];
   /** The player was dead and nobody could help: build-editor/runs.ts. */
   isStranded?: boolean;
+  /** Only of a mission. Times are in seconds. */
+  mission?: Pick<Mission, "won" | "lost">;
 }
 
 export interface PlayedTeam {
@@ -35,7 +37,7 @@ export interface PlayedTeam {
 const pointsOf = (skills: Record<string, OfSkill>, what: (it: OfSkill) => number) => Object.values(skills).reduce((sum, it) => sum + what(it), 0);
 
 /** Without all that only a page about one run shows. */
-export function keptOf({ seed, error, seconds, killed, left, members, fights, kinds, shrines, looks }: Run): Kept {
+export function keptOf({ seed, error, mission, seconds, killed, left, members, fights, kinds, shrines, looks }: Run): Kept {
   return {
     seed,
     error,
@@ -57,6 +59,7 @@ export function keptOf({ seed, error, seconds, killed, left, members, fights, ki
     })),
     way: looks.at.map(([x, y]) => [Math.round(x), Math.round(y)]),
     ...(isStranded({ error, looks }) ? { isStranded: true } : {}),
+    ...(mission ? { mission: { won: mission.won, lost: mission.lost } } : {}),
   };
 }
 
@@ -70,7 +73,10 @@ const STRAIGHT = 60;
 const sum = (all: number[]) => all.reduce((sum, it) => sum + it, 0);
 const mean = (all: number[]) => sum(all) / Math.max(1, all.length);
 const digits = (value: number, digits: number) => Number(value.toFixed(digits));
-const isCleared = (run: Kept) => run.error === null && run.left === 0;
+/** A mission is won with foes left, and then the time is that of the end. */
+export const isCleared = ({ mission, error, left }: Kept) => (mission ? mission.won !== null : error === null && left === 0);
+const secondsOf = ({ mission, seconds }: Kept) => mission?.won ?? seconds;
+const leftOf = ({ mission, left }: Kept) => (mission ? 0 : left);
 const deathsIn = (run: Kept) => sum(run.members.map((it) => it.deaths));
 
 class Counter {
@@ -95,8 +101,8 @@ export function sumOfTeam({ key, name, classes, from, runs }: PlayedTeam): Measu
     runs: runs.length,
     cleared: cleared.length,
     deaths: digits(mean(runs.map(deathsIn)), 1),
-    seconds: cleared.length > 0 ? Math.round(mean(cleared.map((it) => it.seconds))) : null,
-    left: Math.round(mean(runs.map((it) => it.left))),
+    seconds: cleared.length > 0 ? Math.round(mean(cleared.map(secondsOf))) : null,
+    left: Math.round(mean(runs.map(leftOf))),
   };
 }
 
@@ -176,9 +182,14 @@ export function thinned(way: [number, number][], most = STRAIGHT): [number, numb
   return [...thinned(way.slice(0, far + 1), most).slice(0, -1), ...thinned(way.slice(far), most)];
 }
 
-export function sumOfMap(map: number, party: number, played: PlayedTeam[], groups: readonly Group[], nameOf: (skill: number) => string): MeasuredMap {
+/** The best one first. */
+function sorted(played: PlayedTeam[]): { team: PlayedTeam; sum: MeasuredTeam }[] {
   const teams = played.filter((it) => it.runs.length > 0).map((it) => ({ team: it, sum: sumOfTeam(it) }));
-  teams.sort((a, b) => better(a.sum, b.sum) || a.sum.key.localeCompare(b.sum.key));
+  return teams.sort((a, b) => better(a.sum, b.sum) || a.sum.key.localeCompare(b.sum.key));
+}
+
+export function sumOfMap(map: number, party: number, played: PlayedTeam[], groups: readonly Group[], nameOf: (skill: number) => string): MeasuredMap {
+  const teams = sorted(played);
   const runs = teams.flatMap((it) => it.team.runs);
   const isPart = runs.every((it) => !isCleared(it)) && runs.filter((it) => it.wipes === 0).length * 2 > runs.length;
   const whole = (teams[0]?.team.runs ?? []).filter(isCleared).sort((a, b) => a.seconds - b.seconds);
@@ -191,6 +202,16 @@ export function sumOfMap(map: number, party: number, played: PlayedTeam[], group
     way: thinned(whole[0]?.way ?? []),
     dangers: dangersOf(runs, groups, nameOf),
   };
+}
+
+/** The bot gives up after some time, or once the player is dead and nobody can help. The mission itself would go on. */
+const whyLost = ({ mission, isStranded }: Kept) => mission?.lost?.why ?? (isStranded ? "you died, and nobody could resurrect you" : "it took too long");
+export function sumOfMission(place: Pick<MeasuredMission, "map" | "slug" | "mode" | "party">, played: PlayedTeam[]): MeasuredMission {
+  const teams = sorted(played);
+  const runs = teams.flatMap((it) => it.team.runs);
+  const failed = Map.groupBy(runs.filter((it) => !isCleared(it)), whyLost);
+  const lost = [...failed].map(([why, all]): Lost => [why, all.length, Math.round(mean(all.map((it) => it.mission?.lost?.at ?? it.seconds)))]);
+  return { ...place, runs: runs.length, teams: teams.map((it) => it.sum), lost: lost.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
 }
 
 /** Which kinds of foes killed how many on which map, by the runs of all teams. */

@@ -4,7 +4,7 @@ import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
 import { useEffect, useState, type ReactNode } from "react";
-import { linkToPlaces, sharesOf, tenths } from "../leaderboard/words";
+import { linkToMissions, linkToPlaces, sharesOf, tenths } from "../leaderboard/words";
 import { Classes } from "../measured/maps";
 import { Bar } from "../site/bar";
 import { Dots, StillMap } from "../site/board";
@@ -176,7 +176,7 @@ function Quest({ of }: { of: QuestOfDay }) {
           </a>
         ))}
       </div>
-      {team && (team.isFromHere ? <TeamHere of={team} kind={kind} /> : <TeamOverall of={team} why={whyNone(of)} />)}
+      {team && (team.isFromHere ? <TeamHere of={team} kind={kind} /> : <TeamOverall of={team} kind={kind} why={whyNone(of)} />)}
     </section>
   );
 }
@@ -185,10 +185,10 @@ const Elites = ({ of }: { of: Target }) =>
   of.elites.map((it) => <SkillTile key={it.name} name={it.name} profession={it.profession} elite title={`${it.name}, its elite skill`} />);
 
 /** Why there is no team of this very map. */
-const whyNone = ({ isPlayable }: QuestOfDay): ReactNode =>
+const whyNone = ({ kind, isPlayable }: QuestOfDay): ReactNode =>
   isPlayable ? (
     <>
-      Nobody has simulated enough runs here yet. <a href={linkToPlaces("hard")}>Help simulate</a>
+      Nobody has simulated enough runs here yet. <a href={kind === "mission" ? linkToMissions("hard") : linkToPlaces("hard")}>Help simulate</a>
     </>
   ) : (
     <>
@@ -220,9 +220,9 @@ function TeamHere({ of: { name, mode, result, link, members }, kind }: { of: Tea
   );
 }
 
-const TeamOverall = ({ of: { name, link, members }, why }: { of: TeamOfDay; why: ReactNode }) => (
+const TeamOverall = ({ of: { name, link, members }, kind, why }: { of: TeamOfDay; kind: QuestOfDay["kind"]; why: ReactNode }) => (
   <div className="team-of-day">
-    <h3>Best team on other maps</h3>
+    <h3>{kind === "mission" ? "Best team in other missions" : "Best team on other maps"}</h3>
     <a href={link}>
       <b>{name}</b>
       <Sign of="right" size={14} />

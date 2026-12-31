@@ -12,7 +12,7 @@ import { Sign } from "../site/ui";
 import { amount, clock, count } from "../site/words";
 import { Help } from "./help";
 import type { PlaceRow } from "./leaderboard";
-import { linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, sharesOf, tenths } from "./words";
+import { linkToMissions, linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, sharesOf, tenths } from "./words";
 
 type Row = PlaceRow & { name: string; region: string | null; campaign: string | null; kind: Kind };
 type Kind = keyof typeof KINDS;
@@ -26,14 +26,17 @@ export const Share = ({ of }: { of: Pick<NonNullable<PlaceRow["best"]>, "result"
     </span>
   );
 
-/** Between the best teams overall and those of each map. */
-export const Ways = ({ at, mode }: { at: "best" | "maps"; mode: Mode }) => (
+/** Between the best teams overall, those of each map, and the missions. */
+export const Ways = ({ at, mode }: { at: "best" | "maps" | "missions"; mode: Mode }) => (
   <nav className="ways" aria-label="Leaderboards">
     <a href={linkTo("leaderboard", null, { mode })} aria-current={at === "best" ? "page" : undefined}>
       Best overall
     </a>
     <a href={linkToPlaces(mode)} aria-current={at === "maps" ? "page" : undefined}>
       By map
+    </a>
+    <a href={linkToMissions(mode)} aria-current={at === "missions" ? "page" : undefined}>
+      Missions
     </a>
   </nav>
 );

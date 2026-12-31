@@ -1,10 +1,11 @@
 // The best teams overall, whatever the map: teams of the same size are compared on all maps for as many people. On each map the best one has
-// 100 points, and whoever needs twice as long has 50. What a death and a failed run cost is in measured/results.ts.
+// 100 points, and whoever needs twice as long has 50. What a death and a failed run cost is in measured/results.ts. The missions have lists of
+// their own, which are made in the same way.
 
 import type { GameMap } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
 import { mostOn } from "../measured/known";
-import { costOfAll, mean, type Result } from "../measured/results";
+import { costOfAll, mean, pricesOfMission, type Result } from "../measured/results";
 import { LEAST_RUNS, type Placed } from "./leaderboard";
 
 export const SIZES = [8, 6, 4] as const;
@@ -13,11 +14,15 @@ const sizeFor = (people: number): Size => (people <= 4 ? 4 : people <= 6 ? 6 : 8
 export const sizeOf = ({ members }: { members: readonly unknown[] }) => sizeFor(members.length);
 export const sizeOfPlace = (place: Pick<GameMap, "party">) => sizeFor(mostOn(place));
 
-/** Nobody can clear a map of which a part is missing. Missions and farms are won in another way. */
-export const isForAll = ({ farm, isMission, onlyPart }: GameMap) => !farm && !isMission && !onlyPart;
+/** On what teams are compared: on the maps that one clears, or in missions. */
+export const FIELDS = ["maps", "missions"] as const;
+export type Field = (typeof FIELDS)[number];
+/** Where a place counts. Nobody can clear a map of which a part is missing, and a farm has its own team. */
+export const fieldOf = ({ farm, isMission, onlyPart }: GameMap): Field | null => (farm ? null : isMission ? "missions" : onlyPart ? null : "maps");
 
 /** One of the lists. */
 export interface Overall {
+  on: Field;
   size: Size;
   mode: Mode;
 }
@@ -31,11 +36,11 @@ function middle(all: number[]): number {
 }
 
 /** The points of all teams on one map, by their ids. Nothing if it is too early to compare them. */
-export function pointsOn(results: ReadonlyMap<string, Result>): Map<string, number> | null {
+export function pointsOn(results: ReadonlyMap<string, Result>, field: Field = "maps"): Map<string, number> | null {
   const all = [...results];
   const usual = middle(all.flatMap(([, it]) => it.seconds ?? []));
   if (all.length < LEAST_TEAMS || usual === 0) return null;
-  const costs = all.map(([id, result]) => ({ id, runs: result.runs, cost: Math.max(1, costOfAll(result, usual)) }));
+  const costs = all.map(([id, result]) => ({ id, runs: result.runs, cost: Math.max(1, costOfAll(result, usual, field === "missions" ? pricesOfMission(usual) : undefined)) }));
   // One lucky run is not what the others have to reach
   const sure = costs.filter((it) => it.runs >= LEAST_RUNS);
   const best = Math.min(...(sure.length > 0 ? sure : costs).map((it) => it.cost));
@@ -60,9 +65,9 @@ export interface Score {
 export const leastMaps = (maps: number) => Math.ceil(maps / 2);
 
 /** The best one first. A map on which a team has not played counts like its worst one, so that nobody gains by leaving out what is hard. */
-export function ranked(maps: readonly { map: number; results: ReadonlyMap<string, Result> }[]): { maps: number[]; scores: Score[] } {
+export function ranked(maps: readonly { map: number; results: ReadonlyMap<string, Result> }[], field: Field = "maps"): { maps: number[]; scores: Score[] } {
   const counting = maps.flatMap(({ map, results }) => {
-    const points = pointsOn(results);
+    const points = pointsOn(results, field);
     return points ? [{ map, results, points }] : [];
   });
   const ids = new Set(counting.flatMap(({ results }) => [...results.keys()]));

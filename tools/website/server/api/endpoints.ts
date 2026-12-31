@@ -4,7 +4,7 @@
 import { z } from "zod";
 import type { Facts, Skill } from "../../src/build-editor/facts.ts";
 import type { Board, Place, PlaceRow } from "../../src/leaderboard/leaderboard.ts";
-import { SIZES, type Overall, type OverallBoard } from "../../src/leaderboard/overall.ts";
+import { FIELDS, SIZES, type Overall, type OverallBoard } from "../../src/leaderboard/overall.ts";
 import { linkToBest, nameOfPlace, slugOfPlace } from "../../src/leaderboard/words.ts";
 import { slugOf, type Files, type Floor, type FoeOf, type Group, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type QuestOf } from "../../src/site/data.ts";
 import { fileAddress, itemAddress, pictureAddress } from "../../src/site/wiki.ts";
@@ -135,9 +135,9 @@ const skillRow = (it: Skill): z.infer<typeof shapes.skillRow> => ({
   pveOnly: it.pveOnly,
   picture: pictureAddress(it.name),
 });
-const boardRow = ({ origin }: Asked, maps: readonly MapOf[], it: PlaceRow): z.infer<typeof shapes.boardRow> => {
+const boardRow = ({ origin }: Asked, maps: readonly MapOf[], missions: ReadonlySet<number>, it: PlaceRow): z.infer<typeof shapes.boardRow> => {
   const place = slugOfPlace(it, maps);
-  return { place, name: it.farm ?? nameOfPlace(it, maps), map: it.map, mode: it.mode, kind: it.farm ? "farm" : "map", runs: it.runs, teams: it.teams, page: `${origin}/leaderboard/${place}?mode=${it.mode}` };
+  return { place, name: it.farm ?? nameOfPlace(it, maps), map: it.map, mode: it.mode, kind: it.farm ? "farm" : "map", isMission: !it.farm && missions.has(it.map), runs: it.runs, teams: it.teams, page: `${origin}/leaderboard/${place}?mode=${it.mode}` };
 };
 const tenth = (value: number) => Math.round(value * 10) / 10;
 /** What the members of a team have. Not who shares it or how it is called there: nothing about users is in here. */
@@ -145,6 +145,7 @@ const membersOf = (skills: readonly Skill[], members: Board["placed"][number]["m
   const names = new Map(skills.map((it) => [it.id, it.name]));
   return members.map((it) => ({ profession: it.profession, secondary: it.secondary, skills: it.skills.filter((id) => id !== 0).map((id) => ({ id, name: names.get(id) ?? "" })) }));
 };
+const missionsIn = (facts: Facts) => new Set(facts.maps.filter((it) => it.isMission).map((it) => it.id));
 async function placesIn({ from }: Asked): Promise<PlaceRow[]> {
   const all = await from.places();
   if (!all) throw new NotThere("There are no leaderboards at the moment.");
@@ -476,8 +477,9 @@ export const ENDPOINTS: readonly Endpoint[] = [
     shape: shapes.boardRow,
     example: "/leaderboards?mode=hard",
     async answer(asked, _, { mode }) {
-      const [all, { maps }] = await Promise.all([placesIn(asked), asked.from.file("maps")]);
-      return all.filter((it) => !mode || it.mode === mode).map((it) => boardRow(asked, maps, it));
+      const [all, { maps }, facts] = await Promise.all([placesIn(asked), asked.from.file("maps"), asked.from.facts()]);
+      const missions = missionsIn(facts);
+      return all.filter((it) => !mode || it.mode === mode).map((it) => boardRow(asked, maps, missions, it));
     },
   }),
   one({
@@ -489,7 +491,8 @@ export const ENDPOINTS: readonly Endpoint[] = [
     shape: shapes.board,
     example: "/leaderboards/wajjun-bazaar?mode=hard",
     async answer(asked, key, { mode }) {
-      const [all, { maps }, { skills }] = await Promise.all([placesIn(asked), asked.from.file("maps"), asked.from.facts()]);
+      const [all, { maps }, facts] = await Promise.all([placesIn(asked), asked.from.file("maps"), asked.from.facts()]);
+      const { skills } = facts;
       const place = all.find((it) => it.mode === mode && slugOfPlace(it, maps) === slugOf(key));
       const board = place && (await asked.from.board({ map: place.map, farm: place.farm, mode: place.mode }));
       if (!board) throw new NotThere(`"${key}" cannot be simulated in ${mode} mode.`);
@@ -503,21 +506,22 @@ export const ENDPOINTS: readonly Endpoint[] = [
         deaths: result.deaths,
         earlierVersion: isEarlier,
       }));
-      return { ...boardRow(asked, maps, place), best };
+      return { ...boardRow(asked, maps, missionsIn(facts), place), best };
     },
   }),
   list({
     path: "/best-teams",
     group: "Leaderboards",
-    what: "The best teams overall in our simulation, whatever the map",
+    what: "The best teams overall in our simulation, on all maps or in all missions",
     query: {
+      on: z.enum(FIELDS).default("maps").describe("What they are compared on"),
       size: z.enum(SIZES.map(String)).default("8").describe("How many people a team has"),
       mode: z.enum(["normal", "hard"]).default("hard").describe("Which mode"),
     },
     shape: shapes.bestTeam,
     example: "/best-teams?size=4",
-    async answer({ from, origin }, _, { size, mode }) {
-      const which: Overall = { size: SIZES.find((it) => `${it}` === size) ?? SIZES[0], mode };
+    async answer({ from, origin }, _, { on: field, size, mode }) {
+      const which: Overall = { on: field, size: SIZES.find((it) => `${it}` === size) ?? SIZES[0], mode };
       const [{ ranked }, { maps }, { skills }] = await Promise.all([from.overall(which), from.file("maps"), from.facts()]);
       return ranked.map(({ id, points, members, isHelped, result, on }, at) => ({
         rank: at + 1,

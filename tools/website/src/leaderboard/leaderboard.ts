@@ -68,6 +68,8 @@ export interface Placed {
   checked: number;
   /** The simulation has changed since then. */
   isEarlier: boolean;
+  /** We have played all of its runs ourselves, before any visitor: scripts/measure. */
+  isOurs?: true;
 }
 
 /** A team needs so many runs to be on a leaderboard, and the server has to play so many of them again. */
@@ -93,6 +95,8 @@ export interface Board {
   waiting: Placed[];
 }
 
+/** Where a browser can help: in one place, in all missions, or wherever it is needed most. */
+export type HelpAt = Pick<Place, "map" | "mode"> | "missions" | null;
 /** Runs for a browser that wants to help. */
 export interface Work extends Place {
   jobs: { team: Team; seed: number }[];

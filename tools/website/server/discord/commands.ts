@@ -3,7 +3,7 @@
 import { templateOf } from "../../src/build-editor/rules.ts";
 import { MODES, readTeam, type Mode, type Team } from "../../src/build-editor/team.ts";
 import type { Game } from "../../src/build-editor/numbers.ts";
-import { SIZES, type Overall } from "../../src/leaderboard/overall.ts";
+import { FIELDS, SIZES, type Overall } from "../../src/leaderboard/overall.ts";
 import { linkToBest, linkToPlaces, nameOfPlace, nameOfTeam, sharesOf, slugOfPlace, tenths } from "../../src/leaderboard/words.ts";
 import type { Result } from "../../src/measured/results.ts";
 import { slugOf, type FoeOf, type MapOf } from "../../src/site/data.ts";
@@ -114,7 +114,7 @@ async function placesIn(knows: Knows): Promise<{ places: PlaceName[]; maps: MapO
   return { places, maps, game };
 }
 
-const resultOf = (it: Result) => [`${sharesOf(it)} runs cleared`, ...(it.seconds ? [clock(it.seconds)] : []), `${tenths(it.deaths)} deaths in a run`].join(", ");
+const resultOf = (it: Result, isMission: boolean) => [`${sharesOf(it)} runs ${isMission ? "won" : "cleared"}`, ...(it.seconds ? [clock(it.seconds)] : []), `${tenths(it.deaths)} deaths in a run`].join(", ");
 
 function linesOf(game: Game, { members }: Team): string {
   const lines = members.map((it) => {
@@ -146,6 +146,7 @@ const team: Command = {
     const mode = [wanted, "hard", ...place.modes].flatMap((it) => place.modes.find((one) => one === it) ?? [])[0]!;
     const all = await bestTeams(knows, game, { map: place.map, farm: place.farm, mode, slug: place.slug }, SHOWN_TEAMS);
     const page = `${origin}/leaderboard/${place.slug}?mode=${mode}`;
+    const isMission = game.facts.maps.some((it) => it.id === place.map && it.isMission);
     const [best, ...others] = all;
     if (!best) return onlyYou(`Nobody has simulated enough teams for ${plain(place.name)} in ${mode} mode yet. You can change that: open the page, and let your browser help.`, [["Help simulate", page]]);
     return {
@@ -153,8 +154,8 @@ const team: Command = {
         {
           title: `${place.name}, ${mode} mode`.slice(0, 256),
           url: page,
-          description: `**${plain(best.name)}**: ${resultOf(best.result)}\n\n${linesOf(game, best.team)}`,
-          ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${plain(it.name)}](${origin}${it.link}): ${resultOf(it.result)}`).join("\n") }] } : {}),
+          description: `**${plain(best.name)}**: ${resultOf(best.result, isMission)}\n\n${linesOf(game, best.team)}`,
+          ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${plain(it.name)}](${origin}${it.link}): ${resultOf(it.result, isMission)}`).join("\n") }] } : {}),
           color: COLOR,
           footer: { text: "From our simulation, which is not the game itself. You can paste the codes into the game" },
         },
@@ -169,32 +170,33 @@ const team: Command = {
 const best: Command = {
   about: {
     name: "best",
-    description: "The best teams overall in our simulation, whatever the map",
+    description: "The best teams overall in our simulation, on all maps or in all missions",
     options: [
+      { type: TEXT, name: "on", description: "All maps if you choose nothing", choices: FIELDS.map((it) => ({ name: `All ${it}`, value: it })) },
       { type: TEXT, name: "people", description: "8 if you choose nothing", choices: SIZES.map((it) => ({ name: `${it} people`, value: `${it}` })) },
       { type: TEXT, name: "mode", description: "Hard mode if you choose nothing", choices: MODES.map((it) => ({ name: `${capital(it)} mode`, value: it })) },
     ],
   },
   suggest: async () => [],
-  async answer(knows, { people, mode: wanted }, origin) {
-    const which: Overall = { size: SIZES.find((it) => `${it}` === people) ?? SIZES[0], mode: wanted === "normal" ? "normal" : "hard" };
+  async answer(knows, { on, people, mode: wanted }, origin) {
+    const which: Overall = { on: on === "missions" ? on : "maps", size: SIZES.find((it) => `${it}` === people) ?? SIZES[0], mode: wanted === "normal" ? "normal" : "hard" };
     const [game, { maps, ranked }] = await Promise.all([knows.game(), knows.overall(which)]);
     const [first, ...others] = ranked.slice(0, SHOWN_TEAMS);
     const page = `${origin}${linkToBest(which)}`;
     const read = first && readTeam(game.basics, await knows.tested(first.id));
-    if (!read) return onlyYou(`Nobody has simulated enough teams of ${which.size} in ${which.mode} mode yet. You can change that: open the page, and let your browser help.`, [["Help simulate", page]]);
+    if (!read) return onlyYou(`Nobody has simulated enough teams of ${which.size} ${which.on === "missions" ? "for missions" : "on maps"} in ${which.mode} mode yet. You can change that: open the page, and let your browser help.`, [["Help simulate", page]]);
     // As with /team, what people call their teams stays on the website
     const nameOf = ({ name, by, members }: (typeof ranked)[number]) => plain(nameOfTeam({ name: by === null ? name : null, members }));
-    const pointsOf = ({ points, result }: (typeof ranked)[number]) => `${points.toFixed(1)} points, ${resultOf(result)}`;
+    const pointsOf = ({ points, result }: (typeof ranked)[number]) => `${points.toFixed(1)} points, ${resultOf(result, which.on === "missions")}`;
     return {
       embeds: [
         {
-          title: `Best teams of ${which.size}, ${which.mode} mode`,
+          title: `Best teams of ${which.size}${which.on === "missions" ? " for missions" : ""}, ${which.mode} mode`,
           url: page,
           description: `**${nameOf(first)}**: ${pointsOf(first)}\n\n${linesOf(game, read)}`,
           ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${nameOf(it)}](${origin}${linkToBest(which, it.id)}): ${pointsOf(it)}`).join("\n") }] } : {}),
           color: COLOR,
-          footer: { text: `From our simulation of ${count(maps.length, "map")}, which is not the game itself. You can paste the codes into the game` },
+          footer: { text: `From our simulation of ${count(maps.length, which.on === "missions" ? "mission" : "map")}, which is not the game itself. You can paste the codes into the game` },
         },
       ],
       components: links([["See the whole team", `${origin}${linkToBest(which, first.id)}`], ["All teams", page]]),

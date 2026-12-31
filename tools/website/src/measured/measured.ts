@@ -1,5 +1,7 @@
 // What the known teams did in the simulation on each map in hard mode. scripts/measure makes it, and the team finder and the pages of the
-// foes show it. The vanquish guide has the same for the own team, from its runs in the browser.
+// foes show it. The vanquish guide has the same for the own team, from its runs in the browser. Of missions there are both modes.
+
+import type { Mode } from "../build-editor/team";
 
 /** A part of all, from 0 to 1. */
 export type Share = [name: string, share: number];
@@ -42,20 +44,35 @@ export interface Danger {
   skills: Share[];
 }
 
-export interface MeasuredMap {
+/** What the known teams did in one place. */
+export interface MeasuredPlace {
   map: number;
   /** All runs of all teams. */
   runs: number;
   /** How many can go there. */
   party: number;
-  /** Not all of the map is in the database, so nobody can clear it. */
-  isPart?: boolean;
   /** The best one is the first. */
   teams: MeasuredTeam[];
+}
+
+export interface MeasuredMap extends MeasuredPlace {
+  /** Not all of the map is in the database, so nobody can clear it. */
+  isPart?: boolean;
   /** Where the best team went in its fastest run. */
   way: [x: number, y: number][];
   /** Those with the most deaths first. */
   dangers: Danger[];
+}
+
+/** Why a mission was lost, in the words of the simulation, how often, and after how many seconds on average. */
+export type Lost = [why: string, runs: number, seconds: number];
+
+export interface MeasuredMission extends MeasuredPlace {
+  /** Its part of the address. */
+  slug: string;
+  mode: Mode;
+  /** Over all teams, what happened the most first. */
+  lost: Lost[];
 }
 
 export interface MeasuredFoe {
@@ -89,7 +106,7 @@ export interface Overview {
   foes: Record<string, MeasuredFoe>;
 }
 
-const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json", "./players.json"]);
+const files = import.meta.glob<{ default: unknown }>(["./maps/*.json", "./overview.json", "./players.json", "./missions.json"]);
 
 export const isMeasured = (map: string) => `./maps/${map}.json` in files;
 
@@ -99,5 +116,12 @@ const read = async <T,>(name: string) => {
 };
 /** Nothing if nobody can play there yet. */
 export const loadMeasured = (map: string) => read<MeasuredMap>(`./maps/${map}.json`);
+/** All missions, in both modes. */
+export const loadMissions = async () => (await read<MeasuredMission[]>("./missions.json")) ?? [];
+/** The teams of a map or a mission. Maps are only measured in hard mode. */
+export async function loadTeams(slug: string, mode: Mode): Promise<MeasuredMap | MeasuredMission | null> {
+  const mission = (await loadMissions()).find((it) => it.slug === slug && it.mode === mode);
+  return mission ?? (mode === "hard" ? loadMeasured(slug) : null);
+}
 export const loadPlayers = () => read<Players>("./players.json");
 export const loadOverview = () => read<Overview>("./overview.json");

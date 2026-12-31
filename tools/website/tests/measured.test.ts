@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Death } from "../src/build-editor/runs";
 import { smaller, knownTeam } from "../src/measured/known";
 import { rankOf } from "../src/measured/ranks";
-import { groupOf, sumOfFoes, sumOfMap, thinned, type Kept, type PlayedTeam } from "../src/measured/sums";
+import { groupOf, sumOfFoes, sumOfMap, sumOfMission, thinned, type Kept, type PlayedTeam } from "../src/measured/sums";
 import type { Group } from "../src/site/data";
 import { player, team } from "./facts";
 
@@ -40,6 +40,18 @@ test("ten good runs count more than one lucky one, and then deaths and time", ()
   expect(runs).toBe(41);
   // Only the runs without a foe left have a time
   expect(teams.at(-1)).toMatchObject({ runs: 10, cleared: 5, seconds: 100, left: 3 });
+});
+
+test("a mission is won with foes left, and says why the others have lost it", () => {
+  const won = (at: number) => run({ seconds: at + 30, left: 40, mission: { won: at, lost: null } });
+  const failed = (at: number, why: string) => run({ seconds: at + 200, left: 40, error: "the party was wiped", mission: { won: null, lost: { at, why } } });
+  const place = { map: 1, slug: "square", mode: "hard" as const, party: 8 };
+  const stuck = run({ seconds: 900, left: 40, error: "it took too long", mission: { won: null, lost: null } });
+  const { teams, lost, runs } = sumOfMission(place, [played("weak", [won(500), failed(100, "Togo died"), failed(300, "Togo died"), stuck]), played("good", [won(400), won(600), won(500), failed(50, "Mhenlo died")])]);
+  // The time is that of the end of the mission, and not that of the run
+  expect(teams.map(({ key, cleared, seconds, left }) => ({ key, cleared, seconds, left }))).toEqual([{ key: "good", cleared: 3, seconds: 500, left: 0 }, { key: "weak", cleared: 1, seconds: 500, left: 0 }]);
+  expect(runs).toBe(8);
+  expect(lost).toEqual([["Togo died", 2, 200], ["it took too long", 1, 900], ["Mhenlo died", 1, 50]]);
 });
 
 test("a death belongs to the nearest group with the foe that killed", () => {

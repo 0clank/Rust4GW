@@ -4,7 +4,7 @@ import { loadExperiments } from "../src/build-editor/experiments.ts";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { loadPresets } from "../src/build-editor/presets.ts";
 import { shortOf } from "../src/measured/links.ts";
-import { loadMeasured, loadOverview } from "../src/measured/measured.ts";
+import { loadMeasured, loadMissions, loadOverview } from "../src/measured/measured.ts";
 import type { Known } from "../src/team-finder/known.ts";
 import { teamsFor } from "../src/team-finder/teams.ts";
 import { idOfTeam } from "./leaderboard.ts";
@@ -31,9 +31,10 @@ export function namesOfKnown(known: Known): Map<string, { key: string; name: str
 }
 
 let ranks: Promise<Map<number, Map<string, number>>> | null = null;
-/** For each map that we have measured, the places of the known teams there, by their keys. */
+/** For each map and mission that we have measured, the places of the known teams there in hard mode, by their keys. */
 export const ranksOfKnown = (): Promise<Map<number, Map<string, number>>> =>
   (ranks ??= loadOverview().then(async (overview) => {
-    const all = await Promise.all(Object.keys(overview?.maps ?? {}).map(loadMeasured));
+    const missions = (await loadMissions()).filter((it) => it.mode === "hard");
+    const all = [...(await Promise.all(Object.keys(overview?.maps ?? {}).map(loadMeasured))), ...missions];
     return new Map(all.flatMap((it) => (it ? [[it.map, new Map(it.teams.map(({ key }, rank) => [key, rank]))]] : [])));
   }));

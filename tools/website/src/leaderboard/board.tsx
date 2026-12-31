@@ -1,6 +1,7 @@
 // The leaderboard of one place: /leaderboard/wajjun-bazaar
 
 import { useEffect, useMemo, useState } from "react";
+import type { Rewards } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import type { Mode } from "../build-editor/team";
 import { Classes } from "../measured/maps";
@@ -13,9 +14,10 @@ import { askBoard } from "./calls";
 import { Help } from "./help";
 import { LEAST_CHECKED, LEAST_RUNS, type Board, type Place, type Placed } from "./leaderboard";
 import { Opened } from "./opened";
+import { HowLost, PlayYourself } from "./missions";
 import { Share, Ways } from "./places";
 import { skillsOf } from "./skills";
-import { linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, tenths } from "./words";
+import { linkToMissions, linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, rewardFor, tenths } from "./words";
 
 /** Lines before "Show all". */
 const SHOWN = 20;
@@ -28,7 +30,8 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
   const [isAll, showAll] = useState(false);
   const [chosen, setChosen] = useState(() => new URLSearchParams(location.search).get("team"));
   const map = maps.find((it) => it.id === place.map) ?? null;
-  const isMission = game.facts.maps.some((it) => it.id === place.map && it.isMission);
+  const mission = game.facts.maps.find((it) => it.id === place.map && it.isMission);
+  const rewards = mission?.modes[place.mode].rewards ?? null;
   useEffect(() => {
     document.title = `${nameOfPlace(place, maps)} - Leaderboard - Rust4GW`;
     askBoard({ data: place }).then(setBoard, (error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
@@ -37,16 +40,17 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
     setChosen(id);
     setAddress({ team: id });
   };
-  const skills = useMemo(() => skillsOf(board?.placed ?? []).slice(0, SKILLS), [board]);
+  // Of our own runs only the best teams are here, which would say little about their skills
+  const skills = useMemo(() => skillsOf(board?.placed.filter((it) => !it.isOurs) ?? []).slice(0, SKILLS), [board]);
   const placed = board?.placed ?? [];
   const shown = isAll ? placed : placed.slice(0, SHOWN);
-  const line = (it: Placed, rank: number | null) => <TeamLine key={it.id} placed={it} rank={rank} isOpen={it.id === chosen} choose={choose} game={game} place={place} />;
-  const verb = place.farm ? "Success" : isMission ? "Wins it" : "Clears it";
+  const line = (it: Placed, rank: number | null) => <TeamLine key={it.id} placed={it} rank={rank} isOpen={it.id === chosen} choose={choose} game={game} place={place} rewards={rewards} />;
+  const verb = place.farm ? "Success" : mission ? "Wins it" : "Clears it";
   const other: Mode = place.mode === "hard" ? "normal" : "hard";
   return (
     <main className="leaderboard">
       <div className="main">
-        <Ways at="maps" mode={place.mode} />
+        <Ways at={mission ? "missions" : "maps"} mode={place.mode} />
         <section className="pane" aria-label="Teams">
           <div className="head">
             <h1>{`${nameOfPlace(place, maps)}, ${place.mode} mode`}</h1>
@@ -56,6 +60,11 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
               </a>
             )}
           </div>
+          {rewards && (
+            <p className="about-rewards">
+              Master’s reward below {clock(rewards.masterBelow)}, expert’s reward below {clock(rewards.expertBelow)}.
+            </p>
+          )}
           {placed.length > 0 && (
             <div className="scrolls-x">
               <table>
@@ -79,7 +88,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
           )}
           {board && placed.length === 0 && (
             <p className="empty">
-              No team is on this leaderboard yet. A team needs {LEAST_RUNS} runs, and our server plays {LEAST_CHECKED} of them again. Press "Help on this map" to add some.
+              No team is on this leaderboard yet. A team needs {LEAST_RUNS} runs, and our server plays {LEAST_CHECKED} of them again. Press "{mission ? "Help in this mission" : "Help on this map"}" to add some.
             </p>
           )}
           {!board && (failed ? <p className="empty wrong">This leaderboard could not be loaded. {failed}</p> : <LoadingPart what="Loading the leaderboard" isBig />)}
@@ -97,11 +106,12 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
             </div>
           </section>
         )}
+        {mission && <HowLost place={place} />}
         {skills.length > 0 && (
           <section className="pane" aria-label="Skills">
             <div className="head">
               <h2>Skills that make a difference</h2>
-              <small>Runs that teams with and without the skill clear</small>
+              <small>Runs that teams with and without the skill {mission ? "win" : "clear"}</small>
             </div>
             <div className="scrolls-x">
               <table className="skill-ranks">
@@ -137,6 +147,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
         )}
       </div>
       <aside>
+        {mission && <PlayYourself place={place} maps={maps} />}
         {!place.farm && <Help game={game} maps={maps} at={place} />}
         <section className="pane" aria-label="More">
           <ul className="links">
@@ -152,11 +163,11 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
               </li>
             )}
             <li>
-              <a href={linkToPlaces(place.mode)}>
+              <a href={mission ? linkToMissions(place.mode) : linkToPlaces(place.mode)}>
                 <Sign of="podium" size={18} />
                 <span>
-                  <b>All leaderboards</b>
-                  <small>The best team of each map</small>
+                  <b>{mission ? "All missions" : "All leaderboards"}</b>
+                  <small>The best team of each {mission ? "mission" : "map"}</small>
                 </span>
               </a>
             </li>
@@ -167,8 +178,19 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
   );
 }
 
-function TeamLine({ placed, rank, isOpen, choose, game, place }: { placed: Placed; rank: number | null; isOpen: boolean; choose: (id: string | null) => void; game: Game; place: Place }) {
-  const { id, members, result, by, isHelped, isEarlier } = placed;
+interface Line {
+  placed: Placed;
+  rank: number | null;
+  isOpen: boolean;
+  choose: (id: string | null) => void;
+  game: Game;
+  place: Place;
+  /** Only of a mission. */
+  rewards: Rewards | null;
+}
+function TeamLine({ placed, rank, isOpen, choose, game, place, rewards }: Line) {
+  const { id, members, result, by, isHelped, isEarlier, isOurs, checked } = placed;
+  const reward = rewards && result.seconds ? rewardFor(rewards, result.seconds) : null;
   const notes = [...(isHelped ? ["with consumables"] : []), ...(isEarlier ? ["earlier version"] : [])];
   return (
     <>
@@ -180,7 +202,7 @@ function TeamLine({ placed, rank, isOpen, choose, game, place }: { placed: Place
             <span>
               <b>{nameOfTeam(placed)}</b>
               {by && <small> by {by}</small>}
-              <small className="on-phone">{[...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
+              <small className="on-phone">{[...(result.seconds ? [clock(result.seconds)] : []), ...(reward ? [reward.toLowerCase()] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
               {notes.length > 0 && <small title={isEarlier ? "The simulation has changed since these runs. The team is played again when somebody helps." : undefined}> {notes.join(", ")}</small>}
             </span>
           </button>
@@ -188,13 +210,16 @@ function TeamLine({ placed, rank, isOpen, choose, game, place }: { placed: Place
         <td>
           <Share of={placed} />
         </td>
-        <td className="number on-pc">{result.seconds && clock(result.seconds)}</td>
+        <td className="number on-pc">
+          {result.seconds && clock(result.seconds)}
+          {reward && <small>{reward}</small>}
+        </td>
         <td className="number on-pc">{tenths(result.deaths)}</td>
       </tr>
       {isOpen && (
         <tr className="opened">
           <td colSpan={5}>
-            <Opened of={placed} game={game} place={place} note={`Our server has played ${count(placed.checked, "of its runs", "of its runs")} again.`} />
+            <Opened of={placed} game={game} place={place} note={isOurs ? "We have played these runs ourselves." : `Our server has played ${count(checked, "of its runs", "of its runs")} again.`} />
           </td>
         </tr>
       )}

@@ -9,7 +9,7 @@ import { askFound } from "../leaderboard/calls";
 import type { Found, Knowing } from "../leaderboard/leaderboard";
 import { shortOf } from "../measured/links";
 import { Classes, MeasuredMaps, NotRecorded } from "../measured/maps";
-import { loadMeasured, type MeasuredMap } from "../measured/measured";
+import { loadTeams } from "../measured/measured";
 import { useArrived } from "../site/arrived";
 import { Bar } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
@@ -32,6 +32,9 @@ import { OpenButton } from "./open";
 import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
 import { entriesOf, teamsFor, teamsFound, waysToPlay } from "./teams";
 import { useYours } from "./yours";
+
+/** What we have played on a map or in a mission. */
+type Measured = Awaited<ReturnType<typeof loadTeams>>;
 
 /** Whether to change the known teams as well. */
 const CHANGING = "team-finder.changing";
@@ -92,10 +95,10 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const isOwn = useRef(textOf(have) === textOf(readHave("")));
   const [mine, setMine] = useState(readOwned);
   useArrived(OWNED, () => void (running.current || setMine(readOwned())));
-  const [measured, setMeasured] = useState<MeasuredMap | null | undefined>(mode === "hard" ? undefined : null);
+  const [measured, setMeasured] = useState<Measured | undefined>(undefined);
   useEffect(() => {
     document.title = `${map.name} - Team finder - Rust4GW`;
-    if (mode === "hard") loadMeasured(map.slug).then(setMeasured, () => setMeasured(null));
+    loadTeams(map.slug, mode).then(setMeasured, () => setMeasured(null));
   }, []);
   const place = game.facts.maps.find((it) => it.id === map.id && !it.farm)!;
   /** Nothing until the server has answered, or if it does not. */
@@ -525,11 +528,11 @@ function Rounds({ entries }: { entries: Entry[] }) {
   );
 }
 
-function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entry; isBest: boolean; map: MapOf; measured: MeasuredMap | null; known: Known }) {
+function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entry; isBest: boolean; map: MapOf; measured: Measured; known: Known }) {
   const total = totalOf(entry);
   const skill = (id: number) => game.skills.get(id);
   const elites = [...new Set(entry.team.members.flatMap((it) => it.skills))].flatMap((id) => (skill(id)?.elite ? [skill(id)!] : []));
-  const danger = measured?.dangers[0];
+  const danger = measured && "dangers" in measured ? measured.dangers[0] : undefined;
   const line = (picture: ReactNode, text: ReactNode, link: ReactNode) => (
     <div className="line">
       {picture}
@@ -541,7 +544,7 @@ function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entr
     <>
       <div className="head">
         <h2>{isBest ? "Best team" : shortOf(entry.name)}</h2>
-        <small>{total.runs > 0 ? `clears ${shares(total)} runs` : "not tried yet"}</small>
+        <small>{total.runs > 0 ? `${measured && "lost" in measured ? "wins" : "clears"} ${shares(total)} runs` : "not tried yet"}</small>
       </div>
       <div className="members">
         {entry.changes.length > 0 && (

@@ -5,7 +5,7 @@ import { playersHere, playJobs } from "../build-editor/browser";
 import type { Game } from "../build-editor/numbers";
 import { keep, readKept } from "../site/kept";
 import { askWork } from "./calls";
-import type { Place, Work } from "./leaderboard";
+import type { HelpAt, Place, Work } from "./leaderboard";
 import { isSending, setSending } from "./send";
 
 const HELPED = "leaderboard.helped";
@@ -32,13 +32,12 @@ const readTotal = () => {
   return typeof kept === "number" && kept > 0 ? kept : 0;
 };
 
-/** `at` is where to help, and `null` is where it is needed most. */
-export function useHelping(game: Game | null, at: Pick<Place, "map" | "mode"> | null): Helping {
+export function useHelping(game: Game | null, at: HelpAt): Helping {
   const [total, setTotal] = useState(readTotal);
   const [now, setNow] = useState<Helping["now"]>(null);
   const [failed, setFailed] = useState("");
   const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), [at?.map, at?.mode]);
+  useEffect(() => () => running.current?.abort(), [JSON.stringify(at)]);
 
   const helpOnce = async (game: Game, signal: AbortSignal) => {
     const runs = Math.min(MOST_ASKED, playersHere(MOST_PLAYERS) * ROUNDS);

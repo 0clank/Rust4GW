@@ -82,6 +82,18 @@ test("it goes where the least is known", async () => {
   expect(places.size).toBe(5);
 });
 
+test("whoever helps in missions gets nothing else, one mission after the other", async () => {
+  const missions = game.facts.maps.filter((it) => it.isMission).map((it) => it.id);
+  const out = new HandedOut();
+  const places = new Set<string>();
+  for (let round = 0; round < missions.length * 2; round++) {
+    const work = (await ask({ at: "missions", out }))!;
+    expect(missions).toContain(work.map);
+    places.add(`${work.map} ${work.mode}`);
+  }
+  expect(places.size).toBe(missions.length * 2);
+});
+
 test("after a change of the simulation, the best teams from before come first", async () => {
   const work = (await ask({ runs: 2 }))!;
   const [first] = idsOf(work);

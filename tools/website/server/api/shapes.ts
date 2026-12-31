@@ -162,6 +162,7 @@ export const boardRow = z.strictObject({
   map: whole,
   mode,
   kind: z.enum(["map", "farm"]),
+  isMission: z.boolean().describe("The team wins a mission there, and does not have to kill everybody"),
   runs: whole.describe("How many runs visitors have simulated there"),
   teams: whole.describe("How many teams are on the leaderboard"),
   page,
@@ -194,13 +195,13 @@ export const listed = <T extends z.ZodType>(of: T) =>
   });
 export const bestTeam = z.strictObject({
   rank: whole,
-  points: z.number().describe("The mean of all maps. On each map the best team has 100, and one that needs twice as long has 50"),
+  points: z.number().describe("The mean of all maps or missions. On each map the best team has 100, and one that needs twice as long has 50"),
   members: z.array(member).describe("The player first"),
   withConsumables: z.boolean(),
   runs: whole.describe("On all maps together"),
   cleared: whole.describe("How many runs were won"),
   seconds: z.number().nullable().describe("The mean of the runs that were won"),
   deaths: z.number().describe("The mean of all runs"),
-  maps: z.array(z.strictObject({ map: slug, points: z.number(), runs: whole, cleared: whole, seconds: z.number().nullable(), deaths: z.number() })).describe("Where it has played"),
+  maps: z.array(z.strictObject({ map: slug, points: z.number(), runs: whole, cleared: whole, seconds: z.number().nullable(), deaths: z.number() })).describe("The maps or missions where it has played"),
   page,
 });

@@ -2,7 +2,7 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { MODES, type Team } from "../src/build-editor/team.ts";
-import { MOST_COUNTED, SERIES, LEAST_RUNS, type Place, type Work } from "../src/leaderboard/leaderboard.ts";
+import { MOST_COUNTED, SERIES, LEAST_RUNS, type HelpAt, type Place, type Work } from "../src/leaderboard/leaderboard.ts";
 import { mostOn } from "../src/measured/known.ts";
 import { shortOf } from "../src/measured/links.ts";
 import { better, NOTHING, type Result } from "../src/measured/results.ts";
@@ -66,15 +66,17 @@ export interface Asking {
   out: HandedOut;
   /** Runs that it plays before it asks again. */
   runs: number;
-  /** Where to help. `null` is wherever it is needed most. */
-  at: Pick<Place, "map" | "mode"> | null;
+  at: HelpAt;
   random?: () => number;
   now?: number;
 }
 
 /** Nobody can clear a map of which a part is missing, and a farm has its own team. */
-const placesFor = ({ game }: Known): Place[] =>
-  game.facts.maps.filter((it) => !it.farm && !it.onlyPart).flatMap(({ id, modes }) => MODES.filter((mode) => modes[mode]).map((mode): Place => ({ map: id, farm: null, mode })));
+const placesFor = ({ game }: Known, at: HelpAt): Place[] =>
+  game.facts.maps
+    .filter((it) => !it.farm && !it.onlyPart && (at !== "missions" || it.isMission))
+    .flatMap(({ id, modes }) => MODES.filter((mode) => modes[mode]).map((mode): Place => ({ map: id, farm: null, mode })))
+    .filter((it) => at === null || at === "missions" || (it.map === at.map && it.mode === at.mode));
 
 export async function workFor({ store, known, version, out, runs, at, random = Math.random, now = Date.now() }: Asking): Promise<Work | null> {
   const { game } = known;
@@ -83,7 +85,7 @@ export async function workFor({ store, known, version, out, runs, at, random = M
   const nameOf = ({ map, mode }: Place) => `${map} ${mode}`;
   const playedIn = (place: Place) =>
     (all.get(nameOf(place)) ?? []).reduce((sum, it) => sum + (it.version === version ? it.result.runs : 0), 0) + out.count(`${nameOf(place)} `, now);
-  const places = placesFor(known).filter((it) => !at || (it.map === at.map && it.mode === at.mode));
+  const places = placesFor(known, at);
   // The one with the fewest runs, and any of those that have as few
   const [place] = places.map((it) => ({ it, runs: playedIn(it), chance: random() })).sort((a, b) => a.runs - b.runs || a.chance - b.chance).map(({ it }) => it);
   if (!place) return null;

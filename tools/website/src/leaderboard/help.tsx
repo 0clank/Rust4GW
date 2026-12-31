@@ -5,11 +5,20 @@ import { nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, count } from "../site/words";
 import { useHelping } from "./helping";
-import type { Place } from "./leaderboard";
+import type { HelpAt } from "./leaderboard";
 import { isSending, setSending } from "./send";
 
+const WORDS = {
+  here: { about: "Your browser plays teams on this map that nobody has tried often enough.", button: "Help on this map" },
+  mission: { about: "Your browser plays teams in this mission that nobody has tried often enough.", button: "Help in this mission" },
+  missions: { about: "Your browser plays teams in the missions where too little is known, one after the other.", button: "Help in missions" },
+  everywhere: { about: "Your browser plays teams where too little is known, one map after the other.", button: "Help simulate" },
+};
+
 /** The button that lets this browser play for others. */
-export function Help({ game, maps, at }: { game: Game | null; maps: readonly MapOf[]; at: Pick<Place, "map" | "mode"> | null }) {
+export function Help({ game, maps, at }: { game: Game | null; maps: readonly MapOf[]; at: HelpAt }) {
+  const isMission = at !== null && at !== "missions" && game?.facts.maps.some((it) => it.id === at.map && it.isMission);
+  const words = WORDS[at === null ? "everywhere" : at === "missions" ? at : isMission ? "mission" : "here"];
   const { total, now, failed, start, stop } = useHelping(game, at);
   const map = now?.place && maps.find((it) => it.id === now.place!.map);
   return (
@@ -19,8 +28,7 @@ export function Help({ game, maps, at }: { game: Game | null; maps: readonly Map
         {total > 0 && <small className="last">{count(total, "run")} from you</small>}
       </div>
       <p className="about">
-        {at ? "Your browser plays teams on this map that nobody has tried often enough." : "Your browser plays teams where too little is known, one map after the other."} The more it plays, the better these lists and the
-        team finder get. Stop whenever you like.
+        {words.about} The more it plays, the better these lists and the team finder get. Stop whenever you like.
       </p>
       {now && (
         <div className="progress" role="status">
@@ -37,7 +45,7 @@ export function Help({ game, maps, at }: { game: Game | null; maps: readonly Map
         ) : (
           <button type="button" className="button is-main" disabled={!game} onClick={start}>
             <Sign of="play" size={14} />
-            {at ? "Help on this map" : "Help simulate"}
+            {words.button}
           </button>
         )}
       </div>

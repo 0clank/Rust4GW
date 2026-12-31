@@ -15,7 +15,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
-| `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
+| `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
@@ -111,7 +111,7 @@ the [bot in Discord](#discord-bot) show them as well.
 - **Where they lead**: `src/today/places.ts` finds the map and the foe. It also has the few that are called otherwise in our database, and bounties
   on several foes. A test looks for all of them.
 - **The team**: the best one of the [leaderboard](#leaderboards) of the map, or the one that we have measured there. Where nobody has recorded the foes,
-  the page says so and names the best team overall. `server/today.ts` puts it together.
+  the page says so and names the best team of all maps or missions. `server/today.ts` puts it together.
 
 ## Leaderboards
 
@@ -139,12 +139,25 @@ the player and the team. The best teams of each map, mission and farm come from 
 
 - **Points**: on each map, the best team has 100, and one that needs twice as long has 50. A death counts as a minute, and a failed run as 30 minutes
   more and 30 seconds for each foe that is left. The points of a team are the average of all maps.
-- **Which maps**: those that one clears as a whole. A team needs half of them, and one that is missing counts like its worst one.
+- **Which maps**: those that one clears as a whole. Missions have [their own lists](#missions). A team needs half of them, and one that is missing counts like its worst one.
 - **The player**: each team is compared with the build for the player that is in it.
 - **Where the results are from**: in hard mode what we have measured ([Measured teams](#measured-teams)), and what visitors simulate once there are as
   many runs and the server has played some of them again. In normal mode there is only what visitors simulate.
 
 With `npm run dev` nothing is sent, because there `mcp simulate` plays.
+
+### Missions
+
+`/leaderboard/missions` has the best team of each mission with its time and reward, and below them the best teams over all missions
+(`src/leaderboard/missions.tsx`). The page of one mission also says how the known teams lose it, such as "Master Togo died", and takes the own team into
+the build editor, which plays it.
+
+- **Points**: as on maps, but some missions are over in 2 minutes and others take 20. So a death costs 5% of the usual time of the mission, and a
+  lost run one and a half times the usual time on top of it: `pricesOfMission` in `src/measured/results.ts`.
+- **For as many people**: a list needs two missions for its size. So far only those for 8 have one.
+- **Our own runs come first**: `npm run measure -- --missions` lets all known teams play each mission in both modes, as on the maps. They are on
+  the leaderboard until visitors have simulated as many runs of the same team (`oursIn` in `server/overall.ts`).
+- **"Help in missions"** lets a browser play missions only.
 
 ## Public API
 
@@ -161,7 +174,7 @@ account. The two databases can be loaded as a whole. `/api` explains each part a
 
 ## Discord bot
 
-`/foe` says what a foe can do, what it drops and where it is, `/team` has the best three teams for a map, and `/best` those overall, with codes to paste into the game.
+`/foe` says what a foe can do, what it drops and where it is, `/team` has the best three teams for a map or a mission, and `/best` those over all maps or all missions, with codes to paste into the game.
 `/today` has the Zaishen quests of [today](#today). It is no program of its own: Discord sends each command to `/api/discord`, and `server/discord/bot.ts` checks that it is from there. How to switch it on is
 in [hosting.md](../../docs/hosting.md#the-bot-in-discord).
 
@@ -277,6 +290,7 @@ cargo build -p mcp --release
 rm -r ../../logs/measured      # the runs from before the change
 npm run measure -- --players   # builds for the player, for the team finder
 npm run measure                # or for some maps only, by number: npm run measure -- 239 198
+npm run measure -- --missions  # half an hour, and for one mission: npm run measure -- --missions 217
 ```
 
 ## Farm finder

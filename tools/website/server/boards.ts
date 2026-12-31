@@ -6,7 +6,7 @@ import { answers } from "./answers.ts";
 import { theGame } from "./game.ts";
 import { knownFor, namesOfKnown } from "./known.ts";
 import { boardOf, foundIn, placesOf, sums, testedTeam } from "./leaderboard.ts";
-import { measuredFor, overallOf, standings, wantedIn, type Standing } from "./overall.ts";
+import { measuredFor, oursIn, overallOf, standings, wantedIn, type Standing } from "./overall.ts";
 import type { Store } from "./store/open.ts";
 
 /** What many ask for is only read once in so many milliseconds. */
@@ -25,21 +25,22 @@ function remembered<T>(key: string, make: () => Promise<T>): Promise<T> {
 
 export async function aboutNow() {
   const game = await theGame();
-  return { game, version: await answers().version(), names: namesOfKnown(await knownFor(game)) };
+  const known = await knownFor(game);
+  return { game, version: await answers().version(), names: namesOfKnown(known), oursAt: await oursIn(known) };
 }
 
 export const allPlaces = (store: Store): Promise<PlaceRow[]> =>
   remembered("places", async () => {
-    const { game, version, names } = await aboutNow();
-    return placesOf(store, game, version, names);
+    const { game, version, names, oursAt } = await aboutNow();
+    return placesOf(store, game, version, names, oursAt);
   });
 
 const keyOf = ({ map, farm, mode }: Place) => JSON.stringify([map, farm, mode]);
 
 export const oneBoard = (store: Store, place: Place): Promise<Board> =>
   remembered(`board ${keyOf(place)}`, async () => {
-    const { version, names } = await aboutNow();
-    return boardOf(store, version, place, names);
+    const { version, names, oursAt } = await aboutNow();
+    return boardOf(store, version, place, names, oursAt(place));
   });
 
 /** For the team finder. */
@@ -57,7 +58,7 @@ const standingsNow = (store: Store | null): Promise<Standing[]> =>
   });
 
 export const overallNow = (store: Store | null, which: Overall): Promise<OverallBoard> =>
-  remembered(`overall ${JSON.stringify([which.size, which.mode, store !== null])}`, async () => overallOf(store, await knownFor(await theGame()), await standingsNow(store), which));
+  remembered(`overall ${JSON.stringify([which.on, which.size, which.mode, store !== null])}`, async () => overallOf(store, await knownFor(await theGame()), await standingsNow(store), which));
 
 /** The teams that the server plays again wherever somebody has played them, because all of it counts for them. */
 export const wantedNow = async (store: Store): Promise<Set<string>> => wantedIn(await standingsNow(store));

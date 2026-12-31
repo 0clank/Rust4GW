@@ -1,6 +1,6 @@
 // The best teams overall, whatever the map: /leaderboard
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Game } from "../build-editor/numbers";
 import { MODES, type Mode } from "../build-editor/team";
 import { Classes } from "../measured/maps";
@@ -11,39 +11,29 @@ import { linkTo, readNow, setAddress, setNow } from "../site/now";
 import { capital, clock, count } from "../site/words";
 import { askOverall } from "./calls";
 import { Help } from "./help";
-import { leastMaps, SIZES, type OnMap, type Overall, type OverallBoard, type Ranked } from "./overall";
+import { leastMaps, SIZES, type Field, type OnMap, type Overall, type OverallBoard, type Ranked, type Size } from "./overall";
 import { Opened } from "./opened";
 import { Share, Ways } from "./places";
-import { linkToPlace, nameOfPlace, nameOfTeam, tenths } from "./words";
-
-function wantedList(): Overall {
-  const address = new URLSearchParams(location.search);
-  return {
-    size: SIZES.find((it) => `${it}` === address.get("size")) ?? SIZES[0],
-    mode: MODES.find((it) => it === address.get("mode")) ?? readNow().mode,
-  };
-}
+import { linkToMissions, linkToPlace, nameOfPlace, nameOfTeam, tenths } from "./words";
 
 /** Lines before "Show all". */
 const SHOWN = 20;
 
-export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }) {
-  const [list, setList] = useState(wantedList);
+/** Which of the lists is open, and which team in it. */
+interface Listed {
+  list: Overall;
+  choose: (next: Partial<Overall>) => void;
+  team: string | null;
+  open: (id: string | null) => void;
+}
+
+/** The address says it too. `sizes` are those that one can choose. */
+export function useListed(on: Field, sizes: readonly Size[]): Listed {
+  const [list, setList] = useState((): Overall => {
+    const address = new URLSearchParams(location.search);
+    return { on, size: sizes.find((it) => `${it}` === address.get("size")) ?? sizes[0] ?? SIZES[0], mode: MODES.find((it) => it === address.get("mode")) ?? readNow().mode };
+  });
   const [team, setTeam] = useState(() => new URLSearchParams(location.search).get("team"));
-  const [board, setBoard] = useState<OverallBoard | null>(null);
-  const [failed, setFailed] = useState("");
-  const [isAll, showAll] = useState(false);
-  const { size, mode } = list;
-  useEffect(() => {
-    let isOld = false;
-    setBoard(null);
-    setFailed("");
-    askOverall({ data: list }).then(
-      (it) => void (isOld || setBoard(it)),
-      (error: unknown) => void (isOld || setFailed(error instanceof Error ? error.message : String(error))),
-    );
-    return () => void (isOld = true);
-  }, [size, mode]);
   const choose = (next: Partial<Overall>) => {
     const to = { ...list, ...next };
     setList(to);
@@ -55,72 +45,112 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
     setTeam(id);
     setAddress({ team: id });
   };
+  return { list, choose, team, open };
+}
+
+const Toggles = <T extends string | number>({ name, all, now, choose, words }: { name: string; all: readonly T[]; now: T; choose: (it: T) => void; words: (it: T) => string }) => (
+  <div className="toggles" role="group" aria-label={name}>
+    {all.map((it) => (
+      <button key={it} type="button" aria-pressed={it === now} onClick={() => choose(it)}>
+        {words(it)}
+      </button>
+    ))}
+  </div>
+);
+export const ModeToggles = ({ list: { mode }, choose }: Listed) => <Toggles name="Mode" all={MODES} now={mode} choose={(mode) => choose({ mode })} words={capital} />;
+export const SizeToggles = ({ list: { size }, choose, sizes }: Listed & { sizes: readonly Size[] }) => <Toggles name="How many people" all={sizes} now={size} choose={(size) => choose({ size })} words={(it) => `${it} people`} />;
+
+/** The teams of one list, the best one first. `before` stands above them. */
+export function Ranking({ title, listed, game, maps, before }: { title: ReactNode; listed: Listed; game: Game; maps: readonly MapOf[]; before: ReactNode }) {
+  const { list, team, open } = listed;
+  const { on, size, mode } = list;
+  const [board, setBoard] = useState<OverallBoard | null>(null);
+  const [failed, setFailed] = useState("");
+  const [isAll, showAll] = useState(false);
+  useEffect(() => {
+    let isOld = false;
+    setBoard(null);
+    setFailed("");
+    askOverall({ data: list }).then(
+      (it) => void (isOld || setBoard(it)),
+      (error: unknown) => void (isOld || setFailed(error instanceof Error ? error.message : String(error))),
+    );
+    return () => void (isOld = true);
+  }, [on, size, mode]);
+  const [last] = useState(() => readNow().map);
+  const ranked = board?.ranked ?? [];
+  const own = maps.find((it) => it.slug === last)?.id;
+  const openAt = board?.maps.find((it) => it === own) ?? board?.maps[0];
+  const [one, wins] = WORDS[on];
+  return (
+    <section className="pane" aria-label="Teams">
+      <div className="head">
+        {title}
+        {board && board.maps.length > 0 && <small>{`You with ${size - 1} heroes, ${on === "missions" ? "in" : "on"} ${count(board.maps.length, one)}`}</small>}
+      </div>
+      {before}
+      {ranked.length > 0 && (
+        <div className="scrolls-x">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th>Team</th>
+                <th>Points</th>
+                <th className="on-pc">{wins}</th>
+                <th className="number on-pc">Time</th>
+                <th className="number on-pc">Deaths</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(isAll ? ranked : ranked.slice(0, SHOWN)).map((it, at) => (
+                <TeamLine key={it.id} of={it} rank={at + 1} isOpen={it.id === team} open={open} game={game} maps={maps} list={list} all={board!.maps.length} at={openAt!} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ranked.length > SHOWN && (
+        <button type="button" className="plain more" onClick={() => showAll(!isAll)}>
+          {isAll ? "Show only the best" : `Show all ${ranked.length}`}
+        </button>
+      )}
+      {board && ranked.length === 0 && (
+        <p className="empty">
+          No team is on this list yet. A team has to play {on === "missions" ? "in" : "on"} half of the {one}s for {size} people{board.maps.length > 0 && `, which are ${leastMaps(board.maps.length)} at the moment`}. Press "
+          {on === "missions" ? "Help in missions" : "Help simulate"}" to add some runs.
+        </p>
+      )}
+      {!board && (failed ? <p className="empty wrong">This list could not be loaded. {failed}</p> : <LoadingPart what="Loading the best teams" isBig />)}
+    </section>
+  );
+}
+const WORDS: Record<Field, [one: string, wins: string]> = { maps: ["map", "Clears"], missions: ["mission", "Wins"] };
+
+export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }) {
+  const listed = useListed("maps", SIZES);
+  const { list, choose } = listed;
   const [before] = useState(() => readNow().map);
   // Another map in the bar is a question about that map
   const go = (map: MapOf | null, next: Mode) => (map && map.slug !== before ? location.assign(linkTo("leaderboard", map.slug, { mode: next })) : choose({ mode: next }));
-  const ranked = board?.ranked ?? [];
-  const own = maps.find((it) => it.slug === before)?.id;
-  const openAt = board?.maps.find((it) => it === own) ?? board?.maps[0];
   return (
     <>
       <Bar at="leaderboard" choose={go} />
       <main className="leaderboard">
         <div className="main">
-          <Ways at="best" mode={mode} />
-          <section className="pane" aria-label="Teams">
-            <div className="head">
-              <h1>Best teams overall</h1>
-              {board && board.maps.length > 0 && <small>{`You with ${size - 1} heroes, on ${count(board.maps.length, "map")}`}</small>}
-            </div>
-            <div className="choices">
-              <div className="toggles" role="group" aria-label="How many people">
-                {SIZES.map((it) => (
-                  <button key={it} type="button" aria-pressed={it === size} onClick={() => choose({ size: it })}>
-                    {it} people
-                  </button>
-                ))}
+          <Ways at="best" mode={list.mode} />
+          <Ranking
+            title={<h1>Best teams overall</h1>}
+            listed={listed}
+            game={game}
+            maps={maps}
+            before={
+              <div className="choices">
+                <SizeToggles {...listed} sizes={SIZES} />
+                <ModeToggles {...listed} />
               </div>
-              <div className="toggles" role="group" aria-label="Mode">
-                {MODES.map((it) => (
-                  <button key={it} type="button" aria-pressed={it === mode} onClick={() => choose({ mode: it })}>
-                    {capital(it)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {ranked.length > 0 && (
-              <div className="scrolls-x">
-                <table>
-                  <thead>
-                    <tr>
-                      <th />
-                      <th>Team</th>
-                      <th>Points</th>
-                      <th className="on-pc">Clears</th>
-                      <th className="number on-pc">Time</th>
-                      <th className="number on-pc">Deaths</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(isAll ? ranked : ranked.slice(0, SHOWN)).map((it, at) => (
-                      <TeamLine key={it.id} of={it} rank={at + 1} isOpen={it.id === team} open={open} game={game} maps={maps} list={list} all={board!.maps.length} at={openAt!} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {ranked.length > SHOWN && (
-              <button type="button" className="plain more" onClick={() => showAll(!isAll)}>
-                {isAll ? "Show only the best" : `Show all ${ranked.length}`}
-              </button>
-            )}
-            {board && ranked.length === 0 && (
-              <p className="empty">
-                No team is on this list yet. A team has to play on half of the maps for {size} people{board.maps.length > 0 && `, which are ${leastMaps(board.maps.length)} at the moment`}. Press "Help simulate" to add some runs.
-              </p>
-            )}
-            {!board && (failed ? <p className="empty wrong">This list could not be loaded. {failed}</p> : <LoadingPart what="Loading the best teams" isBig />)}
-          </section>
+            }
+          />
         </div>
         <aside>
           <section className="pane" aria-label="How the points work">
@@ -130,9 +160,11 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
             <ul className="rules">
               <li>On each map, the best team has 100 points. Whoever needs twice as long has 50.</li>
               <li>A death counts as one more minute. A run that fails counts as 30 more minutes, and 30 seconds for each foe that is left.</li>
-              <li>The points here are the average of all maps for {size} people. If a team has not played on one of them yet, its worst map counts for that one.</li>
+              <li>The points here are the average of all maps for {list.size} people. If a team has not played on one of them yet, its worst map counts for that one.</li>
               <li>Each team plays with the build for you that is shown with it. It counts as much as the heroes.</li>
-              <li>Missions and farms do not count.</li>
+              <li>
+                Missions have <a href={linkToMissions(list.mode)}>their own list</a>, and farms do not count.
+              </li>
             </ul>
           </section>
           <Help game={game} maps={maps} at={null} />
@@ -144,7 +176,8 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
 
 function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: Ranked; rank: number; isOpen: boolean; open: (id: string | null) => void; game: Game; maps: readonly MapOf[]; list: Overall; all: number; at: number }) {
   const { id, members, points, result, on, by, isHelped } = of;
-  const notes = [...(isHelped ? ["with consumables"] : []), ...(on.length < all ? [`${on.length} of ${all} maps`] : [])];
+  const [one, wins] = WORDS[list.on];
+  const notes = [...(isHelped ? ["with consumables"] : []), ...(on.length < all ? [`${on.length} of ${all} ${one}s`] : [])];
   return (
     <>
       <tr className={isOpen ? "is-open" : undefined} onClick={() => open(isOpen ? null : id)}>
@@ -155,7 +188,7 @@ function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: R
             <span>
               <b>{nameOfTeam(of)}</b>
               {by && <small> by {by}</small>}
-              <small className="on-phone">{[`${clears(result)} clears`, ...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
+              <small className="on-phone">{[`${clears(result)} ${wins.toLowerCase()}`, ...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
               {notes.length > 0 && <small> {notes.join(", ")}</small>}
             </span>
           </button>
@@ -171,7 +204,7 @@ function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: R
         <tr className="opened">
           <td colSpan={6}>
             <Opened of={of} game={game} place={{ map: at, farm: null, mode: list.mode }}>
-              <OnMaps on={on} maps={maps} mode={list.mode} />
+              <OnMaps on={on} maps={maps} list={list} />
             </Opened>
           </td>
         </tr>
@@ -190,14 +223,15 @@ const Points = ({ of }: { of: number }) => (
 );
 
 /** Where the team is good, and where it is not. */
-function OnMaps({ on, maps, mode }: { on: readonly OnMap[]; maps: readonly MapOf[]; mode: Mode }) {
+function OnMaps({ on, maps, list: { on: field, mode } }: { on: readonly OnMap[]; maps: readonly MapOf[]; list: Overall }) {
+  const [one, wins] = WORDS[field];
   return (
     <table className="on-maps">
       <thead>
         <tr>
-          <th>Map</th>
+          <th>{capital(one)}</th>
           <th>Points</th>
-          <th>Clears it</th>
+          <th>{wins} it</th>
           <th className="number on-pc">Time</th>
           <th className="number on-pc">Deaths</th>
         </tr>

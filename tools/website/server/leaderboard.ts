@@ -203,26 +203,37 @@ const placedOf = ({ teamId: id, result, checked, version: own }: Sum, version: s
   return { id, members, isHelped, name: known ?? shared?.name ?? null, by: known ? null : (shared?.by ?? null), shared: known ? null : (shared?.id ?? null), result, checked, isEarlier: own !== version };
 };
 
-/** The leaderboard of one place. `names` are those of the known teams. */
-export async function boardOf(store: Store, version: string, place: Place, names: KnownNames): Promise<Board> {
+/** Our own runs stay until visitors have simulated as many of the same team. */
+function withOurs<T extends { id: string; result: Result }>(placed: readonly T[], ours: readonly Placed[]): (T | Placed)[] {
+  const before = new Map(ours.map((it) => [it.id, it.result.runs]));
+  const theirs = placed.filter((it) => it.result.runs >= (before.get(it.id) ?? 0));
+  const replaced = new Set(theirs.map((it) => it.id));
+  return [...theirs, ...ours.filter((it) => !replaced.has(it.id))].sort((a, b) => better(a.result, b.result));
+}
+
+/** The leaderboard of one place. `names` are those of the known teams, and `ours` is what we have played there ourselves. */
+export async function boardOf(store: Store, version: string, place: Place, names: KnownNames, ours: readonly Placed[] = []): Promise<Board> {
   const lines = linesOf(await sums(store, and(eq(run.place, placeName(place)), eq(run.mode, place.mode))), version);
   const about = await aboutTeams(store, lines.map((it) => it.teamId));
   const all = lines.map((it) => placedOf(it, version, about, names));
-  return { placed: all.filter(isChecked), waiting: all.filter((it) => !isChecked(it)) };
+  const placed = withOurs(all.filter(isChecked), ours);
+  const isPlaced = new Set(placed.map((it) => it.id));
+  return { placed, waiting: all.filter((it) => !isChecked(it) && !isPlaced.has(it.id)) };
 }
 
 /** All places that can be simulated, with the best team of each. */
-export async function placesOf(store: Store, game: Game, version: string, names: KnownNames): Promise<PlaceRow[]> {
+export async function placesOf(store: Store, game: Game, version: string, names: KnownNames, oursAt: (place: Place) => readonly Placed[] = () => []): Promise<PlaceRow[]> {
   const all = byPlace(await sums(store));
   const found = game.facts.maps.flatMap(({ id, farm, name, modes }) =>
     MODES.filter((mode) => modes[mode] && (!farm || farm.mode === mode)).map((mode) => {
-      const own = all.get(keyOf({ place: farm ? name : String(id), mode })) ?? [];
-      const lines = linesOf(own, version).filter(isChecked);
-      return { map: id, farm: farm ? name : null, mode, runs: own.reduce((sum, it) => sum + it.result.runs, 0), teams: lines.length, first: lines[0] };
+      const place: Place = { map: id, farm: farm ? name : null, mode };
+      const own = all.get(keyOf({ place: placeName(place), mode })) ?? [];
+      const lines = withOurs(linesOf(own, version).filter(isChecked).map((sum) => ({ id: sum.teamId, result: sum.result, sum })), oursAt(place));
+      return { ...place, runs: own.reduce((sum, it) => sum + it.result.runs, 0), teams: lines.length, first: lines[0] };
     }),
   );
-  const about = await aboutTeams(store, found.flatMap((it) => (it.first ? [it.first.teamId] : [])));
-  return found.map(({ first, ...it }) => ({ ...it, best: first ? placedOf(first, version, about, names) : null }));
+  const about = await aboutTeams(store, found.flatMap(({ first }) => (first && "sum" in first ? [first.id] : [])));
+  return found.map(({ first, ...it }) => ({ ...it, best: !first ? null : "sum" in first ? placedOf(first.sum, version, about, names) : first }));
 }
 
 /** So many of the best teams go to the team finder, besides those that it knows already. */

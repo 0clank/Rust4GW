@@ -45,7 +45,7 @@ function shown(game: Game, { name, link, result, team }: Best, isFromHere: boole
   return { name, mode: team.mode, result, link, members, isFromHere };
 }
 
-/** The best team of all maps for as many people. */
+/** The best team of all maps or missions for as many people. */
 async function bestOverall(knows: Knows, game: Game, which: Overall): Promise<TeamOfDay | null> {
   const [first] = (await knows.overall(which)).ranked;
   const team: Team | null = first ? readTeam(game.basics, await knows.tested(first.id)) : null;
@@ -57,12 +57,17 @@ async function bestOverall(knows: Knows, game: Game, which: Overall): Promise<Te
 
 async function teamFor(knows: Knows, game: Game, kind: Zaishen, map: MapOf | null): Promise<TeamOfDay | null> {
   const place = game.facts.maps.find((it) => it.id === map?.id && !it.farm);
+  // Rather a team that wins in normal mode than one that never wins in hard mode
+  let lost: TeamOfDay | null = null;
   for (const mode of modesOf(kind)) {
     if (!map || !place?.modes[mode]) continue;
     const [best] = await bestTeams(knows, game, { map: map.id, farm: null, mode, slug: map.slug }, 1);
-    if (best) return shown(game, { ...best, team: { ...best.team, mode } }, true);
+    if (!best) continue;
+    const here = shown(game, { ...best, team: { ...best.team, mode } }, true);
+    if (best.result.cleared > 0) return here;
+    lost ??= here;
   }
-  return bestOverall(knows, game, { size: sizeOfPlace(place ?? { party: null }), mode: "hard" });
+  return lost ?? bestOverall(knows, game, { on: kind === "mission" ? "missions" : "maps", size: sizeOfPlace(place ?? { party: null }), mode: "hard" });
 }
 
 function wikiOf(kind: Zaishen, name: string, { targets: [first] }: PlaceOfQuest, mission: Files["quests"]["quests"][number] | undefined): string {

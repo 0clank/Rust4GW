@@ -18,7 +18,7 @@ import { openOwn, type Store } from "../server/store/open";
 import { counted as days, tested, user } from "../server/store/tables";
 import { todayOf } from "../server/today";
 import { readTemplate } from "../src/build-editor/template";
-import { loadMeasured } from "../src/measured/measured";
+import { loadMeasured, loadTeams } from "../src/measured/measured";
 import type { Files } from "../src/site/data";
 import { dayAfter } from "../src/today/rotation";
 import { game, player, skill, team } from "./facts";
@@ -45,7 +45,7 @@ beforeAll(async () => {
     },
     game: async () => game,
     known: () => knownFor(game),
-    measured: async (map) => (await loadMeasured(map)) ?? null,
+    measured: loadTeams,
     tested: async (id) => (await measuredFor(await knownFor(game))).teams.get(id)?.team ?? testedTeam(store, id),
   };
 }, 120_000);
@@ -138,6 +138,9 @@ test("before anybody has simulated, /team has what we have measured, and in norm
   expect(it!.description).toContain(`${measured.teams[0]!.cleared} of ${measured.teams[0]!.runs} runs cleared`);
   expect(it!.description!.match(/`\S+`/g)).toHaveLength(measured.teams[0]!.classes.length);
   expect(it!.fields![0]!.value.split("\n")).toHaveLength(2);
+  const mission = (await loadTeams("imperial-sanctum", "normal"))!.teams[0]!;
+  const [won] = (await command("team", { map: "Imperial Sanctum", mode: "normal" })).embeds!;
+  expect(won!.description).toContain(`${mission.cleared} of ${mission.runs} runs won`);
   const none = await command("team", { map: "wajjun-bazaar", mode: "normal" });
   expect(none.content).toContain("Nobody has simulated");
   expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard/wajjun-bazaar?mode=normal`);
@@ -150,8 +153,10 @@ test("/best has the best teams overall, for as many people as one asks for", asy
   expect(it!.description!.match(/`\S+`/g)).toHaveLength(4);
   expect(it!.fields![0]!.value.split("\n")).toHaveLength(2);
   expect((await command("best", {})).embeds![0]!.description!.match(/`\S+`/g)).toHaveLength(8);
+  const missions = (await command("best", { on: "missions" })).embeds![0]!;
+  expect(missions).toMatchObject({ title: "Best teams of 8 for missions, hard mode", url: `${HOME}/leaderboard/missions?size=8&mode=hard` });
   const none = await command("best", { people: "6", mode: "normal" });
-  expect(none.content).toContain("teams of 6 in normal mode");
+  expect(none.content).toContain("teams of 6 on maps in normal mode");
   expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard?size=6&mode=normal`);
 });
 

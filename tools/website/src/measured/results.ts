@@ -38,10 +38,12 @@ export const costOf = (run: Run) => {
 };
 
 /** The same for the runs of a team together. Nobody knows how long the failed ones took, so they count as `usual`. */
-export function costOfAll({ runs, cleared, deaths, seconds, left }: Result, usual: number): number {
+export function costOfAll({ runs, cleared, deaths, seconds, left }: Result, usual: number, { death, failing } = { death: FOR_A_DEATH, failing: FOR_FAILING }): number {
   const rate = cleared / Math.max(1, runs);
-  return rate * (seconds ?? 0) + (1 - rate) * (usual + FOR_FAILING) + deaths * FOR_A_DEATH + left * FOR_A_FOE;
+  return rate * (seconds ?? 0) + (1 - rate) * (usual + failing) + deaths * death + left * FOR_A_FOE;
 }
+/** Some missions are over in 2 minutes and others take 20, so there it goes by the usual time: about as much as the above is on a map. */
+export const pricesOfMission = (usual: number) => ({ death: 0.05 * usual, failing: 1.5 * usual });
 
 export const mean = (all: readonly number[]) => all.reduce((sum, it) => sum + it, 0) / Math.max(1, all.length);
 const spread = (all: readonly number[]) => all.reduce((sum, it) => sum + (it - mean(all)) ** 2, 0) / Math.max(1, all.length - 1) / all.length;

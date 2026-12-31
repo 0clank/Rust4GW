@@ -2,6 +2,7 @@
 //
 //   npm run measure                plays what is missing on all maps, for hours, and sums it up
 //   npm run measure -- 239 198     only these maps
+//   npm run measure -- --missions  plays all missions in both modes instead, and with numbers only these
 //   npm run measure -- --players   plays all builds for the player with the same heroes instead
 //   npm run measure -- --sum       only sums up what is there
 //
@@ -19,13 +20,16 @@ import { programIn } from "../../server/simulate";
 import type { Experiments } from "../../src/build-editor/experiments";
 import experiments from "../../src/build-editor/experiments.json";
 import { Game } from "../../src/build-editor/numbers";
+import { MODES, type Mode } from "../../src/build-editor/team";
 import { better } from "../../src/measured/results";
-import type { MeasuredPlayer, Overview, Players } from "../../src/measured/measured";
+import { loadMissions, loadOverview, type MeasuredMission, type MeasuredPlayer, type Overview, type Players } from "../../src/measured/measured";
 import presets from "../../src/build-editor/presets.json";
 import type { Presets } from "../../src/build-editor/presets";
 import type { Line } from "../../src/build-editor/runs";
 import { candidates, mostOn, playerBuilds, smaller, type Candidate, type PlayerBuild, type Worth } from "../../src/measured/known";
-import { keptOf, sumOfFoes, sumOfMap, sumOfTeam, type Kept, type PlayedTeam } from "../../src/measured/sums";
+import { isCleared, keptOf, sumOfFoes, sumOfMap, sumOfMission, sumOfTeam, type Kept, type PlayedTeam } from "../../src/measured/sums";
+import type { Known } from "../../src/team-finder/known";
+import { teamsFor } from "../../src/team-finder/teams";
 
 const home = join(process.cwd(), "../..");
 const RAW = join(home, "logs/measured");
@@ -36,20 +40,21 @@ const ROUNDS = [
   { teams: 8, runs: 10 },
 ];
 
-const fileOf = (map: number, key: string) => join(RAW, String(map), `${key}.jsonl`);
-function played(map: number, key: string): Kept[] {
-  const file = fileOf(map, key);
+const folderOf = (map: number, mode: Mode) => join(RAW, mode === "hard" ? String(map) : `${map}-${mode}`);
+const fileOf = (map: number, key: string, mode: Mode) => join(folderOf(map, mode), `${key}.jsonl`);
+function played(map: number, key: string, mode: Mode = "hard"): Kept[] {
+  const file = fileOf(map, key, mode);
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((it) => JSON.parse(it) as Kept) : [];
 }
 
 /** Its first `runs` runs, of which only the missing ones are played. */
-async function play(game: Game, map: number, { key, team }: Candidate, runs: number): Promise<Kept[]> {
-  const before = played(map, key);
+async function play(game: Game, map: number, { key, team }: Candidate, runs: number, mode: Mode = "hard"): Promise<Kept[]> {
+  const before = played(map, key, mode);
   if (before.length >= runs) return before;
-  mkdirSync(join(RAW, String(map)), { recursive: true });
-  const party = join(RAW, String(map), `${key}.party.json`);
+  mkdirSync(folderOf(map, mode), { recursive: true });
+  const party = join(folderOf(map, mode), `${key}.party.json`);
   writeFileSync(party, JSON.stringify(game.partyFile(team)));
-  const orders = ["simulate", String(map), "--runs", String(runs - before.length), "--seed", String(before.length + 1), "--party", party, "--json"];
+  const orders = ["simulate", String(map), "--runs", String(runs - before.length), "--seed", String(before.length + 1), "--party", party, "--json", ...(mode === "normal" ? ["--normal"] : [])];
   const program = spawn(programIn(home), orders, { cwd: home, stdio: ["ignore", "pipe", "pipe"] });
   let why = "";
   program.stderr.on("data", (part) => (why = `${why}${part}`.slice(-2_000)));
@@ -61,7 +66,7 @@ async function play(game: Game, map: number, { key, team }: Candidate, runs: num
   }
   const code = await ended;
   if (code !== 0 || all.length < runs) throw new Error(`${key} on ${map}: ${why || `ended with ${code}`}`);
-  const file = fileOf(map, key);
+  const file = fileOf(map, key, mode);
   writeFileSync(`${file}.new`, all.map((it) => `${JSON.stringify(it)}\n`).join(""));
   renameSync(`${file}.new`, file);
   return all;
@@ -69,7 +74,7 @@ async function play(game: Game, map: number, { key, team }: Candidate, runs: num
 
 const mean = (all: number[]) => all.reduce((sum, it) => sum + it, 0) / Math.max(1, all.length);
 /** The better one is lower: cleared more often, then fewer foes left, then fewer deaths. */
-const rank = (runs: Kept[]) => mean(runs.map((it) => (it.error === null && it.left === 0 ? 0 : 1_000 + it.left) + it.members.reduce((sum, { deaths }) => sum + deaths, 0) / 10));
+const rank = (runs: Kept[]) => mean(runs.map((it) => (isCleared(it) ? 0 : 1_000 + (it.mission ? 0 : it.left)) + it.members.reduce((sum, { deaths }) => sum + deaths, 0) / 10));
 
 async function inParallel<T>(all: T[], work: (it: T) => Promise<void>): Promise<void> {
   const left = [...all];
@@ -147,22 +152,57 @@ function sumOfPlayers(game: Game, slugs: ReadonlyMap<number, string>): Players {
 }
 
 /** Those that have played, with what they did. */
-const readTeams = (map: number, teams: Candidate[]): PlayedTeam[] =>
+const readTeams = (map: number, teams: Candidate[], mode: Mode = "hard"): PlayedTeam[] =>
   teams.map(({ key, team, from }) => ({
     key,
     name: team.name,
     classes: team.members.map((it) => it.profession),
     from,
-    runs: played(map, key),
+    runs: played(map, key, mode),
   }));
 
 const save = (name: string, content: unknown) => writeFileSync(join(home, "tools/website/src/measured", name), `${JSON.stringify(content)}\n`);
+
+/** All known teams in one place, and the better ones more often. */
+async function playRounds(game: Game, map: number, all: Candidate[], mode: Mode = "hard") {
+  const start = Date.now();
+  let teams = all;
+  for (const { teams: first, runs } of ROUNDS) {
+    const results = new Map<string, number>();
+    await inParallel(teams.slice(0, first), async (it) => {
+      results.set(it.key, rank(await play(game, map, it, runs, mode)));
+    });
+    teams = teams.filter((it) => results.has(it.key)).sort((a, b) => results.get(a.key)! - results.get(b.key)!);
+  }
+  console.log(`${map}, ${mode}: ${Math.round((Date.now() - start) / 1000)} s, best: ${teams.slice(0, 3).map((it) => it.key).join(", ")}`);
+}
+
+/** In a small party are those whom the overview of the maps has for this size. */
+async function playMissions(game: Game, wanted: number[], onlySums: boolean) {
+  const known: Known = { game, presets: presets as unknown as Presets, experiments: experiments as unknown as Experiments, overview: await loadOverview(), players: null };
+  const { maps } = (await readDatabase(home)).maps;
+  // Those that were played on another computer stay as they are
+  const before = await loadMissions();
+  const done: MeasuredMission[] = [];
+  for (const place of game.facts.maps.filter((it) => it.isMission)) {
+    for (const mode of MODES) {
+      const teams = teamsFor(known, place, mode);
+      if (!onlySums && (wanted.length === 0 || wanted.includes(place.id))) await playRounds(game, place.id, teams, mode);
+      const slug = maps.find((it) => it.id === place.id)?.slug ?? String(place.id);
+      const sum = sumOfMission({ map: place.id, slug, mode, party: mostOn(place) }, readTeams(place.id, teams, mode));
+      const kept = sum.runs > 0 ? sum : before.find((it) => it.map === place.id && it.mode === mode);
+      if (kept) done.push(kept);
+    }
+  }
+  save("missions.json", done);
+}
 
 async function main() {
   const words = process.argv.slice(2);
   const onlySums = words.includes("--sum");
   const wanted = words.filter((it) => !it.startsWith("--")).map(Number);
   const game = new Game(await readFacts(home, "server"));
+  if (words.includes("--missions")) return playMissions(game, wanted, onlySums);
   const places = game.facts.maps.filter((it) => !it.isMission && !it.farm && it.modes.hard);
   const maps = places.map((it) => it.id);
   const sizes = new Map(places.map((it) => [it.id, mostOn(it)]));
@@ -176,18 +216,7 @@ async function main() {
     );
   const isPlayers = words.includes("--players");
   if (isPlayers) await playPlayers(game);
-  for (const map of onlySums || isPlayers ? [] : order) {
-    const start = Date.now();
-    let teams = teamsOn(map);
-    for (const { teams: first, runs } of ROUNDS) {
-      const results = new Map<string, number>();
-      await inParallel(teams.slice(0, first), async (it) => {
-        results.set(it.key, rank(await play(game, map, it, runs)));
-      });
-      teams = teams.filter((it) => results.has(it.key)).sort((a, b) => results.get(a.key)! - results.get(b.key)!);
-    }
-    console.log(`${map}: ${Math.round((Date.now() - start) / 1000)} s, best: ${teams.slice(0, 3).map((it) => it.key).join(", ")}`);
-  }
+  for (const map of onlySums || isPlayers ? [] : order) await playRounds(game, map, teamsOn(map));
 
   const [groups, { maps: known }] = await Promise.all([readGroups(home), readDatabase(home)]);
   const slugs = new Map(known.maps.map((it) => [it.id, it.slug]));

@@ -3,7 +3,7 @@
 import type { GameMap } from "../build-editor/facts";
 import { readTeam, type Mode, type Team } from "../build-editor/team";
 import { candidates, mostOn, playerBuilds, shrunk, type Candidate, type PlayerBuild } from "../measured/known";
-import type { MeasuredMap } from "../measured/measured";
+import type { MeasuredPlace } from "../measured/measured";
 import { better, NOTHING } from "../measured/results";
 import { slugOf } from "../site/data";
 import { waysOf, type OwnBuild } from "./build";
@@ -77,7 +77,7 @@ export interface Teams {
 export interface About {
   have: Have;
   mine: ReadonlySet<string>;
-  measured: MeasuredMap | null;
+  measured: MeasuredPlace | null;
   /** What the leaderboards know of these teams, by their keys. */
   found?: ReadonlyMap<string, Knowing>;
   played: Played;

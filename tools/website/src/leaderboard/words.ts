@@ -1,3 +1,4 @@
+import type { Rewards } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
 import type { Result } from "../measured/results";
 import { slugOf, type MapOf } from "../site/data";
@@ -14,10 +15,16 @@ export const nameOfPlace = ({ map, farm }: Pick<Place, "map" | "farm">, maps: re
 };
 export const linkToPlace = (place: Place, maps: readonly MapOf[], team?: string) => linkTo("leaderboard", slugOfPlace(place, maps), { mode: place.mode, team });
 
-/** The best teams overall are at /leaderboard, all places at /leaderboard/maps, and one of them at /leaderboard/wajjun-bazaar. */
+/** The best teams overall are at /leaderboard, all places at /leaderboard/maps, the missions at /leaderboard/missions, and one place at
+ * /leaderboard/wajjun-bazaar. */
 export const ALL_PLACES = "maps";
+export const MISSIONS = "missions";
 export const linkToPlaces = (mode?: Mode) => linkTo("leaderboard", ALL_PLACES, { mode });
-export const linkToBest = ({ size, mode }: Overall, team?: string) => linkTo("leaderboard", null, { size: `${size}`, mode, team });
+export const linkToMissions = (mode?: Mode) => linkTo("leaderboard", MISSIONS, { mode });
+export const linkToBest = ({ on, size, mode }: Overall, team?: string) => linkTo("leaderboard", on === "missions" ? MISSIONS : null, { size: `${size}`, mode, team });
+
+/** What the game gives for a mission that is won in this time. */
+export const rewardFor = ({ masterBelow, expertBelow }: Rewards, seconds: number) => (seconds < masterBelow ? "Master’s reward" : seconds < expertBelow ? "Expert’s reward" : "Standard reward");
 
 /** "4 mesmers and 2 necromancers", for a team that nobody has given a name. */
 function describe(professions: readonly string[]): string {
