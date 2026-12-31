@@ -247,8 +247,8 @@ pub fn buy(session: &Session, model: ModelId, count: u32, price: u32) -> Result<
     if count == 0 {
         return Ok(());
     }
-    let wares = read_patiently(session, || session.wares())?;
-    let Some(ware) = wares.iter().find(|ware| ware.model == model) else {
+    let ware = read_patiently(session, || session.merchant_ware(model))?;
+    let Some(ware) = ware else {
         return failed("the merchant does not have it");
     };
     let total = price.saturating_mul(count);
@@ -256,7 +256,7 @@ pub fn buy(session: &Session, model: ModelId, count: u32, price: u32) -> Result<
     if gold < total {
         return failed("there is not enough gold");
     }
-    if !has_room(session, ware, count)? {
+    if !has_room(session, &ware, count)? {
         return failed("there is no room in the bags");
     }
     let command = Command::BuyItem {

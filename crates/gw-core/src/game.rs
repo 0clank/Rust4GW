@@ -166,6 +166,10 @@ pub trait Game: Send {
     /// What the merchant offers whose window is open, in its order. Empty without one.
     fn wares(&self) -> Result<Vec<Item>>;
 
+    /// The ware of a model in the window of a merchant, also behind the place where [`Game::wares`] ends. `None` if the merchant
+    /// does not have it. It can also be one of a shop before, which cannot be bought any more.
+    fn merchant_ware(&self, model: ModelId) -> Result<Option<Item>>;
+
     /// The item that stands for a model in the window of a trader. `None` if the trader has none, or without a trader.
     fn trader_ware(&self, model: ModelId) -> Result<Option<Item>>;
 

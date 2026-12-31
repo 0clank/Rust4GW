@@ -184,6 +184,9 @@ impl Game for Clockwork {
     fn wares(&self) -> Result<Vec<Item>> {
         unused()
     }
+    fn merchant_ware(&self, _: ModelId) -> Result<Option<Item>> {
+        unused()
+    }
     fn trader_ware(&self, _: ModelId) -> Result<Option<Item>> {
         unused()
     }

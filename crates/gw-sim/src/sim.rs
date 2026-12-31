@@ -249,6 +249,10 @@ impl Game for Sim {
         self.lock().read_wares()
     }
 
+    fn merchant_ware(&self, model: ModelId) -> Result<Option<Item>> {
+        self.lock().read_merchant_ware(model)
+    }
+
     fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
         self.lock().read_trader_ware(model)
     }

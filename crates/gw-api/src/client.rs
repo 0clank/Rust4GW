@@ -549,6 +549,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_wares(self.ware_count())
     }
 
+    fn merchant_ware(&self, model: ModelId) -> Result<Option<Item>> {
+        self.read_merchant_ware(model, self.ware_count())
+    }
+
     fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
         self.read_trader_ware(model)
     }

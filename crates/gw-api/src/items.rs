@@ -359,53 +359,84 @@ impl<M: Memory> GameClient<M> {
         .map_err(unreadable("the wares of the trader"))
     }
 
-    /// `count` is how many the game has said that there are. Without it, wares of the shop before can be behind them, but these
-    /// have lower numbers, because the game gives new ones to the wares of each shop.
+    /// The numbers in the list of the shop, and whether these are only its own wares. They are if `count` fits, which is how many
+    /// the game has said that there are. Otherwise it is all that the list has room for, with wares of the shop before at the end.
+    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. What the original takes for the size is the room of the list. The
+    // place of the size, behind it, has 0 while a shop is open: seen in a recorded run
+    fn ware_ids(&self, count: Option<u32>) -> MemoryResult<(Vec<u32>, bool)> {
+        let base = self.read_chain(&[0, 0x18, 0x2C, 0x24])?;
+        let room = self.read_chain(&[0, 0x18, 0x2C, 0x28])?;
+        if base == 0 || room == 0 {
+            return Ok((Vec::new(), false));
+        }
+        let room = at_most(room, MOST_WARES, base)?;
+        let count = count.filter(|count| (1..=room).contains(count));
+        let mut ids = vec![0; 4 * count.unwrap_or(room) as usize];
+        self.memory.read(base, &mut ids)?;
+        let ids = ids.as_chunks::<4>().0.iter();
+        let ids = ids.map(|id| u32::from_le_bytes(*id));
+        // Behind the wares there can be anything
+        let ids = ids.filter(|id| (1..=MOST_ITEMS).contains(id)).collect();
+        Ok((ids, count.is_some()))
+    }
+
+    /// An item, and whether nobody has it: it is in no bag.
+    fn ware(&self, id: u32) -> MemoryResult<(bool, Item)> {
+        let pointer = self.read_chain(&[0, 0x18, 0x40, 0xB8, 4 * id])?;
+        let bag = self
+            .memory
+            .read_u32(pointer.wrapping_add(item::BAG as u32))?;
+        Ok((bag == 0, self.item_at(pointer)?))
+    }
+
+    /// The first of this model in the list of the shop, with all that is in it. The wares of the shop that is open come before
+    /// those of the shop before.
+    // GWA2.au3: GetMerchantItemPtrByModelID
+    pub(crate) fn read_merchant_ware(
+        &self,
+        model: ModelId,
+        count: Option<u32>,
+    ) -> Result<Option<Item>> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            for id in self.ware_ids(count)?.0 {
+                match self.ware(id) {
+                    Ok((true, item)) if item.model == model => return Ok(Some(item)),
+                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                    // One bad item is left out
+                    _ => {}
+                }
+            }
+            Ok(None)
+        };
+        read().map_err(unreadable("the wares of the merchant"))
+    }
+
+    /// `count` is how many the game has said that there are. Without it, the wares end where the numbers fall, because those of
+    /// the shop before mostly have lower ones. That is too early if the game gives old numbers again, as in a recorded run. So
+    /// whoever wants a certain ware asks for it with [`Self::read_merchant_ware`].
     ///
     /// A trader's list begins with what the player could sell there, in place of as many of its wares: seen in a recorded run.
     /// Those wares are looked for among the other items.
-    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID. What the original takes for the size is
-    // the room of the list. The place of the size, behind it, has 0 while a shop is open: seen in a recorded run
     pub(crate) fn read_wares(&self, count: Option<u32>) -> Result<Vec<Item>> {
         self.check_loaded()?;
         let read = || -> MemoryResult<_> {
-            let base = self.read_chain(&[0, 0x18, 0x2C, 0x24])?;
-            let room = self.read_chain(&[0, 0x18, 0x2C, 0x28])?;
-            if base == 0 || room == 0 {
-                return Ok(Vec::new());
-            }
-            let room = at_most(room, MOST_WARES, base)?;
-            let count = count.filter(|count| (1..=room).contains(count));
-            let mut ids = vec![0; 4 * count.unwrap_or(room) as usize];
-            self.memory.read(base, &mut ids)?;
+            let (ids, are_all_its_own) = self.ware_ids(count)?;
             let mut wares: Vec<Item> = Vec::new();
             let mut covered = 0;
-            for id in ids.as_chunks::<4>().0 {
-                let id = u32::from_le_bytes(*id);
-                // Behind the wares there can be anything
-                if id == 0 || id > MOST_ITEMS {
-                    continue;
-                }
-                if count.is_none() && wares.last().is_some_and(|last| id < last.id.0) {
+            for id in ids {
+                if !are_all_its_own && wares.last().is_some_and(|last| id < last.id.0) {
                     break;
                 }
-                let item = self
-                    .read_chain(&[0, 0x18, 0x40, 0xB8, 4 * id])
-                    .and_then(|pointer| {
-                        let bag = self
-                            .memory
-                            .read_u32(pointer.wrapping_add(item::BAG as u32))?;
-                        Ok((bag, self.item_at(pointer)?))
-                    });
-                match item {
-                    Ok((0, item)) => wares.push(item),
+                match self.ware(id) {
+                    Ok((true, item)) => wares.push(item),
                     Ok(_) => covered += 1,
                     Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
                     // One bad item is left out
                     Err(_) => {}
                 }
             }
-            if covered > 0 && count.is_some() {
+            if covered > 0 && are_all_its_own {
                 let mut found = self.covered_wares(&wares)?;
                 // With another number, others are among them
                 if found.len() == covered {
@@ -840,6 +871,50 @@ mod tests {
         game.set(FakeGame::INSTANCE_INFO + 4, 2);
         assert_eq!(client.wares(), Err(Error::NotLoaded));
         assert_eq!(client.trader_ware(ModelId(146)), Err(Error::NotLoaded));
+    }
+
+    /// As in a recorded run: the numbers of the merchant's wares fall behind the third one, because the game gives old numbers
+    /// again. The merchant of the Eye of the North was said to have no identification kit.
+    #[test]
+    fn a_ware_is_found_behind_one_with_a_higher_number() {
+        const WARES: u32 = 0x38_0000;
+        let game = with_inventory();
+        // Number, model, bag: the wares in their order, a kit of the player, and a kit of the shop before
+        let all = [
+            (5, 146, 0),
+            (6, 2992, 0),
+            (7, 2991, 0),
+            (1, 5899, 0x99),
+            (3, 5899, 0),
+            (2, 5899, 0),
+        ];
+        let mut list = vec![0; 32];
+        let mut wares = vec![0; 24];
+        for (place, (id, model, bag)) in all.into_iter().enumerate() {
+            let mut item = vec![0; 81];
+            number(&mut item, 0, id);
+            number(&mut item, 12, bag);
+            number(&mut item, 44, model);
+            game.add(ITEMS + 0x100 * id, &item);
+            number(&mut list, 4 * id as usize, ITEMS + 0x100 * id);
+            number(&mut wares, 4 * place, id);
+        }
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 7);
+        game.add(WARES, &wares);
+        let client = game.client();
+        let kit = || {
+            client
+                .merchant_ware(ModelId(5899))
+                .map(|kit| kit.map(|kit| kit.id))
+        };
+        // Nobody's window is open
+        assert_eq!(kit(), Ok(None));
+        game.set(FakeGame::WORLD + 0x24, WARES);
+        game.set(FakeGame::WORLD + 0x28, 6);
+        assert_eq!(kit(), Ok(Some(ItemId(3))));
+        assert_eq!(client.merchant_ware(ModelId(2989)), Ok(None));
     }
 
     /// As in a recorded run: the player had two rare materials, which stood in the list where the first two wares belong.

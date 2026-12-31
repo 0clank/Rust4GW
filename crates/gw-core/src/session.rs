@@ -78,6 +78,7 @@ reads! {
     name(of: crate::Named) -> Result<Option<String>>;
     shop_news(after: u32) -> Result<Option<crate::ShopNews>>;
     wares() -> Result<Vec<crate::Item>>;
+    merchant_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;
     quote() -> Result<Option<crate::Quote>>;
     effects(of: crate::Member) -> Result<Vec<crate::ActiveEffect>>;

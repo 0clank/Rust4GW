@@ -235,6 +235,11 @@ impl World {
         Ok(wares.collect())
     }
 
+    pub(crate) fn read_merchant_ware(&self, model: ModelId) -> gw_core::Result<Option<Item>> {
+        let mut wares = self.read_wares()?.into_iter();
+        Ok(wares.find(|ware| ware.model == model))
+    }
+
     pub(crate) fn read_trader_ware(&self, model: ModelId) -> gw_core::Result<Option<Item>> {
         self.check(Value::Wares)?;
         self.check_loaded(None)?;
