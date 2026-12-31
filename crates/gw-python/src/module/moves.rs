@@ -132,6 +132,8 @@ impl FightChanges {
             flag_heroes: self.flag_heroes.unwrap_or(fight.flag_heroes),
             approach_first: self.approach_first.unwrap_or(fight.approach_first),
             lead_out: fight.lead_out,
+            // Only goals of missions name these
+            first: Vec::new(),
             // Scripts use their skills in an order of their own
             rules: None,
         }
