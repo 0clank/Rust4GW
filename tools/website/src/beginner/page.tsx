@@ -137,7 +137,7 @@ function StepLine({ step, isDone, isNext, tick }: { step: Step; isDone: boolean;
   );
 }
 
-const SIGN = { quests: "quest", campaign: "book", npcs: "user", foes: "skull", "map-viewer": "map" } as const;
+const SIGN = { quests: "quest", campaign: "book", npcs: "user", foes: "skull", "map-viewer": "map", tours: "eye" } as const;
 const signOf = ({ to }: Link) => (to in SIGN ? SIGN[to as keyof typeof SIGN] : "right");
 const addressOf = ({ to, slug, mode }: Link) => (to === "map-viewer" ? linkTo(to, null, { map: slug, mode: "normal" }) : linkTo(to, slug, { mode }));
 

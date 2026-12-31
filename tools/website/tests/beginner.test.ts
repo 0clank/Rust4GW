@@ -8,6 +8,7 @@ import { PLACES, RESULTS } from "../src/beginner/results";
 import { STAGES, STARTS, type Link, type Start } from "../src/beginner/steps";
 import { BRINGS, PLAYERS, TEAMS, type TeamKey } from "../src/beginner/teams";
 import { mistakes } from "../src/build-editor/rules";
+import { TOLD } from "../src/flight/told";
 import { slugOf, type Files } from "../src/site/data";
 import { CLASSES } from "../src/site/words";
 import { game, skill } from "./facts";
@@ -68,6 +69,7 @@ test("every link leads somewhere", () => {
   const known: Partial<Record<Link["to"], Set<string>>> = {
     quests: new Set(files.quests.quests.map((it) => it.slug)),
     campaign: new Set(files.story.campaigns.flatMap((it) => it.chapters.flatMap(({ parts }) => parts.map((part) => part.slug)))),
+    tours: new Set(Object.keys(TOLD)),
     npcs: new Set(files.npcs.npcs.map((it) => it.slug)),
     foes: new Set(files.foes.foes.map((it) => it.slug)),
     "map-viewer": new Set(files.maps.maps.filter((it) => it.hasGround).map((it) => it.slug)),

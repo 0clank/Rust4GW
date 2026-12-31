@@ -45,6 +45,8 @@ export interface Stage {
 
 const quest = (slug: string, name: string): Link => ({ to: "quests", slug, name });
 const mission = (slug: string, name: string): Link => ({ to: "campaign", slug, name });
+/** A film of the way through a mission. Only for those with a full one. */
+const tour = (slug: string): Link => ({ to: "tours", slug, name: "Watch the tour" });
 const npc = (slug: string, name: string): Link => ({ to: "npcs", slug, name });
 const map = (slug: string, name: string): Link => ({ to: "map-viewer", slug, name });
 
@@ -96,14 +98,14 @@ export const STAGES: Stage[] = [
         only: ["factions"],
         name: "Win your first mission, Minister Cho's Estate",
         what: "Four people can go. Fill the party with henchmen, who stand in the outpost and cost nothing but a share of the loot.",
-        links: [mission("minister-chos-estate", "Minister Cho's Estate")],
+        links: [mission("minister-chos-estate", "Minister Cho's Estate"), tour("minister-chos-estate")],
       },
       {
         slug: "zen-daijun",
         only: ["factions"],
         name: "Win Zen Daijun and sail to the mainland",
         what: "It is the last mission of the island. After it the story goes on in Kaineng Center, the capital.",
-        links: [mission("zen-daijun", "Zen Daijun"), mission("a-masters-burden", "A Master's Burden")],
+        links: [mission("zen-daijun", "Zen Daijun"), tour("zen-daijun"), mission("a-masters-burden", "A Master's Burden")],
       },
       {
         slug: "koss",
@@ -328,7 +330,7 @@ export const STAGES: Stage[] = [
         only: ["factions"],
         name: "Win Imperial Sanctum",
         what: "It is the last mission of Factions. In the simulation the teams of this page rarely win it, but most stronger ones do. The campaign page has every step until then, and where our bots play it, also the way.",
-        links: [mission("imperial-sanctum", "Imperial Sanctum"), { to: "leaderboard", slug: "imperial-sanctum", mode: "normal", name: "Teams that win it" }],
+        links: [mission("imperial-sanctum", "Imperial Sanctum"), tour("imperial-sanctum"), { to: "leaderboard", slug: "imperial-sanctum", mode: "normal", name: "Teams that win it" }],
       },
       {
         slug: "finish-nightfall",
