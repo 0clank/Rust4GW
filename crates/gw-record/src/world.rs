@@ -1449,6 +1449,10 @@ impl Kind {
             self.foe = before.foe;
             self.is_guess &= before.is_guess;
         }
+        // The game gives some kinds another name on another map. The one that is known can be from somebody, too
+        if self.foe.is_some() && self.foe == before.foe && !before.is_guess {
+            self.name = before.name.clone().or(self.name.take());
+        }
     }
 
     fn add(&mut self, new: Self) {

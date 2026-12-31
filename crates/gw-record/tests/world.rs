@@ -1611,6 +1611,27 @@ fn which_foe_of_the_wiki_it_is_stays_after_reading_all_again() {
     assert_eq!((kappa.name.as_deref(), kappa.foe), (Some("Kappa"), Some(2)));
 }
 
+/// Bound Naku of Tahnnakai Temple is the same kind as the Gate Guard of Raisu Palace, who was recorded first. The simulated mission
+/// asks for Naku by the name.
+#[test]
+fn a_foe_with_two_names_keeps_the_one_it_had_after_reading_all_again() {
+    let home = Home::new("two-names");
+    let named = |name: &str| {
+        let name = format!(r#"{{"t":2000,"is":"name","agent":7,"name":"{name}"}}"#);
+        ARRIVED.to_owned() + &foe(0, 7, 4135, r#""x":1000,"y":0"#) + &name + "\n"
+    };
+    home.change("INSERT INTO foe (id, name, model, source) VALUES (1, 'Bound Naku', 4135, 'here')");
+    home.add(1, &named("Gate Guard"));
+    home.add(2, &named("Bound Naku"));
+    home.change("UPDATE seen_foe SET name = 'Bound Naku'");
+    world::add_again(&home.0, true).unwrap();
+    let naku = &home.foes()[0];
+    assert_eq!(
+        (naku.name.as_deref(), naku.foe),
+        (Some("Bound Naku"), Some(1))
+    );
+}
+
 #[test]
 fn a_name_from_the_game_replaces_a_guess_also_for_older_recordings() {
     let home = Home::new("guess");
