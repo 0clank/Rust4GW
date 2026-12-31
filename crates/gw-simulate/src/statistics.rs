@@ -52,6 +52,7 @@ struct Look {
 /// Everything is 0 for the dead.
 #[derive(Clone, Default)]
 struct State {
+    at: (i32, i32),
     /// From 0 to 1.
     health: f32,
     energy: f32,
@@ -134,6 +135,7 @@ fn look(world: &mut World, watched: Shared, journey: journey::Shared) {
             let member = agent.id.0.checked_sub(1).map(|it| it as usize);
             if let Some(state) = member.and_then(|it| members.get_mut(it)) {
                 *state = State {
+                    at: whole(agent.position),
                     health: agent.health,
                     energy: agent.energy * agent.max_energy as f32,
                     most_energy: agent.max_energy,
@@ -260,6 +262,8 @@ struct Death {
     /// Milliseconds since the start.
     t: u64,
     member: u32,
+    /// Where it was half a second before, or less.
+    at: (i32, i32),
     /// Nobody, if it was hurt too long ago.
     by: Option<String>,
     skill: u32,
@@ -592,7 +596,8 @@ impl Told {
                     let hits = last.remove(id).unwrap_or_default();
                     if let Some(member) = names.member(*id) {
                         told.members[member].deaths += 1;
-                        let death = death(entry.at, member, &hits, names);
+                        let at = place_of(member, t, &watched.looks);
+                        let death = death(entry.at, member, at, &hits, names);
                         let killer = hits.back().filter(|_| death.by.is_some());
                         if let Some(Owner::Kind(kind)) = killer.and_then(|it| owner(it.1).0) {
                             told.kinds[kind].kills += 1;
@@ -743,9 +748,21 @@ impl Told {
     }
 }
 
+/// Where a member of the party was last seen alive until this time.
+fn place_of(member: usize, t: u64, looks: &[Look]) -> (i32, i32) {
+    let until = (t / EVERY.as_millis() as u64) as usize + 1;
+    let looks = &looks[..until.min(looks.len())];
+    let mut alive = looks.iter().rev().filter_map(|it| it.members.get(member));
+    let last = alive.find(|it| it.health > 0.0).map(|it| it.at);
+    // Nobody saw it alive, so it is where the player was
+    let player = || looks.last().map(|it| it.at);
+    last.or_else(player).unwrap_or_default()
+}
+
 fn death(
     at: Duration,
     member: usize,
+    place: (i32, i32),
     hits: &VecDeque<(Duration, AgentId, SkillId, f32)>,
     names: &Names,
 ) -> Death {
@@ -764,6 +781,7 @@ fn death(
     Death {
         t: at.as_millis() as u64,
         member: member as u32,
+        at: place,
         by: last.map(|it| it.by.clone()),
         skill: last.map_or(0, |it| it.skill),
         hits,
@@ -896,6 +914,34 @@ mod tests {
     }
 
     #[test]
+    fn a_death_is_where_the_member_was_and_not_the_player() {
+        let look = |x: i32, health: f32| Look {
+            at: (0, 0),
+            members: vec![
+                State {
+                    health: 1.0,
+                    ..State::default()
+                },
+                State {
+                    at: (x, 40),
+                    health,
+                    ..State::default()
+                },
+            ],
+        };
+        // One look each half second. It dies after 1.2 s, and is somewhere else once somebody has brought it back
+        let looks = vec![look(100, 1.0), look(200, 0.5), look(300, 0.1)];
+        let after = [look(0, 0.0), look(900, 0.5)];
+        let looks = looks.into_iter().chain(after).collect();
+        let log = [
+            (1_000, hurt(YETI, HERO, Who::Party, 300.0, STRIKE)),
+            (1_200, Happened::Died(HERO)),
+        ];
+        assert_eq!(told(&log, &[], looks).fights[0].deaths[0].at, (300, 40));
+        assert_eq!(told(&log, &[], Vec::new()).fights[0].deaths[0].at, (0, 0));
+    }
+
+    #[test]
     fn a_dead_foe_tells_who_killed_it() {
         let log = [
             (1_000, hurt(PLAYER, YETI, Who::Foe, 30.0, STRIKE)),
@@ -930,6 +976,7 @@ mod tests {
     #[test]
     fn energy_and_effects_are_only_counted_in_fights_and_for_the_living() {
         let state = |energy, has_on: &[SkillId]| State {
+            at: (0, 0),
             set: None,
             health: 1.0,
             energy,
