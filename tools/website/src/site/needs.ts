@@ -65,6 +65,7 @@ export interface Opened {
 
 export function openedTool(at: ToolKey): Opened {
   if (at === "today") return { what: "the quests of today", steps: NEEDS[at] };
+  if (at === "walk") return { what: "the map on foot", steps: NEEDS[at] };
   if (at === "progress") return { what: "your progress", steps: NEEDS[at] };
   const { name } = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at)!;
   // "NPCs" stays as it is

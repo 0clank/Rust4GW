@@ -315,6 +315,8 @@ the choice for all maps. The server only sends the land, about 200 KB for a map,
 - **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
   when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.
 - **Bridges** hide what is under them. Whoever knows the plane of something should give it to `place.at`.
+- **How high bridges and stairs are** is not in the game's files that we have. `src/cinema/decks.ts` follows them from where they meet the land, from
+  one box to the next, and goes evenly where there is none. Nobody stands inside of a platform.
 
 ### On foot
 

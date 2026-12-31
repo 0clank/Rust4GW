@@ -1,7 +1,7 @@
 // The miniatures of a film, made of simple bodies: no picture and no model is from the game. They look to the east and are about 100 high.
 
 import type { Shape } from "./cast";
-import type { Triple } from "./land";
+import type { Triple } from "./box";
 
 /** Numbers for each corner: the place, the direction that it looks to, its paint and the part it moves with. */
 export const CORNER = 8;

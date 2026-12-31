@@ -1,7 +1,8 @@
 // Walking on the ground of a map: from piece to piece where the game links them, along walls, and the shortest way to a place.
 
+import { pop, push } from "../cinema/heap";
 import type { Land } from "../cinema/land";
-import { shared, sides, type Line, type Piece } from "../map-viewer/ground";
+import { doorOf, sides, type Line, type Piece } from "../map-viewer/ground";
 import { neighbours, size } from "../map-viewer/portal";
 import type { Point } from "../site/board";
 
@@ -108,7 +109,7 @@ export class Feet {
     }
     if (!best) return null;
     const { piece, at: [ownX, ownY] } = best;
-    return { x: ownX, y: ownY, z: this.land.heightAt(ownX, ownY, this.pieces.get(piece)!.plane, z), piece };
+    return { x: ownX, y: ownY, z: this.land.heightAt(ownX, ownY, this.pieces.get(piece)!.plane), piece };
   }
 
   /** The piece on which somebody is after a step to a point, or nothing if there is a wall. */
@@ -137,7 +138,7 @@ export class Feet {
 
   private put(from: Spot, x: number, y: number): Spot | null {
     const piece = this.isInside(x, y) ? this.under(from.piece, x, y) : null;
-    return piece === null ? null : { x, y, z: this.land.heightAt(x, y, this.pieces.get(piece)!.plane, from.z), piece };
+    return piece === null ? null : { x, y, z: this.land.heightAt(x, y, this.pieces.get(piece)!.plane), piece };
   }
 
   /** So far in one direction. At a wall it goes on along it, and slower. */
@@ -176,16 +177,7 @@ export class Feet {
     const key = `${one} ${other}`;
     let door = this.doors.get(key);
     if (door !== undefined) return door;
-    door = null;
-    for (const a of sides(this.pieces.get(one)!)) {
-      for (const b of sides(this.pieces.get(other)!)) {
-        const part = shared(a, b);
-        if (!part) continue;
-        const at = (t: number): Point => [a.x1 + (a.x2 - a.x1) * t, a.y1 + (a.y2 - a.y1) * t];
-        const [[x1, y1], [x2, y2]] = [at(part[0]), at(part[1])];
-        if (!door || Math.hypot(x2 - x1, y2 - y1) > Math.hypot(door.x2 - door.x1, door.y2 - door.y1)) door = { plane: a.plane, x1, y1, x2, y2 };
-      }
-    }
+    door = doorOf(this.pieces.get(one)!, this.pieces.get(other)!);
     this.doors.set(key, door);
     return door;
   }
@@ -220,7 +212,7 @@ export class Feet {
     if (!end) return null;
     const way: Spot[] = [to];
     for (let it: Reached | null = end; it; it = it.before) way.unshift(it.spot);
-    for (const [at, it] of way.entries()) if (at > 0) it.z = this.land.heightAt(it.x, it.y, this.pieces.get(it.piece)!.plane, way[at - 1]!.z);
+    for (const [at, it] of way.entries()) if (at > 0) it.z = this.land.heightAt(it.x, it.y, this.pieces.get(it.piece)!.plane);
     return this.straightened(way);
   }
 
@@ -250,30 +242,4 @@ function through({ x1, y1, x2, y2 }: Line, from: Spot, to: Spot): Point {
   const off = Math.min(0.5, OFF / Math.max(1, long));
   const at = between(middle, off, 1 - off);
   return [x1 + dx * at, y1 + dy * at];
-}
-
-// The nearest one is always the first, and each one is before those at twice its place
-function push<T extends { all: number }>(heap: T[], it: T) {
-  heap.push(it);
-  for (let at = heap.length - 1; at > 0; ) {
-    const up = (at - 1) >> 1;
-    if (heap[up]!.all <= heap[at]!.all) break;
-    [heap[up], heap[at]] = [heap[at]!, heap[up]!];
-    at = up;
-  }
-}
-function pop<T extends { all: number }>(heap: T[]): T {
-  const first = heap[0]!;
-  const last = heap.pop()!;
-  if (heap.length > 0) {
-    heap[0] = last;
-    for (let at = 0; ; ) {
-      let least = at;
-      for (const under of [2 * at + 1, 2 * at + 2]) if (under < heap.length && heap[under]!.all < heap[least]!.all) least = under;
-      if (least === at) break;
-      [heap[at], heap[least]] = [heap[least]!, heap[at]!];
-      at = least;
-    }
-  }
-  return first;
 }

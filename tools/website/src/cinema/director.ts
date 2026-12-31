@@ -2,7 +2,8 @@
 
 import { nowhere, type Actor, type Cast } from "./cast";
 import type { Film } from "./film";
-import { stayAt, type Stay, type Triple } from "./land";
+import type { Triple } from "./box";
+import { stayAt, type Stay } from "./land";
 import type { Moment, Scene } from "./story";
 
 /** What the camera wants to see at a time. */

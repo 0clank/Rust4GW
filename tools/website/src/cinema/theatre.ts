@@ -1,7 +1,8 @@
 // Draws a land in 3D with WebGL, for films and for maps: the land once, and everybody as the picture of the moment has them.
 
 import type { Camera, Vector } from "../map-viewer/camera";
-import type { Gate, Land, Triple } from "./land";
+import type { Triple } from "./box";
+import type { Gate, Land } from "./land";
 import { lightOf, lookOf, SIDES, type Look } from "./looks";
 import { CORNER, gateModel, modelOf } from "./models";
 import type { Picture } from "./picture";

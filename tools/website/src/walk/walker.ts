@@ -1,7 +1,8 @@
 // Somebody who walks over a map: the keys and the fingers that lead them, the camera behind them, and what they see. The page around it is
 // in walk.tsx.
 
-import type { Land, Triple } from "../cinema/land";
+import type { Triple } from "../cinema/box";
+import type { Land } from "../cinema/land";
 import { clothOf, lightOf, lookOf, SIDES } from "../cinema/looks";
 import { ring, STEP_LENGTH, type Figures } from "../cinema/picture";
 import { OF_FIGURE } from "../cinema/shaders";
@@ -59,6 +60,9 @@ const INSIDE_EXIT = 450;
 /** With less room behind the walker, the camera looks from higher up, at most so much. */
 const ROOM = 300;
 const HIGHER = 0.6;
+const NARROW = 110;
+/** What is more than this below a bridge is not hidden by it any more. */
+const UNDER = 150;
 /** The camera looks at the shoulders, and from the eyes when it is inside. */
 const [SHOULDERS, EYES] = [95, 105];
 /** It stays so far from the ground and from walls. */
@@ -128,6 +132,8 @@ export class Walker {
   private free = USUAL;
   /** How much higher than the visitor wants it. */
   private lift = 0;
+  /** Whether the walker is in the picture, and it is not that of their eyes. */
+  private isSeen = true;
   private heading: number;
   private walked = 0;
   private pace = 0;
@@ -277,27 +283,31 @@ export class Walker {
   private look(width: number, height: number, took: number) {
     const { camera, spot, z } = this;
     const { land } = this.scene;
-    const isInside = this.away < INSIDE;
-    const at: Triple = [spot.x, spot.y, z + (isInside ? EYES : SHOULDERS)];
+    const at: Triple = [spot.x, spot.y, z + SHOULDERS];
     camera.turn = this.turn;
     const see = (away: number, tilt: number) => {
       camera.tilt = tilt;
       camera.look(at, height / 2 / Math.tan(Math.PI / 9) / away, width, height);
     };
-    if (isInside) {
-      this.free = NEAREST;
-      return see(1, this.tilt);
-    }
-    // A ridge can hide the legs. Below the land, such as in a tunnel, it is above everything anyway
+    const fromInside = () => {
+      this.free = NARROW;
+      at[2] = z + EYES;
+      see(1, this.tilt);
+    };
+    this.isSeen = false;
+    if (this.away < INSIDE) return fromInside();
+    // A ridge can hide the legs, and so can a bridge or a stair. Below the land, such as in a tunnel, it is above everything anyway
     const low = z + 30;
     const isAbove = low > land.terrainAt(at[0], at[1]);
+    const isHidden = (x: number, y: number, height: number) =>
+      (isAbove && height < land.terrainAt(x, y)) || land.decksAt(x, y).some((deck) => height < deck && deck < height + UNDER);
     /** How far away the eye can be, seen from there. */
     const roomAt = (tilt: number) => {
       see(this.away, tilt);
       const [x, y, high] = camera.eye;
       let free = land.freeUntil(at, [x, y, high]);
-      for (let part = 0.04; isAbove && part <= free; part += 0.04) {
-        if (low + (high - low) * part < land.terrainAt(at[0] + (x - at[0]) * part, at[1] + (y - at[1]) * part)) free = part - 0.04;
+      for (let part = 0.04; part <= free; part += 0.04) {
+        if (isHidden(at[0] + (x - at[0]) * part, at[1] + (y - at[1]) * part, low + (high - low) * part)) free = part - 0.04;
       }
       return free < 1 ? Math.max(NEAREST, this.away * free - CLEAR) : this.away;
     };
@@ -306,6 +316,9 @@ export class Walker {
       const room = roomAt(this.tilt + more);
       if (room > away * 1.15) [lift, away] = [more, room];
     }
+    // With a wall right behind the walker there is no room for the camera
+    if (away < NARROW) return fromInside();
+    this.isSeen = true;
     // Quickly away from a wall, and slowly back
     const soft = (rate: number) => (took === 0 ? 1 : 1 - Math.exp(-rate * took));
     this.lift += (lift - this.lift) * soft(5);
@@ -321,7 +334,7 @@ export class Walker {
     this.look(width, height, took);
     this.sharp.next(time);
     for (const own of this.figures.values()) own.count = 0;
-    const isSeen = this.away >= INSIDE;
+    const { isSeen } = this;
     if (isSeen) this.put(this.shape, [spot.x, spot.y, z], this.heading, SIZE.self, clothOf(this.shape), SIDES.party, 0);
     const shown: Named[] = [];
     for (const it of this.people) {

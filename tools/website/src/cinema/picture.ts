@@ -3,7 +3,8 @@
 
 import { lastBefore, nowhere, type Actor, type Cast } from "./cast";
 import type { Film } from "./film";
-import { stayAt, type Gate, type Stay, type Triple } from "./land";
+import type { Triple } from "./box";
+import { stayAt, type Gate, type Stay } from "./land";
 import { clothOf, lightOf, SIDES } from "./looks";
 import { OF_FIGURE } from "./shaders";
 import { putGate } from "./theatre";

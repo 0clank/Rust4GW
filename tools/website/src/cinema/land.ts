@@ -2,18 +2,10 @@
 // server: server/stage.ts
 
 import type { Piece } from "../map-viewer/ground";
-import { heightAt, heightsOf, STEP, type Landscape } from "../map-viewer/landscape";
-import { Relief } from "../map-viewer/relief";
+import { heightAt, STEP, type Landscape } from "../map-viewer/landscape";
+import { boxOf, meets, type Box, type Triple } from "./box";
+import { Decks, LEDGE } from "./decks";
 import { BOX, type Stage } from "./film";
-
-/** A wall, a rock or the like. The axes go along its length, its width and its height, and are 1 long. */
-export interface Box {
-  at: Triple;
-  /** Half of its size along each axis. */
-  half: Triple;
-  axes: [Triple, Triple, Triple];
-}
-export type Triple = [number, number, number];
 
 /** A door, as a wall across the way. */
 export interface Gate {
@@ -26,59 +18,15 @@ export interface Gate {
 
 /** Boxes are looked up by squares of this size. */
 const SQUARE = 400;
-/** A bridge can be so far from where its ends let expect it. A wall beside it is higher. */
-const NEAR = 260;
+const squareAt = (x: number, y: number) => x * 100_000 + y;
+const NONE: readonly Box[] = [];
 /** Units of a picture that tells where one can walk. */
 const CELL = 48;
+/** The ground of a bridge is drawn in parts of up to 90 units, and in smaller ones where one of them goes up by more than `EVEN`. */
+const EVEN = 40;
+const FINEST = 1 / 4;
 /** Pieces of the ground are looked up by squares of this size. */
 const PIECES = 500;
-
-/** First rolled, then pitched, then yawed: world/props.db */
-export function boxOf([x, y, z, length, width, height, yaw, pitch, roll]: readonly number[]): Box {
-  const of = (degrees: number) => [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)] as const;
-  const [[sy, cy], [sp, cp], [sr, cr]] = [of(yaw!), of(pitch!), of(roll!)];
-  return {
-    at: [x!, y!, z!],
-    half: [length! / 2, width! / 2, height! / 2],
-    axes: [
-      [cy * cp, sy * cp, -sp],
-      [cy * sp * sr - sy * cr, sy * sp * sr + cy * cr, cp * sr],
-      [cy * sp * cr + sy * sr, sy * sp * cr - cy * sr, cp * cr],
-    ],
-  };
-}
-
-/** How high the top of a box is over a point, or nothing if it is not there. */
-export function topOf({ at, half, axes }: Box, x: number, y: number): number | null {
-  let [low, high] = [-Infinity, Infinity];
-  for (const [i, [ax, ay, az]] of axes.entries()) {
-    const beside = (x - at[0]) * ax + (y - at[1]) * ay;
-    if (Math.abs(az) < 1e-6) {
-      if (Math.abs(beside) > half[i]!) return null;
-      continue;
-    }
-    const [one, other] = [(-half[i]! - beside) / az, (half[i]! - beside) / az];
-    low = Math.max(low, Math.min(one, other));
-    high = Math.min(high, Math.max(one, other));
-  }
-  return low < high ? at[2] + high : null;
-}
-
-/** Where a line goes into a box, in parts of `way`. It is 0 if it begins in there, and nothing if it does not meet it. */
-function meets({ at, half, axes }: Box, from: Triple, way: Triple): number | null {
-  let [low, high] = [0, 1];
-  for (const [i, axis] of axes.entries()) {
-    const beside = (from[0] - at[0]) * axis[0] + (from[1] - at[1]) * axis[1] + (from[2] - at[2]) * axis[2];
-    const along = way[0] * axis[0] + way[1] * axis[1] + way[2] * axis[2];
-    if (Math.abs(along) < 1e-9) {
-      if (Math.abs(beside) > half[i]!) return null;
-      continue;
-    }
-    const [one, other] = [(-half[i]! - beside) / along, (half[i]! - beside) / along];
-    [low, high] = [Math.max(low, Math.min(one, other)), Math.min(high, Math.max(one, other))];
-  }
-  return low <= high ? low : null;
-}
 
 /** Corners are rounded to whole numbers, so one can stand a little beside. */
 function isOn(p: Piece, x: number, y: number): boolean {
@@ -108,8 +56,8 @@ export class Land {
   readonly step: number;
   readonly regions: NonNullable<Stage["regions"]>;
   private readonly place: Landscape;
-  private readonly relief: Relief;
-  private readonly squares = new Map<string, Box[]>();
+  private decks: Decks | null = null;
+  private readonly squares = new Map<number, Box[]>();
   /** The places of the pieces in each square, in rows from the south-west corner on. */
   private pieces: { columns: number; rows: number; all: number[][] } | null = null;
 
@@ -122,17 +70,15 @@ export class Land {
     this.rows = terrain.length / columns;
     const pieces = new Map(stage.pieces.map((it, at) => [at, pieceOf(it)]));
     this.place = { west, north, pieces, links: stage.links, exits: [], terrain: { columns, rows: this.rows, heights: this.heights, step: this.step } };
-    this.relief = new Relief(pieces, stage.links, heightsOf(this.place));
     this.boxes = Array.from({ length: stage.boxes.length / BOX.length }, (_, at) => boxOf(stage.boxes.slice(at * BOX.length, (at + 1) * BOX.length)));
     for (const box of this.boxes) {
-      const reach = (i: 0 | 1) => box.axes.reduce((sum, axis, at) => sum + Math.abs(axis[i]) * box.half[at]!, 0);
-      const squares = (i: 0 | 1) => [Math.floor((box.at[i] - reach(i)) / SQUARE), Math.floor((box.at[i] + reach(i)) / SQUARE)] as const;
+      const squares = (i: 0 | 1) => [Math.floor((box.at[i] - box.reach[i]) / SQUARE), Math.floor((box.at[i] + box.reach[i]) / SQUARE)] as const;
       const [[left, right], [low, high]] = [squares(0), squares(1)];
       for (let x = left; x <= right; x++) {
         for (let y = low; y <= high; y++) {
-          const there = this.squares.get(`${x} ${y}`);
+          const there = this.squares.get(squareAt(x, y));
           if (there) there.push(box);
-          else this.squares.set(`${x} ${y}`, [box]);
+          else this.squares.set(squareAt(x, y), [box]);
         }
       }
     }
@@ -148,23 +94,14 @@ export class Land {
   /** Of the land alone. */
   terrainAt = (x: number, y: number) => heightAt(this.place, x, y);
 
-  /**
-   * Where somebody stands. The game does not tell how high bridges and stairs are, but mostly they are one of the boxes. Of several ones,
-   * whoever comes from `before` rather stays as high as it was: the others are walls beside a stair.
-   */
-  heightAt(x: number, y: number, plane: number, before?: number): number {
-    const land = this.terrainAt(x, y);
-    if (plane === 0) return land;
-    const wanted = this.relief.heightAt(x, y, plane) ?? land;
-    let [best, away] = [wanted, Infinity];
-    for (const box of this.squares.get(`${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`) ?? []) {
-      const top = topOf(box, x, y);
-      if (top === null || Math.abs(top - wanted) >= NEAR) continue;
-      const own = Math.abs(top - wanted) + (before === undefined ? 0 : 2 * Math.abs(top - before));
-      if (own < away) [best, away] = [top, own];
-    }
-    return best;
+  /** Where somebody stands. The game does not tell how high bridges and stairs are: `Decks`. */
+  heightAt(x: number, y: number, plane: number): number {
+    if (plane === 0) return this.terrainAt(x, y);
+    this.decks ??= new Decks(this.place.pieces, this.place.links, this.terrainAt, this.boxesAt);
+    return this.decks.heightAt(x, y, plane) ?? this.terrainAt(x, y);
   }
+
+  private boxesAt = (x: number, y: number): readonly Box[] => this.squares.get(squareAt(Math.floor(x / SQUARE), Math.floor(y / SQUARE))) ?? NONE;
 
   /** The places of all pieces at a point, on any plane. */
   piecesAt(x: number, y: number): number[] {
@@ -186,11 +123,15 @@ export class Land {
    * bridge, and of two on top of each other the one nearest to `before`, or else the upper one.
    */
   standAt(x: number, y: number, before?: number): number {
-    const planes = new Set(this.piecesAt(x, y).map((it) => this.piece(it).plane));
-    if (planes.size === 0) return this.terrainAt(x, y);
-    const heights = [...planes].map((it) => this.heightAt(x, y, it, before));
+    const heights = this.planesAt(x, y).map((it) => this.heightAt(x, y, it));
+    if (heights.length === 0) return this.terrainAt(x, y);
     return heights.reduce((a, b) => ((before === undefined ? b > a : Math.abs(b - before) < Math.abs(a - before)) ? b : a));
   }
+
+  private planesAt = (x: number, y: number): number[] => [...new Set(this.piecesAt(x, y).map((it) => this.piece(it).plane))];
+
+  /** How high all bridges, stairs and the like at a point are. */
+  decksAt = (x: number, y: number): number[] => this.planesAt(x, y).flatMap((it) => (it === 0 ? [] : this.heightAt(x, y, it)));
 
   /** How much of a straight line is free until it meets a box, from 0 to 1. Boxes around its beginning do not count: an arch is one, too. */
   freeUntil(from: Triple, to: Triple): number {
@@ -201,7 +142,7 @@ export class Land {
     for (let step = 0; step <= steps; step++) {
       if (step / steps > free + 1 / steps) break;
       const [x, y] = [from[0] + (way[0] * step) / steps, from[1] + (way[1] * step) / steps];
-      for (const box of this.squares.get(`${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`) ?? []) {
+      for (const box of this.boxesAt(x, y)) {
         if (seen.has(box)) continue;
         seen.add(box);
         const met = meets(box, from, way);
@@ -287,15 +228,15 @@ export class Land {
         const [x, y] = [left + ((right - left) * column) / columns, p.top + (p.bottom - p.top) * down];
         return [x, y, this.heightAt(x, y, p.plane) + 2];
       };
-      for (let row = 0; row < rows; row++) {
-        for (let column = 0; column < columns; column++) {
-          const [a, b, c, d] = [at(row, column), at(row, column + 1), at(row + 1, column), at(row + 1, column + 1)];
-          // A step between two boxes is no slope
-          const all = [a[2], b[2], c[2], d[2]];
-          if (Math.max(...all) - Math.min(...all) > 120) continue;
-          corners.push(...a, ...c, ...b, ...b, ...c, ...d);
-        }
-      }
+      const cover = (row: number, column: number, size: number) => {
+        const [a, b, c, d] = [at(row, column), at(row, column + size), at(row + size, column), at(row + size, column + size)];
+        const up = Math.max(a[2], b[2], c[2], d[2]) - Math.min(a[2], b[2], c[2], d[2]);
+        // At the edge of a platform smaller ones come nearer to its wall, on which there are none
+        if (size > FINEST && up > EVEN * size) {
+          for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) cover(row + (i * size) / 2, column + (j * size) / 2, size / 2);
+        } else if (up <= LEDGE) corners.push(...a, ...c, ...b, ...b, ...c, ...d);
+      };
+      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) cover(row, column, 1);
     }
     return new Float32Array(corners);
   }

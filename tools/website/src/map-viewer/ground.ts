@@ -46,6 +46,21 @@ export function shared(a: Line, b: Line): [number, number] | undefined {
   return end > start ? [start, end] : undefined;
 }
 
+/** The longest part of a side that two pieces share: through it one goes from one to the other. */
+export function doorOf(one: Piece, other: Piece): Line | null {
+  let door: Line | null = null;
+  for (const a of sides(one)) {
+    for (const b of sides(other)) {
+      const part = shared(a, b);
+      if (!part) continue;
+      const at = (t: number) => [a.x1 + (a.x2 - a.x1) * t, a.y1 + (a.y2 - a.y1) * t] as const;
+      const [[x1, y1], [x2, y2]] = [at(part[0]), at(part[1])];
+      if (!door || Math.hypot(x2 - x1, y2 - y1) > Math.hypot(door.x2 - door.x1, door.y2 - door.y1)) door = { plane: a.plane, x1, y1, x2, y2 };
+    }
+  }
+  return door;
+}
+
 /** All sides of the pieces, without the parts through which one can walk to another piece. */
 export function walls(pieces: ReadonlyMap<number, Piece>, links: Iterable<readonly [number, number]>): Line[] {
   const all = new Map<number, { side: Line; open: [number, number][] }[]>();

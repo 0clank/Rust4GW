@@ -1,7 +1,8 @@
 // A map in 3D: the land with its walls, those who stand on it, and where in the picture something is. The page around it is in
 // ../site/board.tsx, which loads this only when somebody wants to see it.
 
-import type { Land, Triple } from "../cinema/land";
+import type { Triple } from "../cinema/box";
+import type { Land } from "../cinema/land";
 import { clothOf, lightOf, lookOf, SIDES } from "../cinema/looks";
 import type { Shape } from "../cinema/cast";
 import type { Figures, Picture } from "../cinema/picture";

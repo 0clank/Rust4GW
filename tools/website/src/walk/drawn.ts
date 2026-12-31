@@ -1,6 +1,6 @@
 // What is drawn over the picture: names above heads, and the compass.
 
-import type { Triple } from "../cinema/land";
+import type { Triple } from "../cinema/box";
 import type { Camera } from "../map-viewer/camera";
 import { COMPASS, DANGER, type Exit, type Person } from "./people";
 

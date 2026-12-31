@@ -1,7 +1,7 @@
 // How the regions of the game look on the stage. The colors are chosen for this page: the database has none.
 
 import type { Side } from "./cast";
-import type { Triple } from "./land";
+import type { Triple } from "./box";
 
 export interface Look {
   /** Where one can walk, beside it, and where it is steep. */

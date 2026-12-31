@@ -2,7 +2,7 @@
 // before it begins, and only goes by the time, so one can jump to any place of it. It draws nothing itself.
 
 import type { Aim } from "../cinema/director";
-import type { Triple } from "../cinema/land";
+import type { Triple } from "../cinema/box";
 import type { Point } from "../route-planner/way";
 
 /** What is at a place of the way. */
