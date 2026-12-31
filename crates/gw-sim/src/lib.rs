@@ -58,6 +58,8 @@
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
 //! - **Challenges:** an outpost can have one, see [`Map::challenge`]. Entering it is a map change. It costs nothing.
+//!   If the party or the mode has changed just before, the game cannot begin it: after a long loading screen the party is in the
+//!   outpost again, in normal mode.
 //! - **Missions** have goals, gates that open, foes that come later or again and again, and end when they are won or lost: see
 //!   [`mission::Mission`].
 //! - **NPCs** open a dialog when the player has walked up to them. Answers only count while it is open.

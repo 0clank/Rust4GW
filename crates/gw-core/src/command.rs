@@ -207,6 +207,27 @@ pub enum Deal {
 impl Command {
     // GWA2.au3: DonateFaction
     pub const DONATION: u32 = 5_000;
+
+    /// Whether the game needs a moment for the party afterwards: it changes who is in it, what they can do, their mode or their outpost.
+    pub fn unsettles_party(&self) -> bool {
+        matches!(
+            self,
+            Self::SetDifficulty(_)
+                | Self::Travel { .. }
+                | Self::AddHero(_)
+                | Self::KickHero(_)
+                | Self::KickAllHeroes
+                | Self::LeaveParty
+                | Self::Invite(_)
+                | Self::AcceptInvite(_)
+                | Self::SetHeroBehaviour { .. }
+                | Self::ToggleHeroSkill { .. }
+                | Self::LoadSkillbar { .. }
+                | Self::ChangeSecondProfession { .. }
+                | Self::IncreaseAttribute { .. }
+                | Self::DecreaseAttribute { .. }
+        )
+    }
 }
 
 // GWA2_ID.au3: region Modes

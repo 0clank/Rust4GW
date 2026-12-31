@@ -333,7 +333,8 @@ fn zodiac_fails_without_drinkers() {
 
 #[test]
 fn zodiac_finishes_the_last_ones_and_has_conditions_removed() {
-    let scenario = GOOD.in_warren().at(ms(15_000), |world| {
+    // In the challenge, which begins after the party has rested for 10 s
+    let scenario = GOOD.in_warren().at(ms(25_000), |world| {
         if let Some(player) = world.player() {
             world.change(player.id, |player| {
                 player.effects |= Agent::EFFECT_CONDITION

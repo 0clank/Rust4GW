@@ -66,6 +66,12 @@ const DEFEAT_TIME: Duration = ms(1_000);
 const PING_STAYS: Duration = ms(5_000);
 /// From the wipe to the revival at a shrine. The wiki only says that a timer runs, and in a recording it was 10.7 s.
 const SHRINE_TIME: Duration = ms(10_000);
+/// A mission does not begin if the party has changed this short a time before. It failed when a hero had joined 0.5 s before, and when hard
+/// mode was switched on at most 1.3 s before. Where it ends is a guess: with parties that nobody had changed it always worked. In Vizunah Square
+/// it worked 0.5 s after the last hero too, but there the game first looks for another party, for 4 s in that recording.
+const PARTY_RESTS: Duration = ms(3_000);
+/// How long the loading screen stays then. In the recording of Minister Cho's Estate of 2026-12-31, 14:16, it was 15 s.
+const SENT_BACK: Duration = ms(15_000);
 /// Between the end of loading and the agents being there.
 const SETTLE_TIME: Duration = ms(300);
 
@@ -354,6 +360,7 @@ struct Loading {
     to: usize,
     arrive: Position,
     began: Duration,
+    takes: Duration,
 }
 
 /// The connection hangs or is lost, and comes back to the same stay on the map.
@@ -406,6 +413,8 @@ pub struct World {
 
     map: MapState,
     loading: Option<Loading>,
+    /// When a command last [unsettled the party](Command::unsettles_party).
+    unsettled: Option<Duration>,
     left_behind: Vec<LeftBehind>,
     /// Those of the party, if it keeps them from map to map.
     kept_ids: Option<Vec<AgentId>>,
@@ -938,6 +947,7 @@ impl World {
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
+            unsettled: None,
             left_behind: Vec::new(),
             kept_ids: scenario.keeps_ids.then(Vec::new),
             outage: None,
@@ -1161,7 +1171,17 @@ impl World {
             to,
             arrive,
             began: self.now,
+            takes: self.loading_time,
         });
+    }
+
+    /// The game cannot begin the mission: a long loading screen, and then the same outpost again, in normal mode.
+    fn send_back(&mut self) {
+        self.leave(self.place, self.maps[self.place].entry);
+        if let Some(loading) = &mut self.loading {
+            loading.takes = loading.takes.max(SENT_BACK);
+        }
+        self.hard_mode = false;
     }
 
     /// Not all values change at the same moment.
@@ -1172,13 +1192,14 @@ impl World {
         };
         let (to, arrive) = (loading.to, loading.arrive);
         let passed = self.now - loading.began;
-        if passed >= self.loading_time / 2 {
+        let takes = loading.takes;
+        if passed >= takes / 2 {
             self.map.id = self.maps[to].id;
         }
-        if passed >= self.loading_time {
+        if passed >= takes {
             self.map.instance = self.maps[to].instance;
         }
-        if passed >= self.loading_time + SETTLE_TIME {
+        if passed >= takes + SETTLE_TIME {
             self.place = to;
             self.loading = None;
             self.arrive(arrive);

@@ -5,7 +5,7 @@ use std::result::Result;
 use gw_core::{AgentId, Command, Difficulty, ExactDistrict, Instance};
 
 use super::act::works_on;
-use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
+use super::{CINEMATIC_START, DEFEAT_TIME, Happened, PARTY_RESTS, TALK_RANGE, World};
 use crate::fight::{Aim, SkillKind};
 use crate::scenario::Map;
 use crate::unit::{Doing, Role, Unit};
@@ -250,7 +250,12 @@ impl World {
                 let to = self.here().and_then(|map| map.challenge);
                 let to = to.and_then(|id| self.next_map(id));
                 let to = to.ok_or("this outpost has no challenge")?;
-                self.leave(to, self.maps[to].entry);
+                let rests = |changed| self.now - changed >= PARTY_RESTS;
+                if self.unsettled.is_none_or(rests) {
+                    self.leave(to, self.maps[to].entry);
+                } else {
+                    self.send_back();
+                }
             }
             Command::ReturnToOutpost => {
                 if !self.defeated {
@@ -313,6 +318,9 @@ impl World {
             | Command::BuyItem { .. }
             | Command::AskPrice { .. }
             | Command::AcceptPrice(_) => self.trade(command)?,
+        }
+        if command.unsettles_party() {
+            self.unsettled = Some(self.now);
         }
         Ok(())
     }

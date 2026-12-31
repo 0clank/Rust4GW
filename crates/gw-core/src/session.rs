@@ -18,6 +18,7 @@ pub struct Session<'a> {
     report: Box<dyn Fn(Event) + 'a>,
     random: Cell<u64>,
     take_overs: Cell<u32>,
+    unsettled: Cell<Option<Duration>>,
 }
 
 /// The reads of a [`Game`].
@@ -112,6 +113,7 @@ impl<'a> Session<'a> {
             report: Box::new(report),
             random: Cell::new(seed),
             take_overs: Cell::new(0),
+            unsettled: Cell::new(None),
         }
     }
 
@@ -129,6 +131,9 @@ impl<'a> Session<'a> {
         self.wait_for_user()?;
         if let Command::Dialog(id) = command {
             (self.report)(Event::DialogSent(id));
+        }
+        if command.unsettles_party() {
+            self.unsettled.set(Some(self.now()));
         }
         self.game.0.send(&command)
     }
@@ -161,6 +166,11 @@ impl<'a> Session<'a> {
     // Utils-TakeOver.au3: $take_over_count
     pub fn take_overs(&self) -> u32 {
         self.take_overs.get()
+    }
+
+    /// When this session last sent a command that [unsettles the party](Command::unsettles_party).
+    pub fn unsettled(&self) -> Option<Duration> {
+        self.unsettled.get()
     }
 
     /// [`Error::Stopped`] once the user has pressed stop. Sending and sleeping check this by themselves.

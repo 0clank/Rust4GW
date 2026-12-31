@@ -1275,6 +1275,30 @@ fn the_demo_can_be_played_to_the_end() -> Result<()> {
     Ok(())
 }
 
+/// As in the recording of Minister Cho's Estate of 2026-12-31, 14:16
+#[test]
+fn a_challenge_cannot_begin_right_after_the_party_has_changed() -> Result<()> {
+    let outpost = Map::outpost(TOWN, at(0.0, 0.0)).challenge(TOWN);
+    let area = Map::explorable(TOWN, at(500.0, 0.0));
+    let sim = Scenario::new(outpost).map(area).start();
+    let session = play(&sim);
+    session.send(Command::SetDifficulty(Difficulty::Hard))?;
+    session.sleep(ms(1_000))?;
+    session.send(Command::EnterChallenge)?;
+    session.sleep(ms(10_000))?;
+    assert!(!session.map()?.loaded);
+    session.sleep(ms(7_000))?;
+    let map = session.map()?;
+    assert_eq!((map.instance, map.loaded), (Instance::Outpost, true));
+    assert!(!session.party()?.hard_mode);
+
+    // Nobody has changed anything for a while
+    session.send(Command::EnterChallenge)?;
+    session.sleep(ms(5_000))?;
+    assert_eq!(session.map()?.instance, Instance::Explorable);
+    Ok(())
+}
+
 #[test]
 fn a_challenge_leads_from_the_outpost_into_its_map() -> Result<()> {
     // The area has the ID of the outpost, as in Urgoz's Warren

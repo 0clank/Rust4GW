@@ -3,10 +3,11 @@
 use std::time::Duration;
 
 use gw_core::{
-    Command, District, Error, ExactDistrict, Instance, MapId, MapState, Position, Result, Session,
-    range,
+    Command, Difficulty, District, Error, ExactDistrict, Instance, MapId, MapState, Position,
+    Result, Session, range,
 };
 
+use crate::vanquish::set_difficulty;
 use crate::wait::{has_left, map_name, read_patiently, try_send};
 
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
@@ -429,12 +430,18 @@ pub fn resign_and_return(session: &Session, outpost: MapId) -> Result<()> {
     })
 }
 
+/// How long nothing has to change in the party before a mission can begin, also not the outpost. On 2026-12-31 the game hung in the
+/// loading screen twice and timed out: 0.5 s after the last hero had joined, and at most 1.3 s after hard mode was switched on. How short
+/// it can be is not known, so there is a good margin.
+const PARTY_RESTS: Duration = Duration::from_secs(10);
+const ENTER_ATTEMPTS: u32 = 3;
+
 /// Enters the challenge or mission of the outpost the player is in, as its button does. It leads to this map, which can have
 /// the ID of the outpost: the kind of map tells them apart. Does nothing if the player is there already.
 ///
-/// The command is sent only once, as in the original: nothing tells whether the game still counts down to the beginning, or
-/// what it does with a second one meanwhile.
-// GWA2.au3: EnterChallenge, Zodiac.au3: ZodiacFarmLoop
+/// A command that nothing follows is not sent again, as in the original: nothing tells whether the game still counts down to the
+/// beginning, or what it does with a second one meanwhile. It is sent again if the game began to load and came back to the outpost.
+// GWA2.au3: EnterChallenge, Zodiac.au3: ZodiacFarmLoop. The original neither waits for the party to rest nor notices that it came back
 pub fn enter_challenge(session: &Session, map: MapId, limit: Duration) -> Result<()> {
     let there = |now: &MapState| now.id == map && now.instance == Instance::Explorable;
     let from = loaded_map(session)?;
@@ -448,29 +455,81 @@ pub fn enter_challenge(session: &Session, map: MapId, limit: Duration) -> Result
             map_name(from.id)
         )));
     }
-    session.info(format!("Entering the challenge of {name}"));
-    session.send(Command::EnterChallenge)?;
-    match arrive(session, &name, limit, SETTLE, there) {
-        Err(Error::Timeout { .. }) => Err(match loaded_now(session)? {
-            Some(now) if now.id == from.id && now.instance == from.instance => {
-                Error::CommandLost(format!("entering the challenge of {name}"))
+    let mode = match read_patiently(session, || session.party())?.hard_mode {
+        true => Difficulty::Hard,
+        false => Difficulty::Normal,
+    };
+    let start = session.now();
+    let mut unsettled = session.unsettled();
+    for _ in 0..ENTER_ATTEMPTS {
+        if let Some(unsettled) = unsettled {
+            session.sleep((unsettled + PARTY_RESTS).saturating_sub(session.now()))?;
+        }
+        session.info(format!("Entering the challenge of {name}"));
+        session.send(Command::EnterChallenge)?;
+        let left = limit.saturating_sub(session.now().saturating_sub(start));
+        match begins(session, &from, &name, left, there) {
+            Err(Error::Timeout { .. }) => {
+                return Err(match loaded_now(session)? {
+                    Some(now) if is_same(&now, &from) => {
+                        Error::CommandLost(format!("entering the challenge of {name}"))
+                    }
+                    Some(now) => Error::Failed(format!(
+                        "the challenge led to {} and not to {name}",
+                        map_name(now.id)
+                    )),
+                    None => still_loading(&name, limit),
+                });
             }
-            Some(now) => Error::Failed(format!(
-                "the challenge led to {} and not to {name}",
-                map_name(now.id)
-            )),
-            None => still_loading(&name, limit),
-        }),
-        result => result,
+            Ok(false) => {}
+            result => return result.map(|_| ()),
+        }
+        session.warn(format!(
+            "The game could not begin {name} and went back to the outpost"
+        ));
+        // The outpost is in normal mode then
+        set_difficulty(session, mode)?;
+        unsettled = Some(session.now());
     }
+    Err(Error::Failed(format!(
+        "the game went back to the outpost {ENTER_ATTEMPTS} times and did not begin {name}"
+    )))
+}
+
+fn is_same(now: &MapState, from: &MapState) -> bool {
+    now.id == from.id && now.instance == from.instance
+}
+
+/// Waits until the player is there. False if the game loaded something, and it is the outpost again.
+fn begins(
+    session: &Session,
+    from: &MapState,
+    name: &str,
+    limit: Duration,
+    there: impl Fn(&MapState) -> bool,
+) -> Result<bool> {
+    let what = format!("getting to {name}");
+    let mut has_left = false;
+    let mut is_back = false;
+    let mut look = || {
+        let map = session.map()?;
+        has_left |= !map.loaded;
+        is_back = map.loaded && has_left && is_same(&map, from);
+        Ok(is_back || map.loaded && there(&map))
+    };
+    session.wait_until(&what, limit, LOOK_AGAIN, &mut look)?;
+    // Not all values change at the same moment: what looks like the outpost can still become the mission
+    session.sleep_with_ping(SETTLE)?;
+    session.wait_until(&what, limit, LOOK_AGAIN, &mut look)?;
+    Ok(!is_back)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::wait::tests::{count, play};
-    use gw_core::Control;
-    use gw_sim::{Map, Scenario, Sim, ms};
+    use gw_core::{Control, HeroId};
+    use gw_sim::{Character, Map, Scenario, Sim, ms};
 
     // Aspenwood Gate, Cavalon and Mount Qinkai
     const GATE: MapId = MapId(389);
@@ -790,6 +849,37 @@ mod tests {
             assert_eq!((map.instance, map.loaded), (Instance::Explorable, true));
         }
         assert_eq!(count(&sim, enters), 1);
+    }
+
+    /// The game hangs in the loading screen if the party is still changing.
+    #[test]
+    fn a_challenge_waits_until_the_party_has_rested() {
+        for change in [
+            Command::SetDifficulty(Difficulty::Hard),
+            Command::AddHero(HeroId(1)),
+        ] {
+            let sim = warren().available(HeroId(1), Character::new()).start();
+            let session = play(&sim);
+            session.send(change).unwrap();
+            enter_challenge(&session, WARREN, LIMIT).unwrap();
+            assert_eq!(session.map().unwrap().instance, Instance::Explorable);
+            assert_eq!(count(&sim, enters), 1);
+        }
+    }
+
+    #[test]
+    fn a_challenge_that_the_game_could_not_begin_is_entered_again_in_the_same_mode() {
+        let sim = warren().start();
+        // As if the user had just done it by hand: this session does not know of it
+        play(&sim)
+            .send(Command::SetDifficulty(Difficulty::Hard))
+            .unwrap();
+        play(&sim).sleep(ms(500)).unwrap();
+        let session = play(&sim);
+        enter_challenge(&session, WARREN, LIMIT).unwrap();
+        assert_eq!(session.map().unwrap().instance, Instance::Explorable);
+        assert!(session.party().unwrap().hard_mode);
+        assert_eq!(count(&sim, enters), 2);
     }
 
     #[test]

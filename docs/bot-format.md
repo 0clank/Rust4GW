@@ -311,8 +311,9 @@ It is not for campaign steps.
 ]
 ```
 
-The map of a mission often has the ID of its outpost. That is fine: `enter_mission` waits for the mission itself. It fails after 120 s if `timeout`
-says nothing else.
+The map of a mission often has the ID of its outpost. That is fine: `enter_mission` waits for the mission itself. If the bot has just travelled, or
+changed the team, a build or the mode, it first waits until that was 10 s ago, because the game can time out otherwise. If the game goes back to the
+outpost instead, it tries again, up to three times. It fails after 120 s if `timeout` says nothing else.
 
 `mission` takes one goal after the other. It goes the `way` of the goal, on the walkable ground and around everything in between, and fights on the
 way like `sweep`. `map` is where the player is once the mission is won, and only coming there is a success. A lost party is a failure, and so is
