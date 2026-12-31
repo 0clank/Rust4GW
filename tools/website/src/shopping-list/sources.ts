@@ -15,6 +15,8 @@ export interface Seller {
   name: string;
   /** By their place in `towns`, the easiest one first. */
   towns: number[];
+  /** Teaches only heroes. */
+  forHeroes: boolean;
 }
 
 export interface Capture {

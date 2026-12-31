@@ -81,7 +81,7 @@ export function sourcesFrom({ maps: { maps }, foes, npcs, quests }: Pick<Files, 
     if (teaches.size === 0 && !isTrader) continue;
     const own = placesOf(npc).map(numberOf);
     if (own.length === 0) continue;
-    const at = sellers.push({ slug: npc.slug, name: npc.name, towns: own }) - 1;
+    const at = sellers.push({ slug: npc.slug, name: npc.name, towns: own, forHeroes: npc.services.includes("hero skill trainer") }) - 1;
     if (isTrader) runeTraders.push(at);
     const side = SIDES[npc.name];
     for (const skill of teaches) (taught[slugOf(side ? `${skill} (${side})` : skill)] ??= []).push(at);

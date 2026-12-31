@@ -9,7 +9,7 @@ export const LISTS = {
   elites: "site.elites",
   /** Skills that are not elite. */
   skills: "site.skills",
-  /** Runes and insignias, each in the armor of somebody: `gwen.chest.rune-of-superior-vigor`. */
+  /** Runes and insignias, each in the armor of somebody, and the second one of the same with a number: `gwen.rune-of-vitae` and `gwen.rune-of-vitae.2`. */
   runes: "site.runes",
   /** Maps that were vanquished, by the names in today/rotation.ts. */
   vanquished: "site.vanquished",

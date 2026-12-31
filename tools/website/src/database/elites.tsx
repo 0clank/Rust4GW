@@ -12,7 +12,7 @@ import { capturesOf, COSTS, effortOf, type Capture } from "./captures";
 import { Classes, Lines, ListPage, modeChip, Part, usePlaces, type Chip, type Chosen } from "./frame";
 import type { FoeFiles } from "./foes";
 import { canCapture, isAt, says, type FoeRow } from "./model";
-import { shortestTour } from "./tour";
+import { stopsOf } from "./tour";
 import { listed } from "./words";
 
 /** Is sent when another team was chosen in the bar. */
@@ -34,19 +34,12 @@ interface Stop {
 
 /** The maps of the tour, those of one continent together, and what to capture on each. */
 function tourOf(groups: Group[]): Stop[] {
-  const offers = groups.map(({ captures }) => captures.map((it) => ({ map: it.map.id, cost: effortOf(it) })));
-  const maps = new Set(shortestTour(offers));
-  const stops = new Map<number, Stop>();
-  for (const group of groups) {
-    const [best] = group.captures.filter((it) => maps.has(it.map.id)).sort((a, b) => COSTS[a.when] - COSTS[b.when]);
-    if (!best) continue;
-    const stop = stops.get(best.map.id) ?? { map: best.map, groups: [] };
-    stop.groups.push(group);
-    stops.set(best.map.id, stop);
-  }
+  const stops = stopsOf(groups, ({ captures }) => captures.map((it) => ({ map: it.map.id, cost: effortOf(it) }))).map(
+    ({ map, wants }): Stop => ({ map: wants[0]!.captures.find((it) => it.map.id === map)!.map, groups: wants }),
+  );
   const most = new Map<string | null, number>();
-  for (const { map, groups } of stops.values()) most.set(map.continent, (most.get(map.continent) ?? 0) + groups.length);
-  return [...stops.values()].sort(
+  for (const { map, groups } of stops) most.set(map.continent, (most.get(map.continent) ?? 0) + groups.length);
+  return stops.sort(
     (a, b) =>
       most.get(b.map.continent)! - most.get(a.map.continent)! ||
       (a.map.continent ?? "").localeCompare(b.map.continent ?? "") ||

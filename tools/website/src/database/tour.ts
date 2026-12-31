@@ -67,3 +67,24 @@ export function shortestTour(all: readonly (readonly Offer[])[]): number[] {
   search([]);
   return best.maps;
 }
+
+export interface Stop<T> {
+  map: number;
+  wants: T[];
+}
+
+/** The shortest tour, with what to get on each map. What is on several of them is where it costs the least, and the map with the most comes first. */
+export function stopsOf<T>(all: readonly T[], offersOf: (one: T) => readonly Offer[]): Stop<T>[] {
+  const maps = new Set(shortestTour(all.map(offersOf)));
+  const stops = new Map<number, Stop<T>>();
+  for (const want of all) {
+    const [best] = offersOf(want)
+      .filter((it) => maps.has(it.map))
+      .sort((a, b) => a.cost - b.cost);
+    if (!best) continue;
+    const stop = stops.get(best.map) ?? { map: best.map, wants: [] };
+    stop.wants.push(want);
+    stops.set(best.map, stop);
+  }
+  return [...stops.values()].sort((a, b) => b.wants.length - a.wants.length);
+}
