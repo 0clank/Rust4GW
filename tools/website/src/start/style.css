@@ -69,6 +69,12 @@ body { min-height: 100dvh; }
 .story-steps i { color: var(--soft); font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
 .story-steps b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .story-steps svg { color: var(--accent); }
+.to-get { display: grid; align-content: center; gap: 9px; height: 100%; padding: 14px 16px; }
+.to-get > span { display: grid; grid-template-columns: 15px 26px minmax(0, 1fr); align-items: center; gap: 9px; }
+.to-get i { display: grid; place-items: center; width: 15px; height: 15px; color: var(--on-accent); border: 1px solid #8a7fa1; border-radius: 2px; }
+.to-get b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.to-get .is-owned i { background: var(--accent); border-color: var(--accent); }
+.to-get .is-owned b { color: var(--soft); text-decoration: line-through; }
 .so-far { display: grid; align-content: center; gap: 12px; height: 100%; padding: 12px 16px; }
 .so-far > span { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
 .so-far b { font-weight: 500; }

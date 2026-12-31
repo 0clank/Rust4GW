@@ -81,7 +81,7 @@ export function sourcesFrom({ maps: { maps }, foes, npcs, quests }: Pick<Files, 
     if (teaches.size === 0 && !isTrader) continue;
     const own = placesOf(npc).map(numberOf);
     if (own.length === 0) continue;
-    const at = sellers.push({ slug: npc.slug, name: npc.name, towns: own, forHeroes: npc.services.includes("hero skill trainer") }) - 1;
+    const at = sellers.push({ slug: npc.slug, name: npc.name, towns: own, forHeroPoints: npc.services.includes("hero skill trainer") }) - 1;
     if (isTrader) runeTraders.push(at);
     const side = SIDES[npc.name];
     for (const skill of teaches) (taught[slugOf(side ? `${skill} (${side})` : skill)] ??= []).push(at);
@@ -105,18 +105,19 @@ export function sourcesFrom({ maps: { maps }, foes, npcs, quests }: Pick<Files, 
     const all = capturesOf(row, byId, true).map((it): Capture => {
       const listed = row.foe.about.filter(({ map }) => map === it.map.id);
       const isHardOnly = listed.length > 0 && listed.every((it) => it.hardOnly) && row.foe.spots.every(([map, mode]) => map !== it.map.id || mode === HARD_MODE);
-      const { id, slug, name, continent } = it.map;
+      const { id, slug, name, region } = it.map;
       return {
         name: row.foe.name,
         slug: row.foe.slug,
-        map: { id, slug, name, continent },
+        map: { id, slug, name, region },
         words: isHardOnly ? `${it.words}, only in hard mode` : it.words,
         effort: effortOf(it) + Number(isHardOnly),
+        isSure: it.when === "always" && it.at !== null,
       };
     });
     for (const { name } of row.elites) (captures[slugOf(name)] ??= []).push(...all);
   }
-  for (const all of Object.values(captures)) all.sort((a, b) => a.effort - b.effort || a.map.name.localeCompare(b.map.name));
+  for (const all of Object.values(captures)) all.sort((a, b) => Number(b.isSure) - Number(a.isSure) || a.effort - b.effort || a.map.name.localeCompare(b.map.name));
 
   return { towns, sellers, taught, quests: fromQuests, captures, runeTraders, prices };
 }

@@ -1,0 +1,49 @@
+.shopping { display: grid; grid-template: "top top top" auto "elites skills runes" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); height: calc(100dvh - var(--bar)); padding: 0 var(--gap) var(--gap); }
+.shopping > .top { grid-area: top; display: flex; align-items: center; gap: 8px 18px; min-height: 48px; padding: 8px 6px 2px; }
+.shopping > .top .choose { display: flex; align-items: center; gap: 8px; }
+.shopping > .top .choose > span { flex: none; font-size: inherit; }
+.shopping > .top select { width: 340px; height: 32px; }
+.shopping > .top p { flex: 1; color: var(--soft); }
+.shopping > .top p b { color: var(--ink); }
+.shopping > .top p .good { color: var(--accent); }
+.shopping .column { display: grid; min-width: 0; min-height: 0; }
+.shopping .scrolls { flex: 1; min-height: 0; overflow: auto; }
+
+.stop + .stop { border-top: 1px solid var(--line); }
+.stop > :is(h3, summary) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 11px 12px 5px; }
+.stop > h3 > a { color: inherit; text-decoration: none; }
+.stop > h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stop > h3 small { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: inherit; font-weight: 400; color: var(--soft); }
+.stop.have > summary { padding-block: 10px; color: var(--soft); cursor: pointer; }
+.stop.have > summary:hover { color: var(--ink); }
+.stop li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 8px 4px 12px; }
+.stop li > label { display: flex; align-items: center; gap: 10px; flex: none; cursor: pointer; }
+.stop li > label > input { margin: 0; }
+.stop li .picture { width: 32px; }
+.stop li > span:not(.price) { flex: 1; min-width: 0; }
+.stop li b { display: block; font-weight: 500; }
+.stop li small { display: block; font-size: inherit; color: var(--soft); }
+.stop li small a { color: inherit; }
+.stop li small a:hover { color: var(--ink); }
+.stop li.is-owned { color: var(--soft); }
+.stop li.is-owned > span > b { text-decoration: line-through; }
+.stop li.is-owned :is(.picture, .class-tile) { opacity: 0.45; }
+.wearers { display: flex; flex-wrap: wrap; gap: 0 2px; margin-left: -6px; }
+.wearers button.ghost { min-height: 20px; }
+.wearers button.ghost[aria-pressed="true"] { text-decoration: line-through; color: var(--soft); }
+.price { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shopping .popup .button { justify-content: space-between; gap: 16px; }
+
+@media (max-width: 900px) {
+  .shopping { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .shopping > .top { flex: none; flex-wrap: wrap; align-items: end; gap: 8px; padding: 10px 14px; }
+  .shopping > .top .choose { flex: 1 1 0; display: grid; gap: 3px; }
+  .shopping > .top select { width: 100%; }
+  .shopping > .top p { order: 1; flex: 1 0 100%; }
+  .shopping .note { padding: 14px; }
+  .shopping > .pane { flex: 1; min-height: 0; border-radius: 0; }
+  .stop > :is(h3, summary) { padding: 14px 14px 6px; }
+  .stop li { min-height: 56px; padding: 6px 8px 6px 14px; }
+  .stop li .picture { width: 38px; }
+  .wearers button.ghost { min-height: 32px; }
+}

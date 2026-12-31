@@ -280,6 +280,10 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
         <Sign of="search" />
         <span>Where to get the elites</span>
       </a>
+      <a className="button to-page" href={linkToPage("shopping-list", null)} title="Shopping list">
+        <Sign of="cart" />
+        <span>Shopping list</span>
+      </a>
     </>
   );
   const files = (

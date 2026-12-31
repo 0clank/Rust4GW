@@ -4,12 +4,13 @@ import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
 import { Sign } from "../site/ui";
 
-/** The build editor gets the whole team in the link, and maybe a simulation to play. */
-export function OpenButton({ game, team, runs = null, text, isMain = runs === null }: { game: Game; team: Team; runs?: number | null; text: string; isMain?: boolean }) {
+/** The build editor gets the whole team in the link, and maybe a simulation to play. The shopping list reads the same link. */
+export function OpenButton(props: { game: Game; team: Team; runs?: number | null; text: string; isMain?: boolean; to?: "build-editor" | "shopping-list" }) {
+  const { game, team, runs = null, text, isMain = runs === null, to = "build-editor" } = props;
   const [failed, setFailed] = useState(false);
   const open = () =>
     linkToEditor(game, { team, simulation: runs === null ? null : { runs, seed: 1 } }).then(
-      (hash) => location.assign(`/build-editor${hash}`),
+      (hash) => location.assign(`/${to}${hash}`),
       () => setFailed(true),
     );
   return (

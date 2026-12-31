@@ -189,6 +189,31 @@ export function ProgressPreview() {
   );
 }
 
+const MOST_ELITES = 5;
+
+/** What the team that is open needs, or the example, and what of it somebody has already. */
+export function ShoppingPreview({ skills }: { skills: Start["skills"] }) {
+  const [elites] = useState(() => {
+    const owned = readOwned("elites");
+    const wanted = new Set<number | string>(readOpen()?.members.flatMap((it) => it.skills) ?? EXAMPLE.flatMap(([, names]) => names));
+    return skills
+      .filter(([id, name, , elite]) => elite === 1 && (wanted.has(id) || wanted.has(name)))
+      .slice(0, MOST_ELITES)
+      .map(([, name, profession]) => ({ name, profession, elite: true, isOwned: owned.has(slugOf(name)) }));
+  });
+  return (
+    <div className="to-get">
+      {elites.map(({ isOwned, ...it }) => (
+        <span key={it.name} className={isOwned ? "is-owned" : undefined}>
+          <i>{isOwned && <Sign of="check" size={11} />}</i>
+          <SkillTile {...it} />
+          <b>{it.name}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The Zaishen quests that are there now. */
 export function TodayPreview() {
   const [now] = useState(Date.now);

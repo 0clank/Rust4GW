@@ -579,6 +579,7 @@ function Chosen({ entry, isBest, map, measured, known: { game } }: { entry: Entr
       <div className="card-buttons">
         <OpenButton game={game} team={entry.team} text="Open in the build editor" />
         <OpenButton game={game} team={entry.team} runs={1} text="Watch a run" />
+        <OpenButton game={game} team={entry.team} to="shopping-list" isMain={false} text="What you still need for it" />
       </div>
     </>
   );

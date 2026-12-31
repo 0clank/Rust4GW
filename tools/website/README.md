@@ -15,6 +15,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/progress` | [My progress](#progress): what somebody has done and has, and where their team goes next. `/progress?show=missions`, `heroes` and `elites` are the other lists |
+| `/shopping-list` | [Shopping list](#shopping-list): what one still needs for a team, and where to get it. `/shopping-list?team=7-hero-paneptitude` is that of a known team, and what follows `/build-editor` in the link of a team works here too |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
@@ -149,6 +150,21 @@ A step for one class only is shown for this class.
   10 times, in the browser. These runs are on the same shelf as those of the team finder, so nothing is played twice. Where only four or six can go, the
   heroes go that did the most in the larger places. Places without recorded foes are left out, and vanquishes whose
   foes were only met in normal mode, such as Verdant Cascades. The page says how many: `src/progress/next.ts`.
+
+## Shopping list
+
+`/shopping-list` has all elites, other skills, runes and insignias of a team to tick off, with where each is from. It opens with the team of the build
+editor. The team finder and the pages of shared teams have a button to it.
+
+- **What a team needs**: `src/shopping-list/wanted.ts`. A skill counts once for all, because heroes can use whatever is unlocked on the account. A rune
+  counts for each piece of armor, by who wears it and not by which piece it is in: `gwen.rune-of-vitae` and `gwen.rune-of-vitae.2` in `runes` of
+  `src/site/owned.ts`. The armor of the player is another one in each class. What has not been ticked by then keeps its place while one ticks.
+- **Where it is from**: `server/sources.ts` makes one small file of it, so that the page does not need the lists of all foes, NPCs and quests: bosses,
+  trainers, quests, rune traders, and what a trader wanted for each rune when somebody recorded it. The wiki says of some trainers only in words that
+  they also have the skills of others, which is written down there by hand.
+- **In which order**: `src/shopping-list/stops.ts` goes to as few maps and towns as possible (`src/database/tour.ts`, as for the elites). A boss that is
+  only there in a quest is taken if no other one has the elite.
+- **Not on it**: weapons and what is on them, consumables, and points for skills.
 
 ## Today
 

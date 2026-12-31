@@ -20,7 +20,9 @@ export interface Capture {
 
 /** A mission takes longer than a walk from an outpost. */
 const MISSION = 1;
-export const effortOf = ({ map, when }: Pick<Capture, "map" | "when">) => COSTS[when] + (map.what === "area" ? 0 : MISSION);
+/** Nobody has written down where on the map it is. Some of them only talk there, such as Palawa Joko in most places. */
+const UNKNOWN = 2;
+export const effortOf = ({ map, at, when }: Pick<Capture, "map" | "at" | "when">) => COSTS[when] + (map.what === "area" ? 0 : MISSION) + (at ? 0 : UNKNOWN);
 
 /** Where a boss can be found, one place for each map, the surest one. */
 export function capturesOf(row: FoeRow, maps: ReadonlyMap<number, MapOf>, isHard: boolean): Capture[] {

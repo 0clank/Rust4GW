@@ -22,6 +22,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as RecordingsRouteImport } from './routes/recordings'
 import { Route as RoutePlannerRouteImport } from './routes/route-planner'
+import { Route as ShoppingListRouteImport } from './routes/shopping-list'
 import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
 import { Route as TodayRouteImport } from './routes/today'
@@ -114,6 +115,11 @@ const RecordingsRoute = RecordingsRouteImport.update({
 const RoutePlannerRoute = RoutePlannerRouteImport.update({
   id: '/route-planner',
   path: '/route-planner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShoppingListRoute = ShoppingListRouteImport.update({
+  id: '/shopping-list',
+  path: '/shopping-list',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SimulateRoute = SimulateRouteImport.update({
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
+  '/shopping-list': typeof ShoppingListRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/today': typeof TodayRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
+  '/shopping-list': typeof ShoppingListRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/today': typeof TodayRoute
@@ -364,6 +372,7 @@ export interface FileRoutesById {
   '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
+  '/shopping-list': typeof ShoppingListRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
   '/today': typeof TodayRoute
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/recordings'
     | '/route-planner'
+    | '/shopping-list'
     | '/simulate'
     | '/team-finder'
     | '/today'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/recordings'
     | '/route-planner'
+    | '/shopping-list'
     | '/simulate'
     | '/team-finder'
     | '/today'
@@ -495,6 +506,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/recordings'
     | '/route-planner'
+    | '/shopping-list'
     | '/simulate'
     | '/team-finder'
     | '/today'
@@ -539,6 +551,7 @@ export interface RootRouteChildren {
   ProgressRoute: typeof ProgressRoute
   RecordingsRoute: typeof RecordingsRoute
   RoutePlannerRoute: typeof RoutePlannerRoute
+  ShoppingListRoute: typeof ShoppingListRoute
   SimulateRoute: typeof SimulateRoute
   TeamFinderRoute: typeof TeamFinderRoute
   TodayRoute: typeof TodayRoute
@@ -660,6 +673,13 @@ declare module '@tanstack/react-router' {
       path: '/route-planner'
       fullPath: '/route-planner'
       preLoaderRoute: typeof RoutePlannerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shopping-list': {
+      id: '/shopping-list'
+      path: '/shopping-list'
+      fullPath: '/shopping-list'
+      preLoaderRoute: typeof ShoppingListRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/simulate': {
@@ -875,6 +895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProgressRoute: ProgressRoute,
   RecordingsRoute: RecordingsRoute,
   RoutePlannerRoute: RoutePlannerRoute,
+  ShoppingListRoute: ShoppingListRoute,
   SimulateRoute: SimulateRoute,
   TeamFinderRoute: TeamFinderRoute,
   TodayRoute: TodayRoute,

@@ -37,6 +37,12 @@ test("a skill for a title is from whoever gives it to that side", () => {
   expect(townsOf("Lightbringer's Gaze", "Seeker of Whispers").map((it) => it.name)).toEqual(["Chantry of Secrets"]);
 });
 
+// https://wiki.guildwars.com/wiki/Hero_skill_trainer: https://wiki.guildwars.com/wiki/Pikin is one, and https://wiki.guildwars.com/wiki/Tohn is not
+test("who wants hero skill points is told from who wants gold", () => {
+  expect(teachers("Necrosis").map((it) => it.forHeroPoints)).toEqual([true, true, true]);
+  expect(teachers("Flare").find((it) => it.name === "Tohn")!.forHeroPoints).toBe(false);
+});
+
 test("the easiest town is the first one, and nobody is sent to where one cannot be", () => {
   expect(townsOf("Flare", "Michiko")).toEqual([{ name: "Kaineng Center", map: "kaineng-center", effort: 0 }]);
   const names = sources.towns.map((it) => it.name);
@@ -53,18 +59,20 @@ test("a skill from a quest says who gives the quest, and where", () => {
 // https://wiki.guildwars.com/wiki/Panic and https://wiki.guildwars.com/wiki/Energy_Surge
 test("an elite has its bosses, each once on a map and the surest one first", () => {
   expect(sources.captures.panic!.map((it) => [it.name, it.map.name])).toEqual([
-    ["Mallus Funo", "Dragon's Gullet"],
     ["Moles Quibus", "Hell's Precipice"],
+    // Only during The Titan Source
+    ["Mallus Funo", "Dragon's Gullet"],
   ]);
   for (const [skill, all] of Object.entries(sources.captures)) {
     expect(new Set(all.map((it) => `${it.slug} ${it.map.id}`)).size, skill).toBe(all.length);
-    expect(all.map((it) => it.effort), skill).toEqual(all.map((it) => it.effort).sort((a, b) => a - b));
+    const first = all.findIndex((it) => !it.isSure);
+    if (first >= 0) expect(all.slice(first).filter((it) => it.isSure), skill).toEqual([]);
   }
 });
 
-test("everything a player needs is from somebody who teaches players, or from a quest", () => {
+test("every skill that is no elite is from a trainer or a quest", () => {
   const all = game.facts.skills.filter((it) => !it.elite).map((it) => ({ slug: slugOf(it.name), skill: it, by: [0] }));
-  const { quests } = lessonsFor(sources, all, () => true);
+  const { quests } = lessonsFor(sources, all);
   expect(quests.filter((it) => it.quests.length === 0).map((it) => it.wanted.skill.name)).toEqual([]);
 });
 
@@ -105,8 +113,15 @@ test("the same runes on other pieces of armor are the same runes", () => {
 });
 
 /** A small world, so that the shortest ways can be seen. */
-const boss = (name: string, map: number, effort = 0): Capture => ({ name, slug: slugOf(name), map: { id: map, slug: `map-${map}`, name: `Map ${map}`, continent: "tyria" }, words: "always there", effort });
+const boss = (name: string, map: number, effort = 0): Capture => ({ name, slug: slugOf(name), map: { id: map, slug: `map-${map}`, name: `Map ${map}`, region: "Ascalon" }, words: "always there", effort, isSure: effort === 0 });
 const small = (more: Partial<Sources>): Sources => ({ towns: [], sellers: [], taught: {}, quests: {}, captures: {}, runeTraders: [], prices: {}, ...more });
+
+test("nobody is sent to a boss that is only there in a quest if another one always is", () => {
+  const { elites } = wantedBy(player("mesmer", { skills: bar("Panic") }), hero("Gwen", { skills: bar("Energy Surge") }), hero("Norgu", { skills: bar("Ineptitude") }));
+  const captures = { panic: [boss("Sure", 1), boss("In a quest", 2, 1)], "energy-surge": [boss("There", 2)], ineptitude: [boss("Only in a quest", 3, 1)] };
+  const { maps } = huntsFor(small({ captures }), elites);
+  expect(maps.flatMap((it) => it.elites.map(({ boss }) => boss.name)).sort()).toEqual(["Only in a quest", "Sure", "There"]);
+});
 
 test("the elites are hunted on as few maps as possible, each from its surest boss there", () => {
   const { elites } = wantedBy(player("mesmer", { skills: bar("Panic") }), hero("Gwen", { skills: bar("Energy Surge") }), hero("Norgu", { skills: bar("Ineptitude") }));
@@ -129,13 +144,11 @@ const lessons = small({
     { name: "There", map: null, effort: 1 },
   ],
   sellers: [
-    { slug: "teacher", name: "Teacher", towns: [0], forHeroes: false },
-    { slug: "master", name: "Master", towns: [1], forHeroes: false },
-    { slug: "of-heroes", name: "Of heroes", towns: [0], forHeroes: true },
+    { slug: "teacher", name: "Teacher", towns: [0], forHeroPoints: false },
+    { slug: "master", name: "Master", towns: [1], forHeroPoints: false },
   ],
   taught: { empathy: [0, 1], backfire: [1] },
 });
-const isPlayer = (at: number) => at === 0;
 const named = ({ towns, quests }: ReturnType<typeof lessonsFor>) => ({
   towns: towns.map((it) => [it.town.name, it.sellers.map(({ seller, skills }) => [seller.name, skills.map((one) => one.wanted.skill.name)])]),
   quests: quests.map((it) => [it.wanted.skill.name, it.quests.map((quest) => quest.name)]),
@@ -143,25 +156,15 @@ const named = ({ towns, quests }: ReturnType<typeof lessonsFor>) => ({
 
 test("the skills are learned in as few towns as possible, and the others say where else", () => {
   const { skills } = wantedBy(hero("Gwen", { skills: bar("Empathy", "Backfire") }));
-  const own = lessonsFor(lessons, skills, isPlayer);
+  const own = lessonsFor(lessons, skills);
   expect(named(own)).toEqual({ towns: [["There", [["Master", ["Backfire", "Empathy"]]]]], quests: [] });
   expect(own.towns[0]!.sellers[0]!.skills[1]!.others).toEqual([{ seller: lessons.sellers[0], town: lessons.towns[0] }]);
-});
-
-// https://wiki.guildwars.com/wiki/Hero_skill_trainer: they teach heroes, and players only what is for PvE alone
-test("nobody is sent to a trainer of heroes for a skill of their own", () => {
-  const shatter = { taught: { "shatter-hex": [2], necrosis: [2] } };
-  const of = (...members: Parameters<typeof team>[0]) => named(lessonsFor({ ...lessons, ...shatter }, wantedBy(...members).skills, isPlayer));
-  const own = bar("Shatter Hex");
-  expect(of(player("mesmer"), hero("Gwen", { skills: own }))).toEqual({ towns: [["Here", [["Of heroes", ["Shatter Hex"]]]]], quests: [] });
-  expect(of(player("mesmer", { skills: own }), hero("Gwen", { skills: own }))).toEqual({ towns: [], quests: [["Shatter Hex", []]] });
-  expect(of(player("mesmer", { skills: bar("Necrosis") }))).toEqual({ towns: [["Here", [["Of heroes", ["Necrosis"]]]]], quests: [] });
 });
 
 test("a skill that no trainer and no boss has says which quest gives it", () => {
   const { elites, skills } = wantedBy(player("warrior", { skills: bar("Ursan Blessing", "Ear Bite") }));
   const quest = (name: string) => [{ slug: slugOf(name), name, from: "Hunter", at: "Hall" }];
   const from = small({ quests: { "ursan-blessing": quest("Hunt"), "ear-bite": quest("Throwdown") } });
-  expect(named(lessonsFor(from, skills, isPlayer))).toEqual({ towns: [], quests: [["Ear Bite", ["Throwdown"]]] });
+  expect(named(lessonsFor(from, skills))).toEqual({ towns: [], quests: [["Ear Bite", ["Throwdown"]]] });
   expect(huntsFor(from, elites)).toEqual({ maps: [], quests: [{ wanted: elites[0], quests: quest("Hunt") }] });
 });

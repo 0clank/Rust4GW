@@ -8,7 +8,7 @@
 .teamname input:hover { border-color: var(--field); }
 .teamname input:focus { background: var(--deep); border-color: var(--field); }
 .top button, .top a.button { flex: none; }
-@media (min-width: 901px) and (max-width: 1500px) {
+@media (min-width: 901px) and (max-width: 1680px) {
   .top .to-page > span { display: none; }
 }
 /* The words say enough where there is little room */

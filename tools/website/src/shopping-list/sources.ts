@@ -15,19 +15,21 @@ export interface Seller {
   name: string;
   /** By their place in `towns`, the easiest one first. */
   towns: number[];
-  /** Teaches only heroes. */
-  forHeroes: boolean;
+  /** Teaches for hero skill points, and not for gold: https://wiki.guildwars.com/wiki/Hero_skill_trainer */
+  forHeroPoints: boolean;
 }
 
 export interface Capture {
   /** The boss. */
   name: string;
   slug: string;
-  map: { id: number; slug: string; name: string; continent: string | null };
+  map: { id: number; slug: string; name: string; region: string | null };
   /** When it is there, and in which mode if not in both. */
   words: string;
   /** 0 if it is always there. */
   effort: number;
+  /** Not only in a quest or sometimes, and at a known place. */
+  isSure: boolean;
 }
 
 export interface FromQuest {
