@@ -4,7 +4,148 @@
 	"name": "Raisu Palace",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 12},
-	"description": "Choose two allies and reach the emperor through the Shiro'ken. Master Togo and Mhenlo must live. The faster, the better the reward.",
+	"description": "Take Talon Silverwing and Danika along and reach the emperor through the Shiro'ken. The two close the gates behind which more foes wait. Master Togo and Mhenlo must live. The faster, the better the reward.",
 	"start": "RAISU_PALACE",
-	"planned": true
+	"duration": 14,
+	"actions": [
+		{"do": "enter_mission", "map": "RAISU_PALACE"},
+		{
+			"do": "talk",
+			"here": "RAISU_PALACE",
+			"note": "Talon Silverwing closes the gates to the first two rooms with portals",
+			"at": [-15050, -5200],
+			"model": 3163,
+			"dialogs": ["0x84", "0x85"]
+		},
+		{
+			"do": "talk",
+			"note": "Danika closes the gate to the large room, and the way to the last corridor is open. The first gate opens after the second ally",
+			"at": [-15350, -5200],
+			"model": 3157,
+			"dialogs": ["0x84", "0x85"]
+		},
+		{
+			"do": "mission",
+			"here": "RAISU_PALACE",
+			"goals": [
+				{
+					"name": "Through the first room",
+					"way": [[-14437, -4806], [-12923, -4527], [-12946, -3287], [-12695, -2523], [-11469, -1816]],
+					"reach": [-10620, -2420],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				}
+			]
+		},
+		{"do": "pull", "at": [-10250, -4700], "range": "spirit", "note": "Pulling the patrol from the south", "optional": true},
+		{"do": "run", "points": [[-10360, -2872], [-10620, -2420]], "note": "Back, so that they come one by one"},
+		{"do": "hold", "at": [-10620, -2420], "radius": 1500, "quiet": 6, "seconds": 90, "note": "Kill the patrol from the south"},
+		{
+			"do": "mission",
+			"here": "RAISU_PALACE",
+			"goals": [
+				{
+					"name": "To the first crossing",
+					"way": [[-10360, -2872]],
+					"reach": [-10010, -3863],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				}
+			]
+		},
+		{"do": "pull", "at": [-8339, -4755], "range": "spirit", "note": "Pulling Sword Ancient Kai", "optional": true},
+		{"do": "run", "points": [[-10010, -4500], [-10620, -2420]], "note": "Back, so that they come one by one"},
+		{"do": "hold", "at": [-10620, -2420], "radius": 1500, "quiet": 6, "seconds": 90, "note": "Kill Sword Ancient Kai"},
+		{
+			"do": "mission",
+			"here": "RAISU_PALACE",
+			"goals": [
+				{
+					"name": "Kill Sword Ancient Kai",
+					"way": [[-10360, -2872], [-10010, -3863], [-9401, -4795]],
+					"dead": [{"model": 4168}],
+					"reach": [-7900, -4780],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Talon Silverwing closes the gates to the rooms with portals",
+					"way": [[-7232, -4802], [-6070, -4770]],
+					"reach": [-5688, -4756],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Kill Doomed Ancient Kkraz",
+					"way": [[-3759, -4686], [-1893, -4540]],
+					"dead": [{"model": 4165}],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Kill Famished Ancient Brrne",
+					"way": [[1392, -4578], [2581, -4590]],
+					"dead": [{"model": 4169}],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Kill Star Ancient Koosun",
+					"way": [[2869, -2956], [3628, -2388], [4859, -3333], [5125, -4324]],
+					"dead": [{"model": 4166}],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "To the bridge in the room with the portals",
+					"way": [[6501, -3395], [7485, -2511], [8428, -2422], [8562, -3153], [8898, -4428]],
+					"reach": [9800, -4460],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				}
+			]
+		},
+		{
+			"do": "run_past",
+			"note": "Over the bridge, because foes come through the portals again and again, to where Danika closes the gate",
+			"points": [[10735, -4410], [11950, -3626], [13389, -4275], [15384, -4465]]
+		},
+		{
+			"do": "mission",
+			"map": "IMPERIAL_SANCTUM",
+			"goals": [
+				{
+					"name": "Kill Defiant Ancient Sseer, behind the acid traps",
+					"way": [[14783, -3016], [15126, -2210], [15897, 103], [17498, 243], [20380, 325], [22008, 340]],
+					"dead": [{"model": 4170}],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Through the last gate to the emperor",
+					"way": [[23062, 340]],
+					"reach": [24196, -666],
+					"pass_others": true,
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				},
+				{
+					"name": "Kill Silent Ancient Onata, Arcane Ancient Phi and Untouched Ancient Ky",
+					"way": [[23542, -1660], [23183, -2269]],
+					"dead": [{"model": 4163}, {"model": 4164}, {"model": 4167}],
+					"guard": {"model": 3158},
+					"first": [{"model": 4179}]
+				}
+			]
+		}
+	]
 }

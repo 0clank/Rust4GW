@@ -2,6 +2,6 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Raisu Palace",
-	"note": "No bot plays this yet",
-	"by_hand": ["Taking Back the Palace", "Raisu Palace"]
+	"note": "Mission",
+	"bot": "../missions/factions/raisu_palace.json"
 }

@@ -127,7 +127,7 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 | Campaign | Missions | Can be played | A bot in [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) |
 |---|---|---|---|
 | Prophecies | 25 | 20, not yet tried | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
-| Factions | 13 | 5: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, on a way with places of Py4GW, won in 135 of 150 simulated runs, Vizunah Square, won in the game in hard mode after 23:00, where the user had to help after the last gate, and Minister Cho's Estate, won in the game in hard mode after 12:08 | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
+| Factions | 13 | 6: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, on a way with places of Py4GW, won in 135 of 150 simulated runs, Vizunah Square, won in the game in hard mode after 23:00, where the user had to help after the last gate, Raisu Palace, won in 86 of 100 simulated runs, and Minister Cho's Estate, won in the game in hard mode after 12:08 | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
 | Nightfall | 20 | 17, not yet tried | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
 | Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
 
@@ -157,7 +157,6 @@ wiki, these missions of Factions can do with the action `mission`, because nothi
 |---|---|---|
 | Tahnnakai Temple | Kill the bound spirit of each room, up to Vizu. Each opens the next room. Togo and Mhenlo must live | |
 | Sunjiang District | Kill the spirits at four rifts, then four of Shiro's Constructs. Togo and Mhenlo must live | A cutscene moves the party after the fourth rift |
-| Raisu Palace | Choose two allies, then kill the bosses of the Shiro'ken. Togo and Mhenlo must live | The choice is a `talk` before the `mission`. The allies change the way |
 | Nahpui Quarter | Kill four celestials, in any order | Orbs bring the party to them. Whether the bot can go through is not known. The database has the places of the four, but not of the orbs |
 
 Arborstone and Boreas Seabed, where the urn and the spear are carried, need normal actions too, see `mission` in [bot-format.md](bot-format.md).

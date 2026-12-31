@@ -1,0 +1,247 @@
+{
+	"map": 225,
+	"name": "Raisu Palace",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Raisu_Palace: the goals, that the time begins when the leader walks through the first gate, the times for the rewards, that all bosses of the Shiro'ken have to die, that an ally who comes along is gone after his part and cannot be revived, and what each of the six does. Argo makes a way over the water to the first boss. Talon Silverwing closes the gates to the first two rooms with portals. Nika kills the lieutenants around the third boss. Cynn brings the party over the bridge and destroys it. Danika closes the gate to the large room and opens the shorter way. Panaku turns the acid traps off",
+		"Recordings of 2026-12-31, 11:01, in hard mode with Talon Silverwing and Danika, won after 12:04: where everybody is, what the allies say, 1.8 s from the second ally to the open gate, where the two cutscenes begin and where the party is after them, which gates close and open then, the portals that send two assassins and a mesmer each every 20 s from the moment the party comes into their room, the ways of the assassins, 1.8 s from the death of Sseer to the gate behind him, where the party is brought before the last fight, and 3.5 s from the last boss to the next map",
+		"https://wiki.guildwars.com/wiki/Mhenlo: his ranks as an ally in Factions. His skills are those of the recording",
+		"https://wiki.guildwars.com/wiki/Cynn: her rank in this mission, and that she has the skills of the henchman in Factions from before October 2009",
+		"https://wiki.guildwars.com/wiki/Argo: his skills as a henchman, because the page has none for this mission. In the recordings he and Cynn used Aura of Restoration and Fire Attunement while they waited",
+		"https://wiki.guildwars.com/wiki/Danika: her skills in this mission. In the recording she attacks too",
+		"Recording of 2026-12-31, 10:30, with Nika and Panaku, which ends in the first room: how fast the two are",
+		"The recordings, because the wiki has nothing about it: that the allies have 720 health in hard mode, that they set out when the player is 600 away, that minions stay where they are when a scene brings the party ahead, and that the patrol in the south runs to the crossing when the party comes to the end of the first room",
+		"The recordings, although the wiki has it otherwise: Talon Silverwing never used Tiger Stance and Danika never Healing Breeze, and the acid traps hurt less, only for a part of the time and on the carpet too (table ground_effect of the database)",
+		"Guesses, because neither tells it: where the parts of Argo, Nika, Cynn and Panaku begin, and what comes out of the first two rooms with portals if Talon Silverwing is not there. It is the same as in the second pair of rooms, until the third boss is dead. The wiki only says that a growing group comes",
+		"After the mission a scene plays on a map of its own, 271, and then the party is in the outpost of Imperial Sanctum"
+	],
+	"start": [-15554, -4708],
+	"leads_to": 226,
+	"master_below": 1560,
+	"expert_below": 1680,
+	"in_normal_mode": {"master_below": 1200, "expert_below": 1500},
+	"clock_starts": "through the first gate",
+	"bot": "bots/missions/factions/raisu_palace.json",
+	"open": [74, 79, 5, 16],
+	"come_later": [
+		{"at": [10443, -1342], "within": 700},
+		{"at": [10460, -7820], "within": 700},
+		{"at": [23739, -4415], "within": 100, "model": 4135},
+		{"at": [25412, -4557], "within": 100, "model": 4171}
+	],
+	"groups": [
+		{"name": "the patrol in the south", "at": [-11500, -7800], "within": 800},
+		{"name": "Brrne and his lieutenants", "at": [2650, -4480], "within": 350}
+	],
+	"joining": {
+		"who": ["Argo", "Talon Silverwing", "Nika", "Cynn", "Danika", "Panaku"],
+		"most": 2,
+		"asks": [132, "Shall I come with you and help save the emperor?"],
+		"says": "Shall I join you on this noble mission to save the emperor? Once you decide to bring me along, you cannot change your mind.",
+		"accepts": [133, "Accept"],
+		"declines": [134, "Decline"]
+	},
+	"allies_follow": [600, 300],
+	"allies": [
+		{"name": "Master Togo", "goes_along": true, "speed": 250, "health_in_hard_mode": 720, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
+		{"name": "Brother Mhenlo", "goes_along": true, "speed": 250, "health_in_hard_mode": 720, "fights": {
+			"model": 3160, "level": 20, "profession": "monk", "at": [-15437, -4848], "ranks": {"Divine Favor": 15, "Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Heal Other", "Word of Healing"], "must_live": true
+		}},
+		{"name": "Argo", "waits": true, "speed": 288, "health_in_hard_mode": 720, "fights": {
+			"model": 3155, "level": 20, "profession": "elementalist", "at": [-15350, -4400], "ranks": {},
+			"skills": ["Aura of Restoration", "Fire Attunement", "Fireball", "Lava Arrows", "Meteor", "Mind Burn", "Smoldering Embers", "Resurrection Signet"]
+		}},
+		{"name": "Talon Silverwing", "waits": true, "speed": 250, "health_in_hard_mode": 720, "never_uses": ["Tiger Stance"]},
+		{"name": "Nika", "waits": true, "speed": 288, "health_in_hard_mode": 720},
+		{"name": "Cynn", "waits": true, "speed": 288, "health_in_hard_mode": 720, "fights": {
+			"model": 3156, "level": 20, "profession": "elementalist", "at": [-15200, -5200], "ranks": {"Fire Magic": 15},
+			"skills": ["Aura of Restoration", "Fire Attunement", "Fireball", "Fire Storm", "Incendiary Bonds", "Mind Burn", "Resurrection Signet"]
+		}},
+		{"name": "Danika", "waits": true, "speed": 288, "health_in_hard_mode": 720, "never_uses": ["Healing Breeze"], "fights": {
+			"model": 3157, "level": 20, "profession": "monk", "at": [-15350, -5200], "ranks": {},
+			"skills": ["Healing Breeze", "Healing Touch", "Orison of Healing", "Purge Signet", "Word of Healing"]
+		}},
+		{"name": "Panaku", "waits": true, "speed": 288, "health_in_hard_mode": 720},
+		{"name": "Kuunavang", "only_talks": true}
+	],
+	"teams": [
+		{"name": "assassins from the first portal in the north", "foes": [
+			{"model": 4176, "level": 30, "at": [-4070, -2400]}, {"model": 4176, "level": 30, "at": [-4000, -2450]}
+		]},
+		{"name": "a mesmer from the first portal in the north", "foes": [
+			{"model": 4177, "level": 30, "at": [-4130, -2450], "goes_to": [-4070, -2900]}
+		]},
+		{"name": "assassins from the first portal in the south", "foes": [
+			{"model": 4176, "level": 30, "at": [-4040, -6900]}, {"model": 4176, "level": 30, "at": [-3970, -6850]}
+		]},
+		{"name": "a mesmer from the first portal in the south", "foes": [
+			{"model": 4177, "level": 30, "at": [-4110, -6850], "goes_to": [-4040, -6500]}
+		]},
+		{"name": "assassins from the portal in the north", "foes": [
+			{"model": 4176, "level": 30, "at": [10310, -1389]}, {"model": 4176, "level": 30, "at": [10363, -1454]}
+		]},
+		{"name": "a mesmer from the portal in the north", "foes": [
+			{"model": 4177, "level": 30, "at": [10442, -1483], "goes_to": [10000, -1700]}
+		]},
+		{"name": "assassins from the portal in the south", "foes": [
+			{"model": 4176, "level": 30, "at": [10335, -7893]}, {"model": 4176, "level": 30, "at": [10414, -7922]}
+		]},
+		{"name": "a mesmer from the portal in the south", "foes": [
+			{"model": 4177, "level": 30, "at": [10373, -7913], "goes_to": [9950, -7750]}
+		]},
+		{"name": "the guard of the last gate", "foes": [{"model": 4135, "level": 30, "at": [23739, -4415]}]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Choose two allies from among these heroes to accompany the party"},
+			{"add_goal": "Master Togo must survive"},
+			{"add_goal": "Mhenlo must survive"}
+		]},
+		{"name": "two allies are chosen", "needs": [{"joined": 2}], "does": [
+			{"reach_goal": "Choose two allies from among these heroes to accompany the party"}
+		]},
+		{"name": "the first gate opens", "needs": [{"step": "two allies are chosen"}], "later": 1.8, "does": [{"open": 134}]},
+		{
+			"name": "through the first gate",
+			"needs": [{"step": "the first gate opens"}, {"near": {"at": [-14000, -4780], "within": 420}}],
+			"does": []
+		},
+		{
+			"name": "the patrol in the south runs to the crossing",
+			"needs": [{"step": "through the first gate"}, {"near": {"at": [-12600, -2430], "within": 350}}],
+			"does": [{"walk": {
+				"who": "the patrol in the south",
+				"way": [[-10330, -6500], [-10250, -4870]],
+				"speed": 383,
+				"wanders": true
+			}}]
+		},
+		{
+			"name": "Argo makes a way over the water",
+			"needs": [
+				{"step": "through the first gate"},
+				{"near": {"at": [-12950, -4770], "within": 350}},
+				{"is_with": "Argo"}
+			],
+			"does": [{"cinematic": 1.5}, {"leave": "Argo"}, {"open": 112}]
+		},
+		{
+			"name": "Talon Silverwing closes the gates",
+			"needs": [
+				{"near": {"at": [-6070, -4770], "within": 200}},
+				{"is_with": "Talon Silverwing"}
+			],
+			"does": [{"cinematic": 1.5}, {"leave": "Talon Silverwing"}, {"bring_ahead": [-6221, -4755]}, {"close": 74}, {"close": 79}]
+		},
+		{
+			"name": "foes come out of the first portals",
+			"needs": [{"near": {"at": [-5400, -4760], "within": 400}}],
+			"unless": "Talon Silverwing closes the gates",
+			"does": [
+				{"come_again": {
+					"team": "assassins from the first portal in the north",
+					"every": 20,
+					"way": [[-4070, -3300], [-4000, -4650]],
+					"speed": 383
+				}},
+				{"come_again": {
+					"team": "assassins from the first portal in the south",
+					"every": 20,
+					"way": [[-4040, -6150], [-4000, -4750]],
+					"speed": 383
+				}},
+				{"come_again": {"team": "a mesmer from the first portal in the north", "every": 20}},
+				{"come_again": {"team": "a mesmer from the first portal in the south", "every": 20}}
+			]
+		},
+		{
+			"name": "Nika kills the lieutenants",
+			"needs": [
+				{"near": {"at": [1300, -4580], "within": 400}},
+				{"is_with": "Nika"}
+			],
+			"does": [{"cinematic": 1.5}, {"leave": "Nika"}, {"kill": "Brrne and his lieutenants"}]
+		},
+		{
+			"name": "no more foes come out of the first portals",
+			"needs": [{"step": "foes come out of the first portals"}, {"dead": "Famished Ancient Brrne"}],
+			"does": [
+				{"end_refill": "assassins from the first portal in the north"},
+				{"end_refill": "assassins from the first portal in the south"},
+				{"end_refill": "a mesmer from the first portal in the north"},
+				{"end_refill": "a mesmer from the first portal in the south"}
+			]
+		},
+		{
+			"name": "Cynn destroys the bridge",
+			"needs": [
+				{"near": {"at": [7485, -2511], "within": 450}},
+				{"is_with": "Cynn"}
+			],
+			"does": [{"cinematic": 1.5}, {"leave": "Cynn"}, {"bring_ahead": [10735, -4410]}, {"close": 113}, {"close": 114}]
+		},
+		{
+			"name": "foes come out of the portals",
+			"needs": [{"near": {"at": [8700, -2480], "within": 440}}],
+			"unless": "Cynn destroys the bridge",
+			"does": [
+				{"come_again": {
+					"team": "assassins from the portal in the north",
+					"every": 20,
+					"way": [[9000, -1500], [8500, -2200], [8600, -3000], [8700, -3950], [9000, -4500], [10400, -4500]],
+					"speed": 383
+				}},
+				{"come_again": {
+					"team": "assassins from the portal in the south",
+					"every": 20,
+					"way": [[8800, -7783], [8440, -5200], [8350, -4600], [9000, -4500], [10400, -4500]],
+					"speed": 383
+				}},
+				{"come_again": {"team": "a mesmer from the portal in the north", "every": 20}},
+				{"come_again": {"team": "a mesmer from the portal in the south", "every": 20}}
+			]
+		},
+		{
+			"name": "Danika closes the gate to the large room",
+			"needs": [
+				{"near": {"at": [13389, -4275], "within": 250}},
+				{"is_with": "Danika"}
+			],
+			"does": [
+				{"cinematic": 1.5}, {"leave": "Danika"}, {"bring_ahead": [15384, -4465]}, {"close": 5}, {"close": 16}, {"open": 111},
+				{"end_refill": "assassins from the portal in the north"},
+				{"end_refill": "assassins from the portal in the south"},
+				{"end_refill": "a mesmer from the portal in the north"},
+				{"end_refill": "a mesmer from the portal in the south"}
+			]
+		},
+		{
+			"name": "Panaku turns the acid traps off",
+			"needs": [
+				{"near": {"at": [15897, 103], "within": 400}},
+				{"is_with": "Panaku"}
+			],
+			"does": [{"cinematic": 1.5}, {"leave": "Panaku"}, {"end_ground": 1105}]
+		},
+		{"name": "the gate behind Sseer opens", "needs": [{"dead": "Defiant Ancient Sseer"}], "later": 1.8, "does": [{"open": 7}]},
+		{
+			"name": "before the hall of the emperor",
+			"needs": [{"near": {"at": [23062, 340], "within": 200}}],
+			"does": [{"cinematic": 1.5}, {"bring_ahead": [24196, -666]}]
+		},
+		{"name": "the last gate opens", "needs": [{"step": "before the hall of the emperor"}], "later": 1.5, "does": [{"open": 1}]},
+		{
+			"name": "all bosses are dead",
+			"needs": [
+				{"dead": "Sword Ancient Kai"}, {"dead": "Doomed Ancient Kkraz"}, {"dead": "Famished Ancient Brrne"},
+				{"dead": "Star Ancient Koosun"}, {"dead": "Defiant Ancient Sseer"}, {"dead": "Silent Ancient Onata"},
+				{"dead": "Arcane Ancient Phi"}, {"dead": "Untouched Ancient Ky"}
+			],
+			"does": [{"come": "the guard of the last gate"}]
+		},
+		{"name": "the emperor is saved", "needs": [{"step": "all bosses are dead"}], "later": 1.5, "does": [
+			{"bring": [23862, -7361, 33]}, {"reach_goal": "Master Togo must survive"}, {"reach_goal": "Mhenlo must survive"},
+			"win", {"cinematic": 2}
+		]}
+	]
+}

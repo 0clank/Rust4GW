@@ -31,6 +31,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Zen Daijun | hard | won in 135 of 150 runs, after about 7:52 | about 23:00, by hand and with every foe |
 | Zen Daijun | normal | won in 60 of 60 runs, after about 6:14 | not yet |
 | Vizunah Square | hard | won in 41 of 60 runs, after about 22:30 | lost at the third place, after 26:15 |
+| Raisu Palace | hard | won in 86 of 100 runs, after about 13:28 | 12:04, by hand |
+| Raisu Palace | normal | won in 60 of 60 runs, after about 10:55 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
