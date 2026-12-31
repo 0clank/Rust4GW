@@ -6,30 +6,43 @@
 	"story": {"campaign": "Factions", "place": 3},
 	"description": "Two parties, one from the local and one from the foreign quarter, meet and look for the source of the plague together, up to Shiro's construct. Mhenlo and Togo must live. The faster, the better the reward.",
 	"start": "VIZUNAH_SQUARE_LOCAL_QUARTER",
-	"duration": 19,
+	"duration": 24,
 	"actions": [
 		{"do": "enter_mission", "map": "VIZUNAH_SQUARE"},
-		{"do": "route", "here": "VIZUNAH_SQUARE", "note": "To the gate", "points": [[-3507, -11272]]},
-		{"do": "hold", "note": "Wait until the gate opens", "at": [-3507, -11272], "seconds": 180, "quiet": 60},
-		{"do": "route", "note": "To the other party in the square", "points": [[-3504, -11165], [-3458, -8642], [-4203, -6677]]},
-		{"do": "hold", "note": "Hold the square", "at": [-4203, -6677], "seconds": 360, "quiet": 60},
-		{
-			"do": "follow",
-			"note": "With Master Togo, who must live",
-			"model": 3171,
-			"at": [-4203, -6677],
-			"until": [6914, -102],
-			"seconds": 600
-		},
-		{"do": "hold", "note": "Hold the door", "at": [7023, -118], "seconds": 480, "quiet": 60},
-		{"do": "follow", "note": "With Master Togo", "model": 3171, "at": [6914, -102], "until": [9713, -10093], "seconds": 600},
-		{"do": "hold", "note": "Hold the place", "at": [9770, -10160], "seconds": 480, "quiet": 60},
-		{"do": "follow", "note": "With Master Togo", "model": 3171, "at": [9713, -10093], "until": [999, -15879], "seconds": 600},
 		{
 			"do": "mission",
+			"here": "VIZUNAH_SQUARE",
 			"map": "DRAGONS_THROAT",
 			"goals": [
-				{"name": "Destroy Shiro's construct", "way": [[999, -15879], [162, -17307]], "guard": {"model": 3171}}
+				{
+					"name": "Hold the square until its gate opens",
+					"way": [[-3507, -11272], [-3458, -8642], [-4203, -6677], [-2276, -5181]],
+					"reach": [-2276, -5181],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Go ahead of Master Togo, and hold the second place until its gate opens",
+					"way": [
+						[-1057, -4616], [-686, -4562], [806, -4304], [2531, -3837], [4152, -3487], [6542, -5553], [7740, -4429], [7546, -2591],
+						[7150, 100], [9026, 2743]
+					],
+					"reach": [9026, 2743],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Go ahead of Master Togo, and hold the third place until its gate opens",
+					"way": [
+						[10123, 2874], [10601, 1951], [10680, 185], [10822, -2303], [11327, -4702], [11331, -5682], [11324, -7703], [11317, -9349],
+						[9770, -10160], [8856, -14431]
+					],
+					"reach": [8856, -14431],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Defeat Shiro's construct",
+					"way": [[8732, -17630], [6092, -17828], [2010, -16529], [999, -15879], [162, -17307]],
+					"guard": {"model": 3171}
+				}
 			]
 		}
 	]

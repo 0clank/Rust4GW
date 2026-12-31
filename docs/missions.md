@@ -30,6 +30,7 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Unwaking Waters | normal | won in 60 of 60 runs, after about 2:52, and 5:04 to 5:24 if Kuunavang gets away | 5:45, where she got away |
 | Zen Daijun | hard | won in 135 of 150 runs, after about 7:52 | about 23:00, by hand and with every foe |
 | Zen Daijun | normal | won in 60 of 60 runs, after about 6:14 | not yet |
+| Vizunah Square | hard | won in 41 of 60 runs, after about 22:30 | lost at the third place, after 26:15 |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -46,8 +47,10 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `only_for_itself` are skills that it uses on nobody else. `fights` describes one whom the database does not know |
-| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission |
+| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected` |
+| `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
+| `infected` | People with the plague: `{"name": "NAME", "model": 3866, "level": 20, "at": [x, y], "rises_as": {"model": 3906, "level": 26}}`. They do not fight, foes attack them, and 2 s after their death they are that foe at the same place. Several can have the same `name`. In `rises_as` a `name` is for the steps, and with `only_flees` it never fights |
 | `bells` | Something to use that calls allies: `{"at": [x, y], "calls": "TEAM", "comes_to": [x, y]}`. It does nothing while one of them lives |
 | `steps` | What happens |
 
@@ -68,6 +71,8 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"below": {"who": "WHO", "health": 0.5}}` | one of them has less than this part of its health |
 | `{"near": {"at": [x, y], "within": 1250}}` | somebody of the party is there |
 | `{"there": {"who": "WHO", "at": [x, y], "within": 200}}` | one of them is there |
+| `{"gone": "WHO"}` | none of them is alive, whether or not they have ever come |
+| `{"any": [...]}` | at least one of these is true |
 
 | In `does` | What it does |
 |---|---|
@@ -78,6 +83,7 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies have their own speed |
 | `{"fly": {"who": "WHO", "way": [...], "speed": 532}}` | The same in the air, over everything |
 | `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
+| `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |
 | `{"bring": [x, y, plane]}` | The whole party is there now |
 | `{"cinematic": 4}` | A cutscene of so many seconds |
 | `"win"`, `"fail"` | The end |
@@ -119,7 +125,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 3. Write both files, and name in `sources` what is from where. `cargo test -p mcp missions` checks them.
 4. Simulate it with the team of the recording, and compare the times of the steps.
 
-## How the three play out
+## How the four play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -129,9 +135,17 @@ The wiki does not say what happens to skills that were recharging. Here they are
   75, 50 and 25% of her health left. The guards of the next gate come again every two minutes until it opens. At 25% everybody is brought to the temple,
   where she is fought once more. If she is not killed in one go, she flies to the next gate six seconds after she has lost half of her health. The guards of
   each gate stand there with one of two line-ups, and set out once the party comes near.
+- **Vizunah Square**: Master Togo leads from one square to the next, but at some places he stops until the player goes ahead or comes to him. At three
+  squares Afflicted come in waves, two groups at once, and the next two as soon as one of them is dead. Then a boss comes, one of eight and never the same
+  twice. The gate opens once the boss and all others are dead, so the bot waits for the gate and does not guess from the foes it sees whether a place is
+  cleared. At the first square Mhenlo arrives with eight henchmen, who walk along from then on. Peasants on the way have the plague and are Afflicted
+  after death. In 10 of the 19 lost runs Mhenlo died at the third square.
 
 ## What is still missing
 
 - The skill that Kuunavang gives, and the pet of the henchman Aurora.
 - When Kuunavang flies to the second gate, if only the first is open, and where she is then, are guesses. No recording has shown it.
 - Recordings do not say when a cutscene runs.
+- What happens in Vizunah Square after the third place, and where the peasants at the first place die, are guesses: its `sources` name them. A recording
+  that goes on to the end would tell.
+- Minister Cho's Estate. Its recording ends after 65 seconds, at the second gate.

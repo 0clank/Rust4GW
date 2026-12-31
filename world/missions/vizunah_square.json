@@ -1,0 +1,1023 @@
+{
+	"map": 215,
+	"name": "Vizunah Square",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Vizunah_Square: the goals, that the death of a boss ends the waves and opens the gate, that four of eight bosses come, that Mhenlo and Togo have to live, that infected peasants become Afflicted after death and that some of these only flee, that the Am Fah appear on the way, the last group with one of Shiro's constructs, and the times for the rewards. Its map shows the three gates and the four places of the bosses",
+		"The pages of Mhenlo, Devona, Aidan, Eve, Cynn, Jamei, Vhang, Emi and Chiyo: their skills and ranks. In the recording they used no others",
+		"Recording of 2026-12-31, 09:42, in hard mode, up to the last fight at the third place: where and when everybody comes, who comes in which wave, the way of Togo and what he waits for, which peasant becomes what, and how much health the allies have. What healed them by a known amount shows it: 1260 for Togo and Mhenlo, 735 to 880 for the henchmen, and 480 for guards and peasants, as their level gives. The wiki has nothing about it. Two groups come at once, and the next two as soon as one of them is dead",
+		"The wiki says that the risen Afflicted do not attack and only flee. In the recording that was so for the warriors. All others fought, and here they do so too",
+		"Guesses, because neither tells it: when the peasants at the first place die, that the parties meet only once the first boss is dead, and everything after the third place, which nobody has recorded: how long Togo talks, that the last gate opens for him, one more group of Am Fah, and who is in the last group. Who comes in which wave is that of one run"
+	],
+	"start": [-3432, -12868],
+	"leads_to": 274,
+	"master_below": 2100,
+	"expert_below": 2400,
+	"in_normal_mode": {"master_below": 1500, "expert_below": 1800},
+	"bot": "bots/missions/factions/vizunah_square.json",
+	"only_teams": true,
+	"allies": [
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 1260},
+		{"name": "Mhenlo", "speed": 250, "health_in_hard_mode": 1260, "fights": {
+			"model": 3172, "level": 20, "profession": "monk", "at": [-3294, -2514], "ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "skills": ["Word of Healing", "Heal Other", "Orison of Healing"], "ranks_in_hard_mode": {"Divine Favor": 20, "Healing Prayers": 20}, "must_live": true
+		}},
+		{"name": "Devona", "speed": 250, "health_in_hard_mode": 855, "fights": {
+			"model": 3579, "level": 20, "profession": "warrior", "at": [-3361, -2479], "ranks": {"Hammer Mastery": 12, "Tactics": 15},
+			"skills": ["Enraged Smash", "Balanced Stance", "Counter Blow", "Healing Signet", "Yeti Smash", "Staggering Blow", "Resurrection Signet"]
+		}},
+		{"name": "Aidan", "speed": 250, "health_in_hard_mode": 850, "fights": {
+			"model": 3580, "level": 20, "profession": "ranger", "at": [-2903, -2334], "ranks": {"Marksmanship": 12, "Expertise": 10, "Wilderness Survival": 8},
+			"skills": ["Glass Arrows", "Determined Shot", "Dual Shot", "Lightning Reflexes", "Splinter Shot", "Troll Unguent", "Resurrection Signet"]
+		}},
+		{"name": "Jamei", "speed": 250, "health_in_hard_mode": 865, "fights": {
+			"model": 3578, "level": 20, "profession": "monk", "at": [-3075, -2594], "ranks": {"Divine Favor": 12, "Healing Prayers": 12},
+			"skills": ["Empathic Removal", "Divine Intervention", "Healing Breeze", "Heaven's Delight", "Jamei's Gaze", "Resurrection Chant", "Signet of Rejuvenation"]
+		}},
+		{"name": "Eve", "speed": 250, "health_in_hard_mode": 865, "fights": {
+			"model": 3576, "level": 20, "profession": "necromancer", "at": [-3273, -2503], "ranks": {"Blood Magic": 15, "Soul Reaping": 6},
+			"skills": ["Vampiric Spirit", "Blood Ritual", "Deathly Swarm", "Shadow Strike", "Strip Enchantment", "Vampiric Gaze", "Resurrection Signet"]
+		}},
+		{"name": "Cynn", "speed": 250, "health_in_hard_mode": 855, "fights": {
+			"model": 3577, "level": 20, "profession": "elementalist", "at": [-3383, -2482], "ranks": {"Fire Magic": 12, "Energy Storage": 12},
+			"skills": ["Elemental Attunement", "Aura of Restoration", "Fire Attunement", "Fireball", "Immolate", "Lava Arrows", "Teinai's Heat", "Resurrection Signet"]
+		}},
+		{"name": "Headmaster Vhang", "speed": 250, "health_in_hard_mode": 840, "fights": {
+			"model": 3582, "level": 20, "profession": "elementalist", "at": [-3103, -2541], "ranks": {},
+			"skills": ["Air Attunement", "Arc Lightning", "Aura of Restoration", "Glyph of Lesser Energy", "Lightning Orb", "Lightning Surge", "Shock Arrow", "Resurrection Signet"]
+		}},
+		{"name": "Emi", "speed": 250, "health_in_hard_mode": 880, "fights": {
+			"model": 3575, "level": 20, "profession": "assassin", "at": [-3192, -2519], "ranks": {},
+			"skills": ["Exhausting Assault", "Golden Lotus Strike", "Nine Tail Strike", "Shadow Refuge", "Signet of Malice", "Temple Strike", "Way of Perfection", "Resurrection Signet"]
+		}},
+		{"name": "Chiyo", "speed": 250, "health_in_hard_mode": 735, "fights": {
+			"model": 3581, "level": 20, "profession": "ritualist", "at": [-3254, -2512], "ranks": {"Channeling Magic": 13, "Restoration Magic": 12},
+			"skills": ["Essence Strike", "Flesh of My Flesh", "Mend Body and Soul", "Protective Was Kaolai", "Signet of Spirits", "Soothing Memories", "Spirit Siphon", "Vengeful Weapon"]
+		}}
+	],
+	"teams": [
+		{"name": "the peasant among the Am Fah", "foes": [
+			{"model": 3861, "level": 20, "at": [5184, -4180], "rises_as": {"model": 3870, "level": 26}}
+		]},
+		{"name": "the Am Fah on Mhenlo's way", "foes": [
+			{"model": 4242, "level": 26, "at": [-7545, -3361]},
+			{"model": 4244, "level": 26, "at": [-7284, -3828]},
+			{"model": 4242, "level": 26, "at": [-7435, -3279]},
+			{"model": 4245, "level": 26, "at": [-6979, -2907]},
+			{"model": 4242, "level": 26, "at": [-7094, -2997]}
+		]},
+		{"name": "more Am Fah on Mhenlo's way", "foes": [
+			{"model": 4242, "level": 26, "at": [-10012, -7721]},
+			{"model": 4242, "level": 26, "at": [-9606, -7681]},
+			{"model": 4242, "level": 26, "at": [-9825, -7755]}
+		]},
+		{"name": "the first Am Fah", "foes": [
+			{"model": 4242, "level": 26, "at": [-1544, -5074]},
+			{"model": 4242, "level": 26, "at": [-1690, -4899]},
+			{"model": 4242, "level": 26, "at": [-1522, -4783]},
+			{"model": 4245, "level": 26, "at": [-1637, -4493]},
+			{"model": 4242, "level": 26, "at": [-1424, -4993]},
+			{"model": 4244, "level": 26, "at": [-1826, -4683]}
+		]},
+		{"name": "the second Am Fah", "foes": [
+			{"model": 4242, "level": 26, "at": [-478, -4070]},
+			{"model": 4242, "level": 26, "at": [-85, -4600]},
+			{"model": 4242, "level": 26, "at": [-494, -4293]},
+			{"model": 4245, "level": 26, "at": [-40, -4255]},
+			{"model": 4242, "level": 26, "at": [-498, -4507]},
+			{"model": 4244, "level": 26, "at": [-23, -3926]}
+		]},
+		{"name": "the third Am Fah", "foes": [
+			{"model": 4243, "level": 26, "at": [5013, -4317]},
+			{"model": 4242, "level": 26, "at": [5092, -4362]},
+			{"model": 4242, "level": 26, "at": [5166, -4070]},
+			{"model": 4244, "level": 26, "at": [4872, -4230]},
+			{"model": 4242, "level": 26, "at": [4791, -4177]},
+			{"model": 4242, "level": 26, "at": [4989, -3976]}
+		]},
+		{"name": "the fourth Am Fah", "foes": [
+			{"model": 4243, "level": 26, "at": [11101, -1678]},
+			{"model": 4244, "level": 26, "at": [10449, -2161]},
+			{"model": 4242, "level": 26, "at": [10964, -2296]},
+			{"model": 4242, "level": 26, "at": [10913, -1809]},
+			{"model": 4242, "level": 26, "at": [10460, -2296]},
+			{"model": 4242, "level": 26, "at": [10454, -2021]}
+		]},
+		{"name": "the fifth Am Fah", "foes": [
+			{"model": 4242, "level": 26, "at": [11433, -6895]},
+			{"model": 4245, "level": 26, "at": [11450, -6686]},
+			{"model": 4242, "level": 26, "at": [11370, -7410]},
+			{"model": 4242, "level": 26, "at": [11381, -7052]},
+			{"model": 4244, "level": 26, "at": [11435, -6566]},
+			{"model": 4242, "level": 26, "at": [11368, -7216]}
+		]},
+		{"name": "the last Am Fah", "foes": [
+			{"model": 4243, "level": 26, "at": [5121, -17087]},
+			{"model": 4242, "level": 26, "at": [5010, -17190]},
+			{"model": 4242, "level": 26, "at": [5230, -17010]},
+			{"model": 4244, "level": 26, "at": [5080, -16960]},
+			{"model": 4242, "level": 26, "at": [4960, -17050]},
+			{"model": 4242, "level": 26, "at": [5190, -17150]}
+		]},
+		{"name": "the party of Mhenlo", "allies": ["Mhenlo", "Devona", "Aidan", "Jamei", "Eve", "Cynn", "Headmaster Vhang", "Emi", "Chiyo"]},
+		{"name": "first place, wave 1, south", "foes": [
+			{"model": 3875, "level": 24, "at": [-2072, -9902]},
+			{"model": 3911, "level": 24, "at": [-1971, -9752]},
+			{"model": 3875, "level": 24, "at": [-2307, -9976]},
+			{"model": 3883, "level": 24, "at": [-2510, -9837]}
+		]},
+		{"name": "first place, wave 1, west", "foes": [
+			{"model": 3897, "level": 24, "at": [-5670, -8121, 81]},
+			{"model": 3918, "level": 24, "at": [-5701, -8266, 81]},
+			{"model": 3926, "level": 24, "at": [-5763, -7992, 81]}
+		]},
+		{"name": "first place, wave 2, south", "foes": [
+			{"model": 3883, "level": 24, "at": [-2072, -9902]},
+			{"model": 3890, "level": 24, "at": [-1971, -9752]}
+		]},
+		{"name": "first place, wave 2, west", "foes": [
+			{"model": 3897, "level": 24, "at": [-5670, -8121, 81]},
+			{"model": 3918, "level": 24, "at": [-5701, -8266, 81]},
+			{"model": 3918, "level": 24, "at": [-5763, -7992, 81]}
+		]},
+		{"name": "first place, wave 3, south", "foes": [
+			{"model": 3883, "level": 24, "at": [-2072, -9902]},
+			{"model": 3883, "level": 24, "at": [-1971, -9752]},
+			{"model": 3911, "level": 24, "at": [-2307, -9976]}
+		]},
+		{"name": "first place, wave 3, west", "foes": [
+			{"model": 3904, "level": 24, "at": [-5670, -8121, 81]},
+			{"model": 3904, "level": 24, "at": [-5701, -8266, 81]},
+			{"model": 3911, "level": 24, "at": [-5763, -7992, 81]}
+		]},
+		{"name": "first place, those with the boss", "foes": [
+			{"model": 3875, "level": 24, "at": [-2072, -9902]},
+			{"model": 3918, "level": 24, "at": [-1971, -9752]},
+			{"model": 3875, "level": 24, "at": [-2307, -9976]},
+			{"model": 3911, "level": 24, "at": [-2510, -9837]}
+		]},
+		{"name": "the first boss", "foes": [{"model": 3842, "level": 30, "at": [-2477, -9312]}], "or": [
+			[{"model": 3851, "level": 30, "at": [-2477, -9312]}],
+			[{"kind": "The Afflicted Miju", "level": 30, "at": [-2477, -9312]}],
+			[{"model": 3839, "level": 30, "at": [-2477, -9312]}],
+			[{"model": 3846, "level": 30, "at": [-2477, -9312]}],
+			[{"model": 3840, "level": 30, "at": [-2477, -9312]}],
+			[{"model": 3845, "level": 30, "at": [-2477, -9312]}],
+			[{"model": 3844, "level": 30, "at": [-2477, -9312]}]
+		]},
+		{"name": "first place again, wave 1, west", "foes": [
+			{"model": 3890, "level": 24, "at": [-5670, -8121, 81]},
+			{"model": 3926, "level": 24, "at": [-5701, -8266, 81]},
+			{"model": 3883, "level": 24, "at": [-5763, -7992, 81]},
+			{"model": 3897, "level": 24, "at": [-5832, -7909, 81]},
+			{"model": 3911, "level": 24, "at": [-5981, -8105, 81]},
+			{"model": 3904, "level": 24, "at": [-6101, -8104, 81]},
+			{"model": 3911, "level": 24, "at": [-6218, -8005]}
+		]},
+		{"name": "first place again, wave 1, north", "foes": [
+			{"model": 3911, "level": 24, "at": [-5453, -5592, 80]},
+			{"model": 3875, "level": 24, "at": [-5696, -5478, 80]},
+			{"model": 3897, "level": 24, "at": [-5657, -5531, 80]},
+			{"model": 3926, "level": 24, "at": [-5523, -5215, 80]},
+			{"model": 3904, "level": 24, "at": [-5377, -5455, 80]},
+			{"model": 3918, "level": 24, "at": [-5414, -5024]}
+		]},
+		{"name": "first place again, wave 2, south", "foes": [
+			{"model": 3891, "level": 26, "at": [-2072, -9902]},
+			{"model": 3911, "level": 24, "at": [-1971, -9752]},
+			{"model": 3870, "level": 26, "at": [-2307, -9976]},
+			{"model": 3918, "level": 24, "at": [-2510, -9837]},
+			{"model": 3918, "level": 24, "at": [-2152, -9700]},
+			{"model": 3926, "level": 24, "at": [-2072, -9902]}
+		]},
+		{"name": "first place again, wave 2, north", "foes": [
+			{"model": 3906, "level": 26, "at": [-5453, -5592, 80]},
+			{"model": 3926, "level": 24, "at": [-5696, -5478, 80]},
+			{"model": 3904, "level": 24, "at": [-5657, -5531, 80]},
+			{"model": 3897, "level": 24, "at": [-5523, -5215, 80]},
+			{"model": 3878, "level": 26, "at": [-5377, -5455, 80]},
+			{"model": 3878, "level": 26, "at": [-5414, -5024]}
+		]},
+		{"name": "first place again, wave 3, south", "foes": [
+			{"model": 3904, "level": 24, "at": [-2072, -9902]},
+			{"model": 3878, "level": 26, "at": [-1971, -9752]},
+			{"model": 3892, "level": 26, "at": [-2307, -9976]},
+			{"model": 3878, "level": 26, "at": [-2510, -9837]},
+			{"model": 3885, "level": 26, "at": [-2152, -9700]},
+			{"model": 3926, "level": 24, "at": [-2072, -9902]}
+		]},
+		{"name": "first place again, wave 3, west", "foes": [
+			{"model": 3892, "level": 26, "at": [-5670, -8121, 81]},
+			{"model": 3904, "level": 24, "at": [-5701, -8266, 81]},
+			{"model": 3913, "level": 26, "at": [-5763, -7992, 81]},
+			{"model": 3913, "level": 26, "at": [-5832, -7909, 81]},
+			{"model": 3906, "level": 26, "at": [-5981, -8105, 81]},
+			{"model": 3926, "level": 24, "at": [-6101, -8104, 81]},
+			{"model": 3926, "level": 24, "at": [-6218, -8005]}
+		]},
+		{"name": "first place again, those with the boss", "foes": [
+			{"model": 3885, "level": 26, "at": [-2072, -9902]},
+			{"model": 3906, "level": 26, "at": [-1971, -9752]},
+			{"model": 3878, "level": 26, "at": [-2307, -9976]},
+			{"model": 3913, "level": 26, "at": [-2510, -9837]},
+			{"model": 3892, "level": 26, "at": [-2152, -9700]},
+			{"model": 3870, "level": 26, "at": [-2072, -9902]}
+		]},
+		{"name": "the second boss", "foes": [{"model": 3842, "level": 30, "at": [-2118, -9608]}], "or": [
+			[{"model": 3851, "level": 30, "at": [-2118, -9608]}],
+			[{"kind": "The Afflicted Miju", "level": 30, "at": [-2118, -9608]}],
+			[{"model": 3839, "level": 30, "at": [-2118, -9608]}],
+			[{"model": 3846, "level": 30, "at": [-2118, -9608]}],
+			[{"model": 3840, "level": 30, "at": [-2118, -9608]}],
+			[{"model": 3845, "level": 30, "at": [-2118, -9608]}],
+			[{"model": 3844, "level": 30, "at": [-2118, -9608]}]
+		]},
+		{"name": "second place, wave 1, east", "foes": [
+			{"model": 3897, "level": 24, "at": [7712, -148, 78]},
+			{"model": 3921, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3897, "level": 24, "at": [7772, -17, 78]},
+			{"model": 3918, "level": 24, "at": [7819, 110, 78]}
+		]},
+		{"name": "second place, wave 1, west", "foes": [
+			{"model": 3875, "level": 24, "at": [5827, 843, 76]},
+			{"model": 3875, "level": 24, "at": [5900, 897, 76]},
+			{"model": 3878, "level": 26, "at": [5980, 1043, 76]},
+			{"model": 3911, "level": 24, "at": [5827, 843, 76]}
+		]},
+		{"name": "second place, wave 2, south", "foes": [
+			{"model": 3885, "level": 26, "at": [5718, -962, 77]},
+			{"model": 3899, "level": 26, "at": [5864, -1202, 77]},
+			{"model": 3885, "level": 26, "at": [5966, -1051, 77]}
+		]},
+		{"name": "second place, wave 2, east", "foes": [
+			{"model": 3913, "level": 26, "at": [7712, -148, 78]},
+			{"model": 3878, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3913, "level": 26, "at": [7772, -17, 78]},
+			{"model": 3878, "level": 26, "at": [7819, 110, 78]}
+		]},
+		{"name": "second place, wave 3, south", "foes": [
+			{"model": 3921, "level": 26, "at": [5718, -962, 77]},
+			{"model": 3906, "level": 26, "at": [5864, -1202, 77]},
+			{"model": 3906, "level": 26, "at": [5966, -1051, 77]}
+		]},
+		{"name": "second place, wave 3, west", "foes": [
+			{"model": 3892, "level": 26, "at": [5827, 843, 76]},
+			{"model": 3892, "level": 26, "at": [5900, 897, 76]},
+			{"model": 3870, "level": 26, "at": [5980, 1043, 76]}
+		]},
+		{"name": "second place, wave 4, west", "foes": [
+			{"model": 3885, "level": 26, "at": [5827, 843, 76]},
+			{"model": 3899, "level": 26, "at": [5900, 897, 76]},
+			{"model": 3885, "level": 26, "at": [5980, 1043, 76]}
+		]},
+		{"name": "second place, wave 4, east", "foes": [
+			{"model": 3878, "level": 26, "at": [7712, -148, 78]},
+			{"model": 3913, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3913, "level": 26, "at": [7772, -17, 78]},
+			{"model": 3878, "level": 26, "at": [7819, 110, 78]}
+		]},
+		{"name": "second place, wave 5, east", "foes": [
+			{"model": 3921, "level": 26, "at": [7712, -148, 78]},
+			{"model": 3906, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3906, "level": 26, "at": [7772, -17, 78]}
+		]},
+		{"name": "second place, wave 5, south", "foes": [
+			{"model": 3892, "level": 26, "at": [5718, -962, 77]},
+			{"model": 3870, "level": 26, "at": [5864, -1202, 77]},
+			{"model": 3870, "level": 26, "at": [5966, -1051, 77]}
+		]},
+		{"name": "second place, wave 6, south", "foes": [
+			{"model": 3878, "level": 26, "at": [5718, -962, 77]},
+			{"model": 3878, "level": 26, "at": [5864, -1202, 77]},
+			{"model": 3913, "level": 26, "at": [5966, -1051, 77]}
+		]},
+		{"name": "second place, wave 6, west", "foes": [
+			{"model": 3899, "level": 26, "at": [5827, 843, 76]},
+			{"model": 3885, "level": 26, "at": [5900, 897, 76]},
+			{"model": 3885, "level": 26, "at": [5980, 1043, 76]}
+		]},
+		{"name": "second place, wave 7, west", "foes": [
+			{"model": 3892, "level": 26, "at": [5827, 843, 76]},
+			{"model": 3870, "level": 26, "at": [5900, 897, 76]},
+			{"model": 3892, "level": 26, "at": [5980, 1043, 76]}
+		]},
+		{"name": "second place, wave 7, east", "foes": [
+			{"model": 3906, "level": 26, "at": [7712, -148, 78]},
+			{"model": 3921, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3921, "level": 26, "at": [7772, -17, 78]}
+		]},
+		{"name": "second place, those with the boss", "foes": [
+			{"model": 3921, "level": 26, "at": [7712, -148, 78]},
+			{"model": 3906, "level": 26, "at": [7765, -271, 78]},
+			{"model": 3870, "level": 26, "at": [7772, -17, 78]},
+			{"model": 3892, "level": 26, "at": [7819, 110, 78]},
+			{"model": 3892, "level": 26, "at": [7712, -148, 78]}
+		]},
+		{"name": "the third boss", "foes": [{"model": 3842, "level": 30, "at": [7597, 15, 78]}], "or": [
+			[{"model": 3851, "level": 30, "at": [7597, 15, 78]}],
+			[{"kind": "The Afflicted Miju", "level": 30, "at": [7597, 15, 78]}],
+			[{"model": 3839, "level": 30, "at": [7597, 15, 78]}],
+			[{"model": 3846, "level": 30, "at": [7597, 15, 78]}],
+			[{"model": 3840, "level": 30, "at": [7597, 15, 78]}],
+			[{"model": 3845, "level": 30, "at": [7597, 15, 78]}],
+			[{"model": 3844, "level": 30, "at": [7597, 15, 78]}]
+		]},
+		{"name": "third place, wave 1, west", "foes": [
+			{"model": 3892, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3921, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3913, "level": 26, "at": [7640, -9951, 86]},
+			{"model": 3892, "level": 26, "at": [7562, -9848, 86]}
+		]},
+		{"name": "third place, wave 1, middle", "foes": [
+			{"model": 3878, "level": 26, "at": [9047, -11047, 85]},
+			{"model": 3906, "level": 26, "at": [9087, -10780, 85]},
+			{"model": 3870, "level": 26, "at": [9133, -10938, 85]},
+			{"model": 3878, "level": 26, "at": [9047, -11047, 85]}
+		]},
+		{"name": "third place, wave 2, west", "foes": [
+			{"model": 3913, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3913, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3880, "level": 26, "at": [7640, -9951, 86]}
+		]},
+		{"name": "third place, wave 2, south", "foes": [
+			{"model": 3887, "level": 26, "at": [10105, -13243, 87]},
+			{"model": 3887, "level": 26, "at": [10151, -13184, 87]},
+			{"model": 3899, "level": 26, "at": [10288, -13208, 87]}
+		]},
+		{"name": "third place, wave 3, middle", "foes": [
+			{"model": 3872, "level": 26, "at": [9047, -11047, 85]},
+			{"model": 3892, "level": 26, "at": [9087, -10780, 85]},
+			{"model": 3892, "level": 26, "at": [9133, -10938, 85]}
+		]},
+		{"name": "third place, wave 3, south", "foes": [
+			{"model": 3908, "level": 26, "at": [10105, -13243, 87]},
+			{"model": 3921, "level": 26, "at": [10151, -13184, 87]},
+			{"model": 3921, "level": 26, "at": [10288, -13208, 87]}
+		]},
+		{"name": "third place, wave 4, west", "foes": [
+			{"model": 3878, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3878, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3915, "level": 26, "at": [7640, -9951, 86]}
+		]},
+		{"name": "third place, wave 4, middle", "foes": [
+			{"model": 3887, "level": 26, "at": [9047, -11047, 85]},
+			{"model": 3899, "level": 26, "at": [9087, -10780, 85]},
+			{"model": 3887, "level": 26, "at": [9133, -10938, 85]}
+		]},
+		{"name": "third place, wave 5, south", "foes": [
+			{"model": 3892, "level": 26, "at": [10105, -13243, 87]},
+			{"model": 3872, "level": 26, "at": [10151, -13184, 87]},
+			{"model": 3892, "level": 26, "at": [10288, -13208, 87]}
+		]},
+		{"name": "third place, wave 5, west", "foes": [
+			{"model": 3908, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3921, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3921, "level": 26, "at": [7640, -9951, 86]}
+		]},
+		{"name": "third place, wave 6, middle", "foes": [
+			{"model": 3901, "level": 26, "at": [9047, -11047, 85]},
+			{"model": 3885, "level": 26, "at": [9087, -10780, 85]},
+			{"model": 3885, "level": 26, "at": [9133, -10938, 85]}
+		]},
+		{"name": "third place, wave 6, south", "foes": [
+			{"model": 3880, "level": 26, "at": [10105, -13243, 87]},
+			{"model": 3913, "level": 26, "at": [10151, -13184, 87]},
+			{"model": 3913, "level": 26, "at": [10288, -13208, 87]}
+		]},
+		{"name": "third place, wave 7, west", "foes": [
+			{"model": 3921, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3921, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3908, "level": 26, "at": [7640, -9951, 86]}
+		]},
+		{"name": "third place, wave 7, middle", "foes": [
+			{"model": 3894, "level": 26, "at": [9047, -11047, 85]},
+			{"model": 3870, "level": 26, "at": [9087, -10780, 85]},
+			{"model": 3870, "level": 26, "at": [9133, -10938, 85]}
+		]},
+		{"name": "third place, those with the boss", "foes": [
+			{"model": 3894, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3923, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3894, "level": 26, "at": [7640, -9951, 86]},
+			{"model": 3908, "level": 26, "at": [7562, -9848, 86]},
+			{"model": 3872, "level": 26, "at": [7591, -10048, 86]},
+			{"model": 3908, "level": 26, "at": [7640, -9951, 86]}
+		]},
+		{"name": "the fourth boss", "foes": [{"model": 3842, "level": 30, "at": [8067, -9703, 83]}], "or": [
+			[{"model": 3851, "level": 30, "at": [8067, -9703, 83]}],
+			[{"kind": "The Afflicted Miju", "level": 30, "at": [8067, -9703, 83]}],
+			[{"model": 3839, "level": 30, "at": [8067, -9703, 83]}],
+			[{"model": 3846, "level": 30, "at": [8067, -9703, 83]}],
+			[{"model": 3840, "level": 30, "at": [8067, -9703, 83]}],
+			[{"model": 3845, "level": 30, "at": [8067, -9703, 83]}],
+			[{"model": 3844, "level": 30, "at": [8067, -9703, 83]}]
+		]},
+		{"name": "the last Afflicted", "foes": [
+			{"model": 3892, "level": 26, "at": [330, -17100]},
+			{"model": 3899, "level": 26, "at": [-20, -17120]},
+			{"model": 3885, "level": 26, "at": [200, -17500]},
+			{"model": 3906, "level": 26, "at": [60, -17450]},
+			{"model": 3913, "level": 26, "at": [360, -17330]},
+			{"model": 3921, "level": 26, "at": [-60, -17320]},
+			{"model": 3878, "level": 26, "at": [250, -17000]}
+		]},
+		{"name": "Shiro's Construct", "foes": [
+			{"kind": "Shiro'ken Ranger", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}
+		], "or": [
+			[{"kind": "Shiro'ken Monk", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Necromancer", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Mesmer", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Elementalist", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Assassin", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Ritualist", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}]
+		]}
+	],
+	"never_the_same": [
+		["the first boss", "the second boss", "the third boss", "the fourth boss"]
+	],
+	"infected": [
+		{"name": "peasants at the first place", "model": 3862, "level": 20, "at": [-3315, -6405], "rises_as": {"model": 3878, "level": 26, "name": "the risen of the first place"}},
+		{"name": "peasants at the first place", "model": 3864, "level": 20, "at": [-3334, -6486], "rises_as": {"model": 3892, "level": 26, "name": "the risen of the first place"}},
+		{"name": "peasants at the first place", "model": 3865, "level": 20, "at": [-3327, -6470], "rises_as": {"model": 3899, "level": 26, "name": "the risen of the first place"}},
+		{"name": "peasants at the first place", "model": 3867, "level": 20, "at": [-3184, -6265], "rises_as": {"model": 3913, "level": 26, "name": "the risen of the first place"}},
+		{"name": "peasants at the second place", "model": 3861, "level": 20, "at": [7407, -13], "rises_as": {"model": 3870, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the second place", "model": 3862, "level": 20, "at": [7054, -168], "rises_as": {"model": 3878, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the second place", "model": 3863, "level": 20, "at": [7291, 689], "rises_as": {"model": 3885, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the second place", "model": 3864, "level": 20, "at": [6954, 155], "rises_as": {"model": 3892, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the second place", "model": 3865, "level": 20, "at": [7233, -5], "rises_as": {"model": 3899, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the second place", "model": 3866, "level": 20, "at": [7031, -263], "rises_as": {"model": 3906, "level": 26, "name": "the risen warriors", "only_flees": true}},
+		{"name": "peasants at the second place", "model": 3866, "level": 20, "at": [7208, 49], "rises_as": {"model": 3906, "level": 26, "name": "the risen warriors", "only_flees": true}},
+		{"name": "peasants at the second place", "model": 3868, "level": 20, "at": [7963, 1049], "rises_as": {"model": 3921, "level": 26, "name": "the risen of the second place"}},
+		{"name": "peasants at the third place", "model": 3861, "level": 20, "at": [9466, -9371], "rises_as": {"model": 3870, "level": 26, "name": "the risen of the third place"}},
+		{"name": "peasants at the third place", "model": 3863, "level": 20, "at": [10312, -10080], "rises_as": {"model": 3885, "level": 26, "name": "the risen of the third place"}},
+		{"name": "peasants at the third place", "model": 3864, "level": 20, "at": [9716, -10291, 84], "rises_as": {"model": 3892, "level": 26, "name": "the risen of the third place"}},
+		{"name": "peasants at the third place", "model": 3866, "level": 20, "at": [9418, -10282, 84], "rises_as": {"model": 3906, "level": 26, "name": "the risen warriors", "only_flees": true}},
+		{"name": "peasants at the third place", "model": 3868, "level": 20, "at": [9400, -10437], "rises_as": {"model": 3921, "level": 26, "name": "the risen of the third place"}},
+		{"name": "peasants at the third place", "model": 3866, "level": 20, "at": [8599, -10557], "rises_as": {"model": 3906, "level": 26, "name": "the risen warriors", "only_flees": true}},
+		{"name": "peasants at the third place", "model": 3862, "level": 20, "at": [8599, -10840], "rises_as": {"model": 3878, "level": 26, "name": "the risen of the third place"}},
+		{"name": "peasants at the third place", "model": 3868, "level": 20, "at": [8838, -11393], "rises_as": {"model": 3921, "level": 26, "name": "the risen of the third place"}},
+		{"name": "the first peasant on the way", "model": 3866, "level": 20, "at": [-546, -4144], "rises_as": {"model": 3906, "level": 26, "name": "the first risen on the way", "only_flees": true}},
+		{"name": "the second peasant on the way", "model": 3866, "level": 20, "at": [525, -4564], "rises_as": {"model": 3906, "level": 26, "name": "the second risen on the way", "only_flees": true}},
+		{"name": "the third peasant on the way", "model": 3863, "level": 20, "at": [5105, -4180], "rises_as": {"model": 3885, "level": 26, "name": "the third risen on the way"}},
+		{"name": "a peasant on the bridge", "model": 3866, "level": 20, "at": [10425, -475], "rises_as": {"model": 3906, "level": 26, "name": "the risen of the bridge", "only_flees": true}},
+		{"name": "another peasant on the bridge", "model": 3867, "level": 20, "at": [10674, -706], "rises_as": {"model": 3913, "level": 26, "name": "the risen of the bridge"}},
+		{"name": "the last peasant on the way", "model": 3867, "level": 20, "at": [11239, -6897], "rises_as": {"model": 3913, "level": 26, "name": "the last risen on the way"}}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Locate the source of the plague in Kaineng City"},
+			{"add_goal": "Hold out until Mhenlo's party arrives"},
+			{"add_goal": "Togo must survive"},
+			{"add_goal": "Mhenlo must survive"},
+			{"come": "the peasant among the Am Fah"}
+		]},
+		{"name": "the first gate opens", "needs": [{"passed": 94.4}], "does": [{"open": 73}]},
+		{"name": "Togo leads", "needs": [{"step": "the first gate opens"}], "later": 6.7, "does": [
+			{"walk": {
+				"who": "Master Togo",
+				"way": [[-3425, -10942], [-3432, -10339], [-3594, -8476], [-3547, -7994], [-3889, -6579], [-3915, -6410]]
+			}}
+		]},
+		{"name": "first place: wave 1", "needs": [{"there": {"who": "Master Togo", "at": [-3915, -6410], "within": 150}}], "does": [{"come": "first place, wave 1, south"}, {"come": "first place, wave 1, west"}]},
+		{"name": "first place: wave 1 runs", "needs": [{"step": "first place: wave 1"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "first place, wave 1, south", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {"who": "first place, wave 1, west", "way": [[-6027, -7720], [-5112, -7696], [-4204, -6700]], "speed": 383}}
+		]},
+		{"name": "first place: wave 2", "later": 0.6, "does": [{"come": "first place, wave 2, south"}, {"come": "first place, wave 2, west"}], "needs": [
+			{"step": "first place: wave 1"},
+			{"any": [{"dead": "first place, wave 1, south"}, {"dead": "first place, wave 1, west"}]}
+		]},
+		{"name": "first place: wave 2 runs", "needs": [{"step": "first place: wave 2"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "first place, wave 2, south", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {"who": "first place, wave 2, west", "way": [[-6027, -7720], [-5112, -7696], [-4204, -6700]], "speed": 383}}
+		]},
+		{"name": "first place: wave 3", "later": 0.6, "does": [{"come": "first place, wave 3, south"}, {"come": "first place, wave 3, west"}], "needs": [
+			{"step": "first place: wave 2"},
+			{"any": [{"dead": "first place, wave 2, south"}, {"dead": "first place, wave 2, west"}]}
+		]},
+		{"name": "first place: wave 3 runs", "needs": [{"step": "first place: wave 3"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "first place, wave 3, south", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {"who": "first place, wave 3, west", "way": [[-6027, -7720], [-5112, -7696], [-4204, -6700]], "speed": 383}}
+		]},
+		{"name": "first place: the boss", "later": 0.6, "does": [{"come": "the first boss"}, {"come": "first place, those with the boss"}], "needs": [
+			{"step": "first place: wave 3"},
+			{"any": [{"dead": "first place, wave 3, south"}, {"dead": "first place, wave 3, west"}]}
+		]},
+		{"name": "first place: the boss runs", "needs": [{"step": "first place: the boss"}], "later": 6.5, "does": [
+			{"walk": {"who": "the first boss", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383}},
+			{"walk": {
+				"who": "first place, those with the boss", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}}
+		]},
+		{"name": "first place: the peasants fall ill", "needs": [{"step": "first place: wave 3"}], "later": 1.8, "does": [{"kill": "peasants at the first place"}]},
+		{"name": "Mhenlo comes", "needs": [{"passed": 170.4}], "does": [
+			{"come": "the party of Mhenlo"},
+			{"come": "the Am Fah on Mhenlo's way"},
+			{"walk": {
+				"who": "the party of Mhenlo",
+				"way": [[-3472, -2909], [-5285, -2844], [-6669, -2994], [-6751, -3140], [-6915, -3622], [-7582, -3776], [-8495, -5529], [-9001, -6169], [-9869, -7280], [-9252, -10299], [-8570, -10334], [-7238, -10171], [-6913, -9962], [-5467, -9149], [-5403, -9095], [-5251, -8418], [-4579, -7315]]
+			}}
+		]},
+		{"name": "more Am Fah for Mhenlo", "needs": [{"there": {"who": "Mhenlo", "at": [-9001, -6169], "within": 400}}], "does": [{"come": "more Am Fah on Mhenlo's way"}]},
+		{"name": "the parties meet", "later": 1.5, "needs": [
+			{"there": {"who": "Mhenlo", "at": [-4579, -7315], "within": 150}},
+			{"dead": "the first boss"}
+		], "does": [
+			{"go_along": "Devona"},
+			{"go_along": "Aidan"},
+			{"go_along": "Jamei"},
+			{"go_along": "Eve"},
+			{"go_along": "Cynn"},
+			{"go_along": "Headmaster Vhang"},
+			{"go_along": "Emi"},
+			{"go_along": "Chiyo"},
+			{"leave": "the Am Fah on Mhenlo's way"},
+			{"leave": "more Am Fah on Mhenlo's way"},
+			{"bring": [-4676, -7132]},
+			{"cinematic": 1.5},
+			{"walk": {"who": "Master Togo", "way": [[-4101, -6442]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-4214, -6491]]}},
+			{"reach_goal": "Hold out until Mhenlo's party arrives"},
+			{"add_goal": "Travel with Mhenlo and Togo in search of the plague's source"}
+		]},
+		{"name": "first place again: wave 1", "needs": [{"step": "the parties meet"}], "later": 3.2, "does": [
+			{"come": "first place again, wave 1, west"},
+			{"come": "first place again, wave 1, north"}
+		]},
+		{"name": "first place again: wave 1 runs", "needs": [{"step": "first place again: wave 1"}], "later": 6.5, "does": [
+			{"walk": {"who": "first place again, wave 1, west", "way": [[-6027, -7720], [-5112, -7696], [-4204, -6700]], "speed": 383}},
+			{"walk": {
+				"who": "first place again, wave 1, north", "way": [[-5359, -6100], [-5238, -6507], [-5037, -6682], [-4204, -6490]], "speed": 383
+			}}
+		]},
+		{"name": "first place again: wave 2", "later": 0.6, "needs": [
+			{"step": "first place again: wave 1"},
+			{"any": [{"dead": "first place again, wave 1, west"}, {"dead": "first place again, wave 1, north"}]}
+		], "does": [
+			{"come": "first place again, wave 2, south"},
+			{"come": "first place again, wave 2, north"}
+		]},
+		{"name": "first place again: wave 2 runs", "needs": [{"step": "first place again: wave 2"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "first place again, wave 2, south", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {
+				"who": "first place again, wave 2, north", "way": [[-5359, -6100], [-5238, -6507], [-5037, -6682], [-4204, -6490]], "speed": 383
+			}}
+		]},
+		{"name": "first place again: wave 3", "later": 0.6, "needs": [
+			{"step": "first place again: wave 2"},
+			{"any": [{"dead": "first place again, wave 2, south"}, {"dead": "first place again, wave 2, north"}]}
+		], "does": [
+			{"come": "first place again, wave 3, south"},
+			{"come": "first place again, wave 3, west"}
+		]},
+		{"name": "first place again: wave 3 runs", "needs": [{"step": "first place again: wave 3"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "first place again, wave 3, south", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {"who": "first place again, wave 3, west", "way": [[-6027, -7720], [-5112, -7696], [-4204, -6700]], "speed": 383}}
+		]},
+		{"name": "first place again: the boss", "later": 0.6, "does": [{"come": "the second boss"}, {"come": "first place again, those with the boss"}], "needs": [
+			{"step": "first place again: wave 3"},
+			{"any": [{"dead": "first place again, wave 3, south"}, {"dead": "first place again, wave 3, west"}]}
+		]},
+		{"name": "first place again: the boss runs", "needs": [{"step": "first place again: the boss"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "the second boss", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}},
+			{"walk": {
+				"who": "first place again, those with the boss", "way": [[-2802, -9343], [-3375, -9114], [-3494, -8421], [-4132, -7766], [-4204, -6700]], "speed": 383
+			}}
+		]},
+		{"name": "the first place is cleared", "does": [], "needs": [
+			{"dead": "first place, wave 1, south"},
+			{"dead": "first place, wave 1, west"},
+			{"dead": "first place, wave 2, south"},
+			{"dead": "first place, wave 2, west"},
+			{"dead": "first place, wave 3, south"},
+			{"dead": "first place, wave 3, west"},
+			{"dead": "first place, those with the boss"},
+			{"dead": "the first boss"},
+			{"dead": "first place again, wave 1, west"},
+			{"dead": "first place again, wave 1, north"},
+			{"dead": "first place again, wave 2, south"},
+			{"dead": "first place again, wave 2, north"},
+			{"dead": "first place again, wave 3, south"},
+			{"dead": "first place again, wave 3, west"},
+			{"dead": "first place again, those with the boss"},
+			{"dead": "the second boss"},
+			{"gone": "the risen of the first place"}
+		]},
+		{"name": "the second gate opens", "needs": [{"step": "the first place is cleared"}], "later": 22.4, "does": [{"open": 60}]},
+		{"name": "the first peasant comes", "needs": [{"step": "the second gate opens"}], "later": 18.4, "does": [{"walk": {"who": "the first peasant on the way", "way": [[-2908, -5425]]}}]},
+		{"name": "the second peasant comes", "needs": [{"step": "the second gate opens"}], "later": 26.7, "does": [
+			{"walk": {"who": "the second peasant on the way", "way": [[-2418, -4960], [-2384, -5076]]}}
+		]},
+		{"name": "the first peasant attacks", "needs": [{"there": {"who": "the first peasant on the way", "at": [-2908, -5425], "within": 120}}], "later": 2.5, "does": [{"turn": "the first peasant on the way"}]},
+		{"name": "the second peasant attacks", "needs": [{"there": {"who": "the second peasant on the way", "at": [-2384, -5076], "within": 120}}], "later": 5, "does": [{"turn": "the second peasant on the way"}]},
+		{"name": "Togo goes through the second gate", "needs": [{"step": "the second gate opens"}], "later": 28.2, "does": [
+			{"walk": {"who": "Master Togo", "way": [[-3587, -5955], [-3068, -5438], [-2635, -5272]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-3818, -6093], [-3400, -5693]]}}
+		]},
+		{"name": "Togo goes on after the first peasant", "later": 3.4, "needs": [
+			{"there": {"who": "Master Togo", "at": [-2635, -5272], "within": 150}},
+			{"gone": "the first peasant on the way"},
+			{"gone": "the first risen on the way"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-2276, -5181]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-2430, -5193]]}}
+		]},
+		{"name": "Togo goes on after the second peasant", "later": 3.4, "needs": [
+			{"there": {"who": "Master Togo", "at": [-2276, -5181], "within": 150}},
+			{"gone": "the second peasant on the way"},
+			{"gone": "the second risen on the way"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-1057, -4616]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-730, -5066], [-1409, -4907]]}}
+		]},
+		{"name": "the first Am Fah", "needs": [{"there": {"who": "Master Togo", "at": [-1057, -4616], "within": 150}}], "does": [{"come": "the first Am Fah"}]},
+		{"name": "the second Am Fah", "needs": [
+			{"step": "the first Am Fah"},
+			{"dead": "the first Am Fah"},
+			{"near": {"at": [-686, -4562], "within": 250}}
+		], "does": [
+			{"come": "the second Am Fah"},
+			{"walk": {"who": "Master Togo", "way": [[-862, -4574]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-1063, -4743]]}}
+		]},
+		{"name": "Togo goes on after the second Am Fah", "needs": [{"dead": "the second Am Fah"}], "later": 1, "does": [
+			{"walk": {"who": "Master Togo", "way": [[791, -4223]]}},
+			{"walk": {"who": "Mhenlo", "way": [[-510, -4642], [408, -4474]]}}
+		]},
+		{"name": "Togo goes on over the canal", "later": 1.8, "needs": [
+			{"step": "Togo goes on after the second Am Fah"},
+			{"there": {"who": "Master Togo", "at": [791, -4223], "within": 150}},
+			{"near": {"at": [806, -4304], "within": 400}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[1220, -4281], [2354, -3897], [2531, -3837]]}},
+			{"walk": {"who": "Mhenlo", "way": [[919, -4363], [2341, -4054]]}}
+		]},
+		{"name": "Togo goes on with Mhenlo", "later": 1.7, "needs": [
+			{"step": "Togo goes on over the canal"},
+			{"there": {"who": "Master Togo", "at": [2531, -3837], "within": 150}},
+			{"there": {"who": "Mhenlo", "at": [2341, -4054], "within": 200}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[4152, -3487]]}},
+			{"walk": {"who": "Mhenlo", "way": [[3151, -3868], [3430, -3862]]}}
+		]},
+		{"name": "the third Am Fah", "does": [{"come": "the third Am Fah"}], "needs": [
+			{"step": "Togo goes on with Mhenlo"},
+			{"there": {"who": "Master Togo", "at": [4152, -3487], "within": 150}}
+		]},
+		{"name": "Togo goes on after the third Am Fah", "needs": [{"dead": "the third Am Fah"}], "later": 1.8, "does": [
+			{"walk": {"who": "Master Togo", "way": [[4484, -3745], [4584, -3823]]}},
+			{"walk": {"who": "Mhenlo", "way": [[4011, -3786], [4495, -3974]]}},
+			{"walk": {"who": "the third peasant on the way", "way": [[4271, -3594], [3943, -3364]]}}
+		]},
+		{"name": "the third peasant attacks", "needs": [{"there": {"who": "the third peasant on the way", "at": [3943, -3364], "within": 120}}], "later": 1, "does": [{"turn": "the third peasant on the way"}]},
+		{"name": "Togo goes on after the third peasant", "later": 2.8, "needs": [
+			{"step": "Togo goes on after the third Am Fah"},
+			{"there": {"who": "Master Togo", "at": [4584, -3823], "within": 150}},
+			{"gone": "the third peasant on the way"},
+			{"gone": "the third risen on the way"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[6186, -5074], [6542, -5553], [6762, -5988], [6929, -6182]]}},
+			{"walk": {
+				"who": "Mhenlo",
+				"way": [[4748, -3995], [5880, -4939], [6128, -4984], [6326, -5478], [6538, -5685], [6467, -5929], [6860, -6100]]
+			}}
+		]},
+		{"name": "Togo goes to the second place", "later": 3.6, "needs": [
+			{"step": "Togo goes on after the third peasant"},
+			{"there": {"who": "Master Togo", "at": [6929, -6182], "within": 150}}
+		], "does": [
+			{"walk": {
+				"who": "Master Togo",
+				"way": [[7673, -6179], [7465, -6035], [7736, -6035], [7740, -4429], [7857, -4216], [7658, -4114], [7546, -2591], [7527, -2086], [6942, -440]]
+			}},
+			{"walk": {
+				"who": "Mhenlo",
+				"way": [[6561, -6085], [7250, -6192], [7465, -6035], [7736, -6035], [7610, -5300], [7694, -4758], [7857, -4216], [7712, -3330], [7552, -2680], [7607, -2430], [7000, -600]]
+			}}
+		]},
+		{"name": "second place: wave 1", "does": [{"come": "second place, wave 1, east"}, {"come": "second place, wave 1, west"}], "needs": [
+			{"step": "Togo goes to the second place"},
+			{"there": {"who": "Master Togo", "at": [6942, -440], "within": 150}}
+		]},
+		{"name": "second place: wave 1 runs", "needs": [{"step": "second place: wave 1"}], "later": 6.5, "does": [
+			{"walk": {"who": "second place, wave 1, east", "way": [[7400, -20], [7100, 0]], "speed": 383}},
+			{"walk": {"who": "second place, wave 1, west", "way": [[6210, 1160], [6625, 1295], [7547, 1018], [7150, 100]], "speed": 383}}
+		]},
+		{"name": "second place: wave 2", "later": 0.6, "does": [{"come": "second place, wave 2, south"}, {"come": "second place, wave 2, east"}], "needs": [
+			{"step": "second place: wave 1"},
+			{"any": [{"dead": "second place, wave 1, east"}, {"dead": "second place, wave 1, west"}]}
+		]},
+		{"name": "second place: wave 2 runs", "needs": [{"step": "second place: wave 2"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "second place, wave 2, south", "way": [[5786, -884], [6200, -1286], [6627, -1446], [7606, -1184], [7000, -100]], "speed": 383
+			}},
+			{"walk": {"who": "second place, wave 2, east", "way": [[7400, -20], [7100, 0]], "speed": 383}}
+		]},
+		{"name": "second place: wave 3", "later": 0.6, "does": [{"come": "second place, wave 3, south"}, {"come": "second place, wave 3, west"}], "needs": [
+			{"step": "second place: wave 2"},
+			{"any": [{"dead": "second place, wave 2, south"}, {"dead": "second place, wave 2, east"}]}
+		]},
+		{"name": "second place: wave 3 runs", "needs": [{"step": "second place: wave 3"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "second place, wave 3, south", "way": [[5786, -884], [6200, -1286], [6627, -1446], [7606, -1184], [7000, -100]], "speed": 383
+			}},
+			{"walk": {"who": "second place, wave 3, west", "way": [[6210, 1160], [6625, 1295], [7547, 1018], [7150, 100]], "speed": 383}}
+		]},
+		{"name": "second place: wave 4", "later": 0.6, "does": [{"come": "second place, wave 4, west"}, {"come": "second place, wave 4, east"}], "needs": [
+			{"step": "second place: wave 3"},
+			{"any": [{"dead": "second place, wave 3, south"}, {"dead": "second place, wave 3, west"}]}
+		]},
+		{"name": "second place: wave 4 runs", "needs": [{"step": "second place: wave 4"}], "later": 6.5, "does": [
+			{"walk": {"who": "second place, wave 4, west", "way": [[6210, 1160], [6625, 1295], [7547, 1018], [7150, 100]], "speed": 383}},
+			{"walk": {"who": "second place, wave 4, east", "way": [[7400, -20], [7100, 0]], "speed": 383}}
+		]},
+		{"name": "second place: wave 5", "later": 0.6, "does": [{"come": "second place, wave 5, east"}, {"come": "second place, wave 5, south"}], "needs": [
+			{"step": "second place: wave 4"},
+			{"any": [{"dead": "second place, wave 4, west"}, {"dead": "second place, wave 4, east"}]}
+		]},
+		{"name": "second place: wave 5 runs", "needs": [{"step": "second place: wave 5"}], "later": 6.5, "does": [
+			{"walk": {"who": "second place, wave 5, east", "way": [[7400, -20], [7100, 0]], "speed": 383}},
+			{"walk": {
+				"who": "second place, wave 5, south", "way": [[5786, -884], [6200, -1286], [6627, -1446], [7606, -1184], [7000, -100]], "speed": 383
+			}}
+		]},
+		{"name": "second place: wave 6", "later": 0.6, "does": [{"come": "second place, wave 6, south"}, {"come": "second place, wave 6, west"}], "needs": [
+			{"step": "second place: wave 5"},
+			{"any": [{"dead": "second place, wave 5, east"}, {"dead": "second place, wave 5, south"}]}
+		]},
+		{"name": "second place: wave 6 runs", "needs": [{"step": "second place: wave 6"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "second place, wave 6, south", "way": [[5786, -884], [6200, -1286], [6627, -1446], [7606, -1184], [7000, -100]], "speed": 383
+			}},
+			{"walk": {"who": "second place, wave 6, west", "way": [[6210, 1160], [6625, 1295], [7547, 1018], [7150, 100]], "speed": 383}}
+		]},
+		{"name": "second place: wave 7", "later": 0.6, "does": [{"come": "second place, wave 7, west"}, {"come": "second place, wave 7, east"}], "needs": [
+			{"step": "second place: wave 6"},
+			{"any": [{"dead": "second place, wave 6, south"}, {"dead": "second place, wave 6, west"}]}
+		]},
+		{"name": "second place: wave 7 runs", "needs": [{"step": "second place: wave 7"}], "later": 6.5, "does": [
+			{"walk": {"who": "second place, wave 7, west", "way": [[6210, 1160], [6625, 1295], [7547, 1018], [7150, 100]], "speed": 383}},
+			{"walk": {"who": "second place, wave 7, east", "way": [[7400, -20], [7100, 0]], "speed": 383}}
+		]},
+		{"name": "second place: the boss", "later": 0.6, "does": [{"come": "the third boss"}, {"come": "second place, those with the boss"}], "needs": [
+			{"step": "second place: wave 7"},
+			{"any": [{"dead": "second place, wave 7, west"}, {"dead": "second place, wave 7, east"}]}
+		]},
+		{"name": "second place: the boss runs", "needs": [{"step": "second place: the boss"}], "later": 6.5, "does": [
+			{"walk": {"who": "the third boss", "way": [[7400, -20], [7100, 0]], "speed": 383}},
+			{"walk": {"who": "second place, those with the boss", "way": [[7400, -20], [7100, 0]], "speed": 383}}
+		]},
+		{"name": "the second place is cleared", "later": 0.3, "needs": [
+			{"dead": "second place, wave 1, east"},
+			{"dead": "second place, wave 1, west"},
+			{"dead": "second place, wave 2, south"},
+			{"dead": "second place, wave 2, east"},
+			{"dead": "second place, wave 3, south"},
+			{"dead": "second place, wave 3, west"},
+			{"dead": "second place, wave 4, west"},
+			{"dead": "second place, wave 4, east"},
+			{"dead": "second place, wave 5, east"},
+			{"dead": "second place, wave 5, south"},
+			{"dead": "second place, wave 6, south"},
+			{"dead": "second place, wave 6, west"},
+			{"dead": "second place, wave 7, west"},
+			{"dead": "second place, wave 7, east"},
+			{"dead": "second place, those with the boss"},
+			{"dead": "the third boss"},
+			{"gone": "the risen of the second place"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[7135, 816], [7312, 1905]]}},
+			{"walk": {"who": "Mhenlo", "way": [[7223, 818], [7356, 1589]]}}
+		]},
+		{"name": "the third gate opens", "needs": [{"step": "the second place is cleared"}], "later": 0.5, "does": [{"open": 62}]},
+		{"name": "a peasant comes to the bridge", "needs": [{"step": "the third gate opens"}], "later": 10.8, "does": [
+			{"walk": {"who": "a peasant on the bridge", "way": [[10618, 90], [10649, 408], [10724, 548], [10632, 622], [10618, 975], [10452, 1097]]}}
+		]},
+		{"name": "another peasant comes to the bridge", "needs": [{"step": "the third gate opens"}], "later": 24, "does": [
+			{"walk": {"who": "another peasant on the bridge", "way": [[10731, 496], [10623, 699], [10533, 956]]}}
+		]},
+		{"name": "the peasant on the bridge dies", "needs": [{"there": {"who": "a peasant on the bridge", "at": [10452, 1097], "within": 120}}], "does": [{"kill": "a peasant on the bridge"}]},
+		{"name": "Togo has said what he thinks", "later": 25, "does": [], "needs": [
+			{"step": "the second place is cleared"},
+			{"there": {"who": "Master Togo", "at": [7312, 1905], "within": 150}}
+		]},
+		{"name": "Togo goes through the third gate", "needs": [{"step": "Togo has said what he thinks"}, {"near": {"at": [7312, 1905], "within": 500}}], "later": 2.5, "does": [
+			{"walk": {"who": "Master Togo", "way": [[7550, 2149], [8003, 2617], [9346, 2782], [10123, 2874]]}},
+			{"walk": {"who": "Mhenlo", "way": [[7424, 1868], [7586, 2034], [7951, 2411], [7768, 2658], [8389, 2631], [9568, 2730]]}}
+		]},
+		{"name": "the other peasant on the bridge dies", "later": 3.7, "does": [{"kill": "another peasant on the bridge"}], "needs": [
+			{"step": "Togo goes through the third gate"},
+			{"there": {"who": "Master Togo", "at": [10123, 2874], "within": 150}},
+			{"there": {"who": "another peasant on the bridge", "at": [10533, 956], "within": 120}}
+		]},
+		{"name": "Togo goes on after the peasants", "later": 1.3, "needs": [
+			{"step": "Togo goes through the third gate"},
+			{"there": {"who": "Master Togo", "at": [10123, 2874], "within": 150}},
+			{"gone": "a peasant on the bridge"},
+			{"gone": "another peasant on the bridge"},
+			{"gone": "the risen of the bridge"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[10353, 2430], [10601, 1951]]}},
+			{"walk": {"who": "Mhenlo", "way": [[10984, 2426], [10296, 2271], [10438, 1470]]}}
+		]},
+		{"name": "Togo goes down the street", "later": 3, "needs": [
+			{"step": "Togo goes on after the peasants"},
+			{"there": {"who": "Master Togo", "at": [10601, 1951], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[10631, 1160], [10661, 512], [10680, 185], [10739, -847], [10795, -1829], [10822, -2303]]}},
+			{"walk": {"who": "Mhenlo", "way": [[10593, 765], [10724, 548], [10661, 272], [10681, -1311]]}}
+		]},
+		{"name": "the fourth Am Fah", "does": [{"come": "the fourth Am Fah"}], "needs": [
+			{"step": "Togo goes down the street"},
+			{"there": {"who": "Master Togo", "at": [10822, -2303], "within": 150}}
+		]},
+		{"name": "the last peasant comes", "needs": [{"step": "the fourth Am Fah"}], "later": 1.3, "does": [{"walk": {"who": "the last peasant on the way", "way": [[11303, -6058]]}}]},
+		{"name": "the last peasant dies", "needs": [{"there": {"who": "the last peasant on the way", "at": [11303, -6058], "within": 120}}], "does": [{"kill": "the last peasant on the way"}]},
+		{"name": "Togo goes on after the fourth Am Fah", "needs": [{"dead": "the fourth Am Fah"}], "later": 3.2, "does": [
+			{"walk": {"who": "Master Togo", "way": [[10878, -3284], [11327, -4702], [11800, -5184], [11332, -5382]]}},
+			{"walk": {"who": "Mhenlo", "way": [[10698, -2565], [10934, -3515], [11211, -4353]]}}
+		]},
+		{"name": "Togo goes on after the last peasant", "later": 2.3, "needs": [
+			{"there": {"who": "Master Togo", "at": [11332, -5382], "within": 150}},
+			{"there": {"who": "Mhenlo", "at": [11332, -5382], "within": 1200}},
+			{"step": "Togo goes on after the fourth Am Fah"},
+			{"gone": "the last peasant on the way"},
+			{"gone": "the last risen on the way"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[11331, -5682]]}},
+			{"walk": {"who": "Mhenlo", "way": [[11396, -4556], [11329, -5213]]}}
+		]},
+		{"name": "the fifth Am Fah", "does": [{"come": "the fifth Am Fah"}], "needs": [
+			{"step": "Togo goes on after the last peasant"},
+			{"there": {"who": "Master Togo", "at": [11331, -5682], "within": 150}}
+		]},
+		{"name": "Togo goes to the third place", "needs": [{"dead": "the fifth Am Fah"}], "later": 3.3, "does": [
+			{"walk": {
+				"who": "Master Togo",
+				"way": [[11327, -6861], [11324, -7703], [11317, -9349], [11464, -9414], [10926, -9442], [9664, -9740], [9719, -9749], [9632, -9758], [9713, -10073], [9638, -10435], [9962, -10917]]
+			}},
+			{"walk": {
+				"who": "Mhenlo",
+				"way": [[11327, -6860], [11321, -8337], [11318, -9233], [11464, -9414], [10962, -9578], [10563, -9559], [9664, -9740], [9700, -10450]]
+			}}
+		]},
+		{"name": "third place: wave 1", "does": [{"come": "third place, wave 1, west"}, {"come": "third place, wave 1, middle"}], "needs": [
+			{"step": "Togo goes to the third place"},
+			{"there": {"who": "Master Togo", "at": [9962, -10917], "within": 150}}
+		]},
+		{"name": "third place: wave 1 runs", "needs": [{"step": "third place: wave 1"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "third place, wave 1, west", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}},
+			{"walk": {"who": "third place, wave 1, middle", "way": [[9400, -10700], [9600, -10550]], "speed": 383}}
+		]},
+		{"name": "third place: wave 2", "later": 0.6, "does": [{"come": "third place, wave 2, west"}, {"come": "third place, wave 2, south"}], "needs": [
+			{"step": "third place: wave 1"},
+			{"any": [{"dead": "third place, wave 1, west"}, {"dead": "third place, wave 1, middle"}]}
+		]},
+		{"name": "third place: wave 2 runs", "needs": [{"step": "third place: wave 2"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "third place, wave 2, west", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}},
+			{"walk": {"who": "third place, wave 2, south", "way": [[10804, -12488], [10703, -11407], [9750, -10700]], "speed": 383}}
+		]},
+		{"name": "third place: wave 3", "later": 0.6, "does": [{"come": "third place, wave 3, middle"}, {"come": "third place, wave 3, south"}], "needs": [
+			{"step": "third place: wave 2"},
+			{"any": [{"dead": "third place, wave 2, west"}, {"dead": "third place, wave 2, south"}]}
+		]},
+		{"name": "third place: wave 3 runs", "needs": [{"step": "third place: wave 3"}], "later": 6.5, "does": [
+			{"walk": {"who": "third place, wave 3, middle", "way": [[9400, -10700], [9600, -10550]], "speed": 383}},
+			{"walk": {"who": "third place, wave 3, south", "way": [[10804, -12488], [10703, -11407], [9750, -10700]], "speed": 383}}
+		]},
+		{"name": "third place: wave 4", "later": 0.6, "does": [{"come": "third place, wave 4, west"}, {"come": "third place, wave 4, middle"}], "needs": [
+			{"step": "third place: wave 3"},
+			{"any": [{"dead": "third place, wave 3, middle"}, {"dead": "third place, wave 3, south"}]}
+		]},
+		{"name": "third place: wave 4 runs", "needs": [{"step": "third place: wave 4"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "third place, wave 4, west", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}},
+			{"walk": {"who": "third place, wave 4, middle", "way": [[9400, -10700], [9600, -10550]], "speed": 383}}
+		]},
+		{"name": "third place: wave 5", "later": 0.6, "does": [{"come": "third place, wave 5, south"}, {"come": "third place, wave 5, west"}], "needs": [
+			{"step": "third place: wave 4"},
+			{"any": [{"dead": "third place, wave 4, west"}, {"dead": "third place, wave 4, middle"}]}
+		]},
+		{"name": "third place: wave 5 runs", "needs": [{"step": "third place: wave 5"}], "later": 6.5, "does": [
+			{"walk": {"who": "third place, wave 5, south", "way": [[10804, -12488], [10703, -11407], [9750, -10700]], "speed": 383}},
+			{"walk": {
+				"who": "third place, wave 5, west", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}}
+		]},
+		{"name": "third place: wave 6", "later": 0.6, "does": [{"come": "third place, wave 6, middle"}, {"come": "third place, wave 6, south"}], "needs": [
+			{"step": "third place: wave 5"},
+			{"any": [{"dead": "third place, wave 5, south"}, {"dead": "third place, wave 5, west"}]}
+		]},
+		{"name": "third place: wave 6 runs", "needs": [{"step": "third place: wave 6"}], "later": 6.5, "does": [
+			{"walk": {"who": "third place, wave 6, middle", "way": [[9400, -10700], [9600, -10550]], "speed": 383}},
+			{"walk": {"who": "third place, wave 6, south", "way": [[10804, -12488], [10703, -11407], [9750, -10700]], "speed": 383}}
+		]},
+		{"name": "third place: wave 7", "later": 0.6, "does": [{"come": "third place, wave 7, west"}, {"come": "third place, wave 7, middle"}], "needs": [
+			{"step": "third place: wave 6"},
+			{"any": [{"dead": "third place, wave 6, middle"}, {"dead": "third place, wave 6, south"}]}
+		]},
+		{"name": "third place: wave 7 runs", "needs": [{"step": "third place: wave 7"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "third place, wave 7, west", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}},
+			{"walk": {"who": "third place, wave 7, middle", "way": [[9400, -10700], [9600, -10550]], "speed": 383}}
+		]},
+		{"name": "third place: the boss", "later": 0.6, "does": [{"come": "the fourth boss"}, {"come": "third place, those with the boss"}], "needs": [
+			{"step": "third place: wave 7"},
+			{"any": [{"dead": "third place, wave 7, west"}, {"dead": "third place, wave 7, middle"}]}
+		]},
+		{"name": "third place: the boss runs", "needs": [{"step": "third place: the boss"}], "later": 6.5, "does": [
+			{"walk": {
+				"who": "the fourth boss", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}},
+			{"walk": {
+				"who": "third place, those with the boss", "speed": 383,
+				"way": [[7777, -9851], [7904, -9738], [8498, -9758], [9252, -9744], [9218, -9742], [9555, -9750], [9500, -10300]]
+			}}
+		]},
+		{"name": "the third place is cleared", "does": [], "needs": [
+			{"dead": "third place, wave 1, west"},
+			{"dead": "third place, wave 1, middle"},
+			{"dead": "third place, wave 2, west"},
+			{"dead": "third place, wave 2, south"},
+			{"dead": "third place, wave 3, middle"},
+			{"dead": "third place, wave 3, south"},
+			{"dead": "third place, wave 4, west"},
+			{"dead": "third place, wave 4, middle"},
+			{"dead": "third place, wave 5, south"},
+			{"dead": "third place, wave 5, west"},
+			{"dead": "third place, wave 6, middle"},
+			{"dead": "third place, wave 6, south"},
+			{"dead": "third place, wave 7, west"},
+			{"dead": "third place, wave 7, middle"},
+			{"dead": "third place, those with the boss"},
+			{"dead": "the fourth boss"},
+			{"gone": "the risen of the third place"}
+		]},
+		{"name": "Togo goes to the last gate", "needs": [{"step": "the third place is cleared"}], "later": 28, "does": [
+			{"walk": {"who": "Master Togo", "way": [[10703, -11407], [10814, -12298], [10620, -12788], [9801, -13244]]}},
+			{"walk": {"who": "Mhenlo", "way": [[10703, -11407], [10814, -12298], [10620, -12788], [10100, -13050]]}}
+		]},
+		{"name": "the last gate opens", "later": 8, "needs": [
+			{"step": "Togo goes to the last gate"},
+			{"there": {"who": "Master Togo", "at": [9801, -13244], "within": 250}}
+		], "does": [
+			{"open": 64},
+			{"come": "the last Am Fah"},
+			{"come": "the last Afflicted"},
+			{"come": "Shiro's Construct"},
+			{"add_goal": "Defeat Shiro's Construct"},
+			{"walk": {
+				"who": "Master Togo",
+				"way": [[9806, -13438], [9725, -13624], [9068, -14032], [8856, -14431], [8783, -15718], [8736, -16464], [8732, -17630], [7986, -18004], [7369, -18255], [6444, -18156], [6092, -17828]]
+			}},
+			{"walk": {
+				"who": "Mhenlo",
+				"way": [[9725, -13624], [9250, -13850], [8856, -14431], [8783, -15718], [8736, -16464], [8732, -17630], [7986, -18004], [7369, -18255], [6444, -18156], [6300, -17850]]
+			}}
+		]},
+		{"name": "Togo goes on after the last Am Fah", "later": 2, "needs": [
+			{"step": "the last gate opens"},
+			{"dead": "the last Am Fah"},
+			{"there": {"who": "Master Togo", "at": [6092, -17828], "within": 150}}
+		], "does": [
+			{"walk": {
+				"who": "Master Togo",
+				"way": [[5121, -17087], [2009, -16580], [2010, -16529], [1926, -15950], [1391, -15924], [999, -15879], [726, -15851], [438, -15858], [356, -16858], [162, -17307]]
+			}},
+			{"walk": {
+				"who": "Mhenlo",
+				"way": [[5121, -17087], [2009, -16580], [2010, -16529], [1926, -15950], [1391, -15924], [999, -15879], [726, -15851], [438, -15858], [400, -16900]]
+			}}
+		]},
+		{"name": "Shiro's Construct is dead", "needs": [{"dead": "Shiro's Construct"}], "does": [
+			{"reach_goal": "Defeat Shiro's Construct"},
+			{"reach_goal": "Travel with Mhenlo and Togo in search of the plague's source"},
+			{"reach_goal": "Locate the source of the plague in Kaineng City"},
+			{"reach_goal": "Togo must survive"},
+			{"reach_goal": "Mhenlo must survive"},
+			"win",
+			{"cinematic": 4}
+		]}
+	]
+}
