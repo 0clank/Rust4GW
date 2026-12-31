@@ -6,16 +6,20 @@ import { chmod, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
+import { TOLD } from "../src/flight/told.ts";
 import { asPacked, type Packed } from "./browser.ts";
 import { readAll } from "./database.ts";
-import { WALKED } from "./ours.ts";
+import { OURS, WALKED } from "./ours.ts";
+import { rowOf, toursOf } from "./tours.ts";
 
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 21;
+const VERSION = 22;
 /** The pictures of the ground also have where our bots walk. */
 const WAYS = createHash("sha256").update(JSON.stringify([...WALKED])).digest("hex");
+/** The tours have the steps of our bots, and what somebody has written about a mission. */
+const TOURS = createHash("sha256").update(JSON.stringify([OURS.routes.filter((it) => it.kind === "campaign"), TOLD])).digest("hex");
 /** Says which databases the files are from. */
 const FROM = "from.txt";
 
@@ -24,7 +28,7 @@ const pack = promisify(gzip);
 async function sourcesOf(home: string): Promise<string> {
   const all = await Promise.all(SOURCES.map((it) => stat(join(home, it))));
   // A container only keeps the seconds
-  return [VERSION, WAYS, ...all.map((it) => `${it.size} ${Math.floor(it.mtimeMs / 1000)}`)].join("\n");
+  return [VERSION, WAYS, TOURS, ...all.map((it) => `${it.size} ${Math.floor(it.mtimeMs / 1000)}`)].join("\n");
 }
 
 /** Makes the files unless they are there. `home` is the folder of the repository. */
@@ -37,6 +41,9 @@ export async function prepare(home: string): Promise<void> {
   for (const [map, outline] of outlines) made.set(`outlines-${map}`, outline);
   for (const [map, floor] of floors) made.set(`floors-${map}`, floor);
   for (const [map, own] of groups) made.set(`groups-${map}`, own);
+  const tours = toursOf(files, OURS.routes, TOLD);
+  made.set("tours", tours.map(rowOf));
+  for (const tour of tours) made.set(`tour-${tour.slug}`, tour);
   // All maps of a continent at once, by their numbers
   const continents = Map.groupBy(files.maps.maps.filter((it) => coarse.has(it.id)), (it) => it.continent);
   for (const [key, maps] of continents) {

@@ -40,7 +40,7 @@ export interface Options {
   speed: number;
   /** From the middle of the picture to its edge, on the way. */
   reach: number;
-  /** A way back to where one has been is left out if it is not longer than this. */
+  /** A way into a dead end and back is left out if it is not longer than this. */
   detour: number;
 }
 
@@ -67,6 +67,10 @@ const [SEES, READS, LONGEST] = [1_500, 48, 10_000];
 const [BRIEF, BEFORE] = [3_200, 900];
 /** Closer than this to where the way has been, it is the same place. */
 const SAME = 220;
+/** From the way one still sees what is so far beside it. */
+const SEEN = 700;
+/** The words about somebody beside the way only come if they are not farther away than this. */
+const SIGHT = 1_600;
 /** Milliseconds after its arrival at which a door opens, so that one sees it. */
 const OPENS = 900;
 
@@ -94,8 +98,9 @@ export function sampled(line: readonly Point[], each = EACH): Point[] {
   return all;
 }
 
-/** Without the ways into a dead end and back, such as to pull foes, if they are not longer than `most`. Whoever flies does not have to go back. */
-export function withoutDetours(points: readonly Point[], most: number): Point[] {
+/** Without the ways into a dead end and back, such as to pull foes, if they are not longer than `most`. Whoever flies does not have to go
+ *  back. If one of the places `seen` is in it, the way goes on until one sees it. */
+export function withoutDetours(points: readonly Point[], most: number, seen: readonly Point[] = []): Point[] {
   const all: Point[] = [];
   const steps = Math.floor(most / EACH);
   for (let at = 0; at < points.length; at++) {
@@ -113,7 +118,9 @@ export function withoutDetours(points: readonly Point[], most: number): Point[] 
     // The end of a longer dead end is no detour of its own
     let more = 0;
     while (at - more > 0 && nearest + more < points.length - 1 && distance(points[at - more - 1]!, points[nearest + more + 1]!) < SAME) more += 1;
-    if (nearest - at + 2 * more <= steps) at = back;
+    if (back === at || nearest - at + 2 * more > steps) continue;
+    const left = points.slice(at, back + 1);
+    if (!seen.some((it) => distance(it, here) > SEEN && left.some((point) => distance(it, point) < SAME))) at = back;
   }
   return all;
 }
@@ -206,11 +213,12 @@ export class Flight {
   /** Doors that are closed when it begins. */
   private readonly closed: ReadonlySet<number>;
 
-  /** `lines` are the parts of the way, between which the game takes the player from one place to the next. */
-  constructor(lines: readonly (readonly Point[])[], stops: readonly Stop[], ground: Ground, private readonly options: Options) {
+  /** `lines` are the parts of the way, between which the game takes the player from one place to the next. The stops are in the order of the
+   *  way. For those who are `beside` it the camera does not stop, and nobody has to know when it comes to them. */
+  constructor(lines: readonly (readonly Point[])[], stops: readonly Stop[], ground: Ground, private readonly options: Options, beside: readonly Stop[] = []) {
     let length = 0;
     for (const line of lines) {
-      const points = sampled(withoutDetours(sampled(line), options.detour));
+      const points = sampled(withoutDetours(sampled(line), options.detour, stops.map((it) => it.at)));
       if (points.length === 0) continue;
       const to = length + lengthOf(points);
       this.sections.push({ from: length, to, points, ...cameraOver(points, ground(points)) });
@@ -245,6 +253,10 @@ export class Flight {
     if (length > along) go(length);
     stay(LAST);
     this.end = now;
+    for (const stop of beside) {
+      const [along, away] = this.nearest(stop.at, 0);
+      if (away <= SIGHT) halts.push({ ...stop, isBrief: true, along, from: 0, to: 0, until: 0 });
+    }
     for (const it of halts) {
       if (!it.isBrief) continue;
       it.from = it.to = this.timeOf(it.along);
@@ -337,23 +349,25 @@ export class Flight {
     return { at: [x, y, height], reach: REACHES[is], turn: turn + ((now - from) / 1_000) * AROUND, tilt: TILT.stop };
   }
 
-  /** For each stop in its order the first place of the way that is about as close to it as any. A way can come there several times. */
+  /** For each stop in its order the first place of the way that is about as close to it as any. */
   private placed(stops: readonly Stop[]): { stop: Stop; along: number }[] {
-    let least = 0;
-    return stops.map((stop) => {
-      let [best, near] = [least, Infinity];
-      for (const { from, to, points } of this.sections) {
-        for (const [at, point] of points.entries()) {
-          // The end of a part belongs to it, and not to the next one
-          const along = Math.min(from + at * EACH, to - 1);
-          if (along < least) continue;
-          const away = distance(point, stop.at);
-          if (away < near - EACH || (away < near && along - best < 6 * EACH)) [best, near] = [along, away];
-        }
+    let along = 0;
+    return stops.map((stop) => ({ stop, along: ([along] = this.nearest(stop.at, along))[0] }));
+  }
+
+  /** The way can come to a place several times. This is the first time after `least` that it is about as close as ever, and how close. */
+  private nearest(place: Point, least: number): [along: number, away: number] {
+    let [best, near] = [least, Infinity];
+    for (const { from, to, points } of this.sections) {
+      for (const [at, point] of points.entries()) {
+        // The end of a part belongs to it, and not to the next one
+        const along = Math.max(from, Math.min(from + at * EACH, to - 1));
+        if (along < least) continue;
+        const away = distance(point, place);
+        if (away < near - EACH || (away < near && along - best < 6 * EACH)) [best, near] = [along, away];
       }
-      least = best;
-      return { stop, along: best };
-    });
+    }
+    return [best, near];
   }
 
   private sectionAt = (along: number) => this.sections.findLast((it) => it.from <= along) ?? this.sections[0];
@@ -405,6 +419,6 @@ export function optionsFor(kind: "tour" | "route", lines: readonly (readonly Poi
   const length = lines.reduce((sum, it) => sum + lengthOf(it), 0);
   const within = (least: number, most: number, wanted: number) => Math.min(most, Math.max(least, wanted));
   return kind === "tour"
-    ? { speed: within(800, 2_000, length / 60), reach: 950, detour: 9_000 }
+    ? { speed: within(800, 2_600, length / 60), reach: 950, detour: 12_000 }
     : { speed: within(900, 2_600, length / 150), reach: 1_400, detour: 1_500 };
 }

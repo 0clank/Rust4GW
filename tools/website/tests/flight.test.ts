@@ -16,6 +16,15 @@ test("a way into a dead end and back is left out, but not a long one", () => {
   expect(Math.max(...withoutDetours(sampled(line), 1_500).map(([, y]) => y))).toBe(1_000);
 });
 
+test("into a dead end the way goes until one sees what is in it", () => {
+  const line: Point[] = [[0, 0], [2_000, 0], [2_000, 3_000], [2_000, 0], [4_000, 0]];
+  const north = (seen: Point[]) => Math.max(...withoutDetours(sampled(line), 9_000, seen).map(([, y]) => y));
+  expect(north([])).toBeLessThan(250);
+  expect(north([[2_000, 3_000]])).toBeGreaterThan(2_200);
+  // This one is seen from the way
+  expect(north([[2_000, 600]])).toBeLessThan(250);
+});
+
 test("a corner is no detour", () => {
   const line: Point[] = [[0, 0], [2_000, 0], [2_000, 2_000]];
   expect(withoutDetours(sampled(line), 9_000)).toEqual(sampled(line));

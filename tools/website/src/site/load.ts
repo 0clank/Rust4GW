@@ -1,6 +1,7 @@
 // Fetches what the server made for the pages, each file once, and keeps how far that is for the loading screen.
 
 import type { Facts } from "../build-editor/facts";
+import type { Tour, TourRow } from "../flight/tour";
 import { DATA, type Files, type Floor, type Group, type Outline, type OutpostGround } from "./data";
 import { read, type Progress } from "./download";
 
@@ -80,3 +81,7 @@ export const loadGroups = (map: number): Promise<Group[]> => fetched(`groups-${m
 
 /** The ground of all maps of a continent, by their numbers. */
 export const loadOutlines = (continent: string): Promise<Partial<Record<number, Outline>>> => fetched(`outlines-${continent}`);
+
+/** The guided tours of the missions, and one of them with its ways. */
+export const loadTours = (): Promise<TourRow[]> => fetched("tours");
+export const loadTour = (mission: string): Promise<Tour> => fetched(`tour-${mission}`);
