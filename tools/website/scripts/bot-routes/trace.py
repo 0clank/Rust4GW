@@ -884,7 +884,7 @@ def routes_of(file):
 
 def read(file):
     folder = file.relative_to(BOTS).parts[0]
-    key = str(file.relative_to(BOTS).with_suffix(""))
+    key = file.relative_to(BOTS).with_suffix("").as_posix()
     bot = json.loads(file.read_text())
     # Missions that the campaign plays are there by themselves, and quests that nobody plays have no way
     if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
