@@ -22,16 +22,26 @@ pub struct Portal {
     /// Where the party is taken.
     begins: Position,
     leads: Option<(MapId, Position)>,
+    /// Whether the client tells of it.
+    is_marked: bool,
 }
 
-/// `on_map` are those of the ground. Not all of them are known to lead somewhere: some may only open for a quest or a mission.
+/// `on_map` are those of the ground. Not all of them are known to lead somewhere: some may only open for a quest or a mission. Those
+/// without a portal are not on the ground, but take the party all the same.
 pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
     let known = connections::exits(map).map(|exit| Portal {
         at: exit.at,
         begins: exit.begins(),
         leads: Some((exit.to, exit.arrive)),
+        is_marked: true,
     });
-    let mut portals: Vec<_> = known.collect();
+    let unmarked = connections::unmarked_exits(map).map(|exit| Portal {
+        at: exit.at,
+        begins: exit.at,
+        leads: Some((exit.to, exit.arrive)),
+        is_marked: false,
+    });
+    let mut portals: Vec<_> = known.chain(unmarked).collect();
     for (x, y) in on_map {
         let at = Position::new(*x as f32, *y as f32);
         if portals.iter().all(|known| known.at.distance_to(at) >= SAME) {
@@ -39,6 +49,7 @@ pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
                 at,
                 begins: at,
                 leads: None,
+                is_marked: true,
             });
         }
     }
@@ -87,6 +98,7 @@ pub fn arrive_at(portals: &mut [Portal], map: MapId, ways_in: &[(Position, Posit
 
 pub fn put(portals: &[Portal], map: Map) -> Map {
     portals.iter().fold(map, |map, portal| match portal.leads {
+        Some((to, arrive)) if !portal.is_marked => map.unmarked_exit(portal.at, to, arrive),
         Some((to, arrive)) => map.early_exit(portal.at, portal.begins, to, arrive),
         None => map.closed_exit(portal.at),
     })
@@ -223,6 +235,41 @@ mod tests {
         ground.links = vec![(0, 1), (1, 2)];
         let best = |closed: &[u32]| best_way_in(&[east, west], &foes, &ground, &portals, closed);
         assert_eq!([best(&[]), best(&[3])], [Some(east), Some(west)]);
+    }
+
+    /// The places in the list of `gw-data` are right if the ground behind each of them can be reached only through it.
+    #[test]
+    fn behind_an_exit_without_a_portal_is_the_ground_of_the_outpost() {
+        let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // Where the recorded parties came in, beside the exit to Rhea's Crater, and the middle of Unwaking Waters
+        let from = [
+            (233, 225, [24_230.0, 474.0]),
+            (269, 217, [2_790.0, -15_408.0]),
+            (144, 224, [13_681.0, -10_380.0]),
+            (227, 297, [2_200.0, 1_300.0]),
+            (227, 298, [2_200.0, 1_300.0]),
+        ];
+        for (map, outpost, [x, y]) in from {
+            let ground = gw_record::world::ground(&home, map, false).unwrap();
+            let ground = ground.unwrap();
+            let portals = of_map(MapId(map), &ground.exits);
+            let mut walkable = crate::walkable(&ground);
+            let mut gets_there = |without: Option<u32>| {
+                let is_closed = |it: &&Portal| {
+                    it.is_marked || it.leads.is_none_or(|(to, _)| Some(to.0) != without)
+                };
+                let closed = portals.iter().filter(is_closed);
+                walkable.exits = Some(closed.map(|it| it.at).collect());
+                let map = WalkMap::new(&walkable);
+                let near = |at| map.nearest_walkable(at, None, 9).unwrap();
+                let mut leads = portals.iter().filter_map(|it| it.leads);
+                let (_, there) = leads.find(|(to, _)| to.0 == outpost).unwrap();
+                let search = map.search_from(near(Position::new(x, y)));
+                search.is_reached(near(there))
+            };
+            assert!(gets_there(Some(outpost)), "{map} to {outpost}");
+            assert!(!gets_there(None), "{map} to {outpost}");
+        }
     }
 
     #[test]

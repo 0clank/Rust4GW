@@ -154,7 +154,9 @@ fn of_leg(
 fn exits_of(ground: &Ground, listed: Option<MapId>) -> Vec<Position> {
     let on_ground = ground.exits.iter();
     let on_ground = on_ground.map(|&(x, y)| Position::new(x as f32, y as f32));
-    let listed = listed.into_iter().flat_map(connections::exits);
+    let listed = listed.into_iter();
+    let listed =
+        listed.flat_map(|map| connections::exits(map).chain(connections::unmarked_exits(map)));
     let listed = listed.map(|exit| exit.at);
     on_ground.chain(listed).collect()
 }
