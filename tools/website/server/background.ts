@@ -4,7 +4,7 @@ import { answers } from "./answers.ts";
 import { wantedNow } from "./boards.ts";
 import { check, checksIn, type PlayAgain } from "./checks.ts";
 import { tally, writeCounts } from "./counting.ts";
-import { beginBot } from "./discord/here.ts";
+import { beginBot, postToday } from "./discord/here.ts";
 import { theGame } from "./game.ts";
 import { tidy } from "./leaderboard.ts";
 import { playerOf } from "./player.ts";
@@ -54,5 +54,6 @@ export function begin({ script, port }: { script: string; port: number }): void 
   void every(MINUTE, checking(play));
   void every(MINUTE, writeCounts);
   void every(10 * MINUTE, beginBot);
+  void every(10 * MINUTE, postToday);
   void every(HOUR, async (store) => tidy(store, await answers().version(), await wantedNow(store)));
 }

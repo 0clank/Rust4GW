@@ -1,26 +1,14 @@
 // The bot of this server, if Coolify was told its values.
 
 import type { KeyObject } from "node:crypto";
-import { loadMeasured } from "../../src/measured/measured.ts";
-import { SOURCES } from "../api/here.ts";
-import { anyTeam } from "../boards.ts";
 import { tally } from "../counting.ts";
-import { theGame } from "../game.ts";
-import { knownFor } from "../known.ts";
-import { theStore } from "../store/open.ts";
+import { endOf, questDay } from "../../src/today/rotation.ts";
+import { KNOWS } from "../knows.ts";
+import type { Store } from "../store/open.ts";
+import { todayOf } from "../today.ts";
 import { answerDiscord, readKey } from "./bot.ts";
-import type { Knows } from "./commands.ts";
+import { channelFrom, postDay } from "./daily.ts";
 import { linkToAdd, register } from "./register.ts";
-
-const KNOWS: Knows = {
-  file: SOURCES.file,
-  board: SOURCES.board,
-  game: theGame,
-  known: async () => knownFor(await theGame()),
-  measured: async (map) => (await loadMeasured(map)) ?? null,
-  overall: SOURCES.overall,
-  tested: async (id) => anyTeam(await theStore(), id),
-};
 
 interface Bot {
   id: string;
@@ -67,7 +55,7 @@ export async function beginBot(): Promise<void> {
   const bot = theBot();
   if (!bot || isKnown) return;
   // Discord only waits for three seconds, and the first answer after a start would take that long
-  await Promise.all([KNOWS.known(), KNOWS.file("foes"), KNOWS.file("maps")]);
+  await Promise.all([KNOWS.known(), todayOf(KNOWS, questDay(Date.now()))]);
   try {
     await register(bot);
     [isKnown, problem] = [true, null];
@@ -76,3 +64,23 @@ export async function beginBot(): Promise<void> {
     throw error;
   }
 }
+
+let postProblem: string | null = null;
+/** Why the quests of the day did not get into their channel. */
+export const problemOfPost = (): string | null => postProblem;
+
+/** Writes the quests of today into their channel, if there is one. Gives the milliseconds until the next ones. */
+export async function postToday(store: Store): Promise<number> {
+  const now = Date.now();
+  try {
+    const channel = channelFrom(process.env);
+    if (channel) await postDay(store, channel, (day) => todayOf(KNOWS, day), now);
+    postProblem = null;
+  } catch (error) {
+    postProblem = error instanceof Error ? error.message : String(error);
+    throw error;
+  }
+  return Math.max(0, endOf(questDay(now)) - Date.now()) + SOON;
+}
+/** So that the clock is surely past the change. */
+const SOON = 1_000;

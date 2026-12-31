@@ -5,6 +5,8 @@ export const ANSWER = { pong: 1, message: 4, choices: 8 } as const;
 /** Only whoever has asked sees the message. */
 export const ONLY_FOR_YOU = 64;
 export const MOST_CHOICES = 25;
+/** Beside each message. */
+export const COLOR = 0x6fd6bb;
 /** Letters of the value of a field, and of the text above all fields: https://docs.discord.com/developers/resources/message */
 export const MOST_IN_FIELD = 1_024;
 export const MOST_IN_TEXT = 4_096;

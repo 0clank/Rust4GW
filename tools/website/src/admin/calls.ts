@@ -8,7 +8,7 @@ import { answers } from "../../server/answers";
 import { onlyAdmins, signedIn } from "../../server/asked";
 import { linkForPassword, waysIn } from "../../server/auth";
 import { wantedNow } from "../../server/boards";
-import { stateOfBot } from "../../server/discord/here";
+import { problemOfPost, stateOfBot } from "../../server/discord/here";
 import { Limit } from "../../server/limits";
 import { refuse } from "../../server/refuse";
 import { visitor } from "../../server/visitor";
@@ -35,7 +35,7 @@ export const askOverview = asking
   .validator(z.object({ days: z.literal(SPANS) }))
   .handler(async ({ data: { days }, context: { store } }) => {
     const { discord, mail } = waysIn();
-    return overview(store, days, { version: await answers().version(), wanted: await wantedNow(store), backups: BACKUPS, has: { discord, mail, contact: !!process.env.CONTACT, bot: stateOfBot() } });
+    return overview(store, days, { version: await answers().version(), wanted: await wantedNow(store), backups: BACKUPS, has: { discord, mail, contact: !!process.env.CONTACT, bot: stateOfBot(), post: problemOfPost() } });
   });
 
 export const askUsers = asking.validator(searched).handler(({ data, context: { store } }) => listUsers(store, data));

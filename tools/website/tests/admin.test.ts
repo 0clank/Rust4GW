@@ -131,7 +131,7 @@ test("a report is there until an admin has decided", async () => {
 test("the overview counts the days that are asked for, up to today", async () => {
   const now = Date.now();
   const DAY = 86_400_000;
-  const about = { version: "v1", backups: join(tmpdir(), "not-there"), has: { discord: false, mail: false, contact: true, bot: "off" as const } };
+  const about = { version: "v1", backups: join(tmpdir(), "not-there"), has: { discord: false, mail: false, contact: true, bot: "off" as const, post: null } };
   const ann = await signUp("Ann");
   await store.insert(user).values({ id: "old", name: "Old", email: "old@mail.example", createdAt: new Date(now - 40 * DAY) });
   // Was here ten days ago

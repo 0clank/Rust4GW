@@ -1,21 +1,26 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { beforeAll, beforeEach, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { answerDiscord, readKey } from "../server/discord/bot";
-import { COMMANDS, type Given, type Knows } from "../server/discord/commands";
+import { COMMANDS, type Given } from "../server/discord/commands";
+import { channelFrom, postDay } from "../server/discord/daily";
 import { register } from "../server/discord/register";
+import { messageOf } from "../server/discord/today";
 import { listed, plain, type Message } from "../server/discord/words";
 import { knownFor } from "../server/known";
+import type { Knows } from "../server/knows";
 import { boardOf, collect, testedTeam } from "../server/leaderboard";
 import { measuredFor, overallOf, standings } from "../server/overall";
 import { preparedFiles } from "../server/prepared";
 import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
-import { tested, user } from "../server/store/tables";
+import { counted as days, tested, user } from "../server/store/tables";
+import { todayOf } from "../server/today";
 import { readTemplate } from "../src/build-editor/template";
 import { loadMeasured } from "../src/measured/measured";
 import type { Files } from "../src/site/data";
+import { dayAfter } from "../src/today/rotation";
 import { game, player, skill, team } from "./facts";
 
 const HOME = "https://builds.example.com";
@@ -30,7 +35,7 @@ let counted: string[];
 beforeAll(async () => {
   store = await openOwn();
   const read = async (name: string) => JSON.parse(gunzipSync((await files(`${name}.json`))!.bytes).toString()) as unknown;
-  const kept = new Map(await Promise.all((["maps", "foes"] as const).map(async (it) => [it as string, await read(it)] as const)));
+  const kept = new Map(await Promise.all((["maps", "foes", "quests"] as const).map(async (it) => [it as string, await read(it)] as const)));
   knows = {
     file: async <K extends keyof Files>(name: K) => kept.get(name) as Files[K],
     board: (place) => boardOf(store, "v1", place, new Map()),
@@ -150,6 +155,18 @@ test("/best has the best teams overall, for as many people as one asks for", asy
   expect(none.components![0]!.components[0]!.url).toBe(`${HOME}/leaderboard?size=6&mode=normal`);
 });
 
+test("/today has the quests that are there now, until when, and a team where we have one", async () => {
+  vi.useFakeTimers({ now: Date.parse("2027-07-22T15:00:00Z"), toFake: ["Date"] });
+  const [message] = await Promise.all([command("today", {})]).finally(() => vi.useRealTimers());
+  const [it] = message!.embeds!;
+  expect(it).toMatchObject({ url: `${HOME}/today?day=2027-07-21`, description: expect.stringContaining(`<t:${Date.parse("2027-07-22T16:00:00Z") / 1000}:R>`) });
+  expect(it!.fields!.map((one) => one.name)).toEqual(["Mission", "Bounty", "Vanquish"]);
+  const [mission, bounty, vanquish] = it!.fields!.map((one) => one.value);
+  expect(mission).toBe("**[Arborstone](https://wiki.guildwars.com/wiki/Arborstone)**");
+  expect(bounty).toContain("in Frostmaw's Burrows, 5 levels\nElite skill: ");
+  expect(vanquish).toMatch(/^\*\*\[Jaya Bluffs\]\(.*\)\*\*\nBest team here: \[.+\]\(https:\/\/builds\.example\.com\/team-finder\?map=jaya-bluffs&mode=hard\), \d+ of \d+ runs, \d+:\d\d$/);
+});
+
 test("a command that has gone, and one that fails, still get an answer", async () => {
   expect((await command("weather", {})).content).toContain("does not know");
   knows = { ...knows, board: async () => Promise.reject(new Error("the database is away")) };
@@ -176,8 +193,55 @@ test("Discord takes the answer for each foe and each place", async () => {
   for (const { value } of places) look(await best.answer(quiet, { map: value }, HOME), value);
   const overall = COMMANDS.find((it) => it.about.name === "best")!;
   for (const people of ["8", "6", "4"]) look(await overall.answer(knows, { people }, HOME), `best ${people}`);
+  // As many days as until the first of the three rotations begins again
+  for (let at = 0; at < 136; at += 1) look(messageOf(await todayOf(quiet, dayAfter("2026-12-31", at)), HOME), `day ${at}`);
   expect(wrong).toEqual([]);
 }, 60_000);
+
+const WEBHOOK = "https://discord.com/api/webhooks/123/a-secret_one";
+const EVENING = Date.parse("2026-12-31T16:00:05Z");
+
+test("each day is written once into its channel, also after a new start and with two servers", async () => {
+  await store.delete(days);
+  const sent: { url: string; body: Message }[] = [];
+  const ask = (async (url: string, init: RequestInit) => {
+    sent.push({ url, body: JSON.parse(String(init.body)) as Message });
+    return Response.json({ id: "1" });
+  }) as typeof fetch;
+  const post = (now: number) => postDay(store, { webhook: WEBHOOK, origin: HOME }, (day) => todayOf(knows, day), now, ask);
+  await Promise.all([post(EVENING), post(EVENING)]);
+  await post(EVENING + 23 * 3_600_000);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.url).toBe(`${WEBHOOK}?wait=true&with_components=true`);
+  expect(sent[0]!.body).toMatchObject({ allowed_mentions: { parse: [] }, embeds: [{ url: `${HOME}/today?day=2026-12-31` }] });
+  await post(EVENING + 24 * 3_600_000);
+  expect(sent.map((it) => it.body.embeds![0]!.url)).toEqual(["2026-12-31", "2027-01-01"].map((it) => `${HOME}/today?day=${it}`));
+});
+
+test("a day that Discord did not take is tried again, and the error does not have the address of the channel", async () => {
+  await store.delete(days);
+  const answers = [() => new Response("busy", { status: 503 }), () => Promise.reject(new Error("no network")), () => Response.json({ id: "1" })];
+  let asked = 0;
+  const ask = (async () => answers[asked++]!()) as typeof fetch;
+  const post = () => postDay(store, { webhook: WEBHOOK, origin: HOME }, (day) => todayOf(knows, day), EVENING, ask);
+  const refused = await post().catch(String);
+  expect(refused).toContain("503 busy");
+  expect(refused).not.toContain("a-secret_one");
+  await expect(post()).rejects.toThrow("no network");
+  await post();
+  await post();
+  expect(asked).toBe(3);
+});
+
+test("the channel of the day only takes the address of a webhook, and links without the port of Coolify", () => {
+  const own = { SERVICE_URL_PAGES_8080: "https://builds.example.com:8080" };
+  expect(channelFrom(own)).toBeNull();
+  expect(channelFrom({ ...own, DISCORD_TODAY_WEBHOOK: `${WEBHOOK}\n` })).toEqual({ webhook: WEBHOOK, origin: HOME });
+  for (const wrong of ["https://example.com/api/webhooks/1/a", "http://discord.com/api/webhooks/1/a", "https://discord.com/channels/1/2"]) {
+    expect(() => channelFrom({ ...own, DISCORD_TODAY_WEBHOOK: wrong })).toThrow("DISCORD_TODAY_WEBHOOK");
+  }
+  expect(() => channelFrom({ DISCORD_TODAY_WEBHOOK: WEBHOOK })).toThrow("SERVICE_URL_PAGES_8080");
+});
 
 test("the commands are told to Discord with the values for signing in", async () => {
   const asked: { url: string; init: RequestInit }[] = [];
@@ -191,7 +255,7 @@ test("the commands are told to Discord with the values for signing in", async ()
   expect(String(asked[0]!.init.body)).toBe("grant_type=client_credentials&scope=applications.commands.update");
   expect(asked[1]!.init.headers).toMatchObject({ authorization: "Bearer a token" });
   const commands = JSON.parse(String(asked[1]!.init.body)) as { name: string; description: string; options: { name: string; description: string }[] }[];
-  expect(commands.map((it) => it.name)).toEqual(["foe", "team", "best"]);
+  expect(commands.map((it) => it.name)).toEqual(["foe", "team", "best", "today"]);
   for (const it of commands.flatMap((it) => [it, ...it.options])) {
     expect(it.name).toMatch(/^[-_a-z0-9]{1,32}$/);
     expect(it.description.length).toBeLessThanOrEqual(100);

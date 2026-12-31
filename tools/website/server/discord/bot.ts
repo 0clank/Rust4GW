@@ -2,7 +2,8 @@
 // https://docs.discord.com/developers/interactions/overview
 
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
-import { COMMANDS, type Given, type Knows } from "./commands.ts";
+import type { Knows } from "../knows.ts";
+import { COMMANDS, type Given } from "./commands.ts";
 import { ANSWER, ASKED, ONLY_FOR_YOU, type Interaction, type Message } from "./words.ts";
 
 /** Letters. Discord sends far less. */

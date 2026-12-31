@@ -53,7 +53,7 @@ export interface Overview {
     backup: { at: number; size: number; count: number } | null;
   };
   /** What Coolify was told. */
-  has: { discord: boolean; mail: boolean; contact: boolean; /** `problem` is what Discord says if it does not know the commands. */ bot: "off" | "starting" | "ready" | { problem: string } };
+  has: { discord: boolean; mail: boolean; contact: boolean; /** `problem` is what Discord says if it does not know the commands. */ bot: "off" | "starting" | "ready" | { problem: string }; /** Why the quests of the day are not in their channel of Discord. */ post: string | null };
 }
 
 export interface UserRow {

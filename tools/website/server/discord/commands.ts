@@ -3,29 +3,18 @@
 import { templateOf } from "../../src/build-editor/rules.ts";
 import { MODES, readTeam, type Mode, type Team } from "../../src/build-editor/team.ts";
 import type { Game } from "../../src/build-editor/numbers.ts";
-import type { Place } from "../../src/leaderboard/leaderboard.ts";
 import { SIZES, type Overall } from "../../src/leaderboard/overall.ts";
 import { linkToBest, linkToPlaces, nameOfPlace, nameOfTeam, sharesOf, slugOfPlace, tenths } from "../../src/leaderboard/words.ts";
-import { shortOf } from "../../src/measured/links.ts";
-import type { MeasuredMap } from "../../src/measured/measured.ts";
 import type { Result } from "../../src/measured/results.ts";
 import { slugOf, type FoeOf, type MapOf } from "../../src/site/data.ts";
 import { fileAddress } from "../../src/site/wiki.ts";
 import { capital, clock, count, LETTERS } from "../../src/site/words.ts";
-import type { Known } from "../../src/team-finder/known.ts";
-import { teamsFor } from "../../src/team-finder/teams.ts";
-import type { Sources } from "../api/endpoints.ts";
-import { links, listed, MOST_CHOICES, MOST_IN_TEXT, ONLY_FOR_YOU, plain, type Message } from "./words.ts";
-
-/** Where the bot reads everything. */
-export interface Knows extends Pick<Sources, "file" | "board" | "overall"> {
-  game: () => Promise<Game>;
-  known: () => Promise<Known>;
-  /** What we have measured on a map, by its slug. */
-  measured: (map: string) => Promise<MeasuredMap | null>;
-  /** A team of the leaderboards. */
-  tested: (id: string) => Promise<unknown>;
-}
+import { questDay } from "../../src/today/rotation.ts";
+import { bestTeams } from "../best.ts";
+import type { Knows } from "../knows.ts";
+import { todayOf } from "../today.ts";
+import { messageOf } from "./today.ts";
+import { COLOR, links, listed, MOST_CHOICES, MOST_IN_TEXT, ONLY_FOR_YOU, plain, type Message } from "./words.ts";
 
 export type Given = Record<string, string>;
 export interface Choice {
@@ -39,7 +28,6 @@ interface Command {
   answer: (knows: Knows, given: Given, origin: string) => Promise<Message>;
 }
 
-const COLOR = 0x6fd6bb;
 const TEXT = 3;
 
 const onlyYou = (content: string, buttons?: [label: string, url: string][]): Message => ({ content, flags: ONLY_FOR_YOU, ...(buttons ? { components: links(buttons) } : {}) });
@@ -108,12 +96,6 @@ const foe: Command = {
 
 // /team
 
-interface Best {
-  name: string;
-  team: Team;
-  result: Result;
-  address: string;
-}
 interface PlaceName {
   name: string;
   slug: string;
@@ -130,27 +112,6 @@ async function placesIn(knows: Knows): Promise<{ places: PlaceName[]; maps: MapO
     return { ...place, name: nameOfPlace(place, maps), slug: slugOfPlace(place, maps), modes: farm ? [farm.mode] : MODES.filter((it) => modes[it]) };
   });
   return { places, maps, game };
-}
-
-/** The best of the leaderboard, and before there are any, those that we have measured. */
-async function bestTeams(knows: Knows, game: Game, { slug, ...place }: Place & { slug: string }, origin: string): Promise<Best[]> {
-  const board = await knows.board(place);
-  const found = (board?.placed ?? []).slice(0, SHOWN_TEAMS).map(async ({ id, name, by, members, result }): Promise<Best[]> => {
-    const team = readTeam(game.basics, await knows.tested(id));
-    // What people call their teams is not for the servers of others
-    return team ? [{ name: nameOfTeam({ name: by === null ? name : null, members }), team, result, address: `${origin}/leaderboard/${slug}?mode=${place.mode}&team=${id}` }] : [];
-  });
-  const placed = (await Promise.all(found)).flat();
-  const map = game.facts.maps.find((it) => it.id === place.map && !it.farm);
-  if (placed.length > 0 || place.farm || place.mode !== "hard" || !map) return placed;
-  const [known, measured] = await Promise.all([knows.known(), knows.measured(slug)]);
-  const teams = new Map(teamsFor(known, map, place.mode).map((it) => [it.key, it.team]));
-  return (measured?.teams ?? [])
-    .flatMap((it) => {
-      const team = teams.get(it.key);
-      return team ? [{ name: shortOf(it.name), team, result: it, address: `${origin}/team-finder?map=${slug}&mode=hard` }] : [];
-    })
-    .slice(0, SHOWN_TEAMS);
 }
 
 const resultOf = (it: Result) => [`${sharesOf(it)} runs cleared`, ...(it.seconds ? [clock(it.seconds)] : []), `${tenths(it.deaths)} deaths in a run`].join(", ");
@@ -183,7 +144,7 @@ const team: Command = {
     const place = chosen(places, map, (one) => one.slug);
     if (!place) return onlyYou(`We cannot simulate "${plain(map.slice(0, 100))}" yet.`, [["All places that we can", `${origin}${linkToPlaces()}`]]);
     const mode = [wanted, "hard", ...place.modes].flatMap((it) => place.modes.find((one) => one === it) ?? [])[0]!;
-    const all = await bestTeams(knows, game, { map: place.map, farm: place.farm, mode, slug: place.slug }, origin);
+    const all = await bestTeams(knows, game, { map: place.map, farm: place.farm, mode, slug: place.slug }, SHOWN_TEAMS);
     const page = `${origin}/leaderboard/${place.slug}?mode=${mode}`;
     const [best, ...others] = all;
     if (!best) return onlyYou(`Nobody has simulated enough teams for ${plain(place.name)} in ${mode} mode yet. You can change that: open the page, and let your browser help.`, [["Help simulate", page]]);
@@ -193,12 +154,12 @@ const team: Command = {
           title: `${place.name}, ${mode} mode`.slice(0, 256),
           url: page,
           description: `**${plain(best.name)}**: ${resultOf(best.result)}\n\n${linesOf(game, best.team)}`,
-          ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${plain(it.name)}](${it.address}): ${resultOf(it.result)}`).join("\n") }] } : {}),
+          ...(others.length > 0 ? { fields: [{ name: "Good as well", value: others.map((it) => `[${plain(it.name)}](${origin}${it.link}): ${resultOf(it.result)}`).join("\n") }] } : {}),
           color: COLOR,
           footer: { text: "From our simulation, which is not the game itself. You can paste the codes into the game" },
         },
       ],
-      components: links([["See the whole team", best.address], ["All teams", page]]),
+      components: links([["See the whole team", `${origin}${best.link}`], ["All teams", page]]),
     };
   },
 };
@@ -241,4 +202,12 @@ const best: Command = {
   },
 };
 
-export const COMMANDS: readonly Command[] = [foe, team, best];
+// /today
+
+const today: Command = {
+  about: { name: "today", description: "Today's Zaishen mission, bounty and vanquish, with a team for them", options: [] },
+  suggest: async () => [],
+  answer: async (knows, _, origin) => messageOf(await todayOf(knows, questDay(Date.now())), origin),
+};
+
+export const COMMANDS: readonly Command[] = [foe, team, best, today];

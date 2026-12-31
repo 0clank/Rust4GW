@@ -20,7 +20,8 @@ away. For more, write these under **Environment Variables**, and deploy again:
 | | |
 |---|---|
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | To sign in with Discord: [below](#sign-in-with-discord) |
-| `DISCORD_PUBLIC_KEY` | For the bot with `/foe`, `/team` and `/best`: [below](#the-bot-in-discord) |
+| `DISCORD_PUBLIC_KEY` | For the bot with `/foe`, `/team`, `/best` and `/today`: [below](#the-bot-in-discord) |
+| `DISCORD_TODAY_WEBHOOK` | The channel that gets the Zaishen quests of each day: [below](#the-quests-of-each-day-in-a-channel) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Who sends emails for the website. With them, a new address has to be confirmed, and whoever forgot the password gets a link. The port is 587 if nothing else is said |
 | `CONTACT` | How to reach you. It is shown on `/privacy` |
 
@@ -46,6 +47,18 @@ It uses the same application, so do the steps above first.
    Discord asks the website at once whether it is right, so this only works after the deployment.
 3. Under **Installation**, switch on **User Install** and **Guild Install**, both with the scope `applications.commands`, and choose the
    **Discord Provided Link**. This link adds the bot to a server or to an account, and `/api` on the website shows it too.
+
+### The quests of each day in a channel
+
+This works without the bot too.
+
+1. In Discord, open the settings of the channel, then **Integrations**, **Webhooks** and **New Webhook**. Give it a name and a picture, and press
+   **Copy Webhook URL**.
+2. Write it into Coolify as `DISCORD_TODAY_WEBHOOK`, and **Deploy**. The quests of today come a minute after the start, and from then on new ones each
+   day at 16:00 UTC. If that does not work, `/admin` says why.
+
+Whoever has this address can write into the channel, so keep it to yourself. The links in the messages have the address that Coolify gives to `pages`.
+Without Coolify, write it into `.env` as `SERVICE_URL_PAGES_8080`.
 
 ### New versions
 

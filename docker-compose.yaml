@@ -19,6 +19,8 @@ services:
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
       # With this too, there is a bot in Discord
       - DISCORD_PUBLIC_KEY=${DISCORD_PUBLIC_KEY:-}
+      # A webhook of the channel that gets the Zaishen quests of each day
+      - DISCORD_TODAY_WEBHOOK=${DISCORD_TODAY_WEBHOOK:-}
       # To send emails, for forgotten passwords
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}

@@ -14,6 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
+| `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
@@ -100,6 +101,18 @@ like any other route. The ones of `bots/missions` have the name of their mission
 reads out of their dialogs which quests they play, and what is only on the way to one, such as a side quest. A test finds each one that is at no quest.
 A step for one class only is shown for this class.
 
+## Today
+
+`/today` has the Zaishen mission, bounty and vanquish that are there now, with the map, whom a bounty is on, and a team. The start page and `/today` of
+the [bot in Discord](#discord-bot) show them as well.
+
+- **Which ones**: `src/today/rotation.ts` has the three lists of the wiki in their order. They have 69, 66 and 136 quests, so nothing has to be asked
+  for each day. New ones come at 16:00 UTC, in summer as well, and the pages say it in the time of the visitor.
+- **Where they lead**: `src/today/places.ts` finds the map and the foe. It also has the few that are called otherwise in our database, and bounties
+  on several foes. A test looks for all of them.
+- **The team**: the best one of the [leaderboard](#leaderboards) of the map, or the one that we have measured there. Where nobody has recorded the foes,
+  the page says so and names the best team overall. `server/today.ts` puts it together.
+
 ## Leaderboards
 
 Every run that a visitor simulates goes to the server, unless they have turned that off on `/leaderboard`: without an account, and without the names of
@@ -148,11 +161,13 @@ account. The two databases can be loaded as a whole. `/api` explains each part a
 
 ## Discord bot
 
-`/foe` says what a foe can do, what it drops and where it is, `/team` has the best three teams for a map, and `/best` those overall, with codes to paste into the game. It is
-no program of its own: Discord sends each command to `/api/discord`, and `server/discord/bot.ts` checks that it is from there. How to switch it on is
+`/foe` says what a foe can do, what it drops and where it is, `/team` has the best three teams for a map, and `/best` those overall, with codes to paste into the game.
+`/today` has the Zaishen quests of [today](#today). It is no program of its own: Discord sends each command to `/api/discord`, and `server/discord/bot.ts` checks that it is from there. How to switch it on is
 in [hosting.md](../../docs/hosting.md#the-bot-in-discord).
 
 - **What `/team` shows**: the leaderboard of the place, and as long as nobody has simulated there, what we have measured in hard mode.
+- **Each day in a channel**: with the address of a webhook, the server writes the Zaishen quests there each day at 16:00 UTC, as soon as they change
+  (`server/discord/daily.ts`). The table `counted` remembers that a day was written.
 - **To add a command**: one more entry in `COMMANDS` of `server/discord/commands.ts`. Each start of the server tells Discord what there is.
 - **Never in it**: how people call their teams, because it writes on the servers of others.
 
