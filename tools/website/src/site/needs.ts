@@ -37,6 +37,7 @@ export const NEEDS = {
   "farm-finder": ["maps", "foes", "items", "runs", "trips"],
   progress: ["maps", "story", "start", "facts", "teams"],
   "shopping-list": ["sources", "facts", "teams"],
+  "beginner-path": ["facts", "sources"],
   today: ["today"],
   leaderboard: ["maps", "facts"],
   cinema: ["facts"],

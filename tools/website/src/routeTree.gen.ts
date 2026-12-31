@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as BeginnerPathRouteImport } from './routes/beginner-path'
 import { Route as BuildEditorRouteImport } from './routes/build-editor'
 import { Route as FactsDotjsonRouteImport } from './routes/facts[.]json'
 import { Route as FarmFinderRouteImport } from './routes/farm-finder'
@@ -61,6 +62,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BeginnerPathRoute = BeginnerPathRouteImport.update({
+  id: '/beginner-path',
+  path: '/beginner-path',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildEditorRoute = BuildEditorRouteImport.update({
@@ -279,6 +285,7 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/beginner-path'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -462,6 +472,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/beginner-path'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -507,6 +518,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
+    | '/beginner-path'
     | '/build-editor'
     | '/facts.json'
     | '/farm-finder'
@@ -553,6 +565,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  BeginnerPathRoute: typeof BeginnerPathRoute
   BuildEditorRoute: typeof BuildEditorRoute
   FactsDotjsonRoute: typeof FactsDotjsonRoute
   FarmFinderRoute: typeof FarmFinderRoute
@@ -610,6 +623,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/beginner-path': {
+      id: '/beginner-path'
+      path: '/beginner-path'
+      fullPath: '/beginner-path'
+      preLoaderRoute: typeof BeginnerPathRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/build-editor': {
@@ -905,6 +925,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  BeginnerPathRoute: BeginnerPathRoute,
   BuildEditorRoute: BuildEditorRoute,
   FactsDotjsonRoute: FactsDotjsonRoute,
   FarmFinderRoute: FarmFinderRoute,

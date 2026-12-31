@@ -10,6 +10,7 @@
     "build": "vite build && vite build --ssr server/main.ts --outDir dist-server",
     "test": "vitest run",
     "measure": "vite build --ssr scripts/measure/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
+    "beginner": "vite build --ssr scripts/beginner/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
     "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js",
     "migration": "drizzle-kit generate",
     "start": "node dist-server/main.js"

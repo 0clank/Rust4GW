@@ -80,6 +80,12 @@ body { min-height: 100dvh; }
 .so-far b { font-weight: 500; }
 .so-far small { color: var(--soft); font-size: inherit; font-variant-numeric: tabular-nums; }
 .so-far i { grid-column: 1 / -1; height: 5px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--part) 100% no-repeat var(--thin); }
+.path-steps { display: grid; align-content: center; gap: 8px; height: 100%; padding: 10px 16px; }
+.path-steps > span { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 9px; color: var(--soft); }
+.path-steps b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.path-steps i { width: 9px; height: 9px; margin: auto; border: 1px solid var(--field); border-radius: 50%; }
+.path-steps svg { color: var(--accent); }
+.path-steps .is-next { color: var(--ink); }
 .of-today { display: grid; align-content: center; gap: 7px; height: 100%; padding: 10px 16px; }
 .of-today > span { display: grid; grid-template-columns: 15px 62px minmax(0, 1fr); align-items: center; gap: 9px; }
 .of-today svg { color: var(--accent); }

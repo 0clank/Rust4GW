@@ -1,6 +1,7 @@
 // The pictures on the tiles of the start page.
 
 import { useMemo, useState, type ReactNode } from "react";
+import { nextOf, startOf, stepsOf } from "../beginner/path";
 import { Classes } from "../measured/maps";
 import type { MeasuredMap } from "../measured/measured";
 import { slugOf, type Outline, type Start } from "../site/data";
@@ -208,6 +209,28 @@ export function ShoppingPreview({ skills }: { skills: Start["skills"] }) {
           <i>{isOwned && <Sign of="check" size={11} />}</i>
           <SkillTile {...it} />
           <b>{it.name}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The step that somebody is at, with the one before it and those after it. */
+export function BeginnerPreview() {
+  const [steps] = useState(() => {
+    const done = readOwned("steps");
+    const all = stepsOf(startOf(null, done));
+    const next = nextOf(startOf(null, done), done);
+    const at = next ? all.indexOf(next) : all.length;
+    const first = Math.max(0, Math.min(at - 1, all.length - 4));
+    return all.slice(first, first + 4).map((it) => ({ name: it.name, sign: done.has(it.slug) ? "check" : it === next ? "right" : null }) as const);
+  });
+  return (
+    <div className="path-steps">
+      {steps.map(({ name, sign }) => (
+        <span key={name} className={sign === "right" ? "is-next" : undefined}>
+          {sign ? <Sign of={sign} size={14} /> : <i />}
+          <b>{name}</b>
         </span>
       ))}
     </div>

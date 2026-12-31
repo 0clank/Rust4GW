@@ -23,6 +23,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "farm-finder": "coins",
   progress: "ticks",
   "shopping-list": "cart",
+  "beginner-path": "hand",
   today: "clock",
   leaderboard: "podium",
   cinema: "play",

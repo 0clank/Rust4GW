@@ -35,6 +35,7 @@ const ALL = [
     tools: [
       { key: "progress", name: "My progress", what: "Tick off what you have done, and see where your team goes next" },
       { key: "shopping-list", name: "Shopping list", what: "What you still need for a team, and where to get it" },
+      { key: "beginner-path", name: "Beginner path", what: "New to the game? What to do next, with teams that need no elites" },
     ],
   },
   {

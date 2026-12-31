@@ -16,6 +16,8 @@ export const LISTS = {
   /** Missions that count for the titles of each mode: with their bonus, or with the reward of a master. */
   missions: "site.missions",
   hardMissions: "site.missions.hard",
+  /** Steps of the path for beginners, by their slugs in beginner/steps.ts. */
+  steps: "site.steps",
 } as const;
 export type List = keyof typeof LISTS;
 

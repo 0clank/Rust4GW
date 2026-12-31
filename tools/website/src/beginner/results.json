@@ -1,0 +1,1107 @@
+{
+ "normal": {
+  "early": {
+   "31": {
+    "warrior": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 10
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 41
+    },
+    "monk": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 11
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 30
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 49
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 8
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 9
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 57
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 5
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 9
+    }
+   },
+   "199": {
+    "warrior": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 54
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 39
+    },
+    "monk": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 57
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 59
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 7
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 53
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 113
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 60
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 59
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 61
+    }
+   },
+   "215": {
+    "warrior": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 0
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 4
+    },
+    "monk": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 1
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 1
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 1
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 2
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 10
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 5
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 12
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 0
+    }
+   },
+   "217": {
+    "warrior": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 12
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 14
+    },
+    "monk": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 18
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 22
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 48
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 25
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 8
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 26
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 13
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 15
+    }
+   },
+   "226": {
+    "warrior": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 29
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 16
+    },
+    "monk": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 12
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 39
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 9
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 16
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 22
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 16
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 29
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 20
+    }
+   },
+   "232": {
+    "warrior": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 1
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 0
+    }
+   },
+   "240": {
+    "warrior": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 67
+    },
+    "ranger": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 54
+    },
+    "monk": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 73
+    },
+    "necromancer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 10
+    },
+    "mesmer": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 14
+    },
+    "elementalist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 7
+    },
+    "assassin": {
+     "runs": 1,
+     "won": 0,
+     "deaths": 28
+    },
+    "ritualist": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 16
+    },
+    "paragon": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 71
+    },
+    "dervish": {
+     "runs": 1,
+     "won": 1,
+     "deaths": 112
+    }
+   }
+  },
+  "first": {
+   "31": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 22
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 7
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 45
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 25
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 3
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 55
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 80
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 32
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 2
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 17
+    }
+   },
+   "199": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 98
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 103
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 55
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 49
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 64
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 17
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 94
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 67
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 69
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 127
+    }
+   },
+   "215": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 2
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 17
+    },
+    "monk": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 4
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 16
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 1
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 13
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    }
+   },
+   "217": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 27
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 34
+    },
+    "monk": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 20
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 36
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 46
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 33
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 27
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 40
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 21
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 20
+    }
+   },
+   "226": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 34
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 34
+    },
+    "monk": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 49
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 31
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 50
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 28
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 60
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 26
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 44
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 41
+    }
+   },
+   "232": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 2
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    }
+   },
+   "240": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 46
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 3
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 42
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 55
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 23
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 20
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 75
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 64
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 26
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 29
+    }
+   }
+  },
+  "next": {
+   "31": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 29
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 1
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 48
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 38
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 2
+    }
+   },
+   "199": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 13
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 27
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 19
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 52
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 4
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 22
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 57
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 14
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 16
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 26
+    }
+   },
+   "215": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 6
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 14
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 0
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 9
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 5
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 0
+    }
+   },
+   "217": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 15
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 11
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 16
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 6
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 4
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 4
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 24
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 21
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 20
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 24
+    }
+   },
+   "226": {
+    "warrior": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 27
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 1,
+     "deaths": 38
+    },
+    "monk": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 50
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 69
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 41
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 25
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 29
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 14
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 42
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 0,
+     "deaths": 38
+    }
+   },
+   "232": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    }
+   },
+   "240": {
+    "warrior": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 7
+    },
+    "ranger": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "monk": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 13
+    },
+    "necromancer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 16
+    },
+    "mesmer": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 2
+    },
+    "elementalist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "assassin": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 9
+    },
+    "ritualist": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 0
+    },
+    "paragon": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 8
+    },
+    "dervish": {
+     "runs": 2,
+     "won": 2,
+     "deaths": 23
+    }
+   }
+  }
+ },
+ "hard": {
+  "runs": 8,
+  "won": 2,
+  "deaths": 344
+ }
+}

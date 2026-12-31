@@ -23,7 +23,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
       <h2>With an account</h2>
       <ul>
         <li>Your name, and either your email and what is needed to check your password, or your number at Discord. The password itself is not stored, and Discord is not asked for your email.</li>
-        <li>The teams and ways that you save, and what you say you have or have done: heroes, classes, skills, runes, vanquishes, missions, and your build.</li>
+        <li>The teams and ways that you save, and what you say you have or have done: heroes, classes, skills, runes, vanquishes, missions, steps of the beginner path, and your build.</li>
         <li>What you share and the collections of teams that you make, with your name next to it: everybody can see that. Which collections you have saved is only for you, others see how many have. Your stars are only shown as part of the mean, and what you report is only for admins.</li>
         <li>Whether a team worked for you in the game, which is only shown as part of a count. If you write something about it, everybody can see that with your name.</li>
         <li>

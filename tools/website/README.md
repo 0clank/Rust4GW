@@ -16,6 +16,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/farm-finder` | [Farm finder](#farm-finder) |
 | `/progress` | [My progress](#progress): what somebody has done and has, and where their team goes next. `/progress?show=missions`, `heroes` and `elites` are the other lists |
 | `/shopping-list` | [Shopping list](#shopping-list): what one still needs for a team, and where to get it. `/shopping-list?team=7-hero-paneptitude` is that of a known team, and what follows `/build-editor` in the link of a team works here too |
+| `/beginner-path` | [Beginner path](#beginner-path): what a new player does next, from the first area to hard mode. `/beginner-path?from=factions&class=monk` is that of a monk from Factions |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
@@ -166,6 +167,19 @@ editor. The team finder and the pages of shared teams have a button to it.
 - **In which order**: `src/shopping-list/stops.ts` goes to as few maps and towns as possible (`src/database/tour.ts`, as for the elites). A boss that is
   only there in a quest is taken if no other one has the elite.
 - **Not on it**: weapons and what is on them, consumables, and points for skills.
+
+## Beginner path
+
+`/beginner-path` tells a new player what to do next, step by step until hard mode, for a start in each of the three campaigns, with two teams on the way.
+
+- **The steps**: `src/beginner/steps.ts`. What they say about the game is from the wiki. Each is ticked off under its slug in the list `steps` of
+  `src/site/owned.ts`, so a slug never changes. A step that needs Eye of the North is never "your next step", because the game is sold without it.
+- **The teams**: `src/beginner/teams.ts`. The first one has no elites, no runes and no upgrades, and only heroes from Nightfall. The next one has two
+  elites and cheap runes. Each class has a build of its own to play with them. What no hero brings is taught by one trainer in Kamadan and one in
+  Kaineng Center, and a test looks for that.
+- **How they did**: `npm run beginner` plays them with all ten classes in four areas and three missions in normal mode, and writes `src/beginner/results.json`.
+  Run it again after a change of the teams, and now and then after changes of the simulation.
+- **Reforged Mode**: new characters begin in it. The simulation does not know it, so the page tells what it changes, and says that no number is for it.
 
 ## Today
 
