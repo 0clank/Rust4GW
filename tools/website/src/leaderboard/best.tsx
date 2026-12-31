@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Game } from "../build-editor/numbers";
 import { MODES, type Mode } from "../build-editor/team";
+import type { Tally } from "../comments/comments";
+import { CommentsOn, useTallies, Worked } from "../comments/said";
 import { Classes } from "../measured/maps";
 import { Bar } from "../site/bar";
 import type { MapOf } from "../site/data";
@@ -11,10 +13,11 @@ import { linkTo, readNow, setAddress, setNow } from "../site/now";
 import { capital, clock, count } from "../site/words";
 import { askOverall } from "./calls";
 import { Help } from "./help";
+import type { Place } from "./leaderboard";
 import { leastMaps, SIZES, type Field, type OnMap, type Overall, type OverallBoard, type Ranked, type Size } from "./overall";
 import { Opened } from "./opened";
 import { Share, Ways } from "./places";
-import { linkToMissions, linkToPlace, nameOfPlace, nameOfTeam, tenths } from "./words";
+import { linkToMissions, linkToPlace, nameOfPlace, nameOfTeam, saidOf, tenths } from "./words";
 
 /** Lines before "Show all". */
 const SHOWN = 20;
@@ -78,7 +81,10 @@ export function Ranking({ title, listed, game, maps, before }: { title: ReactNod
     return () => void (isOld = true);
   }, [on, size, mode]);
   const [last] = useState(() => readNow().map);
+  const [tallies, countAgain] = useTallies(null);
   const ranked = board?.ranked ?? [];
+  /** Only once somebody has said something. */
+  const hasGame = ranked.some((it) => tallies[it.id]);
   const own = maps.find((it) => it.slug === last)?.id;
   const openAt = board?.maps.find((it) => it === own) ?? board?.maps[0];
   const [one, wins] = WORDS[on];
@@ -98,13 +104,14 @@ export function Ranking({ title, listed, game, maps, before }: { title: ReactNod
                 <th>Team</th>
                 <th>Points</th>
                 <th className="on-pc">{wins}</th>
+                {hasGame && <th className="on-pc">In the game</th>}
                 <th className="number on-pc">Time</th>
                 <th className="number on-pc">Deaths</th>
               </tr>
             </thead>
             <tbody>
               {(isAll ? ranked : ranked.slice(0, SHOWN)).map((it, at) => (
-                <TeamLine key={it.id} of={it} rank={at + 1} isOpen={it.id === team} open={open} game={game} maps={maps} list={list} all={board!.maps.length} at={openAt!} />
+                <TeamLine key={it.id} of={it} rank={at + 1} isOpen={it.id === team} open={open} game={game} maps={maps} list={list} all={board!.maps.length} at={openAt!} said={tallies[it.id]} hasGame={hasGame} countAgain={countAgain} />
               ))}
             </tbody>
           </table>
@@ -174,7 +181,23 @@ export function BestTeams({ game, maps }: { game: Game; maps: readonly MapOf[] }
   );
 }
 
-function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: Ranked; rank: number; isOpen: boolean; open: (id: string | null) => void; game: Game; maps: readonly MapOf[]; list: Overall; all: number; at: number }) {
+interface Line {
+  of: Ranked;
+  rank: number;
+  isOpen: boolean;
+  open: (id: string | null) => void;
+  game: Game;
+  maps: readonly MapOf[];
+  list: Overall;
+  all: number;
+  at: number;
+  /** What players say who have played it in the game, on any map. */
+  said: Tally | undefined;
+  /** Whether the table has a column for that. */
+  hasGame: boolean;
+  countAgain: () => void;
+}
+function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at, said, hasGame, countAgain }: Line) {
   const { id, members, points, result, on, by, isHelped } = of;
   const [one, wins] = WORDS[list.on];
   const notes = [...(isHelped ? ["with consumables"] : []), ...(on.length < all ? [`${on.length} of ${all} ${one}s`] : [])];
@@ -188,7 +211,7 @@ function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: R
             <span>
               <b>{nameOfTeam(of)}</b>
               {by && <small> by {by}</small>}
-              <small className="on-phone">{[`${clears(result)} ${wins.toLowerCase()}`, ...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
+              <small className="on-phone">{[`${clears(result)} ${wins.toLowerCase()}`, ...(result.seconds ? [clock(result.seconds)] : []), `${tenths(result.deaths)} deaths`, ...saidOf(said)].join(", ")}</small>
               {notes.length > 0 && <small> {notes.join(", ")}</small>}
             </span>
           </button>
@@ -197,20 +220,32 @@ function TeamLine({ of, rank, isOpen, open, game, maps, list, all, at }: { of: R
           <Points of={points} />
         </td>
         <td className="on-pc">{clears(result)}</td>
+        {hasGame && (
+          <td className="on-pc">
+            <Worked of={said} />
+          </td>
+        )}
         <td className="number on-pc">{result.seconds && clock(result.seconds)}</td>
         <td className="number on-pc">{tenths(result.deaths)}</td>
       </tr>
       {isOpen && (
         <tr className="opened">
-          <td colSpan={6}>
+          <td colSpan={hasGame ? 7 : 6}>
             <Opened of={of} game={game} place={{ map: at, farm: null, mode: list.mode }}>
               <OnMaps on={on} maps={maps} list={list} />
+              <CommentsOn about={{ team: id, at: null }} places={placesOf(on, at, list.mode)} maps={maps} changed={countAgain} />
             </Opened>
           </td>
         </tr>
       )}
     </>
   );
+}
+
+/** Where somebody can have played it, the open map first. */
+function placesOf(on: readonly OnMap[], at: number, mode: Mode): [Place, ...Place[]] {
+  const placeOn = (map: number): Place => ({ map, farm: null, mode });
+  return [placeOn(at), ...on.filter((it) => it.map !== at).map((it) => placeOn(it.map))];
 }
 
 const clears = ({ cleared, runs }: { cleared: number; runs: number }) => `${Math.round((100 * cleared) / Math.max(1, runs))}%`;

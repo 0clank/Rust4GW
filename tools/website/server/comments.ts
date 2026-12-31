@@ -79,7 +79,9 @@ export async function commentsOn(store: Store, names: KnownNames, it: About, me:
     isHidden: !isSaid,
     changedAt: row.changedAt.getTime(),
   }));
-  return { tally: { worked: counting.filter((it) => it.row.worked).length, all: counting.length }, rows: rows.filter((it, at) => at < MOST_SHOWN || it.isMine) };
+  // Who only votes is counted, and not named
+  const shown = rows.filter((it) => it.isMine || it.words !== "").filter((it, at) => it.isMine || at < MOST_SHOWN);
+  return { tally: { worked: counting.filter((it) => it.row.worked).length, all: counting.length }, rows: shown };
 }
 
 /** Says it, or changes what somebody has said before. Throws why it cannot be. */

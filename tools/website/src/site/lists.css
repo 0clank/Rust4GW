@@ -122,6 +122,9 @@ select.is-set { border-color: var(--accent); }
 
 .party { display: inline-flex; gap: 2px; }
 .party .class-tile { width: 17px; font-size: 9.500px; border-radius: 2px; }
+.rate-of { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rate-of .bar, .help .bar { --of: var(--accent); display: block; width: 52px; height: 5px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
+.rate-of .bar.is-fair { --of: var(--gold); }
 .all-maps { width: 100%; max-width: 860px; margin: 0 auto; padding: 20px 14px 40px; }
 .all-maps h1 { font-size: 19px; }
 .all-maps > p { margin: 6px 0 14px; max-width: 70ch; }

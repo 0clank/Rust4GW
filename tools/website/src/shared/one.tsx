@@ -12,6 +12,8 @@ import { AddTo, InCollections } from "../collections/add";
 import { legsOfWay } from "../community/drawn";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
+import { CommentsOn } from "../comments/said";
+import type { Place } from "../leaderboard/leaderboard";
 import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
 import { legsOf, readWay, secondsOf } from "../route-planner/way";
@@ -24,6 +26,7 @@ import { Bar as SkillBar } from "../team-finder/choose";
 import { countCopy, rateThis, reportThis, takeThisBack } from "./calls";
 import { dayOf, Stars } from "./list";
 import { MOST_WHY, type SharedOne } from "./shared";
+import { Simulated } from "./simulated";
 
 export const readGame = async (): Promise<Game> => new Game(await loadFacts());
 
@@ -135,9 +138,16 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
         {one.isMine ? <TakeBack one={one} /> : user && !user.isAdmin && <Report one={one} />}
         {user?.isAdmin && <Hide one={one} hidden={(isHidden) => setOne({ ...one, isHidden })} />}
       </aside>
+      {game && team && one.teamId !== null && <HowItWent id={one.id} teamId={one.teamId} place={{ map: one.map, farm: team.farm, mode: one.mode }} game={game} maps={maps} />}
     </main>
   );
 }
+
+const HowItWent = ({ id, teamId, place, game, maps }: { id: string; teamId: string; place: Place; game: Game; maps: readonly MapOf[] }) => (
+  <section className="pane" aria-label="How it went">
+    <CommentsOn about={{ shared: id }} places={[place]} maps={maps} beside={<Simulated teamId={teamId} place={place} game={game} maps={maps} />} />
+  </section>
+);
 
 /** Admins decide by themselves, so they do not have to report anything. */
 function Hide({ one, hidden }: { one: SharedOne; hidden: (is: boolean) => void }) {
@@ -176,7 +186,7 @@ function TakeBack({ one }: { one: SharedOne }) {
   return (
     <div className="card-buttons">
       <button type="button" className="button danger" onClick={() => (isSure ? void take() : setSure(true))}>
-        {isSure ? "Yes, take it back with its stars" : "Take it back"}
+        {isSure ? "Yes, take it back with its stars and comments" : "Take it back"}
       </button>
       {wrong && <p className="wrong">{wrong}</p>}
       <p className="quiet">To change it, open it, change it, and share it again under the same name.</p>

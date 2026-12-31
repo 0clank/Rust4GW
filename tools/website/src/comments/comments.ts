@@ -22,7 +22,6 @@ export interface CommentRow {
   isSharer: boolean;
   isMine: boolean;
   worked: boolean;
-  /** Can be empty. */
   words: string;
   /** Where they have played it. */
   at: Place;
@@ -35,7 +34,7 @@ export interface CommentRow {
 }
 export interface Comments {
   tally: Tally;
-  /** The newest first. */
+  /** Only those with words, and the own ones. The newest first. */
   rows: CommentRow[];
 }
 

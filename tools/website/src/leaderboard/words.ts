@@ -1,5 +1,6 @@
 import type { Rewards } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
+import type { Tally } from "../comments/comments";
 import type { Result } from "../measured/results";
 import { slugOf, type MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
@@ -35,5 +36,7 @@ function describe(professions: readonly string[]): string {
 export const nameOfTeam = ({ name, members }: { name: string | null; members: readonly { profession: string }[] }) => name ?? describe(members.map((it) => it.profession));
 export const sharesOf = ({ cleared, runs }: Pick<Result, "cleared" | "runs">) => `${amount(cleared)} of ${amount(runs)}`;
 export const rateOf = ({ cleared, runs }: Pick<Result, "cleared" | "runs">) => (runs === 0 ? 0 : cleared / runs);
+/** For a phone, where there is no room for a column. */
+export const saidOf = (said: Tally | undefined): string[] => (said ? [`worked for ${sharesOf({ cleared: said.worked, runs: said.all })} in the game`] : []);
 /** "0.4", and whole numbers from 10 on. */
 export const tenths = (value: number) => (value === 0 || value >= 10 ? amount(Math.round(value)) : value.toFixed(1));

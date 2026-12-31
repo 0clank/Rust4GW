@@ -18,7 +18,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
-| `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
+| `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D, played and drawn by the computer of the viewer |
@@ -68,7 +68,7 @@ make others admins too. With `npm run dev` the code is what the variable `ADMIN_
 - **Who may**: each question of `src/admin/calls.ts` goes through `onlyAdmins` of `server/asked.ts`. The page itself has nothing in it.
 - **With people**: block, delete, make an admin, confirm an email, and a link for a new password as long as the website cannot send emails. Nobody
   can do that with their own account, so there is always an admin left.
-- **With what they share**: hide it, or say that a report is not right. All that a blocked user shares is hidden too.
+- **With what they share or say about teams**: hide it, or say that a report is not right. All that a blocked user shares or says is hidden too.
 - **What is counted**: `server/counting.ts` only knows how often something was asked for on a day. The table `counted` keeps it for 400 days.
 
 ## Shared
@@ -77,6 +77,21 @@ make others admins too. With `npm run dev` the code is what the variable `ADMIN_
 or save a copy. Sharing it again under the same name changes it, and it keeps its stars. The server only takes what the tools can read
 (`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
 Whoever reports one tells the admins, who can hide it. Shared ways are among the [routes](#routes).
+
+## Comments
+
+Whether a team worked for players in the game, beside what the simulation says: on the page of a shared team, and at each team of the
+[leaderboards](#leaderboards), also the known ones such as Mesmerway. Whoever is signed in says "It worked" or "It did not work", and can add some words.
+`src/comments` has the pages, and `server/comments.ts` the rules.
+
+- **What it belongs to**: the team itself, by what the leaderboards call it, on one map in one mode. So the same team has the same comments wherever it is
+  shown. Everybody has one voice for that, and can change it or take it back.
+- **After the team has changed**: what was said before stays on the page, below "Before the team was changed", but does not count any more. For that, a
+  comment also knows on whose page it was written, and the key of a known team.
+- **What is shown**: the count of all, and the names only of those who wrote something. Who has shared the team can say how it went too, and it says so.
+- **Against spam**: an account is needed, 20 comments in an hour are the most, and links are refused. Three reports hide a comment until an admin has decided
+  at `/admin/reports`. Admins can also hide it right where it is, and all comments of a blocked user are gone.
+- **Only in the game**: simulated runs never count here, and the comments change nothing on the leaderboards. They are not in the public API and not in Discord.
 
 ## Routes
 

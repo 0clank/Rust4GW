@@ -1,0 +1,24 @@
+.comments .numbers { display: flex; border-bottom: 1px solid var(--line); }
+.comments .numbers > div { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; align-content: start; padding: 11px 12px 12px; }
+.comments .numbers > div + div { border-left: 1px solid var(--line); }
+.comments .numbers :is(h2, p) { flex: 1 0 100%; }
+.comments .rate-of { font-size: 17px; font-weight: 600; }
+.comments .rate-of .bar { width: 70px; height: 7px; }
+.comments small { color: var(--soft); font-size: inherit; }
+.comments h3 { padding: 10px 12px 0; font-weight: 400; color: var(--soft); }
+.comments li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--thin); }
+.comments li > div { flex: 1 1 200px; min-width: 0; }
+.comments li > button { margin: -4px -6px 0 0; }
+.comments .their-words { margin-top: 3px; max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
+.comments > .wrong { padding: 10px 12px; }
+.comments .say { padding: 11px 12px 12px; }
+.comments .say h3 { padding: 0 0 8px; color: inherit; font-weight: 500; }
+.comments .say form { display: grid; gap: 9px; justify-items: start; }
+.comments .say :is(.choose, textarea) { width: 100%; max-width: 70ch; }
+.comments .say > .choose { margin-bottom: 9px; }
+.comments .toggles button { gap: 6px; }
+
+@media (max-width: 900px) {
+  .comments li > button { min-height: 40px; margin-top: -10px; }
+  .comments .say .button { min-height: 44px; }
+}

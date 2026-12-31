@@ -1,7 +1,3 @@
-.rate-of { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rate-of .bar, .help .bar { --of: var(--accent); display: block; width: 52px; height: 5px; background: linear-gradient(var(--of), var(--of)) 0 / var(--part) 100% no-repeat var(--thin); }
-.rate-of .bar.is-fair { --of: var(--gold); }
-
 .filters .help { margin: 4px -2px 0; background: var(--deep); }
 .help .about { padding: 10px 12px 2px; }
 .help .progress { display: grid; gap: 7px; margin: 8px 12px 0; padding: 8px 10px; background: var(--chosen); border-radius: 3px; font-variant-numeric: tabular-nums; }

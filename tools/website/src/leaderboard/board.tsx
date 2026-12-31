@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Rewards } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import type { Mode } from "../build-editor/team";
+import type { Tally } from "../comments/comments";
+import { CommentsOn, useTallies, Worked } from "../comments/said";
 import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
@@ -17,7 +19,7 @@ import { Opened } from "./opened";
 import { HowLost, PlayYourself } from "./missions";
 import { Share, Ways } from "./places";
 import { skillsOf } from "./skills";
-import { linkToMissions, linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, rewardFor, tenths } from "./words";
+import { linkToMissions, linkToPlace, linkToPlaces, nameOfPlace, nameOfTeam, rateOf, rewardFor, saidOf, tenths } from "./words";
 
 /** Lines before "Show all". */
 const SHOWN = 20;
@@ -28,6 +30,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
   const [board, setBoard] = useState<Board | null>(null);
   const [failed, setFailed] = useState("");
   const [isAll, showAll] = useState(false);
+  const [tallies, countAgain] = useTallies(place);
   const [chosen, setChosen] = useState(() => new URLSearchParams(location.search).get("team"));
   const map = maps.find((it) => it.id === place.map) ?? null;
   const mission = game.facts.maps.find((it) => it.id === place.map && it.isMission);
@@ -44,7 +47,11 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
   const skills = useMemo(() => skillsOf(board?.placed.filter((it) => !it.isOurs) ?? []).slice(0, SKILLS), [board]);
   const placed = board?.placed ?? [];
   const shown = isAll ? placed : placed.slice(0, SHOWN);
-  const line = (it: Placed, rank: number | null) => <TeamLine key={it.id} placed={it} rank={rank} isOpen={it.id === chosen} choose={choose} game={game} place={place} rewards={rewards} />;
+  /** Only once somebody has said something. */
+  const hasGame = placed.some((it) => tallies[it.id]);
+  const line = (it: Placed, rank: number | null) => (
+    <TeamLine key={it.id} placed={it} rank={rank} isOpen={it.id === chosen} choose={choose} game={game} maps={maps} place={place} rewards={rewards} said={tallies[it.id]} hasGame={rank !== null && hasGame} countAgain={countAgain} />
+  );
   const verb = place.farm ? "Success" : mission ? "Wins it" : "Clears it";
   const other: Mode = place.mode === "hard" ? "normal" : "hard";
   return (
@@ -73,6 +80,7 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
                     <th />
                     <th>Team</th>
                     <th>{verb}</th>
+                    {hasGame && <th className="on-pc">In the game</th>}
                     <th className="number on-pc">Time</th>
                     <th className="number on-pc">Deaths</th>
                   </tr>
@@ -184,11 +192,17 @@ interface Line {
   isOpen: boolean;
   choose: (id: string | null) => void;
   game: Game;
+  maps: readonly MapOf[];
   place: Place;
   /** Only of a mission. */
   rewards: Rewards | null;
+  /** What players say who have played it in the game. */
+  said: Tally | undefined;
+  /** Whether the table has a column for that. */
+  hasGame: boolean;
+  countAgain: () => void;
 }
-function TeamLine({ placed, rank, isOpen, choose, game, place, rewards }: Line) {
+function TeamLine({ placed, rank, isOpen, choose, game, maps, place, rewards, said, hasGame, countAgain }: Line) {
   const { id, members, result, by, isHelped, isEarlier, isOurs, checked } = placed;
   const reward = rewards && result.seconds ? rewardFor(rewards, result.seconds) : null;
   const notes = [...(isHelped ? ["with consumables"] : []), ...(isEarlier ? ["earlier version"] : [])];
@@ -202,7 +216,7 @@ function TeamLine({ placed, rank, isOpen, choose, game, place, rewards }: Line) 
             <span>
               <b>{nameOfTeam(placed)}</b>
               {by && <small> by {by}</small>}
-              <small className="on-phone">{[...(result.seconds ? [clock(result.seconds)] : []), ...(reward ? [reward.toLowerCase()] : []), `${tenths(result.deaths)} deaths`].join(", ")}</small>
+              <small className="on-phone">{[...(result.seconds ? [clock(result.seconds)] : []), ...(reward ? [reward.toLowerCase()] : []), `${tenths(result.deaths)} deaths`, ...saidOf(said)].join(", ")}</small>
               {notes.length > 0 && <small title={isEarlier ? "The simulation has changed since these runs. The team is played again when somebody helps." : undefined}> {notes.join(", ")}</small>}
             </span>
           </button>
@@ -210,6 +224,11 @@ function TeamLine({ placed, rank, isOpen, choose, game, place, rewards }: Line) 
         <td>
           <Share of={placed} />
         </td>
+        {hasGame && (
+          <td className="on-pc">
+            <Worked of={said} />
+          </td>
+        )}
         <td className="number on-pc">
           {result.seconds && clock(result.seconds)}
           {reward && <small>{reward}</small>}
@@ -218,8 +237,10 @@ function TeamLine({ placed, rank, isOpen, choose, game, place, rewards }: Line) 
       </tr>
       {isOpen && (
         <tr className="opened">
-          <td colSpan={5}>
-            <Opened of={placed} game={game} place={place} note={isOurs ? "We have played these runs ourselves." : `Our server has played ${count(checked, "of its runs", "of its runs")} again.`} />
+          <td colSpan={hasGame ? 6 : 5}>
+            <Opened of={placed} game={game} place={place} note={isOurs ? "We have played these runs ourselves." : `Our server has played ${count(checked, "of its runs", "of its runs")} again.`}>
+              <CommentsOn about={{ team: id, at: place }} places={[place]} maps={maps} changed={countAgain} />
+            </Opened>
           </td>
         </tr>
       )}

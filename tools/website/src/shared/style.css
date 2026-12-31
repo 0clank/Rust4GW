@@ -3,6 +3,7 @@
 .stars small { color: var(--soft); font-size: inherit; }
 
 .shared-one { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 280px); justify-content: center; align-items: start; gap: 14px; padding: 20px 14px 40px; }
+.shared-one > aside { grid-row: 1 / span 2; grid-column: 2; }
 .shared-one .head { min-height: 42px; }
 .shared-one h1 { font-size: 16px; }
 .shared-one .about { padding: 10px 12px; }
@@ -22,6 +23,7 @@
 @media (max-width: 900px) {
   .shared-one { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
   .shared-one > .pane { border-radius: 0; }
+  .shared-one > aside { grid-row: auto; grid-column: auto; }
   .shared-members .skills { width: 100%; gap: 4px; }
   .shared-members .picture { flex: 1; width: auto; }
   .rate-stars button { min-height: 44px; padding: 0 8px; }

@@ -62,7 +62,8 @@
 .reports article + article, .sent-recordings article + article { border-top: 1px solid var(--thin); }
 .reports ul { display: grid; gap: 4px; }
 .reports ul:empty { display: none; }
-.reports li { overflow-wrap: anywhere; }
+.reports li, .reports .their-words { overflow-wrap: anywhere; }
+.reports .their-words { white-space: pre-line; }
 
 @media (max-width: 900px) {
   .admin { padding: 12px 8px 30px; }

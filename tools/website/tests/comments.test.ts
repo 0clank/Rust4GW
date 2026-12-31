@@ -53,10 +53,17 @@ test("everybody has one voice for a team, and can change it and take it back", a
   expect((await on(about)).rows.map((it) => it.by)).toEqual(["BOB"]);
 });
 
+test("who only votes is counted, and nobody else reads the name", async () => {
+  const about = { shared: await shareTeam(ann) };
+  await tell(bob, about, true);
+  expect(await on(about, carl)).toEqual({ tally: { worked: 1, all: 1 }, rows: [] });
+  expect((await on(about, bob)).rows).toMatchObject([{ by: "BOB", isMine: true, worked: true, words: "" }]);
+});
+
 test("who has shared the team can say how it went, and one sees that it is theirs", async () => {
   const about = { shared: await shareTeam(ann) };
-  await tell(ann, about, true);
-  await tell(bob, about, true);
+  await tell(ann, about, true, "Mine.");
+  await tell(bob, about, true, "Yours.");
   expect((await on(about)).rows.map((it) => [it.by, it.isSharer])).toEqual([["BOB", false], ["ANN", true]]);
 });
 
@@ -90,7 +97,7 @@ test("another map or mode is another voice", async () => {
 test("after the team has changed, what was said before stays but does not count", async () => {
   const about = { shared: await shareTeam(ann) };
   await tell(bob, about, true, "Great.");
-  await tell(carl, about, true);
+  await tell(carl, about, true, "Good.");
   expect(await talliesOfShared(store)).toEqual({ [about.shared]: { worked: 2, all: 2 } });
   await shareTeam(ann, { ...others, name: "Spirits" });
   expect(await on(about)).toMatchObject({ tally: { worked: 0, all: 0 }, rows: [{ isEarlier: true }, { isEarlier: true }] });
@@ -151,8 +158,8 @@ test("several reports hide a comment until an admin has decided", async () => {
 
 test("comments go with whoever wrote them, and with the page that they were written on", async () => {
   const about = { shared: await shareTeam(ann) };
-  await tell(bob, about, true);
-  await tell(carl, about, true);
+  await tell(bob, about, true, "Good.");
+  await tell(carl, about, true, "Good.");
   await changeUser(store, root.id, { id: bob.id, change: "block" });
   expect((await on(about)).rows.map((it) => it.by)).toEqual(["CARL"]);
   expect(await talliesOfShared(store)).toEqual({ [about.shared]: { worked: 1, all: 1 } });

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Classes as ClassFilter, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
+import { Worked } from "../comments/said";
 import { Classes } from "../measured/maps";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
@@ -24,6 +25,9 @@ export const Stars = ({ stars, ratings }: Pick<SharedRow, "stars" | "ratings">) 
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const dayOf = (time: number) => day.format(time);
+
+/** One voice alone does not count much, as with the stars. */
+const trust = ({ said }: SharedRow) => (said ? (said.worked + 1) / (said.all + 2) : 0);
 
 /** The order of the server is the best one: server/shared.ts */
 type Row = SharedRow & { rank: number; place: MapOf | null };
@@ -82,6 +86,7 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
     { key: "classes", name: "Classes", cell: (it) => <Classes of={it.classes} /> },
     { key: "map", name: "Map", order: (a, b) => placeOf(a).localeCompare(placeOf(b)), cell: placeOf },
     { key: "rank", name: "Rating", order: (a, b) => a.rank - b.rank, cell: (it) => <Stars {...it} /> },
+    { key: "game", name: "In the game", order: (a, b) => trust(b) - trust(a), cell: (it) => <Worked of={it.said} /> },
     { key: "copies", name: "Copies", isNumber: true, order: (a, b) => b.copies - a.copies, cell: (it) => amount(it.copies) },
     { key: "changed", name: "Changed", isNumber: true, order: (a, b) => b.changedAt - a.changedAt, cell: (it) => dayOf(it.changedAt) },
   ];

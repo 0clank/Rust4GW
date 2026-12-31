@@ -107,7 +107,7 @@ same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards)
 - No pictures and no models from the game. The browser of the visitor loads pictures, costs and descriptions of skills from the
   Guild Wars Wiki. The symbols of the map viewer are drawn by itself.
 - In the database: teams that visitors have simulated, without names, and how their runs ended. How often each page was opened on a day, and by how
-  many visitors, without who it was. Who has an account, and what they keep in it.
+  many visitors, without who it was. Who has an account, and what they keep in it. What players say about teams that they have played.
   Admins see names, emails and how much somebody has stored, but not what. "Save" keeps a team in the browser of the visitor, and only goes to the server
   for those who are signed in. `/privacy` says it to visitors, so it has to change with what is stored.
 

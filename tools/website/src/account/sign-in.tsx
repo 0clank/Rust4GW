@@ -155,7 +155,7 @@ export function SignIn() {
 const GOOD_FOR: [sign: "team" | "user" | "link", title: string, text: string][] = [
   ["team", "Your teams everywhere", "Teams and ways that you save are on your phone and on your PC, and no browser can lose them."],
   ["user", "Say once what you have", "Your heroes, classes and elites go along, so the team finder only shows teams that you can play."],
-  ["link", "Share what works", "Publish teams and farm routes, rate those of others, and take a copy."],
+  ["link", "Share what works", "Publish teams and farm routes, say which ones worked for you in the game, and take a copy."],
 ];
 
 export const GoodFor = () => (
