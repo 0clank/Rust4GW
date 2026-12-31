@@ -587,6 +587,14 @@ impl Reader<'_> {
         });
         let reach = self.maybe(fields, "reach", Self::point);
         let passes_others = self.maybe(fields, "pass_others", Self::flag);
+        let first = self.maybe(fields, "first", |r, node| {
+            r.some(node, |r, node| {
+                let mut fields = r.object(node)?;
+                let model = r.need(&mut fields, "model", Self::model);
+                r.finish(fields);
+                model
+            })
+        });
         let guarded = self.maybe(fields, "guard", |r, node| {
             let mut fields = r.object(node)?;
             let model = r.need(&mut fields, "model", Self::model);
@@ -601,6 +609,7 @@ impl Reader<'_> {
             below,
             reach,
             passes_others: passes_others.unwrap_or(false),
+            first: first.unwrap_or_default(),
             guarded,
         })
     }

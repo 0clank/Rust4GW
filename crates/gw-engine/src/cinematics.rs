@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use gw_core::{Command, Error, MapState, Result, Session};
+use gw_core::{Command, Error, MapId, MapState, Result, Session};
 
 /// Longest time a map may load, with the cinematics after it.
 // CampaignStory.au3: CampaignStoryWaitLoaded
@@ -13,13 +13,16 @@ const BEGIN: Duration = Duration::from_millis(1_500);
 /// A skip can be lost, so it is sent again.
 const ASK_AGAIN: Duration = Duration::from_secs(3);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
+/// After Raisu Palace, a scene plays on this map, which nothing in its name tells. It was recorded on 2026-12-31. The party is in the outpost
+/// of Imperial Sanctum afterwards: https://wiki.guildwars.com/wiki/Raisu_Palace
+const SCENE: MapId = MapId(271);
 
 /// Whether one plays, in this map or in one that only exists for it.
 // CampaignStory.au3: CampaignStoryIsInCinematic, CampaignStoryIsCinematicMap
 pub fn is_cinematic(session: &Session) -> Result<bool> {
     let map = session.map()?;
     let name = gw_data::maps::display_name(map.id);
-    if name.is_some_and(|name| name.starts_with("Cinematic ")) {
+    if map.id == SCENE || name.is_some_and(|name| name.starts_with("Cinematic ")) {
         return Ok(true);
     }
     // While loading, there is only the one of the map before

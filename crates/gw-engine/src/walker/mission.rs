@@ -24,6 +24,8 @@ pub struct MissionGoal {
     pub reach: Option<Position>,
     /// Foes who are not named here are left alone, unless they notice the party or stand where it walks.
     pub passes_others: bool,
+    /// Whom the player attacks before nearer foes, such as those whose spells hurt everybody.
+    pub first: Vec<ModelId>,
     /// Somebody who has to live and goes along with the party. The player waits for it, and goes to the foes who fight it.
     pub guarded: Option<ModelId>,
 }
@@ -142,6 +144,7 @@ impl Walker {
             }
             session.info(format!("Next goal: {}", goal.name));
             self.turn_to(&goal.way, goal.wanted(), goal.passes_others, goal.guarded);
+            self.fights.first.clone_from(&goal.first);
             let until = || is_reached(number);
             let ended = self.sweep_until(session, &left(), &goal.way, between, Some(&until))?;
             if ended != Ended::Done {
@@ -150,6 +153,7 @@ impl Walker {
             session.info(format!("Reached: {}", goal.name));
         }
         self.turn_to(&[], Vec::new(), false, None);
+        self.fights.first.clear();
         Ok(Ended::Done)
     }
 }

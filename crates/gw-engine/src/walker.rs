@@ -162,6 +162,7 @@ const FIGHT: FightOptions = FightOptions {
     call_target: true,
     flag_heroes: false,
     approach_first: false,
+    first: Vec::new(),
     rules: None,
 };
 /// Foes this close on the player's plane are fought even if no way to them is known.

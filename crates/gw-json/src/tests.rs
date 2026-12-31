@@ -230,6 +230,9 @@ fn a_goal_of_a_mission_can_pass_foes_and_guard_somebody() {
         (both.passes_others, both.guarded),
         (true, Some(ModelId(3129)))
     );
+    assert!(plain.first.is_empty());
+    let first = goal(r#", "first": [{"model": 4179}, {"model": 4177}]"#).first;
+    assert_eq!(first, [ModelId(4179), ModelId(4177)]);
 }
 
 #[test]

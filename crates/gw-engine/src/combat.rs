@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Allegiance, Command, Error, HeroIndex, Member, Position, Result, Session,
-    Skill, SkillSlot, range,
+    Agent, AgentId, Allegiance, Command, Error, HeroIndex, Member, ModelId, Position, Result,
+    Session, Skill, SkillSlot, range,
 };
 
 use crate::Ended;
@@ -32,6 +32,8 @@ pub struct FightOptions {
     pub flag_heroes: bool,
     /// Stop at the edge of the group before the heroes are spread and the fight begins.
     pub approach_first: bool,
+    /// Foes of these kinds are attacked before nearer ones, once the player's spells reach them.
+    pub first: Vec<ModelId>,
     /// Rules for the skills of the player. `None`, or without a rule for a skill of the player's profession: the skills are used
     /// from 1 to 8.
     pub rules: Option<Arc<RuleBook>>,
@@ -47,6 +49,7 @@ impl Default for FightOptions {
             call_target: true,
             flag_heroes: false,
             approach_first: false,
+            first: Vec::new(),
             rules: None,
         }
     }
@@ -196,8 +199,8 @@ impl<'a> Fighter<'a> {
         }
     }
 
-    /// The nearest foe, but not one that would lead the player away from those that the fight is about, such as a spirit behind
-    /// it. That would end the fight, and the next one would begin in the same way, without end.
+    /// The nearest of those who come first, or else of all, but not one that would lead the player away from those that the fight is
+    /// about, such as a spirit behind it. That would end the fight, and the next one would begin in the same way, without end.
     fn next_target<'b>(&self, view: &'b View, leash: Option<Leash>) -> Option<&'b Agent> {
         let is_near = |foe: &&Agent| foe.distance_to(&view.me) < self.options.range;
         let near = enemies(&view.agents, &view.me, leash);
@@ -214,6 +217,12 @@ impl<'a> Fighter<'a> {
             let mut wanted = wanted.iter();
             wanted.any(|other| other.distance_to(foe) < self.options.range)
         };
+        let comes_first = |foe: &&&Agent| {
+            self.options.first.contains(&foe.model) && foe.distance_to(&view.me) <= range::SPELLCAST
+        };
+        if let Some(first) = wanted.iter().find(|foe| comes_first(foe)) {
+            return Some(first);
+        }
         let target = near.iter().find(stays).copied();
         target.or(near.first().copied())
     }

@@ -190,14 +190,21 @@ fn kill_the_boss() -> MissionGoal {
     }
 }
 
-/// How many other foes are left once the goal is reached.
-fn others_left(map: Map, goal: MissionGoal) -> usize {
+fn once_reached(map: Map, goal: MissionGoal) -> Sim {
     let sim = scenario(map).player(fighter()).start();
     let play = Play::new();
-    let session = play.session(&sim);
-    let mut walker = Walker::start(&session).unwrap();
-    let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || Ok(()));
-    assert_eq!(ended, Ok(Ended::Done));
+    {
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || Ok(()));
+        assert_eq!(ended, Ok(Ended::Done));
+    }
+    sim
+}
+
+/// How many other foes are left once the goal is reached.
+fn others_left(map: Map, goal: MissionGoal) -> usize {
+    let sim = once_reached(map, goal);
     let left = sim.world(|world| world.foes());
     let others = left.iter().filter(|it| it.model != BOSS && !it.is_dead());
     others.count()
@@ -214,6 +221,34 @@ fn foes_beside_the_way_are_only_passed_if_the_goal_says_so_and_they_do_not_notic
     assert_eq!(others_left(beside(1_900.0), all), 0);
     assert_eq!(others_left(beside(1_900.0), kill_the_boss()), 1);
     assert_eq!(others_left(beside(1_100.0), kill_the_boss()), 0);
+}
+
+/// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.
+#[test]
+fn foes_who_come_first_are_killed_before_nearer_ones() {
+    const CASTER: ModelId = ModelId(4179);
+    let place_of_caster = |goal: MissionGoal| {
+        let near = || Foe::at(2_400.0, 500.0).health(300).in_group(1);
+        let far = Foe::at(2_900.0, 500.0).health(300).in_group(1);
+        let far = far.model(CASTER);
+        let sim = once_reached(wide().foe(near()).foe(near()).foe(far), goal);
+        let foes = sim.world(|world| world.foes());
+        let caster = foes.iter().find(|it| it.model == CASTER).unwrap().id;
+        let died = |it: Entry| match it.what {
+            Happened::Died(who) => Some(who),
+            _ => None,
+        };
+        let mut fallen = sim.log().into_iter().filter_map(died);
+        fallen.position(|who| who == caster)
+    };
+    let all = MissionGoal {
+        passes_others: false,
+        ..kill_the_boss()
+    };
+    assert_eq!(place_of_caster(all.clone()), Some(2));
+    // The spells do not reach it yet when the fight with the first one begins
+    let first = vec![CASTER];
+    assert_eq!(place_of_caster(MissionGoal { first, ..all }), Some(1));
 }
 
 const TOGO: ModelId = ModelId(3129);
