@@ -14,6 +14,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
+| `/progress` | [My progress](#progress): what somebody has done and has, and where their team goes next. `/progress?show=missions`, `heroes` and `elites` are the other lists |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
@@ -49,7 +50,7 @@ What the pages show of foes, items, pets, NPCs, quests and maps is made from `wo
 
 ## Accounts
 
-Nobody needs one. Who has one keeps the saved teams and ways, heroes, classes, elites and the own build on all devices.
+Nobody needs one. Who has one keeps the saved teams and ways, heroes, classes, the own build and all that they [tick](#progress) on all devices.
 [Better Auth](https://www.better-auth.com) does the sign-in, with Discord or with an email and a password: `server/auth.ts`.
 
 - **Database**: Postgres, with [Drizzle](https://orm.drizzle.team). `server/store/tables.ts` says what is in it. After a change there,
@@ -101,6 +102,20 @@ from the wiki: `wiki_main_quest` and `wiki_quest_step` of `world/world.db`. Wher
 like any other route. The ones of `bots/missions` have the name of their mission. For those of `bots/campaign`, `trace.py`
 reads out of their dialogs which quests they play, and what is only on the way to one, such as a side quest. A test finds each one that is at no quest.
 A step for one class only is shown for this class.
+
+## Progress
+
+`/progress` has the 136 vanquishes, the 69 missions in both modes, the 31 heroes and 300 elite skills to tick off, and "Where next?" beside them.
+
+- **What one has**: `src/site/owned.ts` keeps it, one list for each kind, and is the only place where pages read and tick it. So an elite that is ticked
+  here is ticked on its own page and in the shopping list too. If two devices have ticked something, both count. The heroes are those of the
+  [team finder](#team-finder) (`src/team-finder/have.ts`), where one has all of them until one says otherwise.
+- **Which there are**: `src/progress/goals.ts` takes the vanquishes and missions from the Zaishen quests of the wiki, which go through all of them. A
+  mission counts for the titles of Protector and Guardian only with its bonus or the reward of a master, and the page says so.
+- **Where next**: of all that is left, what the chosen team clears most easily, with the fewest deaths, where a lost run is as bad as ten of them. What we
+  have [measured](#measured-teams) is there at once, for vanquishes and for missions. For an own team a button plays each place 3 times and the best five
+  10 times, in the browser. These runs are on the same shelf as those of the team finder, so nothing is played twice. Where only four or six can go, the
+  heroes go that did the most in the larger places. Places without recorded foes are left out, and the page says how many: `src/progress/next.ts`.
 
 ## Today
 

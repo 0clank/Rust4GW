@@ -219,7 +219,7 @@ function Progress({ next: { doing, failed, toPlay, play, stop }, isTried }: { ne
           <>
             <button type="button" className="act" onClick={play}>
               <Sign of="play" size={14} />
-              {isTried ? "Make it surer" : "Let this team try them"}
+              {isTried ? "Play more runs to be surer" : "Let this team try them"}
             </button>
             <small>{`About ${count(toPlay, "run")} in the simulation, on your device. That takes a few minutes, and longer on a phone.`}</small>
           </>
