@@ -424,7 +424,7 @@ pub fn tell(
     Ok(line.to_string())
 }
 
-fn side(who: Who) -> &'static str {
+pub fn side(who: Who) -> &'static str {
     match who {
         Who::Party => "party",
         Who::Spirit => "spirit",

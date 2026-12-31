@@ -40,6 +40,11 @@ impl Way {
 
     /// Without the places that are on a straight way between others. Whoever has no later place stays at the last one.
     pub fn short(&self) -> Vec<Step> {
+        self.within(OFF_BY)
+    }
+
+    /// The same, but with places that may be so far off.
+    pub fn within(&self, off_by: f64) -> Vec<Step> {
         let Some((first, end)) = self.0.first().zip(self.0.len().checked_sub(1)) else {
             return Vec::new();
         };
@@ -49,7 +54,7 @@ impl Way {
             let (a, b) = (self.0[from], self.0[to]);
             let between = (from + 1..to).map(|it| (it, self.0[it].off(a, b)));
             match between.max_by(|a, b| a.1.total_cmp(&b.1)) {
-                Some((worst, off)) if off > OFF_BY => {
+                Some((worst, off)) if off > off_by => {
                     // The earlier part comes first
                     open.push((worst, to));
                     open.push((from, worst));

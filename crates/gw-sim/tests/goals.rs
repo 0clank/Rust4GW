@@ -1180,3 +1180,34 @@ fn a_whole_group_can_be_killed_and_counts_as_dead() {
     assert_eq!(living(&sim, "Kai"), 1);
     assert!(when(&sim, &Happened::Won).is_some());
 }
+
+#[test]
+fn whoever_draws_the_map_sees_people_the_dead_and_which_gates_are_closed() {
+    let ground = Ground::drawn(&["##############"]).door(1).door(2);
+    let opens = Step::new("opens")
+        .needs(If::Passed(ms(2_000)))
+        .does(Do::Open(2));
+    let map = Map::explorable(HERE, Position::new(100.0, 100.0))
+        .ground(ground)
+        .mission(Mission::new().step(opens))
+        .npc(Npc::at(300.0, 100.0).name("Headmaster Vhang"))
+        .ally(togo(500.0))
+        .foe(foe(2_500.0).named("Shiro"));
+    let sim = start(map);
+    wait(&sim, 0.5);
+    kill_all(&sim, "Shiro");
+    wait(&sim, 0.5);
+    let figures = sim.world(|world| world.figures());
+    let of = |name: &str| {
+        let mut all = figures.iter();
+        let it = all.find(|it| it.name.as_deref() == Some(name)).unwrap();
+        (it.side, it.agent.is_dead())
+    };
+    assert_eq!(of("Headmaster Vhang"), (None, false));
+    assert_eq!(of("Togo"), (Some(Who::Summoned), false));
+    assert_eq!(of("Shiro"), (Some(Who::Foe), true));
+    assert_eq!(figures.len(), 4);
+    assert_eq!(sim.world(|world| world.closed_doors()), [1, 2]);
+    wait(&sim, 2.0);
+    assert_eq!(sim.world(|world| world.closed_doors()), [1]);
+}

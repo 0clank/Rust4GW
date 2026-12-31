@@ -19,6 +19,7 @@ mod events;
 mod farms;
 mod few_effects;
 pub mod fight;
+mod film;
 mod gear;
 mod ground;
 mod journey;
@@ -304,6 +305,8 @@ pub struct Options {
     party: Option<PathBuf>,
     /// Prints the statistics of each run as a line of JSON as soon as it is over.
     json: bool,
+    /// Together with that, also a line of JSON with where everybody was, see [`film`].
+    film: bool,
     /// Normal mode instead of hard mode.
     normal: bool,
 }
@@ -322,6 +325,7 @@ impl Options {
             stones: Vec::new(),
             party: None,
             json: false,
+            film: false,
             normal: false,
         };
         while let Some(argument) = arguments.next() {
@@ -347,6 +351,10 @@ impl Options {
             }
             if argument == "--json" {
                 options.json = true;
+                continue;
+            }
+            if argument == "--film" {
+                options.film = true;
                 continue;
             }
             if argument == "--normal" {
@@ -502,6 +510,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             let sums = statistics::watch(&sim, seed, size, journey.clone());
             (sums, details::watch(&sim, size, journey.clone()))
         });
+        let filmed = options.film.then(|| film::watch(&sim, journey.clone()));
         let session = Session::new(&sim, Control::new(), 1, |event| {
             match (&event, &watched, &seen) {
                 (Event::Step { number, .. }, Some((sums, _)), _) => {
@@ -542,6 +551,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
                 "{}",
                 statistics::tell(&sim, sums, &journey, &run, ended, &names, &all)?
             );
+        }
+        if let (true, Some(filmed)) = (options.json, &filmed) {
+            println!("{}", film::tell(&sim, filmed, seed, &names)?);
         }
         Ok((run, error))
     };

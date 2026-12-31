@@ -10,6 +10,7 @@ mod commands;
 mod contagion;
 mod eager;
 mod fight;
+mod figures;
 mod fire;
 pub(crate) mod flee;
 mod forms;
@@ -50,6 +51,7 @@ use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
 pub use blame::{ByArrows, HasOn, OnBar};
+pub use figures::Figure;
 pub use places::{GroundEffect, GroundFor};
 use units::Mark;
 
