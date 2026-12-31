@@ -8,6 +8,7 @@ import { answers } from "../../server/answers";
 import { onlyAdmins, signedIn } from "../../server/asked";
 import { linkForPassword, waysIn } from "../../server/auth";
 import { wantedNow } from "../../server/boards";
+import { judgeCollection } from "../../server/collections";
 import { judgeComment, listReportedComments } from "../../server/comments";
 import { problemOfPost, stateOfBot } from "../../server/discord/here";
 import { Limit } from "../../server/limits";
@@ -42,6 +43,7 @@ export const askOverview = asking
 export const askUsers = asking.validator(searched).handler(({ data, context: { store } }) => listUsers(store, data));
 export const askReported = asking.handler(({ context: { store } }) => listReported(store));
 export const askReportedComments = asking.handler(({ context: { store } }) => listReportedComments(store));
+export const judgeThisCollection = doing.validator(judging).handler(({ data, context: { store } }) => judgeCollection(store, data));
 export const judgeThisComment = doing.validator(judging).handler(({ data, context: { store } }) => judgeComment(store, data));
 export const changeThisUser = doing.validator(changing).handler(({ data, context: { store, me } }) => changeUser(store, me.id, data));
 export const judgeThis = doing.validator(judging).handler(({ data, context: { store } }) => judge(store, data));

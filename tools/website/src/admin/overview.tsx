@@ -185,7 +185,7 @@ function ToDo({ of: { shared, comments, recordings, server, has } }: { of: Overv
   const isOld = !server.backup || Date.now() - server.backup.at > 2 * DAY;
   const all: { key: string; isBad: boolean; text: ReactNode }[] = [
     ...(shared.reported > 0
-      ? [{ key: "reports", isBad: true, text: <><a href="/admin/reports">{count(shared.reported, "shared team or route was", "shared teams or routes were")} reported</a>, and somebody should look at it.</> }]
+      ? [{ key: "reports", isBad: true, text: <><a href="/admin/reports">{count(shared.reported, "team, route or collection was", "teams, routes or collections were")} reported</a>, and somebody should look at it.</> }]
       : []),
     ...(comments.reported > 0 ? [{ key: "comments", isBad: true, text: <><a href="/admin/reports">{count(comments.reported, "comment was", "comments were")} reported</a>, and somebody should look at it.</> }] : []),
     ...(recordings.waiting > 0 ? [{ key: "recordings", isBad: false, text: <><a href="/admin/recordings">{count(recordings.waiting, "recording")}</a> can go into the database of the game.</> }] : []),

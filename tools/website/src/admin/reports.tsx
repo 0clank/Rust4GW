@@ -3,7 +3,7 @@
 import { useDoing } from "../account/sign-in";
 import { dayOf } from "../shared/list";
 import type { ReportedRow, Verdict } from "./admin";
-import { askReported, judgeThis } from "./calls";
+import { askReported, judgeThis, judgeThisCollection } from "./calls";
 import { useAnswer } from "./page";
 
 export function ReportsPart() {
@@ -35,17 +35,20 @@ export function ReportsPart() {
   );
 }
 
+const KINDS: Record<ReportedRow["kind"], string> = { team: "team", way: "farm route", collection: "collection" };
+const JUDGE = { team: judgeThis, way: judgeThis, collection: judgeThisCollection };
+
 function Reported({ of, again }: { of: ReportedRow; again: () => Promise<void> }) {
   const { isBusy, wrong, act } = useDoing();
   const button = (name: string, verdict: Verdict) => (
-    <button type="button" disabled={isBusy} onClick={() => void act(async () => (await judgeThis({ data: { id: of.id, verdict } }), await again()))}>
+    <button type="button" disabled={isBusy} onClick={() => void act(async () => (await JUDGE[of.kind]({ data: { id: of.id, verdict } }), await again()))}>
       {name}
     </button>
   );
   return (
     <article>
       <h3>
-        <a href={`/teams/${of.id}`}>{of.name}</a> <span className="quiet">{of.kind === "team" ? "team" : "farm route"} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
+        <a href={`/${of.kind === "collection" ? "collections" : "teams"}/${of.id}`}>{of.name}</a> <span className="quiet">{KINDS[of.kind]} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
       </h3>
       <ul>
         {of.reports.map((it, at) => (

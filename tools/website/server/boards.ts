@@ -5,7 +5,7 @@ import type { Overall, OverallBoard } from "../src/leaderboard/overall.ts";
 import { answers } from "./answers.ts";
 import { theGame } from "./game.ts";
 import { knownFor, namesOfKnown } from "./known.ts";
-import { boardOf, foundIn, placesOf, sums, testedTeam } from "./leaderboard.ts";
+import { aboutTeams, boardOf, foundIn, placesOf, sums, testedTeam } from "./leaderboard.ts";
 import { measuredFor, oursIn, overallOf, standings, wantedIn, type Standing } from "./overall.ts";
 import type { Store } from "./store/open.ts";
 
@@ -67,4 +67,12 @@ export const wantedNow = async (store: Store): Promise<Set<string>> => wantedIn(
 export async function anyTeam(store: Store | null, id: string): Promise<unknown> {
   const { teams } = await measuredFor(await knownFor(await theGame()));
   return teams.get(id)?.team ?? (store && (await testedTeam(store, id)));
+}
+
+/** The same with its name, if it is a known one or somebody shares it. */
+export async function testedWithName(store: Store, id: string): Promise<{ team: unknown; name: string | null } | null> {
+  const own = (await measuredFor(await knownFor(await theGame()))).teams.get(id);
+  if (own) return own;
+  const team = await testedTeam(store, id);
+  return team ? { team, name: (await aboutTeams(store, [id])).get(id)?.shared?.name ?? null } : null;
 }

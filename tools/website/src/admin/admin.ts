@@ -82,7 +82,7 @@ export type Change = (typeof CHANGES)[number];
 /** Something shared that somebody has reported, or that is hidden. */
 export interface ReportedRow {
   id: string;
-  kind: "team" | "way";
+  kind: "team" | "way" | "collection";
   name: string;
   by: string;
   isHidden: boolean;

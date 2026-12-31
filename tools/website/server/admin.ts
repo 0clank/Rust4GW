@@ -11,7 +11,7 @@ import { checksIn } from "./checks.ts";
 import { dayOf } from "./counting.ts";
 import { sumOfRecordings } from "./recordings.ts";
 import type { Store } from "./store/open.ts";
-import { account, comment, commentReport, counted, kept, report, run, session, shared, tested, user } from "./store/tables.ts";
+import { account, collection, collectionReport, comment, commentReport, counted, kept, report, run, session, shared, tested, user } from "./store/tables.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -51,7 +51,7 @@ export async function overview(store: Store, span: number, { version, backups, h
   const from = new Date(`${days[0]!}T00:00:00Z`);
   const lately = new Date(now - WEEK);
   const day = sql<string>`to_char(${user.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
-  const [things, joined, ways, [users], [active], stored, [all], [reported], [said], [saidReported], [runs], [teams], waiting, recordings, size, backup] = await Promise.all([
+  const [things, joined, ways, [users], [active], stored, [all], [reported], [reportedCollections], [said], [saidReported], [runs], [teams], waiting, recordings, size, backup] = await Promise.all([
     store.select().from(counted).where(gte(counted.day, days[0]!)),
     store.select({ day, count: count() }).from(user).where(gte(user.createdAt, from)).groupBy(day),
     store.select({ by: account.providerId, count: countDistinct(account.userId) }).from(account).groupBy(account.providerId),
@@ -60,6 +60,7 @@ export async function overview(store: Store, span: number, { version, backups, h
     store.select({ kind: kept.kind, count: count() }).from(kept).where(and(inArray(kept.kind, ["team", "way"]), isNotNull(kept.value))).groupBy(kept.kind),
     store.select({ all: count(), hidden: sql<number>`count(*) filter (where ${shared.isHidden})`.mapWith(Number) }).from(shared),
     store.select({ count: countDistinct(report.sharedId) }).from(report),
+    store.select({ count: countDistinct(collectionReport.collectionId) }).from(collectionReport),
     store.select({ all: count(), hidden: sql<number>`count(*) filter (where ${comment.isHidden})`.mapWith(Number) }).from(comment),
     store.select({ count: countDistinct(commentReport.commentId) }).from(commentReport),
     store.select({ all: count(), current: sql<number>`count(*) filter (where ${run.version} = ${version})`.mapWith(Number) }).from(run),
@@ -105,7 +106,7 @@ export async function overview(store: Store, span: number, { version, backups, h
     api: most(api),
     users: { ...users!, active: active!.count, discord: by("discord"), password: by("credential") },
     stored: { teams: kinds("team"), ways: kinds("way") },
-    shared: { ...all!, reported: reported!.count },
+    shared: { ...all!, reported: reported!.count + reportedCollections!.count },
     comments: { ...said!, reported: saidReported!.count },
     recordings,
     simulation: { version, runs: runs!.all, current: runs!.current, teams: teams!.count, waiting: waiting.length, checks },
@@ -186,19 +187,25 @@ export async function changeUser(store: Store, me: string, { id, change }: z.inf
 
 /** What was reported and what is hidden, the latest report first. */
 export async function listReported(store: Store): Promise<ReportedRow[]> {
-  const [things, reports] = await Promise.all([
+  const [things, reports, collections, ofCollections] = await Promise.all([
     store
       .select({ id: shared.id, kind: shared.kind, name: shared.name, by: user.name, isHidden: shared.isHidden })
       .from(shared)
       .innerJoin(user, eq(user.id, shared.userId))
       .where(or(eq(shared.isHidden, true), sql`exists (select 1 from ${report} where ${report.sharedId} = ${shared.id})`)),
-    store.select({ sharedId: report.sharedId, by: user.name, why: report.why, at: report.createdAt }).from(report).innerJoin(user, eq(user.id, report.userId)).orderBy(desc(report.createdAt)),
+    store.select({ of: report.sharedId, by: user.name, why: report.why, at: report.createdAt }).from(report).innerJoin(user, eq(user.id, report.userId)).orderBy(desc(report.createdAt)),
+    store
+      .select({ id: collection.id, name: collection.name, by: user.name, isHidden: collection.isHidden })
+      .from(collection)
+      .innerJoin(user, eq(user.id, collection.userId))
+      .where(or(eq(collection.isHidden, true), sql`exists (select 1 from ${collectionReport} where ${collectionReport.collectionId} = ${collection.id})`)),
+    store.select({ of: collectionReport.collectionId, by: user.name, why: collectionReport.why, at: collectionReport.createdAt }).from(collectionReport).innerJoin(user, eq(user.id, collectionReport.userId)).orderBy(desc(collectionReport.createdAt)),
   ]);
-  const rows = things.map(({ kind, ...it }): ReportedRow => ({
-    ...it,
-    kind: kind as ReportedRow["kind"],
-    reports: reports.filter((one) => one.sharedId === it.id).map(({ by, why, at }) => ({ by, why, at: at.getTime() })),
-  }));
+  const withReports = (it: Omit<ReportedRow, "reports">, all: typeof reports): ReportedRow => ({ ...it, reports: all.filter((one) => one.of === it.id).map(({ by, why, at }) => ({ by, why, at: at.getTime() })) });
+  const rows = [
+    ...things.map(({ kind, ...it }) => withReports({ ...it, kind: kind as ReportedRow["kind"] }, reports)),
+    ...collections.map((it) => withReports({ ...it, kind: "collection" }, ofCollections)),
+  ];
   return rows.sort((a, b) => (b.reports[0]?.at ?? 0) - (a.reports[0]?.at ?? 0));
 }
 

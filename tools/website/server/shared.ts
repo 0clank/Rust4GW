@@ -32,10 +32,10 @@ export const reported = idOnly.extend({ why: z.string().trim().min(3).max(MOST_W
 
 /** Letters that cannot be seen, and those that turn the direction of a text around. */
 export const clean = (text: string) => text.replace(/[^\P{C}\n]/gu, "").trim();
-const lineOf = (text: string) => clean(text).replace(/\s+/g, " ").slice(0, MOST_NAME);
+export const lineOf = (text: string) => clean(text).replace(/\s+/g, " ").slice(0, MOST_NAME);
 
 /** Postgres cannot store this letter in JSON. */
-const withoutNull = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, it: unknown) => (typeof it === "string" ? it.replaceAll("\0", "") : it));
+export const withoutNull = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, it: unknown) => (typeof it === "string" ? it.replaceAll("\0", "") : it));
 
 const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
 export const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
@@ -82,7 +82,7 @@ export async function share(store: Store, game: Game, me: string, { kind, conten
   });
 }
 
-const STARS = sql<string | null>`avg(${rating.stars})`;
+export const STARS = sql<string | null>`avg(${rating.stars})`;
 /** The mean of all stars, as if two people more had given 3: one friend with 5 stars does not make it the best of all. */
 const SCORE = sql`(coalesce(sum(${rating.stars}), 0) + 6) / (count(${rating.stars}) + 2.0)`;
 

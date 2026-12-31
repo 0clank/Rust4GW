@@ -197,6 +197,65 @@ export const commentReport = pgTable(
   (it) => [primaryKey({ columns: [it.commentId, it.userId] }), index("comment_report_of_user").on(it.userId)],
 );
 
+/** Several teams together in one list that everybody can see, such as "Cheap teams for beginners". */
+export const collection = pgTable(
+  "collection",
+  {
+    /** The part of its address. */
+    id: text("id").primaryKey(),
+    userId: ofUser(),
+    name: text("name").notNull(),
+    note: text("note").notNull(),
+    /** An admin has taken it away. Then only the owner still sees it. */
+    isHidden: boolean("is_hidden").default(false).notNull(),
+    createdAt: time("created_at").defaultNow().notNull(),
+    changedAt: time("changed_at").defaultNow().notNull(),
+  },
+  (it) => [index("collection_of_user").on(it.userId)],
+);
+
+const ofCollection = () =>
+  text("collection_id")
+    .notNull()
+    .references(() => collection.id, { onDelete: "cascade" });
+
+export const collectionTeam = pgTable(
+  "collection_team",
+  {
+    id: text("id").primaryKey(),
+    collectionId: ofCollection(),
+    /** One that somebody shares. It is gone from here once they take it back. */
+    sharedId: text("shared_id").references(() => shared.id, { onDelete: "cascade" }),
+    /** One of a leaderboard: what `idOfTeam` calls it. A leaderboard forgets teams, so all of it is in `content`, as the build editor reads it. */
+    testedId: text("tested_id"),
+    content: jsonb("content"),
+    /** The first one has the lowest number. */
+    place: integer("place").notNull(),
+    /** Of whoever has made the collection. */
+    note: text("note").notNull(),
+  },
+  (it) => [uniqueIndex("collection_team_shared").on(it.collectionId, it.sharedId), index("collection_with_shared").on(it.sharedId)],
+);
+
+/** Somebody wants to find it again. */
+export const collectionSaved = pgTable(
+  "collection_saved",
+  { collectionId: ofCollection(), userId: ofUser() },
+  (it) => [primaryKey({ columns: [it.collectionId, it.userId] }), index("collection_saved_by").on(it.userId)],
+);
+
+/** The same as `report`, for a collection. */
+export const collectionReport = pgTable(
+  "collection_report",
+  {
+    collectionId: ofCollection(),
+    userId: ofUser(),
+    why: text("why").notNull(),
+    createdAt: time("created_at").defaultNow().notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.collectionId, it.userId] }), index("collection_report_of_user").on(it.userId)],
+);
+
 /** A team that visitors have simulated, without any name. */
 export const tested = pgTable("tested", {
   /** Made of how it plays, so that the same team is only here once. */
