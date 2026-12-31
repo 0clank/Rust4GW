@@ -29,7 +29,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 | EotN | 30 | they are part of the quests | nothing |
 | Nightfall | 69 | 17 | the choice of the second profession |
 | Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
-| Factions | 28 | 5 | the second profession, "To Zen Daijun", and most of the story after "Closer to the Stars" |
+| Factions | 28 | 7 | the second profession, "To Zen Daijun", and most of the story after "Closer to the Stars" |
 
 - The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
   `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.

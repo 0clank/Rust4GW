@@ -35,6 +35,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Vizunah Square | hard | won in 92 of 150 runs, after about 22:29 | 23:15, and before that lost at the third place after 26:15 |
 | Raisu Palace | hard | won in 314 of 400 runs, after about 13:25 | 12:04, by hand |
 | Raisu Palace | normal | won in 59 of 60 runs, after about 10:52 | not yet |
+| Tahnnakai Temple | hard | won in 82 of 100 runs, after about 14:48 | 12:14, by hand |
+| Tahnnakai Temple | normal | won in 60 of 60 runs, after about 11:49 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -146,7 +148,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 3. Write both files, and name in `sources` what is from where. `cargo test -p mcp missions` checks them.
 4. Simulate it with the team of the recording, and compare the times of the steps.
 
-## How the six play out
+## How the seven play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -171,11 +173,19 @@ The wiki does not say what happens to skills that were recharging. Here they are
   each open portal every 20 s, for ever, so the bot runs over the bridge without fighting. Acid traps lie on the way to the
   last corridor. Master Togo and Mhenlo must live, and in 69 of the 86 lost runs Talon had not closed his gates, mostly because he had died. So the
   bot pulls two groups back into the first room there, and attacks the elementalists first.
+- **Tahnnakai Temple**: a boss in each of the first seven rooms holds a soul. Once it is dead the soul appears, waits 4 s and walks to the door of the
+  next room. When somebody of the party is there too it speaks, casts Passage to Tahnnakai for 3 s, and the door opens. Some doors have a second one
+  behind them, which opens 1.1 s later. There are 10 minutes for the first soul and 4 more for each one that is free. In the last room only those on
+  the island in the middle have to die, and Vizu is free. Master Togo and Mhenlo must live. The bot runs up to where the first foes notice it and
+  back, so that they come a few at a time, and only then goes for the boss. When Master Togo or Mhenlo burns beside it, it leads them out of the fire
+  (`lead_out`). 10 of the 18 lost runs ended in the last room.
 
 ## What is still missing
 
 - In Raisu Palace, where the parts of Argo, Nika, Cynn and Panaku begin, and what comes out of the first portals without Talon Silverwing, are
   guesses. Only Talon and Danika were recorded that far. Its `sources` name them all.
+- In Tahnnakai Temple, from how far away a soul sees the party and speaks, when Master Togo and Mhenlo come along, and why four rangers on the rim of the
+  last room run to the middle, are guesses. Its `sources` name them.
 - In 1 of 400 simulated runs of Raisu Palace the fight with a monk in a doorway never ended: nobody hit it from where they stood, it
   healed itself, and the bot did not go nearer, because it was within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.
