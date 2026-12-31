@@ -138,8 +138,7 @@ As of 26 December 2026, commit `1f39957`. That repository has no licence, so its
 What is known about these 39:
 
 - They cannot be simulated, because nobody has recorded their foes. A test checks that the party finds a way to each place, on the ground from
-  the files of the game (`apps/mcp/src/mission_ways.rs`). For Gate of Pain, Gate of Madness, Ruins of Morah and Grand Court of Sebelkeh that
-  ground is not known.
+  the files of the game (`apps/mcp/src/mission_ways.rs`).
 - Most missions of Nightfall let the party in only with a certain hero. The bot brings it (`party.needs`), if the character has it.
 - The bonus is part of most bots, as `optional` steps. Ice Caves of Sorrow, Iron Mines of Moladune, Thunderhead Keep, Ring of Fire, Abaddon's
   Mouth, Hell's Precipice and Tihark Orchard leave it out.

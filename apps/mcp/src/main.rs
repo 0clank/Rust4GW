@@ -30,6 +30,7 @@ mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
+mcp ground-maps [FOLDER]
 mcp find-ground GW_DAT ROUTES
 mcp way FROM TO
 mcp ways ROUTES [FOLDER]
@@ -55,13 +56,15 @@ mcp simulated [N]
                adds it. --all takes all that are not in yet. --again forgets what it knew from recordings and reads all of
                them again, for after an update. Without any of them it shows what is known and what is missing.
                Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
-  ground       reads the ground and the heights of all maps from the file Gw.dat of the game, and shows how it fits to what was
+  ground       reads all ground and its heights from the file Gw.dat of the game, and shows how it fits to what was
                recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
                ground stays. For the first time, and after the game has changed. FOLDER as above
+  ground-maps  writes to world/ground.db anew which map has which ground, by the list
+               crates/gw-record/src/landscape/maps.txt. After that has changed. Gw.dat is not needed. FOLDER as above
   find-ground  looks in the file Gw.dat for the ground of maps whose file nobody knows: that on which all points are where our bots
                walk. ROUTES is the file with them, tools/website/src/community/bots.json. It also lists all files with the
                maps that they name. Nothing is saved: what it finds belongs into
-               crates/gw-record/src/landscape/maps.txt, and then `ground` reads it
+               crates/gw-record/src/landscape/maps.txt, and then `ground-maps` takes it from there
   way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
                LIONS_ARCH or \"Bukdek Byway\". The game is not needed
   ways         finds the way around all walls between the places of our bots, as the walker goes it, and prints it for the
@@ -103,6 +106,7 @@ enum Task {
     World(PathBuf, Which, bool),
     /// From this file, and whether it is saved.
     Ground(PathBuf, PathBuf, bool),
+    GroundMaps(PathBuf),
     /// From this file, by the points of our bots in the other one.
     FindGround(PathBuf, PathBuf),
     Way(String, String),
@@ -142,6 +146,13 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "ground" {
         return ground_task(arguments);
+    }
+    if name == "ground-maps" {
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        return arguments
+            .next()
+            .is_none()
+            .then_some(Task::GroundMaps(folder));
     }
     if name == "find-ground" {
         let task = Task::FindGround(arguments.next()?.into(), arguments.next()?.into());
@@ -284,6 +295,9 @@ fn main() -> ExitCode {
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Ground(folder, archive, is_saved) => landscape::load(&folder, &archive, is_saved)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::GroundMaps(folder) => landscape::place(&folder)
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::FindGround(archive, routes) => points::of_routes(&routes)

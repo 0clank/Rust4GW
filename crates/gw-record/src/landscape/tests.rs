@@ -355,14 +355,14 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
     let said = home.load(archive(WAJJUN, &packed(&map_file()), true), true);
     let said = said.unwrap();
     assert!(
-        said.contains("3 maps with 1 landscapes and 3 pieces"),
+        said.contains("3 maps, 0 missions apart from their outposts, 1 landscapes and 3 pieces"),
         "{said}"
     );
     // The other files are not in it
     assert!(said.contains("Left out: "), "{said}");
     assert!(!said.contains("units large"), "{said}");
 
-    let ground = world::ground(&home.0, 239).unwrap().unwrap();
+    let ground = world::ground(&home.0, 239, false).unwrap().unwrap();
     assert_eq!(
         ground.pieces,
         [
@@ -374,10 +374,10 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
     // Beside each other, and the bridge through the open portal
     assert_eq!(ground.links, [(0, 1), (1, 2)]);
     assert_eq!(ground.exits, [(300, -40), (700, 800)]);
-    assert_eq!(world::ground(&home.0, 81).unwrap(), None);
+    assert_eq!(world::ground(&home.0, 81, false).unwrap(), None);
 
     // The same heights as those of the file, of which every second one is kept
-    let heights = world::heights(&home.0, 239).unwrap().unwrap();
+    let heights = world::heights(&home.0, 239, false).unwrap().unwrap();
     let file = map_file::read(&map_file()).unwrap();
     assert_eq!((heights.west, heights.north), (file.west, file.north));
     let kept: Vec<f32> = file
@@ -388,7 +388,7 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
         .flat_map(|row| row.iter().step_by(2).map(|it| it.round()))
         .collect();
     assert_eq!((heights.apart, heights.points), (192.0, kept));
-    assert_eq!(world::heights(&home.0, 81).unwrap(), None);
+    assert_eq!(world::heights(&home.0, 81, false).unwrap(), None);
 
     let place = "SELECT map, landscape, continent, left, top, right, bottom, west, north FROM map_place WHERE map = 239";
     let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
@@ -411,18 +411,21 @@ fn the_file_of_a_map_is_found_by_points_on_its_ground() {
         (150.0, -1500.0),
         (500.0, -1500.0),
     ];
-    // The third level of Heart of the Shiverpeaks, whose file nobody knows. Gate of Madness has the ground of its outpost
-    let maps = [(609, false), (239, false), (495, false)];
+    // The first level of Rragar's Menagerie, whose file nobody knows. Gate of Madness has another ground than its outpost
+    let maps = [(573, false), (239, false), (495, false), (495, true)];
     let points = maps.map(|map| (map, points.clone())).into();
     let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &points).unwrap();
     assert!(
-        said.contains("(609), 4 points\n  0x265ef: 3 on its 3 pieces"),
+        said.contains("(573), 4 points\n  0x265ef: 3 on its 3 pieces"),
         "{said}"
     );
     assert!(!said.contains("(239)"), "{said}");
-    let mission =
-        "Gate of Madness (495), 4 points, 0 on 0x3452b of the list\n  0x265ef: 3 on its 3 pieces";
-    assert!(said.contains(mission), "{said}");
+    for (part, file) in [("", "0x34bf9"), (", outpost", "0x3452b")] {
+        let line = format!(
+            "Gate of Madness (495){part}, 4 points, 0 on {file} of the list\n  0x265ef: 3 on its"
+        );
+        assert!(said.contains(&line), "{said}");
+    }
 
     let other = archive(WAJJUN, b"ffna", false);
     assert!(find::find_in(Archive::new(Cursor::new(other)).unwrap(), &points).is_err());
@@ -445,13 +448,107 @@ fn a_dungeon_has_ground_and_no_place_on_the_world_map() {
     let said = home
         .load(archive(0xF652, &map_file(), false), true)
         .unwrap();
-    assert!(said.contains("1 maps with 1 landscapes"), "{said}");
+    assert!(
+        said.contains("1 maps, 0 missions apart from their outposts, 1 landscapes"),
+        "{said}"
+    );
     assert!(!said.contains("units large"), "{said}");
-    assert!(world::ground(&home.0, 34).unwrap().is_some());
+    assert!(world::ground(&home.0, 34, false).unwrap().is_some());
     let place = "SELECT count(*) FROM map_place WHERE map = 34 AND continent IS NULL AND left IS NULL AND west = -9600";
     let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
     let count: u32 = db.query_row(place, [], |row| row.get(0)).unwrap();
     assert_eq!(count, 1);
+}
+
+#[test]
+fn a_mission_has_the_number_of_its_outpost_and_can_have_another_ground() {
+    // Gate of Madness is played in the Depths of Madness (466), and its outpost is at the Gate of Torment
+    let home = Home::new("mission");
+    let said = home.load(archive(0x34BF9, &map_file(), false), true);
+    let said = said.unwrap();
+    assert!(
+        said.contains("1 maps, 1 missions apart from their outposts"),
+        "{said}"
+    );
+    let known = |map: u32, is_mission: bool| {
+        let ground = world::ground(&home.0, map, is_mission).unwrap().is_some();
+        let heights = world::heights(&home.0, map, is_mission).unwrap().is_some();
+        assert_eq!(ground, heights);
+        ground
+    };
+    assert!(known(495, true) && known(466, false) && known(466, true));
+    // The ground of the outpost is not in this file
+    assert!(!known(495, false));
+    assert!(world::is_apart(495) && !world::is_apart(466));
+
+    let sql =
+        "SELECT (SELECT group_concat(map) FROM map_place), map, landscape FROM mission_ground";
+    let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
+    let row: (String, u32, u32) = db
+        .query_row(sql, [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap();
+    assert_eq!(row, ("466".into(), 495, 0x34BF9));
+}
+
+#[test]
+fn ground_of_which_nobody_knows_the_map_is_kept_too() {
+    const UNKNOWN: u32 = 0x12345;
+    let home = Home::new("unknown");
+    let file = archive(UNKNOWN, &map_file(), false);
+    let said = home.load(file.clone(), true).unwrap();
+    assert!(
+        said.contains("0 maps, 0 missions apart from their outposts, 1 landscapes"),
+        "{said}"
+    );
+    assert_eq!(
+        store::edges(&home.0).unwrap(),
+        [(UNKNOWN, [-9600.0, -26112.0, 33408.0, 26112.0])].into()
+    );
+    let said = load_props_from(&home.0, Archive::new(Cursor::new(file)).unwrap()).unwrap();
+    assert!(said.contains("2 boxes on 1 landscapes"), "{said}");
+}
+
+#[test]
+fn which_map_has_which_ground_can_be_written_anew_without_the_game() {
+    let home = Home::new("places");
+    // There is nothing to say it about
+    assert!(place(&home.0).is_err());
+    home.load(archive(0x34BF9, &map_file(), false), true)
+        .unwrap();
+    let first = fs::read(home.0.join("world/ground.db")).unwrap();
+    let db = || rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
+    // As from an older list
+    let old = "UPDATE map_place SET map = 1; DROP TABLE mission_ground";
+    db().execute_batch(old).unwrap();
+    let said = place(&home.0).unwrap();
+    assert!(said.contains("1 maps, 1 missions"), "{said}");
+    assert!(said.contains("Wajjun Bazaar (239)"), "{said}");
+    let sql = "SELECT (SELECT map FROM map_place), (SELECT map FROM mission_ground), (SELECT count(*) FROM landscape)";
+    let row: [u32; 3] = db()
+        .query_row(sql, [], |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]))
+        .unwrap();
+    assert_eq!(row, [466, 495, 1]);
+    // It is as large as before
+    let size = fs::metadata(home.0.join("world/ground.db")).unwrap().len();
+    assert_eq!(size, first.len() as u64);
+}
+
+/// Whoever changes the list has to run `mcp ground-maps` after it.
+#[test]
+fn the_database_says_the_same_as_the_list() {
+    let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let edges = store::edges(&home).unwrap();
+    let mut expected: Vec<_> = places(|file| edges.get(&file).copied())
+        .iter()
+        .map(|it| (it.placed.is_mission, it.placed.map.0, it.placed.landscape))
+        .collect();
+    expected.sort_unstable();
+    let db = rusqlite::Connection::open(home.join("world/ground.db")).unwrap();
+    let sql = "SELECT 0, map, landscape FROM map_place UNION ALL SELECT 1, map, landscape FROM mission_ground ORDER BY 1, 2";
+    let mut rows = db.prepare(sql).unwrap();
+    let rows = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)));
+    let rows: Vec<(bool, u32, u32)> = rows.unwrap().map(Result::unwrap).collect();
+    assert_eq!(rows, expected);
 }
 
 #[test]
@@ -478,7 +575,7 @@ fn recorded_ground_stays_and_is_compared() {
     let first = fs::read(home.0.join("world/ground.db")).unwrap();
     home.load(archive, true).unwrap();
     assert_eq!(fs::read(home.0.join("world/ground.db")).unwrap(), first);
-    let ground = world::ground(&home.0, 239).unwrap().unwrap();
+    let ground = world::ground(&home.0, 239, false).unwrap().unwrap();
     assert_eq!(ground.pieces.len(), 2);
     assert_eq!(ground.pieces[1].1, [5000, 0, 1]);
 }
@@ -562,11 +659,11 @@ fn the_points_where_a_player_comes_in_are_shown() {
 fn what_blocks_the_view_is_read_where_it_stands() {
     let home = Home::new("props");
     let archive = Archive::new(Cursor::new(archive(WAJJUN, &packed(&map_file()), true))).unwrap();
-    assert_eq!(world::props(&home.0, 239).unwrap(), None);
+    assert_eq!(world::props(&home.0, 239, false).unwrap(), None);
     let said = load_props_from(&home.0, archive).unwrap();
     assert!(said.contains("2 boxes on 1 landscapes"), "{said}");
 
-    let boxes = world::props(&home.0, 239).unwrap().unwrap();
+    let boxes = world::props(&home.0, 239, false).unwrap().unwrap();
     let is_in = |[x, y, height]: [f32; 3]| {
         let is_in = |sides: &Vec<Side>| {
             let mut sides = sides.iter();
@@ -589,7 +686,7 @@ fn what_blocks_the_view_is_read_where_it_stands() {
     ] {
         assert_eq!(is_in(outside), [false, false], "{outside:?}");
     }
-    assert_eq!(world::props(&home.0, 81).unwrap(), None);
+    assert_eq!(world::props(&home.0, 81, false).unwrap(), None);
 
     // The rows can be read as they are: where the middle is, and the whole size
     let db = rusqlite::Connection::open(home.0.join("world/props.db")).unwrap();

@@ -570,22 +570,29 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
     Ok(paths)
 }
 
-/// The walkable ground of a map: that of a recording, or else that from the files of the game.
-pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
+/// The walkable ground of a map: that of a recording, or else that from the files of the game. With `is_mission` that of the
+/// mission with this number, because some have another ground than their outpost.
+pub fn ground(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Ground>> {
     match maps::ground(&*db::read(home)?, map).said()? {
         Some(ground) => Ok(Some(ground)),
-        None => landscape::ground(home, map),
+        None => landscape::ground(home, map, is_mission),
     }
 }
 
-/// How high the terrain of a map is. `None` if nobody knows.
-pub fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
-    landscape::heights(home, map)
+/// Whether the mission with this number has another ground than its outpost.
+pub fn is_apart(map: u32) -> bool {
+    landscape::file_of(map, true) != landscape::file_of(map, false)
 }
 
-/// The blocks that stand in the way of the view on a map. `None` if nobody has read them with `mcp props` yet.
-pub fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<BlockSide>>>> {
-    landscape::props(home, map)
+/// How high the terrain of a map is, or that of the mission with this number. `None` if nobody knows.
+pub fn heights(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Heights>> {
+    landscape::heights(home, map, is_mission)
+}
+
+/// The blocks that stand in the way of the view on a map, or in the mission with this number. `None` if nobody has read them with
+/// `mcp props` yet.
+pub fn props(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Vec<Vec<BlockSide>>>> {
+    landscape::props(home, map, is_mission)
 }
 
 /// The levels of the ground of a map that recordings show closed, such as doors.
@@ -594,9 +601,10 @@ pub fn doors(home: &Path, map: u32) -> Answer<Vec<u32>> {
     db::all(&*db::read(home)?, sql, [map], |row| row.get(0)).said()
 }
 
-/// Where the resurrection shrines of a map are. Empty if none are known, which does not mean that it has none.
-pub fn shrines(home: &Path, map: u32) -> Answer<Vec<[i32; 2]>> {
-    let Some(file) = landscape::file_of(map) else {
+/// Where the resurrection shrines on the ground of a map are, or on that of the mission with this number. Empty if none are known,
+/// which does not mean that it has none.
+pub fn shrines(home: &Path, map: u32, is_mission: bool) -> Answer<Vec<[i32; 2]>> {
+    let Some(file) = landscape::file_of(map, is_mission) else {
         return Ok(Vec::new());
     };
     let sql = "SELECT x, y FROM shrine WHERE landscape = ? ORDER BY x, y";

@@ -15,13 +15,14 @@ use gw_json::format::{Play, StepPlay};
 use gw_json::{Action, ActionKind, Content, read_file};
 use gw_record::world;
 
-use crate::ways::{GROUND_UNKNOWN, PLAYED_IN};
-
 /// Where the game puts the party without a way on foot: the first place after it.
 const BROUGHT_TO: [(&str, Position); 1] = [
     // https://wiki.guildwars.com/wiki/Aurora_Glade: to the Henge of Denravi, once all crystals are attuned
     ("aurora_glade", Position::new(6_785.0, -12_243.0)),
 ];
+
+/// Its file is known, and still has to be read from `Gw.dat`.
+const NOT_READ_YET: &str = "grand_court_of_sebelkeh";
 
 fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -88,12 +89,10 @@ fn bots_of_missions_get_to_all_their_places() {
     let mut wrong = Vec::new();
     let mut checked = 0;
     for (name, (map, actions)) in missions() {
-        if GROUND_UNKNOWN.contains(&name.as_str()) {
+        if name == NOT_READ_YET {
             continue;
         }
-        let elsewhere = PLAYED_IN.iter().find(|(mission, _)| *mission == name);
-        let map = elsewhere.map_or(map.0, |(_, map)| *map);
-        let ground = world::ground(&home(), map).unwrap();
+        let ground = world::ground(&home(), map.0, true).unwrap();
         let ground = ground.unwrap_or_else(|| panic!("{name}: the ground of {map} is missing"));
         let ground = WalkMap::new(&gw_simulate::walkable(&ground));
         let mut last = None;
@@ -131,14 +130,15 @@ const FROM_THE_ORIGINAL: (MapId, Position) = (MapId(647), Position::new(-16_740.
 
 /// The files of these maps do not have the doors to the next level, or in Secure the Refuge the way out, and most of them no exit
 /// at all. So only the way to the door can be checked. All other maps have their exits.
-const WITHOUT_DOORS: [u32; 8] = [
+const WITHOUT_DOORS: [u32; 12] = [
     420, // Secure the Refuge
     581, // Shards of Orr, level 1
     604, // Vloxen Excavations, level 1
-    607, // Heart of the Shiverpeaks, level 1
+    607, 608, // Heart of the Shiverpeaks, levels 1 and 2
     625, // Battledepths
     655, 656, // A Gate Too Far, levels 1 and 2
-    670, // Destruction's Depths, level 1
+    661, 662, // Finding the Bloodstone, levels 1 and 2
+    670, 671, // Destruction's Depths, levels 1 and 2
 ];
 /// Whoever is this close to a door goes through it.
 // EXIT_RADIUS in pathing of gw-engine
@@ -194,7 +194,7 @@ fn steps_of_the_campaigns_get_to_all_their_places() {
     let mut grounds = HashMap::new();
     let mut ground = |map: MapId| {
         let known = grounds.entry(map).or_insert_with(|| {
-            let ground = world::ground(&home(), map.0).unwrap()?;
+            let ground = world::ground(&home(), map.0, false).unwrap()?;
             let exits = ground.exits.iter();
             let exits = exits.map(|&(x, y)| Position::new(x as f32, y as f32));
             Some(Rc::new((

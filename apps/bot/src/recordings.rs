@@ -163,7 +163,7 @@ pub fn caught<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
 
 fn ground_of(home: &Path, scene: &Scene) -> Ground {
     let way: Vec<_> = scene.way().collect();
-    match Landscape::known(home, scene.map, &way) {
+    match Landscape::known(home, scene.map, false, &way) {
         Some(picture) => Ground {
             sighted: scene.sighted(&picture),
             picture: Arc::new(picture),

@@ -15,34 +15,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::points::{Doing, Leg, Route, read_routes};
 
-/// Missions that are played on the ground of an area nearby: under the ID of these, the files have only that of the outpost.
-/// Found by the places in the bots, which are all on it.
-pub const PLAYED_IN: [(&str, u32); 7] = [
-    // Garden of Seborhin
-    ("tihark_orchard", 394),
-    // Wilderness of Bahdza
-    ("dzagonur_bastion", 404),
-    // Dejarin Estate
-    ("kodonur_crossroads", 379),
-    // Gandara, the Moon Fortress
-    ("consulate_docks", 382),
-    // The Sulfurous Wastes
-    ("gate_of_desolation", 444),
-    // Fahranur, the First City
-    ("jokanur_diggings", 481),
-    // Lahtenda Bog
-    ("blacktide_den", 484),
-];
-
-/// Only the ground of their outposts is known, and none of another map fits.
-pub const GROUND_UNKNOWN: [&str; 5] = [
-    "gate_of_madness",
-    "gate_of_pain",
-    "grand_court_of_sebelkeh",
-    "ruins_of_morah",
-    "sunspear_armor",
-];
-
 /// So far from the last place on foot the exit can be. The walker looks for one up to 2,500 away: EXIT_RANGE in stay.rs of gw-engine.
 const ON_FOOT: f32 = 3_000.0;
 /// Whoever is this close to an exit can go through it at any moment, also after a talk with somebody who stands beside it.
@@ -60,9 +32,9 @@ const STRAIGHT: f32 = 10.0;
 /// The way on one map.
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct Walked {
-    /// The map with its ground, if it is another one than that of the route. 0: the ground is not known.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub on: Option<u32>,
+    /// Whether it is a mission with another ground than its outpost, which has the same number.
+    #[serde(rename = "mission", skip_serializing_if = "std::ops::Not::not")]
+    pub is_apart: bool,
     /// Whether it begins where the player comes in, and not at the first place of the bot.
     #[serde(rename = "in", skip_serializing_if = "std::ops::Not::not")]
     pub comes_in: bool,
@@ -152,20 +124,11 @@ fn of_leg(
     };
     let mission = route.file.strip_prefix("missions/").filter(|_| !leg.town);
     let mission = mission.and_then(|it| it.rsplit('/').next());
-    let elsewhere = PLAYED_IN.iter().find(|(it, _)| Some(*it) == mission);
-    let map = elsewhere.map_or(leg.map, |(_, map)| *map);
-    let is_known = !mission.is_some_and(|it| GROUND_UNKNOWN.contains(&it));
-    let ground = if is_known {
-        world::ground(home, map)?
-    } else {
-        None
-    };
-    let on = if ground.is_none() {
-        Some(0)
-    } else {
-        elsewhere.map(|(_, map)| *map)
-    };
-    let exits = ground.as_ref().map(|it| exits_of(it, MapId(map)));
+    let is_apart = mission.is_some() && world::is_apart(leg.map);
+    let ground = world::ground(home, leg.map, is_apart)?;
+    // Those in the list are those of the outpost
+    let listed = (!is_apart).then_some(MapId(leg.map));
+    let exits = ground.as_ref().map(|it| exits_of(it, listed));
     let way_in = match before {
         Some(before) => way_in(before, leg)
             .or_else(|| unlisted_way_in(before, *first, exits.as_deref().unwrap_or_default())),
@@ -180,16 +143,17 @@ fn of_leg(
     let lines = lines.into_iter().map(without_straight);
     let lines = lines.map(|line| line.into_iter().map(rounded).collect());
     Ok(Some(Walked {
-        on,
+        is_apart,
         comes_in: way_in.is_some(),
         lines: lines.collect(),
     }))
 }
 
-fn exits_of(ground: &Ground, map: MapId) -> Vec<Position> {
+fn exits_of(ground: &Ground, listed: Option<MapId>) -> Vec<Position> {
     let on_ground = ground.exits.iter();
     let on_ground = on_ground.map(|&(x, y)| Position::new(x as f32, y as f32));
-    let listed = connections::exits(map).map(|exit| exit.at);
+    let listed = listed.into_iter().flat_map(connections::exits);
+    let listed = listed.map(|exit| exit.at);
     on_ground.chain(listed).collect()
 }
 
@@ -303,7 +267,7 @@ mod tests {
 
     /// From one corner to the next every 50 units, there has to be ground.
     fn is_on_ground(map: u32, line: &[(i32, i32)]) -> bool {
-        let ground = world::ground(&home(), map).unwrap().unwrap();
+        let ground = world::ground(&home(), map, false).unwrap().unwrap();
         let ground = WalkMap::new(&gw_simulate::walkable(&ground));
         line.windows(2).all(|two| {
             let [from, to] = [two[0], two[1]].map(|(x, y)| Position::new(x as f32, y as f32));
@@ -333,7 +297,7 @@ mod tests {
             panic!("{legs:?}")
         };
         assert!(way.comes_in);
-        assert_eq!(way.on, None);
+        assert!(!way.is_apart);
         let [line] = &way.lines[..] else {
             panic!("{way:?}")
         };
@@ -376,17 +340,21 @@ mod tests {
 
     #[test]
     fn a_mission_is_shown_on_the_ground_that_it_is_played_on() {
-        let [first, last] = [("walk", -10646, -4565), ("walk", -10000, -4565)];
-        let on = |file: &str| {
-            walked(file, &[(428, false, &[first, last])])[0]
-                .as_ref()
-                .unwrap()
-                .on
+        let is_apart = |file: &str, map: u32, town: bool, at: [(i32, i32); 2]| {
+            let steps = at.map(|(x, y)| ("walk", x, y));
+            let legs = walked(file, &[(map, town, &steps)]);
+            let way = legs[0].as_ref().unwrap();
+            assert_eq!(way.lines.len(), 1, "{file}");
+            way.is_apart
         };
-        // Garden of Seborhin
-        assert_eq!(on("missions/tihark_orchard"), Some(394));
-        // Only its outpost is known
-        assert_eq!(on("missions/ruins_of_morah"), Some(0));
+        // Garden of Seborhin, on which the outpost is not
+        let way = [(-10646, -4565), (-10000, -4565)];
+        assert!(is_apart("missions/tihark_orchard", 428, false, way));
+        // In the ruins, and beside Captain Mehhan in their outpost. Both have the same number
+        let way = [(-4414, -6307), (-2494, -5438)];
+        assert!(is_apart("missions/ruins_of_morah", 480, false, way));
+        let way = [(-4758, 12996), (-4758, 12900)];
+        assert!(!is_apart("missions/ruins_of_morah", 480, true, way));
     }
 
     #[test]

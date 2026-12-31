@@ -42,7 +42,8 @@ fn playable(
     let normal = missions::of_map(home, id, false)?;
     let hard = missions::of_map(home, id, true)?;
     let has_way_in = hard.is_some() || connections::exits(id).next().is_some();
-    if !has_way_in || world::ground(home, id.0)?.is_none() {
+    let is_mission = normal.is_some() || hard.is_some();
+    if !has_way_in || world::ground(home, id.0, is_mission)?.is_none() {
         return Ok(None);
     }
     let Some(seen) = world::map(home, id.0)? else {
@@ -54,7 +55,7 @@ fn playable(
     for leg in legs.iter().skip(1) {
         match (
             world::map(home, leg.map.0)?,
-            world::ground(home, leg.map.0)?,
+            world::ground(home, leg.map.0, false)?,
         ) {
             (Some(seen), Some(_)) => later.push(seen),
             _ => return Ok(None),

@@ -73,8 +73,8 @@ pub enum MapNews {
     Failed(String),
 }
 
-/// The last pictures, for all clients.
-pub type Pictures = Arc<Mutex<VecDeque<Arc<Landscape>>>>;
+/// The last pictures, for all clients, each with whether it is of an outpost.
+pub type Pictures = Arc<Mutex<VecDeque<(bool, Arc<Landscape>)>>>;
 
 /// Looks at one game again and again.
 pub struct Lookout {
@@ -142,7 +142,8 @@ impl Lookout {
         }
         let at = player.position;
         if self.ground.is_none() && self.tries < TRIES {
-            self.ground = self.find_ground(game, map.id, at, now)?;
+            let is_outpost = map.instance != Instance::Explorable;
+            self.ground = self.find_ground(game, map.id, is_outpost, at, now)?;
             if self.ground.is_some() {
                 news.push(MapNews::Ground(self.ground.clone()));
             }
@@ -213,21 +214,23 @@ impl Lookout {
         &mut self,
         game: &dyn Game,
         map: MapId,
+        is_outpost: bool,
         at: Position,
         now: Duration,
     ) -> Result<Option<Arc<Landscape>>> {
-        let fits = |picture: &&Arc<Landscape>| {
+        let fits = |(of_outpost, picture): &&(bool, Arc<Landscape>)| {
             let on_it = |square: &Position| square.distance_to(at) < 1_000.;
-            picture.map == map && picture.squares().iter().any(on_it)
+            // A mission has the number of its outpost, and can have another ground
+            (picture.map, *of_outpost) == (map, is_outpost) && picture.squares().iter().any(on_it)
         };
         // Whatever happened to another thread, the pictures in there are whole
         let kept = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(picture) = kept.iter().find(fits) {
+        if let Some((_, picture)) = kept.iter().find(fits) {
             return Ok(Some(picture.clone()));
         }
         drop(kept);
         let known = match self.tries {
-            0 => Landscape::known(&self.home, map, &[at]),
+            0 => Landscape::known(&self.home, map, is_outpost, &[at]),
             _ => None,
         };
         let picture = match known {
@@ -248,7 +251,7 @@ impl Lookout {
         };
         let picture = Arc::new(picture);
         let mut kept = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.push_front(picture.clone());
+        kept.push_front((is_outpost, picture.clone()));
         kept.truncate(PICTURES);
         Ok(Some(picture))
     }

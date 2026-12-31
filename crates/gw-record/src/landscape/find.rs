@@ -9,7 +9,7 @@ use std::path::Path;
 use gw_core::MapId;
 
 use super::archive::Archive;
-use super::{Answer, Landscape, STREAM, UNIT, arrivals, map_file, maps, name};
+use super::{Answer, Landscape, STREAM, UNIT, arrivals, listed, map_file, name, of};
 use crate::entry::Ground;
 
 /// How many of the best files are shown for each map.
@@ -58,7 +58,7 @@ pub(super) fn find_in<R: Read + Seek>(mut archive: Archive<R>, points: &Points) 
     let mut out = format!("{count} files with the ground of a map\n");
     for (at @ (map, is_outpost), points) in points {
         let mut fits = found.remove(at).unwrap_or_default();
-        let listed = maps().find(|it| it.map.0 == *map).map(|it| it.landscape);
+        let listed = of(*map, !is_outpost).map(|it| it.landscape);
         let on_it = listed.map(|file| {
             let fit = fits.iter().find(|it| it.file == file);
             (file, fit.map_or(0, |it| it.on))
@@ -98,7 +98,7 @@ fn about(
             let _ = write!(out, "; {what} {}", all.join(" "));
         }
     };
-    let listed = maps().filter(|it| it.landscape == file);
+    let listed = listed().filter(|it| it.landscape == file);
     say("listed", listed.map(|it| it.map.0.to_string()).collect());
     // Four digits are the number of a map: see `Arrival`
     let is_number = |name: &&String| name.len() == 4 && name.parse::<u32>().is_ok();

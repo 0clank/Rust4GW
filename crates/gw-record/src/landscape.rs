@@ -28,6 +28,8 @@ pub use props::Side;
 type Answer<T> = Result<T, String>;
 
 const MAPS: &str = include_str!("landscape/maps.txt");
+/// In the list, instead of a place.
+const MISSION: &str = "mission";
 /// Of the parts of a file, this one is the map.
 // PathingMapDataLoader.cpp: LoadPathingMapDataFromDAT
 const STREAM: u8 = 1;
@@ -42,6 +44,8 @@ struct Placed {
     pub place: Option<(Continent, WorldRectangle)>,
     /// Number of the file with its ground. Several maps can share one.
     pub landscape: u32,
+    /// Only for the mission. The outpost with the same number has another ground.
+    pub is_mission: bool,
 }
 
 /// The same with its edges in the west, south, east and north, in units of the game.
@@ -108,14 +112,26 @@ impl Landscape {
     }
 }
 
+/// Without the missions that have another ground than their outpost.
 fn maps() -> impl Iterator<Item = Placed> {
+    listed().filter(|placed| !placed.is_mission)
+}
+
+fn listed() -> impl Iterator<Item = Placed> {
     MAPS.lines().filter_map(placed)
+}
+
+/// Where the ground of a map is, or that of the mission with this number.
+fn of(map: u32, is_mission: bool) -> Option<Placed> {
+    let mission = listed().find(|placed| placed.is_mission && placed.map.0 == map);
+    let mission = mission.filter(|_| is_mission);
+    mission.or_else(|| maps().find(|placed| placed.map.0 == map))
 }
 
 fn placed(line: &str) -> Option<Placed> {
     let words: Vec<_> = line.split(' ').collect();
     let (map, place, file) = match words[..] {
-        [map, "-", file] => (map, None, file),
+        [map, "-" | MISSION, file] => (map, None, file),
         [map, continent, left, top, right, bottom, file] => {
             let rectangle = WorldRectangle {
                 left: left.parse().ok()?,
@@ -132,62 +148,84 @@ fn placed(line: &str) -> Option<Placed> {
         map: MapId(map.parse().ok()?),
         place,
         landscape: u32::from_str_radix(file.strip_prefix("0x")?, 16).ok()?,
+        is_mission: words[1] == MISSION,
     })
 }
 
 /// The ground of a map from `world/ground.db`. `None` if it is not in there.
-pub(crate) fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
-    match maps().find(|placed| placed.map.0 == map) {
+pub(crate) fn ground(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Ground>> {
+    match of(map, is_mission) {
         Some(placed) => store::ground(home, &placed),
         None => Ok(None),
     }
 }
 
 /// How high the terrain of a map is, from `world/ground.db`. `None` if it is not in there.
-pub(crate) fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
-    match maps().find(|placed| placed.map.0 == map) {
+pub(crate) fn heights(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Heights>> {
+    match of(map, is_mission) {
         Some(placed) => store::heights(home, &placed),
         None => Ok(None),
     }
 }
 
 /// What blocks the view on a map, from `world/props.db`. `None` if it is not in there.
-pub(crate) fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<Side>>>> {
-    match maps().find(|placed| placed.map.0 == map) {
+pub(crate) fn props(home: &Path, map: u32, is_mission: bool) -> Answer<Option<Vec<Vec<Side>>>> {
+    match of(map, is_mission) {
         Some(placed) => store::props(home, &placed),
         None => Ok(None),
     }
 }
 
 /// The number of the file with the ground of a map. `None` if it is not in the list.
-pub(crate) fn file_of(map: u32) -> Option<u32> {
-    let placed = maps().find(|placed| placed.map.0 == map)?;
-    Some(placed.landscape)
+pub(crate) fn file_of(map: u32, is_mission: bool) -> Option<u32> {
+    Some(of(map, is_mission)?.landscape)
 }
 
-/// Reads what blocks the view on all maps from `Gw.dat`, and writes it to `world/props.db` as simple boxes.
+/// The numbers of the files in the list, and then those of all others, of which most are no maps.
+fn files<R: Read + Seek>(archive: &Archive<R>) -> (BTreeSet<u32>, Vec<u32>) {
+    let known: BTreeSet<u32> = listed().map(|placed| placed.landscape).collect();
+    let mut others = archive.files(STREAM);
+    others.retain(|file| !known.contains(file));
+    (known, others)
+}
+
+/// The names of the maps with this ground.
+fn names_on(file: u32) -> String {
+    let names = listed().filter(|placed| placed.landscape == file);
+    let names: Vec<_> = names.map(|placed| name(placed.map)).collect();
+    names.join(", ")
+}
+
+/// Reads what blocks the view on all ground from `Gw.dat`, and writes it to `world/props.db` as simple boxes.
 pub fn load_props(home: &Path, archive: &Path) -> Answer<String> {
     load_props_from(home, Archive::<File>::open(archive)?)
 }
 
 fn load_props_from<R: Read + Seek>(home: &Path, mut archive: Archive<R>) -> Answer<String> {
-    let files: BTreeSet<u32> = maps().map(|placed| placed.landscape).collect();
+    let (known, others) = files(&archive);
     let mut props = Vec::new();
     let mut out = String::new();
-    for file in files {
+    let mut add = |file: u32, blocks: Vec<Vec<Side>>| {
+        let boxes = blocks.iter().flat_map(|block| boxes::around(block));
+        props.push((file, boxes.collect::<Vec<_>>()));
+    };
+    for file in known {
         let content = archive.file(file, STREAM);
         match content.and_then(|content| props::read(&content)) {
-            Ok(blocks) => {
-                let boxes = blocks.iter().flat_map(|block| boxes::around(block));
-                props.push((file, boxes.collect::<Vec<_>>()));
-            }
+            Ok(blocks) => add(file, blocks),
             Err(error) => {
-                let names = maps().filter(|placed| placed.landscape == file);
-                let names: Vec<_> = names.map(|placed| name(placed.map)).collect();
-                let _ = writeln!(out, "Left out: {}, because {error}", names.join(", "));
+                let _ = writeln!(out, "Left out: {}, because {error}", names_on(file));
             }
         }
     }
+    for file in others {
+        let content = archive.file(file, STREAM);
+        let content = content.ok().filter(|it| map_file::read(it).is_ok());
+        if let Some(Ok(blocks)) = content.map(|content| props::read(&content)) {
+            add(file, blocks);
+        }
+    }
+    props.sort_unstable_by_key(|(file, _)| *file);
     if props.is_empty() {
         return Err(format!("{out}Nothing could be read"));
     }
@@ -209,28 +247,33 @@ pub fn arrivals(archive: &Path, map: MapId) -> Answer<String> {
 
 fn arrivals_from<R: Read + Seek>(mut archive: Archive<R>, map: MapId) -> Answer<String> {
     let name = name(map);
-    let placed = maps().find(|placed| placed.map == map);
-    let placed = placed.ok_or_else(|| format!("the file of {name} is not known"))?;
-    let points = arrivals::read(&archive.file(placed.landscape, STREAM)?)?;
-    let mut out = format!("{} arrival points in {name}\n", points.len());
-    for point in points {
-        let arrivals::Arrival {
-            list,
-            name,
-            at,
-            direction,
-        } = point;
-        let (x, y) = (at.x, at.y);
-        let _ = writeln!(
-            out,
-            "  {name:4}  {x}, {y}  list {list}, direction {direction}"
-        );
+    let mut out = String::new();
+    for placed in listed().filter(|placed| placed.map == map) {
+        let points = arrivals::read(&archive.file(placed.landscape, STREAM)?)?;
+        let part = if placed.is_mission { ", mission" } else { "" };
+        let _ = writeln!(out, "{} arrival points in {name}{part}", points.len());
+        for point in points {
+            let arrivals::Arrival {
+                list,
+                name,
+                at,
+                direction,
+            } = point;
+            let (x, y) = (at.x, at.y);
+            let _ = writeln!(
+                out,
+                "  {name:4}  {x}, {y}  list {list}, direction {direction}"
+            );
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("the file of {name} is not known"));
     }
     Ok(out)
 }
 
-/// Reads the ground of all maps from `Gw.dat`, and says how it fits to that which was recorded. Only if `is_saved`, it is
-/// written to `world/ground.db`. What was recorded stays as it is.
+/// Reads all ground from `Gw.dat`, also that of which nobody knows the map, and says how it fits to that which was recorded. Only
+/// if `is_saved`, it is written to `world/ground.db`. What was recorded stays as it is.
 pub fn load(home: &Path, archive: &Path, is_saved: bool) -> Answer<String> {
     load_from(home, Archive::<File>::open(archive)?, is_saved)
 }
@@ -242,10 +285,8 @@ fn load_from<R: Read + Seek>(
 ) -> Answer<String> {
     let mut landscapes = BTreeMap::new();
     let mut failed: BTreeMap<u32, String> = BTreeMap::new();
-    for file in maps().map(|placed| placed.landscape) {
-        if landscapes.contains_key(&file) || failed.contains_key(&file) {
-            continue;
-        }
+    let (known, others) = files(&archive);
+    for file in known {
         let content = archive.file(file, STREAM);
         match content.and_then(|content| map_file::read(&content)) {
             Ok(landscape) => {
@@ -256,22 +297,25 @@ fn load_from<R: Read + Seek>(
             }
         }
     }
+    for file in others {
+        let content = archive.file(file, STREAM);
+        if let Ok(landscape) = content.and_then(|content| map_file::read(&content)) {
+            landscapes.insert(file, landscape);
+        }
+    }
     let mut out = String::new();
     for (map, recorded) in world::recorded_ground(home)? {
-        let placed = maps().find(|placed| placed.map.0 == map);
-        let found = placed.and_then(|placed| landscapes.get(&placed.landscape));
+        let found = of(map, true).and_then(|placed| landscapes.get(&placed.landscape));
         let compared = match found {
             Some(landscape) => compare(&recorded, landscape),
             None => "not found in Gw.dat".into(),
         };
         let _ = writeln!(out, "{}: {compared}", name(MapId(map)));
     }
-    let places = maps().filter_map(|placed| {
-        let it = landscapes.get(&placed.landscape)?;
-        let edges = [it.west, it.south, it.east, it.north];
-        Some(MapPlace { placed, edges })
+    let places = places(|file| {
+        let it = landscapes.get(&file)?;
+        Some([it.west, it.south, it.east, it.north])
     });
-    let places: Vec<_> = places.collect();
     for MapPlace { placed, edges } in &places {
         // The heights and the place on the world map have to be about the same area
         let Some((_, at)) = placed.place else {
@@ -297,14 +341,12 @@ fn load_from<R: Read + Seek>(
         }
     }
     for (file, error) in &failed {
-        let names = maps().filter(|placed| placed.landscape == *file);
-        let names: Vec<_> = names.map(|placed| name(placed.map)).collect();
-        let _ = writeln!(out, "Left out: {}, because {error}", names.join(", "));
+        let _ = writeln!(out, "Left out: {}, because {error}", names_on(*file));
     }
     let _ = writeln!(
         out,
-        "{} maps with {} landscapes and {} pieces of ground",
-        places.len(),
+        "{}, {} landscapes and {} pieces of ground",
+        count_of(&places),
         landscapes.len(),
         landscapes
             .values()
@@ -320,6 +362,40 @@ fn load_from<R: Read + Seek>(
         let _ = writeln!(out, "Saved. world/ground.db has {} KB", size / 1024);
     } else {
         let _ = writeln!(out, "Nothing is saved yet. Do the same with --save.");
+    }
+    Ok(out)
+}
+
+/// The maps and missions of the list whose ground is there, with its `edges`.
+fn places(edges: impl Fn(u32) -> Option<[f32; 4]>) -> Vec<MapPlace> {
+    let places = listed().filter_map(|placed| {
+        let edges = edges(placed.landscape)?;
+        Some(MapPlace { placed, edges })
+    });
+    places.collect()
+}
+
+fn count_of(places: &[MapPlace]) -> String {
+    let missions = places.iter().filter(|it| it.placed.is_mission).count();
+    let maps = places.len() - missions;
+    format!("{maps} maps, {missions} missions apart from their outposts")
+}
+
+/// Writes anew which map has which ground, after the list has changed. This does not need `Gw.dat`, because all ground is in
+/// `world/ground.db` already.
+pub fn place(home: &Path) -> Answer<String> {
+    let edges = store::edges(home)?;
+    let places = places(|file| edges.get(&file).copied());
+    store::write_places(home, &places)?;
+    let mut out = format!("Saved: {}\n", count_of(&places));
+    let missing = listed().map(|placed| placed.landscape);
+    let missing: BTreeSet<u32> = missing.filter(|file| !edges.contains_key(file)).collect();
+    for file in missing {
+        let _ = writeln!(
+            out,
+            "Left out: {}, because {file:#x} is not in it",
+            names_on(file)
+        );
     }
     Ok(out)
 }

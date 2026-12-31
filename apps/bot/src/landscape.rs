@@ -55,10 +55,10 @@ impl std::fmt::Debug for Landscape {
 }
 
 impl Landscape {
-    /// From the files in `world`. `None` if they do not have the map, or if none of these places is on its ground: a mission can
-    /// have the number of its outpost, but another ground.
-    pub fn known(home: &Path, map: MapId, places: &[Position]) -> Option<Self> {
-        let ground = world::ground(home, map.0).ok()??;
+    /// From the files in `world`. `None` if they do not have the map, or if none of these places is on its ground. A mission has the
+    /// number of its outpost, and `is_outpost` says which of the two it is.
+    pub fn known(home: &Path, map: MapId, is_outpost: bool, places: &[Position]) -> Option<Self> {
+        let ground = world::ground(home, map.0, !is_outpost).ok()??;
         Self::draw(map, &ground, places)
     }
 

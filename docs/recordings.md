@@ -247,17 +247,20 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
 - Only numbers are taken from the file, no pictures or models.
 - Which file belongs to which map is in `crates/gw-record/src/landscape/maps.txt`. Dungeons and some other maps are in there without a place on
   the world map, and are only drawn by themselves.
-- For a map whose file nobody knows, `find-ground` looks for the ground on which all points of our bots are. Add what it finds to `maps.txt`,
-  and then read the ground again:
+- A mission has the number of its outpost, and some are played on another ground. These have a second line there, with `mission`.
+- All ground of the game is read, also that of which nobody knows the map. So when somebody finds out the map, add it to `maps.txt`, and
+  `ground-maps` writes it into the database without `Gw.dat`. For such a map, `find-ground` looks for the ground on which all points of our
+  bots are:
 
 ```bash
 cargo run -p mcp --release -- find-ground "C:\Program Files (x86)\Guild Wars\Gw.dat" tools/website/src/community/bots.json
+cargo run -p mcp --release -- ground-maps
 ```
 
 - After new ground came in, `python3 tools/website/scripts/bot-routes/trace.py` finds the ways of our bots on it, for the pictures of the website.
 
-- It has two tables, `landscape` and `map_place`, described in `crates/gw-record/src/landscape/ground.sql`. The ground is
-  packed, so it cannot be asked with SQL.
+- It has three tables: `landscape`, described in `crates/gw-record/src/landscape/ground.sql`, and `map_place` and `mission_ground` in
+  `places.sql` beside it. The ground is packed, so it cannot be asked with SQL.
 - Maps can share a landscape, such as Tsumei Village and Sunqua Vale. It is in there once.
 - The heights are those of the terrain, also of mountains. Bridges and stairs are models that stand on it, so their height is
   missing.

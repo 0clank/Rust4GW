@@ -2001,7 +2001,7 @@ fn the_first_ground_of_a_map_stays() {
         ) + "\n"
     };
     home.add(1, &(ARRIVED.to_owned() + &ground(400)));
-    let first = world::ground(&home.0, 239).unwrap().unwrap();
+    let first = world::ground(&home.0, 239, false).unwrap().unwrap();
     assert_eq!(first.pieces.len(), 1);
     assert_eq!(first.exits, [(5, 6)]);
     let most = "SELECT max(top_right) FROM ground_piece";
@@ -2020,7 +2020,7 @@ fn the_first_ground_of_a_map_stays() {
     home.add(3, ARRIVED);
     assert!(home.sql(most).ends_with("\n800"));
     assert!(
-        world::ground(&home.0, 239)
+        world::ground(&home.0, 239, false)
             .unwrap()
             .unwrap()
             .exits

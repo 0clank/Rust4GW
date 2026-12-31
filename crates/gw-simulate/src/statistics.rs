@@ -165,7 +165,7 @@ fn look(world: &mut World, watched: Shared, journey: journey::Shared) {
 
 /// The ground of a map, to draw it. Each piece has y, left and right of its upper side, and then those of the lower side.
 pub fn map(home: &Path, map: &Place, is_hard: bool) -> Answer<String> {
-    let ground = world::ground(home, map.id.0)?;
+    let ground = world::ground(home, map.id.0, map.mission.is_some())?;
     let pieces = ground.iter().flat_map(|it| &it.pieces);
     let pieces: Vec<_> = pieces
         .map(|(_, [a, b, c], [d, e, f])| [a, b, c, d, e, f])

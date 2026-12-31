@@ -1,6 +1,7 @@
 //! `world/ground.db`: the ground of all maps, each landscape once. Apart from `world.db`, because it is large and only
 //! changes with the game.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -20,6 +21,8 @@ type Answer<T> = Result<T, String>;
 
 const FILE: &str = "ground.db";
 const TABLES: &str = include_str!("ground.sql");
+/// Which map has which ground. By themselves, because they can be written anew without `Gw.dat`.
+const PLACES: &str = include_str!("places.sql");
 /// Every second point of the game is kept. More cannot be seen on a map, and would take four times the room.
 const STEP: usize = 2;
 /// Apart from `ground.db`, so that git does not get all of that again when only this changes.
@@ -47,6 +50,7 @@ pub(super) fn write(
         let mut db = Connection::open(&new)?;
         let changes = db.transaction()?;
         changes.execute_batch(TABLES)?;
+        changes.execute_batch(PLACES)?;
         for (file, it) in landscapes {
             let sql = "INSERT INTO landscape VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
             let (columns, heights) = pack_terrain(&it.terrain);
@@ -62,32 +66,74 @@ pub(super) fn write(
             );
             changes.execute(sql, values)?;
         }
-        for MapPlace { placed, edges } in places {
-            let sql = "INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            let (continent, at) = placed.place.unzip();
-            let [west, south, east, north] = edges;
-            let values = (
-                placed.map.0,
-                name_of(placed.map),
-                placed.landscape,
-                continent.map(|it| it.0),
-                at.map(|it| it.left),
-                at.map(|it| it.top),
-                at.map(|it| it.right),
-                at.map(|it| it.bottom),
-                west,
-                south,
-                east,
-                north,
-            );
-            changes.execute(sql, values)?;
-        }
+        add_places(&changes, places)?;
         changes.commit()
     };
     fill().map_err(|error| failed(&error))?;
     fs::rename(&new, &path).map_err(|error| failed(&error))?;
     let size = fs::metadata(&path).map_err(|error| failed(&error))?;
     Ok(size.len())
+}
+
+fn add_places(changes: &Connection, places: &[MapPlace]) -> rusqlite::Result<()> {
+    for MapPlace { placed, edges } in places {
+        let (map, name) = (placed.map.0, name_of(placed.map));
+        if placed.is_mission {
+            let sql = "INSERT INTO mission_ground VALUES (?, ?, ?)";
+            changes.execute(sql, (map, name, placed.landscape))?;
+            continue;
+        }
+        let sql = "INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let (continent, at) = placed.place.unzip();
+        let [west, south, east, north] = edges;
+        let values = (
+            map,
+            name,
+            placed.landscape,
+            continent.map(|it| it.0),
+            at.map(|it| it.left),
+            at.map(|it| it.top),
+            at.map(|it| it.right),
+            at.map(|it| it.bottom),
+            west,
+            south,
+            east,
+            north,
+        );
+        changes.execute(sql, values)?;
+    }
+    Ok(())
+}
+
+/// The edges of all ground, by its file: west, south, east and north.
+pub(super) fn edges(home: &Path) -> Answer<BTreeMap<u32, [f32; 4]>> {
+    let path = path(home);
+    let read = || -> rusqlite::Result<BTreeMap<u32, [f32; 4]>> {
+        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut rows = db.prepare("SELECT file, west, south, east, north FROM landscape")?;
+        let rows = rows.query_map([], |row| {
+            let edges = [row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?];
+            Ok((row.get(0)?, edges))
+        })?;
+        rows.collect()
+    };
+    read().map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// Writes anew which map has which ground, and leaves the ground as it is.
+pub(super) fn write_places(home: &Path, places: &[MapPlace]) -> Answer<()> {
+    let path = path(home);
+    let write = || -> rusqlite::Result<()> {
+        let mut db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let changes = db.transaction()?;
+        changes.execute_batch(
+            "DROP TABLE IF EXISTS map_place; DROP TABLE IF EXISTS mission_ground;",
+        )?;
+        changes.execute_batch(PLACES)?;
+        add_places(&changes, places)?;
+        changes.commit()
+    };
+    write().map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// The ground of a map. `None` if there is no file, or not this map in it.

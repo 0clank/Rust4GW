@@ -1273,11 +1273,11 @@ impl<'a> Loader<'a> {
         self.is_mission = mission.is_some();
         let seen = world::map(self.home, id.0)?;
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
-        let ground = world::ground(self.home, id.0)?;
+        let ground = world::ground(self.home, id.0, self.is_mission)?;
         let ground = ground.ok_or_else(|| format!("the ground of map {} is not known", id.0))?;
         let walkable = walkable(&ground);
         let portals = portals::of_map(id, &ground.exits);
-        let known = world::shrines(self.home, id.0)?.into_iter();
+        let known = world::shrines(self.home, id.0, self.is_mission)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
         let ways_in = connections::exits(id);
         let ways_in = ways_in.map(|it| (it.at, portals::comes_in(it.begins(), &walkable)));
@@ -1305,7 +1305,7 @@ impl<'a> Loader<'a> {
         let shrines = shrines::of_map(known.collect(), &entrances, start, &walkable, &doors);
         let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
-        if let Some(it) = world::heights(self.home, id.0)? {
+        if let Some(it) = world::heights(self.home, id.0, self.is_mission)? {
             ground = ground.terrain(Terrain {
                 west: it.west,
                 north: it.north,
@@ -1314,7 +1314,7 @@ impl<'a> Loader<'a> {
                 heights: it.points,
             });
         }
-        match world::props(self.home, id.0)? {
+        match world::props(self.home, id.0, self.is_mission)? {
             Some(blocks) => ground = ground.props(blocks),
             None => {
                 let what = "walls and other props that stop projectiles, see mcp props".to_owned();

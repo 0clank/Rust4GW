@@ -240,7 +240,8 @@ impl Workers {
     /// Draws the ground on which these places are.
     pub fn draw(&self, bot: PathBuf, home: PathBuf, map: MapId, places: Vec<Position>) {
         self.work("ground", move || {
-            let draw = || Landscape::known(&home, map, &places);
+            let known = |is_outpost| Landscape::known(&home, map, is_outpost, &places);
+            let draw = || known(false).or_else(|| known(true));
             let ground = catch_unwind(AssertUnwindSafe(draw)).ok().flatten();
             Message::Drawn {
                 bot,

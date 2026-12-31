@@ -148,7 +148,8 @@ impl<'a> Again<'a> {
         let player = fight.party.iter().find(|it| it.number == 0);
         let player = player.ok_or("nobody knows where the player stood")?;
         let mut place = loader.map(id, Some(player.at))?;
-        let ground = world::ground(home, id.0)?.ok_or("the ground of this map is not known")?;
+        let ground = world::ground(home, id.0, loader.is_mission)?
+            .ok_or("the ground of this map is not known")?;
         // Nobody comes back at a shrine, and nobody else is there
         place.shrines.clear();
         place.allies.clear();
