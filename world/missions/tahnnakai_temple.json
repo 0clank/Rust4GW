@@ -1,0 +1,206 @@
+{
+	"map": 217,
+	"name": "Tahnnakai Temple",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Tahnnakai_Temple and https://guildwars.fandom.com/wiki/Tahnnakai_Temple_(mission): the goal, that each soul is free once its boss is dead, that it does not open the door at once but speaks some lines when the party comes to it and then casts a spell, that Master Togo and Mhenlo have to live, that there are 10 minutes for the first soul and 4 more for each one that is free, that only those on the island in the middle of the last room have to die, and the times for the rewards",
+		"Recording of 2026-12-31, 15:29, in hard mode, won after 12:14: where everybody is, where each soul appears, that it stands there for 4 s, its way, its speed, where it stands at the door, how long it speaks there, that it casts Passage to Tahnnakai (3 s), and which doors open after that: the first after 1.3 to 1.9 s, here 1.7, and the second one 1.1 s later. No foe attacked a soul",
+		"https://wiki.guildwars.com/wiki/Tahnnakai_Temple: the Temple Guardians of the first, the fourth and the sixth room do not fight together with the others there, so they are \"apart\"",
+		"The same recording, because the wiki does not tell it: Bound Kitah, Bound Teinai, Bound Karei with the two behind it, and Bound Jaizhanju stay when the others of their rooms come, so they are \"apart\" too. In the last room only the pair on the bridge of the party fought, and the other three pairs stood there until the end. In the middle one pair, three together, a monk and each of the seven others walk their own ways, and join the fight when the party comes near them. The eight rangers go around on the rim, four in each direction. At 620 s four of them on the far side began to run to the middle at once, 8 s after the first one there was hurt. Why they did is a guess",
+		"The same recording: Master Togo and Mhenlo stand still until the player comes, have 840 health, set out when the player is 280 away and stop at 100. That those on the bridges and on the rim of the last room, and 7 of the 14 in the middle, come only when Bound Kaolai is dead. That Vizu appears once the others in the middle are dead, and the mission ends 10 s later",
+		"https://wiki.guildwars.com/wiki/Mhenlo: his ranks as an ally in Factions. His skills are those of the recording",
+		"The recording, although the wiki has it otherwise: the bosses are of level 30 in hard mode, not 28",
+		"Guesses, because neither tells it: that a soul speaks once somebody of the party is within 1,000 of it, because when a soul came to its door the nearest one was 78 to 950 away, and that Master Togo and Mhenlo come along when somebody is within 500. In the recording they did so when the player was right beside them"
+	],
+	"start": [-7004, -7421],
+	"leads_to": 284,
+	"master_below": 1800,
+	"expert_below": 2100,
+	"in_normal_mode": {"master_below": 1200, "expert_below": 1500},
+	"bot": "bots/missions/factions/tahnnakai_temple.json",
+	"allies_follow": [280, 100],
+	"groups": [{"name": "those around Bound Vizu", "at": [2800, -9600], "within": 1000}],
+	"foes": [
+		{"name": "Bound Kitah", "model": 4134, "apart": true},
+		{"name": "Bound Teinai", "model": 4136, "apart": true},
+		{"name": "Bound Karei", "model": 4137, "apart": true},
+		{"name": "the monk behind Bound Karei", "model": 3898, "at": [8028, -771], "apart": true},
+		{"name": "the necromancer behind Bound Karei", "model": 3884, "at": [8026, -1182], "apart": true},
+		{"name": "the guardians of Bound Karei", "model": 4221, "at": [7200, -1000], "within": 900, "apart": true},
+		{"name": "Bound Jaizhanju", "model": 4138, "apart": true},
+		{"name": "the guardians of Bound Zojun", "model": 4221, "at": [10730, -9470], "within": 700, "apart": true},
+		{"name": "those on the east bridge", "model": 4221, "at": [5134, -9525], "within": 300, "apart": true},
+		{"name": "those on the south bridge", "model": 4221, "at": [2860, -11855], "within": 300, "apart": true},
+		{"name": "those on the west bridge", "model": 4221, "at": [620, -9525], "within": 300, "apart": true},
+		{"name": "those on the north bridge", "model": 4221, "at": [2820, -7255], "within": 300, "apart": true},
+		{"name": "Bound Vizu", "model": 4133, "apart": true},
+		{"name": "the first guard of Bound Vizu", "model": 3905, "at": [3173, -9440], "within": 60, "patrol": [[3706, -9254], [3090, -9475]]},
+		{"name": "the second guard of Bound Vizu", "model": 3905, "at": [3067, -10117], "within": 60, "patrol": [[3224, -10516], [2988, -9916]]},
+		{"name": "the third guard of Bound Vizu", "model": 3905, "at": [2673, -9914], "within": 60, "patrol": [[2471, -10502], [2705, -9821]]},
+		{"name": "the fourth guard of Bound Vizu", "model": 3905, "at": [2221, -9850], "within": 60, "patrol": [[2583, -9733], [1986, -9926]]},
+		{"name": "the fifth guard of Bound Vizu", "model": 3877, "at": [2248, -9305], "within": 60, "patrol": [[1992, -9189], [2621, -9474]]},
+		{"name": "the sixth guard of Bound Vizu", "model": 3891, "at": [2652, -9035], "within": 60, "patrol": [[2709, -9271], [2555, -8630]]},
+		{"name": "the seventh guard of Bound Vizu", "model": 3891, "at": [3089, -9329], "within": 60, "patrol": [[3216, -8690], [3081, -9367]]},
+		{"name": "the pair around Bound Vizu", "model": 3898, "at": [2195, -9802], "within": 60, "patrol": [[2195, -9802], [2801, -9173], [3329, -9553], [3092, -10049], [3329, -9553], [2801, -9173], [2411, -9641]]},
+		{"name": "the pair around Bound Vizu", "model": 3884, "at": [2195, -9802], "within": 60, "patrol": [[2195, -9802], [2801, -9173], [3329, -9553], [3092, -10049], [3329, -9553], [2801, -9173], [2411, -9641]]},
+		{"name": "the three around Bound Vizu", "model": 3920, "at": [2926, -10336], "within": 60, "patrol": [[2926, -10336], [3086, -9311], [2468, -9607], [2718, -9267], [3242, -9378], [3331, -9629], [3066, -10089]]},
+		{"name": "the three around Bound Vizu", "model": 3898, "at": [2926, -10336], "within": 60, "patrol": [[2926, -10336], [3086, -9311], [2468, -9607], [2718, -9267], [3242, -9378], [3331, -9629], [3066, -10089]]},
+		{"name": "the monk around Bound Vizu", "model": 3898, "at": [2998, -8923], "within": 60, "patrol": [[2998, -8923], [3439, -9799], [3267, -9992], [3044, -9239], [2438, -9629], [2719, -9265], [3381, -9371]]},
+		{"name": "the first ranger on the rim", "model": 3912, "at": [508, -10749], "within": 60, "patrol": [[508, -10749], [1263, -11475], [2544, -12095], [4295, -11839], [5161, -10598], [5244, -9101], [4952, -7954], [3898, -6981], [2592, -6956], [1356, -7722], [612, -8498], [605, -10280]]},
+		{"name": "the second ranger on the rim", "model": 3912, "at": [710, -10958], "within": 60, "patrol": [[710, -10958], [605, -10280], [612, -8498], [1356, -7722], [2592, -6956], [3898, -6981], [4952, -7954], [5244, -9101], [5161, -10598], [4295, -11839], [2544, -12095], [1263, -11475]]},
+		{"name": "the third ranger on the rim", "model": 3912, "at": [1532, -11855], "within": 60, "patrol": [[1532, -11855], [2544, -12095], [4295, -11839], [5161, -10598], [5244, -9101], [4952, -7954], [3898, -6981], [2592, -6956], [1356, -7722], [612, -8498], [605, -10280], [1263, -11475]]},
+		{"name": "the fourth ranger on the rim", "model": 3912, "at": [2434, -7047], "within": 60, "patrol": [[2434, -7047], [3898, -6981], [4952, -7954], [5244, -9101], [5161, -10598], [4295, -11839], [2544, -12095], [1263, -11475], [605, -10280], [612, -8498], [1356, -7722]]},
+		{"name": "the fifth ranger on the rim", "model": 3912, "at": [3988, -7184], "within": 60, "patrol": [[3988, -7184], [2592, -6956], [1356, -7722], [612, -8498], [605, -10280], [1263, -11475], [2544, -12095], [4295, -11839], [5161, -10598], [5244, -9101], [4952, -7954]]},
+		{"name": "the sixth ranger on the rim", "model": 3912, "at": [4062, -11833], "within": 60, "patrol": [[4062, -11833], [5161, -10598], [5244, -9101], [4952, -7954], [3898, -6981], [2592, -6956], [1356, -7722], [612, -8498], [605, -10280], [1263, -11475], [2544, -12095]]},
+		{"name": "the seventh ranger on the rim", "model": 3912, "at": [4952, -7954], "within": 60, "patrol": [[4952, -7954], [5244, -9101], [5161, -10598], [4295, -11839], [2544, -12095], [1263, -11475], [605, -10280], [612, -8498], [1356, -7722], [2592, -6956], [3898, -6981]]},
+		{"name": "the eighth ranger on the rim", "model": 3912, "at": [5004, -10917], "within": 60, "patrol": [[5004, -10917], [4295, -11839], [2544, -12095], [1263, -11475], [605, -10280], [612, -8498], [1356, -7722], [2592, -6956], [3898, -6981], [4952, -7954], [5244, -9101], [5161, -10598]]}
+	],
+	"allies": [
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 840, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
+		{"name": "Brother Mhenlo", "waits": true, "speed": 250, "health_in_hard_mode": 840, "fights": {
+			"model": 3172, "level": 20, "profession": "monk", "at": [-7259, -3918],
+			"ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "ranks_in_hard_mode": {"Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Heal Other", "Word of Healing", "Healing Breeze"], "must_live": true
+		}}
+	],
+	"teams": [
+		{"name": "the soul of Kitah", "people": [{"name": "Kitah", "model": 3258, "at": [-4822, -2474], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Naku", "people": [{"name": "Naku", "model": 3170, "at": [-1462, -5694], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Teinai", "people": [{"name": "Teinai", "model": 3169, "at": [2158, -1443], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Karei", "people": [{"name": "Karei", "model": 3170, "at": [7569, -984], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Jaizhanju", "people": [{"name": "Jaizhanju", "model": 3169, "at": [11268, -4170], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Zojun", "people": [{"name": "Zojun", "model": 3263, "at": [10720, -9891], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Kaolai", "people": [{"name": "Kaolai", "model": 3264, "at": [8263, -15708], "speed": 250, "skills": ["Passage to Tahnnakai"]}]},
+		{"name": "the soul of Vizu", "people": [{"name": "Vizu", "model": 3334, "at": [3037, -9734]}]},
+		{"name": "those on the bridges", "recorded": ["those on the east bridge", "those on the south bridge", "those on the west bridge", "those on the north bridge"]},
+		{"name": "the guards of Bound Vizu", "recorded": ["the first guard of Bound Vizu", "the second guard of Bound Vizu", "the third guard of Bound Vizu", "the fourth guard of Bound Vizu", "the fifth guard of Bound Vizu", "the sixth guard of Bound Vizu", "the seventh guard of Bound Vizu"]},
+		{"name": "the rangers on the rim", "recorded": ["the first ranger on the rim", "the second ranger on the rim", "the third ranger on the rim", "the fourth ranger on the rim", "the fifth ranger on the rim", "the sixth ranger on the rim", "the seventh ranger on the rim", "the eighth ranger on the rim"]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Stop the Spirit Binder from consuming Vizu"},
+			{"add_goal": "Master Togo must survive"},
+			{"add_goal": "Mhenlo must survive"}
+		]},
+		{
+			"name": "Master Togo and Mhenlo come along",
+			"needs": [{"near": {"at": [-7180, -3925], "within": 500}}],
+			"does": [{"go_along": "Master Togo"}, {"go_along": "Brother Mhenlo"}]
+		},
+		{"name": "Kitah is free", "needs": [{"dead": "Bound Kitah"}], "does": [{"come": "the soul of Kitah"}]},
+		{"name": "Kitah goes to the door", "needs": [{"step": "Kitah is free"}], "later": 4, "does": [{"walk": {
+			"who": "Kitah",
+			"way": [[-3787, -3222]]
+		}}]},
+		{
+			"name": "Kitah has spoken",
+			"needs": [{"there": {"who": "Kitah", "at": [-3787, -3222], "within": 20}}, {"near": {"at": [-3787, -3222], "within": 1000}}],
+			"later": 2.9,
+			"does": [{"use": {"who": "Kitah", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Kitah opens", "needs": [{"has_used": {"who": "Kitah", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 5}]},
+		{"name": "Naku is free", "needs": [{"dead": "Bound Naku"}], "does": [{"come": "the soul of Naku"}]},
+		{"name": "Naku goes to the door", "needs": [{"step": "Naku is free"}], "later": 4, "does": [{"walk": {
+			"who": "Naku",
+			"way": [[-2072, -4723], [-1863, -4490], [-1217, -4436], [-1072, -4417], [-634, -4720], [-269, -4920], [94, -5401], [306, -5399]]
+		}}]},
+		{
+			"name": "Naku has spoken",
+			"needs": [{"there": {"who": "Naku", "at": [306, -5399], "within": 20}}, {"near": {"at": [306, -5399], "within": 1000}}],
+			"later": 2.8,
+			"does": [{"use": {"who": "Naku", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Naku opens", "needs": [{"has_used": {"who": "Naku", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 6}]},
+		{"name": "Teinai is free", "needs": [{"dead": "Bound Teinai"}], "does": [{"come": "the soul of Teinai"}]},
+		{"name": "Teinai goes to the door", "needs": [{"step": "Teinai is free"}], "later": 4, "does": [{"walk": {
+			"who": "Teinai",
+			"way": [[2788, -1478, 19], [3086, -1607], [3448, -1910]]
+		}}]},
+		{
+			"name": "Teinai has spoken",
+			"needs": [{"there": {"who": "Teinai", "at": [3448, -1910], "within": 20}}, {"near": {"at": [3448, -1910], "within": 1000}}],
+			"later": 2.6,
+			"does": [{"use": {"who": "Teinai", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Teinai opens", "needs": [{"has_used": {"who": "Teinai", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 44}]},
+		{"name": "the second door of Teinai opens", "needs": [{"step": "the door of Teinai opens"}], "later": 1.1, "does": [{"open": 9}]},
+		{"name": "Karei is free", "needs": [{"dead": "Bound Karei"}], "does": [{"come": "the soul of Karei"}]},
+		{"name": "Karei goes to the door", "needs": [{"step": "Karei is free"}], "later": 4, "does": [{"walk": {
+			"who": "Karei",
+			"way": [[7643, -1410], [7658, -1752, 82], [7266, -2148], [6580, -3065]]
+		}}]},
+		{
+			"name": "Karei has spoken",
+			"needs": [{"there": {"who": "Karei", "at": [6580, -3065], "within": 20}}, {"near": {"at": [6580, -3065], "within": 1000}}],
+			"later": 5.3,
+			"does": [{"use": {"who": "Karei", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Karei opens", "needs": [{"has_used": {"who": "Karei", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 10}]},
+		{"name": "the second door of Karei opens", "needs": [{"step": "the door of Karei opens"}], "later": 1.1, "does": [{"open": 11}]},
+		{"name": "Jaizhanju is free", "needs": [{"dead": "Bound Jaizhanju"}], "does": [{"come": "the soul of Jaizhanju"}]},
+		{"name": "Jaizhanju goes to the door", "needs": [{"step": "Jaizhanju is free"}], "later": 4, "does": [{"walk": {
+			"who": "Jaizhanju",
+			"way": [[10498, -4917], [10161, -5932], [10106, -6146]]
+		}}]},
+		{
+			"name": "Jaizhanju has spoken",
+			"needs": [{"there": {"who": "Jaizhanju", "at": [10106, -6146], "within": 20}}, {"near": {"at": [10106, -6146], "within": 1000}}],
+			"later": 12.6,
+			"does": [{"use": {"who": "Jaizhanju", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Jaizhanju opens", "needs": [{"has_used": {"who": "Jaizhanju", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 43}]},
+		{"name": "the second door of Jaizhanju opens", "needs": [{"step": "the door of Jaizhanju opens"}], "later": 1.1, "does": [{"open": 12}]},
+		{"name": "Zojun is free", "needs": [{"dead": "Bound Zojun"}], "does": [{"come": "the soul of Zojun"}]},
+		{"name": "Zojun goes to the door", "needs": [{"step": "Zojun is free"}], "later": 4, "does": [{"walk": {
+			"who": "Zojun",
+			"way": [[10100, -10013, 41], [9676, -10073], [9729, -10228], [10227, -10975]]
+		}}]},
+		{
+			"name": "Zojun has spoken",
+			"needs": [{"there": {"who": "Zojun", "at": [10227, -10975], "within": 20}}, {"near": {"at": [10227, -10975], "within": 1000}}],
+			"later": 6.2,
+			"does": [{"use": {"who": "Zojun", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Zojun opens", "needs": [{"has_used": {"who": "Zojun", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 46}]},
+		{"name": "Kaolai is free", "needs": [{"dead": "Bound Kaolai"}], "does": [{"come": "the soul of Kaolai"}, {"come": "those on the bridges"}, {"come": "the guards of Bound Vizu"}, {"come": "the rangers on the rim"}]},
+		{"name": "Kaolai goes to the door", "needs": [{"step": "Kaolai is free"}], "later": 4, "does": [{"walk": {
+			"who": "Kaolai",
+			"way": [[7850, -15083]]
+		}}]},
+		{
+			"name": "Kaolai has spoken",
+			"needs": [{"there": {"who": "Kaolai", "at": [7850, -15083], "within": 20}}, {"near": {"at": [7850, -15083], "within": 1000}}],
+			"later": 3.8,
+			"does": [{"use": {"who": "Kaolai", "skill": "Passage to Tahnnakai"}}]
+		},
+		{"name": "the door of Kaolai opens", "needs": [{"has_used": {"who": "Kaolai", "skill": "Passage to Tahnnakai"}}], "later": 1.7, "does": [{"open": 13}]},
+		{
+			"name": "the rangers on the rim come to help",
+			"needs": [{"any": [
+				{"below": {"who": "Bound Vizu", "health": 0.99}},
+				{"below": {"who": "those around Bound Vizu", "health": 0.99}},
+				{"below": {"who": "the guards of Bound Vizu", "health": 0.99}}
+			]}],
+			"later": 8,
+			"does": [{"walk": {"who": "the rangers on the rim", "way": [[2900, -9500]], "speed": 383}}]
+		},
+		{
+			"name": "Vizu is free",
+			"needs": [{"dead": "Bound Vizu"}, {"dead": "those around Bound Vizu"}, {"dead": "the guards of Bound Vizu"}],
+			"does": [
+				{"come": "the soul of Vizu"},
+				{"reach_goal": "Stop the Spirit Binder from consuming Vizu"},
+				{"reach_goal": "Master Togo must survive"},
+				{"reach_goal": "Mhenlo must survive"}
+			]
+		},
+		{"name": "the temple is saved", "needs": [{"step": "Vizu is free"}], "later": 10, "does": ["win"]},
+		{"name": "no time is left for Kitah", "needs": [{"passed": 600}], "unless": "Kitah is free", "does": ["fail"]},
+		{"name": "no time is left for Naku", "needs": [{"passed": 840}], "unless": "Naku is free", "does": ["fail"]},
+		{"name": "no time is left for Teinai", "needs": [{"passed": 1080}], "unless": "Teinai is free", "does": ["fail"]},
+		{"name": "no time is left for Karei", "needs": [{"passed": 1320}], "unless": "Karei is free", "does": ["fail"]},
+		{"name": "no time is left for Jaizhanju", "needs": [{"passed": 1560}], "unless": "Jaizhanju is free", "does": ["fail"]},
+		{"name": "no time is left for Zojun", "needs": [{"passed": 1800}], "unless": "Zojun is free", "does": ["fail"]},
+		{"name": "no time is left for Kaolai", "needs": [{"passed": 2040}], "unless": "Kaolai is free", "does": ["fail"]},
+		{"name": "no time is left for Vizu", "needs": [{"passed": 2280}], "unless": "Vizu is free", "does": ["fail"]}
+	]
+}

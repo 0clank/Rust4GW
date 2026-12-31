@@ -4,7 +4,216 @@
 	"name": "Tahnnakai Temple",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 5},
-	"description": "Free the eight bound souls, room by room, before Vizu is lost. Togo and Mhenlo must live. The faster, the better the reward.",
+	"description": "Free the eight bound souls, room by room, before Vizu is lost. Each freed soul walks to the door of the next room and opens it with a spell once the party is there. Master Togo and Mhenlo must live. The faster, the better the reward.",
 	"start": "TAHNAKAI_TEMPLE",
-	"planned": true
+	"duration": 14,
+	"actions": [
+		{"do": "enter_mission", "map": "TAHNAKAI_TEMPLE"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Into the room of Bound Kitah",
+					"way": [[-7046, -5728], [-7225, -3900], [-7180, -3100]],
+					"reach": [-7180, -3100],
+					"pass_others": true,
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[-6966, -2723], [-7225, -3900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [-7225, -3900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Kitah",
+					"way": [[-7046, -5728], [-7225, -3900], [-6546, -2423]],
+					"dead": [{"model": 4134}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Kitah opens the door to the second room",
+					"way": [[-4522, -3195], [-3687, -3505], [-2572, -4549]],
+					"reach": [-2572, -4549],
+					"opener": {"model": 3258, "at": [-3787, -3222]},
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[-2400, -4680], [-2650, -4450]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [-2650, -4450], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Naku",
+					"way": [[-1743, -5000]],
+					"dead": [{"model": 4135}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Naku opens the door to the third room",
+					"way": [[-856, -4516], [328, -5464], [1500, -4300]],
+					"reach": [1500, -4300],
+					"opener": {"model": 3170, "at": [306, -5399]},
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[1950, -3200], [1950, -3450]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [1950, -3450], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Teinai",
+					"way": [[1989, -3339], [1591, -2353]],
+					"dead": [{"model": 4136}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Teinai opens the door to the fourth room",
+					"way": [[2866, -1484], [3483, -2087], [4900, -1950]],
+					"reach": [4900, -1950],
+					"opener": {"model": 3169, "at": [3448, -1910]},
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[5985, -1827], [5450, -1900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [5450, -1900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Karei",
+					"way": [[5489, -1892], [6032, -1439]],
+					"dead": [{"model": 4137}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Karei opens the door to the fifth room",
+					"way": [[6647, -2620], [6406, -3473], [6029, -4500]],
+					"reach": [6029, -4500],
+					"opener": {"model": 3170, "at": [6580, -3065]},
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Into the room of Bound Jaizhanju",
+					"way": [[5789, -6099], [7105, -6202], [8487, -5427]],
+					"reach": [8487, -5427],
+					"pass_others": true,
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[9802, -4683], [9350, -5100]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [9350, -5100], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Jaizhanju",
+					"way": [[5789, -6099], [7105, -6202], [8487, -5427], [9802, -4683]],
+					"dead": [{"model": 4138}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Jaizhanju opens the door to the sixth room",
+					"way": [[10071, -4584], [9877, -5588], [9902, -6253], [9889, -7719]],
+					"reach": [9889, -7719],
+					"opener": {"model": 3169, "at": [10106, -6146]},
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[9937, -8395], [9937, -8000]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [9937, -8000], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Zojun",
+					"way": [[9835, -8780]],
+					"dead": [{"model": 4139}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Zojun opens the door to the seventh room",
+					"way": [[9663, -9893], [9946, -10784], [10240, -11068], [10610, -12100]],
+					"reach": [10610, -12100],
+					"opener": {"model": 3263, "at": [10227, -10975]},
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Into the room of Bound Kaolai",
+					"way": [[9831, -13057], [9544, -13485]],
+					"reach": [9544, -13485],
+					"pass_others": true,
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[9124, -14169], [9350, -13900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [9350, -13900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"goals": [
+				{
+					"name": "Kill Bound Kaolai",
+					"way": [[9831, -13057], [9181, -14105]],
+					"dead": [{"model": 4140}],
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Kaolai opens the door to the last room",
+					"way": [[8887, -14574], [7957, -14941], [7100, -13900]],
+					"reach": [7100, -13900],
+					"opener": {"model": 3264, "at": [7850, -15083]},
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "To the bridge to Bound Vizu",
+					"way": [[6551, -13295], [5596, -11829], [5573, -10386]],
+					"reach": [5573, -10386],
+					"pass_others": true,
+					"guard": {"model": 3168}
+				}
+			]
+		},
+		{"do": "run", "points": [[5480, -11400]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [5480, -11400], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{"do": "run", "points": [[5572, -10400], [5480, -10900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [5480, -10900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{"do": "run", "points": [[5508, -9974], [5204, -9600], [4916, -9447], [5300, -9950]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [5300, -9950], "radius": 1500, "quiet": 10, "seconds": 180, "note": "Kill those who come"},
+		{
+			"do": "mission",
+			"here": "TAHNAKAI_TEMPLE",
+			"map": "ZIN_KU_CORRIDOR",
+			"goals": [
+				{
+					"name": "Kill Bound Vizu",
+					"way": [[6551, -13295], [5596, -11829], [5573, -10386], [5508, -9974]],
+					"dead": [{"model": 4133}],
+					"pass_others": true,
+					"guard": {"model": 3168}
+				},
+				{
+					"name": "Kill all others in the middle",
+					"way": [[4656, -9399], [3000, -9600]],
+					"guard": {"model": 3168}
+				}
+			]
+		}
+	]
 }

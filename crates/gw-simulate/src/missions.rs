@@ -209,6 +209,9 @@ struct Special {
     /// not with those they were recorded with.
     #[serde(default)]
     patrol: Vec<Place>,
+    /// All with this name are a group of their own, and not with those they were recorded with. They stand where they were seen.
+    #[serde(default)]
+    apart: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -789,10 +792,11 @@ impl Known {
         those.find(is_it).map(|it| it.name.clone())
     }
 
-    /// The group and the stops of those with this name, if the mission says how they patrol.
+    /// The group and the stops of those with this name, if the mission says how they patrol or that they are apart from others.
     pub fn patrol(&self, name: &str) -> Option<(u32, Vec<Position>)> {
         let mut those = self.file.foes.iter().enumerate();
-        let (number, is) = those.find(|(_, it)| it.name == name && !it.patrol.is_empty())?;
+        let is_it = |it: &Special| it.name == name && (it.apart || !it.patrol.is_empty());
+        let (number, is) = those.find(|(_, it)| is_it(it))?;
         let stops = is.patrol.iter().map(|it| it.at()).collect();
         Some((PATROLS + number as u32, stops))
     }
@@ -1217,6 +1221,21 @@ mod tests {
         assert_eq!(stops.len(), 3);
         assert_ne!(of(-1_515.0, -2_789.0).0, first);
         assert_eq!(cho.patrol("the guards in the garden"), None);
+    }
+
+    /// In the recording those on the other bridges of the last room stood there until the end of the fight.
+    #[test]
+    fn those_who_stand_apart_are_groups_of_their_own() {
+        let temple = of_map(&home(), MapId(217), true).unwrap().unwrap();
+        let of = |x, y| {
+            let name = temple.name_of(4221, Position::new(x, y)).unwrap();
+            temple.patrol(&name).unwrap()
+        };
+        let (east, stops) = of(5_131.0, -9_344.0);
+        assert_eq!(stops, []);
+        assert_eq!(of(5_137.0, -9_707.0).0, east);
+        assert_ne!(of(3_044.0, -11_856.0).0, east);
+        assert_ne!(of(2_997.0, -7_250.0).0, east);
     }
 
     #[test]
