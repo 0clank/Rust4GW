@@ -297,6 +297,23 @@ impl WalkMap {
             .map(|(cell, _)| cell)
     }
 
+    /// The cell to go to for a point that has no level: the nearest walkable one, or the one above or below it if nobody ever gets to
+    /// that one, not even once all doors are open. `None` if there is no ground near the point.
+    pub fn cell_to_go_to(&self, search: &Search, to: Position, radius: u32) -> Option<CellId> {
+        let nearest = self.nearest_walkable(to, None, radius)?;
+        if search.is_reached(nearest) {
+            return Some(nearest);
+        }
+        let levels = self.cells_of(self.cell(nearest).square);
+        let levels: Vec<CellId> = levels.filter(|&it| self.is_walkable(it)).collect();
+        if levels.len() < 2 {
+            return Some(nearest);
+        }
+        let can_be =
+            |it: &CellId| search.is_reached(*it) || self.before_door(search, *it).is_some();
+        Some(levels.into_iter().find(can_be).unwrap_or(nearest))
+    }
+
     /// The reached cell in front of the closed door that is in the way to a cell which was not reached. `None` if something else is
     /// in the way too. It lies on the way that would be the shortest one if all doors were open, as far on as one can get.
     pub(crate) fn before_door(&self, search: &Search, to: CellId) -> Option<CellId> {

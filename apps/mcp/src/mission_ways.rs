@@ -21,6 +21,10 @@ const BROUGHT_TO: [(&str, Position); 1] = [
     ("aurora_glade", Position::new(6_785.0, -12_243.0)),
 ];
 
+/// So many squares around a point of a goal the walker looks for the place to go to.
+// NEAR in walker.rs of gw-engine
+const NEAR: u32 = 6;
+
 fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -90,12 +94,23 @@ fn bots_of_missions_get_to_all_their_places() {
         let ground = ground.unwrap_or_else(|| panic!("{name}: the ground of {map} is missing"));
         let ground = WalkMap::new(&gw_simulate::walkable(&ground));
         let mut last = None;
-        for at in actions.iter().flat_map(places) {
+        let all = actions.iter().flat_map(|action| {
+            let is_goal = matches!(action.kind, ActionKind::Mission { .. });
+            places(action).into_iter().map(move |at| (at, is_goal))
+        });
+        for (at, is_goal) in all {
             let is_brought = BROUGHT_TO.contains(&(name.as_str(), at));
             let cell = match last {
                 Some(last) if !is_brought => {
                     let search = ground.search_from(last);
-                    ground.nearest_reached(&search, at, close)
+                    match is_goal {
+                        // For these, a place nearby is not enough
+                        true => {
+                            let cell = ground.cell_to_go_to(&search, at, NEAR);
+                            cell.filter(|&cell| search.is_reached(cell))
+                        }
+                        false => ground.nearest_reached(&search, at, close),
+                    }
                 }
                 _ => ground.nearest_walkable(at, None, 1),
             };

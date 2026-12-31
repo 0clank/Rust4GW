@@ -413,7 +413,7 @@ impl Walker {
         options: &GoOptions,
         since: &mut Option<Duration>,
     ) -> watch::Result<bool> {
-        let target = self.ground.nearest_walkable(to, None, NEAR);
+        let target = self.ground.cell_to_go_to(search, to, NEAR);
         // Whoever is sent to the door itself only has to come near it
         let target = target.filter(|&cell| !self.ground.is_closed_door(cell));
         let door = target.and_then(|cell| self.ground.before_door(search, cell));
@@ -497,7 +497,7 @@ impl Walker {
     ) -> watch::Result<Walked> {
         // Places near an exit are not walked to, so the nearest one can be further away
         let far = ((EXIT_RADIUS as f32 + 200.0) / self.ground.square_size()).ceil() as u32;
-        let nearest = |radius| self.ground.nearest_walkable(to, None, radius);
+        let nearest = |radius| self.ground.cell_to_go_to(search, to, radius);
         let target = nearest(NEAR).or_else(|| nearest(far));
         let mut target = target.filter(|&cell| search.is_reached(cell));
         if target.is_none() {

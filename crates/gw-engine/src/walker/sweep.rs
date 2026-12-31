@@ -582,7 +582,7 @@ impl Walker {
             }
             if distance > closest - COMES_NEARER {
                 let at = guarded.position;
-                let to = self.ground.nearest_walkable(at, None, NEAR);
+                let to = self.ground.cell_to_go_to(search, at, NEAR);
                 let stops = Stops {
                     foes: true,
                     follows: Some(at),
@@ -693,7 +693,7 @@ impl Walker {
         let Some(search) = self.search_from(&view.me) else {
             return Ok(false);
         };
-        let to = self.ground.nearest_walkable(at, None, NEAR);
+        let to = self.ground.cell_to_go_to(&search, at, NEAR);
         let Some(to) = to.filter(|&cell| search.is_reached(cell)) else {
             return Ok(false);
         };
@@ -1008,7 +1008,7 @@ impl Walker {
             return Ok(false);
         };
         let session = watch.session;
-        let target = self.ground.nearest_walkable(to, None, NEAR);
+        let target = self.ground.cell_to_go_to(search, to, NEAR);
         let Some(target) = target.filter(|&cell| search.is_reached(cell)) else {
             if self.swept.sweep.is_some_and(|sweep| sweep.waits) {
                 self.wait_for_mission(watch)?;

@@ -33,6 +33,13 @@ fn ground() -> Ground {
         .door(1)
 }
 
+/// A room, and behind it a platform over land to which no way leads.
+fn platform() -> Ground {
+    Ground::drawn(&["#####.....#####"; 5])
+        .plane(&[".....##########"; 5])
+        .joined((0, at(990.0, 500.0)), (1, at(1_010.0, 500.0)))
+}
+
 fn area(mission: Mission) -> Map {
     Map::explorable(FIELD, at(500.0, 500.0))
         .ground(ground())
@@ -517,4 +524,21 @@ fn the_party_does_not_go_back_further_than_to_somebody_who_comes_along() {
     let back = walked.iter().skip(12).map(|it| it.x);
     let back = back.fold(f32::INFINITY, f32::min);
     assert!(back > 1_200.0, "{back}");
+}
+
+/// The rifts of Grand Court of Sebelkeh are on platforms, with the land around the court under them. The bot would have waited for a
+/// gate that leads down there.
+#[test]
+fn a_point_on_two_levels_is_on_the_one_to_which_a_way_leads() {
+    let there = at(2_700.0, 500.0);
+    let map = Map::explorable(FIELD, at(500.0, 500.0))
+        .ground(platform())
+        .mission(
+            Mission::new()
+                .leads_to(WON)
+                .step(wins(If::Near(there, 200.0))),
+        );
+    let sim = scenario(map).player(fighter()).start();
+    let ended = mission(&Play::new(), &sim, &[goal("To the rift", there.x)], 30_000);
+    assert_eq!(ended, Ok(Ended::MapChanged));
 }
