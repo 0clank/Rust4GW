@@ -508,7 +508,7 @@ export class View {
     pen.lineJoin = pen.lineCap = "round";
     if (this.isTilted && map) {
       pen.clearRect(0, 0, this.width, this.height);
-      if (this.land) this.land.draw({ crowds: [] });
+      if (this.land) this.land.draw({ crowds: [], paint: this.paint });
       else this.scene?.draw(this.camera, this.width, this.height, this.shown.has("beyond"));
       this.drawMarks(zoom);
       return;
