@@ -269,6 +269,8 @@ pub struct Fight {
     pub flag_heroes: bool,
     /// Stop at the edge of the group first.
     pub approach_first: bool,
+    /// Lead allies who come along out of the fire.
+    pub lead_out: bool,
     /// Pick up items.
     pub loot: bool,
     /// Open chests close to the way.
@@ -285,6 +287,7 @@ impl Default for Fight {
             call_target: true,
             flag_heroes: false,
             approach_first: false,
+            lead_out: false,
             loot: true,
             chests: true,
         }

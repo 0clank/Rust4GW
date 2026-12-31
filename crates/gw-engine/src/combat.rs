@@ -32,6 +32,11 @@ pub struct FightOptions {
     pub flag_heroes: bool,
     /// Stop at the edge of the group before the heroes are spread and the fight begins.
     pub approach_first: bool,
+    /// Walk away for a moment when somebody who comes along, such as an ally of a mission, loses much health beside the player, so
+    /// that this one follows out of the fire. Only for a [`Walker`], who knows the ground.
+    ///
+    /// [`Walker`]: crate::Walker
+    pub lead_out: bool,
     /// Foes of these kinds are attacked before nearer ones, once the player's spells reach them.
     pub first: Vec<ModelId>,
     /// Rules for the skills of the player. `None`, or without a rule for a skill of the player's profession: the skills are used
@@ -49,6 +54,7 @@ impl Default for FightOptions {
             call_target: true,
             flag_heroes: false,
             approach_first: false,
+            lead_out: false,
             first: Vec::new(),
             rules: None,
         }
@@ -100,6 +106,8 @@ pub(crate) struct Fighter<'a> {
     /// The target, the shortest distance to it so far, and since when it has not become shorter.
     nearest: Cell<Option<(AgentId, f32, Duration)>>,
     out_of_reach: Cell<Option<AgentId>>,
+    /// Notices who has to be led out of the fire.
+    burns: Option<&'a dyn Fn(&View) -> bool>,
 }
 
 impl<'a> Fighter<'a> {
@@ -117,7 +125,14 @@ impl<'a> Fighter<'a> {
             is_far: None,
             nearest: Cell::new(None),
             out_of_reach: Cell::new(None),
+            burns: None,
         }
+    }
+
+    /// Breaks the fight off too once `burns` says that somebody has to be led out of the fire.
+    pub(crate) fn unless_burning(mut self, burns: &'a dyn Fn(&View) -> bool) -> Self {
+        self.burns = Some(burns);
+        self
     }
 
     /// Also ends the fight, as done, once this is true. Asked after each skill.
@@ -188,6 +203,9 @@ impl<'a> Fighter<'a> {
 
     pub(crate) fn ends_early(&self, view: &View) -> bool {
         self.notice_far(view);
+        if self.burns.is_some_and(|burns| burns(view)) {
+            self.was_cut_short.set(true);
+        }
         self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 

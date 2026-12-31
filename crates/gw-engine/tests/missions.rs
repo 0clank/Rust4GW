@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use common::*;
 use gw_core::*;
 use gw_engine::*;
-use gw_sim::fight::{DamageKind, Fighter};
+use gw_sim::fight::{Aim, DamageKind, Deed, Does, Fighter, SkillKind, To};
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::*;
 
@@ -600,4 +600,60 @@ fn a_point_on_two_levels_is_on_the_one_to_which_a_way_leads() {
     let sim = scenario(map).player(fighter()).start();
     let ended = mission(&Play::new(), &sim, &[goal("To the rift", there.x)], 30_000);
     assert_eq!(ended, Ok(Ended::MapChanged));
+}
+
+/// Stays where it is, because it reaches the foes from there.
+fn archer() -> Character {
+    Character::new().health(5_000).reach(1_200.0)
+}
+
+/// A spell of the Temple Guardians. It burns the ground where Togo is for 7 seconds, and takes 7% of his health in each.
+fn bed_of_coals() -> SimSkill {
+    let around = To::FoesAround {
+        range: 250.0,
+        with_target: true,
+        most: None,
+    };
+    let burns = Deed::new(Does::Damage(70, None), around);
+    let burns = (1..=7).map(|second| Does::Later(ms(second * 1_000), vec![burns.clone()]));
+    let burns = burns.map(|does| Deed::new(does, To::Target));
+    SimSkill::new(1, Effect::Nothing)
+        .activation(ms(1_000))
+        .does(SkillKind::Spell, Aim::Foe, burns)
+        .range(1_200.0)
+        .recharge(ms(600_000))
+}
+
+/// In simulated runs of Tahnnakai Temple most were lost because Master Togo and Mhenlo stood beside the player in the fire of the Temple
+/// Guardians. When the user played it, he walked out of it, and they followed.
+#[test]
+fn whoever_comes_along_is_led_out_of_the_fire() {
+    let left = |lead_out| {
+        let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+        let is = Summoned::new(fighter, 1_000, 1_200.0).model(TOGO);
+        let togo = MapAlly::new(is, at(1_000.0, 2_500.0)).goes_along();
+        let guardian = Foe::at(1_900.0, 2_500.0).health(50_000).reach(1_200.0);
+        let calm = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+        let guardian = guardian.fighter(calm.energy(50));
+        let lines = vec!["#".repeat(40); 40];
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let map = Map::explorable(FIELD, at(1_000.0, 2_450.0))
+            .ground(Ground::drawn(&lines))
+            .mission(Mission::new().allies_follow(280.0, 100.0).leads_to(WON))
+            .foe(guardian.skill(bed_of_coals()).moves(Moves::Never))
+            .ally(togo.named("Togo"));
+        let sim = scenario(map).player(archer()).start();
+        let play = Play::new();
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let fights = walker.set_fight(FightOptions::default());
+        walker.set_fight(FightOptions { lead_out, ..fights });
+        assert_eq!(walker.wait(&session, ms(20_000)), Ok(Ended::Done));
+        let agents = session.agents().unwrap();
+        let togo = agents.iter().find(|it| it.model == TOGO).unwrap();
+        togo.health
+    };
+    let (stays, leaves) = (left(false), left(true));
+    assert!(stays < 0.55, "{stays}");
+    assert!(leaves > 0.7, "{leaves}");
 }

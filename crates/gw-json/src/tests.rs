@@ -359,6 +359,7 @@ fn an_action_changes_the_defaults_of_the_file_and_those_change_the_ones_of_the_f
         call_target: true,
         flag_heroes: false,
         approach_first: false,
+        lead_out: false,
         loot: true,
         chests: true,
     };

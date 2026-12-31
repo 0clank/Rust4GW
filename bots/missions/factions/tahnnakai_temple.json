@@ -7,6 +7,7 @@
 	"description": "Free the eight bound souls, room by room, before Vizu is lost. Each freed soul walks to the door of the next room and opens it with a spell once the party is there. Master Togo and Mhenlo must live. The faster, the better the reward.",
 	"start": "TAHNAKAI_TEMPLE",
 	"duration": 14,
+	"fight": {"lead_out": true},
 	"actions": [
 		{"do": "enter_mission", "map": "TAHNAKAI_TEMPLE"},
 		{
@@ -162,8 +163,8 @@
 				}
 			]
 		},
-		{"do": "run", "points": [[9124, -14169], [9350, -13900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
-		{"do": "hold", "at": [9350, -13900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
+		{"do": "run", "points": [[9124, -14169], [9544, -13485]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [9544, -13485], "radius": 1500, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
 		{
 			"do": "mission",
 			"here": "TAHNAKAI_TEMPLE",

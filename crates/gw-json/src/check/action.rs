@@ -122,6 +122,7 @@ impl Reader<'_> {
             call_target: flag("call_target", defaults.call_target),
             flag_heroes: flag("flag_heroes", defaults.flag_heroes),
             approach_first: flag("approach_first", defaults.approach_first),
+            lead_out: flag("lead_out", defaults.lead_out),
             loot: flag("loot", defaults.loot),
             chests: flag("chests", defaults.chests),
         }

@@ -1,6 +1,7 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
 mod course;
+mod fire;
 mod journey;
 mod mission;
 mod objects;
@@ -8,6 +9,7 @@ mod special;
 mod stay;
 mod sweep;
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
@@ -114,6 +116,8 @@ pub struct Walker {
     stuck_places: Vec<Position>,
     /// How often the player went nearer to a foe that it did not get at.
     went_near: HashMap<AgentId, usize>,
+    /// Those who come along and lose health, see [`FightOptions::lead_out`].
+    fires: fire::Fires,
     /// The dead of the party that nobody revived in time.
     left_dead: HashSet<AgentId>,
     /// What the fights remember, such as which spirits the player has made.
@@ -161,6 +165,7 @@ const FIGHT: FightOptions = FightOptions {
     call_target: true,
     flag_heroes: false,
     approach_first: false,
+    lead_out: false,
     first: Vec::new(),
     rules: None,
 };
@@ -237,6 +242,7 @@ impl Walker {
             stuck_on: HashMap::new(),
             stuck_places: Vec::new(),
             went_near: HashMap::new(),
+            fires: fire::Fires::default(),
             left_dead: HashSet::new(),
             memory: Memory::default(),
             fights: FIGHT,
@@ -906,12 +912,18 @@ impl Walker {
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let memory = std::mem::take(&mut self.memory);
+        let fires = RefCell::new(std::mem::take(&mut self.fires));
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
+        let burns = |view: &View| {
+            let now = watch.session.now();
+            fights.lead_out && fires.borrow_mut().look(view, now)
+        };
         let mut fighter = Fighter::new(watch, &fights)
             .until(&is_over)
             .cut_short(watch.until)
-            .unless_far(&is_far);
+            .unless_far(&is_far)
+            .unless_burning(&burns);
         fighter.left_dead = self.left_dead.clone();
         fighter.memory = memory;
         let fought = match &mut looter {
@@ -931,6 +943,13 @@ impl Walker {
         self.memory = memory;
         self.looter = looter;
         self.left_dead = left_dead;
+        self.fires = fires.into_inner();
+        if let Some(who) = self.fires.who()
+            && fought.is_ok()
+        {
+            self.lead_out(watch, who)?;
+            return Ok(true);
+        }
         if let Some(foe) = out_of_reach
             && fought.is_ok()
         {

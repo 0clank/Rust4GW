@@ -149,6 +149,7 @@ consumables. They are only for scripts, which use them with `gw.items.raise_mora
 | `call_target` | `true` | Call targets for the heroes |
 | `flag_heroes` | `false` | Spread the heroes at the start of a fight |
 | `approach_first` | `false` | Stop at the edge of the group before fighting |
+| `lead_out` | `false` | Walk 500 away for 3 seconds when an ally who comes along, such as Master Togo, loses 8% of the health within 3 seconds beside the player. Allies stand in the fire until it is over, but they follow the player. For missions in which somebody has to live |
 | `loot` | `true` | Pick up items, following the loot settings |
 | `chests` | `true` | Open chests close to the way |
 

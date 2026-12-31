@@ -565,6 +565,7 @@ impl Stage<'_> {
             call_target: fight.call_target,
             flag_heroes: fight.flag_heroes,
             approach_first: fight.approach_first,
+            lead_out: fight.lead_out,
             first: Vec::new(),
             rules: self.skill_rules.clone(),
         }
