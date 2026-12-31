@@ -1607,6 +1607,7 @@ pub struct Foe {
     pub(crate) side: Side,
     pub(crate) is_passive: bool,
     pub(crate) heeds_nobody: bool,
+    pub(crate) hears_nobody: bool,
     pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
     pub(crate) has_form: bool,
     pub(crate) others: Vec<Foe>,
@@ -1663,6 +1664,7 @@ impl Foe {
             side: Side::FOES,
             is_passive: false,
             heeds_nobody: false,
+            hears_nobody: false,
             forms: Vec::new(),
             has_form: false,
             others: Vec::new(),
@@ -1864,6 +1866,13 @@ impl Foe {
     // without fear of reprisal."
     pub fn heeds_nobody(mut self) -> Self {
         self.heeds_nobody = true;
+        self
+    }
+
+    /// Other groups close to it do not bring it into their fights. It begins one when it notices somebody itself, or when its own group
+    /// does.
+    pub fn hears_nobody(mut self) -> Self {
+        self.hears_nobody = true;
         self
     }
 

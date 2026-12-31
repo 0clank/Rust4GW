@@ -3284,6 +3284,29 @@ fn a_foe_that_begins_to_fight_brings_others_and_they_bring_more() {
     }
 }
 
+/// Those in the middle of the last room of Tahnnakai Temple went on with their patrols while others fought 500 to 900 away.
+#[test]
+fn a_foe_that_hears_nobody_only_fights_whom_its_own_group_notices() {
+    let comes = |own_group: bool| {
+        let foe = |x, group| {
+            Foe::at(x, 0.0)
+                .in_group(group)
+                .fighter(unarmed())
+                .notices(0.0)
+        };
+        let first = foe(900.0, 1).notices(1_010.0);
+        let group = if own_group { 1 } else { 2 };
+        let other = foe(1_000.0, group).hears_nobody();
+        let sim = Scenario::new(field().foe(first).foe(other))
+            .player(mage([]).health(100_000))
+            .start();
+        wait(&sim, 15_000);
+        sim.world(|world| world.foes())[1].position.x < 950.0
+    };
+    assert!(!comes(false));
+    assert!(comes(true));
+}
+
 /// In recordings 66% of those 750 to 1,000 from the nearest one that came did so too, 45% at 1,000 to 1,250, and 7% at 1,750 to 2,500.
 /// Here it is less for those near it, because nobody is of the same group, and nobody else can bring them.
 #[test]

@@ -140,6 +140,11 @@ impl Unit {
         matches!(&self.role, Role::Foe { kind, .. } if kind.is_passive || kind.heeds_nobody)
     }
 
+    /// A foe whom other groups do not bring into their fights.
+    pub fn hears_nobody(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.hears_nobody)
+    }
+
     fn heeds_nobody(&self) -> bool {
         matches!(&self.role, Role::Foe { kind, .. } if kind.heeds_nobody)
     }

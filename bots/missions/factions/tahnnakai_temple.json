@@ -194,8 +194,8 @@
 		{"do": "hold", "at": [5480, -11400], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
 		{"do": "run", "points": [[5572, -10400], [5480, -10900]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
 		{"do": "hold", "at": [5480, -10900], "radius": 1200, "quiet": 6, "seconds": 90, "note": "Kill those who come"},
-		{"do": "run", "points": [[5508, -9974], [5204, -9600], [4916, -9447], [5300, -9950]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
-		{"do": "hold", "at": [5300, -9950], "radius": 1500, "quiet": 10, "seconds": 180, "note": "Kill those who come"},
+		{"do": "run", "points": [[5508, -9974], [5204, -9600], [4916, -9447], [4737, -9349]], "note": "Up to where the first ones notice the party, and back, so that they come one by one"},
+		{"do": "hold", "at": [4737, -9349], "radius": 1500, "quiet": 10, "seconds": 180, "note": "Kill those who come"},
 		{
 			"do": "mission",
 			"here": "TAHNAKAI_TEMPLE",

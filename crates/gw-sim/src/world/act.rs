@@ -645,6 +645,7 @@ impl World {
                 && unit.is_up()
                 && unit.side.is_against(side)
                 && !unit.is_passive()
+                && !unit.hears_nobody()
         };
         let calm: Vec<_> = (0..self.units.len())
             .filter(|&it| is_calm(&self.units[it]))

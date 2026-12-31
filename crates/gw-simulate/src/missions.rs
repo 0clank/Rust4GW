@@ -205,6 +205,9 @@ struct Special {
     /// It fights nobody until a step wakes it.
     #[serde(default)]
     heeds_nobody: bool,
+    /// Other groups do not bring it into their fights.
+    #[serde(default)]
+    hears_nobody: bool,
     /// Where it stops on its patrol, again and again from the first one, which is where it stands. All with this name go together, and
     /// not with those they were recorded with.
     #[serde(default)]
@@ -810,6 +813,11 @@ impl Known {
         let foe = if is.never_dies { foe.never_dies() } else { foe };
         let foe = if is.heeds_nobody {
             foe.heeds_nobody()
+        } else {
+            foe
+        };
+        let foe = if is.hears_nobody {
+            foe.hears_nobody()
         } else {
             foe
         };
