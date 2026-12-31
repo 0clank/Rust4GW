@@ -22,7 +22,7 @@ mod props;
 mod store;
 
 use archive::Archive;
-pub use find::find;
+pub use find::{Points, find};
 pub use props::Side;
 
 type Answer<T> = Result<T, String>;

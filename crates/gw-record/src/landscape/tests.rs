@@ -411,17 +411,31 @@ fn the_file_of_a_map_is_found_by_points_on_its_ground() {
         (150.0, -1500.0),
         (500.0, -1500.0),
     ];
-    // The third level of Heart of the Shiverpeaks, whose file nobody knows
-    let points = BTreeMap::from([(609, points.clone()), (239, points)]);
+    // The third level of Heart of the Shiverpeaks, whose file nobody knows. Gate of Madness has the ground of its outpost
+    let maps = [(609, false), (239, false), (495, false)];
+    let points = maps.map(|map| (map, points.clone())).into();
     let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &points).unwrap();
     assert!(
         said.contains("(609), 4 points\n  0x265ef: 3 on its 3 pieces"),
         "{said}"
     );
     assert!(!said.contains("(239)"), "{said}");
+    let mission =
+        "Gate of Madness (495), 4 points, 0 on 0x3452b of the list\n  0x265ef: 3 on its 3 pieces";
+    assert!(said.contains(mission), "{said}");
 
     let other = archive(WAJJUN, b"ffna", false);
     assert!(find::find_in(Archive::new(Cursor::new(other)).unwrap(), &points).is_err());
+}
+
+#[test]
+fn each_file_says_which_maps_are_in_it() {
+    let good = archive(WAJJUN, &with_part(&arrival_part()), false);
+    let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &BTreeMap::new()).unwrap();
+    // Its arrival points are called 0239, ab and 0001
+    let line =
+        "0x265ef: 448 by 544, 3 pieces, 2 exits; listed 239 302 303; names 0001 0239; and ab\n";
+    assert!(said.ends_with(line), "{said}");
 }
 
 #[test]

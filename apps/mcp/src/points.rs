@@ -1,10 +1,10 @@
 //! Where our bots walk, from the file that the website draws their routes with.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use gw_core::Position;
+use gw_record::landscape::Points;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -67,8 +67,6 @@ impl Leg {
     }
 }
 
-type Points = BTreeMap<u32, Vec<(f32, f32)>>;
-
 pub fn read_routes(path: &Path) -> Result<Vec<Route>, String> {
     let failed = |error: String| format!("{}: {error}", path.display());
     let text = fs::read_to_string(path).map_err(|error| failed(error.to_string()))?;
@@ -76,14 +74,14 @@ pub fn read_routes(path: &Path) -> Result<Vec<Route>, String> {
     Ok(read.map_err(|error| failed(error.to_string()))?.routes)
 }
 
-/// The points of all routes, each once, by the number of the map.
+/// The points of all routes, each once.
 pub fn of_routes(path: &Path) -> Result<Points, String> {
     let mut found = Points::new();
     let legs = read_routes(path)?.into_iter().flat_map(|route| route.legs);
-    for Leg { map, steps, .. } in legs {
+    for Leg { map, town, steps } in legs {
         let points = steps.into_iter().flat_map(|step| step.parts);
         let points = points.flat_map(|part| part.points);
-        found.entry(map).or_default().extend(points);
+        found.entry((map, town)).or_default().extend(points);
     }
     for points in found.values_mut() {
         points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
@@ -104,6 +102,6 @@ mod tests {
         let file = "../../tools/website/src/community/bots.json";
         let points = of_routes(&Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         // Shards of Orr, level 3, which nobody has recorded
-        assert!(points[&583].len() > 30);
+        assert!(points[&(583, false)].len() > 30);
     }
 }

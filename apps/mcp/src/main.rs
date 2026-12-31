@@ -59,8 +59,9 @@ mcp simulated [N]
                recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
                ground stays. For the first time, and after the game has changed. FOLDER as above
   find-ground  looks in the file Gw.dat for the ground of maps whose file nobody knows: that on which all points are where our bots
-               walk. ROUTES is the file with them, tools/website/src/community/bots.json. Nothing is saved: what it finds
-               belongs into crates/gw-record/src/landscape/maps.txt, and then `ground` reads it
+               walk. ROUTES is the file with them, tools/website/src/community/bots.json. It also lists all files with the
+               maps that they name. Nothing is saved: what it finds belongs into
+               crates/gw-record/src/landscape/maps.txt, and then `ground` reads it
   way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
                LIONS_ARCH or \"Bukdek Byway\". The game is not needed
   ways         finds the way around all walls between the places of our bots, as the walker goes it, and prints it for the
