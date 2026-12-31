@@ -1828,6 +1828,11 @@ fn a_run_is_stored_once_with_its_time_and_what_dropped() {
     assert_eq!(now(&home), known);
     world::add_again(&home.0, true).unwrap();
     assert_eq!(now(&home), known);
+    // Nothing was seen there, so nobody misses the visit, but the run would be lost
+    home.change("DELETE FROM visit");
+    fs::remove_file(home.path(1)).unwrap();
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(now(&home), known);
 }
 
 #[test]

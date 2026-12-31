@@ -542,8 +542,13 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     let known = std::mem::take(&mut world.kinds);
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit; DELETE FROM seen_run;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit;")
         .said()?;
+    // The others stay, because some runs are known without a visit that would be missed
+    for stay in &all {
+        let sql = "DELETE FROM seen_run WHERE recording = ?";
+        world.db.execute(sql, [&stay.visit.id]).said()?;
+    }
     let mut added = Added::default();
     for stay in all {
         world.add(stay, &mut added)?;
