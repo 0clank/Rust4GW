@@ -23,6 +23,7 @@ import { Route as RecordingsRouteImport } from './routes/recordings'
 import { Route as RoutePlannerRouteImport } from './routes/route-planner'
 import { Route as SimulateRouteImport } from './routes/simulate'
 import { Route as TeamFinderRouteImport } from './routes/team-finder'
+import { Route as TodayRouteImport } from './routes/today'
 import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
@@ -113,6 +114,11 @@ const SimulateRoute = SimulateRouteImport.update({
 const TeamFinderRoute = TeamFinderRouteImport.update({
   id: '/team-finder',
   path: '/team-finder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TodayRoute = TodayRouteImport.update({
+  id: '/today',
+  path: '/today',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorldDotdbRoute = WorldDotdbRouteImport.update({
@@ -240,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
+  '/today': typeof TodayRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
@@ -277,6 +284,7 @@ export interface FileRoutesByTo {
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
+  '/today': typeof TodayRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
@@ -315,6 +323,7 @@ export interface FileRoutesById {
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
   '/team-finder': typeof TeamFinderRoute
+  '/today': typeof TodayRoute
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
@@ -354,6 +363,7 @@ export interface FileRouteTypes {
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
+    | '/today'
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
+    | '/today'
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
@@ -428,6 +439,7 @@ export interface FileRouteTypes {
     | '/route-planner'
     | '/simulate'
     | '/team-finder'
+    | '/today'
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
@@ -466,6 +478,7 @@ export interface RootRouteChildren {
   RoutePlannerRoute: typeof RoutePlannerRoute
   SimulateRoute: typeof SimulateRoute
   TeamFinderRoute: typeof TeamFinderRoute
+  TodayRoute: typeof TodayRoute
   WorldDotdbRoute: typeof WorldDotdbRoute
   AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
   ApiDiscordRoute: typeof ApiDiscordRoute
@@ -587,6 +600,13 @@ declare module '@tanstack/react-router' {
       path: '/team-finder'
       fullPath: '/team-finder'
       preLoaderRoute: typeof TeamFinderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/today': {
+      id: '/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof TodayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/world.db': {
@@ -754,6 +774,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoutePlannerRoute: RoutePlannerRoute,
   SimulateRoute: SimulateRoute,
   TeamFinderRoute: TeamFinderRoute,
+  TodayRoute: TodayRoute,
   WorldDotdbRoute: WorldDotdbRoute,
   AdminChar123PartChar125Route: AdminChar123PartChar125Route,
   ApiDiscordRoute: ApiDiscordRoute,

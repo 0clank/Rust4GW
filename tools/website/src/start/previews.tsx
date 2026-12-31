@@ -1,6 +1,6 @@
 // The pictures on the tiles of the start page.
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Classes } from "../measured/maps";
 import type { MeasuredMap } from "../measured/measured";
 import type { Outline, Start } from "../site/data";
@@ -8,6 +8,8 @@ import type { Glyph } from "../site/glyphs";
 import { readOpen } from "../site/now";
 import type { ToolKey } from "../site/pages";
 import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
+import { endOf, questDay, questsOf, ZAISHEN } from "../today/rotation";
+import { KINDS, SIGN_OF, timeLeft } from "../today/today";
 
 /** The ground of a map with north at the top, and what is put on it in the X and Y of the map. */
 function Ground({ ground, children }: { ground: Outline; children?: ReactNode }) {
@@ -155,6 +157,25 @@ export function FarmPreview({ farms }: { farms: Start["farms"] }) {
           <i style={{ "--part": `${(gold / most) * 100}%` }} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The Zaishen quests that are there now. */
+export function TodayPreview() {
+  const [now] = useState(Date.now);
+  const day = questDay(now);
+  const quests = questsOf(day);
+  return (
+    <div className="of-today">
+      {ZAISHEN.map((it) => (
+        <span key={it}>
+          <Sign of={SIGN_OF[it]} size={15} />
+          <i>{KINDS[it].name}</i>
+          <b>{quests[it]}</b>
+        </span>
+      ))}
+      <small>{`New ones in ${timeLeft(endOf(day) - now)}`}</small>
     </div>
   );
 }

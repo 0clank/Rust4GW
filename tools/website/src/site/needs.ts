@@ -21,6 +21,7 @@ export const STEPS = {
   facts: "Skills, armor and rules",
   teams: "Teams and their results",
   trips: "Our farms and those of players",
+  today: "Quests of the day",
 };
 export type Step = keyof typeof STEPS;
 
@@ -31,6 +32,7 @@ export const NEEDS = {
   "route-planner": ["maps", "foes", "facts"],
   "vanquish-guide": ["maps", "foes", "runs", "facts", "teams"],
   "farm-finder": ["maps", "foes", "items", "runs", "trips"],
+  today: ["today"],
   leaderboard: ["maps", "facts"],
   routes: ["maps"],
   teams: ["maps"],
@@ -53,6 +55,7 @@ export interface Opened {
 }
 
 export function openedTool(at: ToolKey): Opened {
+  if (at === "today") return { what: "the quests of today", steps: NEEDS[at] };
   const { name } = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at)!;
   // "NPCs" stays as it is
   const isShort = /^[A-Z]{2}/.test(name);

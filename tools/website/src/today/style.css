@@ -1,0 +1,71 @@
+.today { width: 100%; max-width: 1360px; margin: 0 auto; padding: 18px 14px 40px; }
+.today > header { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.today h1 { font-size: 22px; }
+.today > header p { margin-top: 2px; color: var(--soft); }
+.today > header p b { color: var(--ink); font-weight: 600; }
+.today > header nav { display: flex; gap: 6px; }
+
+.quests-of-day { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.quest-of-day > .head > svg { color: var(--accent); }
+.quest-of-day .last { margin-left: auto; font-weight: 400; }
+.ground-of-day { position: relative; display: grid; place-items: center; height: 230px; color: var(--soft); background: var(--deep); }
+.ground-of-day > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ground-of-day > span { position: absolute; left: 10px; bottom: 7px; font-size: 12px; text-shadow: 0 0 4px var(--deep), 0 0 4px var(--deep); }
+.name-of-day { display: flex; align-items: center; gap: 11px; min-height: 60px; padding: 12px 12px 0; }
+.name-of-day > div { flex: 1; min-width: 0; }
+.name-of-day .portrait { width: 46px; }
+.name-of-day .picture { width: 34px; }
+.name-of-day h2 { font-size: 18px; }
+.name-of-day p { color: var(--soft); }
+.targets li { display: flex; align-items: center; gap: 10px; padding: 10px 12px 0; }
+.targets li > span:not([class]) { flex: 1; min-width: 0; }
+.targets .portrait { width: 38px; }
+.targets .picture { width: 30px; }
+.targets a { display: block; color: inherit; font-weight: 500; text-decoration: none; }
+.targets a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.targets small { color: var(--soft); font-size: inherit; }
+.buttons-of-day { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+
+.team-of-day { display: grid; justify-items: start; gap: 5px; padding: 11px 12px 12px; border-top: 1px solid var(--line); }
+.team-of-day h3 { font-weight: 400; color: var(--soft); }
+.team-of-day > a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
+.team-of-day > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.team-of-day > a svg { color: var(--soft); }
+.team-of-day b { font-weight: 600; }
+.team-of-day p { color: var(--soft); }
+.team-of-day ul { display: grid; gap: 4px; width: 100%; margin-top: 5px; }
+.team-of-day li { display: grid; grid-template-columns: minmax(0, 1fr) repeat(8, 30px); align-items: center; gap: 4px; }
+.team-of-day li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-of-day .picture { width: 100%; font-size: 10px; }
+
+.next-days { margin-top: 12px; }
+.next-days th { height: 32px; vertical-align: middle; }
+.next-days td { height: 34px; }
+.next-days td a { font-weight: 500; text-decoration: none; }
+.next-days td a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 1100px) {
+  .quests-of-day { grid-template-columns: minmax(0, 1fr); }
+  .team-of-day li { grid-template-columns: minmax(0, 150px) repeat(8, 34px); }
+}
+
+@media (max-width: 900px) {
+  .today { padding: 14px 0 30px; }
+  .today > header { flex-direction: column; align-items: stretch; margin-inline: 14px; }
+  .today > header nav .button { flex: 1; justify-content: center; }
+  .today .pane { border-radius: 0; }
+  .buttons-of-day .button { flex: 1 0 auto; justify-content: center; }
+  .team-of-day li { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .team-of-day li > span:first-child { grid-column: 1 / -1; }
+  .team-of-day li + li { margin-top: 6px; }
+
+  /* Each day is a small list */
+  .next-days thead { display: none; }
+  .next-days :is(table, tbody, tr, td) { display: block; height: auto; padding: 0; border: 0; }
+  .next-days tr { padding: 9px 14px; border-top: 1px solid var(--thin); }
+  .next-days tr.shown { box-shadow: inset 2px 0 var(--accent); }
+  .next-days tr.shown > td { box-shadow: none; }
+  .next-days td:not(:first-child) { display: grid; grid-template-columns: 84px minmax(0, 1fr); }
+  .next-days td:not(:first-child)::before { content: attr(data-kind); color: var(--soft); }
+  .next-days td a { display: inline-flex; align-items: center; min-height: 32px; }
+}
