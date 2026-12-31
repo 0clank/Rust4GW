@@ -6,6 +6,7 @@ use std::time::Duration;
 use gw_api::vanquish::{VanquishState, vanquish_state};
 use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Session, range};
 
+use super::course::Course;
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
 use crate::farm::Unstuck;
@@ -153,6 +154,10 @@ pub(super) struct Swept {
     /// Where to go before the rest of the map is searched, and how often that has failed for the first of them.
     first: VecDeque<Position>,
     first_failures: u32,
+    /// Where the player was when it began to go to them.
+    began_at: Option<Position>,
+    /// The whole way through them, once somebody who has to live goes it too.
+    course: Option<Course>,
     /// The foes that a mission is about now. The player goes to them however long the way is, and stays where it sees them.
     wanted: Vec<ModelId>,
     /// Others are left alone, see [`Walker::passes`].
@@ -376,6 +381,7 @@ impl Walker {
 
             let me = watch.me()?;
             self.last_seen = me.position;
+            self.swept.began_at.get_or_insert(me.position);
             self.swept.marked_at = None;
             self.mark_seen(&me);
             self.look_at_doors(session)?;
@@ -492,6 +498,8 @@ impl Walker {
     ) {
         self.swept.first = way.iter().copied().collect();
         self.swept.first_failures = 0;
+        self.swept.began_at = None;
+        self.swept.course = None;
         self.swept.wanted = wanted;
         self.swept.passes_others = passes_others;
         self.swept.guarded = guarded;
@@ -577,6 +585,7 @@ impl Walker {
                 let to = self.ground.nearest_walkable(at, None, NEAR);
                 let stops = Stops {
                     foes: true,
+                    follows: Some(at),
                     ..Stops::default()
                 };
                 let to = to.filter(|&cell| search.is_reached(cell));
@@ -599,6 +608,14 @@ impl Walker {
         }
         self.note_progress(watch)?;
         Ok(true)
+    }
+
+    /// Whether the one who has to live has left this place, and is close to the player by now.
+    pub(super) fn comes_along(&self, view: &View, stood: Position) -> bool {
+        let guarded = self.guarded(view);
+        guarded.is_some_and(|it| {
+            it.position.distance_to(stood) > SAME_PLACE && it.distance_to(&view.me) <= CLOSE_AGAIN
+        })
     }
 
     /// Goes to the one who has to live and gives it a moment to go on. False if foes come in between.
@@ -664,6 +681,7 @@ impl Walker {
         }
         let stops = Stops {
             foes: true,
+            follows: Some(at),
             ..Stops::default()
         };
         Ok(self.walk_way(watch, &search, to, stops)? != Walked::Stuck)
@@ -825,6 +843,7 @@ impl Walker {
     /// The plan is for the ground as it was.
     pub(super) fn forget_tour(&mut self) {
         self.swept.tour.forget();
+        self.swept.course = None;
     }
 
     /// Ground that was left because no way led there is gone to again.
@@ -961,6 +980,7 @@ impl Walker {
     /// Goes to the next of the points that come first. False if none is left.
     // EliteTomes.au3: EliteTomeHunt
     fn go_to_first(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
+        self.leave_out_passed(watch)?;
         let Some(&to) = self.swept.first.front() else {
             return Ok(false);
         };
@@ -994,6 +1014,34 @@ impl Walker {
         }
         self.note_progress(watch)?;
         Ok(true)
+    }
+
+    /// Leaves out the points that whoever has to live is past. That one leads the way at times, and the player does not go back for a
+    /// point while it goes on.
+    fn leave_out_passed(&mut self, watch: &Watch) -> watch::Result<()> {
+        if self.swept.guarded.is_none() || self.swept.first.len() < 2 {
+            return Ok(());
+        }
+        let view = watch.look()?;
+        let at = self.guarded(&view).map(|it| it.position);
+        let at = at.and_then(|at| self.ground.nearest_walkable(at, None, NEAR));
+        let Some(at) = at else {
+            return Ok(());
+        };
+        let (ground, first) = (&self.ground, &self.swept.first);
+        let began_at = self.swept.began_at.unwrap_or(view.me.position);
+        let course = &mut self.swept.course;
+        let course = course.get_or_insert_with(|| Course::new(ground, began_at, first));
+        for _ in 0..course.passed(first.len(), at) {
+            if let Some(left_out) = self.swept.first.front() {
+                watch.session.debug(format!(
+                    "Leaving out {:.0}, {:.0}: the one who has to live is past it",
+                    left_out.x, left_out.y
+                ));
+            }
+            self.next_first();
+        }
+        Ok(())
     }
 
     fn next_first(&mut self) {
@@ -1042,6 +1090,7 @@ impl Walker {
             chests: true,
             seen: true,
             waits: true,
+            follows: None,
             hunted: None,
             exits: false,
         };
@@ -1137,6 +1186,7 @@ impl Walker {
                 chests: true,
                 seen: true,
                 waits: true,
+                follows: None,
                 hunted: None,
                 exits: true,
             };

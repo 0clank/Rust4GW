@@ -1,7 +1,8 @@
 //! Finding ways on a [`WalkMap`], and making few straight legs of them.
 
 use std::cell::{OnceCell, Ref, RefCell};
-use std::collections::VecDeque;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use std::sync::Arc;
 
 use gw_core::Position;
@@ -35,6 +36,7 @@ pub(super) struct Step {
 /// Most ways are short and most maps are big, so it only goes as far as somebody asks.
 #[derive(Clone, Debug)]
 pub struct Search {
+    start: CellId,
     ground: Arc<Open>,
     found: RefCell<Found>,
     /// All cells, once somebody has asked for them.
@@ -73,6 +75,21 @@ struct Place {
     length: u32,
     /// The cell before it.
     before: Option<CellId>,
+}
+
+/// See [`WalkMap::ways_with_open_doors`].
+#[derive(Debug)]
+pub(crate) struct OpenWays {
+    costs: Vec<u32>,
+    before: Vec<Option<CellId>>,
+}
+
+impl OpenWays {
+    /// What it costs to walk to a cell: 2 for each square, and up to four times that at a wall. The same as from there to the start.
+    pub fn cost_to(&self, cell: CellId) -> Option<u32> {
+        let cost = self.costs.get(cell.index()).copied();
+        cost.filter(|cost| *cost != u32::MAX)
+    }
 }
 
 /// A point to walk to in a straight line.
@@ -246,6 +263,7 @@ impl WalkMap {
             found.reach(start, place);
         }
         Search {
+            start,
             ground: self.open(),
             found: RefCell::new(found),
             all: OnceCell::new(),
@@ -280,27 +298,42 @@ impl WalkMap {
     }
 
     /// The reached cell in front of the closed door that is in the way to a cell which was not reached. `None` if something else is
-    /// in the way too. With several doors in a row it is the first one, and with several ways the one with the shortest rest.
+    /// in the way too. It lies on the way that would be the shortest one if all doors were open, as far on as one can get.
     pub(crate) fn before_door(&self, search: &Search, to: CellId) -> Option<CellId> {
         if !self.is_walkable(to) || search.is_reached(to) {
             return None;
         }
-        // Backwards from the end, until the ground begins that was reached
-        let mut is_met = vec![false; self.cell_count()];
-        is_met[to.index()] = true;
-        let mut next = VecDeque::from([to]);
-        while let Some(cell) = next.pop_front() {
+        let ways = self.ways_with_open_doors(search.start);
+        let before = |cell: &CellId| ways.before[cell.index()];
+        std::iter::successors(Some(to), before).find(|&cell| search.is_reached(cell))
+    }
+
+    /// The ways from a cell to all others while every door is open. They do not go across corners, so they are only good to compare.
+    pub(crate) fn ways_with_open_doors(&self, from: CellId) -> OpenWays {
+        let mut ways = OpenWays {
+            costs: vec![u32::MAX; self.cell_count()],
+            before: vec![None; self.cell_count()],
+        };
+        if !self.is_walkable(from) {
+            return ways;
+        }
+        ways.costs[from.index()] = 0;
+        let mut next = BinaryHeap::from([Reverse((0, from))]);
+        while let Some(Reverse((cost, cell))) = next.pop() {
+            // A cheaper way was found in the meantime
+            if cost > ways.costs[cell.index()] {
+                continue;
+            }
             for &link in self.links_with_open_doors(cell) {
-                if !self.is_walkable(link) || std::mem::replace(&mut is_met[link.index()], true) {
-                    continue;
+                let cost = cost + u32::from(self.cell(cell).cost) + u32::from(self.cell(link).cost);
+                if self.is_walkable(link) && cost < ways.costs[link.index()] {
+                    ways.costs[link.index()] = cost;
+                    ways.before[link.index()] = Some(cell);
+                    next.push(Reverse((cost, link)));
                 }
-                if search.is_reached(link) {
-                    return Some(link);
-                }
-                next.push_back(link);
             }
         }
-        None
+        ways
     }
 
     /// The way from the start of a search to a reached cell, without the start. Empty if it was not reached.

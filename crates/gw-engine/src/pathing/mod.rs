@@ -16,6 +16,7 @@ use gw_core::{Error, Instance, Result, Session, Walkable, WalkableMark};
 pub use cells::CellSet;
 pub(crate) use grid::EXIT_RADIUS;
 pub use grid::{CellId, WalkMap};
+pub(crate) use search::OpenWays;
 pub use search::{MAX_LEG, Search, Waypoint};
 pub(crate) use tour::{Goal, Tour};
 

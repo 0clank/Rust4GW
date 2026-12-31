@@ -522,3 +522,73 @@ fn a_portal_in_a_mission_is_no_exit() {
     assert_eq!(ended, Ok(Ended::Done));
     assert!(is_near(&sim, to));
 }
+
+/// Two long rooms beside each other with a closed door at each end, on planes 1 and 2.
+fn between_two_doors() -> Map {
+    let room = "#".repeat(30);
+    let none = ".".repeat(30);
+    let rooms = [&room, &room, &room, &none, &room, &room, &room].map(String::as_str);
+    let mut ground = Ground::drawn(&rooms);
+    for (plane, column) in [(1, 2), (2, 27)] {
+        let door = format!("{}#", ".".repeat(column));
+        let x = column as f32 * 200.0 + 100.0;
+        ground = ground
+            .plane(&[&none, &none, &none, &door, &none, &none, &none])
+            .joined((0, at(x, 590.0)), (plane, at(x, 610.0)))
+            .joined((plane, at(x, 790.0)), (0, at(x, 810.0)))
+            .door(plane);
+    }
+    Map::explorable(FIELD, at(1_100.0, 300.0)).ground(ground)
+}
+
+/// In a recording of Minister Cho's Estate, the bot stood before the next door and went all the way back to another one, only because
+/// the rest of the way is shorter from there.
+#[test]
+fn waits_at_the_door_on_the_shortest_way() {
+    let sim = scenario(between_two_doors())
+        .at(ms(20_000), |world| {
+            let me = world.player().unwrap().position;
+            assert!(me.distance_to(at(500.0, 500.0)) <= 300.0, "{me:?}");
+            world.open_door(1);
+        })
+        .start();
+    // 3,100 behind the first door, and 1,900 behind the second one
+    let to = at(3_600.0, 1_100.0);
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+    assert!(session(&sim).now() < ms(40_000));
+}
+
+/// The shortest way leads through two closed doors, but one can walk around the first one.
+#[test]
+fn waits_at_the_second_door_if_a_way_leads_around_the_first_one() {
+    let mut lines: Vec<String> = WALL.iter().map(|line| format!("{line}.#######")).collect();
+    let doors = [7, 15].map(|column| format!("{}#", ".".repeat(column)));
+    lines.truncate(9);
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let mut ground = Ground::drawn(&lines);
+    for (plane, (door, column)) in (1..).zip(doors.iter().zip([7.0, 15.0])) {
+        let (left, right) = (column * 200.0, column * 200.0 + 200.0);
+        ground = ground
+            .plane(&[door, ".", "."])
+            .joined((0, at(left - 10.0, 500.0)), (plane, at(left + 10.0, 500.0)))
+            .joined(
+                (plane, at(right - 10.0, 500.0)),
+                (0, at(right + 10.0, 500.0)),
+            )
+            .door(plane);
+    }
+    let map = Map::explorable(FIELD, at(500.0, 500.0)).ground(ground);
+    let sim = scenario(map)
+        .at(ms(40_000), |world| {
+            let me = world.player().unwrap().position;
+            assert!(me.distance_to(at(2_900.0, 500.0)) <= 300.0, "{me:?}");
+            world.open_door(2);
+        })
+        .start();
+    let to = at(4_300.0, 500.0);
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+}

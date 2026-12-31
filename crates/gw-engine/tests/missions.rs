@@ -7,6 +7,7 @@ mod common;
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use common::*;
 use gw_core::*;
@@ -167,12 +168,16 @@ fn a_mission_ends_at_its_time_limit_and_when_the_user_stops_it() {
     assert_eq!(mission(&play, &sim, &behind, 60_000), Err(Error::Stopped));
 }
 
-/// Wide ground without a door, with the boss at the end.
-fn wide() -> Map {
+/// Wide ground without a door.
+fn wide_ground() -> Map {
     let lines = vec!["#".repeat(40); 30];
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    Map::explorable(FIELD, at(500.0, 500.0))
-        .ground(Ground::drawn(&lines))
+    Map::explorable(FIELD, at(500.0, 500.0)).ground(Ground::drawn(&lines))
+}
+
+/// The same with the boss at the end.
+fn wide() -> Map {
+    wide_ground()
         .mission(Mission::new().step(wins(If::Dead("boss".to_owned()))))
         .foe(boss(7_000.0))
 }
@@ -355,4 +360,79 @@ fn ground_behind_a_gate_is_searched_once_the_gate_opens() {
     let play = Play::new();
     assert_eq!(mission(&play, &sim, &[], 400_000), Ok(Ended::MapChanged));
     assert_eq!(sim.map().unwrap().id, WON);
+}
+
+/// Where the player was in each second until the mission was won.
+fn walked(map: Map, goal: MissionGoal) -> Vec<Position> {
+    let walked = Arc::new(Mutex::new(Vec::new()));
+    let mut scenario = scenario(map).player(fighter());
+    for second in 0..300 {
+        let walked = walked.clone();
+        scenario = scenario.at(ms(1_000 * second), move |world| {
+            let me = world.player().map(|it| it.position);
+            walked.lock().unwrap().extend(me);
+        });
+    }
+    let sim = scenario.start();
+    let ended = mission(&Play::new(), &sim, &[goal], 300_000);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+    std::mem::take(&mut *walked.lock().unwrap())
+}
+
+fn wins_with_the_boss() -> Mission {
+    let mission = Mission::new().step(wins(If::Dead("boss".to_owned())));
+    mission.leads_to(WON)
+}
+
+fn goes_with_togo(way: Vec<Position>) -> MissionGoal {
+    MissionGoal {
+        way,
+        guarded: Some(TOGO),
+        ..goal("Go with Togo", 0.0)
+    }
+}
+
+/// In a recording of Vizunah Square, the bot left for Master Togo 150 before a point of its way. He stood 3,300 further on, and once the
+/// gate there opened it went back to that point.
+#[test]
+fn a_point_is_left_out_once_somebody_who_has_to_live_is_past_it() {
+    let corner = at(7_000.0, 500.0);
+    let closest_to_the_corner = |togo_at: Position| {
+        let map = wide_ground().mission(wins_with_the_boss());
+        let map = map.ally(togo(togo_at).stays());
+        let foe = Foe::at(7_000.0, 5_500.0)
+            .damage(1)
+            .model(BOSS)
+            .named("boss");
+        let goal = goes_with_togo(vec![corner, at(7_000.0, 5_500.0)]);
+        let walked = walked(map.foe(foe), goal);
+        let away = walked.iter().map(|it| it.distance_to(corner));
+        away.fold(f32::INFINITY, f32::min)
+    };
+    let closest = closest_to_the_corner(at(7_000.0, 3_000.0));
+    assert!(closest > 2_000.0, "{closest}");
+    // He is still on the way to that point
+    let closest = closest_to_the_corner(at(4_000.0, 500.0));
+    assert!(closest < 300.0, "{closest}");
+}
+
+/// In the same recording he set out while the bot came back for him. It ran past him to where he had stood.
+#[test]
+fn the_party_does_not_go_back_further_than_to_somebody_who_comes_along() {
+    let sets_out = Step::new("sets out")
+        .needs(If::Passed(ms(14_000)))
+        .does(Do::Walk {
+            who: "Togo".to_owned(),
+            way: vec![at(6_500.0, 500.0)],
+            speed: 250.0,
+        });
+    let map = wide_ground().mission(wins_with_the_boss().step(sets_out));
+    let map = map.ally(togo(at(300.0, 500.0)).stays().speed(250.0));
+    let goal = goes_with_togo(vec![at(6_500.0, 500.0)]);
+    let walked = walked(map.foe(boss(7_000.0)), goal);
+    let furthest = walked.iter().take(14).map(|it| it.x).fold(0.0, f32::max);
+    assert!(furthest > 2_500.0, "{furthest}");
+    let back = walked.iter().skip(12).map(|it| it.x);
+    let back = back.fold(f32::INFINITY, f32::min);
+    assert!(back > 1_200.0, "{back}");
 }

@@ -1,5 +1,6 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
+mod course;
 mod journey;
 mod mission;
 mod objects;
@@ -147,6 +148,8 @@ struct Stops {
     hunted: Option<AgentId>,
     /// Whoever has to live is too far behind.
     waits: bool,
+    /// The walk leads to whoever has to live, who stood here. It is over once that one has set out and is close.
+    follows: Option<Position>,
     /// Coming close to an exit. For walks on ground to which no way is known: the game finds one by itself, also past an exit.
     exits: bool,
 }
@@ -630,6 +633,7 @@ impl Walker {
                 if (stops.foes && self.has_foes(&view, Some(search)))
                     || self.is_hunt_due(&view, search, stops)
                     || (stops.waits && self.is_guarded_behind(&view))
+                    || stops.follows.is_some_and(|it| self.comes_along(&view, it))
                 {
                     return Ok(Walked::Interrupted);
                 }
