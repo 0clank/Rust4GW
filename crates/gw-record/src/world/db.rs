@@ -21,7 +21,7 @@ const TABLES: &str = include_str!("schema.sql");
 /// The version that has only [`TABLES`].
 const FIRST_VERSION: i64 = 2;
 /// Tables that came later. Each one makes the next version.
-const LATER: [&str; 35] = [
+const LATER: [&str; 37] = [
     include_str!("heights.sql"),
     include_str!("doors_and_wares.sql"),
     include_str!("bosses.sql"),
@@ -57,6 +57,8 @@ const LATER: [&str; 35] = [
     include_str!("wiki_items.sql"),
     include_str!("wiki_pictures.sql"),
     include_str!("runs.sql"),
+    include_str!("resting_ground.sql"),
+    include_str!("raisu_palace.sql"),
 ];
 const VERSION: i64 = FIRST_VERSION + LATER.len() as i64;
 /// Several clients can end their runs at the same time.
@@ -292,7 +294,7 @@ const OTHER_NAMES: [(&str, &str); 12] = [
 /// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate", and
 /// "Jade Flats Luxon" for "Jade Flats (Luxon)". Those of some outposts are further off, such as "Tahnakai Temple" for "Tahnnakai
 /// Temple", but [`gw_data::outposts`] has the title of their page. A mission such as "Unwaking Waters Mission" has the name of its
-/// area in the wiki.
+/// area in the wiki, also if its outpost has the same number, as "Raisu Palace Mission".
 fn location_of_map(db: &Connection, map: u32, name: &str) -> Sql<i64> {
     let other = OTHER_NAMES.into_iter().find(|(game, _)| *game == name);
     let name = other.map_or(name, |(_, wiki)| wiki);
@@ -312,18 +314,18 @@ fn location_of_map(db: &Connection, map: u32, name: &str) -> Sql<i64> {
     if let Some(id) = one(db, same, [name])? {
         return Ok(id);
     }
-    let outpost = outposts::all().iter().find(|it| it.id == MapId(map));
-    if let Some(outpost) = outpost
-        && let Some(id) = one(db, known, [outpost.name])?
-    {
-        return Ok(id);
-    }
     if let Some(name) = name.strip_suffix(" Mission") {
         let same = "SELECT location.id FROM location JOIN area ON area.location = location.id \
                     WHERE type = 'Mission' AND replace(replace(name, '''', ''), ',', '') = ?1 COLLATE NOCASE";
         if let Some(id) = one(db, same, [name])? {
             return Ok(id);
         }
+    }
+    let outpost = outposts::all().iter().find(|it| it.id == MapId(map));
+    if let Some(outpost) = outpost
+        && let Some(id) = one(db, known, [outpost.name])?
+    {
+        return Ok(id);
     }
     location(db, name)
 }

@@ -14,6 +14,8 @@ pub struct GroundEffect {
     pub lasts: Option<f32>,
     /// It is only given each time so many seconds have passed. `None`: all the time.
     pub every: Option<f32>,
+    /// Seconds for which it works, and for which it then does nothing. `None`: it never rests.
+    pub rests: Option<(f32, f32)>,
     /// Not to somebody who moves at that moment.
     pub only_standing: bool,
     /// `all`, `party`, `party and pets` or `no minions`.
@@ -47,7 +49,7 @@ pub enum GroundPlace {
 }
 
 pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
-    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom \
+    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom, works, rests \
                FROM ground_effect JOIN game_skill ON game_skill.id = game_skill \
                WHERE game_skill IN (SELECT game_skill FROM ground_effect_place WHERE map = ?) ORDER BY game_skill";
     let mut found = all(db, sql, [map], |row| {
@@ -56,6 +58,9 @@ pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
             name: row.get(1)?,
             lasts: row.get(2)?,
             every: row.get(3)?,
+            rests: row
+                .get::<_, Option<f32>>(6)?
+                .zip(row.get::<_, Option<f32>>(7)?),
             only_standing: row.get(4)?,
             for_whom: row.get(5)?,
             does: Vec::new(),

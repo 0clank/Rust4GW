@@ -19,6 +19,22 @@ const IN_SIGHT: f32 = 4_000.0;
 /// Jaya Bluffs groups of Sensali were met up to 3,800 from where they had been before.
 const WALKED_ON: f32 = 5_000.0;
 
+/// On its place for so many seconds a foe stays there, and does not only rest on its patrol: groups that wander wait for 20 s at most.
+const KEEPS_ITS_PLACE: u32 = 30;
+/// One that goes so far away from it meanwhile only came by. An Afflicted Ritualist that strolled away from its group got 1,129 away. A
+/// patrol in Raisu Palace that goes in a circle around the first boss and his three guards, who stand there all the time, got 1,640 away.
+const CAME_BY: f32 = 1_500.0;
+
+/// Whether one of them keeps its place while the other is on a patrol, so that they are not of one group though they met.
+fn only_met(one: &FoeLog, other: &FoeLog) -> bool {
+    let keeps_its_place = |foe: &FoeLog| foe.way.is_empty() && foe.watched >= KEEPS_ITS_PLACE;
+    let came_by = |foe: &FoeLog| {
+        let first = (foe.first.x, foe.first.y);
+        foe.way.iter().any(|&it| distance(first, it) >= CAME_BY)
+    };
+    keeps_its_place(one) && came_by(other) || keeps_its_place(other) && came_by(one)
+}
+
 /// Whether at least half of the others were nearer to the end of its way than to its beginning when it got there. Otherwise it only
 /// strolled, as in 56 of 404 groups that had a way of more than 1,000. Those that were out of sight then say nothing.
 fn others_went_along(one: usize, foes: &[FoeLog]) -> bool {
@@ -339,24 +355,44 @@ fn middle(foes: &[FoeLog]) -> (f32, f32) {
     (sum(|it| it.x) / count, sum(|it| it.y) / count)
 }
 
-/// Those that stand together in one visit.
+/// Those that stand together in one visit. Those nearest to each other come together first, so that somebody between a patrol and those
+/// that it only met is with whom it stands closest to.
 fn split(mut foes: Vec<FoeLog>) -> Vec<Vec<FoeLog>> {
-    let mut groups = Vec::new();
     foes.sort_by_key(|foe| (foe.first.x, foe.first.y, foe.first.model));
-    while let Some(first) = foes.pop() {
-        let mut group = vec![first];
-        let mut next = 0;
-        while let Some(foe) = group.get(next) {
-            let place = (foe.first.x, foe.first.y);
-            let is_near =
-                |other: &FoeLog| distance((other.first.x, other.first.y), place) <= NEIGHBOURS;
-            let (near, far) = foes.into_iter().partition(is_near);
-            group.extend::<Vec<_>>(near);
-            foes = far;
-            next += 1;
+    let away = |one: usize, other: usize| {
+        let place = |at: usize| (foes[at].first.x, foes[at].first.y);
+        distance(place(one), place(other))
+    };
+    let all = 0..foes.len();
+    let pairs = all
+        .clone()
+        .flat_map(|one| (0..one).map(move |other| (other, one)));
+    let mut pairs: Vec<_> = pairs
+        .map(|(one, other)| (away(one, other), one, other))
+        .filter(|(away, ..)| *away <= NEIGHBOURS)
+        .collect();
+    pairs.sort_by(|one, other| one.0.total_cmp(&other.0));
+    // The groups by their first foe, and in which one each foe is
+    let mut groups: Vec<Vec<usize>> = all.clone().map(|it| vec![it]).collect();
+    let mut is_in: Vec<usize> = all.collect();
+    for (_, one, other) in pairs {
+        let (one, other) = (is_in[one], is_in[other]);
+        let (one, other) = (one.min(other), one.max(other));
+        let mut others = groups[other].iter();
+        let have_only_met =
+            others.any(|&it| groups[one].iter().any(|&at| only_met(&foes[at], &foes[it])));
+        if one == other || have_only_met {
+            continue;
         }
-        groups.push(group);
+        let others = std::mem::take(&mut groups[other]);
+        for &it in &others {
+            is_in[it] = one;
+        }
+        groups[one].extend(others);
     }
-    groups.reverse();
-    groups
+    let mut split: BTreeMap<usize, Vec<FoeLog>> = BTreeMap::new();
+    for (group, foe) in is_in.into_iter().zip(foes) {
+        split.entry(group).or_default().push(foe);
+    }
+    split.into_values().collect()
 }

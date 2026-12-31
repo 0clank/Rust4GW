@@ -129,7 +129,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `seen_holding`, `seen_holding_item`, `seen_item`, `seen_item_upgrade` | Recorded since 2026-12-25: which items foes held and wore together, and how many foes had just these: damage, armor of a shield, the rank that they need and upgrades. The view `foe_item` has one row for each item of a kind |
 | `weapon_drop`, `weapon_drop_rarity` | From players: the best and the worst damage, armor, energy and faster recharge that weapons, shields, focus items and staves drop with, for each requirement, and which requirements each rarity still drops with. The page is named in the table |
 | `npc_prey` | By hand: people of a map who do not fight, and whom foes attacked in a recording |
-| `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else |
+| `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else. `works` and `rests` are for traps that go on and off |
 | `ground_effect_place` | Where it is on a map: a circle, or all terrain between two heights that can be reached from a point, such as a lake. The view `ground_effect_missing` lists the areas where the wiki knows of it, but nobody knows the place |
 | `foe_army` | From the wiki: whom foes belong to, such as the Outcasts. Bosses have names that do not tell it |
 | `foe_rival`, `foe_habit` | From the wiki: which foes of an area fight each other, and which are passive, never move or only flee. Pairs that only recordings show have `recorded` as their source |
@@ -301,7 +301,7 @@ A recording is only to be compared with the bot that made it. `--bot FILE` plays
 With `--events FOLDER` each run also writes `SEED.jsonl` into that folder, one JSON object for each line like a recording: `seen`,
 `places` twice in a second, `attack`, `skill`, `hurt` and `died`. `failed` and `interrupted` tell which skills did not work,
 `healed`, `energy`, `effect`, `knocked_down` and `revived` what others did, with the skill it came from, and `paid` what a skill cost.
-`seen` has the `master` of a spirit or minion. `places` also has the maximum of health and energy (`mh`, `me`), the arrows of both
+`message` is what the bot writes into its log, and `step` what happens in a mission. `seen` has the `master` of a spirit or minion. `places` also has the maximum of health and energy (`mh`, `me`), the arrows of both
 (`ha`, `ea`) and the conditions (`c`) of each one, and under `on` the skills that each of the party has on. So a run can be compared with
 a recording hit by hit.
 

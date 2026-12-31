@@ -1928,8 +1928,10 @@ impl Stay {
                     && !is_far
                     && t - self.began > ARRIVING
                     && !self.near.contains(&who);
-                // One that comes running to a fight says nothing about its place
-                let is_at_home = !place.f && !is_quick && place.hp == 100;
+                // One that comes running to a fight says nothing about its place. In the first look some that stand look as
+                // if they fought though nobody is near them: 7 foes in two visits of Raisu Palace, 4,478 to 5,005 away
+                let fights = place.f && (t - self.began > ARRIVING || away <= range::SPIRIT);
+                let is_at_home = !fights && !is_quick && place.hp == 100;
                 foe.spawn = self.spawn_of.get(&who).copied().filter(|_| !foe.is_new);
                 let follows = self.last_death.filter(|(died, at, _)| {
                     appeared && t - died <= NEXT_WAVE && distance(*at, here) <= SAME_FIGHT

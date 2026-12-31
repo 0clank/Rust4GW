@@ -840,6 +840,35 @@ fn one_foe_that_strolls_far_away_is_no_patrol_of_its_group() {
     assert_eq!(map.groups[0].way.last(), Some(&(5_400, 0)));
 }
 
+/// As in Raisu Palace, where four on a patrol were first seen beside the first boss and his guards.
+#[test]
+fn a_patrol_that_comes_by_foes_who_stay_where_they_are_is_another_group() {
+    let home = Home::new("comes by");
+    let guard = foe(0, 7, 5, r#""x":4000,"y":0"#) + &foe(0, 8, 5, r#""x":4200,"y":0"#);
+    let arrived = ARRIVED.to_owned() + &guard + &foe(0, 9, 6, r#""x":4100,"y":0,"v":160"#);
+    let way: Vec<_> = (1..=40)
+        .map(|second| {
+            (
+                4_100 + 160 * second.min(10),
+                if second > 10 { 0 } else { 160 },
+                "",
+            )
+        })
+        .collect();
+    home.add(1, &(arrived.clone() + &walks(9, 1, &way)));
+    let mut groups = home.map().groups;
+    groups.sort_by_key(|group| group.foes.len());
+    let sizes: Vec<_> = groups.iter().map(|group| group.foes.len()).collect();
+    assert_eq!(sizes, [1, 2]);
+    assert_eq!(groups[0].way.last(), Some(&(5_700, 0)));
+    assert_eq!(groups[1].way, []);
+
+    // As long as nobody knows whether the others stay, they are one group
+    let short = Home::new("comes by, but not for long");
+    short.add(1, &(arrived + &walks(9, 1, &way[..12])));
+    assert_eq!(short.map().groups.len(), 1);
+}
+
 /// As three Afflicted in Xaquang Skyway, that nobody saw taking a step in 10 minutes. A recording only has those that move.
 #[test]
 fn how_long_a_foe_was_watched_in_peace_is_known_also_if_it_stands() {
@@ -976,6 +1005,21 @@ fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
     assert!(near.noticed_at.keys().eq(["1000"]), "{near:?}");
     assert!(away.noticed_at.is_empty(), "{away:?}");
     assert!(away.speed.is_empty(), "{away:?}");
+}
+
+/// As three Shiro'ken Assassins of Raisu Palace, that looked as if they fought in the first look, 5,000 away.
+#[test]
+fn nobody_far_away_can_be_in_a_fight_when_the_party_arrives() {
+    let home = Home::new("arrives");
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":4900,"y":0,"f":true"#)
+        // This one attacks at once
+        + &foe(0, 8, 6, r#""x":800,"y":0,"f":true"#);
+    home.add(1, &lines);
+    let map = home.map();
+    let there: Vec<_> = map.groups.iter().flat_map(|it| &it.foes).collect();
+    assert_eq!((there.len(), there[0].model), (1, 5));
+    assert_eq!((map.running.len(), map.running[0].model), (1, 6));
 }
 
 #[test]
@@ -2437,8 +2481,9 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     home.change(
         "INSERT INTO location (id, name) VALUES (901, 'Minister Cho''s Estate'), (902, 'Droknar''s Forge'),
          (903, 'Droknar''s Forge (explorable area)'), (904, 'Archipelagos'), (905, 'Jade Flats (Luxon)'),
-         (906, 'Melandru''s Hope'), (907, 'Unwaking Waters'), (908, 'Monastery Overlook');
-         INSERT INTO area (location, type, source) VALUES (907, 'Mission', 'x'), (908, 'Explorable area', 'x');",
+         (906, 'Melandru''s Hope'), (907, 'Unwaking Waters'), (908, 'Monastery Overlook'),
+         (909, 'Raisu Palace'), (910, 'Raisu Palace (outpost)'), (911, 'Unwaking Waters (Luxon)');
+         INSERT INTO area (location, type, source) VALUES (907, 'Mission', 'x'), (908, 'Explorable area', 'x'), (909, 'Mission', 'x');",
     );
     let maps = [
         (245, "Minister Chos Estate Explorable"),
@@ -2449,6 +2494,8 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
         (201, "Melandus Hope"),
         (204, "Unwaking Waters Mission"),
         (416, "Monastery Overlook Mission"),
+        (225, "Raisu Palace Mission"),
+        (297, "Unwaking Waters Luxon Mission"),
     ];
     for (clock, (id, name)) in (2..).zip(maps) {
         let town = town(100, NAME).replace("Ascalon City", name);
@@ -2465,6 +2512,10 @@ fn an_explorable_map_is_the_location_of_the_wiki() {
     assert!(of(391).ends_with("\nJade Flats (Luxon)"), "{}", of(391));
     assert!(of(201).ends_with("\nMelandru's Hope"), "{}", of(201));
     assert!(of(204).ends_with("\nUnwaking Waters"), "{}", of(204));
+    // The outpost has the same number as the mission,
+    assert!(of(225).ends_with("\nRaisu Palace"), "{}", of(225));
+    // or one of its own
+    assert!(of(297).ends_with(" (Luxon)"), "{}", of(297));
     // The wiki has no mission of this name, only an area
     assert!(of(416).ends_with(" Mission"), "{}", of(416));
     // The wiki has nothing with this name
