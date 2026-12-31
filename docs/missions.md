@@ -176,6 +176,8 @@ The wiki does not say what happens to skills that were recharging. Here they are
 
 - In Raisu Palace, where the parts of Argo, Nika, Cynn and Panaku begin, and what comes out of the first portals without Talon Silverwing, are
   guesses. Only Talon and Danika were recorded that far. Its `sources` name them all.
+- In about 1 of 100 simulated runs of Raisu Palace the fight with a monk in a doorway never ends: nobody hits it from where they stand, it
+  heals itself, and the bot does not go nearer, because it is within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.
 - When Kuunavang flies to the second gate, if only the first is open, and where she is then, are guesses. No recording has shown it.
 - Recordings do not say when a cutscene runs.

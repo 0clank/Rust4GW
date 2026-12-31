@@ -675,7 +675,10 @@ impl Walker {
 
     /// Whoever could not be reached is tried again after it.
     fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
-        if !self.takes_turns(watch)? && !self.goes_to_opener(watch)? {
+        let began = watch.session.now();
+        let goes = self.takes_turns(watch)? || self.goes_to_opener(watch)?;
+        // A walk that ended before the first step must not begin again and again
+        if !goes || watch.session.now() == began {
             watch.session.sleep(WAIT_FOR_MISSION)?;
         }
         self.forget_foes();
@@ -760,8 +763,8 @@ impl Walker {
             return Ok(false);
         };
         // It can stand where nobody can walk
-        let center = self.ground.center(to);
-        if center.distance_to(view.me.position) <= STANDS_BY / 2.0 {
+        let end = self.ground.point(to);
+        if end.distance_to(view.me.position) <= STANDS_BY / 2.0 {
             return Ok(false);
         }
         let stops = Stops {

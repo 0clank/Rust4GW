@@ -809,7 +809,7 @@ impl WalkMap {
 
     /// Where to walk to for a cell: its center, or if that is in a wall, the nearest point of its piece.
     // Utils-Pathing.au3: PathingCellPoint
-    pub(super) fn point(&self, cell: CellId) -> Position {
+    pub(crate) fn point(&self, cell: CellId) -> Position {
         let center = self.center(cell);
         let cell = self.cell(cell);
         let piece = self.pieces.get(cell.piece);

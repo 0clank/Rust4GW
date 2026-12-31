@@ -457,6 +457,41 @@ fn the_party_waits_for_a_gate_beside_whoever_opens_it() {
     assert!(matches!(without, Err(Error::Timeout { .. })), "{without:?}");
 }
 
+/// In a simulated run of Raisu Palace, Master Togo stood where nobody can walk. The bot was as close as it gets, set out for him again and
+/// again without a step, and no time passed any more.
+#[test]
+fn the_party_waits_as_close_as_it_gets_to_somebody_who_has_to_live() {
+    // The strip at the end is so narrow that the center of its square is behind the wall
+    let edge = |y| Edge {
+        y,
+        left: 0.0,
+        right: 2_200.0,
+    };
+    let piece = |high, low| Trapezoid {
+        plane: 0,
+        top: edge(high),
+        bottom: edge(low),
+    };
+    let ground = Ground::drawn(&[])
+        .trapezoid(piece(400.0, 0.0))
+        .trapezoid(piece(430.0, 400.0));
+    let map = Map::explorable(FIELD, at(1_100.0, 100.0))
+        .ground(ground)
+        .mission(
+            Mission::new()
+                .step(wins(If::Passed(ms(60_000))))
+                .leads_to(WON),
+        )
+        .ally(togo(at(1_100.0, 800.0)).stays());
+    let sim = scenario(map).player(fighter()).start();
+    let goal = MissionGoal {
+        dead: dead(None),
+        ..goes_with_togo(vec![at(1_100.0, 100.0)])
+    };
+    let ended = mission(&Play::new(), &sim, &[goal], 100_000);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+}
+
 /// Without a goal behind the gate, the search looks there once it is open, although it found no way there before.
 #[test]
 fn ground_behind_a_gate_is_searched_once_the_gate_opens() {
