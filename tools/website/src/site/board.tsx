@@ -165,6 +165,10 @@ export function Board(props: BoardProps) {
   const [size, setSize] = useState<[width: number, height: number]>([0, 0]);
   const [seen, setSeen] = useState<Seen | null>(null);
   const [isWanted, want] = useState(() => props.isDeep ?? readKept(DEEP) === true);
+  // Such as for a flight, which can begin at any time
+  useEffect(() => {
+    if (props.isDeep) want(true);
+  }, [props.isDeep]);
   const deep = useDeep(isWanted && land ? land : null, stage, () => want(false));
   const view = deep.view;
   const isDeep = view !== null;
@@ -423,15 +427,29 @@ export function Board(props: BoardProps) {
   );
 }
 
-/** A small picture of a map among other things of a page. It stays still, so that the page can be scrolled over it, until it is shown in 3D. */
-export function Turnable({ children, ...board }: Omit<BoardProps, "children" | "ground" | "isDeep" | "flat"> & { children: ReactNode }) {
+/** So high is a picture at least that somebody wants to see in 3D right away, such as for a flight. */
+const TALL = 440;
+
+/**
+ * A small picture of a map among other things of a page. It stays still, so that the page can be scrolled over it, until it is shown in 3D.
+ * `over` lies on both.
+ */
+export function Turnable({ children, over, isDeep: isWished, ...board }: Omit<BoardProps, "children" | "ground" | "flat"> & { children: ReactNode; over?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   /** So high is the picture, so that nothing around it moves. `null` in 2D. */
   const [height, setHeight] = useState<number | null>(null);
   const isDeep = height !== null;
+  useEffect(() => {
+    if (isWished) setHeight(Math.max(TALL, box.current!.offsetHeight));
+  }, [isWished]);
+  useEffect(() => {
+    // Only a part of it may be on the screen
+    if (isWished && isDeep) box.current!.scrollIntoView({ block: "center" });
+  }, [isWished, isDeep]);
   return (
     <div ref={box} className={isDeep ? "turnable is-deep" : "turnable"} style={isDeep ? { height } : undefined}>
-      {isDeep ? <Board {...board} ground={null} isDeep flat={() => setHeight(null)} /> : children}
+      {isDeep ? <Board {...board} ground={null} isDeep flat={() => setHeight(null)} children={over} /> : children}
+      {!isDeep && over}
       {!isDeep && board.land && (
         <button type="button" className="icon-only board-deep" title="In 3D, with its hills and walls" aria-label={`Show ${board.label} in 3D`} onClick={() => setHeight(Math.max(170, box.current!.offsetHeight))}>
           3D
