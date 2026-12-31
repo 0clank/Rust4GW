@@ -79,7 +79,7 @@ fn corners(way: &[Position]) -> Vec<Position> {
     let ([first, .., last], true) = (way, way.len() > 2) else {
         return way.to_vec();
     };
-    let away = way.iter().map(|it| beside(*first, *last, *it));
+    let away = way.iter().map(|it| beside_line(*first, *last, *it));
     let farthest = away
         .enumerate()
         .max_by(|(_, one), (_, other)| one.total_cmp(other));
@@ -94,8 +94,17 @@ fn corners(way: &[Position]) -> Vec<Position> {
     }
 }
 
+/// Where a foe stands at each stop of a patrol that begins where it was recorded: as far beside it as there, but close to the others.
+pub fn beside(stops: &[Position], at: Position) -> Vec<Position> {
+    let first = stops.first().copied().unwrap_or(at);
+    let closer = (2.0 * APART / at.distance_to(first).max(1.0)).min(1.0);
+    let (x, y) = ((at.x - first.x) * closer, (at.y - first.y) * closer);
+    let beside = |stop: &Position| Position::new(stop.x + x, stop.y + y);
+    stops.iter().map(beside).collect()
+}
+
 /// How far a point is from the line between two others.
-fn beside(from: Position, to: Position, at: Position) -> f32 {
+fn beside_line(from: Position, to: Position, at: Position) -> f32 {
     let (x, y) = (to.x - from.x, to.y - from.y);
     let length = (x * x + y * y).max(1.0);
     let part = ((at.x - from.x) * x + (at.y - from.y) * y) / length;
@@ -189,6 +198,14 @@ mod tests {
         };
         assert_eq!(place(-400.0), [Position::new(840.0, 0.0)]);
         assert_eq!(place(0.0), [Position::new(1_000.0, 0.0)]);
+    }
+
+    #[test]
+    fn foes_with_a_told_patrol_go_beside_each_other() {
+        let stops = [Position::new(0.0, 0.0), Position::new(1_000.0, 0.0)];
+        let ends = |x, y| beside(&stops, Position::new(x, y))[1];
+        assert_eq!(ends(0.0, 200.0), Position::new(1_000.0, 80.0));
+        assert_eq!(ends(-30.0, 0.0), Position::new(970.0, 0.0));
     }
 
     #[test]

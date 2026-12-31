@@ -103,7 +103,7 @@ impl Unit {
     pub fn notice(&mut self, side: Side) -> bool {
         let before = self.at_war;
         let at_war = side.and(before);
-        let is_new = self.is_foe() && at_war != before;
+        let is_new = self.is_foe() && at_war != before && !self.heeds_nobody();
         if is_new {
             self.at_war = at_war;
         }
@@ -137,7 +137,11 @@ impl Unit {
 
     /// A foe that does not begin fights.
     pub fn is_passive(&self) -> bool {
-        matches!(&self.role, Role::Foe { kind, .. } if kind.is_passive)
+        matches!(&self.role, Role::Foe { kind, .. } if kind.is_passive || kind.heeds_nobody)
+    }
+
+    fn heeds_nobody(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.heeds_nobody)
     }
 
     /// The number of the group that a foe belongs to.

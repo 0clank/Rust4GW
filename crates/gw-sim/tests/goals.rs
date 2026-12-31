@@ -538,6 +538,88 @@ fn foes_that_are_sent_somewhere_can_wander_about_there() {
     assert!((150.0..=1_000.0).contains(&away), "{away}");
 }
 
+/// https://wiki.guildwars.com/wiki/Minister_Cho's_Estate: he lures the guards back to the party
+#[test]
+fn an_ally_that_lures_foes_runs_back_without_a_fight() {
+    let foe = || foe(700.0).health(5_000).named("guard").notices(1_000.0);
+    let hurt_after = |back: Do| {
+        let lures = Step::new("lures").does(back);
+        let fights = Summoned::new(fighter(20), 480, range::exact::TOUCH);
+        let togo = MapAlly::new(fights, at(500.0)).named("Togo").stays();
+        let map = field(Mission::new().step(lures)).ally(togo);
+        let sim = start(map.foe(foe().moves(Moves::Never)));
+        wait(&sim, 10.0);
+        let togo = called(&sim, "Togo")[0].position;
+        (called(&sim, "guard")[0].health, togo)
+    };
+    let (who, way) = (text("Togo"), vec![at(-1_500.0)]);
+    let (health, place) = hurt_after(Do::Run {
+        who: who.clone(),
+        way: way.clone(),
+    });
+    assert!(health >= 1.0 && place.distance_to(at(-1_500.0)) <= 100.0);
+    let speed = 0.0;
+    let (health, _) = hurt_after(Do::Walk {
+        who,
+        way,
+        speed,
+        wanders: false,
+    });
+    assert!(health < 1.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Minister_Cho's_Estate: "Since they will not attack until Togo is in range, they can easily be killed
+/// without fear of reprisal."
+#[test]
+fn guards_heed_nobody_until_the_mission_wakes_them() {
+    let wakes = Step::new("wakes")
+        .needs(If::Passed(ms(10_000)))
+        .does(Do::Wake(text("guard")));
+    let guard = foe(300.0).fighter(fighter(20)).health(5_000);
+    let guard = guard.named("guard").notices(1_000.0).heeds_nobody();
+    let sim = start(field(Mission::new().step(wakes)).foe(guard));
+    let guard = called(&sim, "guard")[0].id;
+    session(&sim).send(Command::Attack(guard)).unwrap();
+    let health = || sim.world(|world| world.player().unwrap().health);
+    wait(&sim, 9.5);
+    assert!(health() >= 1.0);
+    wait(&sim, 6.0);
+    assert!(health() < 1.0);
+}
+
+#[test]
+fn a_step_can_wait_until_no_foe_is_near_a_place() {
+    let clear = Step::new("clear").needs(If::Clear(at(3_000.0), 1_000.0));
+    let mission = Mission::new().step(clear);
+    let near = foe(2_500.0).named("near");
+    let sim = start(field(mission).foe(near).foe(foe(5_000.0)));
+    let happened = Happened::Step(text("clear"));
+    wait(&sim, 2.0);
+    assert_eq!(when(&sim, &happened), None);
+    kill_all(&sim, "near");
+    wait(&sim, 1.0);
+    assert!(when(&sim, &happened).is_some());
+}
+
+/// https://wiki.guildwars.com/wiki/Minister_Cho's_Estate: "becomes Diseased Minister when spoken to"
+#[test]
+fn a_step_can_wait_until_the_player_talks_to_somebody() {
+    let turns = Step::new("turns")
+        .needs(If::TalkedTo(text("Minister Cho")))
+        .does(Do::Leave(text("Minister Cho")));
+    let person = Npc::at(1_000.0, 0.0).model(ModelId(3292));
+    let map = field(Mission::new().step(turns)).npc(person.name("Minister Cho"));
+    let sim = start(map);
+    let happened = Happened::Step(text("turns"));
+    wait(&sim, 2.0);
+    let cho = called(&sim, "Minister Cho")[0].id;
+    assert_eq!(when(&sim, &happened), None);
+    session(&sim).send(Command::TalkTo(cho)).unwrap();
+    wait(&sim, 6.0);
+    assert!(when(&sim, &happened).is_some());
+    assert!(called(&sim, "Minister Cho").is_empty());
+}
+
 /// In a recording of Vizunah Square, Mhenlo's party walked around the houses and came back into sight 80 s later.
 #[test]
 fn an_ally_also_walks_where_the_party_does_not_see_it() {

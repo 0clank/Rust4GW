@@ -955,7 +955,7 @@ fn millis(at: Duration) -> u32 {
 /// How far away a foe that is up notices somebody.
 fn notices(unit: &Unit) -> Option<f32> {
     match &unit.role {
-        Role::Foe { kind, .. } if unit.is_up() && !kind.is_passive => Some(kind.notices),
+        Role::Foe { kind, .. } if unit.is_up() && !unit.is_passive() => Some(kind.notices),
         _ => None,
     }
 }

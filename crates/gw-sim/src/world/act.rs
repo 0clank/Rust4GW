@@ -2194,6 +2194,7 @@ impl World {
                     self.units[index].doing = Doing::Nothing;
                     self.talking_to = Some(id);
                     self.open_dialog(npc);
+                    self.goals.talks_to(&self.units[npc]);
                     self.happened(Happened::DialogOpened(id));
                 }
             }

@@ -74,8 +74,8 @@ use gw_sim::fight::{
 };
 use gw_sim::mission::Mission;
 use gw_sim::{
-    Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
-    Summoned, Terrain, Who, skills,
+    Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Npc, Scenario, SimSkill,
+    Stuff, Summoned, Terrain, Who, skills,
 };
 
 use builds::Skills;
@@ -846,6 +846,7 @@ struct Place {
     mission: Option<(missions::Told, Mission)>,
     /// With the team of the mission that each calls.
     bells: Vec<missions::Bell>,
+    people: Vec<Npc>,
 }
 
 impl Place {
@@ -869,6 +870,7 @@ impl Place {
                 world.call_team(&bell.calls, to, plane);
             })
         });
+        let map = self.people.iter().cloned().fold(map, Map::npc);
         let shrines = self.shrines.iter();
         shrines.fold(map, |map, (at, is_active)| match is_active {
             true => map.shrine(*at),
@@ -1378,16 +1380,25 @@ impl<'a> Loader<'a> {
                     None => foe,
                 };
                 let speed = self.speed_on_patrol(spawn.model, runs_on_patrol(&group.speeds));
-                let stops = patrols::places(&group, &stops, at);
-                let foe = foe.patrols(speed, stops);
                 let foe = foe.waits(patrols::waits(group.number));
                 let name = mission.as_ref().and_then(|it| it.name_of(spawn.model, at));
-                let name = name.or_else(|| self.name_of(spawn.model));
-                foes.push((name, foe.begins_in_sight()));
+                let known = mission.as_ref().zip(name.as_deref());
+                let foe = match known.and_then(|(it, name)| it.patrol(name)) {
+                    Some((number, stops)) => {
+                        let stops = patrols::beside(&stops, at);
+                        foe.in_group(number).patrols(speed, stops)
+                    }
+                    None => {
+                        let stops = patrols::places(&group, &stops, at);
+                        foe.patrols(speed, stops).begins_in_sight()
+                    }
+                };
+                foes.push((name.or_else(|| self.name_of(spawn.model)), foe));
             }
         }
         let allies = self.allies(id)?;
         let bells = mission.as_ref().map(|it| it.bells()).unwrap_or_default();
+        let people = mission.as_ref().map(|it| it.people()).unwrap_or_default();
         let (foes, allies, mission) = match mission {
             Some(known) => {
                 let (foes, allies, mission) = self.mission(&known, foes, allies)?;
@@ -1409,6 +1420,7 @@ impl<'a> Loader<'a> {
             shrines,
             mission,
             bells,
+            people,
             portals,
             ways_in,
             titles: self.title_stays()?,

@@ -439,6 +439,8 @@ pub enum Stays {
     /// It goes to its master when it is farther away than the first number, until it is as close as the second one.
     With(AgentId, f32, f32),
     At(Position),
+    /// It goes there, and fights nobody on the way.
+    Runs(Position),
 }
 
 /// Of each attribute, by itself and for its skills.
@@ -800,7 +802,9 @@ impl Unit {
             gives: npc.gives.clone(),
             shop: npc.shop.clone(),
         };
-        Self::new(agent, role, 480)
+        let mut unit = Self::new(agent, role, 480);
+        unit.names[0] = npc.name.as_deref().map(Into::into);
+        unit
     }
 
     /// A spirit of the party that does nothing.

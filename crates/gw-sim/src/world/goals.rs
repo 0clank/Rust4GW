@@ -45,6 +45,8 @@ pub(super) struct Goals {
     ended_ground: Vec<SkillId>,
     flights: Vec<Flight>,
     walks: Vec<Walk>,
+    /// To whom the player has talked.
+    talked_to: Vec<Arc<str>>,
     /// Foes that somebody becomes after death, and when.
     rising: Vec<(Duration, Foe)>,
     pub is_won: bool,
@@ -70,6 +72,15 @@ struct Flight {
 struct Walk {
     who: Arc<str>,
     way: VecDeque<Position>,
+    /// They fight nobody meanwhile.
+    is_run: bool,
+}
+
+impl Goals {
+    pub fn talks_to(&mut self, person: &Unit) {
+        self.talked_to
+            .extend(person.names.iter().flatten().cloned());
+    }
 }
 
 /// One for each team, by chance.
@@ -237,6 +248,11 @@ impl World {
                 !self.units.iter().any(lives)
                     && !rising.any(|(_, foe)| foe.name.as_deref() == Some(&**name))
             }
+            If::Clear(place, within) => {
+                let mut foes = self.units.iter().filter(|it| it.is_hostile() && it.is_up());
+                !foes.any(|it| it.agent.position.distance_to(*place) <= *within)
+            }
+            If::TalkedTo(name) => self.goals.talked_to.iter().any(|it| **it == **name),
             If::Any(all) => all.iter().any(|it| self.is_true(mission, it)),
         }
     }
@@ -310,11 +326,17 @@ impl World {
                 for index in foes.collect::<Vec<_>>() {
                     self.sends(index, way, *speed, *wanders);
                 }
-                self.goals.walks.retain(|it| *it.who != **who);
-                self.goals.walks.push(Walk {
-                    who: who.as_str().into(),
-                    way: way.iter().copied().collect(),
-                });
+                self.set_out(who, way, false);
+            }
+            Do::Run { who, way } => self.set_out(who, way, true),
+            Do::Wake(who) => {
+                for index in 0..self.units.len() {
+                    if self.units[index].is_called(who)
+                        && let Role::Foe { kind, .. } = &mut self.units[index].role
+                    {
+                        kind.heeds_nobody = false;
+                    }
+                }
             }
             Do::GoAlong(who) => {
                 self.goals.walks.retain(|it| *it.who != **who);
@@ -509,6 +531,15 @@ impl World {
         self.goals.flights = flights;
     }
 
+    fn set_out(&mut self, who: &str, way: &[Position], is_run: bool) {
+        self.goals.walks.retain(|it| *it.who != *who);
+        self.goals.walks.push(Walk {
+            who: who.into(),
+            way: way.iter().copied().collect(),
+            is_run,
+        });
+    }
+
     /// The place that an ally guards moves on before it, so that it goes there whenever there is nobody to fight.
     fn walk_ahead(&mut self) {
         let mut walks = std::mem::take(&mut self.goals.walks);
@@ -538,8 +569,17 @@ impl World {
             let Role::Summoned { stays, .. } = unit.role else {
                 return false;
             };
-            if !matches!(stays, Stays::At(post) if post == to || is_ahead(post)) {
-                self.stay(&walk.who, Stays::At(next));
+            let goes_on = match stays {
+                Stays::Runs(post) if walk.is_run => post == to || is_ahead(post),
+                Stays::At(post) if !walk.is_run => post == to || is_ahead(post),
+                _ => false,
+            };
+            if !goes_on {
+                let on = match walk.is_run {
+                    true => Stays::Runs(next),
+                    false => Stays::At(next),
+                };
+                self.stay(&walk.who, on);
             }
             true
         });

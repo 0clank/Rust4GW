@@ -254,6 +254,7 @@ impl World {
         let Role::Summoned { stays, fights, .. } = unit.role else {
             return;
         };
+        let fights = fights && !matches!(stays, Stays::Runs(_));
         let follows_hurt = unit.follows_hurt();
         // Nobody fights where nobody of the party can see it, as with foes that fight each other. It still walks where it has to be
         let is_seen = self.is_in_sight_of_party(unit);
@@ -313,7 +314,7 @@ impl World {
                 master.map(|at| (at, most))
             }
             Stays::At(_) if follows_hurt => None,
-            Stays::At(post) => Some((post, AT_POST)),
+            Stays::At(post) | Stays::Runs(post) => Some((post, AT_POST)),
         };
         let away = goal.filter(|(at, most)| unit.agent.position.distance_to(*at) > *most);
         let doing = wish.unwrap_or(match away {

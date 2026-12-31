@@ -31,6 +31,10 @@ pub enum If {
     There(String, Position, f32),
     /// None of them is alive. They need not have come.
     Gone(String),
+    /// No foe is alive this close to a place.
+    Clear(Position, f32),
+    /// The player has talked to this person.
+    TalkedTo(String),
     /// At least one of these is true.
     Any(Vec<If>),
 }
@@ -92,6 +96,13 @@ pub enum Do {
         /// Foes wander about at the last place, and do not stand there.
         wanders: bool,
     },
+    /// An ally does the same, but fights nobody on the way.
+    Run {
+        who: String,
+        way: Vec<Position>,
+    },
+    /// Foes with [`Foe::heeds_nobody`] notice others from now on.
+    Wake(String),
     /// An ally goes along with the party from now on.
     GoAlong(String),
     /// They are gone, without having died.

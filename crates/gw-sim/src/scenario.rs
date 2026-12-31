@@ -463,6 +463,10 @@ impl MapAlly {
         self
     }
 
+    pub fn is_a(&self, model: ModelId) -> bool {
+        self.is.model == model
+    }
+
     /// Whether it is of this kind, and stands so close to a place.
     pub fn is_near(&self, model: ModelId, place: Position, within: f32) -> bool {
         self.is.model == model && self.at.distance_to(place) <= within
@@ -1602,6 +1606,7 @@ pub struct Foe {
     pub(crate) wave: u32,
     pub(crate) side: Side,
     pub(crate) is_passive: bool,
+    pub(crate) heeds_nobody: bool,
     pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
     pub(crate) has_form: bool,
     pub(crate) others: Vec<Foe>,
@@ -1657,6 +1662,7 @@ impl Foe {
             wave: 0,
             side: Side::FOES,
             is_passive: false,
+            heeds_nobody: false,
             forms: Vec::new(),
             has_form: false,
             others: Vec::new(),
@@ -1850,6 +1856,14 @@ impl Foe {
     // https://wiki.guildwars.com/wiki/Passive_foe
     pub fn passive(mut self) -> Self {
         self.is_passive = true;
+        self
+    }
+
+    /// It does not even fight those who hurt it, until a mission wakes it: see [`crate::mission::Do::Wake`].
+    // https://wiki.guildwars.com/wiki/Minister_Cho's_Estate: "Since they will not attack until Togo is in range, they can easily be killed
+    // without fear of reprisal."
+    pub fn heeds_nobody(mut self) -> Self {
+        self.heeds_nobody = true;
         self
     }
 
