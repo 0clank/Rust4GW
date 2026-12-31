@@ -355,7 +355,7 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
     let said = home.load(archive(WAJJUN, &packed(&map_file()), true), true);
     let said = said.unwrap();
     assert!(
-        said.contains("3 maps, 0 missions apart from their outposts, 1 landscapes and 3 pieces"),
+        said.contains("7 maps, 0 missions apart from their outposts, 1 landscapes and 3 pieces"),
         "{said}"
     );
     // The other files are not in it
@@ -436,8 +436,8 @@ fn each_file_says_which_maps_are_in_it() {
     let good = archive(WAJJUN, &with_part(&arrival_part()), false);
     let said = find::find_in(Archive::new(Cursor::new(good)).unwrap(), &BTreeMap::new()).unwrap();
     // Its arrival points are called 0239, ab and 0001
-    let line =
-        "0x265ef: 448 by 544, 3 pieces, 2 exits; listed 239 302 303; names 0001 0239; and ab\n";
+    let line = "0x265ef: 448 by 544, 3 pieces, 2 exits; listed 239 302 303 789 862 867 873; \
+        names 0001 0239; and ab\n";
     assert!(said.ends_with(line), "{said}");
 }
 

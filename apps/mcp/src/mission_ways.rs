@@ -21,9 +21,6 @@ const BROUGHT_TO: [(&str, Position); 1] = [
     ("aurora_glade", Position::new(6_785.0, -12_243.0)),
 ];
 
-/// Its file is known, and still has to be read from `Gw.dat`.
-const NOT_READ_YET: &str = "grand_court_of_sebelkeh";
-
 fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -89,9 +86,6 @@ fn bots_of_missions_get_to_all_their_places() {
     let mut wrong = Vec::new();
     let mut checked = 0;
     for (name, (map, actions)) in missions() {
-        if name == NOT_READ_YET {
-            continue;
-        }
         let ground = world::ground(&home(), map.0, true).unwrap();
         let ground = ground.unwrap_or_else(|| panic!("{name}: the ground of {map} is missing"));
         let ground = WalkMap::new(&gw_simulate::walkable(&ground));
