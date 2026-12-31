@@ -150,7 +150,7 @@ export function Plan(props: PlanProps) {
   const ground = useMemo(() => <path className="ground" d={outline.path} />, [outline]);
   const crowds = useMemo(() => (watched ? [] : [{ at: foes }]), [foes, watched === null]);
   const { over, ...along } = useAlong(watched ? null : { map: props.map, lines: [line] }, line);
-  return <Board label={props.label} area={props.area} all={outline} ground={ground} land={{ map: props.map, within: [outline.path] }} crowds={crowds} marks={marks} press={press} {...along} children={over} />;
+  return <Board label={props.label} area={props.area} all={outline} ground={ground} land={{ map: props.map, within: [outline.path] }} crowds={crowds} marks={marks} press={along.isDeep ? undefined : press} {...along} children={over} />;
 }
 
 /** A point that can be moved. */

@@ -74,6 +74,9 @@
 
 .tools { position: absolute; top: 10px; left: 10px; right: 56px; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; }
 .tools button { min-height: 32px; pointer-events: auto; }
+/* The tools are in the corner of the button for a flight, and nobody changes the way during one */
+.plan-board .fly { top: auto; bottom: 10px; }
+.plan-board:has(.film) .tools { display: none; }
 .tools button[aria-pressed="true"] { color: var(--accent); background: var(--chosen); border-color: var(--accent); }
 .plan-board { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .way-maps { flex: none; display: flex; gap: 4px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid var(--line); }
@@ -161,6 +164,7 @@
   .plan-top > button { min-height: 40px; min-width: 40px; justify-content: center; }
   .planner input.plan-name { flex: 1; width: auto; min-width: 0; height: 40px; }
   .tools { right: 10px; top: auto; bottom: 10px; flex-wrap: nowrap; gap: 4px; }
+  .plan-board .fly { top: 10px; bottom: auto; }
   .tools button { flex: 1; justify-content: center; min-width: 0; min-height: 44px; padding: 0; box-shadow: 0 1px 6px rgb(0 0 0 / 40%); }
   .tools span { display: none; }
   .steps button { min-height: 58px; }
