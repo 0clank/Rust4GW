@@ -1,12 +1,15 @@
 import { resolve } from "node:path";
 import { beforeAll, expect, test } from "vitest";
-import { readDatabase } from "../server/database";
+import { readDatabase, withWorld } from "../server/database";
 import { outlineOf, walkedOn } from "../server/outline";
+import type { Piece } from "../src/map-viewer/ground";
+import { distance } from "../src/map-viewer/portal";
 import { slugOf, type Files } from "../src/site/data";
 
+const home = resolve(import.meta.dirname, "../../..");
 let all: Files;
 beforeAll(async () => {
-  all = await readDatabase(resolve(import.meta.dirname, "../../.."));
+  all = await readDatabase(home);
 }, 60_000);
 
 const map = (slug: string) => all.maps.maps.find((it) => it.slug === slug)!;
@@ -109,4 +112,25 @@ test("the ground on which only our bots walk is found, but not what is behind an
   expect(walkedOn(map, [[[5500, 500], [8000, 500]]])).toEqual([pieces.get(2), pieces.get(3)]);
   // Only 600 of it are beside the outpost
   expect(walkedOn(map, [[[1000, 500], [2500, 500]], [[5000, 500], [5600, 500]]])).toEqual([]);
+});
+
+test("the ground of a mission is the one that it is played on, and its outpost keeps its own", async () => {
+  const isOn = (pieces: Iterable<Piece>, x: number, y: number) => [...pieces].some((it) => y > it.bottom && y < it.top && distance(it, { x, y }) === 0);
+  await withWorld(home, async (_, world) => {
+    // bots/missions/nightfall/gate_of_pain.json: Jarindok in the outpost, and the first place of the mission
+    const [mission, outpost, area] = [await world.load(494), await world.outpostOf(494), await world.outpostOf(470)];
+    expect([isOn(mission.pieces.values(), 26_156, -7_688), isOn(mission.pieces.values(), -15_068, 3_333)]).toEqual([true, false]);
+    expect([isOn(outpost!.pieces.values(), 26_156, -7_688), isOn(outpost!.pieces.values(), -15_068, 3_333)]).toEqual([false, true]);
+    // The Domain of Pain is no mission
+    expect(area).toBeNull();
+  });
+  expect(all.maps.maps.find((it) => it.id === 494)).toMatchObject({ name: "Gate of Pain", what: "mission", hasGround: true });
+});
+
+test("a place with several numbers is listed once, and each level of a dungeon by itself", () => {
+  const called = (name: string) => all.maps.maps.filter((it) => it.name.startsWith(name)).map((it) => it.id);
+  // 314, 322, 343 and 836 are the battles there
+  expect(called("Shiverpeak Arena")).toEqual([181]);
+  // GWCA counts them the same way: the hall in the middle, and four places behind it. Of two, the ground is not known
+  expect(called("Slavers' Exile")).toEqual([577, 620, 621]);
 });

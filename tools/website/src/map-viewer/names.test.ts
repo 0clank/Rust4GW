@@ -55,4 +55,8 @@ test("the levels of a dungeon are told apart, and maps that the program calls di
   expect(levelOf(668, "Warbands of Brothers Lvl 3")).toEqual({ name: "Warband of Brothers", level: 3 });
   expect(levelOf(881, "Map")).toEqual({ name: "Tunnels of the Forsaken", level: 2 });
   expect(levelOf(482, "Bjora Marches")).toEqual({ name: "Bjora Marches", level: null });
+  // The guild hall itself, its outpost and a battle there
+  expect([levelOf(355, "Weping Stone Isle"), levelOf(275, "Guild Hall Isle of Weping Stone")]).toEqual(Array(2).fill({ name: "Isle of Weeping Stone", level: null }));
+  // The program calls the second level of this one the first
+  expect(levelOf(567, "Cathedral of Flames Lvl 1")).toEqual({ name: "Cathedral of Flames", level: 2 });
 });

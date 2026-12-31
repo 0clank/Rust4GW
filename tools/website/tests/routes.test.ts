@@ -70,8 +70,8 @@ test("a route over several maps is told map by map, and where its later runs beg
   expect(vaettirs.legs.map((it) => it.map)).toEqual([650, 482, 546, 482]);
   expect(vaettirs.again).toBe(2);
   expect(mapsOf(vaettirs.legs)).toEqual([482, 546]);
-  // Two levels of Slavers' Exile, whose ground is not known, and two maps before them with it
-  expect(ourRoute("vsf-perma-tank")!.unseen).toEqual({ 577: OURS.maps[577], 620: OURS.maps[620] });
+  // The ground of all its maps is known, also of the levels of Slavers' Exile
+  expect(ourRoute("vsf-perma-tank")!.unseen).toEqual({});
   expect(ourRoute("nothing")).toBeNull();
 });
 
@@ -107,20 +107,26 @@ test("a way begins at the exit through which the player comes in", () => {
   expect(line!.length).toBeGreaterThan(2);
   // Somebody brings the player into the tunnels
   expect(tunnels!.walk!.in).toBeUndefined();
-  expect(tunnels!.walk!.on).toBeUndefined();
-  // The ground of Slavers' Exile is not known
-  expect(of("voltaic").legs[2]).toMatchObject({ map: 577, walk: { on: 0 } });
+});
+
+test("a mission is walked on its own ground, and its outpost on another one with the same number", () => {
+  // Gate of Pain is played in the Domain of Pain, and its outpost is at the Gate of Torment
+  const [outpost, mission] = of("gate-of-pain").legs;
+  expect([outpost, mission]).toMatchObject([{ map: 494, town: true, walk: { outpost: true } }, { map: 494, town: false }]);
+  expect(mission!.walk!.outpost).toBeUndefined();
+  // Without ground, no place could be reached from the one before
+  expect(mission!.walk!.lines.length).toBeLessThan(lineOf(mission!.steps).length / 2);
 });
 
 test("a map has a picture if there is a way to see on it", () => {
-  const leg = (town: boolean, points: Point[], on?: number) => ({ map: 1, town, steps: [{ parts: [{ do: "walk" as const, points: points.slice(-1) }] }], walk: { ...(on === undefined ? {} : { on }), lines: [points] } });
+  const leg = (town: boolean, points: Point[], outpost = false) => ({ map: 1, town, steps: [{ parts: [{ do: "walk" as const, points: points.slice(-1) }] }], walk: { ...(outpost ? { outpost } : {}), lines: [points] } });
   const [one, two, three]: Point[][] = [[[0, 0]], [[0, 0], [1, 1]], [[0, 0], [1, 1], [2, 0]]];
   const [known, unknown] = [{ hasGround: true }, { hasGround: false }];
   expect([hasPicture(leg(false, one!), known), hasPicture(leg(true, one!), known), hasPicture(leg(true, two!), known)]).toEqual([true, false, true]);
   // Without its ground, only a longer way says something
   expect([hasPicture(leg(false, two!), unknown), hasPicture(leg(false, three!), unknown), hasPicture(leg(true, three!), unknown)]).toEqual([false, true, false]);
-  // On the ground of another map, or on an unknown one although that of its outpost is known
-  expect([hasPicture(leg(false, one!, 2), unknown), hasPicture(leg(false, two!, 0), known)]).toEqual([true, false]);
+  // The outpost of a mission has ground of its own
+  expect(hasPicture(leg(true, two!, true), unknown)).toBe(true);
 });
 
 test("the picture of a route has all its points in it, also of one that goes straight ahead", () => {

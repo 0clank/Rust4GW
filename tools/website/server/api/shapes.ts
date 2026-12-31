@@ -23,7 +23,7 @@ export const mapRow = z.strictObject({
   id: whole.describe("The number that the game has for it"),
   slug,
   name: text,
-  kind: z.enum(["area", "mission", "mission outpost", "town", "outpost"]).nullable(),
+  kind: z.enum(["area", "mission", "mission outpost", "town", "outpost", "guild hall", "arena"]).nullable(),
   region: maybe,
   campaign: maybe,
   foes: z.strictObject({ normal: whole, hard: whole }).describe("How many foes were recorded there"),

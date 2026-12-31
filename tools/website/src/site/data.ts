@@ -24,6 +24,10 @@ export interface MapOf {
   from?: Entrance[];
 }
 
+/** The outpost of a mission that has another ground. The number of the map stands for the mission. */
+export type OutpostGround = `outpost-${number}`;
+export const outpostGround = (map: number): OutpostGround => `outpost-${map}`;
+
 export interface Entrance {
   outpost: number;
   name: string;

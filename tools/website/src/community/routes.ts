@@ -32,8 +32,8 @@ export interface RouteStep {
 
 /** The way on foot over a map, around its walls. For our bots, `mcp ways` finds it as the bot does in the game. */
 export interface Walk {
-  /** Another map, if it goes over the ground of that one. 0: nobody knows the ground. */
-  on?: number;
+  /** Whether it is only in the outpost of a mission that has another ground. Both have the same number, and the ground of the map is that of the mission. */
+  outpost?: boolean;
   /** Whether it begins where the player comes in. If nobody knows where that is, it begins at the first place. */
   in?: boolean;
   /** From corner to corner. Nobody can walk from the end of one line to the next one: the game takes the player there, or a door opens. */

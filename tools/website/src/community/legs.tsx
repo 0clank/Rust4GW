@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useOutline } from "../database/details";
 import type { Point } from "../route-planner/way";
+import { outpostGround, type OutpostGround } from "../site/data";
 import { Sign, useSeen } from "../site/ui";
 import type { Glyph } from "../site/glyphs";
 import { count } from "../site/words";
@@ -71,8 +72,8 @@ export function Legs({ legs, first, again, placeOf }: Pick<BotRoute, "first" | "
   );
 }
 
-/** The map with the ground that is walked on. `null`: nobody knows it. */
-const groundOf = ({ map, walk }: Pick<RouteLeg, "map" | "walk">, hasGround: boolean): number | null => (walk?.on === undefined ? (hasGround ? map : null) : walk.on || null);
+/** The file with the ground that is walked on. `null`: nobody knows it. */
+const groundOf = ({ map, walk }: Pick<RouteLeg, "map" | "walk">, hasGround: boolean): number | OutpostGround | null => (walk?.outpost ? outpostGround(map) : hasGround ? map : null);
 
 /** A short line without anything around it says nothing, and one place in an outpost neither. */
 export function hasPicture(leg: Pick<RouteLeg, "map" | "town" | "walk"> & OnFoot, { hasGround }: Pick<PlaceOfRoute, "hasGround">): boolean {

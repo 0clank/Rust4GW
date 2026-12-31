@@ -3,7 +3,7 @@
 import type { OutpostKind } from "./outposts";
 
 /** A mission outpost is one whose mission has another number, or is not in the lists of the wiki. */
-export type What = "area" | "mission" | "mission outpost" | "town" | "outpost";
+export type What = "area" | "mission" | "mission outpost" | "town" | "outpost" | "guild hall" | "arena";
 
 const SUFFIX = / (Explorable|Mission|Default)$/;
 
@@ -13,12 +13,110 @@ const CALLED: Readonly<Record<string, string>> = {
   "Snowmen Lair": "Secret Lair of the Snowmen",
   "Warbands of Brothers": "Warband of Brothers",
 };
-/** The program has no names for these. */
-const UNNAMED: ReadonlyMap<number, string> = new Map([[880, "Tunnels of the Forsaken Lvl 1"], [881, "Tunnels of the Forsaken Lvl 2"], [882, "Tunnels of the Forsaken Lvl 3"]]);
+const byNumber = (names: Readonly<Record<string, readonly number[]>>): ReadonlyMap<number, string> => new Map(Object.entries(names).flatMap(([name, ids]) => ids.map((id) => [id, name] as const)));
+
+/** Each has a number for its outpost, for a battle and for a visit. */
+const GUILD_HALLS = byNumber({
+  "Warrior's Isle": [4, 7, 171],
+  "Hunter's Isle": [5, 8, 172],
+  "Wizard's Isle": [6, 9, 173],
+  "Burning Isle": [52, 67, 167],
+  "Frozen Isle": [68, 170, 176],
+  "Nomad's Isle": [69, 174, 177],
+  "Druid's Isle": [70, 168, 178],
+  "Isle of the Dead": [71, 175, 179],
+  "Isle of Weeping Stone": [275, 355, 361],
+  "Isle of Jade": [276, 356, 362],
+  "Imperial Isle": [357, 359, 363],
+  "Isle of Meditation": [358, 360, 364],
+  "Uncharted Isle": [529, 531, 533],
+  "Isle of Wurms": [530, 532, 534],
+  "Corrupted Isle": [537, 539, 541],
+  "Isle of Solitude": [538, 540, 542],
+});
+
+/** Players fight each other there. Many have a number for each kind of battle. */
+const ARENAS = byNumber({
+  "D'Alessio Arena": [65, 318, 339, 823],
+  "Fort Koga": [180, 320, 341, 826],
+  "Amnoon Arena": [182, 319, 340, 824],
+  "Heroes' Crypt": [208, 321, 342, 828],
+  "The Crag": [184, 832],
+  "Churranu Island Arena": [504, 825],
+  "Ahmtur Arena": [535],
+  "Shiverpeak Arena": [314, 322, 343, 836],
+  "Shing Jea Arena": [366, 834],
+  "Ascalon Arena": [308, 835],
+  "Sunspear Arena": [536, 833],
+  "Dragon Arena": [368, 786],
+  "The Hall of Heroes": [75, 344, 600],
+  "The Courtyard": [78, 345],
+  "Burial Mounds": [80],
+  "The Underworld (guild battle)": [84, 185, 186, 187, 347],
+  "Fetid River": [593],
+  Antechamber: [598],
+  Annihilation: [309, 311],
+  "Kill Count Training": [310],
+  "Obelisk Annihilation Training": [312],
+  "Fort Aspenwood": [221],
+  "The Jade Quarry": [223],
+  "Saltspray Beach": [299, 328, 329],
+  "Etnaran Keys": [300, 335, 336],
+  "Grenz Frontier": [228, 331, 332],
+  "The Ancestral Lands": [229, 333, 334],
+  "Kaanai Canyon": [231, 337, 338],
+  "Rollerbeetle Racing": [467],
+  "Kilroy's Punchout Tournament": [726],
+  "The Norn Fighting Tournament": [700],
+});
+
+/** Of these the program has no name, or not that of the game. */
+const OTHERS = byNumber({
+  "Tunnels of the Forsaken Lvl 1": [880],
+  "Tunnels of the Forsaken Lvl 2": [881],
+  "Tunnels of the Forsaken Lvl 3": [882],
+  "Forsaken Tunnels Lvl 1": [780],
+  "Forsaken Tunnels Lvl 2": [877],
+  "Forsaken Tunnels Lvl 3": [878],
+  // It does not count the first level of these
+  "Cathedral of Flames Lvl 1": [560],
+  "Cathedral of Flames Lvl 2": [567],
+  "Cathedral of Flames Lvl 3": [568],
+  "Catacombs of Kathandrax Lvl 3": [676],
+  "Slavers Exile Lvl 1": [577],
+  "Slavers Exile Lvl 2": [620],
+  "Slavers Exile Lvl 3": [621],
+  "Slavers Exile Lvl 4": [622],
+  "Slavers Exile Lvl 5": [623],
+  "Battledepths Lvl 1": [625],
+  "The Underworld": [461],
+  "Bad Tide Rising": [422],
+  "A Chance Encounter": [861],
+  "Isle of the Nameless (PvP)": [784],
+  "Lion's Arch Keep": [840, 844],
+  "Divinity Coast (War in Kryta)": [839],
+  "D'Alessio Seaboard (War in Kryta)": [841],
+  "Lion's Arch (Halloween)": [808],
+  "Lion's Arch (Wintersday)": [809],
+  "Lion's Arch (Canthan New Year)": [810],
+  "Ascalon City (Wintersday)": [811],
+  "Droknar's Forge (Halloween)": [812],
+  "Droknar's Forge (Wintersday)": [813],
+  "Kaineng Center (Canthan New Year)": [817],
+  "Kamadan, Jewel of Istan (Halloween)": [818],
+  "Kamadan, Jewel of Istan (Wintersday)": [819],
+  "Eye of the North (Wintersday)": [821],
+});
+
+/** Towns during a festival, and where one waits for a battle. The list of the outposts does not have them. */
+const TOWNS: ReadonlySet<number> = new Set([189, 549, 808, 809, 810, 811, 812, 813, 817, 818, 819, 821]);
+
+/** What a map is that has nothing to do with the areas and missions of its name. */
+export const whatForPlayers = (id: number): "guild hall" | "arena" | "town" | null => (GUILD_HALLS.has(id) ? "guild hall" : ARENAS.has(id) ? "arena" : TOWNS.has(id) ? "town" : null);
 
 /** The name of a map as the wiki has it, as far as this tells it, and which level of a dungeon it is. */
 export function levelOf(id: number, name: string): { name: string; level: number | null } {
-  const [, own = "", level] = /^(.*?)(?: Lvl (\d+))?$/.exec(UNNAMED.get(id) ?? name) ?? [];
+  const [, own = "", level] = /^(.*?)(?: Lvl (\d+))?$/.exec(GUILD_HALLS.get(id) ?? ARENAS.get(id) ?? OTHERS.get(id) ?? name) ?? [];
   return { name: CALLED[own] ?? own, level: level === undefined ? null : Number(level) };
 }
 
@@ -71,7 +169,7 @@ export const titleOfMap = (map: MapEntry): string => [`${map.name} (${map.id})`,
 /** The same without its name. */
 export const aboutMap = (map: MapEntry): string => [...factsOf(map), String(map.id)].join(", ");
 
-const RANK = ["area", "mission", "town", "mission outpost", "outpost", null];
+const RANK = ["area", "mission", "town", "mission outpost", "outpost", "guild hall", "arena", null];
 
 /** By name, and of the same name first those with foes, and then the areas. */
 export const inOrder = (a: MapEntry, b: MapEntry) =>

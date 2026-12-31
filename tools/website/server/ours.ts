@@ -24,7 +24,4 @@ export const OURS: BotRoutes = {
 /** Where our bots walk on the ground of a map, by its number. */
 export const WALKED: ReadonlyMap<number, Point[][]> = OURS.routes
   .flatMap((it) => it.legs)
-  .reduce((all, { map, walk }) => {
-    const on = walk?.on ?? map;
-    return walk && on > 0 ? all.set(on, [...(all.get(on) ?? []), ...walk.lines]) : all;
-  }, new Map<number, Point[][]>());
+  .reduce((all, { map, walk }) => (walk && !walk.outpost ? all.set(map, [...(all.get(map) ?? []), ...walk.lines]) : all), new Map<number, Point[][]>());

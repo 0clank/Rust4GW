@@ -1,7 +1,7 @@
 // Fetches what the server made for the pages, each file once, and keeps how far that is for the loading screen.
 
 import type { Facts } from "../build-editor/facts";
-import { DATA, type Files, type Floor, type Group, type Outline } from "./data";
+import { DATA, type Files, type Floor, type Group, type Outline, type OutpostGround } from "./data";
 import { read, type Progress } from "./download";
 
 export interface Load {
@@ -70,7 +70,7 @@ export const load = <K extends keyof Files>(name: K): Promise<Files[K]> => fetch
 export const loadFacts = (): Promise<Facts> => fetched("facts", "/facts.json");
 
 /** The ground of one map. */
-export const loadOutline = (map: number): Promise<Outline> => fetched(`outlines-${map}`);
+export const loadOutline = (map: number | OutpostGround): Promise<Outline> => fetched(`outlines-${map}`);
 
 /** Where one can walk on a map. Only of those that an exit leads to, and not of outposts. */
 export const loadFloor = (map: number): Promise<Floor> => fetched(`floors-${map}`);

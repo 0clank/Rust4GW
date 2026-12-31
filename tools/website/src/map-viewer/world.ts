@@ -9,7 +9,7 @@ import { isKind, type Kind as NpcKind } from "./kinds";
 import { OUTPOSTS, placesOf, type About as AboutOutpost } from "./outposts";
 import portals from "./portals.json";
 import { isMission } from "./missions";
-import { levelOf, inOrder, shortName, whatOf, whatOutpost, type MapEntry, type What } from "./names";
+import { levelOf, inOrder, shortName, whatForPlayers, whatOf, whatOutpost, type MapEntry, type What } from "./names";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
 import { WAYS } from "./ways";
@@ -276,10 +276,14 @@ export class World {
   private readonly kinds: Map<number, NpcKind>;
   /** The numbers of the maps that are missions */
   private readonly missions: ReadonlySet<number>;
+  /** The files with the ground of missions that are not played on that of their outpost, by the number that both have */
+  private readonly apart: ReadonlyMap<number, number>;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
     this.placed = ground !== undefined && has(ground, "map_place") === 1;
-    if (ground && this.placed) addPlaces(db, ground);
+    const apart = ground && has(ground, "mission_ground") === 1 ? rowsOf(ground, "SELECT map, landscape FROM mission_ground") : [];
+    this.apart = new Map(apart.map((r) => [Number(r.map), Number(r.landscape)]));
+    if (ground && this.placed) addPlaces(db, ground, this.apart);
     const places = this.placed ? rowsOf(db, "SELECT map, what FROM map_place") : [];
     this.missions = new Set([
       ...[...OUTPOSTS].filter(([, { kind }]) => kind === "mission").map(([map]) => map),
@@ -361,6 +365,19 @@ export class World {
       this.landscapes.set(file, found);
     }
     return found;
+  }
+
+  /** The file with the ground of a map. Of a mission with another ground than its outpost, it is that of the mission. */
+  private fileOf(map: number): number | null {
+    const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", map) : [];
+    return this.apart.get(map) ?? number(place?.landscape);
+  }
+
+  /** The ground of the outpost of a mission, if the mission has another one. */
+  async outpostOf(map: number): Promise<Pick<GameMap, "pieces" | "beyond"> | null> {
+    const [place] = this.apart.has(map) ? this.rows("SELECT landscape FROM map_place WHERE map = ?", map) : [];
+    const land = place && (await this.landscape(Number(place.landscape)));
+    return land ? { pieces: land.pieces, beyond: this.beyond(Number(place.landscape), land).get(map) ?? new Set() } : null;
   }
 
   /** Those of which some map can be drawn. */
@@ -541,8 +558,8 @@ export class World {
       name: shortName(mapName(r)),
       what: text(r.what) as What | null,
       foes: Number(r.foes),
-      hasGround: r.ground === 1 || r.landscape !== null,
-      landscape: number(r.landscape),
+      hasGround: r.ground === 1 || r.landscape !== null || this.apart.has(Number(r.id)),
+      landscape: this.apart.get(Number(r.id)) ?? number(r.landscape),
     })).sort(inOrder);
   }
 
@@ -596,17 +613,18 @@ export class World {
     const recorded = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
     // A mission is on other ground than its outpost, where the NPCs are
     const from = recorded.length > 0 ? [...recorded, ...map.bosses] : [];
+    const file = this.fileOf(id);
     let beyond: Set<number> | undefined;
     let ground: Ground | undefined;
     if (map.heights.size === 0) {
-      const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
-      const land = place && (await this.landscape(Number(place.landscape)));
+      const land = file === null ? undefined : await this.landscape(file);
       // It is the same ground as a recorded one, and has heights
       if (land) {
         const exits = land.exits.map((exit, i) => ({ ...exit, number: i + 1 }));
         Object.assign(map, { pieces: land.pieces, links: land.links, heights: heightsOf(land), exits, recorded: false });
         ground = land.ground;
-        if (from.length === 0) beyond = this.beyond(Number(place.landscape), land).get(id);
+        // In a mission, no portal is an exit
+        if (from.length === 0) beyond = this.apart.has(id) ? new Set() : this.beyond(Number(file), land).get(id);
       }
     }
     if (!ground) {
@@ -618,10 +636,9 @@ export class World {
     const out = beyond;
     const near = [...map.pieces].filter(([place]) => !out.has(place)).map(([, piece]) => piece);
     const doors = this.doors(id, map.pieces, out);
-    const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
-    const land = place && (await this.landscape(Number(place.landscape)));
-    if (land) map.outposts = this.outposts(Number(place.landscape), land).filter((outpost) => outpost.map !== id);
-    const shrines = (place ? this.shrines(Number(place.landscape)) : []).map((at) => ({ ...at, beyond: out.size > 0 && !isNear(near, at, BESIDE_SHRINE) }));
+    const land = file === null ? undefined : await this.landscape(file);
+    if (file !== null && land) map.outposts = this.outposts(file, land).filter((outpost) => outpost.map !== id);
+    const shrines = (file === null ? [] : this.shrines(file)).map((at) => ({ ...at, beyond: out.size > 0 && !isNear(near, at, BESIDE_SHRINE) }));
     return { ...map, beyond: out, doors, shrines, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit), to: this.behind(id, exit) })) };
   }
 
@@ -800,7 +817,7 @@ function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
 }
 
 /** Brings the places of the maps into the copy of world.db in the browser, with the maps that it does not know. */
-function addPlaces(db: Database, ground: Database) {
+function addPlaces(db: Database, ground: Database, apart: ReadonlyMap<number, number>) {
   db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north, kind, what)");
   // The program has the names without the signs in them: "Beacons Perch" is "Beacon's Perch" in the wiki
   const plain = (name: SqlValue | undefined) => String(name).replace(/ Default$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -809,13 +826,19 @@ function addPlaces(db: Database, ground: Database) {
     (r) => plain(r.name),
   );
   const places = rowsOf(ground, "SELECT * FROM map_place");
-  const alike = Map.groupBy(places, (r) => plain(shortName(String(r.name))));
+  const alike = Map.groupBy(places.filter((r) => whatForPlayers(Number(r.map)) === null), (r) => plain(shortName(String(r.name))));
   const lands = Map.groupBy(places.filter((r) => !OUTPOSTS.has(Number(r.map))), (r) => r.landscape);
+  const recorded = new Set(rowsOf(db, "SELECT map FROM spawn_group UNION SELECT map FROM ground_piece").map((r) => Number(r.map)));
+  const listed = new Set<string>();
   for (const r of places) {
     const outpost = OUTPOSTS.get(Number(r.map));
     // Some names of the program have mistakes, such as "Amtz Basin"
     const own = levelOf(Number(r.map), String(r.name));
     const name = outpost?.name ?? own.name;
+    // The same place under another number, such as a guild hall for a battle
+    const place = `${name} ${own.level} ${r.landscape}`;
+    if (!outpost && listed.has(place) && !recorded.has(Number(r.map))) continue;
+    listed.add(place);
     const same = known.get(plain(name)) ?? [];
     const called = `${same[0]?.name ?? name}${own.level === null ? "" : `, level ${own.level}`}`;
     if (same.length === 0 || own.level !== null) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [called]);
@@ -832,7 +855,7 @@ function addPlaces(db: Database, ground: Database) {
     const isLand = !outpost && kind === "town" && lands.get(r.landscape!)?.length === 1;
     db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
-      isLand ? "land" : kind, outpost ? whatOutpost(outpost.kind, others, types) : whatOf(name, others, types) ?? "area",
+      isLand ? "land" : kind, apart.has(Number(r.map)) ? "mission" : outpost ? whatOutpost(outpost.kind, others, types) : whatForPlayers(Number(r.map)) ?? whatOf(name, others, types) ?? "area",
     ]);
   }
   db.run("COMMIT");

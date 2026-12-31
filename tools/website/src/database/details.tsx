@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dots, StillMap, type Point } from "../site/board";
-import type { MapOf, Outline } from "../site/data";
+import type { MapOf, Outline, OutpostGround } from "../site/data";
 import { loadOutline } from "../site/load";
 import { linkTo, nameOfMap } from "../site/now";
 import type { ToolKey } from "../site/pages";
@@ -141,8 +141,8 @@ export interface OnGround {
 }
 
 /** The ground of a map, once it is near the visible part of the page. */
-export function useOutline(map: number, isSeen = true): Outline | null {
-  const [outline, setOutline] = useState<{ map: number; it: Outline } | null>(null);
+export function useOutline(map: number | OutpostGround, isSeen = true): Outline | null {
+  const [outline, setOutline] = useState<{ map: number | OutpostGround; it: Outline } | null>(null);
   useEffect(() => {
     if (!isSeen) return;
     let isGone = false;

@@ -36,6 +36,8 @@ and the others have corners. They are on the continents and on each map that sha
 
 In the list, "area", "mission", "town" and "outpost" say what a map is, and the one with recorded foes comes first. A "mission outpost"
 is one whose mission has another number, or is not in the database. On a map that is a mission, this also stands above its region.
+Some missions of Nightfall are played on another ground than that of their outpost, which has the same number. The map is that of the
+mission then, and the outpost is on its continent. Guild halls and arenas have a number for each kind of battle, and are in the list once.
 A map without foes has a button to the one on the same ground that has some.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map, `3` for 3D, Escape, and `Ctrl F` to find a map.

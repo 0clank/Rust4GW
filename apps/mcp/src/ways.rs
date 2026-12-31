@@ -32,8 +32,9 @@ const STRAIGHT: f32 = 10.0;
 /// The way on one map.
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct Walked {
-    /// Whether it is a mission with another ground than its outpost, which has the same number.
-    #[serde(rename = "mission", skip_serializing_if = "std::ops::Not::not")]
+    /// Whether it is only in the outpost of a mission that has another ground. Both have the same number, and the pictures of the
+    /// map are of the mission.
+    #[serde(rename = "outpost", skip_serializing_if = "std::ops::Not::not")]
     pub is_apart: bool,
     /// Whether it begins where the player comes in, and not at the first place of the bot.
     #[serde(rename = "in", skip_serializing_if = "std::ops::Not::not")]
@@ -124,10 +125,11 @@ fn of_leg(
     };
     let mission = route.file.strip_prefix("missions/").filter(|_| !leg.town);
     let mission = mission.and_then(|it| it.rsplit('/').next());
-    let is_apart = mission.is_some() && world::is_apart(leg.map);
-    let ground = world::ground(home, leg.map, is_apart)?;
+    let has_two = world::is_apart(leg.map);
+    let ground = world::ground(home, leg.map, !leg.town)?;
+    let shows_mission = has_two && world::ground(home, leg.map, true)?.is_some();
     // Those in the list are those of the outpost
-    let listed = (!is_apart).then_some(MapId(leg.map));
+    let listed = (leg.town || !has_two).then_some(MapId(leg.map));
     let exits = ground.as_ref().map(|it| exits_of(it, listed));
     let way_in = match before {
         Some(before) => way_in(before, leg)
@@ -143,7 +145,7 @@ fn of_leg(
     let lines = lines.into_iter().map(without_straight);
     let lines = lines.map(|line| line.into_iter().map(rounded).collect());
     Ok(Some(Walked {
-        is_apart,
+        is_apart: leg.town && shows_mission,
         comes_in: way_in.is_some(),
         lines: lines.collect(),
     }))
@@ -339,22 +341,23 @@ mod tests {
     }
 
     #[test]
-    fn a_mission_is_shown_on_the_ground_that_it_is_played_on() {
+    fn a_mission_is_walked_on_the_ground_that_it_is_played_on() {
         let is_apart = |file: &str, map: u32, town: bool, at: [(i32, i32); 2]| {
             let steps = at.map(|(x, y)| ("walk", x, y));
             let legs = walked(file, &[(map, town, &steps)]);
             let way = legs[0].as_ref().unwrap();
+            // Without ground there, each place would be a line of its own
             assert_eq!(way.lines.len(), 1, "{file}");
             way.is_apart
         };
         // Garden of Seborhin, on which the outpost is not
         let way = [(-10646, -4565), (-10000, -4565)];
-        assert!(is_apart("missions/tihark_orchard", 428, false, way));
+        assert!(!is_apart("missions/tihark_orchard", 428, false, way));
         // In the ruins, and beside Captain Mehhan in their outpost. Both have the same number
         let way = [(-4414, -6307), (-2494, -5438)];
-        assert!(is_apart("missions/ruins_of_morah", 480, false, way));
+        assert!(!is_apart("missions/ruins_of_morah", 480, false, way));
         let way = [(-4758, 12996), (-4758, 12900)];
-        assert!(!is_apart("missions/ruins_of_morah", 480, true, way));
+        assert!(is_apart("missions/ruins_of_morah", 480, true, way));
     }
 
     #[test]

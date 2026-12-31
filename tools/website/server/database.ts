@@ -10,9 +10,9 @@ import { isOfTheNorth, shortName } from "../src/map-viewer/names";
 import { WAYS } from "../src/map-viewer/ways";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import connections from "../../../crates/gw-data/src/connections.txt?raw";
-import { World } from "../src/map-viewer/world";
+import { World, type GameMap } from "../src/map-viewer/world";
 import { QUEST_NAMES } from "../src/site/quests";
-import { slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type PetOf, type PlaceOf, type QuestKind, type QuestOf, type Ware } from "../src/site/data";
+import { outpostGround, slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type OutpostGround, type PetOf, type PlaceOf, type QuestKind, type QuestOf, type Ware } from "../src/site/data";
 import { floorOf, outlineOf, walkedOn } from "./outline";
 import { WALKED } from "./ours";
 import { said, stepSaid } from "./quest-words";
@@ -455,7 +455,7 @@ function readRuns(db: Database): Files["runs"] {
 }
 
 /** Opens both databases for as long as `use` takes. `home` is the folder of the repository. */
-async function withWorld<T>(home: string, use: (db: Database, world: World) => T | Promise<T>): Promise<T> {
+export async function withWorld<T>(home: string, use: (db: Database, world: World) => T | Promise<T>): Promise<T> {
   const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
   const files = await Promise.all(["world/world.db", "world/ground.db"].map((it) => readFile(join(home, it))));
   const [db, ground] = files.map((it) => new sql.Database(it)) as [Database, Database];
@@ -535,7 +535,8 @@ const COARSE = 90;
 
 interface All {
   files: Files;
-  outlines: Map<number, Outline>;
+  outlines: Map<number | OutpostGround, Outline>;
+  /** On the continent there is the outpost of a mission, and not the ground that the mission is played on. */
   coarse: Map<number, Outline>;
   /** Only of maps on which one can plan a way, from an outpost or from another map. */
   floors: Map<number, Floor>;
@@ -548,13 +549,17 @@ export const readAll = (home: string): Promise<All> =>
     const files = filesFrom(db, world);
     // Somebody can come there from another map, and go on with a way
     const isBehind = (map: number) => !OUTPOSTS.has(map) && WAYS.has(map);
-    const [outlines, coarse, floors] = [new Map<number, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];
+    const [outlines, coarse, floors] = [new Map<number | OutpostGround, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];
+    const insideOf = ({ pieces, beyond }: Pick<GameMap, "pieces" | "beyond">) => [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
     for (const { id, hasGround, from } of files.maps.maps) {
+      const outpost = await world.outpostOf(id);
+      const settled = outpost && insideOf(outpost);
+      const own = settled && outlineOf(settled);
+      if (own) outlines.set(outpostGround(id), own);
       if (!hasGround) continue;
       const map = await world.load(id);
-      const { pieces, beyond } = map;
-      const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
-      const [outline, small] = [outlineOf(inside), outlineOf(inside, COARSE)];
+      const inside = insideOf(map);
+      const [outline, small] = [outlineOf(inside), outlineOf(settled ?? inside, COARSE)];
       const walked = outlineOf(walkedOn(map, WALKED.get(id) ?? []))?.path;
       if (outline) outlines.set(id, walked ? { ...outline, walked } : outline);
       if (small) coarse.set(id, small);
