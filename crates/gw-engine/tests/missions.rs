@@ -263,6 +263,83 @@ fn the_party_waits_for_somebody_who_has_to_live() {
     assert!(waits < 3_000.0, "{waits}");
 }
 
+/// https://wiki.guildwars.com/wiki/Minister_Cho%27s_Estate: "At least one player must participate in the demonstration of how to use the
+/// mini-map to continue the mission (i.e. run up to the tree Master Togo is talking about)". He waits far away from it.
+#[test]
+fn the_party_goes_ahead_if_somebody_who_has_to_live_waits_for_that() {
+    let follows = Step::new("follows")
+        .needs(If::Near(at(6_000.0, 500.0), 700.0))
+        .does(Do::GoAlong("Togo".to_owned()));
+    let plan = Mission::new()
+        .step(follows)
+        .step(wins(If::Dead("boss".to_owned())));
+    let map = wide()
+        .mission(plan.leads_to(WON))
+        .ally(togo(at(300.0, 500.0)).stays());
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    let goals = [MissionGoal {
+        way: vec![at(6_000.0, 500.0)],
+        ..guards_togo()
+    }];
+    assert_eq!(mission(&play, &sim, &goals, 300_000), Ok(Ended::MapChanged));
+}
+
+/// In Vizunah Square, Master Togo goes through the third gate only once somebody of the party is close to him.
+#[test]
+fn the_party_goes_close_to_somebody_who_has_to_live_and_does_not_come_along() {
+    let follows = Step::new("follows")
+        .needs(If::Near(at(300.0, 500.0), 400.0))
+        .needs(If::Passed(ms(20_000)))
+        .does(Do::GoAlong("Togo".to_owned()));
+    let plan = Mission::new()
+        .step(follows)
+        .step(wins(If::Dead("boss".to_owned())));
+    let map = wide()
+        .mission(plan.leads_to(WON))
+        .ally(togo(at(300.0, 500.0)).stays());
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    assert_eq!(
+        mission(&play, &sim, &[guards_togo()], 300_000),
+        Ok(Ended::MapChanged)
+    );
+    let follows = sim
+        .log()
+        .into_iter()
+        .find(|it| matches!(&it.what, Happened::Step(name) if name == "follows"));
+    assert!(follows.is_some());
+}
+
+/// In a recording of Vizunah Square, the bot stood 1,230 away from Master Togo and waited for the gate, while foes brought him down to 38%
+/// health. Later he waited for the player, and both stood still.
+#[test]
+fn the_party_waits_for_a_gate_beside_somebody_who_has_to_live() {
+    let opens = Step::new("opens")
+        .needs(If::Near(at(1_000.0, 500.0), 500.0))
+        .needs(If::Passed(ms(60_000)))
+        .does(Do::Open(1))
+        .does(Do::GoAlong("Togo".to_owned()));
+    let plan = Mission::new()
+        .step(opens)
+        .step(wins(If::Dead("boss".to_owned())));
+    let map = area(plan).ally(togo(at(1_000.0, 500.0)).stays());
+    let sim = scenario(map.foe(boss(7_500.0))).player(fighter()).start();
+    let play = Play::new();
+    let goals = [
+        MissionGoal {
+            // Up to the gate, which is 2,800 away from him
+            way: vec![at(2_800.0, 500.0), at(6_000.0, 500.0)],
+            reach: Some(at(6_000.0, 500.0)),
+            guarded: Some(TOGO),
+            ..goal("Wait until the gate opens", 6_000.0)
+        },
+        goal("Kill the boss", 7_500.0),
+    ];
+    assert_eq!(mission(&play, &sim, &goals, 400_000), Ok(Ended::MapChanged));
+    assert_eq!(sim.map().unwrap().id, WON);
+}
+
 /// Without a goal behind the gate, the search looks there once it is open, although it found no way there before.
 #[test]
 fn ground_behind_a_gate_is_searched_once_the_gate_opens() {

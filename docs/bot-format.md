@@ -325,7 +325,7 @@ any other map. It has an hour, or the `timeout` in seconds.
 | `below` | Reached when a foe has less health than this: `{"model": 4016, "percent": 75}` |
 | `reach` | Reached when the player is at this place |
 | `pass_others` | `true`: foes who are not named in the goal are left alone. The bot fights them only if they fight or if it comes so near that they notice it (1,010). Without it, all foes within a walk of 2,000 of the way are killed |
-| `guard` | `{"model": 3129}`: somebody who goes along and has to live. The bot waits when it is more than 2,500 behind, and goes to foes who fight it, also with `pass_others` |
+| `guard` | `{"model": 3129}`: somebody who goes along and has to live. The bot waits when it is more than 2,500 behind, and goes to foes who fight it, also with `pass_others`. While it waits for a gate, it stands within 300 of it. If that one does not come along, the bot goes back to it, the second time right up to it. If it still has not moved, the bot goes ahead, because it waits for something further on |
 
 - One of `dead`, `below` and `reach` is enough. A goal without them is only over when the mission is, so it can only be the last one.
 - Foes named in `dead` and `below` are hunted, however far away the compass shows them, also those that fly and to which nobody can walk.

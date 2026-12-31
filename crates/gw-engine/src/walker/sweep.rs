@@ -86,6 +86,15 @@ const CLOSE_AGAIN: f32 = 1_700.0;
 /// It is looked at this often, and has to come this much nearer meanwhile. Otherwise the player goes to it.
 const WAIT_FOR_GUARDED: Duration = Duration::from_secs(2);
 const COMES_NEARER: f32 = 100.0;
+/// If it is still at the same place after that, the player goes close to it the second time. If that does not help either, it does not
+/// come along but waits for something further on.
+const GOES_BACK: u32 = 2;
+const SAME_PLACE: f32 = 100.0;
+/// So many walks to get close to it. Each can end early because of something on the way.
+const GOES_CLOSE: u32 = 20;
+/// While the player waits for the mission, that one is not further away. The party can heal it from there, and fights whoever comes for it.
+/// Some go on only once somebody is close to them, and nobody knows how close.
+const STANDS_BY: f32 = 300.0;
 /// The compass shows foes up to here.
 const SIGHT: f32 = range::exact::PARTY;
 /// One that is so near and that the compass does not show is not there any more.
@@ -150,6 +159,8 @@ pub(super) struct Swept {
     passes_others: bool,
     /// Somebody who has to live, see [`Walker::is_after_guarded`] and [`Walker::wait_for_guarded`].
     guarded: Option<ModelId>,
+    /// Where that one stood when the player went back to it, and how often it was there.
+    went_back: Option<(Position, u32)>,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: CellSet,
@@ -522,10 +533,18 @@ impl Walker {
     }
 
     /// Whether the one who has to live is so far behind that the player waits for it. Not while it fights: then the player goes there.
+    /// Not either if it does not come along anyway.
     pub(super) fn is_guarded_behind(&self, view: &View) -> bool {
         let guarded = self.guarded(view);
-        guarded.is_some_and(|it| it.distance_to(&view.me) > TOO_FAR_BEHIND)
+        guarded.is_some_and(|it| it.distance_to(&view.me) > TOO_FAR_BEHIND && !self.stays(it))
             && !self.prey(view).any(|foe| self.is_after_guarded(view, foe))
+    }
+
+    /// Whether going back to it has not helped.
+    // https://wiki.guildwars.com/wiki/Minister_Cho%27s_Estate: Master Togo stays at a gate until a player has "run up to the tree Master
+    // Togo is talking about"
+    fn stays(&self, guarded: &Agent) -> bool {
+        self.times_back(guarded.position) >= GOES_BACK
     }
 
     /// Waits until whoever has to live is with the player again, and goes to it if it does not come. False if it is not behind.
@@ -536,6 +555,17 @@ impl Walker {
             return Ok(false);
         }
         session.debug("Waiting for the one who has to live");
+        let stood = self.guarded(&view).map(|it| it.position);
+        if stood.is_some_and(|at| self.times_back(at) > 0) {
+            let is_there = self.goes_close(watch)?;
+            let view = watch.look()?;
+            if let Some(at) = stood.filter(|_| is_there) {
+                self.count_going_back(&view, at);
+            }
+            self.note_progress(watch)?;
+            return Ok(true);
+        }
+        let mut is_out_of_reach = false;
         let mut closest = f32::INFINITY;
         while let Some(guarded) = self.guarded(&view) {
             let distance = guarded.distance_to(&view.me);
@@ -543,14 +573,17 @@ impl Walker {
                 break;
             }
             if distance > closest - COMES_NEARER {
-                let to = self.ground.nearest_walkable(guarded.position, None, NEAR);
+                let at = guarded.position;
+                let to = self.ground.nearest_walkable(at, None, NEAR);
                 let stops = Stops {
                     foes: true,
                     ..Stops::default()
                 };
-                if let Some(to) = to.filter(|&cell| search.is_reached(cell)) {
-                    self.walk_way(watch, search, to, stops)?;
-                }
+                let to = to.filter(|&cell| search.is_reached(cell));
+                is_out_of_reach = match to {
+                    Some(to) => self.walk_way(watch, search, to, stops)? == Walked::Stuck,
+                    None => true,
+                };
                 break;
             }
             closest = distance;
@@ -558,15 +591,82 @@ impl Walker {
             session.sleep(WAIT_FOR_GUARDED)?;
             view = watch.look()?;
         }
+        let view = watch.look()?;
+        let mut stood = stood.into_iter();
+        let is_back = |at: &Position| view.me.position.distance_to(*at) <= CLOSE_AGAIN;
+        if let Some(at) = stood.find(|at| is_out_of_reach || is_back(at)) {
+            self.count_going_back(&view, at);
+        }
         self.note_progress(watch)?;
         Ok(true)
     }
 
+    /// Goes to the one who has to live and gives it a moment to go on. False if foes come in between.
+    fn goes_close(&mut self, watch: &Watch) -> watch::Result<bool> {
+        for _ in 0..GOES_CLOSE {
+            let view = watch.look()?;
+            let search = self.search_from(&view.me);
+            if self.has_foes(&view, search.as_ref()) {
+                return Ok(false);
+            }
+            if !self.goes_to_guarded(watch)? {
+                watch.session.sleep(WAIT_FOR_GUARDED)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// How often the player went back to the one who has to live while that one stood here.
+    fn times_back(&self, at: Position) -> u32 {
+        let went_back = self.swept.went_back;
+        let went_back = went_back.filter(|(before, _)| before.distance_to(at) <= SAME_PLACE);
+        went_back.map_or(0, |(_, times)| times)
+    }
+
+    /// The player was with the one who has to live, or found no way to it. That only counts if that one has not moved meanwhile.
+    fn count_going_back(&mut self, view: &View, stood: Position) {
+        let at = self.guarded(view).map(|it| it.position);
+        if let Some(at) = at.filter(|at| at.distance_to(stood) <= SAME_PLACE) {
+            self.swept.went_back = Some((at, self.times_back(at) + 1));
+        }
+    }
+
     /// Whoever could not be reached is tried again after it.
     fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
-        watch.session.sleep(WAIT_FOR_MISSION)?;
+        if !self.goes_to_guarded(watch)? {
+            watch.session.sleep(WAIT_FOR_MISSION)?;
+        }
         self.forget_foes();
         self.note_progress(watch)
+    }
+
+    /// Goes back to whoever has to live, after a fight that led away from it for example. False if it is close, or cannot be reached.
+    ///
+    /// In Vizunah Square, Master Togo also stops at some places until the player is with him.
+    fn goes_to_guarded(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let view = watch.look()?;
+        let guarded = self.guarded(&view).map(|it| it.position);
+        let Some(at) = guarded.filter(|at| at.distance_to(view.me.position) > STANDS_BY) else {
+            return Ok(false);
+        };
+        let Some(search) = self.search_from(&view.me) else {
+            return Ok(false);
+        };
+        let to = self.ground.nearest_walkable(at, None, NEAR);
+        let Some(to) = to.filter(|&cell| search.is_reached(cell)) else {
+            return Ok(false);
+        };
+        // It can stand where nobody can walk
+        let center = self.ground.center(to);
+        if center.distance_to(view.me.position) <= STANDS_BY / 2.0 {
+            return Ok(false);
+        }
+        let stops = Stops {
+            foes: true,
+            ..Stops::default()
+        };
+        Ok(self.walk_way(watch, &search, to, stops)? != Walked::Stuck)
     }
 
     /// From now on only what was seen from near counts as seen. False if it is so already, or not wanted.
