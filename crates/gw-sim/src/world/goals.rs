@@ -11,6 +11,7 @@ use super::{Happened, World};
 use crate::fight::Dice;
 use crate::mission::{Do, If, Member, Mission, Step};
 use crate::ms;
+use crate::scenario::Foe;
 use crate::unit::{Doing, Role, Stays, Unit};
 
 /// How often a mission looks whether something is true by now. In a recording of Unwaking Waters it took less than 0.1 s from the last
@@ -20,6 +21,9 @@ pub(super) const LOOKS: Duration = ms(100);
 const REACHED: f32 = 100.0;
 /// So far ahead on its way is the place that it guards meanwhile. Made up, but less than it follows foes.
 const AHEAD: f32 = 500.0;
+/// So long after its death an infected peasant is an Afflicted. Of 26 in a recording of Vizunah Square the first came after 1.3 s, the
+/// last after 2.7 s.
+const RISES_AFTER: Duration = ms(2_000);
 
 /// Where the mission of the current map is.
 #[derive(Default)]
@@ -37,6 +41,8 @@ pub(super) struct Goals {
     refills: Vec<Refill>,
     flights: Vec<Flight>,
     walks: Vec<Walk>,
+    /// Foes that somebody becomes after death, and when.
+    rising: Vec<(Duration, Foe)>,
     pub is_won: bool,
 }
 
@@ -57,6 +63,28 @@ struct Flight {
 struct Walk {
     who: Arc<str>,
     way: VecDeque<Position>,
+}
+
+/// One for each team, by chance.
+fn line_ups(mission: &Mission, dice: &mut Dice) -> Vec<usize> {
+    let mut chosen: Vec<usize> = Vec::new();
+    for (name, all) in &mission.teams {
+        // https://wiki.guildwars.com/wiki/Vizunah_Square: "four of the following will spawn"
+        let is_unlike = |other: &str| {
+            let mut those = mission.unlike.iter();
+            those.any(|it| it.iter().any(|it| **it == **name) && it.iter().any(|it| *it == *other))
+        };
+        let earlier = mission.teams.iter().zip(&chosen);
+        let taken = earlier.filter(|((other, _), _)| is_unlike(other));
+        let taken: Vec<usize> = taken.map(|(_, which)| *which).collect();
+        let free: Vec<usize> = (0..all.len()).filter(|it| !taken.contains(it)).collect();
+        chosen.push(match free.len() {
+            0 => 0,
+            1 => free[0],
+            count => free[(dice.roll() * count as f32) as usize],
+        });
+    }
+    chosen
 }
 
 impl Unit {
@@ -96,14 +124,10 @@ impl World {
         let count = mission.as_ref().map_or(0, |it| it.steps.len());
         // https://wiki.guildwars.com/wiki/Unwaking_Waters: "the composition of the group will remain the same for the remainder of the
         // mission but will differ next time you play"
-        let mut line_ups = Vec::new();
-        for (_, all) in mission.iter().flat_map(|it| &it.teams) {
-            let one_of = |dice: &mut Dice| (dice.roll() * all.len() as f32) as usize;
-            line_ups.push(match all.len() {
-                0 | 1 => 0,
-                _ => one_of(&mut self.dice),
-            });
-        }
+        let line_ups = match &mission {
+            Some(mission) => line_ups(mission, &mut self.dice),
+            None => Vec::new(),
+        };
         self.goals = Goals {
             mission,
             line_ups,
@@ -129,6 +153,7 @@ impl World {
             return;
         }
         self.meet(&mission);
+        self.rise();
         for (number, step) in mission.steps.iter().enumerate() {
             let is_off = step.unless.as_ref();
             if self.goals.happened[number]
@@ -154,7 +179,8 @@ impl World {
 
     /// Whoever is not there yet is not dead.
     fn meet(&mut self, mission: &Mission) {
-        for need in mission.steps.iter().flat_map(|step| &step.needs) {
+        let needs = mission.steps.iter().flat_map(|step| &step.needs);
+        for need in needs.flat_map(If::parts) {
             if let If::Dead(name) = need
                 && !self.goals.met.contains(name)
                 && self.units.iter().any(|it| it.is_called(name))
@@ -193,6 +219,13 @@ impl World {
             If::There(name, place, within) => self.units.iter().any(|it| {
                 it.is_up() && it.is_called(name) && it.agent.position.distance_to(*place) <= *within
             }),
+            If::Gone(name) => {
+                let mut rising = self.goals.rising.iter();
+                let lives = |unit: &Unit| !unit.agent.is_dead() && unit.is_called(name);
+                !self.units.iter().any(lives)
+                    && !rising.any(|(_, foe)| foe.name.as_deref() == Some(&**name))
+            }
+            If::Any(all) => all.iter().any(|it| self.is_true(mission, it)),
         }
     }
 
@@ -258,6 +291,29 @@ impl World {
                 self.stay(who, super::summoned::goes_along_with(player));
             }
             Do::Leave(who) => self.units.retain(|it| !it.is_called(who)),
+            Do::Kill(who) => {
+                for index in 0..self.units.len() {
+                    if self.units[index].is_called(who) {
+                        self.fell(index);
+                    }
+                }
+            }
+            Do::Turn(who) => {
+                let turns =
+                    |unit: &Unit| unit.is_up() && unit.is_called(who) && unit.turns_into.is_some();
+                let mut new = Vec::new();
+                for unit in self.units.iter().filter(|it| turns(it)) {
+                    if let Some(foe) = &unit.turns_into {
+                        let mut foe = (**foe).clone();
+                        (foe.position, foe.plane) = (unit.agent.position, unit.agent.plane);
+                        new.push(foe);
+                    }
+                }
+                self.units.retain(|unit| !turns(unit));
+                for foe in new {
+                    self.add_foe(foe);
+                }
+            }
             Do::Bring { to, plane } => self.bring_party(*to, *plane),
             Do::Cinematic(time) => self.play_cinematic(*time),
             Do::Win => {
@@ -312,6 +368,25 @@ impl World {
             let living = those.filter(|it| it.is_up() && it.is_called(&team));
             let missing = most.saturating_sub(living.count());
             self.come(&team, missing, None);
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Vizunah_Square: "You will have to fight some of the Canthan civilians, who have been infected by the
+    // plague. On dying, they will spawn an Afflicted creature"
+    pub(super) fn rises_later(&mut self, index: usize) {
+        let unit = &mut self.units[index];
+        if let Some(foe) = unit.rises_as.take() {
+            let mut foe = *foe;
+            (foe.position, foe.plane) = (unit.agent.position, unit.agent.plane);
+            self.goals.rising.push((self.now + RISES_AFTER, foe));
+        }
+    }
+
+    fn rise(&mut self) {
+        let now = self.now;
+        let due = self.goals.rising.extract_if(.., |(at, _)| *at <= now);
+        for (_, foe) in due.collect::<Vec<_>>() {
+            self.add_foe(foe);
         }
     }
 

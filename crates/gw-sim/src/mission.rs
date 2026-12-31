@@ -25,6 +25,20 @@ pub enum If {
     Near(Position, f32),
     /// One of them is alive and this close to a place.
     There(String, Position, f32),
+    /// None of them is alive. They need not have come.
+    Gone(String),
+    /// At least one of these is true.
+    Any(Vec<If>),
+}
+
+impl If {
+    /// Itself, or everything that it is made of.
+    pub(crate) fn parts(&self) -> Vec<&Self> {
+        match self {
+            Self::Any(all) => all.iter().flat_map(Self::parts).collect(),
+            one => vec![one],
+        }
+    }
 }
 
 /// What happens then.
@@ -66,6 +80,10 @@ pub enum Do {
     GoAlong(String),
     /// They are gone, without having died.
     Leave(String),
+    /// They die where they are.
+    Kill(String),
+    /// Allies are foes from now on: those with [`crate::MapAlly::turns_into`].
+    Turn(String),
     /// The whole party and those who go along with it are somewhere else at once.
     Bring {
         to: Position,
@@ -133,6 +151,8 @@ pub struct Mission {
     pub(crate) steps: Vec<Step>,
     /// Each has one or more line-ups, and one of them plays.
     pub(crate) teams: Vec<(Arc<str>, Vec<Vec<Member>>)>,
+    /// Teams of which no two have the same line-up.
+    pub(crate) unlike: Vec<Vec<String>>,
     pub(crate) leads_to: Option<MapId>,
 }
 
@@ -166,6 +186,12 @@ impl Mission {
     /// same until the mission ends.
     pub fn or(mut self, team: &str) -> Self {
         self.line_ups(team).push(Vec::new());
+        self
+    }
+
+    /// Chance never gives two of these teams the line-up with the same number, as long as there are enough of them.
+    pub fn unlike(mut self, teams: impl IntoIterator<Item = String>) -> Self {
+        self.unlike.push(teams.into_iter().collect());
         self
     }
 

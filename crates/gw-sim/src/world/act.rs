@@ -3196,6 +3196,7 @@ impl World {
             self.share_experience(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
+            self.rises_later(index);
             self.explode(index);
             self.reap(index);
             let me = self.units[0].id();

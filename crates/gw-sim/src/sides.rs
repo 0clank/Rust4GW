@@ -154,6 +154,18 @@ impl Unit {
         !(self.is_foe() && other.is_foe()) || self.group() == other.group()
     }
 
+    /// "Resurrect target party member": https://wiki.guildwars.com/wiki/Flesh_of_My_Flesh. Peasants and guards are in no party.
+    /// Other allies are in one if they came with the same team of a mission, such as the henchmen of another party.
+    pub fn may_revive(&self, other: &Self) -> bool {
+        let is_in_ours = |unit: &Self| unit.is_party() || unit.is_companion();
+        match (is_in_ours(self), is_in_ours(other)) {
+            (true, true) => true,
+            (false, false) if self.is_foe() || other.is_foe() => true,
+            (false, false) => self.names[1].is_some() && self.names[1] == other.names[1],
+            _ => false,
+        }
+    }
+
     /// A foe that has noticed the party.
     pub fn fights_party(&self) -> bool {
         self.is_awake_foe() && self.at_war & Side::PARTY.camp != 0

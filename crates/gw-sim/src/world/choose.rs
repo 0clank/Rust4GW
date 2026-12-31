@@ -1555,6 +1555,7 @@ impl World {
             // In the party those who can revive others come first. Foes take the nearest: they did in 70 of 87 recorded cases with several
             let dead = near()
                 .filter(|(_, unit)| is_ally(unit) && unit.agent.is_dead())
+                .filter(|(_, unit)| own.may_revive(unit))
                 .min_by_key(|(_, unit)| own.is_party() && !unit.can_revive());
             return Some((0, dead?.0));
         }
@@ -2508,7 +2509,10 @@ impl World {
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
             Aim::Spirit => unit.spirit.is_some() && unit.is_up() && !is_foe,
             Aim::DeadAlly => {
-                unit.is_somebody() && !self.are_foes(own, target) && unit.agent.is_dead()
+                unit.is_somebody()
+                    && !self.are_foes(own, target)
+                    && unit.agent.is_dead()
+                    && self.units[own].may_revive(unit)
             }
             Aim::FoeMinion => is_foe && unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Aim::Summoned => {

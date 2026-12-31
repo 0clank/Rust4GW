@@ -4,18 +4,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
-use gw_core::{MapId, Position, SkillId};
+use gw_core::{MapId, ModelId, Position, SkillId};
 use gw_record::world;
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::{Foe, MapAlly, Moves};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Answer, Loader, MOVES_FASTER_IN_HARD_MODE, Run, SPEED};
+use super::{Answer, Loader, MOVES_FASTER_IN_HARD_MODE, PATROL_SPEED, Run, SPEED};
 
 const FOLDER: &str = "world/missions";
 /// A recorded foe is so close to the place that the file has for it.
 const SAME_PLACE: f32 = 300.0;
+/// Nobody has more than 1 of its health.
+const ALWAYS: f32 = 2.0;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,6 +52,12 @@ struct File {
     allies: Vec<SpecialAlly>,
     #[serde(default)]
     teams: Vec<Team>,
+    /// Teams with the same line-ups in the same order, of which no two have the same one.
+    #[serde(default)]
+    never_the_same: Vec<Vec<String>>,
+    /// People with the plague, who do not fight.
+    #[serde(default)]
+    infected: Vec<Infected>,
     #[serde(default)]
     bells: Vec<Bell>,
     steps: Vec<FileStep>,
@@ -135,6 +143,9 @@ struct SpecialAlly {
     only_talks: bool,
     #[serde(default)]
     speed: Option<f32>,
+    /// If it is not that of its level.
+    #[serde(default)]
+    health_in_hard_mode: Option<u32>,
     /// Skills that could be for others, but it uses them only on itself.
     #[serde(default)]
     only_for_itself: Vec<String>,
@@ -153,13 +164,23 @@ struct Fights {
     skills: Vec<String>,
     #[serde(default)]
     ranks: BTreeMap<String, u32>,
+    /// Those that are others there.
+    #[serde(default)]
+    ranks_in_hard_mode: BTreeMap<String, u32>,
+    /// The mission fails when it dies.
+    #[serde(default)]
+    must_live: bool,
 }
 
 impl SpecialAlly {
     /// As if it were in the database.
-    fn known(&self) -> Option<world::Ally> {
+    fn known(&self, is_hard: bool) -> Option<world::Ally> {
         let is = self.fights.clone()?;
         let at = is.at.at();
+        let mut ranks = is.ranks;
+        if is_hard {
+            ranks.extend(is.ranks_in_hard_mode);
+        }
         Some(world::Ally {
             name: self.name.clone(),
             model: is.model,
@@ -171,11 +192,58 @@ impl SpecialAlly {
             goes_along: false,
             way: Vec::new(),
             patrol_speed: None,
-            must_live: false,
+            must_live: is.must_live,
             is_prey: false,
             skills: is.skills,
-            ranks: is.ranks,
+            ranks,
         })
+    }
+}
+
+/// Somebody whom foes attack, and who is one of them after death.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Infected {
+    /// Several can have the same.
+    name: String,
+    model: u32,
+    level: u8,
+    at: Place,
+    rises_as: Risen,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Risen {
+    model: u32,
+    /// In hard mode.
+    level: u8,
+    #[serde(default)]
+    name: Option<String>,
+    /// It does nothing but run away from the party.
+    #[serde(default)]
+    only_flees: bool,
+}
+
+impl Infected {
+    fn known(&self) -> world::Ally {
+        let at = self.at.at();
+        world::Ally {
+            name: self.name.clone(),
+            model: self.model,
+            level: self.level,
+            profession: None,
+            x: at.x as i32,
+            y: at.y as i32,
+            plane: self.at.plane(),
+            goes_along: false,
+            way: Vec::new(),
+            patrol_speed: None,
+            must_live: false,
+            is_prey: true,
+            skills: Vec::new(),
+            ranks: BTreeMap::new(),
+        }
     }
 }
 
@@ -196,7 +264,12 @@ struct Team {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Member {
-    model: u32,
+    /// Its number in the game,
+    #[serde(default)]
+    model: Option<u32>,
+    /// or its name in the wiki if nobody has recorded it.
+    #[serde(default)]
+    kind: Option<String>,
     /// In hard mode.
     level: u8,
     at: Place,
@@ -206,6 +279,9 @@ struct Member {
     /// It walks there first.
     #[serde(default)]
     goes_to: Option<Place>,
+    /// It has the plague.
+    #[serde(default)]
+    rises_as: Option<Risen>,
 }
 
 #[derive(Deserialize)]
@@ -232,6 +308,8 @@ enum Need {
     Below { who: String, health: f32 },
     Near { at: Place, within: f32 },
     There { who: String, at: Place, within: f32 },
+    Gone(String),
+    Any(Vec<Need>),
 }
 
 impl Need {
@@ -243,6 +321,16 @@ impl Need {
             Self::Below { who, health } => If::Below(who.clone(), *health),
             Self::Near { at, within } => If::Near(at.at(), *within),
             Self::There { who, at, within } => If::There(who.clone(), at.at(), *within),
+            Self::Gone(name) => If::Gone(name.clone()),
+            Self::Any(all) => If::Any(all.iter().map(Self::read).collect()),
+        }
+    }
+
+    /// Itself, or everything that it is made of.
+    fn parts(&self) -> Vec<&Self> {
+        match self {
+            Self::Any(all) => all.iter().flat_map(Self::parts).collect(),
+            one => vec![one],
         }
     }
 }
@@ -276,6 +364,8 @@ enum Deed {
     },
     GoAlong(String),
     Leave(String),
+    Kill(String),
+    Turn(String),
     Bring(Place),
     Cinematic(f32),
     Win,
@@ -314,6 +404,8 @@ impl Deed {
             },
             Self::GoAlong(who) => Do::GoAlong(who.clone()),
             Self::Leave(who) => Do::Leave(who.clone()),
+            Self::Kill(who) => Do::Kill(who.clone()),
+            Self::Turn(who) => Do::Turn(who.clone()),
             Self::Bring(place) => Do::Bring {
                 to: place.at(),
                 plane: place.plane(),
@@ -448,7 +540,7 @@ impl Known {
     /// The models of all who come later, each as often as they are in the first line-up of a team.
     pub fn models_of_teams(&self) -> impl Iterator<Item = u32> {
         let foes = self.file.teams.iter().flat_map(|team| &team.foes);
-        foes.map(|foe| foe.model)
+        foes.filter_map(|foe| foe.model)
     }
 
     /// The name of a recorded foe, if the mission has another one for it than the recordings.
@@ -531,12 +623,18 @@ impl Loader<'_> {
         mut allies: Vec<(String, MapAlly)>,
     ) -> Answer<(Vec<Foe>, Vec<MapAlly>, Mission)> {
         let file = &known.file;
-        for ally in file.allies.iter().filter_map(SpecialAlly::known) {
+        let is_hard = self.is_hard;
+        for ally in file.allies.iter().filter_map(|it| it.known(is_hard)) {
             allies.retain(|(name, _)| *name != ally.name);
             if let Some(is) = self.known_ally(&ally, true)? {
                 allies.push((ally.name, is));
             }
         }
+        // They have been recorded too, and are not there twice
+        allies.retain(|(_, ally)| {
+            let mut those = file.infected.iter();
+            !those.any(|it| ally.is_near(ModelId(it.model), it.at.at(), SAME_PLACE))
+        });
         let mut mission = Mission::new().leads_to(known.told.leads_to);
         let mut names: BTreeSet<String> = foes.iter().filter_map(|(it, _)| it.clone()).collect();
         names.extend(allies.iter().map(|(name, _)| name.clone()));
@@ -558,7 +656,9 @@ impl Loader<'_> {
                     } else {
                         ally
                     };
-                    let mut ally = is.speed.into_iter().fold(ally, MapAlly::speed);
+                    let ally = is.speed.into_iter().fold(ally, MapAlly::speed);
+                    let health = is.health_in_hard_mode.filter(|_| is_hard);
+                    let mut ally = health.into_iter().fold(ally, MapAlly::health);
                     for name in &is.only_for_itself {
                         let known = world::skills_by_name(self.home, name)?;
                         let id = known.iter().find_map(super::id_of);
@@ -575,6 +675,18 @@ impl Loader<'_> {
             }
         }
         let map = MapId(file.map);
+        for infected in &file.infected {
+            if let Some(ally) = self.known_ally(&infected.known(), false)? {
+                let risen = self.risen(known, map, &infected.rises_as, infected.at)?;
+                let level = (infected.level, true);
+                let hostile = self.foe(map, infected.model, level, infected.at.at())?;
+                let hostile = hostile.named(&infected.name).rises_as(risen.clone());
+                let ally = ally.named(&infected.name).rises_as(risen);
+                there.push(ally.turns_into(hostile));
+            }
+            names.insert(infected.name.clone());
+            names.extend(infected.rises_as.name.clone());
+        }
         for (number, team) in file.teams.iter().enumerate() {
             for (line_up, members) in [&team.foes].into_iter().chain(&team.or).enumerate() {
                 if line_up > 0 {
@@ -582,20 +694,37 @@ impl Loader<'_> {
                 }
                 for member in members {
                     let at = member.at.at();
-                    let foe = self.foe(map, member.model, (member.level, true), at)?;
+                    let level = (member.level, true);
+                    let foe = match (member.model, &member.kind) {
+                        (Some(model), None) => Some(self.foe(map, model, level, at)?),
+                        (None, Some(kind)) => self.other(map, kind, level, at)?,
+                        _ => None,
+                    };
+                    let foe = foe.ok_or_else(|| {
+                        format!("somebody of the team {:?} is nobody known", team.name)
+                    })?;
                     let foe = foe.plane(member.at.plane());
                     // Far from the numbers of the groups from recordings
                     let foe = foe.in_group(1_000_000 + number as u32);
-                    let name = member.name.clone().or_else(|| self.name_of(member.model));
+                    let own_name = member.model.and_then(|it| self.name_of(it));
+                    let own_name = own_name.or_else(|| member.kind.clone());
+                    let name = member.name.clone().or(own_name);
                     names.extend(name.clone());
-                    let foe = known.special(name.as_deref().unwrap_or_default(), foe);
-                    let speed = self.speed_on_patrol(member.model, false);
+                    let mut foe = known.special(name.as_deref().unwrap_or_default(), foe);
+                    if let Some(risen) = &member.rises_as {
+                        foe = foe.rises_as(self.risen(known, map, risen, member.at)?);
+                        names.extend(risen.name.clone());
+                    }
+                    let speed = member.model.map(|it| self.speed_on_patrol(it, false));
+                    let speed = speed.unwrap_or(PATROL_SPEED);
                     let to = member.goes_to.map(Place::at);
                     mission = mission.foe(&team.name, foe.patrols(speed, to));
                 }
             }
         }
-        let is_hard = self.is_hard;
+        for teams in &file.never_the_same {
+            mission = mission.unlike(teams.iter().cloned());
+        }
         for step in &file.steps {
             let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
             let new = step.needs.iter().map(Need::read).fold(new, Step::needs);
@@ -605,6 +734,17 @@ impl Loader<'_> {
         }
         check(file, &mut names)?;
         Ok((foes, there, mission))
+    }
+
+    // https://wiki.guildwars.com/wiki/Vizunah_Square: "On dying, they will spawn an Afflicted creature"
+    fn risen(&mut self, known: &Known, map: MapId, is: &Risen, at: Place) -> Answer<Foe> {
+        let foe = self.foe(map, is.model, (is.level, true), at.at())?;
+        let name = is.name.clone().or_else(|| self.name_of(is.model));
+        let foe = known.special(name.as_deref().unwrap_or_default(), foe);
+        Ok(match is.only_flees {
+            true => foe.flees_below(ALWAYS),
+            false => foe,
+        })
     }
 }
 
@@ -622,6 +762,11 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             return wrong("foe or ally", name);
         }
     }
+    for name in file.never_the_same.iter().flatten() {
+        if !file.teams.iter().any(|it| it.name == *name) {
+            return wrong("team", name);
+        }
+    }
     let teams: BTreeSet<&str> = file.teams.iter().map(|it| &*it.name).collect();
     names.extend(teams.iter().map(|it| (*it).to_owned()));
     let steps: BTreeSet<&str> = file.steps.iter().map(|it| &*it.name).collect();
@@ -632,10 +777,14 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             _ => None,
         })
         .collect();
-    for need in file.steps.iter().flat_map(|it| &it.needs) {
+    let needs = file.steps.iter().flat_map(|it| &it.needs);
+    for need in needs.flat_map(Need::parts) {
         match need {
             Need::Step(name) if !steps.contains(&**name) => return wrong("step", name),
-            Need::Dead(who) | Need::Below { who, .. } | Need::There { who, .. }
+            Need::Dead(who)
+            | Need::Gone(who)
+            | Need::Below { who, .. }
+            | Need::There { who, .. }
                 if !names.contains(who) =>
             {
                 return wrong("foe or ally", who);
@@ -668,6 +817,8 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             | Deed::Walk { who, .. }
             | Deed::GoAlong(who)
             | Deed::Leave(who)
+            | Deed::Kill(who)
+            | Deed::Turn(who)
                 if !names.contains(who) =>
             {
                 return wrong("foe or ally", who);
@@ -744,7 +895,12 @@ mod tests {
             (r#"{"name": "a", "unless": "began", "does": []}"#, "began"),
             (r#"{"name": "a", "does": [{"come": "second"}]}"#, "second"),
             (r#"{"name": "a", "does": [{"go_along": "Togo"}]}"#, "Togo"),
+            (r#"{"name": "a", "does": [{"kill": "peasant"}]}"#, "peasant"),
             (r#"{"name": "a", "does": [{"reach_goal": "Lose"}]}"#, "Lose"),
+            (
+                r#"{"name": "a", "needs": [{"any": [{"dead": "Shiro"}, {"dead": "Kam"}]}], "does": []}"#,
+                "Kam",
+            ),
         ] {
             let error = read(wrong).unwrap_err();
             assert!(error.contains(missing), "{error}");

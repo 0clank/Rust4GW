@@ -219,6 +219,8 @@ impl World {
             unit.agent.plane = ally.plane;
             unit.speed = ally.follows_hurt.or(ally.speed).unwrap_or(unit.speed);
             unit.names[0] = ally.name;
+            unit.rises_as = ally.rises_as;
+            unit.turns_into = ally.turns_into;
             if let Role::Summoned {
                 must_live,
                 fights,
@@ -245,16 +247,17 @@ impl World {
             return;
         };
         let follows_hurt = unit.follows_hurt();
-        // Nothing happens where nobody of the party can see it, as with foes that fight each other
-        if !self.is_in_sight_of_party(unit) {
-            self.goes_on_patrol(index);
+        // Nobody fights where nobody of the party can see it, as with foes that fight each other. It still walks where it has to be
+        let is_seen = self.is_in_sight_of_party(unit);
+        if !is_seen && self.goes_on_patrol(index) {
             return;
         }
+        let unit = &self.units[index];
         let has_foe = || {
             let mut near = self.units.near(unit.agent.position, range::SPIRIT);
             near.any(|(_, foe)| foe.can_be_hurt() && unit.may_fight(foe))
         };
-        if fights && has_foe() {
+        if is_seen && fights && has_foe() {
             let doing = self.foe_by_rules(index);
             if doing != Doing::Nothing {
                 self.leaves_patrol(index);
@@ -275,10 +278,12 @@ impl World {
             unit.agent.position.distance_to(at) <= range
         };
         let at = self.units[index].agent.position;
-        let mut wish =
-            self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
-        if wish.is_none() && follows_hurt {
-            wish = self.goes_to_hurt(index);
+        let mut wish = None;
+        if is_seen {
+            wish = self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
+            if wish.is_none() && follows_hurt {
+                wish = self.goes_to_hurt(index);
+            }
         }
         if wish.is_some() {
             self.leaves_patrol(index);

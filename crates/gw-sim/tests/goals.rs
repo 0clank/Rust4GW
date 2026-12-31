@@ -261,6 +261,161 @@ fn a_team_comes_when_the_party_is_near_and_counts_as_dead_only_then() {
     assert!(when(&sim, &Happened::Step(text("they are dead"))).is_some());
 }
 
+/// In the recording of Vizunah Square two groups come at once, and the next ones as soon as either of them is dead.
+#[test]
+fn the_next_wave_comes_once_one_of_two_groups_is_dead() {
+    let first = Step::new("first")
+        .does(Do::Come(text("left")))
+        .does(Do::Come(text("right")));
+    let either = If::Any(vec![
+        If::Dead(text("left")),
+        If::Dead(text("right")),
+        If::Dead(text("nobody")),
+    ]);
+    let second = Step::new("second").needs(either);
+    let mission = Mission::new()
+        .step(first)
+        .step(second)
+        .foe("left", foe(3_000.0))
+        .foe("left", foe(3_100.0))
+        .foe("right", foe(4_000.0));
+    let sim = start(field(mission));
+    let is_there = || when(&sim, &Happened::Step(text("second"))).is_some();
+    wait(&sim, 2.0);
+    let left = called(&sim, "left");
+    sim.world(|world| world.kill(left[0].id));
+    wait(&sim, 2.0);
+    assert!(!is_there());
+    sim.world(|world| world.kill(left[1].id));
+    wait(&sim, 2.0);
+    assert!(is_there());
+}
+
+/// https://wiki.guildwars.com/wiki/Vizunah_Square: "On dying, they will spawn an Afflicted creature"
+#[test]
+fn a_peasant_with_the_plague_is_a_foe_after_death() {
+    let afflicted = foe(0.0).named("Afflicted");
+    let peasant = togo(3_000.0)
+        .named("peasant")
+        .does_not_fight()
+        .rises_as(afflicted);
+    let dies = Step::new("dies")
+        .needs(If::Passed(ms(3_000)))
+        .does(Do::Kill(text("peasant")));
+    let sim = start(field(Mission::new().step(dies)).ally(peasant));
+    wait(&sim, 4.5);
+    assert_eq!((living(&sim, "peasant"), living(&sim, "Afflicted")), (0, 0));
+    wait(&sim, 2.0);
+    let risen = called(&sim, "Afflicted");
+    assert_eq!(risen.len(), 1);
+    assert_eq!(risen[0].position, at(3_000.0));
+    wait(&sim, 20.0);
+    assert_eq!(called(&sim, "Afflicted").len(), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Vizunah_Square: "You will have to fight some of the Canthan civilians"
+#[test]
+fn a_hostile_peasant_with_the_plague_is_another_foe_after_death() {
+    let peasant = foe(3_000.0)
+        .named("peasant")
+        .rises_as(foe(0.0).named("Afflicted"));
+    let sim = start(field(Mission::new()).foe(peasant));
+    wait(&sim, 1.0);
+    kill_all(&sim, "peasant");
+    wait(&sim, 3.0);
+    assert_eq!((living(&sim, "peasant"), living(&sim, "Afflicted")), (0, 1));
+}
+
+/// A place is cleared when nobody who rose there is left, whether or not somebody did.
+#[test]
+fn nobody_is_there_as_long_as_nobody_has_come() {
+    let peasant = togo(3_000.0)
+        .named("peasant")
+        .does_not_fight()
+        .rises_as(foe(0.0).named("Afflicted"));
+    let gone = |name: &str, after: &str| {
+        Step::new(name)
+            .needs(If::Happened(text(after)))
+            .needs(If::Gone(text("Afflicted")))
+    };
+    let dies = Step::new("dies")
+        .needs(If::Passed(ms(3_000)))
+        .does(Do::Kill(text("peasant")));
+    let later = Step::new("later")
+        .needs(If::Happened(text("dies")))
+        .later(ms(500));
+    let mission = Mission::new()
+        .step(Step::new("begins"))
+        .step(gone("at first", "begins"))
+        .step(dies)
+        .step(later)
+        .step(gone("at last", "later"));
+    let sim = start(field(mission).ally(peasant));
+    let is_there = |name: &str| when(&sim, &Happened::Step(text(name))).is_some();
+    wait(&sim, 1.0);
+    assert!(is_there("at first"));
+    // Also between the death of the peasant and the moment when he rises
+    wait(&sim, 10.0);
+    assert!(is_there("later") && !is_there("at last"));
+    kill_all(&sim, "Afflicted");
+    wait(&sim, 1.0);
+    assert!(is_there("at last"));
+}
+
+/// In the recording of Vizunah Square some of them walk to the party, and fight it there
+#[test]
+fn an_ally_can_become_a_foe() {
+    let hostile = foe(0.0)
+        .named("peasant")
+        .rises_as(foe(0.0).named("Afflicted"));
+    let peasant = togo(3_000.0)
+        .named("peasant")
+        .does_not_fight()
+        .turns_into(hostile);
+    let turns = Step::new("turns")
+        .needs(If::Passed(ms(3_000)))
+        .does(Do::Turn(text("peasant")));
+    let sim = start(field(Mission::new().step(turns)).ally(peasant));
+    let side = || {
+        let all = called(&sim, "peasant");
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].position, at(3_000.0));
+        all[0].allegiance
+    };
+    wait(&sim, 1.0);
+    assert_ne!(side(), Allegiance::Foe);
+    wait(&sim, 4.0);
+    assert_eq!(side(), Allegiance::Foe);
+    kill_all(&sim, "peasant");
+    wait(&sim, 3.0);
+    assert_eq!(living(&sim, "Afflicted"), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Vizunah_Square: "four of the following will spawn", which are eight bosses at four places
+#[test]
+fn no_boss_comes_at_two_places() {
+    let places = ["one", "two", "three"];
+    let mut seen = std::collections::BTreeSet::new();
+    for number in 0..20 {
+        let mut mission = Mission::new().unlike(places.map(text));
+        let mut begins = Step::new("begins");
+        for place in places {
+            for boss in ["Ako", "Kam", "Thu"] {
+                mission = mission.or(place).foe(place, foe(3_000.0).named(boss));
+            }
+            begins = begins.does(Do::Come(text(place)));
+        }
+        let player = Character::new().fighter(fighter(0));
+        let map = field(mission.step(begins));
+        let sim = Scenario::new(map).player(player).seed(number).start();
+        wait(&sim, 1.0);
+        let counts = ["Ako", "Kam", "Thu"].map(|boss| called(&sim, boss).len());
+        assert_eq!(counts, [1, 1, 1]);
+        seen.insert(called(&sim, "one")[0].id == called(&sim, "Ako")[0].id);
+    }
+    assert_eq!(seen.len(), 2);
+}
+
 /// https://wiki.guildwars.com/wiki/Unwaking_Waters: "Until the first barrier is brought down, enough Afflicted reinforcements will spawn
 /// every two minutes (at the barrier) in order to maintain a group size of seven."
 #[test]
@@ -346,6 +501,70 @@ fn an_ally_leads_the_way_and_follows_later() {
     wait(&sim, 5.0);
     walk(&sim, 4_000.0, 25.0);
     assert!(place().distance_to(at(4_000.0)) <= 1_100.0);
+}
+
+/// In a recording of Vizunah Square, Mhenlo's party walked around the houses and came back into sight 80 s later.
+#[test]
+fn an_ally_also_walks_where_the_party_does_not_see_it() {
+    let leads = Step::new("leads").does(Do::Walk {
+        who: text("Togo"),
+        way: vec![at(7_000.0), Position::new(7_000.0, 900.0)],
+        speed: 0.0,
+    });
+    let sim = start(field(Mission::new().step(leads)).ally(togo(4_000.0)));
+    wait(&sim, 20.0);
+    let place = called(&sim, "Togo")[0].position;
+    assert!(
+        place.distance_to(Position::new(7_000.0, 900.0)) <= 100.0,
+        "{place:?}"
+    );
+}
+
+/// https://wiki.guildwars.com/wiki/Flesh_of_My_Flesh: "Resurrect target party member"
+#[test]
+fn only_those_of_the_own_party_are_revived() {
+    let revive = || {
+        let back = Does::Revive {
+            health: Some(50),
+            energy: 50,
+        };
+        SimSkill::new(1, Effect::Nothing)
+            .range(range::exact::SPELL)
+            .activation(ms(500))
+            .does(
+                SkillKind::Spell,
+                Aim::DeadAlly,
+                [Deed::new(back, To::Target)],
+            )
+    };
+    let ally = |name: &str, x| {
+        let is = Summoned::new(fighter(0).energy(50), 480, range::exact::TOUCH);
+        MapAlly::new(is.skill(revive()), at(x)).named(name)
+    };
+    let mission = Mission::new()
+        .ally("the party of Mhenlo", ally("Mhenlo", 200.0))
+        .ally("the party of Mhenlo", ally("Devona", 300.0))
+        .step(Step::new("they come").does(Do::Come("the party of Mhenlo".into())));
+    let field = field(mission)
+        .ally(togo(100.0).named("Peasant"))
+        .ally(togo(150.0).named("Guard"));
+    let player = Character::new().health(5_000).fighter(fighter(0));
+    let hero = Character::new().fighter(fighter(0)).skill(revive());
+    let sim = Scenario::new(field)
+        .player(player)
+        .hero(HeroId(1), hero)
+        .start();
+    wait(&sim, 2.0);
+    kill_all(&sim, "Devona");
+    kill_all(&sim, "Peasant");
+    wait(&sim, 20.0);
+    let alive = ["Devona", "Peasant", "Guard"].map(|name| living(&sim, name));
+    assert_eq!(alive, [1, 0, 1]);
+
+    let player = sim.world(|world| world.player().unwrap().id);
+    sim.world(|world| world.kill(player));
+    wait(&sim, 20.0);
+    assert!(when(&sim, &Happened::Revived(player)).is_some());
 }
 
 /// In a recording of Unwaking Waters the group at the third gate ran down the spiral with 383 as soon as the second one opened.

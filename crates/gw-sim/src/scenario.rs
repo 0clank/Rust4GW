@@ -385,6 +385,8 @@ pub struct MapAlly {
     pub(crate) follows_hurt: Option<f32>,
     pub(crate) speed: Option<f32>,
     pub(crate) name: Option<Arc<str>>,
+    pub(crate) rises_as: Option<Box<Foe>>,
+    pub(crate) turns_into: Option<Box<Foe>>,
 }
 
 impl MapAlly {
@@ -402,6 +404,8 @@ impl MapAlly {
             follows_hurt: None,
             speed: None,
             name: None,
+            rises_as: None,
+            turns_into: None,
         }
     }
 
@@ -450,6 +454,29 @@ impl MapAlly {
     /// What a [`Mission`] calls it.
     pub fn named(mut self, name: &str) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    /// It is this foe once the mission says so.
+    pub fn turns_into(mut self, foe: Foe) -> Self {
+        self.turns_into = Some(Box::new(foe));
+        self
+    }
+
+    /// Whether it is of this kind, and stands so close to a place.
+    pub fn is_near(&self, model: ModelId, place: Position, within: f32) -> bool {
+        self.is.model == model && self.at.distance_to(place) <= within
+    }
+
+    /// It has the plague, and is this foe a moment after its death, wherever that is.
+    pub fn rises_as(mut self, foe: Foe) -> Self {
+        self.rises_as = Some(Box::new(foe));
+        self
+    }
+
+    /// Other than that of its level.
+    pub fn health(mut self, health: u32) -> Self {
+        self.is.health = health;
         self
     }
 
@@ -1518,7 +1545,7 @@ pub enum Moves {
 }
 
 /// A foe. The numbers it starts with are made up.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Foe {
     pub(crate) position: Position,
     pub(crate) plane: u32,
@@ -1560,6 +1587,7 @@ pub struct Foe {
     pub(crate) moves: Moves,
     pub(crate) name: Option<Arc<str>>,
     pub(crate) is_deathless: bool,
+    pub(crate) rises_as: Option<Box<Foe>>,
 }
 
 /// When a foe takes one of its forms.
@@ -1613,6 +1641,7 @@ impl Foe {
             moves: Moves::Always,
             name: None,
             is_deathless: false,
+            rises_as: None,
         }
     }
 
@@ -1830,6 +1859,12 @@ impl Foe {
     /// While it fights, it is always seen using this skill, which does nothing.
     pub fn uses(mut self, skill: SkillId) -> Self {
         self.uses = Some(skill);
+        self
+    }
+
+    /// It has the plague, and is this foe a moment after its death, wherever that is.
+    pub fn rises_as(mut self, foe: Self) -> Self {
+        self.rises_as = Some(Box::new(foe));
         self
     }
 

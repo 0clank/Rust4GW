@@ -6,6 +6,7 @@
 		"https://wiki.guildwars.com/wiki/Zunraa: his skills, his level of 20 in hard mode, that he uses Balthazar's Aura only on himself, and that one of the bells calls him",
 		"Recording of the map in hard mode: where everybody is, that Vhang goes along with the party from the beginning, the way on which Togo leads it, that he waits for it at the miasma and follows it 6.3 s after he has come to the first shrine, how fast both are, and 4 s from Kana's death to the next map",
 		"The files of the game: the ground has a place of its own for each bell, a few units wide, under a roof of its own kind. A third one cannot be reached from here. The one at 9632, 8058 is also the one that the bot of Py4GW rings",
+		"Recording of 2026-12-31, 10:15, in hard mode: Togo, Vhang and Zunraa have 720 health. What healed them by a known amount shows it",
 		"Guesses, because nothing tells it: how near the party has to be for Togo to go on and for the goals that are added"
 	],
 	"start": [16209, 11436],
@@ -17,11 +18,12 @@
 		{"name": "Afflicted Farmer Xeng Jo", "model": 3834, "at": [-11279, 726]}
 	],
 	"allies": [
-		{"name": "Master Togo", "waits": true, "speed": 250},
-		{"name": "Headmaster Vhang", "goes_along": true, "speed": 250},
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 720},
+		{"name": "Headmaster Vhang", "goes_along": true, "speed": 250, "health_in_hard_mode": 720},
 		{
 			"name": "Zunraa",
 			"goes_along": true,
+			"health_in_hard_mode": 720,
 			"only_for_itself": ["Balthazar's Aura"],
 			"fights": {
 				"model": 0,

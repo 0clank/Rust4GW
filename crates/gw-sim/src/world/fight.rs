@@ -2747,7 +2747,8 @@ impl World {
                 }
                 Does::RaiseAll(minion) => self.raise_all(by, minion),
                 Does::ReviveOneHere { health, energy } => {
-                    let dead = self.those(by, None, at, To::Dead(f32::MAX));
+                    let mut dead = self.those(by, None, at, To::Dead(f32::MAX));
+                    dead.retain(|&it| self.units[by.index].may_revive(&self.units[it]));
                     let place = (self.dice.roll() * dead.len() as f32) as usize;
                     if let Some(&one) = dead.get(place) {
                         let back = Does::Revive {

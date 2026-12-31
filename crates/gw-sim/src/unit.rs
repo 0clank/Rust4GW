@@ -194,6 +194,10 @@ pub(crate) struct Unit {
     pub names: [Option<Arc<str>>; 2],
     /// It cannot have less than 1 health.
     pub is_deathless: bool,
+    /// It is this foe a moment after its death.
+    pub rises_as: Option<Box<Foe>>,
+    /// An ally that will be this foe.
+    pub turns_into: Option<Box<Foe>>,
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
@@ -623,6 +627,8 @@ impl Unit {
             called_to: None,
             names: [None, None],
             is_deathless: false,
+            rises_as: None,
+            turns_into: None,
             area_hits: Vec::new(),
             flight: None,
             led: None,
@@ -743,6 +749,7 @@ impl Unit {
             is_fleshy: foe.leaves_corpse,
             names: [foe.name.clone(), None],
             is_deathless: foe.is_deathless,
+            rises_as: foe.rises_as.clone(),
             ..Self::new(
                 agent,
                 Role::Foe {
