@@ -31,8 +31,8 @@ export interface Answers {
   version: () => Promise<string>;
   simulate: (request: Request) => Promise<Response>;
   database: (name: keyof typeof DATABASES, request: Request) => Promise<Response>;
-  /** The land of a map for the films. `null` if nobody knows it. Whoever asks for it has to check who may have it. */
-  stage: (map: number) => Promise<Packed | null>;
+  /** The land of a map in 3D, such as `215`: server/stage.ts. */
+  stage: (name: string, request: Request) => Promise<Response>;
 }
 
 /** A server that others can reach has no simulations of its own, so there the browser plays them. `home` is the folder of the repository. */
@@ -51,6 +51,7 @@ export function answersFrom(home: string, plays: Where): Answers {
   };
   const prepared = preparedFiles(home);
   const version = versionIn(home);
+  const stages = stagesIn(home);
   const files = filesForBrowser(home, async () => (await facts()).maps.map((it) => it.id));
 
   return {
@@ -68,7 +69,7 @@ export function answersFrom(home: string, plays: Where): Answers {
       return answer;
     },
     version,
-    stage: stagesIn(home),
+    stage: async (name, request) => answerPacked(await stages(name), request),
     simulate: async (request) => (plays === "server" ? simulate(home, request) : nothing()),
     database: async (name, request) => {
       const path = join(home, DATABASES[name]);

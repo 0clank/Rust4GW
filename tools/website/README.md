@@ -208,8 +208,9 @@ goes to bosses and to gates that open, and can be turned, or led by hand.
   only asks for it when somebody wants the film.
 - **Where it lies**: packed, in pieces of 1 MB in the table `film_part`, 500 MB for all. It stays as it was when the simulation changes. The copies of
   the database leave the films out.
-- **The stage**: `server/stage.ts` reads the ground from `world/ground.db` and the walls from `world/props.db`. They are only sent to those who may
-  watch. The height of bridges is not in there: `src/cinema/land.ts` takes the top of the box that fits.
+- **The stage**: `server/stage.ts` reads the ground from `world/ground.db` and the walls from `world/props.db`. Everybody can have them, at `/land/215`,
+  and `/land/outpost-424` is the outpost of a mission that is played on another ground. The height of bridges is not in there: `src/cinema/land.ts`
+  takes the top of the box that fits.
 - **How it is drawn**: with WebGL, without pictures or models of the game. `cast.ts` knows where everybody is, `director.ts` where the camera goes,
   `picture.ts` what is on the stage at a time, and `theatre.ts` draws that. All of it only goes by the time, so one can jump to any place.
 

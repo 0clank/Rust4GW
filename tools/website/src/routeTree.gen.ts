@@ -33,6 +33,7 @@ import { Route as CinemaChar123FilmChar125RouteImport } from './routes/cinema.{-
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
+import { Route as LandMapRouteImport } from './routes/land.$map'
 import { Route as LeaderboardChar123PlaceChar125RouteImport } from './routes/leaderboard.{-$place}'
 import { Route as NpcsChar123NameChar125RouteImport } from './routes/npcs.{-$name}'
 import { Route as PetsChar123NameChar125RouteImport } from './routes/pets.{-$name}'
@@ -48,7 +49,6 @@ import { Route as ApiFilmsIdRouteImport } from './routes/api/films/$id'
 import { Route as ApiRecordingsIndexRouteImport } from './routes/api/recordings/index'
 import { Route as ApiRecordingsIdRouteImport } from './routes/api/recordings/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
-import { Route as ApiFilmsStageMapRouteImport } from './routes/api/films/stage.$map'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -172,6 +172,11 @@ const ItemsChar123NameChar125Route = ItemsChar123NameChar125RouteImport.update({
   path: '/items/{-$name}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LandMapRoute = LandMapRouteImport.update({
+  id: '/land/$map',
+  path: '/land/$map',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeaderboardChar123PlaceChar125Route =
   LeaderboardChar123PlaceChar125RouteImport.update({
     id: '/leaderboard/{-$place}',
@@ -250,11 +255,6 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFilmsStageMapRoute = ApiFilmsStageMapRouteImport.update({
-  id: '/api/films/stage/$map',
-  path: '/api/films/stage/$map',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -280,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
@@ -296,7 +297,6 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
-  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -322,6 +322,7 @@ export interface FileRoutesByTo {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
@@ -338,7 +339,6 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/films': typeof ApiFilmsIndexRoute
   '/api/recordings': typeof ApiRecordingsIndexRoute
-  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -365,6 +365,7 @@ export interface FileRoutesById {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
+  '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
   '/npcs/{-$name}': typeof NpcsChar123NameChar125Route
   '/pets/{-$name}': typeof PetsChar123NameChar125Route
@@ -381,7 +382,6 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
-  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -409,6 +409,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/land/$map'
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
@@ -425,7 +426,6 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/films/'
     | '/api/recordings/'
-    | '/api/films/stage/$map'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -451,6 +451,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/land/$map'
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
@@ -467,7 +468,6 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/films'
     | '/api/recordings'
-    | '/api/films/stage/$map'
   id:
     | '__root__'
     | '/'
@@ -493,6 +493,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
+    | '/land/$map'
     | '/leaderboard/{-$place}'
     | '/npcs/{-$name}'
     | '/pets/{-$name}'
@@ -509,7 +510,6 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/films/'
     | '/api/recordings/'
-    | '/api/films/stage/$map'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -536,6 +536,7 @@ export interface RootRouteChildren {
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
+  LandMapRoute: typeof LandMapRoute
   LeaderboardChar123PlaceChar125Route: typeof LeaderboardChar123PlaceChar125Route
   NpcsChar123NameChar125Route: typeof NpcsChar123NameChar125Route
   PetsChar123NameChar125Route: typeof PetsChar123NameChar125Route
@@ -552,7 +553,6 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiFilmsIndexRoute: typeof ApiFilmsIndexRoute
   ApiRecordingsIndexRoute: typeof ApiRecordingsIndexRoute
-  ApiFilmsStageMapRoute: typeof ApiFilmsStageMapRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -725,6 +725,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItemsChar123NameChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/land/$map': {
+      id: '/land/$map'
+      path: '/land/$map'
+      fullPath: '/land/$map'
+      preLoaderRoute: typeof LandMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/leaderboard/{-$place}': {
       id: '/leaderboard/{-$place}'
       path: '/leaderboard/{-$place}'
@@ -830,13 +837,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/films/stage/$map': {
-      id: '/api/films/stage/$map'
-      path: '/api/films/stage/$map'
-      fullPath: '/api/films/stage/$map'
-      preLoaderRoute: typeof ApiFilmsStageMapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -864,6 +864,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
+  LandMapRoute: LandMapRoute,
   LeaderboardChar123PlaceChar125Route: LeaderboardChar123PlaceChar125Route,
   NpcsChar123NameChar125Route: NpcsChar123NameChar125Route,
   PetsChar123NameChar125Route: PetsChar123NameChar125Route,
@@ -880,7 +881,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiFilmsIndexRoute: ApiFilmsIndexRoute,
   ApiRecordingsIndexRoute: ApiRecordingsIndexRoute,
-  ApiFilmsStageMapRoute: ApiFilmsStageMapRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

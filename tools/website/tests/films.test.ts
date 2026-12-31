@@ -3,18 +3,13 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { Who } from "../server/auth";
 import { allFilms, dropFilm } from "../server/films";
-import { getFilm, getStage, sendFilm } from "../server/films-here";
+import { getFilm, sendFilm } from "../server/films-here";
 import { openOwn, type Store } from "../server/store/open";
 import { film, filmPart, user } from "../server/store/tables";
 
 const now = vi.hoisted(() => ({ store: null as unknown, me: null as unknown }));
 vi.mock("../server/store/open", async (all) => ({ ...(await all<object>()), theStore: async () => now.store }));
 vi.mock("../server/auth", async (all) => ({ ...(await all<object>()), whoIs: async () => now.me }));
-vi.mock("../server/answers", async () => {
-  const [{ stagesIn }, { findHome }] = await Promise.all([import("../server/stage"), import("../server/home")]);
-  const stage = stagesIn(findHome());
-  return { answers: () => ({ stage }) };
-});
 
 let store: Store;
 beforeAll(async () => void (now.store = store = await openOwn()));
@@ -44,15 +39,12 @@ const send = async (it: object) => {
 };
 const ask = (id: string) => getFilm(new Request(`http://here/api/films/${id}`), id);
 
-test("only admins can send and open films and the land for them, also with a link", async () => {
+test("only admins can send and open films, also with a link", async () => {
   const { id } = await send(made());
   expect((await ask(id!)).status).toBe(200);
-  const stage = await getStage(new Request("http://here/api/films/stage/215"), "215");
-  expect(stage.status).toBe(200);
-  expect(JSON.parse(gunzipSync(Buffer.from(await stage.arrayBuffer())).toString())).toMatchObject({ map: 215, region: "Kaineng City" });
   for (const [me, status] of [[ann, 403], [null, 401]] as const) {
     now.me = me;
-    const answers = [await ask(id!), await getStage(new Request("http://here/api/films/stage/215"), "215"), await post(gzipSync(JSON.stringify(made(4))))];
+    const answers = [await ask(id!), await post(gzipSync(JSON.stringify(made(4))))];
     for (const answer of answers) {
       expect(answer.status).toBe(status);
       expect(answer.headers.get("cache-control")).toContain("no-store");
@@ -96,8 +88,4 @@ test("what is no film is refused", async () => {
   // Of a later format, without anybody in it, and of two runs
   for (const it of [made(3, { format: 2 }), made(3, { film: { ...made().film, who: [] } }), made(3, { film: made(4).film })]) expect((await send(it)).status).toBe(400);
   expect(await store.select().from(film)).toEqual([]);
-});
-
-test("a map without a ground is said to be unknown", async () => {
-  for (const map of ["1", "215; drop", "-1"]) expect((await getStage(new Request("http://here/"), map)).status).toBe(404);
 });

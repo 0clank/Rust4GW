@@ -3,6 +3,7 @@
 import type { SideOf } from "../build-editor/events";
 import type { Run } from "../build-editor/runs";
 import type { Mode, Team } from "../build-editor/team";
+import type { OutpostGround } from "../site/data";
 
 /** The only place that says who may watch, make and delete films. The server asks here each time, so to open the films for everybody,
  *  `mayWatch` is all that has to change. */
@@ -79,7 +80,8 @@ export const MOST_PACKED = 20 * MB;
 
 export const FILMS = "/api/films";
 export const fileOf = (id: string) => `${FILMS}/${id}`;
-export const stageOf = (map: number) => `${FILMS}/stage/${map}`;
+/** The land of a map, a [`Stage`]. Everybody may have it. The outpost of a mission that has another ground is `outpost-214`. */
+export const stageOf = (map: number | OutpostGround) => `/land/${map}`;
 export const pageOf = (id: string) => `/cinema/${id}`;
 
 /** The land of a map with all that stands on it. More is higher. */

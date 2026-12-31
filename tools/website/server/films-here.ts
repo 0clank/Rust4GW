@@ -2,9 +2,7 @@
 // src/cinema/film.ts allows it.
 
 import { mayMake, mayWatch } from "../src/cinema/film.ts";
-import { answers } from "./answers.ts";
 import { theAuth, whoIs, type Who } from "./auth.ts";
-import { answerPacked } from "./browser.ts";
 import { keepFilm, openFilm } from "./films.ts";
 import { Limit } from "./limits.ts";
 import { NotTaken } from "./recordings.ts";
@@ -43,13 +41,4 @@ export const getFilm = (request: Request, id: string) =>
     return new Response(file.body, {
       headers: { "content-type": "application/json", "content-encoding": "gzip", "content-length": String(file.size), "cache-control": "private, no-store" },
     });
-  });
-
-export const getStage = (request: Request, map: string) =>
-  allowed(request, mayWatch, async () => {
-    const file = /^\d{1,6}$/.test(map) ? await answers().stage(Number(map)) : null;
-    if (!file) return say(404, "Nobody knows the ground of this map.");
-    const answer = answerPacked(file, request);
-    answer.headers.set("cache-control", "private, no-cache");
-    return answer;
   });
