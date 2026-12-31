@@ -1,5 +1,6 @@
 // What the simulation tells about its runs, and what can be read from it: why a team failed, and what each skill was good for.
 
+import type { Filmed } from "../cinema/film";
 import type { Details, Seen } from "./events";
 import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
@@ -137,6 +138,8 @@ export type Line =
   | Run
   // Only in the browser, until it has the files
   | { is: "loading" }
+  // Only if it was asked for
+  | Filmed
   | { is: "progress"; seed: number; seconds: number; killed: number; left: number }
   | { is: "end"; missing: Record<string, string[]> }
   | { is: "failed"; error: string };
@@ -148,20 +151,22 @@ export interface Asked {
   bot?: object | undefined;
   /** The other maps that this bot goes to. */
   others?: number[];
+  /** Also tells where everybody was all the time. */
+  film?: boolean;
 }
 
 /** Plays the team on the own computer, by the server of the page, and hands over each line as soon as it is there. */
 export async function simulate(
   game: Game,
   team: Team,
-  { runs, seed, bot }: Asked,
+  { runs, seed, bot, film }: Asked,
   hear: (line: Line) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const answer = await fetch("/simulate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team), bot }),
+    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team), bot, film }),
     signal,
   });
   if (!answer.body) throw new Error("The simulation gave no answer.");

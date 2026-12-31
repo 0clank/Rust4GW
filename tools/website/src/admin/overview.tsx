@@ -129,7 +129,7 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 const TOOLS = new Map<string, string>(GROUPS.flatMap(({ tools }) => tools.map((it) => [`/${it.key}`, it.name] as const)));
-const OTHERS: Record<string, string> = { "/": "Start page", "/account": "Account", "/privacy": "What is stored", "/admin": "Admin dashboard", "/api": "About the API", "/recordings": "Send in recordings", "/other": "Something that is not there" };
+const OTHERS: Record<string, string> = { "/": "Start page", "/account": "Account", "/privacy": "What is stored", "/admin": "Admin dashboard", "/api": "About the API", "/recordings": "Send in recordings", "/cinema": "Fight cinema", "/other": "Something that is not there" };
 const nameOfPage = (address: string) => TOOLS.get(address) ?? OTHERS[address] ?? address;
 
 const MOST_BARS = 10;

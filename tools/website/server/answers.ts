@@ -12,6 +12,7 @@ import { readFacts } from "./facts.ts";
 import { findHome } from "./home.ts";
 import { preparedFiles } from "./prepared.ts";
 import { programIn, simulate } from "./simulate.ts";
+import { stagesIn } from "./stage.ts";
 import { versionIn } from "./version.ts";
 
 /** The databases that the map viewer asks for, by their path in the repository. Nothing else of it can be read by anybody. */
@@ -30,6 +31,8 @@ export interface Answers {
   version: () => Promise<string>;
   simulate: (request: Request) => Promise<Response>;
   database: (name: keyof typeof DATABASES, request: Request) => Promise<Response>;
+  /** The land of a map for the films. `null` if nobody knows it. Whoever asks for it has to check who may have it. */
+  stage: (map: number) => Promise<Packed | null>;
 }
 
 /** A server that others can reach has no simulations of its own, so there the browser plays them. `home` is the folder of the repository. */
@@ -65,6 +68,7 @@ export function answersFrom(home: string, plays: Where): Answers {
       return answer;
     },
     version,
+    stage: stagesIn(home),
     simulate: async (request) => (plays === "server" ? simulate(home, request) : nothing()),
     database: async (name, request) => {
       const path = join(home, DATABASES[name]);

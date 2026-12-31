@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createRoot } from "react-dom/client";
 import "./bar.css";
 import { me } from "../account/me";
+import { mayWatch } from "../cinema/film";
 import type { Found, MapOf } from "./data";
 import type { Glyph } from "./glyphs";
 import { load } from "./load";
@@ -52,6 +53,9 @@ export interface BarProps {
   team?: { name: string; pick: (saved: string | null) => void } | undefined;
 }
 
+/** Not a tool of everybody: src/cinema/film.ts says who may see it. */
+const CINEMA = { href: "/cinema", name: "Cinema", group: "Community" };
+
 const SEARCH = "site-search";
 /** Opens the search from somewhere else on the page. */
 export const openSearch = () => dispatchEvent(new Event(SEARCH));
@@ -98,6 +102,7 @@ export function Bar({ at, choose, team }: BarProps) {
   const close = () => show(null);
   const { user, ways } = me();
   const hasAccounts = user !== null || ways.email;
+  const withCinema = (group: string) => mayWatch(user) && group === CINEMA.group;
   return (
     <header className="site-bar">
       <a className="site-home" href="/">
@@ -114,6 +119,7 @@ export function Bar({ at, choose, team }: BarProps) {
                   {it.name}
                 </a>
               ))}
+              {withCinema(name) && <a href={CINEMA.href}>{CINEMA.name}</a>}
             </div>
           </div>
         ))}
@@ -174,6 +180,12 @@ export function Bar({ at, choose, team }: BarProps) {
                   {it.name}
                 </a>
               ))}
+              {withCinema(name) && (
+                <a className="site-line" href={CINEMA.href}>
+                  <Sign of="play" size={18} />
+                  {CINEMA.name}
+                </a>
+              )}
             </div>
           </div>
         ))}

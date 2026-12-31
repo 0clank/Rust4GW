@@ -51,8 +51,8 @@ const program = async (script: string) => {
 };
 
 onlyWithScripts("normal mode is asked for, and a program that does not know it has to be built again", async () => {
-  const post = async (mode: string) => {
-    const body = JSON.stringify({ map: 196, mode, runs: 1, seed: 0, party: {} });
+  const post = async (mode: string, film?: boolean) => {
+    const body = JSON.stringify({ map: 196, mode, runs: 1, seed: 0, party: {}, film });
     return (await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
   };
   await program(`echo "$@"`);
@@ -67,6 +67,11 @@ onlyWithScripts("normal mode is asked for, and a program that does not know it h
   }
   await program(`cat >&2 <<'E'\nmcp simulate MAP [--party FILE] [--normal]\nE\nexit 1`);
   expect(await post("normal")).not.toContain("cargo build");
+  // The same for films, which only the newest one can make
+  expect(await post("normal", true)).toContain("cargo build -p mcp --release");
+  await program(`echo "$@"`);
+  expect(await post("hard", true)).toContain(" --film");
+  expect(await post("hard")).not.toContain("--film");
 });
 
 onlyWithScripts("each line of a simulation leaves at once", async () => {

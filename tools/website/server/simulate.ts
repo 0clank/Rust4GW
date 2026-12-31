@@ -27,17 +27,19 @@ interface Wanted {
   party: object;
   /** What plays instead of the usual bot: docs/bot-format.md. */
   bot: object | null;
+  /** Also tells where everybody was all the time: src/cinema */
+  film: boolean;
 }
 
 function read(body: string): Wanted | null {
   try {
-    const { map, mode, runs, seed, party, bot = null } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
+    const { map, mode, runs, seed, party, bot = null, film = false } = JSON.parse(body) as Partial<Record<keyof Wanted, unknown>>;
     const isWhole = (it: unknown, most: number): it is number => Number.isInteger(it) && Number(it) >= 0 && Number(it) <= most;
     const isFarm = (it: unknown): it is string => typeof it === "string" && /^\w[\w' -]{0,60}$/.test(it);
     if (!(isWhole(map, 100_000) || isFarm(map)) || !isWhole(runs, MOST_RUNS) || !isWhole(seed, 2 ** 31)) return null;
     if (mode !== "normal" && mode !== "hard") return null;
-    if (typeof party !== "object" || party === null || typeof bot !== "object") return null;
-    return { map, mode, runs: Math.max(1, runs), seed, party, bot };
+    if (typeof party !== "object" || party === null || typeof bot !== "object" || typeof film !== "boolean") return null;
+    return { map, mode, runs: Math.max(1, runs), seed, party, bot, film };
   } catch {
     return null;
   }
@@ -86,7 +88,7 @@ export async function simulate(home: string, request: Request): Promise<Response
 async function play(
   home: string,
   program: string,
-  { map, mode, runs, seed, party, bot }: Wanted,
+  { map, mode, runs, seed, party, bot, film }: Wanted,
   answer: PassThrough,
   left: AbortSignal,
 ): Promise<string | null> {
@@ -101,6 +103,7 @@ async function play(
       const options = ["--party", file, "--runs", String(runs), "--seed", String(seed), "--json"];
       if (mode === "normal") options.push("--normal");
       if (bot) options.push("--bot", botFile);
+      if (film) options.push("--film");
       const how = { cwd: home, windowsHide: true, signal: left, timeout: LONGEST };
       const played = spawn(program, ["simulate", String(map), ...options], how);
       let errors = "";
@@ -109,7 +112,8 @@ async function play(
       played.on("error", (error) => done(error.message));
       played.on("close", (code, signal) => {
         // Older ones do not know the options, and say how to use them. Or they do not know what the file of a mission has
-        const isOld = /mcp simulate MAP(?![^]*\[--normal\])/.test(errors) || /world.missions.*unknown field/.test(errors);
+        const knowsAll = errors.includes(film ? "[--film]" : "[--normal]");
+        const isOld = (errors.includes("mcp simulate MAP") && !knowsAll) || /world.missions.*unknown field/.test(errors);
         const why = isOld ? `The simulation is too old. Run "${BUILD}" in the folder of Rust4GW.` : errors.replace(/^Error: /, "");
         const silent = signal ? "The simulation took too long and was stopped." : "The simulation stopped without a word.";
         done(code === 0 ? null : why.trim() || silent);

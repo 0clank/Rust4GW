@@ -126,7 +126,7 @@ export function useSimulations(game: Game): Simulations {
             return { playing: others, runs: [...it.runs, line].sort((a, b) => a.seed - b.seed) };
           });
         } else if (line.is === "end") change(() => ({ missing: line.missing }));
-        else change(() => ({ error: line.error }));
+        else if (line.is === "failed") change(() => ({ error: line.error }));
       },
       stop.signal,
     ).then(

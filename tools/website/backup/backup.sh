@@ -3,8 +3,8 @@
 
 trap 'exit 0' TERM INT
 MOST=14
-# They are large, and 14 copies of them would fill the disk. Whoever has sent one in still has the file
-LEFT_OUT="--exclude-table-data=recording --exclude-table-data=recording_part"
+# They are large, and 14 copies of them would fill the disk. Whoever has sent in a recording still has the file, and a film can be made anew
+LEFT_OUT="--exclude-table-data=recording --exclude-table-data=recording_part --exclude-table-data=film --exclude-table-data=film_part"
 # Nobody else reads them. The website only sees their names and how large they are
 umask 077
 

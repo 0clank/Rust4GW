@@ -29,6 +29,7 @@ import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$p
 import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiDiscordRouteImport } from './routes/api/discord'
 import { Route as CampaignChar123PartChar125RouteImport } from './routes/campaign.{-$part}'
+import { Route as CinemaChar123FilmChar125RouteImport } from './routes/cinema.{-$film}'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -42,9 +43,12 @@ import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as TeamsChar123IdChar125RouteImport } from './routes/teams.{-$id}'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiFilmsIndexRouteImport } from './routes/api/films/index'
+import { Route as ApiFilmsIdRouteImport } from './routes/api/films/$id'
 import { Route as ApiRecordingsIndexRouteImport } from './routes/api/recordings/index'
 import { Route as ApiRecordingsIdRouteImport } from './routes/api/recordings/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
+import { Route as ApiFilmsStageMapRouteImport } from './routes/api/films/stage.$map'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -147,6 +151,12 @@ const CampaignChar123PartChar125Route =
     path: '/campaign/{-$part}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CinemaChar123FilmChar125Route =
+  CinemaChar123FilmChar125RouteImport.update({
+    id: '/cinema/{-$film}',
+    path: '/cinema/{-$film}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -215,6 +225,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFilmsIndexRoute = ApiFilmsIndexRouteImport.update({
+  id: '/api/films/',
+  path: '/api/films/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilmsIdRoute = ApiFilmsIdRouteImport.update({
+  id: '/api/films/$id',
+  path: '/api/films/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRecordingsIndexRoute = ApiRecordingsIndexRouteImport.update({
   id: '/api/recordings/',
   path: '/api/recordings/',
@@ -228,6 +248,11 @@ const ApiRecordingsIdRoute = ApiRecordingsIdRouteImport.update({
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilmsStageMapRoute = ApiFilmsStageMapRouteImport.update({
+  id: '/api/films/stage/$map',
+  path: '/api/films/stage/$map',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -251,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
+  '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -265,9 +291,12 @@ export interface FileRoutesByFullPath {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
+  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -289,6 +318,7 @@ export interface FileRoutesByTo {
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
+  '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -303,9 +333,12 @@ export interface FileRoutesByTo {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/films': typeof ApiFilmsIndexRoute
   '/api/recordings': typeof ApiRecordingsIndexRoute
+  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -328,6 +361,7 @@ export interface FileRoutesById {
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
+  '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -342,9 +376,12 @@ export interface FileRoutesById {
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
+  '/api/films/stage/$map': typeof ApiFilmsStageMapRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -368,6 +405,7 @@ export interface FileRouteTypes {
     | '/admin/{-$part}'
     | '/api/discord'
     | '/campaign/{-$part}'
+    | '/cinema/{-$film}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -382,9 +420,12 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api/'
     | '/api/auth/$'
+    | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/films/'
     | '/api/recordings/'
+    | '/api/films/stage/$map'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -406,6 +447,7 @@ export interface FileRouteTypes {
     | '/admin/{-$part}'
     | '/api/discord'
     | '/campaign/{-$part}'
+    | '/cinema/{-$film}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -420,9 +462,12 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api'
     | '/api/auth/$'
+    | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/films'
     | '/api/recordings'
+    | '/api/films/stage/$map'
   id:
     | '__root__'
     | '/'
@@ -444,6 +489,7 @@ export interface FileRouteTypes {
     | '/admin/{-$part}'
     | '/api/discord'
     | '/campaign/{-$part}'
+    | '/cinema/{-$film}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -458,9 +504,12 @@ export interface FileRouteTypes {
     | '/vanquish-guide/{-$map}'
     | '/api/'
     | '/api/auth/$'
+    | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
+    | '/api/films/'
     | '/api/recordings/'
+    | '/api/films/stage/$map'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -483,6 +532,7 @@ export interface RootRouteChildren {
   AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
   ApiDiscordRoute: typeof ApiDiscordRoute
   CampaignChar123PartChar125Route: typeof CampaignChar123PartChar125Route
+  CinemaChar123FilmChar125Route: typeof CinemaChar123FilmChar125Route
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
@@ -497,9 +547,12 @@ export interface RootRouteChildren {
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
   ApiIndexRoute: typeof ApiIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiFilmsIdRoute: typeof ApiFilmsIdRoute
   ApiRecordingsIdRoute: typeof ApiRecordingsIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ApiFilmsIndexRoute: typeof ApiFilmsIndexRoute
   ApiRecordingsIndexRoute: typeof ApiRecordingsIndexRoute
+  ApiFilmsStageMapRoute: typeof ApiFilmsStageMapRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -644,6 +697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignChar123PartChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cinema/{-$film}': {
+      id: '/cinema/{-$film}'
+      path: '/cinema/{-$film}'
+      fullPath: '/cinema/{-$film}'
+      preLoaderRoute: typeof CinemaChar123FilmChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -735,6 +795,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/films/': {
+      id: '/api/films/'
+      path: '/api/films'
+      fullPath: '/api/films/'
+      preLoaderRoute: typeof ApiFilmsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/films/$id': {
+      id: '/api/films/$id'
+      path: '/api/films/$id'
+      fullPath: '/api/films/$id'
+      preLoaderRoute: typeof ApiFilmsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/recordings/': {
       id: '/api/recordings/'
       path: '/api/recordings'
@@ -754,6 +828,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/$'
       fullPath: '/api/v1/$'
       preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/films/stage/$map': {
+      id: '/api/films/stage/$map'
+      path: '/api/films/stage/$map'
+      fullPath: '/api/films/stage/$map'
+      preLoaderRoute: typeof ApiFilmsStageMapRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -779,6 +860,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminChar123PartChar125Route: AdminChar123PartChar125Route,
   ApiDiscordRoute: ApiDiscordRoute,
   CampaignChar123PartChar125Route: CampaignChar123PartChar125Route,
+  CinemaChar123FilmChar125Route: CinemaChar123FilmChar125Route,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
@@ -793,9 +875,12 @@ const rootRouteChildren: RootRouteChildren = {
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
   ApiIndexRoute: ApiIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiFilmsIdRoute: ApiFilmsIdRoute,
   ApiRecordingsIdRoute: ApiRecordingsIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  ApiFilmsIndexRoute: ApiFilmsIndexRoute,
   ApiRecordingsIndexRoute: ApiRecordingsIndexRoute,
+  ApiFilmsStageMapRoute: ApiFilmsStageMapRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -45,7 +45,7 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
       <p>If you use our bot, Discord sends us your command, and with it your name there. The server answers and stores neither. It only counts how often each command was used on a day.</p>
 
       <h2>Backups</h2>
-      <p>The database is copied once a day, without the recordings. What you delete is gone from the last copy after 14 days.</p>
+      <p>The database is copied once a day, without the recordings and the films of simulated fights. What you delete is gone from the last copy after 14 days.</p>
 
       {contact && (
         <>

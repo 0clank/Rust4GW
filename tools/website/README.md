@@ -20,6 +20,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
+| `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D. Only admins can open it for now |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
 | `/api` | Documentation of the [public API](#public-api), which is below `/api/v1` |
@@ -194,6 +195,23 @@ in needs an account.
   keeps the packed file in pieces of 1 MB in the table `recording_part`.
 - **How much**: 40 MB for one file, packed, 100 files and 500 MB for one person, and 5 GB for all. The numbers are at the top of `server/recordings.ts` and in `src/recordings/recordings.ts`.
 - **Into the database of the game**: by hand, see [recordings.md](../../docs/recordings.md#recordings-of-others).
+
+## Fight cinema
+
+"Watch in 3D" under the result of a run in the build editor makes a film of it, and `/cinema` has all of them. The camera follows the fight by itself,
+goes to bosses and to gates that open, and can be turned, or led by hand.
+
+- **Who may**: `mayWatch` and `mayMake` in `src/cinema/film.ts` say it, for the pages and for the server. Now it is only admins, also for a link that
+  somebody got. To open the cinema for everybody, `mayWatch` is all that has to change.
+- **What a film is**: the run as always, and with the option `--film` of `mcp simulate` also where everybody was all the time, their health, the shots
+  and the gates (`crates/gw-simulate/src/film.rs`). It has no pictures, the page draws them. The same seed plays the same run, so the build editor
+  only asks for it when somebody wants the film.
+- **Where it lies**: packed, in pieces of 1 MB in the table `film_part`, 500 MB for all. It stays as it was when the simulation changes. The copies of
+  the database leave the films out.
+- **The stage**: `server/stage.ts` reads the ground from `world/ground.db` and the walls from `world/props.db`. They are only sent to those who may
+  watch. The height of bridges is not in there: `src/cinema/land.ts` takes the top of the box that fits.
+- **How it is drawn**: with WebGL, without pictures or models of the game. `cast.ts` knows where everybody is, `director.ts` where the camera goes,
+  `picture.ts` what is on the stage at a time, and `theatre.ts` draws that. All of it only goes by the time, so one can jump to any place.
 
 ## Checks
 

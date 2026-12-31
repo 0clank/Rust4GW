@@ -1,6 +1,10 @@
 // The statistics of some runs side by side: how they ended, what stands out, the map, each fight, who did what, and the foes.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { me } from "../account/me";
+import { mayMake } from "../cinema/film";
+import { makeFilm } from "../cinema/make";
+import { whyOf } from "../site/words";
 import { Clock, useNow, usePlays } from "./clock";
 import { Details, TABS, type Tab } from "./details";
 import { damageInFights } from "./events";
@@ -232,6 +236,7 @@ export function Results(props: {
               {name}
             </button>
           ))}
+          {mayMake(me().user) && <FilmButton key={session.number} {...shown} />}
         </div>
       </section>
       {ground && <Ground key={run.seed} game={game} team={team} ground={ground} run={run} fight={fight} clock={clock} />}
@@ -245,6 +250,35 @@ export function Results(props: {
       />
       <Foes {...shown} />
     </main>
+  );
+}
+
+/** Plays the run once more for the fight cinema, and goes there. While that takes its time, another run can be shown. */
+function FilmButton({ game, team, run }: Shown) {
+  const [state, setState] = useState<{ isBusy: boolean; failed: string }>({ isBusy: false, failed: "" });
+  const stop = useRef(new AbortController());
+  useEffect(() => () => stop.current.abort(), []);
+  const make = () => {
+    stop.current = new AbortController();
+    const { signal } = stop.current;
+    setState({ isBusy: true, failed: "" });
+    makeFilm(game, team, run.seed, signal).then(
+      (address) => void (signal.aborted || location.assign(address)),
+      (error: unknown) => void (signal.aborted || setState({ isBusy: false, failed: whyOf(error) })),
+    );
+  };
+  return (
+    <>
+      <button type="button" className="ghost film" disabled={state.isBusy} onClick={make} title="Plays this run once more, and shows it in the fight cinema. Only admins can see it">
+        <Icon of="play" />
+        {state.isBusy ? "Making the film" : "Watch in 3D"}
+      </button>
+      {state.failed && (
+        <span className="wrong" role="alert">
+          {state.failed}
+        </span>
+      )}
+    </>
   );
 }
 

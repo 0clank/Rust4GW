@@ -232,6 +232,45 @@ export const recordingPart = pgTable(
   (it) => [primaryKey({ columns: [it.recordingId, it.number] })],
 );
 
+/** A simulated run to watch in 3D. src/cinema/film.ts says who may see it. */
+export const film = pgTable(
+  "film",
+  {
+    /** The part of its address. */
+    id: text("id").primaryKey(),
+    /** Who has made it. */
+    userId: ofUser(),
+    /** SHA-256 of what is in the file, so that nothing is here twice. */
+    hash: text("hash").notNull().unique(),
+    /** Of the map, the mission or the farm. */
+    name: text("name").notNull(),
+    map: integer("map").notNull(),
+    mode: text("mode").notNull(),
+    /** The name of the team. */
+    team: text("team").notNull(),
+    isSuccess: boolean("is_success").notNull(),
+    ending: text("ending").notNull(),
+    seconds: integer("seconds").notNull(),
+    /** Bytes, packed. */
+    size: integer("size").notNull(),
+    madeAt: time("made_at").defaultNow().notNull(),
+  },
+  (it) => [index("film_of_user").on(it.userId)],
+);
+
+/** A piece of its file, packed with gzip. These two tables are not in the daily copy either: backup/backup.sh */
+export const filmPart = pgTable(
+  "film_part",
+  {
+    filmId: text("film_id")
+      .notNull()
+      .references(() => film.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    bytes: bytes("bytes").notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.filmId, it.number] })],
+);
+
 /** How often something has happened on a day. */
 export const counted = pgTable(
   "counted",
