@@ -1742,6 +1742,16 @@ impl Stay {
         self.on.iter().find_map(heals)
     }
 
+    /// Whether nothing comes of it before it ends, besides another kind of damage.
+    pub(crate) fn is_only_for_its_end(&self) -> bool {
+        let is_kind = |it: &Gives| matches!(it, Gives::StrikeAs(_));
+        let at_end = |(when, _): &(When, Deed)| *when == When::Ends;
+        self.condition.is_none()
+            && self.gives_while.is_empty()
+            && self.gives.iter().all(is_kind)
+            && self.on.iter().all(at_end)
+    }
+
     /// Whether it does something each second, or once in so many.
     pub(crate) fn works_each_second(&self) -> bool {
         let mut on = self.on.iter();

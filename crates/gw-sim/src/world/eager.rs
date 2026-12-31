@@ -229,9 +229,14 @@ pub(super) fn protects_itself(skill: &SimSkill) -> bool {
 }
 
 /// Whether it makes attacks better for a short time. Of 63 recorded Primal Rages 52 and of 106 Orders of Apostasy 101 were used by somebody
-/// who had fought or been hurt within 4 s.
+/// who had fought or been hurt within 4 s. An enchantment that also makes faster on foot is there to reach the fight: 9 of 10 recorded
+/// Onslaughts were used before it, 960 to 2,090 away from the party.
 fn helps_to_fight(skill: &SimSkill) -> bool {
     lasting(skill).any(|stay| {
+        let runs = |it: &Gives| matches!(it, Gives::FasterMove(percent) if *percent > 0);
+        if skill.kind == SkillKind::Enchantment && stay.gives.iter().any(runs) {
+            return false;
+        }
         let faster = |it: &Gives| matches!(it, Gives::FasterAttack(percent) if *percent > 0);
         let hits = |(when, _): &(When, Deed)| matches!(when, When::HitsPhysically);
         stay.gives.iter().any(faster) || stay.on.iter().any(hits)

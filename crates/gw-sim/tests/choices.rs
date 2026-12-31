@@ -809,7 +809,16 @@ fn foes_seldom_use_what_harms_only_those_around_them_while_nobody_is_there() {
         let faster = Deed::new(Does::RechargeBy(Which::This, ms(1_000)), To::Own);
         skill(5, SkillKind::Shout, Aim::Own, [falls, faster])
     };
-    for make in [inferno as fn() -> SimSkill, shout] {
+    // Grenth's Fingers: all 8 recorded ones were begun with somebody within 232
+    let fingers = || {
+        let freezes = Deed::new(Does::Damage(1, None), around(252.0));
+        let hands_out = Deed::new(Does::HandOutConditions(1, 252.0), To::Own);
+        let stay = Stay::new(ms(5_000)).gives(Gives::StrikeAs(DamageKind::Cold));
+        let stay = stay.on(When::Ends, hands_out);
+        let leaves = Deed::new(Does::Leaves(stay), To::Own);
+        skill(5, SkillKind::Enchantment, Aim::Own, [freezes, leaves])
+    };
+    for make in [inferno as fn() -> SimSkill, shout, fingers] {
         let (far, near) = (uses_from(900.0, make), uses_from(100.0, make));
         assert!(15 * far < near, "{far} and {near}");
     }
@@ -1313,6 +1322,25 @@ fn foes_protect_themselves_only_after_they_were_hurt() {
     }
     // Anything else is used at any time
     assert!(uses(Gives::FasterMove(33), false) > 0);
+}
+
+/// Recorded foes used 72 of 85 Primal Rages in a fight, but 9 of 10 Onslaughts on their way to it.
+#[test]
+fn foes_use_an_enchantment_that_makes_them_faster_before_they_fight() {
+    let uses = |kind, stay: Stay| {
+        let helps = skill(5, kind, Aim::Own, [Deed::new(Does::Leaves(stay), To::Own)]);
+        // It cannot get there
+        let foe = Foe::at(900.0, 0.0).health(100_000);
+        let foe = foe.fighter(unarmed().speed(0.0)).skill(helps);
+        let sim = start([foe], player([]), 1);
+        wait(&sim, 20_000);
+        used(&sim).len()
+    };
+    let attacks = || Stay::new(ms(5_000)).gives(Gives::FasterAttack(25));
+    let both = || attacks().gives(Gives::FasterMove(25));
+    assert!(uses(SkillKind::Enchantment, both()) > 0);
+    assert_eq!(uses(SkillKind::Stance, both()), 0);
+    assert_eq!(uses(SkillKind::Enchantment, attacks()), 0);
 }
 
 /// Simulated foes used Plague Touch three times as often as recorded ones, also while they had nothing to pass on.

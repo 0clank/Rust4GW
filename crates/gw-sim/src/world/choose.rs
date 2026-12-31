@@ -1397,9 +1397,18 @@ impl World {
         if skill.aim != Aim::Own || skill.deeds.is_empty() {
             return None;
         }
-        // "None Shall Pass!" recharges faster if it has hit somebody
-        let recharges = |deed: &Deed| matches!(deed.what, Does::RechargeBy(..));
-        let deeds = skill.deeds.iter().filter(|deed| !recharges(deed));
+        // "None Shall Pass!" recharges faster if it has hit somebody. All 8 recorded Grenth's Fingers were begun with somebody within 232,
+        // and simulated foes began half of them far away, because it also leaves something that hands on conditions at its end. How
+        // heroes use such skills is not known
+        let is_besides = |deed: &Deed| match &deed.what {
+            Does::RechargeBy(..) => true,
+            Does::Leaves(stay) => own.is_foe() && deed.to == To::Own && stay.is_only_for_its_end(),
+            _ => false,
+        };
+        if skill.deeds.iter().all(is_besides) {
+            return None;
+        }
+        let deeds = skill.deeds.iter().filter(|deed| !is_besides(deed));
         let deeds: Option<Vec<_>> = deeds.map(|deed| Some((range(deed)?, deed))).collect();
         let deeds = deeds?;
         let far = deeds.iter().map(|it| it.0).fold(0.0, f32::max);
