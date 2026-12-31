@@ -483,7 +483,7 @@ fn in_the_middle_of_a_run_it_stays_where_it_is_while_there_are_kits() {
     assert_eq!((report.identified, report.salvaged, report.sold), (1, 1, 0));
     assert_eq!(gold(&sim), 5_000);
 
-    // Without them it clears the bags in town and buys 12 and 4 kits
+    // Without them it clears the bags in town and buys one of each. The one for the salvage in town has uses left
     let sim = field().start();
     let report = manage_mid_run(&play.session(&sim), &options(&ticked)).unwrap();
     assert!(report.has_travelled);
@@ -492,7 +492,33 @@ fn in_the_middle_of_a_run_it_stays_where_it_is_while_there_are_kits() {
         carried(&sim, SALVAGE_KIT),
         carried(&sim, IDENTIFICATION_KIT),
     );
-    assert_eq!(kits, (12 + 1, 4), "{:?}", report.problems);
+    assert_eq!(kits, (1, 1), "{:?}", report.problems);
+    assert_eq!(report.bought.len(), 2);
+}
+
+#[test]
+fn only_the_kit_that_is_used_up_is_bought() {
+    let sim = scenario(Map::explorable(FIELD, Position::default()), 5_000)
+        .map(town())
+        .carries(kit(IDENTIFICATION_KIT, 1))
+        .start();
+    let play = Play::new();
+    let report = manage_mid_run(&play.session(&sim), &options(&[IDENTIFY, SALVAGE])).unwrap();
+    assert_eq!(report.bought, [(SALVAGE_KIT, 1)]);
+    assert_eq!(gold(&sim), 5_000 - 100);
+}
+
+#[test]
+fn with_a_simple_identification_kit_nobody_travels_for_a_better_one() {
+    let sim = scenario(Map::explorable(FIELD, Position::default()), 5_000)
+        .map(town())
+        .carries(kit(ModelId(2989), 5))
+        .carries(kit(SALVAGE_KIT, 5))
+        .carries(sword(BLUE))
+        .start();
+    let play = Play::new();
+    let report = manage_mid_run(&play.session(&sim), &options(&[IDENTIFY])).unwrap();
+    assert_eq!((report.identified, report.has_travelled), (1, false));
 }
 
 #[test]

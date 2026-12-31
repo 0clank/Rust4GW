@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gw_api::gold::{Balance, carry_gold};
-use gw_api::inventory::{ALL_BAGS, count_carried, free_slots};
+use gw_api::inventory::{ALL_BAGS, free_slots};
 use gw_api::kits::{BAGS, KitUse, find_kits, identify, salvage_piece};
 use gw_api::place::{Outcome, Place, places};
 use gw_api::storage::{Stored, move_to_free, store};
@@ -19,7 +19,7 @@ use gw_core::{
 use gw_data::{ITEM_TYPES, ITEMS};
 
 use crate::inventory_rules::{
-    Action, Answer, Decision, Identified, InventoryRules, is_trophy_or_material,
+    Action, Answer, Decision, Identified, InventoryRules, Permitted, is_trophy_or_material,
 };
 use crate::sorting::sort_bags;
 use crate::trade_town::{Shop, TradeTown};
@@ -123,24 +123,28 @@ pub fn manage_before_run(
 }
 
 /// Whether [`manage_mid_run`] would travel for new kits. Only what is permitted needs one.
-// Utils-Storage.au3: InventoryManagementMidRun
 pub fn needs_kits(session: &Session, options: &InventoryOptions) -> Result<bool> {
-    // The original only counts these kits
-    let has = |name: &str| -> Result<bool> {
-        let model = ITEMS.id(name);
-        Ok(match model {
-            Some(model) => count_carried(session, model, BAGS)? > 0,
-            None => false,
-        })
-    };
-    let permitted = options.rules.permitted();
-    Ok(permitted.identify && !has("SUPERIOR_IDENTIFICATION_KIT")?
-        || permitted.salvage && !(has("SALVAGE_KIT")? || has("SALVAGE_KIT_2")?))
+    Ok(!missing_kits(session, options.rules.permitted())?.is_empty())
+}
+
+/// What to buy because there is no kit left for it.
+// Utils-Storage.au3: InventoryManagementMidRun, which does not count simple identification kits, although it uses them
+fn missing_kits(session: &Session, permitted: Permitted) -> Result<Vec<&'static Ware>> {
+    let mut missing = Vec::new();
+    for (is_permitted, what_for, ware) in [
+        (permitted.salvage, KitUse::Salvage, &SALVAGE_KIT),
+        (permitted.identify, KitUse::Identify, &IDENTIFICATION_KIT),
+    ] {
+        if is_permitted && find_kits(session, what_for)?.is_empty() {
+            missing.push(ware);
+        }
+    }
+    Ok(missing)
 }
 
 /// Makes room in the middle of a run: identifies and salvages where the player is.
 ///
-/// Without a kit for either, it travels to town, clears the bags as with [`Clearing::Full`] and buys kits for the next runs.
+/// Without a kit for either, it travels to town, clears the bags as with [`Clearing::Full`] and buys one for the next runs.
 /// [`Report::has_travelled`] tells.
 // Utils-Storage.au3: InventoryManagementMidRun
 pub fn manage_mid_run(session: &Session, options: &InventoryOptions) -> Result<Report> {
@@ -165,10 +169,6 @@ const FAILURES: u32 = 3;
 // Utils-Storage.au3: InventoryManagementBeforeRun
 const MOST_GOLD: u32 = 60_000;
 const USUAL_GOLD: u32 = 10_000;
-/// Uses of the kits that are bought for the middle of a run.
-// Utils-Storage.au3: BuyKitsForMidRun
-const SALVAGE_USES: u32 = 300;
-const IDENTIFY_USES: u32 = 400;
 /// The most of one item that is bought at once: a full stack.
 // Utils-Storage.au3: BuyInTown, which says that more does not work
 const MOST_AT_ONCE: u32 = 250;
@@ -177,24 +177,20 @@ const MOST_AT_ONCE: u32 = 250;
 struct Ware {
     name: &'static str,
     price: u32,
-    is_stackable: bool,
 }
 
 // Utils-Storage.au3: BuySuperiorIdentificationKitInTown, BuySalvageKitInTown, BuyLockpicksInTown
 const IDENTIFICATION_KIT: Ware = Ware {
     name: "SUPERIOR_IDENTIFICATION_KIT",
     price: 500,
-    is_stackable: false,
 };
 const SALVAGE_KIT: Ware = Ware {
     name: "SALVAGE_KIT",
     price: 100,
-    is_stackable: false,
 };
 const LOCKPICK: Ware = Ware {
     name: "LOCKPICK",
     price: 1_500,
-    is_stackable: true,
 };
 
 /// How a step goes on after an item.
@@ -610,36 +606,24 @@ impl<'a, 'g> Run<'a, 'g> {
         Ok(self.unless_failed("Trading", gone)?.is_some())
     }
 
-    /// Buys something from the merchant. False if it did not work.
+    /// Buys a kit, or as many of something else as fit into one slot. False if it did not work.
     // Utils-Storage.au3: BuyInTown
     fn shop(&mut self, ware: &Ware, count: u32) -> Result<bool> {
         let Some(model) = ITEMS.id(ware.name) else {
             return Ok(false);
         };
-        // With several kits the original buys ten at once
-        let portion = if ware.is_stackable { count } else { 10 };
-        let mut left = count;
-        while left > 0 {
-            let portion = portion.min(left);
-            if !self.go_to(Shop::Merchant)? {
-                return Ok(false);
-            }
-            let slots = if ware.is_stackable {
-                1
-            } else {
-                portion as usize
-            };
-            let result = self.pay_and_buy(model, portion, ware.price, slots);
-            if self.unless_failed("Buying", result)?.is_none() {
-                return Ok(false);
-            }
-            self.report.bought.push((model, portion));
-            left -= portion;
+        if !self.go_to(Shop::Merchant)? {
+            return Ok(false);
         }
+        let result = self.pay_and_buy(model, count, ware.price);
+        if self.unless_failed("Buying", result)?.is_none() {
+            return Ok(false);
+        }
+        self.report.bought.push((model, count));
         Ok(true)
     }
 
-    fn pay_and_buy(&mut self, model: ModelId, count: u32, price: u32, slots: usize) -> Result<()> {
+    fn pay_and_buy(&mut self, model: ModelId, count: u32, price: u32) -> Result<()> {
         let gold = self.gold()?;
         let total = count * price;
         if gold.carried < total && gold.stored >= total {
@@ -651,38 +635,15 @@ impl<'a, 'g> Run<'a, 'g> {
             )));
         }
         // Without room, the purchase says so itself
-        self.make_room(slots)?;
+        self.make_room(1)?;
         buy(self.session, model, count, price)
     }
 
+    /// One for each use that has none left. The original fills up to 12 and 4 of them, which takes most of the room for loot.
     // Utils-Storage.au3: BuyKitsForMidRun
     fn buy_kits(&mut self) -> Result<()> {
-        let permitted = self.rules().permitted();
-        for (ware, what_for, uses, per_kit) in [
-            (SALVAGE_KIT, KitUse::Salvage, SALVAGE_USES, 25),
-            (IDENTIFICATION_KIT, KitUse::Identify, IDENTIFY_USES, 100),
-        ] {
-            let is_needed = match what_for {
-                KitUse::Salvage => permitted.salvage,
-                KitUse::Identify => permitted.identify,
-            };
-            if !is_needed {
-                continue;
-            }
-            let kits = find_kits(self.session, what_for)?;
-            let kits = kits
-                .iter()
-                .filter(|kit| ITEMS.id(ware.name) == Some(kit.model));
-            let there: u32 = kits.map(|kit| kit.uses).sum();
-            // CountRemainingKitUses reckons with a use for each 2 of the value, although it is 2.5 for this kit
-            let there = match what_for {
-                KitUse::Salvage => there,
-                KitUse::Identify => there * 5 / 4,
-            };
-            let missing = uses.saturating_sub(there).div_ceil(per_kit);
-            if missing > 0 {
-                self.shop(&ware, missing)?;
-            }
+        for ware in missing_kits(self.session, self.rules().permitted())? {
+            self.shop(ware, 1)?;
         }
         Ok(())
     }
