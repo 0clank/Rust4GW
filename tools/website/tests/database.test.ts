@@ -127,6 +127,19 @@ test("the ground of a mission is the one that it is played on, and its outpost k
   expect(all.maps.maps.find((it) => it.id === 494)).toMatchObject({ name: "Gate of Pain", what: "mission", hasGround: true });
 });
 
+test("the land under a mission that is played on platforms above it is out of reach", async () => {
+  await withWorld(home, async (_, world) => {
+    const { pieces, beyond } = await world.load(435);
+    const inside = [...pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
+    const isOn = (x: number, y: number) => inside.some((it) => y > it.bottom && y < it.top && distance(it, { x, y }) === 0);
+    // bots/missions/nightfall/grand_court_of_sebelkeh.json: the middle and the three rifts
+    expect([isOn(1446, 2837), isOn(1430, -441), isOn(3560, 4874), isOn(-844, 4870)]).toEqual([true, true, true, true]);
+    // The platforms are 9,000 long at most. The land goes on for 60,000
+    const wide = Math.max(...inside.map((it) => it.topRight)) - Math.min(...inside.map((it) => it.topLeft));
+    expect(wide).toBeLessThan(9000);
+  });
+});
+
 test("a place with several numbers is listed once, and each level of a dungeon by itself", () => {
   const called = (name: string) => all.maps.maps.filter((it) => it.name.startsWith(name)).map((it) => it.id);
   // 314, 322, 343 and 836 are the battles there

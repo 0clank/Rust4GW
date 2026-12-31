@@ -177,27 +177,32 @@ fn around_walls(
     let closed = WalkMap::new(&walkable);
 
     let mut lines: Vec<Vec<Position>> = Vec::new();
-    let mut last: Option<Position> = None;
+    // Where the player stands, and on which level if that is known
+    let mut last: Option<(Position, Option<u32>)> = None;
     for &at in way_in.iter().chain(places) {
         let way =
             last.and_then(|from| between(&closed, from, at).or_else(|| between(&open, from, at)));
         match (way, lines.last_mut()) {
             (Some((way, stands)), Some(line)) => {
                 line.extend(way);
-                last = Some(stands);
+                last = Some((stands.0, Some(stands.1)));
             }
             _ => {
                 lines.push(vec![at]);
-                last = Some(at);
+                last = Some((at, None));
             }
         }
     }
     lines
 }
 
-/// The corners up to a place, and where the player stands then. `None` if there is no way.
-fn between(ground: &WalkMap, from: Position, to: Position) -> Option<(Vec<Position>, Position)> {
-    let start = ground.nearest_walkable(from, None, BEGINS)?;
+/// The corners up to a place, and where and on which level the player stands then. `None` if there is no way.
+fn between(
+    ground: &WalkMap,
+    (from, level): (Position, Option<u32>),
+    to: Position,
+) -> Option<(Vec<Position>, (Position, u32))> {
+    let start = ground.nearest_walkable(from, level, BEGINS)?;
     let search = ground.search_from(start);
     let near = |range| ground.nearest_reached(&search, to, range);
     let close = GoOptions::default().close_enough;
@@ -210,7 +215,7 @@ fn between(ground: &WalkMap, from: Position, to: Position) -> Option<(Vec<Positi
         way.pop();
         way.push(to);
     }
-    Some((way, stands))
+    Some((way, (stands, ground.plane(end))))
 }
 
 /// Without the points between two corners.
@@ -358,6 +363,27 @@ mod tests {
         assert!(!is_apart("missions/ruins_of_morah", 480, false, way));
         let way = [(-4758, 12996), (-4758, 12900)];
         assert!(is_apart("missions/ruins_of_morah", 480, true, way));
+    }
+
+    #[test]
+    fn a_way_goes_on_from_the_level_on_which_it_came() {
+        // bots/missions/grand_court_of_sebelkeh: from the middle of the court to a rift and back. The way there is straight. Under
+        // the rift is the land around the court, from which no way leads up to it
+        let (middle, rift) = ((1446, 2837), (3560, 4874));
+        let steps = [middle, rift, middle].map(|(x, y)| ("fight", x, y));
+        let legs = walked("missions/test", &[(435, false, &steps)]);
+        let way = legs[0].as_ref().unwrap();
+        let [line] = &way.lines[..] else {
+            panic!("{way:?}")
+        };
+        assert_eq!(line.last(), Some(&middle));
+        let long = |line: &[(i32, i32)]| -> f32 {
+            let far = |two: &[(i32, i32)]| {
+                f32::hypot((two[1].0 - two[0].0) as f32, (two[1].1 - two[0].1) as f32)
+            };
+            line.windows(2).map(far).sum()
+        };
+        assert!(long(line) < 1.1 * long(&[middle, rift, middle]), "{line:?}");
     }
 
     #[test]

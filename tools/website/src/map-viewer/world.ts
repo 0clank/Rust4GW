@@ -255,6 +255,12 @@ const PORTALS: Partial<Record<string, number[][]>> = portals;
 
 const portalsOf = (map: number): Point[] => (PORTALS[String(map)] ?? []).map(([x = 0, y = 0]) => ({ x, y }));
 
+/**
+ * Where a mission begins that is played on a small part of its ground, with no way to the rest. Grand Court of Sebelkeh is on
+ * platforms above the land. From bots/missions/nightfall/grand_court_of_sebelkeh.json.
+ */
+const BEGINS: ReadonlyMap<number, Point> = new Map([[435, { x: 1456, y: 2767 }]]);
+
 /** An exit in the list of the ways and one of the ground are the same if they are not further apart. */
 const SAME_EXIT = 300;
 
@@ -624,7 +630,9 @@ export class World {
         Object.assign(map, { pieces: land.pieces, links: land.links, heights: heightsOf(land), exits, recorded: false });
         ground = land.ground;
         // In a mission, no portal is an exit
-        if (from.length === 0) beyond = this.apart.has(id) ? new Set() : this.beyond(Number(file), land).get(id);
+        const begins = BEGINS.get(id);
+        if (from.length === 0 && this.apart.has(id)) beyond = begins ? unreachable(ground, [], [begins]) : new Set();
+        else if (from.length === 0) beyond = this.beyond(Number(file), land).get(id);
       }
     }
     if (!ground) {
