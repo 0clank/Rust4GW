@@ -28,13 +28,13 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Imperial Sanctum | normal | won in 60 of 60 runs, after about 1:32 | 1:21 |
 | Unwaking Waters | hard | won in 58 of 60 runs, after about 2:54 | 2:49 |
 | Unwaking Waters | normal | won in 60 of 60 runs, after about 2:49, and 4:52 to 6:26 if Kuunavang gets away | 5:45, where she got away |
-| Zen Daijun | hard | won in 141 of 150 runs, after about 7:37 | about 23:00, by hand and with every foe |
-| Zen Daijun, with the team that the bot had there | hard | won in 146 of 150 runs, after about 8:05 | 8:45 |
-| Zen Daijun | normal | won in 60 of 60 runs, after about 6:07 | not yet |
+| Zen Daijun | hard | won in 146 of 150 runs, after about 7:35 | about 23:00, by hand and with every foe |
+| Zen Daijun, with the team that the bot had there | hard | won in 149 of 150 runs, after about 8:06 | 8:45 |
+| Zen Daijun | normal | won in 60 of 60 runs, after about 6:12 | not yet |
 | Minister Cho's Estate | hard | won in 55 of 60 runs, after about 12:07 | 12:04 |
 | Vizunah Square | hard | won in 92 of 150 runs, after about 22:29 | 23:15, and before that lost at the third place after 26:15 |
-| Raisu Palace | hard | won in 86 of 100 runs, after about 13:28 | 12:04, by hand |
-| Raisu Palace | normal | won in 60 of 60 runs, after about 10:55 | not yet |
+| Raisu Palace | hard | won in 76 of 100 runs, after about 13:26 | 12:04, by hand |
+| Raisu Palace | normal | won in 59 of 60 runs, after about 10:52 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -169,7 +169,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
   the gates to the first two rooms with portals, and Danika, who closes the gate to the large room and opens a shorter way. 22 doors open and close on
   the way, each with a step of the mission. The last gate only opens once all bosses on the way are dead. Two assassins and a mesmer come out of
   each open portal every 20 s, for ever, so the bot runs over the bridge without fighting. Acid traps lie on the way to the
-  last corridor. Master Togo and Mhenlo must live, and in 13 of the 14 lost runs Talon had not closed his gates, half of them in the first three minutes. So the
+  last corridor. Master Togo and Mhenlo must live, and in 21 of the 24 lost runs Talon had not closed his gates, mostly because he had died. So the
   bot pulls two groups back into the first room there, and attacks the elementalists first.
 
 ## What is still missing
