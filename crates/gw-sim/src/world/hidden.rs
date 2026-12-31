@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::{Position, range};
 
 use super::World;
-use super::contagion::is_demon;
+use super::contagion::{is_demon, is_plant};
 use super::units::Mark;
 use crate::ms;
 use crate::scenario::Foe;
@@ -27,6 +27,9 @@ const NEXT_WAVE: Duration = ms(1_500);
 const COMING_OUT: Duration = ms(3_500);
 /// The same for demons. Of 98 recorded Oni 90% began to walk or to use a skill 2 to 2.5 s after they were seen.
 const DEMON_COMING_OUT: Duration = ms(2_500);
+/// The same for plants, which turn to the others at once. 9 of 10 recorded Mountain Aloes began their first skill 2 to 2.5 s after they
+/// were seen, 7 of these on the party.
+const PLANT_COMING_OUT: Duration = ms(2_000);
 /// After that it takes between these before it turns to somebody of the other side. Until then it can use skills for itself and its
 /// allies: of 123 recorded ones that have one 104 began with it. The first deed of the others, 79 with those that have none, was after 5 s
 /// in the middle and for 90% of them after 3.8 s and more, however close the party was and though it had attacked them for 3 s.
@@ -89,12 +92,16 @@ impl World {
             let id = self.new_id();
             let mut unit = Unit::foe(id, foe);
             let is_demon = is_demon(&unit);
-            let (coming_out, (least, most)) = match is_demon {
-                true => (DEMON_COMING_OUT, DEMON_TURNS_TO_OTHERS_AFTER),
-                false => (COMING_OUT, TURNS_TO_OTHERS_AFTER),
+            let (coming_out, turns_at_once, (least, most)) = if is_demon {
+                let share = DEMON_TURNS_AT_ONCE;
+                (DEMON_COMING_OUT, share, DEMON_TURNS_TO_OTHERS_AFTER)
+            } else if is_plant(&unit) {
+                (PLANT_COMING_OUT, 1.0, (ms(0), ms(0)))
+            } else {
+                (COMING_OUT, 0.0, TURNS_TO_OTHERS_AFTER)
             };
             unit.free_at = now + coming_out;
-            if !is_demon || self.dice.roll() >= DEMON_TURNS_AT_ONCE {
+            if turns_at_once < 1.0 && self.dice.roll() >= turns_at_once {
                 let waits = least + (most - least).mul_f32(self.dice.roll());
                 unit.turns_to_others_at = unit.free_at + waits;
                 if is_demon && self.dice.roll() >= DEMON_THINKS_OF_ITSELF {

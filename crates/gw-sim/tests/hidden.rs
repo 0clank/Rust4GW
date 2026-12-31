@@ -115,6 +115,15 @@ fn demons_come_out_sooner_and_some_turn_to_the_party_at_once() {
     );
 }
 
+/// Recorded in Ice Cliff Chasms: 9 of 10 Mountain Aloes began their first skill 2 to 2.5 s after they were seen, mostly on the party.
+#[test]
+fn plants_turn_to_the_party_as_soon_as_they_have_come_out() {
+    let own = first_deeds("Plant", true);
+    assert_eq!(how_many(&own, 2_000, 2_600), 40, "{own:?}");
+    let others = first_deeds("Plant", false);
+    assert_eq!(how_many(&others, 2_000, 2_600), 40, "{others:?}");
+}
+
 /// Saoshang Trail: mantids hide around one that everybody sees.
 #[test]
 fn hidden_foes_come_out_when_the_party_is_near_one_of_their_group() {
