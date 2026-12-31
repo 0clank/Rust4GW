@@ -24,15 +24,15 @@ each goal was reached, when each step happened, whether the mission was won, and
 
 | Mission | Mode | Simulated with the team of the recording | Recorded |
 |---|---|---|---|
-| Imperial Sanctum | hard | won in 60 of 60 runs, after about 2:18 | 1:51 |
-| Imperial Sanctum | normal | won in 60 of 60 runs, after about 1:33 | 1:21 |
-| Unwaking Waters | hard | won in 59 of 60 runs, after about 2:55 | 2:49 |
-| Unwaking Waters | normal | won in 60 of 60 runs, after about 2:52, and 5:04 to 5:24 if Kuunavang gets away | 5:45, where she got away |
-| Zen Daijun | hard | won in 143 of 150 runs, after about 7:36 | about 23:00, by hand and with every foe |
-| Zen Daijun, with the team that the bot had there | hard | won in 149 of 150 runs, after about 8:11 | 8:45 |
-| Zen Daijun | normal | won in 60 of 60 runs, after about 6:14 | not yet |
+| Imperial Sanctum | hard | won in 60 of 60 runs, after about 2:07 | 1:51 |
+| Imperial Sanctum | normal | won in 60 of 60 runs, after about 1:32 | 1:21 |
+| Unwaking Waters | hard | won in 58 of 60 runs, after about 2:54 | 2:49 |
+| Unwaking Waters | normal | won in 60 of 60 runs, after about 2:49, and 4:52 to 6:26 if Kuunavang gets away | 5:45, where she got away |
+| Zen Daijun | hard | won in 141 of 150 runs, after about 7:37 | about 23:00, by hand and with every foe |
+| Zen Daijun, with the team that the bot had there | hard | won in 146 of 150 runs, after about 8:05 | 8:45 |
+| Zen Daijun | normal | won in 60 of 60 runs, after about 6:07 | not yet |
 | Minister Cho's Estate | hard | won in 55 of 60 runs, after about 12:07 | 12:04 |
-| Vizunah Square | hard | won in 41 of 60 runs, after about 22:30 | lost at the third place, after 26:15 |
+| Vizunah Square | hard | won in 92 of 150 runs, after about 22:29 | 23:15, and before that lost at the third place after 26:15 |
 | Raisu Palace | hard | won in 86 of 100 runs, after about 13:28 | 12:04, by hand |
 | Raisu Palace | normal | won in 60 of 60 runs, after about 10:55 | not yet |
 
@@ -164,7 +164,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
   squares Afflicted come in waves, two groups at once, and the next two as soon as one of them is dead. Then a boss comes, one of eight and never the same
   twice. The gate opens once the boss and all others are dead, so the bot waits for the gate and does not guess from the foes it sees whether a place is
   cleared. At the first square Mhenlo arrives with eight henchmen, who walk along from then on. Peasants on the way have the plague and are Afflicted
-  after death. In 10 of the 19 lost runs Mhenlo died at the third square.
+  after death. In 43 of the 58 lost runs Mhenlo or Master Togo died at the third square.
 - **Raisu Palace**: the player asks two of six allies to come along, and each does one thing on the way. The bot takes Talon Silverwing, who closes
   the gates to the first two rooms with portals, and Danika, who closes the gate to the large room and opens a shorter way. 22 doors open and close on
   the way, each with a step of the mission. The last gate only opens once all bosses on the way are dead. Two assassins and a mesmer come out of

@@ -92,6 +92,8 @@ const COMES_NEARER: f32 = 100.0;
 /// come along but waits for something further on.
 const GOES_BACK: u32 = 2;
 const SAME_PLACE: f32 = 100.0;
+/// If the mission does nothing for so long, the player goes to somebody who stayed behind, and the next time back to where it was.
+const NOTHING_HAPPENS: Duration = Duration::from_secs(60);
 /// So many walks to get close to it. Each can end early because of something on the way.
 const GOES_CLOSE: u32 = 20;
 /// While the player waits for the mission, that one is not further away. The party can heal it from there, and fights whoever comes for it.
@@ -146,6 +148,18 @@ enum Prey {
     Expected(usize),
 }
 
+/// The player waits for the mission without whoever has to live, who stayed behind.
+#[derive(Clone, Copy, Debug)]
+struct Apart {
+    /// Where that one stood when it was seen last.
+    stood: Position,
+    /// Where the player waited first.
+    ahead: Position,
+    is_ahead: bool,
+    /// Since when the player has waited where it is. `None` on the way there.
+    since: Option<Duration>,
+}
+
 /// What a search has seen so far.
 #[derive(Debug, Default)]
 pub(super) struct Swept {
@@ -169,6 +183,9 @@ pub(super) struct Swept {
     opener: Option<MissionOpener>,
     /// Where that one stood when the player went back to it, and how often it was there.
     went_back: Option<(Position, u32)>,
+    /// Where that one was seen last.
+    seen_at: Option<Position>,
+    apart: Option<Apart>,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: CellSet,
@@ -500,7 +517,11 @@ impl Walker {
         self.swept.course = None;
         self.swept.wanted = goal.wanted();
         self.swept.passes_others = goal.passes_others;
+        if self.swept.guarded != goal.guarded {
+            self.swept.seen_at = None;
+        }
         self.swept.guarded = goal.guarded;
+        self.swept.apart = None;
         self.swept.opener = goal.opener;
         self.fights.first.clone_from(&goal.first);
     }
@@ -559,6 +580,9 @@ impl Walker {
     fn wait_for_guarded(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
         let session = watch.session;
         let mut view = watch.look()?;
+        if let Some(guarded) = self.guarded(&view) {
+            self.swept.seen_at = Some(guarded.position);
+        }
         if !self.is_guarded_behind(&view) {
             return Ok(false);
         }
@@ -651,7 +675,7 @@ impl Walker {
 
     /// Whoever could not be reached is tried again after it.
     fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
-        if !self.goes_to_opener(watch)? {
+        if !self.takes_turns(watch)? && !self.goes_to_opener(watch)? {
             watch.session.sleep(WAIT_FOR_MISSION)?;
         }
         self.forget_foes();
@@ -677,6 +701,44 @@ impl Walker {
             Some(at) => self.goes_near(watch, &view, at, Some(at)),
             None => Ok(false),
         }
+    }
+
+    /// Goes to whoever has to live and stayed behind, out of sight, and then back to where the player waited, each time after nothing has
+    /// happened for a while. False if the player stays where it is.
+    ///
+    /// In Vizunah Square, Master Togo goes on once some foes are dead and the player is ahead of him. If one of them flees and dies late,
+    /// the player was there too early, and has gone on without him.
+    fn takes_turns(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let view = watch.look()?;
+        let is_in_sight = self.guarded(&view).is_some();
+        let now = watch.session.now();
+        let Some(stood) = self.swept.seen_at else {
+            return Ok(false);
+        };
+        let apart = self.swept.apart;
+        let Some(mut apart) = apart.filter(|it| it.stood.distance_to(stood) <= SAME_PLACE) else {
+            self.swept.apart = (!is_in_sight).then_some(Apart {
+                stood,
+                ahead: view.me.position,
+                is_ahead: true,
+                since: Some(now),
+            });
+            return Ok(false);
+        };
+        if let Some(since) = apart.since {
+            if now.saturating_sub(since) < NOTHING_HAPPENS {
+                return Ok(false);
+            }
+            apart.is_ahead = !apart.is_ahead;
+        }
+        let to = match apart.is_ahead {
+            true => apart.ahead,
+            false => apart.stood,
+        };
+        let goes = self.goes_near(watch, &view, to, None)?;
+        apart.since = (!goes).then_some(now);
+        self.swept.apart = Some(apart);
+        Ok(goes)
     }
 
     /// Goes up to [`STANDS_BY`] to somebody. False if the player is there, or cannot get there. `follows` is for [`Stops`].

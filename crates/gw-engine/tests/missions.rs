@@ -358,6 +358,30 @@ fn the_party_goes_close_to_somebody_who_has_to_live_and_does_not_come_along() {
     assert!(follows.is_some());
 }
 
+/// In simulated runs of Vizunah Square, Master Togo waited until some foes were dead and the player was ahead of him. One of them fled and
+/// died late. By then the bot had gone on without him, and stood out of his sight until the time was over.
+#[test]
+fn the_party_goes_back_and_ahead_again_if_nothing_happens_without_somebody_who_has_to_live() {
+    let ends = |place: f32, after: u64| {
+        // Everything here is seen on the way, so there is nothing else to look for
+        let corridor = "#".repeat(40);
+        let wins = wins(If::Near(at(place, 500.0), 400.0)).needs(If::Passed(ms(after)));
+        let map = Map::explorable(FIELD, at(500.0, 500.0))
+            .ground(Ground::drawn(&[corridor.as_str(); 4]))
+            .mission(Mission::new().step(wins).leads_to(WON))
+            .ally(togo(at(300.0, 500.0)).stays());
+        let sim = scenario(map).player(fighter()).start();
+        let goal = MissionGoal {
+            dead: dead(None),
+            ..goes_with_togo(vec![at(7_500.0, 500.0)])
+        };
+        mission(&Play::new(), &sim, &[goal], 400_000)
+    };
+    // He waits for the player to come close, or, once it is with him, to be ahead of him
+    assert_eq!(ends(300.0, 100_000), Ok(Ended::MapChanged));
+    assert_eq!(ends(1_500.0, 170_000), Ok(Ended::MapChanged));
+}
+
 /// In a recording of Vizunah Square, the bot stood 1,230 away from Master Togo and waited for the gate, while foes brought him down to 38%
 /// health. Later he waited for the player, and both stood still.
 #[test]
