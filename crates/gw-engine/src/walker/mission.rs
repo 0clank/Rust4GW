@@ -28,6 +28,30 @@ pub struct MissionGoal {
     pub first: Vec<ModelId>,
     /// Somebody who has to live and goes along with the party. The player waits for it, and goes to the foes who fight it.
     pub guarded: Option<ModelId>,
+    /// Who opens the door on the way. The player stays close to it until then.
+    pub opener: Option<MissionOpener>,
+}
+
+/// Somebody who opens a door once the party is there, such as a freed soul in Tahnnakai Temple.
+// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: "the bound spirits do not instantly open the gates when freed, but instead speak some
+// lines of dialogue when you run over to them, and finally cast a spell to open the gates"
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MissionOpener {
+    pub model: ModelId,
+    /// Where it opens the door from. The player waits there as long as nobody sees it, and one of the same kind far away is another one.
+    pub at: Option<Position>,
+}
+
+impl MissionOpener {
+    /// Where the player waits for the door now.
+    pub(super) fn place(&self, agents: &[Agent], me: &Agent) -> Option<Position> {
+        let from = self.at.unwrap_or(me.position);
+        let away = |agent: &Agent| agent.position.distance_to(from);
+        let those = agents.iter().filter(|it| it.model == self.model);
+        let those = those.filter(|it| !it.is_dead() && away(it) <= AROUND);
+        let nearest = those.min_by(|one, other| away(one).total_cmp(&away(other)));
+        nearest.map(|it| it.position).or(self.at)
+    }
 }
 
 /// A foe that has to die.
@@ -81,7 +105,7 @@ impl MissionGoal {
         progress.is_reached = are_dead || is_weak || is_there;
     }
 
-    fn wanted(&self) -> Vec<ModelId> {
+    pub(super) fn wanted(&self) -> Vec<ModelId> {
         let below = self.below.map(|(model, _)| model);
         self.dead.iter().map(|it| it.model).chain(below).collect()
     }
@@ -143,8 +167,7 @@ impl Walker {
                 continue;
             }
             session.info(format!("Next goal: {}", goal.name));
-            self.turn_to(&goal.way, goal.wanted(), goal.passes_others, goal.guarded);
-            self.fights.first.clone_from(&goal.first);
+            self.turn_to(goal);
             let until = || is_reached(number);
             let ended = self.sweep_until(session, &left(), &goal.way, between, Some(&until))?;
             if ended != Ended::Done {
@@ -152,8 +175,7 @@ impl Walker {
             }
             session.info(format!("Reached: {}", goal.name));
         }
-        self.turn_to(&[], Vec::new(), false, None);
-        self.fights.first.clear();
+        self.turn_to(&MissionGoal::default());
         Ok(Ended::Done)
     }
 }

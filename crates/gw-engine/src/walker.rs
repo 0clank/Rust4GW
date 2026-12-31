@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use journey::Journey;
-pub use mission::{MissionFoe, MissionGoal};
+pub use mission::{MissionFoe, MissionGoal, MissionOpener};
 pub use special::{GolemBomb, KegBoss};
 pub use stay::{Follow, Hold};
 pub use sweep::Sweep;

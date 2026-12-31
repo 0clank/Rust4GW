@@ -380,6 +380,52 @@ fn the_party_waits_for_a_gate_beside_somebody_who_has_to_live() {
     assert_eq!(sim.map().unwrap().id, WON);
 }
 
+const SOUL: ModelId = ModelId(3258);
+
+/// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: "the bound spirits do not instantly open the gates when freed, but instead speak some
+/// lines of dialogue when you run over to them, and finally cast a spell to open the gates". Master Togo stands somewhere else then.
+#[test]
+fn the_party_waits_for_a_gate_beside_whoever_opens_it() {
+    let its_place = at(2_900.0, 500.0);
+    let comes = Step::new("comes")
+        .needs(If::Passed(ms(40_000)))
+        .does(Do::Come("soul".to_owned()));
+    let opens = Step::new("opens")
+        .needs(If::Happened("comes".to_owned()))
+        .needs(If::Near(its_place, 350.0))
+        .later(ms(5_000))
+        .does(Do::Open(1));
+    let ended = |opener: Option<MissionOpener>| {
+        let is = Summoned::new(Fighter::new(20), 480, 1_200.0).model(SOUL);
+        let soul = MapAlly::new(is, its_place).named("soul").stays();
+        let plan = Mission::new().step(comes.clone()).step(opens.clone());
+        let plan = plan.step(wins(If::Dead("boss".to_owned())));
+        let map = area(plan.ally("soul", soul)).ally(togo(at(700.0, 500.0)).stays());
+        let sim = scenario(map.foe(boss(7_500.0))).player(fighter()).start();
+        let through = MissionGoal {
+            reach: Some(at(6_000.0, 500.0)),
+            guarded: Some(TOGO),
+            opener,
+            ..goal("Wait until the soul opens the door", 6_000.0)
+        };
+        let goals = [through, goal("Kill the boss", 7_500.0)];
+        mission(&Play::new(), &sim, &goals, 200_000)
+    };
+    let soul = MissionOpener {
+        model: SOUL,
+        at: None,
+    };
+    assert_eq!(ended(Some(soul)), Ok(Ended::MapChanged));
+    // It is there before the soul comes
+    let with_place = MissionOpener {
+        at: Some(its_place),
+        ..soul
+    };
+    assert_eq!(ended(Some(with_place)), Ok(Ended::MapChanged));
+    let without = ended(None);
+    assert!(matches!(without, Err(Error::Timeout { .. })), "{without:?}");
+}
+
 /// Without a goal behind the gate, the search looks there once it is open, although it found no way there before.
 #[test]
 fn ground_behind_a_gate_is_searched_once_the_gate_opens() {

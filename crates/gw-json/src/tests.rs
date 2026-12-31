@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gw_core::{Answer, DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
-use gw_engine::ItemFilter;
+use gw_engine::{ItemFilter, MissionOpener};
 
 use crate::format::*;
 use crate::{File, Mistake, read_file, read_text};
@@ -233,6 +233,28 @@ fn a_goal_of_a_mission_can_pass_foes_and_guard_somebody() {
     assert!(plain.first.is_empty());
     let first = goal(r#", "first": [{"model": 4179}, {"model": 4177}]"#).first;
     assert_eq!(first, [ModelId(4179), ModelId(4177)]);
+}
+
+/// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: freed souls open the doors
+#[test]
+fn a_goal_of_a_mission_can_tell_who_opens_the_door() {
+    let opener = |key: &str| {
+        let text =
+            format!(r#"{{"do": "mission", "goals": [{{"name": "Go", "reach": [1, 2]{key}}}]}}"#);
+        match read_action(&bot_with_action(&text)).kind {
+            ActionKind::Mission { goals, .. } => goals[0].opener,
+            other => panic!("{other:?}"),
+        }
+    };
+    let kitah = |at| MissionOpener {
+        model: ModelId(3258),
+        at,
+    };
+    assert_eq!(opener(""), None);
+    let without_place = opener(r#", "opener": {"model": 3258}"#);
+    assert_eq!(without_place, Some(kitah(None)));
+    let with_place = opener(r#", "opener": {"model": 3258, "at": [3, 4]}"#);
+    assert_eq!(with_place, Some(kitah(Some(Position::new(3.0, 4.0)))));
 }
 
 #[test]

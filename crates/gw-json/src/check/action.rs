@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
-use gw_core::{Answer, DialogId, Gold, SkillId, range};
-use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MoveOptions};
+use gw_core::{Answer, DialogId, Gold, ModelId, Position, SkillId, range};
+use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MissionOpener, MoveOptions};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -571,11 +571,8 @@ impl Reader<'_> {
         let way = self.maybe(fields, "way", Self::points);
         let dead = self.maybe(fields, "dead", |r, node| {
             r.some(node, |r, node| {
-                let mut fields = r.object(node)?;
-                let model = r.need(&mut fields, "model", Self::model);
-                let at = r.maybe(&mut fields, "at", Self::point);
-                r.finish(fields);
-                Some(MissionFoe { model: model?, at })
+                let (model, at) = r.model_at(node)?;
+                Some(MissionFoe { model, at })
             })
         });
         let below = self.maybe(fields, "below", |r, node| {
@@ -601,6 +598,10 @@ impl Reader<'_> {
             r.finish(fields);
             model
         });
+        let opener = self.maybe(fields, "opener", |r, node| {
+            let (model, at) = r.model_at(node)?;
+            Some(MissionOpener { model, at })
+        });
         self.finish(goal);
         Some(MissionGoal {
             name: name?,
@@ -611,7 +612,17 @@ impl Reader<'_> {
             passes_others: passes_others.unwrap_or(false),
             first: first.unwrap_or_default(),
             guarded,
+            opener,
         })
+    }
+
+    /// Somebody of this kind, and perhaps around which place.
+    fn model_at(&mut self, node: Node) -> Option<(ModelId, Option<Position>)> {
+        let mut fields = self.object(node)?;
+        let model = self.need(&mut fields, "model", Self::model);
+        let at = self.maybe(&mut fields, "at", Self::point);
+        self.finish(fields);
+        Some((model?, at))
     }
 
     fn heroes(&mut self, node: Node) -> Option<Heroes> {

@@ -7,6 +7,7 @@ use gw_api::vanquish::{VanquishState, vanquish_state};
 use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Session, range};
 
 use super::course::Course;
+use super::mission::{MissionGoal, MissionOpener};
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
 use crate::farm::Unstuck;
@@ -164,6 +165,8 @@ pub(super) struct Swept {
     passes_others: bool,
     /// Somebody who has to live, see [`Walker::is_after_guarded`] and [`Walker::wait_for_guarded`].
     guarded: Option<ModelId>,
+    /// Who opens the door on the way.
+    opener: Option<MissionOpener>,
     /// Where that one stood when the player went back to it, and how often it was there.
     went_back: Option<(Position, u32)>,
     /// The game counts the foes, as this is hard mode.
@@ -274,6 +277,7 @@ impl Walker {
                 wanted: std::mem::take(&mut self.swept.wanted),
                 passes_others: self.swept.passes_others,
                 guarded: self.swept.guarded,
+                opener: self.swept.opener,
                 ..Swept::default()
             };
             self.forget_foes();
@@ -489,20 +493,16 @@ impl Walker {
     }
 
     /// From now on a search that was cut short is about this, see [`Sweep::MISSION`].
-    pub(super) fn turn_to(
-        &mut self,
-        way: &[Position],
-        wanted: Vec<ModelId>,
-        passes_others: bool,
-        guarded: Option<ModelId>,
-    ) {
-        self.swept.first = way.iter().copied().collect();
+    pub(super) fn turn_to(&mut self, goal: &MissionGoal) {
+        self.swept.first = goal.way.iter().copied().collect();
         self.swept.first_failures = 0;
         self.swept.began_at = None;
         self.swept.course = None;
-        self.swept.wanted = wanted;
-        self.swept.passes_others = passes_others;
-        self.swept.guarded = guarded;
+        self.swept.wanted = goal.wanted();
+        self.swept.passes_others = goal.passes_others;
+        self.swept.guarded = goal.guarded;
+        self.swept.opener = goal.opener;
+        self.fights.first.clone_from(&goal.first);
     }
 
     /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.
@@ -651,11 +651,21 @@ impl Walker {
 
     /// Whoever could not be reached is tried again after it.
     fn wait_for_mission(&mut self, watch: &Watch) -> watch::Result<()> {
-        if !self.goes_to_guarded(watch)? {
+        if !self.goes_to_opener(watch)? {
             watch.session.sleep(WAIT_FOR_MISSION)?;
         }
         self.forget_foes();
         self.note_progress(watch)
+    }
+
+    /// Goes to whoever opens the door, and without one to whoever has to live. False if it is close, or cannot be reached.
+    fn goes_to_opener(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let view = watch.look()?;
+        let opener = self.swept.opener;
+        match opener.and_then(|it| it.place(&view.agents, &view.me)) {
+            Some(at) => self.goes_near(watch, &view, at, None),
+            None => self.goes_to_guarded(watch),
+        }
     }
 
     /// Goes back to whoever has to live, after a fight that led away from it for example. False if it is close, or cannot be reached.
@@ -663,10 +673,23 @@ impl Walker {
     /// In Vizunah Square, Master Togo also stops at some places until the player is with him.
     fn goes_to_guarded(&mut self, watch: &Watch) -> watch::Result<bool> {
         let view = watch.look()?;
-        let guarded = self.guarded(&view).map(|it| it.position);
-        let Some(at) = guarded.filter(|at| at.distance_to(view.me.position) > STANDS_BY) else {
+        match self.guarded(&view).map(|it| it.position) {
+            Some(at) => self.goes_near(watch, &view, at, Some(at)),
+            None => Ok(false),
+        }
+    }
+
+    /// Goes up to [`STANDS_BY`] to somebody. False if the player is there, or cannot get there. `follows` is for [`Stops`].
+    fn goes_near(
+        &mut self,
+        watch: &Watch,
+        view: &View,
+        at: Position,
+        follows: Option<Position>,
+    ) -> watch::Result<bool> {
+        if at.distance_to(view.me.position) <= STANDS_BY {
             return Ok(false);
-        };
+        }
         let Some(search) = self.search_from(&view.me) else {
             return Ok(false);
         };
@@ -681,7 +704,7 @@ impl Walker {
         }
         let stops = Stops {
             foes: true,
-            follows: Some(at),
+            follows,
             ..Stops::default()
         };
         Ok(self.walk_way(watch, &search, to, stops)? != Walked::Stuck)
