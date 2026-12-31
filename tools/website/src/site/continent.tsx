@@ -54,6 +54,9 @@ export function useContinent(key: string | null, maps: readonly MapOf[]): Contin
 /** Where a map is on its continent. */
 export const areaOf = ({ ground: { west, south, east, north }, at: [right, up] }: Lying): Area => ({ west: west + right, south: south + up, east: east + right, north: north + up });
 
+/** For `land` of a map part. */
+export const landOf = (key: string, { lying }: Continent) => ({ map: key, within: [...lying.values()].map(({ ground, at }) => ({ path: ground.path, at })) });
+
 /** A point of a map in the X and Y of its continent. */
 export const inContinent = ({ at: [right, up] }: Pick<Lying, "at">, [x, y]: Point): Point => [x + right, y + up];
 export const middleOf = ({ ground }: Lying): Point => [(ground.west + ground.east) / 2, (ground.south + ground.north) / 2];

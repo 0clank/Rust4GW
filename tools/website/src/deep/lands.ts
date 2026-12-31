@@ -2,13 +2,13 @@
 
 import { stageOf, type Stage } from "../cinema/film";
 import { Land } from "../cinema/land";
-import type { OutpostGround } from "../site/data";
 import { read, type Progress } from "../site/download";
 
 /** Going back to the map before is quick with this. */
 const MOST_KEPT = 3;
 
-export type LandKey = number | OutpostGround;
+/** A map, or a whole continent by its key, such as "cantha". */
+export type LandKey = number | string;
 
 const kept = new Map<LandKey, Promise<Land>>();
 

@@ -1,4 +1,5 @@
 import "../site/look.css";
+import "../site/board.css";
 import "./style.css";
 import { useEffect, useState } from "react";
 import { Bar } from "../site/bar";

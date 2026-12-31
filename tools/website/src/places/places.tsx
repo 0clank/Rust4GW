@@ -10,8 +10,8 @@ import { healthOf } from "../database/strength";
 import { damageOf, DROP_KINDS, gives, kindOf, listed, seconds, several, some } from "../database/words";
 import { useAddress } from "../site/address";
 import { Bar } from "../site/bar";
-import { around, Board, Dots, type Crowd, type Place, type Point } from "../site/board";
-import { areaOf, CONTINENTS, inContinent, LyingGround, nameOfContinent, useContinent } from "../site/continent";
+import { around, Board, type Crowd, type Place, type Point } from "../site/board";
+import { areaOf, CONTINENTS, inContinent, landOf, LyingGround, nameOfContinent, useContinent } from "../site/continent";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, setNow, useNow } from "../site/now";
 import type { Question as Asked } from "../site/pages";
@@ -294,14 +294,6 @@ function OneMap({ map, question, others, children }: { map: MapOf; question: Que
   );
 }
 
-function Colored({ kind, at }: { kind: Kind; at: Point[] }) {
-  return (
-    <g style={{ "--dot": kind.color }}>
-      <Dots at={at} kind="colored" />
-    </g>
-  );
-}
-
 /** A whole continent: the maps with it are bright, and a click opens one. */
 function AllMaps({ continent, question, maps, open, children }: { continent: string; question: Question; maps: MapOf[]; open: (map: MapOf) => void; children?: ReactNode }) {
   const whole = useContinent(continent, maps);
@@ -324,11 +316,9 @@ function AllMaps({ continent, question, maps, open, children }: { continent: str
           {own.map((it) => (
             <LyingGround key={it.map.id} of={it} />
           ))}
-          {sought.kinds.map((kind) => (
-            <Colored key={kind.key} kind={kind} at={kind.spots.flatMap((spot) => { const at = whole.lying.get(spot.map); return at ? [inContinent(at, toPoint(spot))] : []; })} />
-          ))}
         </>
       ),
+      crowds: sought.kinds.map((kind): Crowd => ({ at: kind.spots.flatMap((spot) => { const at = whole.lying.get(spot.map); return at ? [inContinent(at, toPoint(spot))] : []; }), color: kind.color, boss: kind.isNamed })),
     };
   }, [whole, bright, sought]);
   if (!whole || !drawn) return <div className="board">{children}</div>;
@@ -346,6 +336,8 @@ function AllMaps({ continent, question, maps, open, children }: { continent: str
       label={`${question.ask} ${question.name} in ${nameOfContinent(continent)}`}
       area={drawn.area}
       ground={drawn.ground}
+      land={landOf(continent, whole)}
+      crowds={drawn.crowds}
       press={press}
       marks={(place) => (
         <Marks
@@ -593,11 +585,6 @@ export function PlacesPage({ files, asked, slug }: { files: PlaceFiles; asked: A
             <button type="button" aria-pressed={map === null} disabled={!continent} onClick={() => continent && address.set({ map: continent })}>
               All maps
             </button>
-            {map && (
-              <a className="button" href={linkTo("map-viewer", null, { map: map.slug, view: "3d" })}>
-                3D
-              </a>
-            )}
           </div>
         </div>
         <section className="pane" aria-label="Maps with it">

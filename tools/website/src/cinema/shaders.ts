@@ -105,25 +105,38 @@ uniform float isBridge;
 uniform sampler2D paint; // a picture that lies on the ground, such as a heatmap
 uniform vec4 painted; // its west and north, and how wide and high it is
 uniform float strength;
+uniform sampler2D tints; // the colors of the regions of a continent: the ground, beside it and where it is steep, one below the other
+uniform float isTinted;
 in vec3 point, looks;
+vec4 tint(float band) {
+  vec2 there = clamp((point.xy - field.xy) * vec2(1.0, -1.0) / field.zw, 0.008, 0.992);
+  vec4 found = texture(tints, vec2(there.x, (there.y + band) / 3.0));
+  return vec4(pow(found.rgb, vec3(2.2)), found.a);
+}
 void main() {
   // Half as smooth as it is and half in facets, as cut from wood
   vec3 facet = normalize(cross(dFdx(point), dFdy(point)));
   if (facet.z < 0.0) facet = -facet;
   vec3 normal = normalize(normalize(looks) + facet * 0.9);
   float walk = max(isBridge, texture(walkable, (point.xy - field.xy) * vec2(1.0, -1.0) / field.zw).r);
-  float rough = noise(point.xy / 210.0) * 0.6 + noise(point.xy / 47.0) * 0.4;
-  vec3 beyond = mix(wild, rock, smoothstep(0.86, 0.6, normal.z));
-  vec3 own = mix(beyond, ground, smoothstep(0.42, 0.58, walk)) * (0.84 + 0.32 * rough);
+  // From far away it would only flicker
+  float each = length(fwidth(point.xy));
+  float rough = mix(noise(point.xy / 210.0), 0.5, smoothstep(60.0, 200.0, each)) * 0.6 + mix(noise(point.xy / 47.0), 0.5, smoothstep(15.0, 50.0, each)) * 0.4;
+  vec3 beyond = mix(isTinted > 0.5 ? tint(1.0).rgb : wild, isTinted > 0.5 ? tint(2.0).rgb : rock, smoothstep(0.86, 0.6, normal.z));
+  vec3 own = mix(beyond, isTinted > 0.5 ? tint(0.0).rgb : ground, smoothstep(0.42, 0.58, walk)) * (0.84 + 0.32 * rough);
   float rim = smoothstep(0.3, 0.5, walk) * smoothstep(0.72, 0.5, walk);
   own = mix(own, edge, rim * 0.5);
+  if (isTinted > 0.5) own *= mix(0.05, 1.0, smoothstep(0.0, 1.0, tint(0.0).a));
+  vec3 all = bright(staged(lit(own, point, normal, 0.0), point));
   if (strength > 0.0) {
     vec2 there = (point.xy - painted.xy) * vec2(1.0, -1.0) / painted.zw;
     vec4 cover = texture(paint, there);
-    float isOn = step(0.0, min(there.x, there.y)) * step(max(there.x, there.y), 1.0);
-    own = mix(own, pow(cover.rgb, vec3(2.2)), cover.a * strength * isOn);
+    float isOn = step(0.0, min(there.x, there.y)) * step(max(there.x, there.y), 1.0) * smoothstep(0.42, 0.58, walk);
+    // Its colors mean something, so light and shadow only change them a little
+    float light = dot(lit(vec3(1.0), point, normal, 0.0), vec3(0.333));
+    all = mix(all, cover.rgb * (0.8 + 0.2 * smoothstep(0.4, 2.2, light)), cover.a * strength * isOn);
   }
-  color = vec4(bright(staged(lit(own, point, normal, 0.0), point)), 1.0);
+  color = vec4(all, 1.0);
 }`,
 ] as const;
 

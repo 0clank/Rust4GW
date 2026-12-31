@@ -2,14 +2,14 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import type { Aim } from "../cinema/director";
-import type { Land } from "../cinema/land";
+import type { Land, Within } from "../cinema/land";
 import type { DeepView } from "./view";
 import type { LandKey } from "./lands";
 
 export interface LandOf {
   map: LandKey;
   /** The ground of the same map from above, as paths of an SVG. Only in there it looks as if one can walk: the rest is behind an exit. */
-  within?: readonly string[] | undefined;
+  within?: readonly Within[] | undefined;
 }
 
 /** Leads the camera, such as along a way. Each picture asks it. */

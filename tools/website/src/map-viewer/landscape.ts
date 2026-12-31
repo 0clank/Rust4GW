@@ -20,6 +20,8 @@ export interface Terrain {
   columns: number;
   rows: number;
   heights: Int16Array;
+  /** `STEP` without it. */
+  step?: number;
 }
 
 export interface Packed {
@@ -65,9 +67,9 @@ export async function unpack({ west, north, columns, ground, terrain }: Packed):
 }
 
 /** How high the terrain is at a point. Outside of it, that at its edge. */
-export function heightAt({ west, north, terrain: { columns, rows, heights } }: Landscape, x: number, y: number): number {
-  const right = Math.min(columns - 1, Math.max(0, (x - west) / STEP));
-  const down = Math.min(rows - 1, Math.max(0, (north - y) / STEP));
+export function heightAt({ west, north, terrain: { columns, rows, heights, step = STEP } }: Landscape, x: number, y: number): number {
+  const right = Math.min(columns - 1, Math.max(0, (x - west) / step));
+  const down = Math.min(rows - 1, Math.max(0, (north - y) / step));
   const [column, row] = [Math.min(columns - 2, Math.floor(right)), Math.min(rows - 2, Math.floor(down))];
   const height = (i: number, j: number) => heights[(row + i) * columns + column + j]!;
   const upper = height(0, 0) + (height(0, 1) - height(0, 0)) * (right - column);

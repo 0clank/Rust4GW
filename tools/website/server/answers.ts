@@ -69,7 +69,7 @@ export function answersFrom(home: string, plays: Where): Answers {
       return answer;
     },
     version,
-    stage: async (name, request) => answerPacked(await stages(name), request),
+    stage: async (name, request) => answerPacked(await (/^[a-z]+$/.test(name) ? prepared(`land-${name}.json`) : stages(name)), request),
     simulate: async (request) => (plays === "server" ? simulate(home, request) : nothing()),
     database: async (name, request) => {
       const path = join(home, DATABASES[name]);

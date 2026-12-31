@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { TOLD } from "../src/flight/told.ts";
 import { asPacked, type Packed } from "./browser.ts";
+import { continentLand } from "./continent-land.ts";
 import { readAll } from "./database.ts";
 import { OURS, WALKED } from "./ours.ts";
 import { rowOf, toursOf } from "./tours.ts";
@@ -47,7 +48,9 @@ export async function prepare(home: string): Promise<void> {
   // All maps of a continent at once, by their numbers
   const continents = Map.groupBy(files.maps.maps.filter((it) => coarse.has(it.id)), (it) => it.continent);
   for (const [key, maps] of continents) {
-    if (key) made.set(`outlines-${key}`, Object.fromEntries(maps.map(({ id }) => [id, coarse.get(id)])));
+    if (!key) continue;
+    made.set(`outlines-${key}`, Object.fromEntries(maps.map(({ id }) => [id, coarse.get(id)])));
+    made.set(`land-${key}`, await continentLand(home, key));
   }
   await putInto(folder, made, from);
 }

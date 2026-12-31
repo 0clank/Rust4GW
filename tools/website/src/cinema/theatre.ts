@@ -1,9 +1,8 @@
 // Draws a land in 3D with WebGL, for films and for maps: the land once, and everybody as the picture of the moment has them.
 
 import type { Camera, Vector } from "../map-viewer/camera";
-import { STEP } from "../map-viewer/landscape";
 import type { Gate, Land, Triple } from "./land";
-import { lightOf, SIDES, type Look } from "./looks";
+import { lightOf, lookOf, SIDES, type Look } from "./looks";
 import { CORNER, gateModel, modelOf } from "./models";
 import type { Picture } from "./picture";
 import { BOXES, FIGURES, LIGHTS, NOTHING, OF_FIGURE, OF_LIGHT, SKY, TERRAIN, wholeOf } from "./shaders";
@@ -19,6 +18,11 @@ const THICK = 500;
 const [GATE_HEIGHT, GATE_THICK] = [230, 34];
 /** Numbers for each box: the middle, the halves, two axes and a chance. */
 const OF_BOX = 13;
+
+/** Points of the longer side of the picture with the colors of a continent. */
+const TINTS = 96;
+/** So far from its maps nobody knows what a continent looks like, and it is dark. */
+const UNKNOWN = 24_000;
 
 const MOST_WATCHED = 8;
 /** Units around somebody that walls leave free. */
@@ -85,6 +89,8 @@ interface Scenery {
   land: Land;
   look: Look;
   walkable: WebGLTexture;
+  /** The colors of the regions of a continent. */
+  tints: WebGLTexture | null;
   ground: Mesh;
   /** Down from the edges of the land, or on to the horizon. */
   sides: Mesh;
@@ -155,7 +161,7 @@ export class Theatre {
     let set = this.sets.get(land);
     if (!set) {
       const [sides, apron] = [this.makeSides(land, 0, -THICK), this.makeSides(land, 60_000, 0)];
-      set = { land, look, walkable: this.pictureOfGround(land), ground: this.makeGround(land), sides, apron, bridges: this.makeBridges(land, doors), walls: this.makeWalls(land) };
+      set = { land, look, walkable: this.pictureOfGround(land), tints: land.regions.length > 0 ? this.pictureOfRegions(land) : null, ground: this.makeGround(land), sides, apron, bridges: this.makeBridges(land, doors), walls: this.makeWalls(land) };
       this.sets.set(land, set);
     }
     this.scenery = set;
@@ -213,6 +219,8 @@ export class Theatre {
     gl.bindTexture(gl.TEXTURE_2D, this.shadows);
     gl.activeTexture(gl.TEXTURE2);
     this.putPaint(paint?.picture ?? null);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, scenery.tints);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scenery.walkable);
     const see = (program: Program) => {
@@ -246,6 +254,8 @@ export class Theatre {
       seen.picture("walkable", 0);
       seen.picture("shadows", 1);
       seen.picture("paint", 2);
+      seen.picture("tints", 3);
+      seen.set("isTinted", scenery.tints ? 1 : 0);
       for (const [name, color] of Object.entries(colors)) seen.set(name, ...color);
       seen.set("field", land.west, land.north, land.east - land.west, land.north - land.south);
       seen.set("open", lit.open);
@@ -388,14 +398,14 @@ export class Theatre {
 
   private makeGround(land: Land): Mesh {
     const { gl } = this;
-    const { columns, rows, heights, west, north } = land;
+    const { columns, rows, heights, west, north, step: apart } = land;
     const numbers = new Float32Array(columns * rows * 6);
     const height = (column: number, row: number) => heights[Math.min(rows - 1, Math.max(0, row)) * columns + Math.min(columns - 1, Math.max(0, column))]!;
     for (let row = 0, at = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++, at += 6) {
         const [x, y] = [height(column - 1, row) - height(column + 1, row), height(column, row + 1) - height(column, row - 1)];
-        const long = Math.hypot(x, y, 2 * STEP);
-        numbers.set([west + column * STEP, north - row * STEP, height(column, row), x / long, y / long, (2 * STEP) / long], at);
+        const long = Math.hypot(x, y, 2 * apart);
+        numbers.set([west + column * apart, north - row * apart, height(column, row), x / long, y / long, (2 * apart) / long], at);
       }
     }
     const corners = new Uint32Array((columns - 1) * (rows - 1) * 6);
@@ -414,7 +424,7 @@ export class Theatre {
   }
 
   /** A strip around the land, from its edge `out` to the sides. It ends at the same height, or so far `down` under the lowest point. */
-  private makeSides({ columns, rows, heights, west, north }: Land, out: number, down: number): Mesh {
+  private makeSides({ columns, rows, heights, west, north, step: apart }: Land, out: number, down: number): Mesh {
     const { gl } = this;
     let low = 0;
     if (down !== 0) low = heights.reduce((a, b) => Math.min(a, b), Infinity) + down;
@@ -424,7 +434,7 @@ export class Theatre {
         const [column, row] = at(step);
         // The corners go out in both directions, so that no gap stays between two strips
         const side = out * (step === 0 ? -1 : step === count - 1 ? 1 : 0);
-        const [x, y, z] = [west + column * STEP, north - row * STEP, heights[row * columns + column]!];
+        const [x, y, z] = [west + column * apart, north - row * apart, heights[row * columns + column]!];
         const [east, south] = up === 0 ? [right * out, side] : [side, -up * out];
         const normal = out > 0 ? [0, 0, 1] : [right, up, 0];
         numbers.push(isOuter ? x + east : x, isOuter ? y - south : y, isOuter && down !== 0 ? low : z, ...normal);
@@ -485,7 +495,12 @@ export class Theatre {
     if (pen) {
       pen.scale(width / (land.east - land.west), -height / (land.north - land.south));
       pen.translate(-land.west, -land.north);
-      for (const path of land.within) pen.fill(new Path2D(path), "evenodd");
+      for (const it of land.within) {
+        const [path, [east, north]] = typeof it === "string" ? [it, [0, 0]] : [it.path, it.at];
+        pen.translate(east!, north!);
+        pen.fill(new Path2D(path), "evenodd");
+        pen.translate(-east!, -north!);
+      }
       const { data } = pen.getImageData(0, 0, width, height);
       for (let at = 0; at < cells.length; at++) cells[at] = Math.min(cells[at]!, data[at * 4 + 3]!);
     }
@@ -493,6 +508,32 @@ export class Theatre {
     const texture = this.texture();
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, cells);
+    return texture;
+  }
+
+  /** From north to south three times the whole continent: its ground, what is beside it, and where it is steep. How much one sees through it
+   *  tells how far away the maps are. */
+  private pictureOfRegions({ region, regions, west, east, south, north }: Land): WebGLTexture {
+    const { gl } = this;
+    const most = Math.max(east - west, north - south) / TINTS;
+    const [width, height] = [Math.ceil((east - west) / most), Math.ceil((north - south) / most)];
+    const looks = regions.map(([name]) => lookOf(name ?? region));
+    const cells = new Uint8Array(width * height * 3 * 4).fill(255);
+    for (let row = 0; row < height; row++) {
+      for (let column = 0; column < width; column++) {
+        const [x, y] = [west + (column + 0.5) * most, north - (row + 0.5) * most];
+        const away = regions.map(([, left, low, right, high]) => Math.hypot(Math.max(0, left - x, x - right), Math.max(0, low - y, y - high)));
+        const all = regions.map(([, left, low, right, high], at) => 1 / (0.15 + away[at]! / 20_000 + Math.hypot(x - (left + right) / 2, y - (low + high) / 2) / 200_000) ** 4);
+        const known = 1 - Math.min(1, Math.min(...away) / UNKNOWN);
+        const sum = all.reduce((a, b) => a + b, 0);
+        for (const [band, name] of (["ground", "wild", "rock"] as const).entries()) {
+          for (let i = 0; i < 3; i++) cells[((band * height + row) * width + column) * 4 + i] = 255 * (all.reduce((mixed, it, at) => mixed + it * looks[at]![name][i]!, 0) / sum) ** (1 / 2.2);
+          cells[((band * height + row) * width + column) * 4 + 3] = 255 * known;
+        }
+      }
+    }
+    const texture = this.texture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height * 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, cells);
     return texture;
   }
 

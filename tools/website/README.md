@@ -293,6 +293,8 @@ the choice for all maps. The server only sends the land, about 200 KB for a map,
 - **Small pictures** of a map (`SmallMap`, and `Turnable` for one with more on it) stay still in 2D, so that a page can be scrolled over them. Each has its
   own switch.
 - **The map viewer** has an engine of its own. In 3D it draws its marks over the same land, and only the heights until that is there.
+- **Continents**: `server/continent-land.ts` puts the heights of all maps together, on a coarser grid and with hills four times as high. It is one
+  of the prepared files, at `/land/cantha`. Between the maps it makes the land up, and far from them it is dark.
 - **Who leads it**: `opened` hears of the land and of `lead`, with which something else moves the camera, until the visitor moves the map.
 - **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
   when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.

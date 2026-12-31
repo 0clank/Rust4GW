@@ -53,11 +53,13 @@ export interface Crowd {
   color?: string | undefined;
   /** How they look in 3D. */
   profession?: string | null | undefined;
-  boss?: boolean;
+  boss?: boolean | undefined;
+  /** From above, `marks` show them in another way. */
+  isOnlyDeep?: boolean;
 }
 
 export const Crowds = ({ all }: { all: readonly Crowd[] }) =>
-  all.map(({ at, kind = "foe", color }, index) => (
+  all.filter((it) => !it.isOnlyDeep).map(({ at, kind = "foe", color }, index) => (
     <g key={index} style={color === undefined ? undefined : ({ "--dot": color } as CSSProperties)}>
       <Dots at={at} kind={color === undefined ? kind : "colored"} />
     </g>
@@ -97,8 +99,8 @@ export interface Place {
 const STEP = 1.5;
 /** How much larger than the whole map it can be shown. */
 const LARGEST = 40;
-/** In 3D one can always go so close: pixels for each unit. */
-const CLOSE = 1.2;
+/** In 3D one can go so close that two heights of the land are so many pixels apart. */
+const CLOSE = 230;
 /** Pixels that a finger may move in a click. */
 const STILL = 6;
 /** How a map in 3D is seen at first, and what a click on a button turns. */
@@ -187,7 +189,7 @@ export function Board(props: BoardProps) {
   const fit = ({ west, south, east, north }: Area) => Math.max(1e-6, Math.min(width / Math.max(1, east - west), height / Math.max(1, north - south)) * 0.92);
   const whole = useMemo<Seen>(() => ({ x: (west + east) / 2, y: (south + north) / 2, scale: fit(props.area), turn: 0, tilt: TILT }), [west, south, east, north, width, height]);
   const smallest = Math.min(whole.scale, props.all ? fit(props.all) : Infinity) * 0.6;
-  const largest = Math.max(whole.scale * LARGEST, isDeep ? CLOSE : 0);
+  const largest = view ? CLOSE / view.land.step : whole.scale * LARGEST;
   // Another map begins as a whole
   useEffect(() => setSeen(null), [west, south, east, north]);
   const own = seen ?? whole;

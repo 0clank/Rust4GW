@@ -1,8 +1,8 @@
 // Which bosses have the elite skills that somebody wants, and the shortest tour to get them all: /foes?elite=my-team
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Board, Dots, type Point } from "../site/board";
-import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
+import { Board, type Crowd, type Point } from "../site/board";
+import { CONTINENTS, inContinent, landOf, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
 import { linkTo, nameOfMap, readOpen } from "../site/now";
 import { useOwned } from "../site/owned";
@@ -335,18 +335,8 @@ function ElitesMap(props: {
   const pointsOf = (some: Group[]) => (whole ? some.flatMap((it) => it.captures).flatMap((it) => [placeOf(it, whole)].filter((at) => at !== null)) : []);
   const others = useMemo(() => pointsOf(all), [all, whole]);
   const wanted = useMemo(() => pointsOf(groups.filter((it) => !owned.has(it.slug))), [groups, owned, whole]);
-  const ground = useMemo(
-    () => (
-      <>
-        {[...(whole?.lying.values() ?? [])].map((it) => (
-          <LyingGround key={it.map.id} of={it} kind="is-dim" />
-        ))}
-        <Dots at={others} kind="other" />
-        <Dots at={wanted} kind="white" />
-      </>
-    ),
-    [whole, others, wanted],
-  );
+  const ground = useMemo(() => [...(whole?.lying.values() ?? [])].map((it) => <LyingGround key={it.map.id} of={it} kind="is-dim" />), [whole]);
+  const crowds = useMemo<Crowd[]>(() => [{ at: others, kind: "other" }, { at: wanted, kind: "white", boss: true }], [others, wanted]);
   const pins = stops.flatMap(({ map, groups }, at) => {
     if (map.continent !== continent) return [];
     const [own] = groups.flatMap((it) => it.captures.filter((capture) => capture.map.id === map.id)).sort((a, b) => COSTS[a.when] - COSTS[b.when]);
@@ -359,6 +349,8 @@ function ElitesMap(props: {
       label={`Where the bosses are in ${nameOfContinent(continent)}`}
       area={whole.area}
       ground={ground}
+      land={landOf(continent, whole)}
+      crowds={crowds}
       marks={({ at, width }) =>
         pins.map(({ number, map, place }) => {
           const [left, top] = at(...place);

@@ -28,3 +28,11 @@ test("a click in 3D means the ground that is seen there: a bridge hides what is 
   // A look over the land meets nothing
   expect(land.seenFrom([0, 384, 2_000], [1, 0, 0], 5_000)).toBeNull();
 });
+
+test("a line on a stair does not jump on the wall beside it", () => {
+  const { boxes, ...own } = stage();
+  // Low walls over the middle of the bridge, 150 above it
+  const wall = BOX.map((it) => ({ x: 384, y: 384, z: 175, length: 60, width: 192, height: 350, yaw: 0, pitch: 0, roll: 0 })[it]);
+  const way = onGround(new Land({ ...own, boxes: [...boxes, ...wall] }), [[20, 384], [750, 384]]);
+  expect(Math.max(...way.map((it) => it[2]))).toBeLessThan(210);
+});

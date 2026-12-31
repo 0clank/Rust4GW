@@ -1,42 +1,6 @@
+@import "./board.css";
+
 /* What the database and the map tools share: maps, lists of facts and links, and parts of a page on a phone. */
-
-/* Maps: board.tsx */
-
-.ground { fill: #544c6a; fill-rule: evenodd; stroke: #cfc8de; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
-.ground.is-far { fill: #2b2538; stroke: #4b4360; }
-.dots path { fill: none; stroke: var(--dot, var(--bad)); stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.dots .edge { stroke: var(--deep); stroke-width: 10; }
-.dots.is-gold { --dot: var(--gold); }
-.dots.is-accent { --dot: var(--accent); }
-.dots.is-white { --dot: #fff; }
-.dots.is-other path { stroke: #8a7fa1; stroke-width: 4; }
-.dots.is-other .edge { display: none; }
-
-.board { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--deep); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.board:active { cursor: grabbing; }
-.board > svg { display: block; position: absolute; inset: 0; }
-.board text { fill: var(--ink); font-size: 13px; font-weight: 500; paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; }
-.board-stage, .board-stage canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-.board-buttons { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; }
-.board-turns { top: auto; bottom: 10px; grid-template-columns: auto auto; }
-.board-deep { font-size: 13px; font-weight: 700; }
-.turnable { position: relative; width: 100%; height: 100%; }
-.turnable > .board, .ground-of-day > .turnable { position: absolute; inset: 0; }
-.turnable > :is(svg, a) { display: block; width: 100%; height: 100%; }
-.turnable > a > svg { display: block; width: 100%; height: 100%; }
-.turnable > .board-deep { position: absolute; top: 6px; right: 6px; }
-.turnable > .board { container-type: inline-size; }
-.turnable .board-buttons { top: 6px; right: 6px; }
-.turnable .board-turns { top: auto; bottom: 6px; }
-@container (max-width: 260px) {
-  .board-buttons { gap: 2px; }
-  .board-turns { display: none; }
-}
-.board-says { position: absolute; left: 50%; bottom: 12px; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px; color: var(--ink); background: #000a; border-radius: 6px; transform: translateX(-50%); pointer-events: none; }
-
-@media (max-width: 900px) {
-  .board text { font-size: 14px; }
-}
 
 /* Lists of facts and links, and what lies on a map */
 

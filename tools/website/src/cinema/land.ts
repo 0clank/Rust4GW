@@ -75,6 +75,9 @@ const pieceOf = ([plane, top, topLeft, topRight, bottom, bottomLeft, bottomRight
   plane, top, topLeft, topRight, bottom, bottomLeft, bottomRight,
 });
 
+/** A path, or that of a map which lies somewhere on a continent. */
+export type Within = string | { path: string; at: readonly [east: number, north: number] };
+
 export class Land {
   readonly region: string | null;
   readonly west: number;
@@ -84,7 +87,10 @@ export class Land {
   readonly heights: Int16Array;
   readonly boxes: Box[];
   /** Paths of an SVG, in the X and Y of the map: only the ground in them is shown as such on which one can walk. The rest is behind an exit. */
-  within: readonly string[] = [];
+  within: readonly Within[] = [];
+  /** Between two of its heights. */
+  readonly step: number;
+  readonly regions: NonNullable<Stage["regions"]>;
   private readonly place: Landscape;
   private readonly relief: Relief;
   private readonly squares = new Map<string, Box[]>();
@@ -94,11 +100,12 @@ export class Land {
   constructor(stage: Stage) {
     const { west, north, columns, terrain } = stage;
     [this.region, this.west, this.north, this.columns] = [stage.region, west, north, columns];
+    [this.step, this.regions] = [stage.step ?? STEP, stage.regions ?? []];
     this.heights = new Int16Array(terrain.length);
     for (let at = 0; at < terrain.length; at++) this.heights[at] = (at % columns === 0 ? 0 : this.heights[at - 1]!) + terrain[at]!;
     this.rows = terrain.length / columns;
     const pieces = new Map(stage.pieces.map((it, at) => [at, pieceOf(it)]));
-    this.place = { west, north, pieces, links: stage.links, exits: [], terrain: { columns, rows: this.rows, heights: this.heights } };
+    this.place = { west, north, pieces, links: stage.links, exits: [], terrain: { columns, rows: this.rows, heights: this.heights, step: this.step } };
     this.relief = new Relief(pieces, stage.links, heightsOf(this.place));
     this.boxes = Array.from({ length: stage.boxes.length / BOX.length }, (_, at) => boxOf(stage.boxes.slice(at * BOX.length, (at + 1) * BOX.length)));
     for (const box of this.boxes) {
@@ -116,25 +123,29 @@ export class Land {
   }
 
   get east() {
-    return this.west + (this.columns - 1) * STEP;
+    return this.west + (this.columns - 1) * this.step;
   }
   get south() {
-    return this.north - (this.rows - 1) * STEP;
+    return this.north - (this.rows - 1) * this.step;
   }
 
   /** Of the land alone. */
   terrainAt = (x: number, y: number) => heightAt(this.place, x, y);
 
-  /** Where somebody stands. The game does not tell how high bridges and stairs are, but mostly they are one of the boxes. */
-  heightAt(x: number, y: number, plane: number): number {
+  /**
+   * Where somebody stands. The game does not tell how high bridges and stairs are, but mostly they are one of the boxes. Of several ones,
+   * whoever comes from `before` rather stays as high as it was: the others are walls beside a stair.
+   */
+  heightAt(x: number, y: number, plane: number, before?: number): number {
     const land = this.terrainAt(x, y);
     if (plane === 0) return land;
     const wanted = this.relief.heightAt(x, y, plane) ?? land;
-    let [best, away] = [wanted, NEAR];
+    let [best, away] = [wanted, Infinity];
     for (const box of this.squares.get(`${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`) ?? []) {
       const top = topOf(box, x, y);
-      if (top === null || Math.abs(top - wanted) >= away) continue;
-      [best, away] = [top, Math.abs(top - wanted)];
+      if (top === null || Math.abs(top - wanted) >= NEAR) continue;
+      const own = Math.abs(top - wanted) + (before === undefined ? 0 : 2 * Math.abs(top - before));
+      if (own < away) [best, away] = [top, own];
     }
     return best;
   }
@@ -160,7 +171,7 @@ export class Land {
   standAt(x: number, y: number, before?: number): number {
     const planes = new Set(this.piecesAt(x, y).map((it) => this.piece(it).plane));
     if (planes.size === 0) return this.terrainAt(x, y);
-    const heights = [...planes].map((it) => this.heightAt(x, y, it));
+    const heights = [...planes].map((it) => this.heightAt(x, y, it, before));
     return heights.reduce((a, b) => ((before === undefined ? b > a : Math.abs(b - before) < Math.abs(a - before)) ? b : a));
   }
 
@@ -204,8 +215,11 @@ export class Land {
 
   /** A picture from above, 255 where one can walk on the land. The first row is the northern one. */
   walkable(): { width: number; height: number; cells: Uint8Array } {
-    const [width, height] = [Math.ceil(((this.columns - 1) * STEP) / CELL), Math.ceil(((this.rows - 1) * STEP) / CELL)];
+    const size = (CELL * this.step) / STEP;
+    const [width, height] = [Math.ceil((this.east - this.west) / size), Math.ceil((this.north - this.south) / size)];
     const cells = new Uint8Array(width * height);
+    // Of a continent only `within` tells it
+    if (this.place.pieces.size === 0) cells.fill(255);
     for (const p of this.place.pieces.values()) {
       if (p.plane !== 0 || p.top <= p.bottom) continue;
       const from = Math.max(0, Math.ceil((this.north - p.top) / CELL - 0.5));

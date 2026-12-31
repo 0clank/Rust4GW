@@ -169,7 +169,7 @@ async function show(key: string) {
   // Another one was chosen in the meantime
   if (world !== from || current !== key) return;
   map = next;
-  view.show(next);
+  view.show(next, continent?.key ?? null);
   const elsewhere = next.id === null ? [] : foesElsewhere(next.id, maps);
   get("about").textContent = [aboutOf(next), elsewhere.length > 0 ? "No foes are recorded here, but on the same ground:" : ""].join(" ").trim();
   get("elsewhere").replaceChildren(...elsewhere.map(opener));
@@ -219,7 +219,6 @@ function aboutOf(map: GameMap): string {
 function listViews() {
   const button = get<HTMLButtonElement>("deep");
   button.disabled = !view.hasHeights;
-  button.hidden = (map?.areas.length ?? 0) > 0;
   button.textContent = view.isDeep ? "2D" : "3D";
   button.setAttribute("aria-label", view.isDeep ? "Show the map from above" : "Show the map in 3D");
   get("turning").hidden = !view.isDeep;

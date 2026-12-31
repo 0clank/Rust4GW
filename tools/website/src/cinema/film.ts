@@ -3,7 +3,6 @@
 import type { SideOf } from "../build-editor/events";
 import type { Run } from "../build-editor/runs";
 import type { Mode, Team } from "../build-editor/team";
-import type { OutpostGround } from "../site/data";
 
 /** The first films were kept on the server, when the cinema was only for admins. Who made them was told that nobody else can see them, so
  *  it stays like that. The server asks here as well. */
@@ -76,7 +75,7 @@ export interface FilmInList {
 export const FILMS = "/api/films";
 export const fileOf = (id: string) => `${FILMS}/${id}`;
 /** The land of a map, a [`Stage`]. Everybody may have it. The outpost of a mission that has another ground is `outpost-214`. */
-export const stageOf = (map: number | OutpostGround) => `/land/${map}`;
+export const stageOf = (map: number | string) => `/land/${map}`;
 export const pageOf = (id: string) => `/cinema/${id}`;
 
 /** The land of a map with all that stands on it. More is higher. */
@@ -84,10 +83,14 @@ export interface Stage {
   map: number;
   /** "Kaineng City". It decides about the colors. */
   region: string | null;
+  /** Only of a continent: the edges of all its maps, with their regions if these are known. */
+  regions?: [name: string | null, west: number, south: number, east: number, north: number][];
   west: number;
   north: number;
-  /** Points in a row, which are `STEP` apart: map-viewer/landscape.ts */
+  /** Points in a row, which are `step` apart. */
   columns: number;
+  /** Only of a continent. That of a map is `STEP`: map-viewer/landscape.ts */
+  step?: number;
   /** Rows from north to south, each from west to east. Each number is the difference to the one before in its row. */
   terrain: number[];
   /** Where one can walk. */
