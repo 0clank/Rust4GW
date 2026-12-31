@@ -36,6 +36,7 @@ export const NEEDS = {
   leaderboard: ["maps", "facts"],
   routes: ["maps"],
   teams: ["maps"],
+  collections: ["maps"],
   campaign: ["maps", "story"],
   foes: ["maps", "foes", "items", "start"],
   items: ["maps", "foes", "items", "npcs"],

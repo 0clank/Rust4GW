@@ -30,6 +30,7 @@ import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiDiscordRouteImport } from './routes/api/discord'
 import { Route as CampaignChar123PartChar125RouteImport } from './routes/campaign.{-$part}'
 import { Route as CinemaChar123FilmChar125RouteImport } from './routes/cinema.{-$film}'
+import { Route as CollectionsChar123IdChar125RouteImport } from './routes/collections.{-$id}'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
@@ -157,6 +158,12 @@ const CinemaChar123FilmChar125Route =
     path: '/cinema/{-$film}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CollectionsChar123IdChar125Route =
+  CollectionsChar123IdChar125RouteImport.update({
+    id: '/collections/{-$id}',
+    path: '/collections/{-$id}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DataSplatRoute = DataSplatRouteImport.update({
   id: '/data/$',
   path: '/data/$',
@@ -277,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
+  '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -319,6 +327,7 @@ export interface FileRoutesByTo {
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
+  '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -362,6 +371,7 @@ export interface FileRoutesById {
   '/api/discord': typeof ApiDiscordRoute
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
+  '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
@@ -406,6 +416,7 @@ export interface FileRouteTypes {
     | '/api/discord'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
+    | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -448,6 +459,7 @@ export interface FileRouteTypes {
     | '/api/discord'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
+    | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -490,6 +502,7 @@ export interface FileRouteTypes {
     | '/api/discord'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
+    | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
     | '/items/{-$name}'
@@ -533,6 +546,7 @@ export interface RootRouteChildren {
   ApiDiscordRoute: typeof ApiDiscordRoute
   CampaignChar123PartChar125Route: typeof CampaignChar123PartChar125Route
   CinemaChar123FilmChar125Route: typeof CinemaChar123FilmChar125Route
+  CollectionsChar123IdChar125Route: typeof CollectionsChar123IdChar125Route
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
@@ -704,6 +718,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CinemaChar123FilmChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/{-$id}': {
+      id: '/collections/{-$id}'
+      path: '/collections/{-$id}'
+      fullPath: '/collections/{-$id}'
+      preLoaderRoute: typeof CollectionsChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data/$': {
       id: '/data/$'
       path: '/data/$'
@@ -861,6 +882,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDiscordRoute: ApiDiscordRoute,
   CampaignChar123PartChar125Route: CampaignChar123PartChar125Route,
   CinemaChar123FilmChar125Route: CinemaChar123FilmChar125Route,
+  CollectionsChar123IdChar125Route: CollectionsChar123IdChar125Route,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,

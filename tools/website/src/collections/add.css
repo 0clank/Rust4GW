@@ -1,0 +1,16 @@
+.own-collections { display: grid; max-height: 40dvh; margin: 0 -16px; overflow: auto; border-block: 1px solid var(--line); }
+.own-collections li { display: flex; align-items: center; gap: 12px; padding-right: 16px; }
+.own-collections li + li { border-top: 1px solid var(--thin); }
+.own-collections button { flex: 1; display: flex; gap: 10px; min-width: 0; min-height: 40px; padding: 0 0 0 16px; font-weight: 400; text-align: left; background: none; border: 0; border-radius: 0; }
+.own-collections button > span:not(.box) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-collections small { color: var(--soft); font-size: inherit; }
+.own-collections .box { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid var(--field); border-radius: 3px; }
+.own-collections [aria-pressed="true"] .box { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.own-collections .icon { width: 12px; height: 12px; }
+.new-one { display: flex; gap: 8px; }
+.new-one input { flex: 1; min-width: 0; }
+.aside-title { padding: 10px 12px 6px; font-size: 14px; }
+
+@media (max-width: 900px) {
+  .own-collections button { min-height: 48px; }
+}

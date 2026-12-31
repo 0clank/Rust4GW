@@ -206,6 +206,25 @@ export const StarsPreview = () => (
   </div>
 );
 
+const LISTS: [name: string, of: string[]][] = [
+  ["All of Cantha", ["mesmer", "necromancer", "ritualist"]],
+  ["For beginners", ["warrior", "monk", "ranger"]],
+  ["The fastest", ["dervish", "paragon", "assassin"]],
+];
+
+/** Lists as somebody could make them. */
+export const ListsPreview = () => (
+  <div className="lists-of">
+    {LISTS.map(([name, of]) => (
+      <span key={name}>
+        <Sign of="stack" size={15} />
+        <b>{name}</b>
+        <Classes of={of} />
+      </span>
+    ))}
+  </div>
+);
+
 const TRIPS: [name: string, maps: number, time: string][] = [["Mantids", 1, "90 s"], ["Vaettirs", 3, "40 min"], ["Raptors", 1, "80 s"], ["Voltaic", 2, "16 min"]];
 
 /** Some of our bots, with a dot for each map that they go over. */

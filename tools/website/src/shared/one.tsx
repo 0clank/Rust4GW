@@ -8,6 +8,7 @@ import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
 import { readTeam, type Member } from "../build-editor/team";
+import { AddTo, InCollections } from "../collections/add";
 import { legsOfWay } from "../community/drawn";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
@@ -102,6 +103,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           <button type="button" className="button" disabled={isBusy || !team} onClick={() => void save()}>
             {one.kind === "team" ? "Save to my teams" : "Save to my ways"}
           </button>
+          {one.kind === "team" && <AddTo team={{ shared: one.id }} name={one.name} />}
           {game && way && entrance && <MakeBot game={game} way={way} entrance={entrance} seconds={secondsOf(way, entrance.back)} said={setSaid} />}
         </div>
         {(said || wrong) && <p className={wrong ? "wrong about" : "good about"}>{wrong || said}</p>}
@@ -129,6 +131,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
             )}
           </div>
         )}
+        {one.kind === "team" && <InCollections id={one.id} />}
         {one.isMine ? <TakeBack one={one} /> : user && !user.isAdmin && <Report one={one} />}
         {user?.isAdmin && <Hide one={one} hidden={(isHidden) => setOne({ ...one, isHidden })} />}
       </aside>

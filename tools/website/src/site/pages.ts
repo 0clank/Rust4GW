@@ -36,6 +36,7 @@ const ALL = [
       { key: "leaderboard", name: "Leaderboard", what: "The best teams overall, on each map and in each mission" },
       { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },
       { key: "teams", name: "Teams", what: "Whole teams of other players, with stars" },
+      { key: "collections", name: "Collections", what: "Teams put together in lists, such as one for all of Cantha" },
       { key: "campaign", name: "Campaign", what: "Every main quest and mission, step by step" },
     ],
   },

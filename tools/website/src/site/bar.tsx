@@ -25,6 +25,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   leaderboard: "podium",
   routes: "flag",
   teams: "star",
+  collections: "stack",
   campaign: "book",
   foes: "skull",
   items: "bag",
@@ -112,7 +113,10 @@ export function Bar({ at, choose, team }: BarProps) {
       <nav aria-label="Tools">
         {GROUPS.map(({ name, tools }) => (
           <div key={name} className={tools.some((it) => it.key === at) ? "site-group is-here" : "site-group"}>
-            <span>{name}</span>
+            {/* With less room the tools are below this, and open when somebody points at it or gets there with the keyboard */}
+            <span data-at={tools.find((it) => it.key === at)?.name} onClick={(event) => event.currentTarget.parentElement?.querySelector("a")?.focus()}>
+              {name}
+            </span>
             <div>
               {tools.map((it) => (
                 <a key={it.key} href={linkTo(it.key, null)} aria-current={it.key === at ? "page" : undefined}>

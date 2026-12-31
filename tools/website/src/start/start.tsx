@@ -9,7 +9,7 @@ import { lastDone, linkTo, readNow } from "../site/now";
 import { GROUPS, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { FarmPreview, GuidePreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, StoryPreview, SYMBOLS, TeamPreview, TodayPreview, TripsPreview } from "./previews";
+import { FarmPreview, GuidePreview, ListsPreview, MapPreview, PodiumPreview, RankingPreview, RoutePreview, StarsPreview, StoryPreview, SYMBOLS, TeamPreview, TodayPreview, TripsPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof GROUPS)[number]["tools"][number];
@@ -53,6 +53,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   leaderboard: () => <PodiumPreview />,
   routes: () => <TripsPreview />,
   teams: () => <StarsPreview />,
+  collections: () => <ListsPreview />,
   campaign: () => <StoryPreview />,
 };
 
