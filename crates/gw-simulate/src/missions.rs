@@ -458,6 +458,14 @@ pub(super) struct Everybody {
     pub mission: Mission,
 }
 
+impl File {
+    /// All whom nobody fights, also those who come with a team.
+    fn everybody(&self) -> impl Iterator<Item = &Person> {
+        let with_teams = self.teams.iter().flat_map(|it| &it.people);
+        self.people.iter().chain(with_teams)
+    }
+}
+
 /// The skills of the people, by their names in the wiki.
 type Skills = BTreeMap<String, SkillId>;
 
@@ -638,9 +646,15 @@ pub struct Told {
     master_below: Duration,
     expert_below: Duration,
     clock_starts: Option<String>,
+    /// What people do whom nobody fights, such as opening a door.
+    skills_of_people: BTreeSet<String>,
 }
 
 impl Told {
+    pub fn is_of_people(&self, skill: &str) -> bool {
+        self.skills_of_people.contains(skill)
+    }
+
     // https://wiki.guildwars.com/wiki/Mission#Rewards: Factions counts the time
     pub fn reward(&self, time: Duration) -> &'static str {
         match time {
@@ -870,6 +884,7 @@ pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
                 master_below: Duration::from_secs(rewards.master_below),
                 expert_below: Duration::from_secs(rewards.expert_below),
                 clock_starts: file.clock_starts.clone(),
+                skills_of_people: file.everybody().flat_map(|it| it.skills.clone()).collect(),
             },
             file,
         }
@@ -1004,6 +1019,9 @@ impl Loader<'_> {
                 }
             }
         }
+        // What they do is up to the steps, so it is not missing
+        let of_people = known.told.skills_of_people.iter();
+        of_people.for_each(|name| drop(self.missing.remove(name)));
         let mut skills = Skills::new();
         let people = file.people.iter();
         let people = people.map(|it| self.person(it, &mut skills));
@@ -1102,8 +1120,7 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             _ => None,
         })
         .collect();
-    let with_teams = || file.teams.iter().flat_map(|it| &it.people);
-    let people = || file.people.iter().chain(with_teams());
+    let people = || file.everybody();
     let has_skill =
         |who: &str, skill: &String| people().any(|it| it.name == *who && it.skills.contains(skill));
     let needs = file.steps.iter().flat_map(|it| &it.needs);

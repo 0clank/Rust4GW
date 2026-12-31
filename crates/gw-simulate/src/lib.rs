@@ -579,7 +579,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         out.push_str("Skills used in the last run:\n");
         for ((who, skill), times) in &last.skills {
-            let _ = writeln!(out, "  {who}: {} {times}", skill_name(*skill));
+            let name = skill_name(*skill);
+            let of_people = map
+                .mission
+                .as_ref()
+                .is_some_and(|(it, _)| it.is_of_people(name));
+            let who = if of_people { "people" } else { *who };
+            let _ = writeln!(out, "  {who}: {name} {times}");
         }
     }
     if !loader.missing.is_empty() {
