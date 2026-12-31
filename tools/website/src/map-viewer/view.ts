@@ -536,23 +536,29 @@ export class View {
   }
 
   private drawMarks(zoom: number) {
+    const { pen } = this;
     if (this.isOverview) this.dots();
     const together = this.isOverview ? [] : this.groups();
-    // Their color would mix with those of a heatmap
+    // On a heatmap only what has to do with fights stands out. Where many people live, they would hide all of it, and colors would mix
     if (!this.paint) for (const group of together) this.outline(group);
     if (this.shown.has("patrols") && !this.isOverview) {
-      for (const npc of this.npcs()) this.patrol(npc.patrol, `color-mix(in srgb, ${lookOf(npc.kind).color} 50%, white)`);
+      if (!this.paint) for (const npc of this.npcs()) this.patrol(npc.patrol, `color-mix(in srgb, ${lookOf(npc.kind).color} 50%, white)`);
       for (const group of together) this.patrol(group.patrol, COLORS.foes);
     }
     const marks = this.marks();
     const [outposts, others] = [marks.filter(({ kind }) => kind === "outpost"), marks.filter(({ kind }) => kind !== "outpost")];
-    for (const place of others) this.mark(place);
+    const isFaint = ({ kind }: Place) => this.paint !== null && (kind === "npc" || kind === "animal" || kind === "note");
+    pen.save();
+    pen.globalAlpha = 0.25;
+    for (const place of others.filter(isFaint)) this.mark(place);
+    pen.restore();
+    for (const place of others.filter((it) => !isFaint(it))) this.mark(place);
     for (const group of together) this.drawAmbushes(group);
     // There are few of them, and many foes around them
     for (const place of outposts) this.mark(place);
     if (this.chosen) this.ring(this.chosen);
     if (this.chosen?.kind === "foe" || this.chosen?.kind === "group") this.cameFrom(this.chosen);
-    this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
+    this.labels(marks.filter((it) => this.isSeen(it.at) && !isFaint(it)), together.filter((group) => this.isSeen(group)));
     this.drawn(zoom);
   }
 
