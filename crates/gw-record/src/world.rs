@@ -69,6 +69,8 @@ const EDGE_OF_SIGHT: f32 = 4_000.0;
 const SPIRIT_ATTACK: &str = "(attack)";
 /// Nobody uses the same skill twice in so many milliseconds.
 const TWICE: u64 = 500;
+/// A look at who casts comes up to so many milliseconds after the message about it: 28,400 of 28,450 recorded ones did.
+const LATE_LOOK: u64 = 2_000;
 /// A foe that appears so many milliseconds after the death of another one, and this close to it, comes because of that. In nine
 /// recordings 25 did within 4.7 s, and none of the others less than 5.2 s after a death near it.
 const NEXT_WAVE: u64 = 5_000;
@@ -1723,11 +1725,14 @@ impl Stay {
                 value,
                 ..
             } => match id {
-                FightMessage::INSTANT_SKILL => {
+                // Onslaught and others with a very short time to cast are over before a look can see them
+                FightMessage::INSTANT_SKILL
+                | FightMessage::ATTACK_SKILL_STARTED
+                | FightMessage::SKILL_STARTED => {
                     let skill = value as u32;
                     let info = gw_data::skills::info(SkillId(skill));
                     let name = info.map(|skill| skill.name.to_owned());
-                    self.hears_cast(t, agent, skill, name);
+                    self.hears_cast(t, agent, (skill, name), TWICE);
                 }
                 // Older recordings have the one who was attacked first
                 FightMessage::ATTACK_FAILED => {
@@ -1742,7 +1747,9 @@ impl Stay {
                 _ => {}
             },
             What::Ground(ground) => self.ground = Some(ground),
-            What::Casts { agent, skill, name } => self.hears_cast(t, agent, skill, name),
+            What::Casts { agent, skill, name } => {
+                self.hears_cast(t, agent, (skill, name), LATE_LOOK);
+            }
             What::Died { agent } => {
                 if let Some(foe) = self.in_sight.get_mut(&agent)
                     && !foe.is_dead
@@ -1829,15 +1836,17 @@ impl Stay {
         }
     }
 
-    fn hears_cast(&mut self, t: u64, agent: u32, skill: u32, name: Option<String>) {
+    /// Nobody uses the same skill again within `soon`.
+    fn hears_cast(&mut self, t: u64, agent: u32, (skill, name): (u32, Option<String>), soon: u64) {
         let Some(foe) = self.in_sight.get_mut(&agent) else {
             return;
         };
-        let before = foe.used.insert(skill, t);
-        // Some without casting time are told of twice
-        if before.is_some_and(|before| t - before < TWICE) {
+        // Some without casting time are told of twice. The time stays that of the beginning
+        let before = foe.used.get(&skill).copied();
+        if before.is_some_and(|before| t - before < soon) {
             return;
         }
+        foe.used.insert(skill, t);
         let kind = foe.kind;
         if name
             .as_deref()

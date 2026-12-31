@@ -68,6 +68,7 @@ pub enum Told {
 
 impl FightMessage {
     pub const ATTACK_STOPPED: u32 = 3;
+    pub const ATTACK_STARTED: u32 = 4;
     pub const DAMAGE: u32 = 16;
     pub const CRITICAL: u32 = 17;
     /// An attack that was blocked or missed, or had something in its way. The value tells which of them, see [`Self::IN_THE_WAY`].
@@ -79,6 +80,10 @@ impl FightMessage {
     pub const ARMOR_IGNORING: u32 = 55;
     /// Somebody has used a skill without casting time. The value is the number of the skill.
     pub const INSTANT_SKILL: u32 = 48;
+    /// The value is the number of the skill, here and in the next one.
+    pub const ATTACK_SKILL_STARTED: u32 = 50;
+    /// Also a skill that is not an attack and takes time to cast.
+    pub const SKILL_STARTED: u32 = 60;
 
     /// Whether health was changed. Energy comes as a hit too.
     pub fn is_health(&self) -> bool {
@@ -91,7 +96,7 @@ impl FightMessage {
         Some(match self.id {
             1 => "attack_finished",
             Self::ATTACK_STOPPED => "attack_stopped",
-            4 => "attack_started",
+            Self::ATTACK_STARTED => "attack_started",
             6 => "effect_added",
             7 => "effect_removed",
             8 => "disabled",
@@ -113,13 +118,13 @@ impl FightMessage {
             46 => "attack_skill_finished",
             Self::INSTANT_SKILL => "instant_skill",
             49 => "attack_skill_stopped",
-            50 => "attack_skill_started",
+            Self::ATTACK_SKILL_STARTED => "attack_skill_started",
             52 => "energy_gained",
             // Also heals and life that is stolen
             Self::ARMOR_IGNORING => "armor_ignoring",
             58 => "skill_finished",
             59 => "skill_stopped",
-            60 => "skill_started",
+            Self::SKILL_STARTED => "skill_started",
             61 => "cast_time",
             62 => "energy_spent",
             63 => "knocked_down",

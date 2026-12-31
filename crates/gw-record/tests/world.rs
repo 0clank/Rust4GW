@@ -1242,6 +1242,31 @@ fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
     assert_eq!(numbers.critical_damage, counts(&[("16", 1)]));
 }
 
+/// Seen in Ice Cliff Chasms: Chilling Wisps used Onslaught ten times, which takes a quarter of a second, and no look saw it.
+#[test]
+fn a_skill_that_is_over_at_once_is_known_by_its_message() {
+    let home = Home::new("quick");
+    let told = |t: u64, id: u32, skill: u32| {
+        format!(r#"{{"t":{t},"is":"told","agent":7,"id":{id},"value":{skill},"ago":5}}"#)
+    };
+    let lines = [
+        ARRIVED.to_owned(),
+        foe(1000, 7, 4219, r#""x":500,"y":0,"hp":100"#),
+        told(2000, 60, 1754),
+        told(4000, 50, 332),
+        // The look that sees the same one comes later
+        told(6000, 60, 105),
+        r#"{"t":6700,"is":"casts","agent":7,"skill":105,"name":"Deathly Swarm"}"#.to_owned(),
+        told(9000, 60, 105),
+    ];
+    home.add(1, &lines.join("\n"));
+    let skills = home.foes()[0].stats[0].skills.clone();
+    let times: Vec<_> = skills.iter().map(|(id, used)| (*id, used.times)).collect();
+    assert_eq!(times, [(105, 2), (332, 1), (1754, 1)]);
+    assert_eq!(skills[&1754].name.as_deref(), Some("Onslaught"));
+    assert_eq!(skills[&105].again_after, Some(3.0));
+}
+
 /// Seen in a real run: `Ratsu`, who is only there for a quest, gave its name to all assassins of the map.
 #[test]
 fn a_foe_that_the_area_lists_wins_over_one_that_is_seldom_there() {
