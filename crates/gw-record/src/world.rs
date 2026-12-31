@@ -25,6 +25,7 @@ mod animals;
 mod areas;
 mod armor;
 mod basics;
+mod blows;
 mod db;
 mod facts;
 mod foes;
@@ -46,6 +47,7 @@ mod wiki_npcs;
 pub use allies::{Ally, allies};
 pub use armor::{SeenArmor, armor};
 pub use basics::{Basics, Blessing, Unmet};
+use blows::{Blow, Summoned};
 use db::Said;
 pub use db::{KeptOpen, keep_open};
 pub use facts::{Question, facts};
@@ -186,6 +188,8 @@ pub struct Numbers {
     pub noticed_at: Counts,
     /// How its attacks on anybody ended: `hit`, `critical`, `failed` or `stopped`. Failed are those that were blocked or missed.
     pub attacks: Counts,
+    /// Points that spirits and minions lost by its normal hits, as if they had 60 armor. Attack skills do not count.
+    pub plain_damage: Counts,
     /// Points that the player lost by its normal hits. They depend on the armor and the effects at that moment.
     pub damage: Counts,
     pub critical_damage: Counts,
@@ -338,6 +342,8 @@ struct Stay {
     places: BTreeMap<u32, Place>,
     /// Those in sight now, by agent.
     in_sight: BTreeMap<u32, Seen>,
+    /// Spirits and minions of the party.
+    summoned: BTreeMap<u32, Summoned>,
     /// Whether the recording has the numbers of everybody. Older ones do not.
     has_stats: bool,
     /// Agent and model of all animals so far. One that was attacked can come back as a foe.
@@ -387,6 +393,7 @@ struct Seen {
     /// What was counted already, so that each foe counts once.
     counted: BTreeSet<String>,
     used: BTreeMap<u32, u64>,
+    blow: Option<Blow>,
 }
 
 /// A foe that runs far away from the party. Only later it is clear whether that belongs to its patrol or leads to a fight.
@@ -1586,6 +1593,7 @@ impl Stay {
             party: BTreeSet::new(),
             places: BTreeMap::new(),
             in_sight: BTreeMap::new(),
+            summoned: BTreeMap::new(),
             has_stats: false,
             animals: BTreeSet::new(),
             all: BTreeSet::new(),
@@ -1656,6 +1664,7 @@ impl Stay {
                 self.places.remove(&agent);
                 self.in_sight.remove(&agent);
                 self.party.remove(&agent);
+                self.summoned.remove(&agent);
                 match side {
                     Side::Me => {
                         self.me = Some(agent);
@@ -1689,8 +1698,12 @@ impl Stay {
                     // Some do not attack, such as those of a ranger, and the game can have the same one as a foe
                     Side::Spirit => {
                         self.spirits.insert(model);
+                        self.summoned.insert(agent, Summoned::spirit(level));
                     }
-                    Side::Minion | Side::Npc => {}
+                    Side::Minion => {
+                        self.summoned.insert(agent, Summoned::minion(level));
+                    }
+                    Side::Npc => {}
                 }
             }
             What::Name { agent, name } => {
@@ -1715,9 +1728,10 @@ impl Stay {
                 agent,
                 by,
                 id,
+                part,
                 points,
                 ..
-            } => self.hears_hit(agent, by, id, points),
+            } => self.hears_hit((agent, by), id, part, points),
             What::Told {
                 agent,
                 target,
@@ -1725,6 +1739,7 @@ impl Stay {
                 value,
                 ..
             } => match id {
+                FightMessage::ATTACK_STARTED => self.begins(agent, target, true),
                 // Onslaught and others with a very short time to cast are over before a look can see them
                 FightMessage::INSTANT_SKILL
                 | FightMessage::ATTACK_SKILL_STARTED
@@ -1732,6 +1747,8 @@ impl Stay {
                     let skill = value as u32;
                     let info = gw_data::skills::info(SkillId(skill));
                     let name = info.map(|skill| skill.name.to_owned());
+                    let is_attack = id == FightMessage::ATTACK_SKILL_STARTED;
+                    self.begins(agent, target.filter(|_| is_attack), false);
                     self.hears_cast(t, agent, (skill, name), TWICE);
                 }
                 // Older recordings have the one who was attacked first
@@ -1772,6 +1789,7 @@ impl Stay {
             What::Places { all } => self.hears_places(t, all),
             What::Gone { agents } => {
                 for agent in agents {
+                    self.summoned.remove(&agent);
                     self.places.remove(&agent);
                     self.in_sight.remove(&agent);
                 }
@@ -1807,32 +1825,6 @@ impl Stay {
             if is_first {
                 count(counts, value);
             }
-        }
-    }
-
-    /// Only what weapons do. Skills that ignore armor are told in another way.
-    fn hears_hit(&mut self, agent: u32, by: u32, id: u32, points: Option<i32>) {
-        let is_critical = id == FightMessage::CRITICAL;
-        if !is_critical && id != FightMessage::DAMAGE {
-            return;
-        }
-        self.ends_attack(by, if is_critical { "critical" } else { "hit" });
-        let is_me = self.me == Some(agent);
-        if let Some(foe) = self.in_sight.get(&by).filter(|_| is_me)
-            && let Some(points) = points
-        {
-            let numbers = self.numbers(foe.kind);
-            let damage = match is_critical {
-                true => &mut numbers.critical_damage,
-                false => &mut numbers.damage,
-            };
-            count(damage, -points);
-        }
-    }
-
-    fn ends_attack(&mut self, foe: u32, how: &str) {
-        if let Some(foe) = self.in_sight.get(&foe) {
-            count(&mut self.numbers(foe.kind).attacks, how);
         }
     }
 

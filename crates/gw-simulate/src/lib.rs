@@ -1520,7 +1520,7 @@ impl<'a> Loader<'a> {
             for other in others {
                 let theirs = self.numbers_of(other);
                 // Mantid Monitors of level 1 have weak claws and no rank with them, and those of level 17 have one
-                let is_alike = weapons::is_fighter(&theirs) == weapons::is_fighter(&stats);
+                let is_alike = weapons::has_rank(&theirs) == weapons::has_rank(&stats);
                 let found = weapons::items_of_foe(&theirs, own, number);
                 if !found.is_empty() && (is_alike || found.iter().all(|it| it.kind().is_some())) {
                     items = found;
@@ -1587,7 +1587,7 @@ impl<'a> Loader<'a> {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
         // The rank of its weapon is that of its attack skills: the greatest hits of 13 recorded kinds on spirits fit 19 or 20
-        let rank_with_it = |name: &str| if weapon.has_rank { rank(name) } else { 0 };
+        let rank_with_it = |name: &str| if weapon.is_weak { 0 } else { rank(name) };
         fighter = weapon.of_fighter(fighter, rank_with_it);
         if weapon.is_held {
             fighter = fighter.ignores_armor(ARMOR_IGNORED_BY_FOES);

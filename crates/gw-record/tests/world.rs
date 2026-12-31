@@ -1215,12 +1215,22 @@ fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
             r#"{{"t":2000,"is":"told","agent":{agent},"target":{target},"id":{id},"value":0,"ago":5}}"#
         )
     };
+    let attack = told(7, 1, 4);
     let lines = [
         ARRIVED.to_owned(),
         foe(1000, 7, 4219, r#""x":500,"y":0,"hp":100"#),
+        attack.clone(),
         hit(7, 16, -6),
+        // Of a spell, because nobody began to attack since the last one
+        hit(7, 16, -90),
+        attack.clone(),
         hit(7, 16, -6),
+        attack.clone(),
         hit(7, 17, -16),
+        // It uses a skill instead, and what hits then is that
+        attack,
+        told(7, 1, 60),
+        hit(7, 16, -90),
         // Of a skill that ignores armor, and of somebody who is no foe
         hit(7, 55, -90),
         hit(1, 16, -5),
@@ -1240,6 +1250,46 @@ fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
     assert_eq!(numbers.attacks, attacks);
     assert_eq!(numbers.damage, counts(&[("6", 2)]));
     assert_eq!(numbers.critical_damage, counts(&[("16", 1)]));
+}
+
+/// Spirits have 6 armor for each level, so 100 on one of level 15 is 168 on 60 armor.
+#[test]
+fn plain_hits_on_spirits_and_minions_tell_how_hard_a_foe_hits() {
+    let home = Home::new("plain");
+    let seen = |agent: u32, side: &str, level: u8| {
+        format!(
+            r#"{{"t":1500,"is":"seen","agent":{agent},"side":"{side}","model":4280,"level":{level},"boss":false}}"#
+        )
+    };
+    let told = |target: u32, id: u32| {
+        format!(
+            r#"{{"t":2000,"is":"told","agent":7,"target":{target},"id":{id},"value":0,"ago":5}}"#
+        )
+    };
+    let hit = |agent: u32, id: u32, part: f32| {
+        format!(r#"{{"t":2000,"is":"hit","agent":{agent},"by":7,"id":{id},"part":{part},"ago":5}}"#)
+    };
+    let lines = [
+        ARRIVED.to_owned(),
+        foe(1000, 7, 4219, r#""x":500,"y":0,"hp":100"#),
+        seen(50, "spirit", 15),
+        seen(51, "minion", 20),
+        // A fifth of 450 health
+        told(50, 4),
+        hit(50, 16, -0.2),
+        told(51, 4),
+        hit(51, 16, -0.1),
+        // Critical ones and attack skills say nothing about it
+        told(51, 4),
+        hit(51, 17, -0.1),
+        told(51, 50),
+        hit(51, 16, -0.1),
+    ];
+    home.add(1, &lines.join("\n"));
+    let numbers = home.foes()[0].stats[0].clone();
+    let expected = [("151".to_owned(), 1), ("48".to_owned(), 1)];
+    assert_eq!(numbers.plain_damage, expected.into());
+    assert_eq!(numbers.attacks["hit"], 3);
 }
 
 /// Seen in Ice Cliff Chasms: Chilling Wisps used Onslaught ten times, which takes a quarter of a second, and no look saw it.
@@ -2169,7 +2219,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE seen_run_drop; DROP TABLE seen_run; DROP TABLE wiki_picture; DROP TABLE wiki_drop; DROP TABLE wiki_item; DROP TABLE foe_army; DROP TABLE character_level; DROP TABLE attribute_cost; DROP TABLE title_rank; DROP TABLE blessing; DROP TABLE weapon_attribute; DELETE FROM rule WHERE name IN ('energy_of_energy_storage', 'highest_rank', 'damage_without_the_ranks_divided_by'); ALTER TABLE weapon DROP COLUMN energy_without_the_ranks; DROP TABLE numbers_only; DROP TABLE spawn_speed; ALTER TABLE spawn_group DROP COLUMN watched; DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE evolution; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE seen_run_drop; DROP TABLE seen_run; DROP TABLE wiki_picture; DROP TABLE wiki_drop; DROP TABLE wiki_item; DROP TABLE foe_army; DROP TABLE character_level; DROP TABLE attribute_cost; DROP TABLE title_rank; DROP TABLE blessing; DROP TABLE weapon_attribute; DELETE FROM rule WHERE name IN ('energy_of_energy_storage', 'highest_rank', 'damage_without_the_ranks_divided_by'); ALTER TABLE weapon DROP COLUMN energy_without_the_ranks; DROP TABLE numbers_only; DROP TABLE spawn_speed; ALTER TABLE spawn_group DROP COLUMN watched; DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player', 'plain_damage'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE evolution; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

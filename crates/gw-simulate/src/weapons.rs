@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use gw_core::{Profession, range};
+use gw_core::{Profession, math, range};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
 use gw_record::world::{self, Held, Numbers, SeenBuild, Skill, WeaponNumbers};
@@ -20,11 +20,11 @@ const HARDER_IN_HARD_MODE: u32 = 5;
 /// Foes do not hold the best weapons. The wiki has nothing about it. In percent of the damage of the best one of its type: 19 weapons
 /// of foes in recordings had 88 to 97, and the greatest hits of others fit 79 to 100 with the ranks that the wiki lists for them.
 const DAMAGE_OF_HELD: (u32, u32) = (82, 98);
-/// Creatures that fight without a weapon can have a rank with it or not. Those that have one hit critically in 6 to 40% of their
-/// recorded attacks, and the others in 0 to 3%, with 1 to 5 points on spirits.
-const CRITICALS_OF_FIGHTERS: f32 = 0.045;
+/// Creatures that fight without a weapon can have a rank with it or not. Those that have one hit critically in 16 to 83% of their
+/// recorded attacks, and the others in 0 to 12%.
+const CRITICALS_OF_FIGHTERS: f32 = 0.14;
 /// So many hits have to be recorded to tell that.
-const ENOUGH_HITS: u32 = 20;
+const ENOUGH_HITS: u32 = 12;
 
 /// Way per second of what necromancers without a weapon shoot, in all 386 recorded shots of nine kinds. All 3,000 of other creatures
 /// were as fast as those of wands.
@@ -59,8 +59,8 @@ pub struct Weapon {
     pub attribute: Option<String>,
     /// Not claws, teeth and the like.
     pub is_held: bool,
-    /// Some creatures have none for their claws, and are weak with them.
-    pub has_rank: bool,
+    /// Some creatures have no rank with their claws, and hit as if they had learned nothing.
+    pub is_weak: bool,
     /// Way per second of what it shoots.
     shot_speed: Option<f32>,
     /// Its shots fly farther from above, and less far from below.
@@ -89,7 +89,7 @@ impl Weapon {
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
             is_held: true,
-            has_rank: true,
+            is_weak: false,
             shot_speed: shot_speed(name),
             // https://wiki.guildwars.com/wiki/Z-axis
             goes_by_height: !matches!(name, "wand" | "staff"),
@@ -112,7 +112,7 @@ impl Weapon {
     }
 
     pub fn in_hard_mode(mut self) -> Self {
-        if self.has_rank {
+        if !self.is_weak {
             let (least, most) = self.best;
             self.harder = Some((least + HARDER_IN_HARD_MODE, most + HARDER_IN_HARD_MODE));
         }
@@ -337,11 +337,29 @@ pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32, without_rank: u
 }
 
 /// If creatures have a rank with their own weapon, as critical hits show it. `None` if there are too few hits to tell.
-pub fn is_fighter(stats: &[&Numbers]) -> Option<bool> {
+pub fn has_rank(stats: &[&Numbers]) -> Option<bool> {
     let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
     let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
     let all = hits + criticals;
     (all >= ENOUGH_HITS).then_some(criticals as f32 / all as f32 > CRITICALS_OF_FIGHTERS)
+}
+
+/// Whether creatures without a rank hit by their level, as wands and staves do, and not as if they had rank 0. That makes 3 for each
+/// level or nothing, so they are told apart in the middle. Their claws do `least` to `most` damage.
+// The wiki only has that wands and staves go by the level. Recorded on 60 armor: Frozen Elementals did 36 points, Stonewolves 28 and foes
+// of the same level with wands 14 to 35, but Mantid Monitors 4 and three kinds of Shiro'ken 2 to 4
+fn goes_by_level(stats: &[&Numbers], (least, most): (u32, u32)) -> bool {
+    let (mut points, mut in_the_middle) = (0.0, 0.0);
+    for numbers in stats {
+        let harder = if numbers.hard { HARDER_IN_HARD_MODE } else { 0 };
+        let usual = (least + most) as f32 / 2.0 + harder as f32;
+        let strength = 1.5 * f32::from(numbers.level);
+        for (on_usual_armor, count) in &numbers.plain_damage {
+            points += on_usual_armor.parse().unwrap_or(0.0) * *count as f32;
+            in_the_middle += usual * math::powf(2.0, (strength - 60.0) / 40.0) * *count as f32;
+        }
+    }
+    points > in_the_middle
 }
 
 /// What claws, teeth and the like do: numbers as those of [`Held::own_damage`], and what the best weapon of the type does. `is_item`:
@@ -428,13 +446,16 @@ pub fn of_foe(
             weapon.reach = REACH_OF_OWN_WEAPON;
             weapon.goes_by_height = true;
         }
-        let is_fighter = is_fighter(stats);
-        weapon.has_rank = is_fighter.unwrap_or(true);
+        let has_rank = has_rank(stats);
+        let has_none = has_rank == Some(false);
         let attribute = weapon.attribute.take();
-        weapon.attribute = attribute.or_else(|| Some(OWN_WEAPON.to_owned()));
-        if is_fighter.is_some() {
+        if !(has_none && goes_by_level(stats, weapon.damage)) {
+            weapon.is_weak = has_none;
+            weapon.attribute = attribute.or_else(|| Some(OWN_WEAPON.to_owned()));
+        }
+        if has_rank.is_some() {
             weapon.shot_speed = shot_speed("wand");
-            if weapon.has_rank && profession == Some(Profession::Necromancer) {
+            if has_rank == Some(true) && profession == Some(Profession::Necromancer) {
                 weapon.reach = REACH_OF_OWN_WEAPON_OF_NECROMANCERS;
                 weapon.shot_speed = Some(SHOTS_OF_OWN_WEAPON_OF_NECROMANCERS);
             }
@@ -622,7 +643,7 @@ mod tests {
     /// Kappas and Leviathan Mouths attacked from up to 1,496 and 1,474 away, and nobody with a wand or a staff from more than 1,248.
     #[test]
     fn creatures_without_a_weapon_shoot_farther_than_wands() {
-        let of = |code, profession| foe(&seen(code, "1.75", (406, 43)), profession);
+        let of = |code, profession| foe(&seen(code, "1.75", (203, 56)), profession);
         let kappa = of("512", Profession::Elementalist);
         assert_eq!((kappa.reach, kappa.goes_by_height), (1_498.0, true));
         let mouth = of("512", Profession::Ranger);
@@ -806,10 +827,35 @@ mod tests {
     /// The hits of Kappas and of Mantid Monitors, which both have no weapon.
     #[test]
     fn critical_hits_tell_which_creatures_have_a_rank_with_their_own_weapon() {
-        let kappa = foe(&seen("512", "1.75", (406, 43)), Profession::Elementalist);
-        assert!(kappa.has_rank);
-        let monitor = foe(&seen("512", "1.75", (278, 1)), Profession::Monk);
-        assert!(!monitor.has_rank);
+        let kappa = foe(&seen("512", "1.75", (203, 56)), Profession::Elementalist);
+        assert!(!kappa.is_weak && kappa.attribute.is_some());
+        let monitor = foe(&seen("512", "1.75", (307, 2)), Profession::Monk);
+        assert!(monitor.is_weak);
+    }
+
+    /// Recorded in hard mode: what Frozen Elementals and the necromancers of the Shiro'ken did to spirits and minions. Neither had a
+    /// critical hit in 25 or more.
+    #[test]
+    fn creatures_without_a_rank_hit_by_their_level_if_they_hit_hard() {
+        let of = |level, points: &[(&str, u32)]| {
+            let numbers = Numbers {
+                hard: true,
+                level,
+                plain_damage: points
+                    .iter()
+                    .map(|(points, count)| ((*points).to_owned(), *count))
+                    .collect(),
+                ..seen("512", "1.75", (25, 0))
+            };
+            foe(&numbers, Profession::Elementalist)
+        };
+        let frozen = of(26, &[("23", 6), ("35", 8), ("51", 4)]);
+        assert_eq!((frozen.is_weak, frozen.attribute.clone()), (false, None));
+        // So they do more in hard mode, as wands do
+        assert!(frozen.in_hard_mode().harder.is_some());
+        let shiroken = of(30, &[("0", 11), ("4", 3), ("6", 4)]);
+        assert!(shiroken.is_weak && shiroken.attribute.is_some());
+        assert_eq!(shiroken.in_hard_mode().harder, None);
     }
 
     /// Recorded: 386 shots of Mantid Drones, Red Yetis and other necromancers without a weapon, and 989 of elementalists.
@@ -817,13 +863,13 @@ mod tests {
     fn who_has_no_weapon_and_comes_closer_shoots_slower_than_wands() {
         /// The usual speed of the simulated game, 1,600.
         const OF_WANDS: Option<f32> = None;
-        let speed = |code, profession| foe(&seen(code, "1.75", (406, 43)), profession).shot_speed;
+        let speed = |code, profession| foe(&seen(code, "1.75", (203, 56)), profession).shot_speed;
         assert_eq!(speed("512", Profession::Necromancer), Some(1_200.0));
         assert_eq!(speed("512", Profession::Elementalist), OF_WANDS);
         assert_eq!(speed("10", Profession::Necromancer), OF_WANDS);
-        let kappa = foe(&seen("512", "1.75", (406, 43)), Profession::Elementalist);
+        let kappa = foe(&seen("512", "1.75", (203, 56)), Profession::Elementalist);
         assert_eq!(kappa.reaching(740.0).shot_speed, Some(1_200.0));
-        let staff = foe(&seen("10", "1.75", (406, 43)), Profession::Elementalist);
+        let staff = foe(&seen("10", "1.75", (203, 56)), Profession::Elementalist);
         assert_eq!(staff.reaching(740.0).shot_speed, OF_WANDS);
     }
 

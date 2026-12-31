@@ -185,7 +185,7 @@ pub(super) fn usual_health(db: &Connection, numbers: &Numbers) -> Sql<Option<u32
 
 impl Numbers {
     /// With their names in the table `measure`.
-    fn measures(&self) -> [(&'static str, &Counts); 10] {
+    fn measures(&self) -> [(&'static str, &Counts); 11] {
         [
             ("max_health", &self.max_health),
             ("attack_time", &self.attack_time),
@@ -195,12 +195,13 @@ impl Numbers {
             ("patrol_speed", &self.patrol_speed),
             ("noticed_at", &self.noticed_at),
             ("attacks", &self.attacks),
+            ("plain_damage", &self.plain_damage),
             ("damage", &self.damage),
             ("critical_damage", &self.critical_damage),
         ]
     }
 
-    pub(super) fn measures_mut(&mut self) -> [(&'static str, &mut Counts); 10] {
+    pub(super) fn measures_mut(&mut self) -> [(&'static str, &mut Counts); 11] {
         [
             ("max_health", &mut self.max_health),
             ("attack_time", &mut self.attack_time),
@@ -210,6 +211,7 @@ impl Numbers {
             ("patrol_speed", &mut self.patrol_speed),
             ("noticed_at", &mut self.noticed_at),
             ("attacks", &mut self.attacks),
+            ("plain_damage", &mut self.plain_damage),
             ("damage", &mut self.damage),
             ("critical_damage", &mut self.critical_damage),
         ]

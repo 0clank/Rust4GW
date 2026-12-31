@@ -362,6 +362,10 @@ fn show_numbers(out: &mut String, db: &Connection, kind: &Kind, numbers: &Number
         ("speed on patrol", &numbers.patrol_speed),
         ("notices at", &numbers.noticed_at),
         ("attacks ended with", &numbers.attacks),
+        (
+            "damage to spirits and minions, as if they had 60 armor",
+            &numbers.plain_damage,
+        ),
         ("damage", &numbers.damage),
         ("damage of critical hits", &numbers.critical_damage),
     ] {
