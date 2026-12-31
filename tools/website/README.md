@@ -115,7 +115,8 @@ A step for one class only is shown for this class.
 - **Where next**: of all that is left, what the chosen team clears most easily, with the fewest deaths, where a lost run is as bad as ten of them. What we
   have [measured](#measured-teams) is there at once, for vanquishes and for missions. For an own team a button plays each place 3 times and the best five
   10 times, in the browser. These runs are on the same shelf as those of the team finder, so nothing is played twice. Where only four or six can go, the
-  heroes go that did the most in the larger places. Places without recorded foes are left out, and the page says how many: `src/progress/next.ts`.
+  heroes go that did the most in the larger places. Places without recorded foes are left out, and vanquishes whose
+  foes were only met in normal mode, such as Verdant Cascades. The page says how many: `src/progress/next.ts`.
 
 ## Today
 

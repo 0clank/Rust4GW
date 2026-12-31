@@ -44,16 +44,23 @@ export interface Option {
   isOfOthers: boolean;
 }
 
-/** Which goals can be played, and which not: because nobody has recorded their foes, or only those of a part. */
+/**
+ * Which goals can be played, and which not: because nobody has recorded their foes, or only those of a part. Who records a vanquish does it in hard mode, so
+ * foes of normal mode are only what somebody met there: 58 of the 288 of Verdant Cascades. https://wiki.guildwars.com/wiki/Verdant_Cascades
+ */
 export function playable(game: Game, goals: readonly Goal[], mode: Mode): { places: { goal: Goal; place: GameMap }[]; partly: Goal[]; unknown: Goal[] } {
   const all = new Map(game.facts.maps.filter((it) => !it.farm && it.modes[mode].foes.length > 0).map((it) => [it.id, it]));
   const placeOf = (it: Goal) => all.get(it.map.id);
+  const isWhole = (it: GameMap) => !it.onlyPart && (it.isMission || !it.modes[mode].isSeenInOther);
   return {
     places: goals.flatMap((goal) => {
       const place = placeOf(goal);
-      return place && !place.onlyPart ? [{ goal, place }] : [];
+      return place && isWhole(place) ? [{ goal, place }] : [];
     }),
-    partly: goals.filter((it) => placeOf(it)?.onlyPart),
+    partly: goals.filter((it) => {
+      const place = placeOf(it);
+      return place && !isWhole(place);
+    }),
     unknown: goals.filter((it) => !placeOf(it)),
   };
 }
