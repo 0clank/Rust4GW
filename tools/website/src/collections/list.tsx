@@ -146,6 +146,10 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
           empty={failed ? `They could not be loaded. ${failed}` : "Nothing is like that. Take a filter away."}
         />
       </ListPage>
+      {/* On a phone the one beside the filters is hidden with them */}
+      <button type="button" className="button is-main new-on-phone" onClick={() => setMaking(true)}>
+        Make a collection
+      </button>
       {isMaking && <MakeOne close={() => setMaking(false)} />}
     </>
   );

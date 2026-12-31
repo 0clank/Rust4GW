@@ -69,10 +69,11 @@ function Shown({ one, maps, read }: { one: Collection; maps: readonly MapOf[]; r
     <section className="pane">
       <div className="head">
         <h1>{one.name}</h1>
-        <span className="last quiet">{one.by === null ? "our own" : count(one.teams.length, "team")}</span>
+        {one.by === null && <span className="last quiet">our own</span>}
       </div>
       <p className="about">
-        {count(one.teams.length, "team")} by <b>{one.by ?? "Rust4GW"}</b>.{one.changedAt !== null && ` Changed ${dayOf(one.changedAt)}, saved by ${count(one.saved, "person", "people")}.`}
+        {count(one.teams.length, "team")} by <b>{one.by ?? "Rust4GW"}</b>.{one.changedAt !== null && ` Changed ${dayOf(one.changedAt)}${one.saved > 0 ? `, saved by ${count(one.saved, "person", "people")}` : ""}.`}
+        {one.missing.length > 0 && ` There is none yet for ${one.missing.length} more, which are named below.`}
       </p>
       {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
       {one.note && <p className="note-text">{one.note}</p>}
@@ -256,7 +257,7 @@ function AddShared({ one, maps, added }: { one: Collection; maps: readonly MapOf
           ))}
         </ul>
       )}
-      {all && found.length === 0 && <p className="quiet about">{words.length > 0 ? "No shared team is like that." : "All shared teams are in it."}</p>}
+      {all && found.length === 0 && <p className="quiet about">{words.length > 0 ? "No other shared team is like that." : "All shared teams are in it."}</p>}
       {wrong && <p className="wrong about">{wrong}</p>}
       <p className="quiet about">
         The best teams of each map are on the <a href="/leaderboard/maps">leaderboards</a>. Click on one, and then on "Add to a collection".

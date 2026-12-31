@@ -1,4 +1,5 @@
 .new-collection { width: 100%; min-height: 34px; }
+.new-on-phone { display: none; }
 
 .shared-one.is-collection { grid-template-columns: minmax(0, 860px) minmax(0, 280px); }
 .is-collection .note-text { max-width: 76ch; }
@@ -49,6 +50,8 @@
 .add-shared small { color: var(--soft); font-size: inherit; }
 
 @media (max-width: 900px) {
+  .note:has(.new-collection) { display: none; }
+  .new-on-phone { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; width: calc(100% - 20px); margin: 8px 10px; min-height: 48px; }
   .shared-one.is-collection { grid-template-columns: minmax(0, 1fr); }
   .line-of > button.bare { grid-template-columns: 22px minmax(0, 1fr) auto 16px; gap: 2px 10px; min-height: 60px; padding: 8px 12px; }
   .line-of > button.bare::before { grid-row: 1 / 3; }
