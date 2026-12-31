@@ -159,6 +159,44 @@ export const report = pgTable(
   (it) => [primaryKey({ columns: [it.sharedId, it.userId] }), index("report_of_user").on(it.userId)],
 );
 
+/** Whether a team worked for somebody in the game, in one place, and what they say about it. */
+export const comment = pgTable(
+  "comment",
+  {
+    id: text("id").primaryKey(),
+    userId: ofUser(),
+    /** What `idOfTeam` of server/leaderboard.ts calls the team. */
+    teamId: text("team_id").notNull(),
+    /** Whose page it was written on, and the key of a known team. With them it is found again after the team has changed. */
+    sharedId: text("shared_id").references(() => shared.id, { onDelete: "cascade" }),
+    known: text("known"),
+    /** The name of a farm, or the number of the map. */
+    place: text("place").notNull(),
+    map: integer("map").notNull(),
+    mode: text("mode").notNull(),
+    worked: boolean("worked").notNull(),
+    /** Empty for those who only say whether it worked. */
+    words: text("words").notNull(),
+    /** An admin has taken it away. Then only who wrote it still sees it. */
+    isHidden: boolean("is_hidden").default(false).notNull(),
+    changedAt: time("changed_at").defaultNow().notNull(),
+  },
+  (it) => [uniqueIndex("comment_once").on(it.userId, it.teamId, it.place, it.mode), index("comment_team").on(it.teamId), index("comment_shared").on(it.sharedId)],
+);
+
+/** Somebody thinks that an admin should look at this comment. */
+export const commentReport = pgTable(
+  "comment_report",
+  {
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => comment.id, { onDelete: "cascade" }),
+    userId: ofUser(),
+    createdAt: time("created_at").defaultNow().notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.commentId, it.userId] }), index("comment_report_of_user").on(it.userId)],
+);
+
 /** A team that visitors have simulated, without any name. */
 export const tested = pgTable("tested", {
   /** Made of how it plays, so that the same team is only here once. */

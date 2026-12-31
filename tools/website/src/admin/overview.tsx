@@ -30,7 +30,7 @@ export function OverviewPart() {
 }
 
 function Shown({ of, span, choose }: { of: Overview; span: Span; choose: (span: Span) => void }) {
-  const { users, stored, shared, recordings, simulation, server } = of;
+  const { users, stored, shared, comments, recordings, simulation, server } = of;
   const measures = Object.entries(MEASURES) as [Measure, (typeof MEASURES)[Measure]][];
   return (
     <>
@@ -40,6 +40,7 @@ function Shown({ of, span, choose }: { of: Overview; span: Span; choose: (span: 
         <Tile name="Here in the last 7 days" value={amount(users.active)} about={users.all > 0 ? `${Math.round((users.active / users.all) * 100)}% of all accounts` : "nobody yet"} />
         <Tile name="Saved teams and routes" value={amount(stored.teams + stored.ways)} about={`${count(stored.teams, "team")}, ${count(stored.ways, "route")}`} />
         <Tile name="Shared with everybody" value={amount(shared.all)} about={`${amount(shared.hidden)} hidden`} />
+        <Tile name="Comments on teams" value={amount(comments.all)} about={`${amount(comments.hidden)} hidden`} />
         <Tile name="Simulated runs" value={amount(simulation.runs)} about={`of ${count(simulation.teams, "team")}`} />
       </ul>
       <div className="admin-row">
@@ -180,12 +181,13 @@ function Checks({ of: { same, different, failed }, waiting }: { of: Overview["si
 }
 
 /** What an admin should look at. Nothing of this stops the website. */
-function ToDo({ of: { shared, recordings, server, has } }: { of: Overview }) {
+function ToDo({ of: { shared, comments, recordings, server, has } }: { of: Overview }) {
   const isOld = !server.backup || Date.now() - server.backup.at > 2 * DAY;
   const all: { key: string; isBad: boolean; text: ReactNode }[] = [
     ...(shared.reported > 0
       ? [{ key: "reports", isBad: true, text: <><a href="/admin/reports">{count(shared.reported, "shared team or route was", "shared teams or routes were")} reported</a>, and somebody should look at it.</> }]
       : []),
+    ...(comments.reported > 0 ? [{ key: "comments", isBad: true, text: <><a href="/admin/reports">{count(comments.reported, "comment was", "comments were")} reported</a>, and somebody should look at it.</> }] : []),
     ...(recordings.waiting > 0 ? [{ key: "recordings", isBad: false, text: <><a href="/admin/recordings">{count(recordings.waiting, "recording")}</a> can go into the database of the game.</> }] : []),
     ...(isOld ? [{ key: "backup", isBad: true, text: server.backup ? `The last backup is ${lasting(Date.now() - server.backup.at)} old. Look at the log of the container "backup".` : "There is no backup of the database yet. The first one is made a minute after the start." }] : []),
     ...(has.discord ? [] : [{ key: "discord", isBad: false, text: "Nobody can sign in with Discord yet. Coolify needs DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET for that." }]),

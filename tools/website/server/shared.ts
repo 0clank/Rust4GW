@@ -8,7 +8,7 @@ import { readTeam, type Team } from "../src/build-editor/team.ts";
 import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
 import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
 import type { Who } from "./auth.ts";
-import { idOfTeam, teamIn } from "./leaderboard.ts";
+import { idOfTeam } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
 import { isShown } from "./store/shown.ts";
 import { rating, report, shared, user } from "./store/tables.ts";
@@ -31,14 +31,14 @@ export const rated = idOnly.extend({ stars: z.number().int().min(1).max(5).nulla
 export const reported = idOnly.extend({ why: z.string().trim().min(3).max(MOST_WHY) });
 
 /** Letters that cannot be seen, and those that turn the direction of a text around. */
-const clean = (text: string) => text.replace(/[^\P{C}\n]/gu, "").trim();
+export const clean = (text: string) => text.replace(/[^\P{C}\n]/gu, "").trim();
 const lineOf = (text: string) => clean(text).replace(/\s+/g, " ").slice(0, MOST_NAME);
 
 /** Postgres cannot store this letter in JSON. */
 const withoutNull = (value: unknown): unknown => JSON.parse(JSON.stringify(value), (_, it: unknown) => (typeof it === "string" ? it.replaceAll("\0", "") : it));
 
 const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
-const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+export const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
 
 /** What the tools can read of it, or `null`. Everything that they do not know is gone afterwards. */
 function readContent(game: Game, kind: SharedKind, value: unknown): { content: Team | Way; team: Team } | null {
@@ -59,7 +59,6 @@ export async function share(store: Store, game: Game, me: string, { kind, conten
   const name = lineOf(content.name);
   if (!name) throw new Error("It needs a name.");
   const { map, mode } = content;
-  const playing = kind === "team" ? teamIn(game, { map, farm: team.farm, mode }, team) : null;
   const row = {
     kind,
     name,
@@ -68,7 +67,7 @@ export async function share(store: Store, game: Game, me: string, { kind, conten
     map,
     mode,
     classes: team.members.map((it) => it.profession),
-    teamId: playing && idOfTeam(playing),
+    teamId: kind === "team" ? idOfTeam(team) : null,
     changedAt: new Date(),
   };
   return store.transaction(async (work) => {
@@ -145,7 +144,7 @@ export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, 
 /** One of them, or `null` if it is not there for the one who asks. */
 export async function oneShared(store: Store, id: string, me: Who | null): Promise<SharedOne | null> {
   const [row] = await store
-    .select({ ...ROW, note: shared.note, content: shared.content, isHidden: sql<boolean>`not (${isShown})` })
+    .select({ ...ROW, note: shared.note, content: shared.content, teamId: shared.teamId, isHidden: sql<boolean>`not (${isShown})` })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .leftJoin(rating, eq(rating.sharedId, shared.id))
@@ -154,7 +153,9 @@ export async function oneShared(store: Store, id: string, me: Who | null): Promi
   if (!row || (row.isHidden && row.userId !== me?.id && !me?.isAdmin)) return null;
   const [own] = me ? await store.select({ stars: rating.stars }).from(rating).where(and(eq(rating.sharedId, id), eq(rating.userId, me.id))) : [];
   const { note, content, isHidden } = row;
-  return { ...rowOf(row as Row, me?.id ?? null), note, content, isHidden, own: own?.stars ?? null };
+  // Until 2026-12-31 it was only stored for teams that can be simulated
+  const teamId = row.teamId ?? (row.kind === "team" ? idOfTeam(content as Team) : null);
+  return { ...rowOf(row as Row, me?.id ?? null), note, content, teamId, isHidden, own: own?.stars ?? null };
 }
 
 /** `null` takes the stars back. Nobody rates what is their own. */

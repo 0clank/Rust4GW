@@ -4,18 +4,23 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { signedIn, withStore } from "../../server/asked";
 import { theAuth, whoIs } from "../../server/auth";
+import { talliesOfShared } from "../../server/comments";
 import { theGame } from "../../server/game";
 import { Limit } from "../../server/limits";
 import { refuse } from "../../server/refuse";
 import { copied, idOnly, listShared, oneShared, rate, rated, reported, reportShared, share, sharing, takeBack } from "../../server/shared";
 import { visitor } from "../../server/visitor";
-import type { SharedOne } from "./shared";
+import type { SharedOne, SharedRow } from "./shared";
 
 const asking = createServerFn({ method: "GET" }).middleware([withStore]);
 const doing = createServerFn({ method: "POST" }).middleware([signedIn]);
 
 /** Ways are among the routes: community/calls.ts */
-export const askShared = asking.handler(async ({ context: { store } }) => listShared(store, (await whoIs(theAuth, getRequest().headers))?.id ?? null, "team"));
+export const askShared = asking.handler(async ({ context: { store } }): Promise<SharedRow[]> => {
+  const me = await whoIs(theAuth, getRequest().headers);
+  const [rows, said] = await Promise.all([listShared(store, me?.id ?? null, "team"), talliesOfShared(store)]);
+  return rows.map((it) => ({ ...it, said: said[it.id] }));
+});
 
 /** As text, because the server does not say what the content is. */
 export const askOne = asking.validator(idOnly).handler(async ({ data: { id }, context: { store } }): Promise<string> => {

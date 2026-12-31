@@ -29,6 +29,8 @@ export interface Overview {
   users: { all: number; discord: number; password: number; /** In the last 7 days. */ active: number; recent: number; blocked: number };
   stored: { teams: number; ways: number };
   shared: { all: number; hidden: number; reported: number };
+  /** What players say about teams. */
+  comments: { all: number; hidden: number; reported: number };
   /** `waiting` are those that nobody has used yet, and `size` is in bytes. */
   recordings: { all: number; waiting: number; size: number };
   simulation: {

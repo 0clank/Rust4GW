@@ -36,6 +36,8 @@ export const MOST_SENT = 200;
 export const MOST_TEAMS = 100;
 const DAY = 24 * 60 * 60 * 1_000;
 
+export const onePlace = z.object({ map: z.number().int(), farm: z.string().max(60).nullable(), mode: z.enum(MODES) });
+
 const small = z.number().int().min(0).max(10_000_000);
 export const sent = z.object({
   version: z.string().max(40),
