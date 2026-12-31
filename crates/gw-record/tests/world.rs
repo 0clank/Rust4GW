@@ -1022,6 +1022,24 @@ fn nobody_far_away_can_be_in_a_fight_when_the_party_arrives() {
     assert_eq!((map.running.len(), map.running[0].model), (1, 6));
 }
 
+/// In a recording of Tahnnakai Temple, an elementalist did so when it came into sight, long after the party had arrived.
+#[test]
+fn a_foe_that_used_a_skill_far_away_when_it_came_into_sight_has_its_place() {
+    let home = Home::new("preparation");
+    let lines = ARRIVED.to_owned()
+        + &foe(6_000, 7, 5, r#""x":4500,"y":0,"f":true"#)
+        + &foe(6_000, 8, 6, r#""x":0,"y":4500,"f":true"#)
+        + &foe(6_000, 9, 7, r#""x":0,"y":-4500,"f":true"#)
+        + r#"{"t":9000,"is":"places","all":[{"a":7,"x":4500,"y":0,"hp":100},{"a":8,"x":0,"y":4100,"hp":100},{"a":9,"x":0,"y":-4500,"hp":100,"v":380,"f":true}]}
+"#;
+    home.add(1, &lines);
+    // The second one had gone somewhere else, and the third one ran to a fight
+    let places = "SELECT seen_foe AS model, x, y FROM spawn";
+    assert_eq!(home.sql(places), "model\tx\ty\n5\t4500\t0");
+    let running = "SELECT seen_foe AS model FROM running_foe ORDER BY model";
+    assert_eq!(home.sql(running), "model\n6\n7");
+}
+
 #[test]
 fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
     let home = Home::new("anew").with_our_database();

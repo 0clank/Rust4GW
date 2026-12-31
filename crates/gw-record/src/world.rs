@@ -380,6 +380,8 @@ struct Seen {
     spawn: Option<usize>,
     /// It runs far away from the party.
     run: Option<Run>,
+    /// As it was first seen, if it used a skill then and nobody of the party was near.
+    used_a_skill: Option<Spawn>,
     /// What was counted already, so that each foe counts once.
     counted: BTreeSet<String>,
     used: BTreeMap<u32, u64>,
@@ -1969,6 +1971,8 @@ impl Stay {
                     });
                     if is_running && place.hp == 100 {
                         foe.run = Some(Run::new(t, Some(first)));
+                    } else if place.f && !is_after_us && place.hp == 100 {
+                        foe.used_a_skill = Some(first);
                     }
                 } else {
                     // Only its first way counts
@@ -1991,6 +1995,20 @@ impl Stay {
                 foe.run = None;
             } else if is_running && foe.run.is_none() {
                 foe.run = Some(Run::new(t, None));
+            }
+            // Some keep up spirits and preparations while nobody is there, also when they come into sight later. If it stands there in
+            // peace afterwards, that is its place
+            let is_over = !place.f || is_quick || foe.is_disturbed;
+            if let Some(first) = foe.used_a_skill.take_if(|_| is_over)
+                && !foe.is_disturbed
+                && !is_quick
+                && distance((first.x, first.y), here) <= STEP
+            {
+                let place = (first.model, first.x, first.y);
+                self.running.retain(|it| (it.model, it.x, it.y) != place);
+                foe.spawn = Some(self.spawns.len());
+                self.spawn_of.insert(who, self.spawns.len());
+                self.spawns.push(FoeLog::new(first, foe.placed_at));
             }
             let is_patrol = |run: &mut Run| !is_running || t - run.since >= QUIET_RUN;
             if let Some(run) = foe.run.take_if(is_patrol) {
