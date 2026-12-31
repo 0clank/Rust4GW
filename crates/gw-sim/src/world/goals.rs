@@ -47,6 +47,8 @@ pub(super) struct Goals {
     walks: Vec<Walk>,
     /// To whom the player has talked.
     talked_to: Vec<Arc<str>>,
+    /// Which skills have been used to the end, by those with a name.
+    used: Vec<(Arc<str>, SkillId)>,
     /// Foes that somebody becomes after death, and when.
     rising: Vec<(Duration, Foe)>,
     pub is_won: bool,
@@ -253,6 +255,10 @@ impl World {
                 !foes.any(|it| it.agent.position.distance_to(*place) <= *within)
             }
             If::TalkedTo(name) => self.goals.talked_to.iter().any(|it| **it == **name),
+            If::HasUsed(name, skill) => {
+                let mut used = self.goals.used.iter();
+                used.any(|(who, it)| **who == **name && it == skill)
+            }
             If::Any(all) => all.iter().any(|it| self.is_true(mission, it)),
         }
     }
@@ -338,6 +344,18 @@ impl World {
                     }
                 }
             }
+            Do::Use { who, skill } => {
+                for index in 0..self.units.len() {
+                    let unit = &self.units[index];
+                    let mut slots = unit.skills.iter();
+                    let slot = slots.position(|slot| slot.skill.data.id == *skill);
+                    if let Some(slot) = slot.filter(|_| unit.is_up() && unit.is_called(who)) {
+                        let id = unit.id();
+                        self.units[index].stop();
+                        self.begin_cast(index, slot, id);
+                    }
+                }
+            }
             Do::GoAlong(who) => {
                 self.goals.walks.retain(|it| *it.who != **who);
                 let Some(player) = self.units.first().map(Unit::id) else {
@@ -403,6 +421,10 @@ impl World {
                     let mut ally = (**ally).clone();
                     (ally.at, ally.plane) = to.unwrap_or((ally.at, ally.plane));
                     self.place_allies(vec![ally]);
+                }
+                Member::Person(person) => {
+                    let id = self.new_id();
+                    self.units.push(Unit::npc(id, person));
                 }
             }
             for index in count..self.units.len() {
@@ -540,7 +562,21 @@ impl World {
         });
     }
 
-    /// The place that an ally guards moves on before it, so that it goes there whenever there is nobody to fight.
+    /// Remembers what those with a name have done, for [`If::HasUsed`].
+    pub(super) fn has_used(&mut self, index: usize, skill: SkillId) {
+        if self.goals.mission.is_none() {
+            return;
+        }
+        for name in self.units[index].names.iter().flatten() {
+            let used = (name.clone(), skill);
+            if !self.goals.used.contains(&used) {
+                self.goals.used.push(used);
+            }
+        }
+    }
+
+    /// The place that an ally guards moves on before it, so that it goes there whenever there is nobody to fight. A person has nothing
+    /// else to do.
     fn walk_ahead(&mut self) {
         let mut walks = std::mem::take(&mut self.goals.walks);
         walks.retain_mut(|walk| {
@@ -563,6 +599,12 @@ impl World {
             let Some(&to) = walk.way.front() else {
                 return false;
             };
+            if matches!(unit.role, Role::Npc { .. }) {
+                if unit.doing != Doing::Walk(to) {
+                    self.send_people(&walk.who, to);
+                }
+                return true;
+            }
             let part = (AHEAD / at.distance_to(to).max(1.0)).min(1.0);
             let next = Position::new(at.x + (to.x - at.x) * part, at.y + (to.y - at.y) * part);
             let is_ahead = |post: Position| at.distance_to(post) > AHEAD / 2.0;
@@ -584,6 +626,15 @@ impl World {
             true
         });
         self.goals.walks = walks;
+    }
+
+    fn send_people(&mut self, who: &str, to: Position) {
+        for index in 0..self.units.len() {
+            let unit = &self.units[index];
+            if unit.is_called(who) && matches!(unit.role, Role::Npc { .. }) {
+                self.units[index].doing = Doing::Walk(to);
+            }
+        }
     }
 
     fn stay(&mut self, who: &str, place: Stays) {

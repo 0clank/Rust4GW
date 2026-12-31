@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gw_core::{DialogId, MapId, Position, SkillId};
 
-use crate::scenario::{Foe, MapAlly};
+use crate::scenario::{Foe, MapAlly, Npc};
 
 /// What a step waits for. Somebody is called by the own name, or by that of the team it came with.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +35,8 @@ pub enum If {
     Clear(Position, f32),
     /// The player has talked to this person.
     TalkedTo(String),
+    /// One of them has used this skill, and nothing has stopped it.
+    HasUsed(String, SkillId),
     /// At least one of these is true.
     Any(Vec<If>),
 }
@@ -88,7 +90,7 @@ pub enum Do {
         speed: f32,
     },
     /// They walk from place to place, and fight whomever they meet. They stay at the last one. Foes set out with this speed, and
-    /// allies always have their own.
+    /// allies and people always have their own.
     Walk {
         who: String,
         way: Vec<Position>,
@@ -103,6 +105,11 @@ pub enum Do {
     },
     /// Foes with [`Foe::heeds_nobody`] notice others from now on.
     Wake(String),
+    /// Somebody uses one of the own skills on itself, such as a person who opens a door: see [`Npc::skill`] and [`If::HasUsed`].
+    Use {
+        who: String,
+        skill: SkillId,
+    },
     /// An ally goes along with the party from now on.
     GoAlong(String),
     /// They are gone, without having died.
@@ -187,6 +194,7 @@ pub struct Joining {
 pub(crate) enum Member {
     Foe(Box<Foe>),
     Ally(Box<MapAlly>),
+    Person(Box<Npc>),
 }
 
 /// All of this happens on one map.
@@ -238,6 +246,11 @@ impl Mission {
     /// The same for an ally.
     pub fn ally(self, team: &str, ally: MapAlly) -> Self {
         self.member(team, Member::Ally(Box::new(ally)))
+    }
+
+    /// The same for somebody whom nobody fights.
+    pub fn person(self, team: &str, person: Npc) -> Self {
+        self.member(team, Member::Person(Box::new(person)))
     }
 
     /// Whoever is added to this team from now on belongs to another line-up of it. Which one comes is up to chance, and stays the

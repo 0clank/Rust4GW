@@ -790,6 +790,7 @@ impl Unit {
         };
         let mut agent = Agent::new(id, AgentKind::Living, side, npc.position);
         agent.model = npc.model;
+        agent.plane = npc.plane;
         agent.level = 20;
         let (answers, texts) = (npc.answers.clone(), npc.texts.clone());
         let takes = npc.takes;
@@ -804,6 +805,8 @@ impl Unit {
         };
         let mut unit = Self::new(agent, role, 480);
         unit.names[0] = npc.name.as_deref().map(Into::into);
+        unit.speed = npc.speed.unwrap_or(unit.speed);
+        unit.set_skills(&npc.skills);
         unit
     }
 

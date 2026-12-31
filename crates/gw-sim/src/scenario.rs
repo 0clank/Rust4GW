@@ -1930,6 +1930,9 @@ pub struct Npc {
     pub(crate) gives: Option<Stuff>,
     pub(crate) shop: Shop,
     pub(crate) is_animal: bool,
+    pub(crate) plane: u32,
+    pub(crate) speed: Option<f32>,
+    pub(crate) skills: Vec<SimSkill>,
 }
 
 /// What an NPC buys and sells.
@@ -1957,11 +1960,32 @@ impl Npc {
             gives: None,
             shop: Shop::None,
             is_animal: false,
+            plane: 0,
+            speed: None,
+            skills: Vec::new(),
         }
     }
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    /// The plane it stands on. 0 if not set.
+    pub fn plane(mut self, plane: u32) -> Self {
+        self.plane = plane;
+        self
+    }
+
+    /// How fast it walks if a mission sends it somewhere.
+    pub fn speed(mut self, speed: f32) -> Self {
+        self.speed = Some(speed);
+        self
+    }
+
+    /// It uses this only when a mission says so, see [`crate::mission::Do::Use`].
+    pub fn skill(mut self, skill: SimSkill) -> Self {
+        self.skills.push(skill);
         self
     }
 

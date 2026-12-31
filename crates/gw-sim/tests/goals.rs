@@ -620,6 +620,70 @@ fn a_step_can_wait_until_the_player_talks_to_somebody() {
     assert!(called(&sim, "Minister Cho").is_empty());
 }
 
+/// https://wiki.guildwars.com/wiki/Tahnnakai_Temple: the souls "speak some lines of dialogue when you run over to them, and finally cast
+/// a spell to open the gates". In a recording of it, nobody attacked them.
+#[test]
+fn a_freed_soul_walks_to_its_door_and_opens_it_with_a_skill() {
+    const PASSAGE: SkillId = SkillId(1190);
+    let soul = || text("Kitah");
+    let there = || If::There(soul(), at(3_000.0), 20.0);
+    let mission = Mission::new()
+        .person(
+            "the soul of Kitah",
+            Npc::at(1_000.0, 0.0)
+                .model(ModelId(3258))
+                .name("Kitah")
+                .speed(250.0)
+                .skill(SimSkill::real(PASSAGE, 0, Effect::Nothing).unwrap()),
+        )
+        .step(
+            Step::new("Kitah is free")
+                .needs(If::Dead(text("Bound Kitah")))
+                .does(Do::Come(text("the soul of Kitah")))
+                .does(Do::Walk {
+                    who: soul(),
+                    way: vec![at(2_000.0), at(3_000.0)],
+                    speed: 0.0,
+                    wanders: false,
+                }),
+        )
+        .step(
+            Step::new("Kitah speaks")
+                .needs(there())
+                .needs(If::Near(at(3_000.0), 1_000.0))
+                .later(ms(2_000))
+                .does(Do::Use {
+                    who: soul(),
+                    skill: PASSAGE,
+                }),
+        )
+        .step(Step::new("the door opens").needs(If::HasUsed(soul(), PASSAGE)));
+    // The other one stands beside its way and fights whomever it can
+    let guard = Foe::at(2_500.0, 300.0).fighter(fighter(50)).notices(500.0);
+    let sim = start(
+        field(mission)
+            .foe(foe(1_000.0).named("Bound Kitah"))
+            .foe(guard.named("guard").moves(Moves::Never)),
+    );
+    wait(&sim, 1.0);
+    assert!(called(&sim, "Kitah").is_empty());
+    kill_all(&sim, "Bound Kitah");
+    wait(&sim, 5.0);
+    let on_its_way = called(&sim, "Kitah")[0].position;
+    assert!((2_100.0..2_300.0).contains(&on_its_way.x), "{on_its_way:?}");
+    // It waits there until the party comes
+    wait(&sim, 20.0);
+    let kitah = called(&sim, "Kitah")[0].clone();
+    assert!(kitah.position.distance_to(at(3_000.0)) <= 20.0);
+    assert_eq!((kitah.health, kitah.skill), (1.0, None));
+    assert_eq!(living(&sim, "guard"), 1);
+    kill_all(&sim, "guard");
+    walk(&sim, 2_200.0, 15.0);
+    let step = |name: &str| when(&sim, &Happened::Step(text(name))).unwrap();
+    let took = step("the door opens") - step("Kitah speaks");
+    assert!((3.0..=3.2).contains(&took), "{took}");
+}
+
 /// In a recording of Vizunah Square, Mhenlo's party walked around the houses and came back into sight 80 s later.
 #[test]
 fn an_ally_also_walks_where_the_party_does_not_see_it() {

@@ -57,10 +57,10 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
 | `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
-| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team |
+| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
 | `infected` | People with the plague: `{"name": "NAME", "model": 3866, "level": 20, "at": [x, y], "rises_as": {"model": 3906, "level": 26}}`. They do not fight, foes attack them, and 2 s after their death they are that foe at the same place. Several can have the same `name`. In `rises_as` a `name` is for the steps, and with `only_flees` it never fights |
-| `people` | Whom the player can talk to: `{"name": "NAME", "model": 3292, "at": [x, y]}` |
+| `people` | Those whom nobody fights, such as somebody to talk to: `{"name": "NAME", "model": 3292, "at": [x, y]}`. Those who walk have a `speed`, and `skills` are those that a step lets them use. In a team they come with it |
 | `bells` | Something to use that calls allies: `{"at": [x, y], "calls": "TEAM", "comes_to": [x, y]}`. It does nothing while one of them lives |
 | `steps` | What happens |
 
@@ -86,6 +86,7 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"gone": "WHO"}` | none of them is alive, whether or not they have ever come |
 | `{"clear": {"at": [x, y], "within": 1400}}` | no foe is alive this close to that place |
 | `{"talked_to": "WHO"}` | the player has talked to one of the `people` |
+| `{"has_used": {"who": "WHO", "skill": "NAME"}}` | one of the `people` has used this skill to the end. If somebody stopped it, it does not count |
 | `{"any": [...]}` | at least one of these is true |
 
 | In `does` | What it does |
@@ -96,9 +97,10 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"refill": {"team": "TEAM", "every": 120, "most": 7}}`, `{"end_refill": "TEAM"}` | As many of the dead ones come again each time, until that ends |
 | `{"come_again": {"team": "TEAM", "every": 20, "way": [...], "speed": 383}}` | The whole team comes now and every so often again, however many of it are alive, until `end_refill`. With a `way`, they run it as soon as they are there, and fight whom they meet |
 | `{"end_ground": 1105}` | The ground does not do this any more, by the number of its effect |
-| `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies have their own speed. With `"wanders": true`, foes wander about at the end of it |
+| `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies and `people` have their own speed, and `people` fight nobody. With `"wanders": true`, foes wander about at the end of it |
 | `{"run": {"who": "WHO", "way": [...]}}` | Allies do the same, but fight nobody on the way |
 | `{"wake": "WHO"}` | Foes who have heeded nobody notice others from now on |
+| `{"use": {"who": "WHO", "skill": "NAME"}}` | One of the `people` uses one of its `skills`, with the time that it takes in the game. What it does is up to a step with `has_used` |
 | `{"fly": {"who": "WHO", "way": [...], "speed": 532}}` | The same in the air, over everything |
 | `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
 | `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |

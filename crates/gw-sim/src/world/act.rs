@@ -2647,6 +2647,7 @@ impl World {
             skill,
             target: cast.target,
         });
+        self.has_used(index, skill);
 
         if used.sacrifice > 0 && !(used.spared_by_spirit && self.has_spirit_near(index)) {
             self.sacrifice(index, used.sacrifice);

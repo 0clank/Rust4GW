@@ -7,7 +7,7 @@ use std::time::Duration;
 use gw_core::{DialogId, MapId, ModelId, Position, SkillId};
 use gw_record::world;
 use gw_sim::mission::{Do, If, Joining, Mission, Step};
-use gw_sim::{Foe, MapAlly, Moves, Npc};
+use gw_sim::{Effect, Foe, MapAlly, Moves, Npc, SimSkill};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -75,7 +75,7 @@ struct File {
     /// People with the plague, who do not fight.
     #[serde(default)]
     infected: Vec<Infected>,
-    /// Those whom the player has to talk to.
+    /// Those who are there from the beginning, such as somebody to talk to.
     #[serde(default)]
     people: Vec<Person>,
     #[serde(default)]
@@ -140,14 +140,6 @@ impl Asked {
             declines: answer(&self.declines),
         }
     }
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Person {
-    name: String,
-    model: u32,
-    at: Place,
 }
 
 /// Whoever uses it calls a team, unless one of them is there already.
@@ -296,6 +288,20 @@ impl SpecialAlly {
     }
 }
 
+/// Somebody whom nobody fights.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Person {
+    name: String,
+    model: u32,
+    at: Place,
+    #[serde(default)]
+    speed: Option<f32>,
+    /// What a step can let it use, such as a spell that opens a door.
+    #[serde(default)]
+    skills: Vec<String>,
+}
+
 /// Somebody whom foes attack, and who is one of them after death.
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -358,6 +364,9 @@ struct Team {
     /// The same for foes.
     #[serde(default)]
     recorded: Vec<String>,
+    /// People who only come with this team.
+    #[serde(default)]
+    people: Vec<Person>,
 }
 
 #[derive(Deserialize)]
@@ -427,11 +436,32 @@ enum Need {
         within: f32,
     },
     TalkedTo(String),
+    /// One of the people has used this skill to the end.
+    HasUsed {
+        who: String,
+        skill: String,
+    },
     Any(Vec<Need>),
 }
 
+/// Those who are there from the beginning, and what happens then.
+pub(super) struct Everybody {
+    pub foes: Vec<Foe>,
+    pub allies: Vec<MapAlly>,
+    pub people: Vec<Npc>,
+    pub mission: Mission,
+}
+
+/// The skills of the people, by their names in the wiki.
+type Skills = BTreeMap<String, SkillId>;
+
+fn skill_in(skills: &Skills, name: &str) -> SkillId {
+    // The names were checked before
+    skills.get(name).copied().unwrap_or(SkillId(0))
+}
+
 impl Need {
-    fn read(&self) -> If {
+    fn read(&self, skills: &Skills) -> If {
         match self {
             Self::Passed(time) => If::Passed(Duration::from_secs_f32(*time)),
             Self::Step(name) => If::Happened(name.clone()),
@@ -444,7 +474,8 @@ impl Need {
             Self::Gone(name) => If::Gone(name.clone()),
             Self::Clear { at, within } => If::Clear(at.at(), *within),
             Self::TalkedTo(name) => If::TalkedTo(name.clone()),
-            Self::Any(all) => If::Any(all.iter().map(Self::read).collect()),
+            Self::HasUsed { who, skill } => If::HasUsed(who.clone(), skill_in(skills, skill)),
+            Self::Any(all) => If::Any(all.iter().map(|it| it.read(skills)).collect()),
         }
     }
 
@@ -502,6 +533,11 @@ enum Deed {
         way: Vec<Place>,
     },
     Wake(String),
+    /// One of the people uses a skill.
+    Use {
+        who: String,
+        skill: String,
+    },
     GoAlong(String),
     Leave(String),
     Kill(String),
@@ -515,7 +551,7 @@ enum Deed {
 }
 
 impl Deed {
-    fn read(&self, is_hard: bool) -> Do {
+    fn read(&self, is_hard: bool, skills: &Skills) -> Do {
         let of_mode = |speed: f32| match is_hard {
             true => speed,
             false => speed * 100.0 / (100 + MOVES_FASTER_IN_HARD_MODE) as f32,
@@ -567,6 +603,10 @@ impl Deed {
                 way: all(way),
             },
             Self::Wake(who) => Do::Wake(who.clone()),
+            Self::Use { who, skill } => Do::Use {
+                who: who.clone(),
+                skill: skill_in(skills, skill),
+            },
             Self::GoAlong(who) => Do::GoAlong(who.clone()),
             Self::Leave(who) => Do::Leave(who.clone()),
             Self::Kill(who) => Do::Kill(who.clone()),
@@ -716,15 +756,6 @@ impl Known {
         self.file.bells.clone()
     }
 
-    pub fn people(&self) -> Vec<Npc> {
-        let people = self.file.people.iter();
-        let people = people.map(|it| {
-            let at = it.at.at();
-            Npc::at(at.x, at.y).model(ModelId(it.model)).name(&it.name)
-        });
-        people.collect()
-    }
-
     pub fn has_only_teams(&self) -> bool {
         self.file.only_teams
     }
@@ -840,7 +871,7 @@ impl Loader<'_> {
         known: &Known,
         foes: Vec<(Option<String>, Foe)>,
         mut allies: Vec<(String, MapAlly)>,
-    ) -> Answer<(Vec<Foe>, Vec<MapAlly>, Mission)> {
+    ) -> Answer<Everybody> {
         let file = &known.file;
         let is_hard = self.is_hard;
         for ally in file.allies.iter().filter_map(|it| it.known(is_hard)) {
@@ -899,17 +930,11 @@ impl Loader<'_> {
                     let ally = is.speed.into_iter().fold(ally, MapAlly::speed);
                     let health = is.health_in_hard_mode.filter(|_| is_hard);
                     let mut ally = health.into_iter().fold(ally, MapAlly::health);
-                    let skill = |name: &String| {
-                        let known = world::skills_by_name(self.home, name)?;
-                        let id = known.iter().find_map(super::id_of);
-                        let id = id.ok_or_else(|| format!("nobody knows the skill {name:?}"))?;
-                        Ok::<_, String>(SkillId(id))
-                    };
                     for name in &is.only_for_itself {
-                        ally = ally.only_for_itself(skill(name)?);
+                        ally = ally.only_for_itself(self.skill_called(name)?);
                     }
                     for name in &is.never_uses {
-                        ally = ally.never_uses(skill(name)?);
+                        ally = ally.never_uses(self.skill_called(name)?);
                     }
                     ally
                 }
@@ -967,18 +992,58 @@ impl Loader<'_> {
                 }
             }
         }
+        let mut skills = Skills::new();
+        let people = file.people.iter();
+        let people = people.map(|it| self.person(it, &mut skills));
+        let people = people.collect::<Answer<_>>()?;
+        for team in &file.teams {
+            for person in &team.people {
+                names.insert(person.name.clone());
+                mission = mission.person(&team.name, self.person(person, &mut skills)?);
+            }
+        }
         for teams in &file.never_the_same {
             mission = mission.unlike(teams.iter().cloned());
         }
         for step in &file.steps {
             let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
-            let new = step.needs.iter().map(Need::read).fold(new, Step::needs);
+            let needs = step.needs.iter().map(|it| it.read(&skills));
+            let new = needs.fold(new, Step::needs);
             let new = step.unless.iter().fold(new, |new, it| new.unless(it));
-            let does = step.does.iter().map(|it| it.read(is_hard));
+            let does = step.does.iter().map(|it| it.read(is_hard, &skills));
             mission = mission.step(does.fold(new, Step::does));
         }
         check(file, &mut names)?;
-        Ok((foes_there, there, mission))
+        Ok(Everybody {
+            foes: foes_there,
+            allies: there,
+            people,
+            mission,
+        })
+    }
+
+    /// Adds what it can use to the skills.
+    fn person(&self, is: &Person, skills: &mut Skills) -> Answer<Npc> {
+        let at = is.at.at();
+        let person = Npc::at(at.x, at.y).model(ModelId(is.model));
+        let person = person.name(&is.name).plane(is.at.plane());
+        let mut person = is.speed.into_iter().fold(person, Npc::speed);
+        for name in &is.skills {
+            let id = self.skill_called(name)?;
+            // All that it does is up to the steps
+            let skill = SimSkill::real(id, 0, Effect::Nothing);
+            let skill = skill.ok_or_else(|| format!("nobody knows how long {name:?} takes"))?;
+            person = person.skill(skill);
+            skills.insert(name.clone(), id);
+        }
+        Ok(person)
+    }
+
+    fn skill_called(&self, name: &str) -> Answer<SkillId> {
+        let known = world::skills_by_name(self.home, name)?;
+        let id = known.iter().find_map(super::id_of);
+        let id = id.ok_or_else(|| format!("nobody knows the skill {name:?}"))?;
+        Ok(SkillId(id))
     }
 
     // https://wiki.guildwars.com/wiki/Vizunah_Square: "On dying, they will spawn an Afflicted creature"
@@ -1025,6 +1090,10 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             _ => None,
         })
         .collect();
+    let with_teams = || file.teams.iter().flat_map(|it| &it.people);
+    let people = || file.people.iter().chain(with_teams());
+    let has_skill =
+        |who: &str, skill: &String| people().any(|it| it.name == *who && it.skills.contains(skill));
     let needs = file.steps.iter().flat_map(|it| &it.needs);
     for need in needs.flat_map(Need::parts) {
         match need {
@@ -1038,6 +1107,9 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             {
                 return wrong("foe or ally", who);
             }
+            Need::HasUsed { who, skill } if !has_skill(who, skill) => {
+                return wrong("person with the skill", skill);
+            }
             Need::IsWith(who) if !asked.contains(&who) => {
                 return wrong("ally whom the player can ask", who);
             }
@@ -1050,10 +1122,12 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             return wrong("step", name);
         }
     }
-    let has_recorded = |it: &Team| !it.allies.is_empty() || !it.recorded.is_empty();
-    let is_mixed = |it: &&Team| !it.or.is_empty() && has_recorded(it);
+    let is_mixed = |it: &&Team| {
+        let has_more = !it.allies.is_empty() || !it.recorded.is_empty() || !it.people.is_empty();
+        has_more && !it.or.is_empty()
+    };
     if let Some(team) = file.teams.iter().find(is_mixed) {
-        return wrong("other line-up of the recorded ones in", &team.name);
+        return wrong("other line-up of the others in", &team.name);
     }
     for bell in &file.bells {
         if !teams.contains(&*bell.calls) {
@@ -1081,6 +1155,9 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
                 if !names.contains(who) =>
             {
                 return wrong("foe or ally", who);
+            }
+            Deed::Use { who, skill } if !has_skill(who, skill) => {
+                return wrong("person with the skill", skill);
             }
             Deed::ReachGoal(goal) if !goals.contains(&**goal) => return wrong("goal", goal),
             _ => {}
@@ -1147,7 +1224,8 @@ mod tests {
         let read = |steps: &str| {
             let text = format!(
                 r#"{{"map": 1, "name": "Test", "sources": [], "start": [0, 0], "leads_to": 2,
-                "master_below": 1, "expert_below": 2, "bot": "", "teams": [{{"name": "first"}}],
+                "master_below": 1, "expert_below": 2, "bot": "", "teams": [{{"name": "first"}}, {{"name": "soul",
+                    "people": [{{"name": "Kitah", "model": 3258, "at": [0, 0], "skills": ["Passage"]}}]}}],
                 "groups": [{{"name": "guards", "at": [0, 0], "within": 350}}],
                 "joining": {{"who": ["Danika"], "most": 1, "asks": [132, "Come?"], "says": "Shall I?",
                     "accepts": [133, "Accept"], "declines": [134, "Decline"]}},
@@ -1156,7 +1234,7 @@ mod tests {
             let file: File = serde_json::from_str(&text).unwrap();
             check(
                 &file,
-                &mut BTreeSet::from(["Shiro", "Danika"].map(str::to_owned)),
+                &mut BTreeSet::from(["Shiro", "Danika", "Kitah"].map(str::to_owned)),
             )
         };
         let right = r#"{"name": "all", "needs": [{"step": "begins"}, {"dead": "Shiro"}, {"dead": "first"}],
@@ -1167,7 +1245,19 @@ mod tests {
                 {"walk": {"who": "guards", "way": [[1, 2]], "speed": 383, "wanders": true}},
                 {"kill": "Danika"}, {"end_refill": "first"}]}"#;
         assert_eq!(read(right), Ok(()));
+        let right = r#"{"name": "all", "needs": [{"has_used": {"who": "Kitah", "skill": "Passage"}}],
+            "does": [{"use": {"who": "Kitah", "skill": "Passage"}}, {"come": "soul"}]}"#;
+        assert_eq!(read(right), Ok(()));
         for (wrong, missing) in [
+            // Shiro does not have it, and nobody has the other one
+            (
+                r#"{"name": "a", "does": [{"use": {"who": "Shiro", "skill": "Passage"}}]}"#,
+                "Passage",
+            ),
+            (
+                r#"{"name": "a", "needs": [{"has_used": {"who": "Kitah", "skill": "Way"}}], "does": []}"#,
+                "Way",
+            ),
             (
                 r#"{"name": "a", "needs": [{"step": "began"}], "does": []}"#,
                 "began",

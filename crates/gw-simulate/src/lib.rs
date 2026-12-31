@@ -1398,15 +1398,16 @@ impl<'a> Loader<'a> {
         }
         let allies = self.allies(id)?;
         let bells = mission.as_ref().map(|it| it.bells()).unwrap_or_default();
-        let people = mission.as_ref().map(|it| it.people()).unwrap_or_default();
-        let (foes, allies, mission) = match mission {
+        let (foes, allies, people, mission) = match mission {
             Some(known) => {
-                let (foes, allies, mission) = self.mission(&known, foes, allies)?;
-                (foes, allies, Some((known.told, mission)))
+                let all = self.mission(&known, foes, allies)?;
+                let mission = Some((known.told, all.mission));
+                (all.foes, all.allies, all.people, mission)
             }
             None => (
                 foes.into_iter().map(|(_, foe)| foe).collect(),
                 allies.into_iter().map(|(_, ally)| ally).collect(),
+                Vec::new(),
                 None,
             ),
         };
