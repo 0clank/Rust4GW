@@ -7,6 +7,7 @@ import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, typ
 import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
+import type { DeepView } from "../deep/view";
 import { LETTERS } from "../site/words";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
 import { foeLayerOf, foeLayers, type FoeLayer } from "./missions";
@@ -128,6 +129,9 @@ export class View {
   /** Of the map, once it was shown in 3D */
   private relief: Relief | undefined;
   private scene: Scene | undefined;
+  /** The same with walls and the land around it, once the server has sent it. Until then the scene shows the heights alone */
+  private land: DeepView | null = null;
+  private wanted: GameMap | undefined;
   private readonly camera = new Camera();
   private deep = false;
   /** How high each place stands. It is looked up for each frame, and does not change */
@@ -138,7 +142,7 @@ export class View {
   private readonly icons = new Map<string, Path2D>();
   private seen = new WeakMap<Npc, { marks: Marks; of: string | null }>();
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly holder: HTMLElement, private readonly drawn: (unit: number) => void) {
     const pen = canvas.getContext("2d");
     if (!pen) throw new Error("This browser cannot draw on a canvas.");
     this.pen = pen;
@@ -152,6 +156,9 @@ export class View {
     this.drawing = prepare(map);
     this.relief = undefined;
     this.lifts = new WeakMap();
+    this.land?.close();
+    this.land = null;
+    this.wanted = undefined;
     this.setDeep(this.deep && this.hasHeights);
     this.fit();
   }
@@ -175,7 +182,24 @@ export class View {
       }
     }
     this.deep = deep && map !== undefined;
-    this.back.hidden = !this.deep;
+    this.back.hidden = !this.deep || this.land !== null;
+    this.holder.hidden = !this.deep;
+    if (this.deep && map && this.wanted !== map) void this.load(map).catch(console.error);
+    this.aim();
+    this.redraw();
+  }
+
+  /** Without the land the scene stays: some maps have none, and somebody may be without a connection. */
+  private async load(map: GameMap) {
+    if (map.id === null) return;
+    this.wanted = map;
+    const [{ loadLand }, { DeepView }] = await Promise.all([import("../deep/lands"), import("../deep/view")]);
+    const land = await loadLand(map.id);
+    if (this.wanted !== map) return;
+    land.within = [pathOf(map)];
+    this.land = new DeepView(this.holder, land);
+    this.lifts = new WeakMap();
+    this.back.hidden = true;
     this.aim();
     this.redraw();
   }
@@ -201,6 +225,7 @@ export class View {
   private aim() {
     if (!this.deep) return;
     const { x, y } = this.center;
+    this.land?.look({ x, y, scale: this.zoom, turn: this.camera.turn, tilt: this.camera.tilt }, this.width, this.height);
     this.camera.look([x, y, this.relief?.heightNear(x, y) ?? 0], this.zoom, this.width, this.height);
   }
 
@@ -208,7 +233,8 @@ export class View {
     let height = this.lifts.get(at);
     if (height === undefined) {
       const plane = "plane" in at && typeof at.plane === "number" ? at.plane : undefined;
-      height = this.relief?.heightNear(at.x, at.y, plane) ?? 0;
+      const land = this.land?.land;
+      height = land ? (plane === undefined ? land.standAt(at.x, at.y) : land.heightAt(at.x, at.y, plane)) : (this.relief?.heightNear(at.x, at.y, plane) ?? 0);
       this.lifts.set(at, height);
     }
     return height;
@@ -264,7 +290,11 @@ export class View {
   }
 
   move(right: number, down: number) {
-    if (this.deep) {
+    if (this.deep && this.land) {
+      const middle = [this.width / 2, this.height / 2] as const;
+      const [x, y] = this.land.drawn(middle, [middle[0] + right, middle[1] + down]);
+      this.center = { x, y };
+    } else if (this.deep) {
       const { turn, tilt } = this.camera;
       // Seen from the side, the same way on the ground is shorter on the canvas
       const [east, north] = [-right / this.zoom, down / this.zoom / Math.sin(tilt)];
@@ -282,17 +312,27 @@ export class View {
 
   /** Zooms, and the point of the map at `x`, `y` on the canvas stays where it is. */
   zoomBy(factor: number, x = this.width / 2, y = this.height / 2) {
-    const before = this.toMap(x, y);
-    this.zoom = Math.min(2, Math.max(this.least, this.zoom * factor));
-    this.aim();
-    const after = this.toMap(x, y);
-    this.center = { x: this.center.x + before.x - after.x, y: this.center.y + before.y - after.y };
+    const zoom = Math.min(2, Math.max(this.least, this.zoom * factor));
+    if (this.deep && this.land) {
+      const [east, north] = this.land.zoomed([x, y], zoom / this.zoom);
+      [this.center, this.zoom] = [{ x: east, y: north }, zoom];
+    } else {
+      const before = this.toMap(x, y);
+      this.zoom = zoom;
+      this.aim();
+      const after = this.toMap(x, y);
+      this.center = { x: this.center.x + before.x - after.x, y: this.center.y + before.y - after.y };
+    }
     this.whole = false;
     this.aim();
     this.redraw();
   }
 
   toMap(x: number, y: number): Point {
+    if (this.deep && this.land) {
+      const [east, north] = this.land.under(x, y);
+      return { x: east, y: north };
+    }
     if (this.deep) {
       let at: Point = this.center;
       let height = this.relief?.heightNear(at.x, at.y) ?? 0;
@@ -333,7 +373,7 @@ export class View {
 
   private toScreen(at: Point): [number, number] {
     // What lies behind the eye is nowhere near the canvas
-    if (this.deep) return this.camera.toScreen([at.x, at.y, this.lift(at)]) ?? [-1e6, -1e6];
+    if (this.deep) return (this.land?.camera ?? this.camera).toScreen([at.x, at.y, this.lift(at)]) ?? [-1e6, -1e6];
     return [(at.x - this.center.x) * this.zoom + this.width / 2, (this.center.y - at.y) * this.zoom + this.height / 2];
   }
 
@@ -446,7 +486,8 @@ export class View {
     pen.lineJoin = pen.lineCap = "round";
     if (this.deep && map) {
       pen.clearRect(0, 0, this.width, this.height);
-      this.scene?.draw(this.camera, this.width, this.height, this.shown.has("beyond"));
+      if (this.land) this.land.draw({ crowds: [] });
+      else this.scene?.draw(this.camera, this.width, this.height, this.shown.has("beyond"));
       this.drawMarks(zoom);
       return;
     }
@@ -899,6 +940,13 @@ export class View {
 }
 
 const highest = (all: Point[]) => all.reduce((a, b) => (b.y > a.y ? b : a));
+
+/** The ground on which one can walk and that one can get to, for an SVG. */
+const pathOf = ({ pieces, beyond }: GameMap) =>
+  [...pieces]
+    .filter(([place, p]) => p.plane === 0 && !beyond.has(place))
+    .map(([, p]) => `M${p.topLeft} ${p.top}L${p.topRight} ${p.top} ${p.bottomRight} ${p.bottom} ${p.bottomLeft} ${p.bottom}Z`)
+    .join("");
 
 function prepare(map: GameMap): Drawing {
   const drawing = {

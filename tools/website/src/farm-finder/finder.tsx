@@ -9,7 +9,7 @@ import { Line, useOutline } from "../database/details";
 import { spotsIn } from "../database/model";
 import { useAddress } from "../site/address";
 import { Bar } from "../site/bar";
-import { Dots, StillMap, type Point } from "../site/board";
+import { SmallMap, type Crowd, type Point } from "../site/board";
 import { RARITIES, slugOf, type Files, type FoeOf } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { linkTo, setNow } from "../site/now";
@@ -351,7 +351,11 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
   const place = main && placeOf(main.map);
   const drops = useMemo(() => (prey ? itemsOf(prey) : []), [prey]);
   const isWith = (foe: FoeOf) => item === null || foe.drops.some(([name]) => name === item);
-  const dots = (is: boolean) => met.filter((it) => it.spot[0] === main?.map && isWith(it.foe) === is).map((it) => toPoint(it.spot));
+  const crowds = useMemo<Crowd[]>(() => {
+    const at = (is: boolean) => met.filter((it) => it.spot[0] === main?.map && isWith(it.foe) === is).map((it) => toPoint(it.spot));
+    return [{ at: at(false), kind: "other" }, { at: at(true) }];
+  }, [met, main, item]);
+  const steps = useMemo(() => (main ? [main] : []), [main]);
   const map = files.maps.maps.find((it) => it.id === main?.map);
   // A shared way does not say where one comes in from its outpost
   const entrance = main === trip.legs[0] ? map?.from?.find((it) => it.outpost === trip.from) : undefined;
@@ -364,10 +368,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
       </div>
       <p className="where quiet">{[...(trip.by === null ? [about] : [about.replace(`by ${trip.by}, `, "")]), ...(row.mode === "hard" ? ["hard mode"] : []), row.party === null ? "any party" : row.party === 1 ? "alone" : `a party of ${row.party}`].join(", ")}</p>
       {main && place && hasPicture({ ...main, town: false, steps: [main] }, place) && (
-        <Picture map={main.map} hasGround={place.hasGround} steps={[main]} walk={walk} label={`The way on ${place.name}`}>
-          <Dots at={dots(false)} kind="other" />
-          <Dots at={dots(true)} />
-        </Picture>
+        <Picture map={main.map} hasGround={place.hasGround} steps={steps} walk={walk} label={`The way on ${place.name}`} crowds={crowds} />
       )}
       <Figures row={row} />
       {trip.about && <p className="trip-about">{trip.about.split("\n\n")[0]}</p>}
@@ -423,6 +424,7 @@ function ChosenMap({ row, files, item }: OfChosen) {
     }
     return found;
   }, [map, item]);
+  const crowds = useMemo<Crowd[]>(() => [{ at: others, kind: "other" }, { at: droppers }], [others, droppers]);
   const drops = useMemo(() => itemsOn(map.id, files.foes), [map]);
   const link = (tool: Parameters<typeof linkTo>[0]) => linkTo(tool, null, { map: map.slug, mode: "hard" });
   return (
@@ -433,10 +435,7 @@ function ChosenMap({ row, files, item }: OfChosen) {
       </div>
       <div className="still">
         {outline && (
-          <StillMap ground={outline} label={`${map.name} from above, with its foes`}>
-            <Dots at={others} kind="other" />
-            <Dots at={droppers} />
-          </StillMap>
+          <SmallMap map={map.id} ground={outline} crowds={crowds} label={`${map.name} with its foes`} />
         )}
       </div>
       {row.recorded ? (

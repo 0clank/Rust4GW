@@ -44,6 +44,7 @@ export default function MapViewer() {
         <section id="layers" className="pane sheet" aria-label="What is drawn"></section>
         <main>
           <canvas id="scene" hidden></canvas>
+          <div id="land" hidden></div>
           <canvas id="view" tabIndex={0} aria-label="Map. Drag to move, scroll to zoom, arrow keys and plus or minus also work."></canvas>
           <div id="tip" hidden></div>
           <div id="zoom">

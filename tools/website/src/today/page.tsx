@@ -3,11 +3,11 @@
 import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { linkToMissions, linkToPlaces, sharesOf, tenths } from "../leaderboard/words";
 import { Classes } from "../measured/maps";
 import { Bar } from "../site/bar";
-import { Dots, StillMap } from "../site/board";
+import { SmallMap, type Crowd } from "../site/board";
 import { follow, loadOutline } from "../site/load";
 import { LoadingScreen } from "../site/loading";
 import { openedTool } from "../site/needs";
@@ -138,10 +138,10 @@ function Quest({ of }: { of: QuestOfDay }) {
         </a>
       </div>
       {map?.hasGround ? (
-        <a className="ground-of-day" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })} aria-label={`Open ${map.name} in the map viewer`}>
+        <div className="ground-of-day">
           <Ground of={of} />
           {seen.length > 0 && <span>{seen.join(". ")}</span>}
-        </a>
+        </div>
       ) : (
         <div className="ground-of-day">
           <p>We have no map of this place yet.</p>
@@ -235,13 +235,8 @@ const TeamOverall = ({ of: { name, link, members }, kind, why }: { of: TeamOfDay
 function Ground({ of: { map, marks, foes } }: { of: QuestOfDay }) {
   const [ground, setGround] = useState<Outline | null>(null);
   useEffect(() => void loadOutline(map!.id).then(setGround, console.error), []);
-  if (!ground) return null;
-  return (
-    <StillMap ground={ground}>
-      <Dots at={foes} />
-      <Dots at={marks} kind="gold" />
-    </StillMap>
-  );
+  const crowds = useMemo<Crowd[]>(() => [{ at: foes }, { at: marks, kind: "gold", boss: true }], [foes, marks]);
+  return ground && <SmallMap map={map!.id} ground={ground} crowds={crowds} label={map!.name} href={linkTo("map-viewer", null, { map: map!.slug, mode: "hard" })} />;
 }
 
 function NextDays({ today, shown }: { today: string; shown: string }) {

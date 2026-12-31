@@ -8,7 +8,7 @@ import { candidates } from "../measured/known";
 import { shortOf } from "../measured/links";
 import { Classes } from "../measured/maps";
 import type { Result } from "../measured/results";
-import { Dots, StillMap } from "../site/board";
+import { SmallMap, type Crowd, type Point } from "../site/board";
 import type { Outline } from "../site/data";
 import { keep, readKept } from "../site/kept";
 import { loadGroups, loadOutline } from "../site/load";
@@ -294,12 +294,12 @@ function First({ option, known, what, isTried, check }: { option: Option; known:
 }
 
 function Ground({ goal: { map } }: { goal: Goal }) {
-  const [shown, setShown] = useState<{ ground: Outline; foes: [number, number][] } | null>(null);
+  const [shown, setShown] = useState<{ ground: Outline; crowds: Crowd[] } | null>(null);
   useEffect(() => {
     let isGone = false;
     const read = async () => {
       const [ground, groups] = await Promise.all([loadOutline(map.id), loadGroups(map.id).catch(() => [])]);
-      if (!isGone) setShown({ ground, foes: groups.map(({ x, y }) => [x, y]) });
+      if (!isGone) setShown({ ground, crowds: [{ at: groups.map(({ x, y }): Point => [x, y]) }] });
     };
     read().catch(console.error);
     return () => {
@@ -307,12 +307,8 @@ function Ground({ goal: { map } }: { goal: Goal }) {
     };
   }, []);
   return (
-    <a className="ground-of-place" href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })} aria-label={`Open ${map.name} in the map viewer`}>
-      {shown && (
-        <StillMap ground={shown.ground}>
-          <Dots at={shown.foes} />
-        </StillMap>
-      )}
-    </a>
+    <div className="ground-of-place">
+      {shown && <SmallMap map={map.id} ground={shown.ground} crowds={shown.crowds} label={map.name} href={linkTo("map-viewer", null, { map: map.slug, mode: "hard" })} />}
+    </div>
   );
 }

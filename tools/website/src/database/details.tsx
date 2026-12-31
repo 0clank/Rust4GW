@@ -1,7 +1,7 @@
 // What the pages of one foe, item, pet or NPC are made of.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Dots, StillMap, type Point } from "../site/board";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SmallMap, type Crowd, type Point } from "../site/board";
 import type { MapOf, Outline, OutpostGround } from "../site/data";
 import { loadOutline } from "../site/load";
 import { linkTo, nameOfMap } from "../site/now";
@@ -154,24 +154,20 @@ export function useOutline(map: number | OutpostGround, isSeen = true): Outline 
   return outline?.map === map ? outline.it : null;
 }
 
-function Mini({ map, points, gold = [], count, href }: OnGround & { href: string }) {
-  const box = useRef<HTMLAnchorElement>(null);
+const NO_POINTS: Point[] = [];
+
+function Mini({ map, points, gold = NO_POINTS, count, href }: OnGround & { href: string }) {
+  const box = useRef<HTMLDivElement>(null);
   const ground = useOutline(map.id, useSeen(box) && map.hasGround);
+  const crowds = useMemo<Crowd[]>(() => [{ at: points }, { at: gold, kind: "gold", boss: true }], [points, gold]);
   return (
-    <a ref={box} className="mini" href={href}>
-      <div>
-        {ground && (
-          <StillMap ground={ground}>
-            <Dots at={points} />
-            <Dots at={gold} kind="gold" />
-          </StillMap>
-        )}
-      </div>
-      <span>
+    <div ref={box} className="mini">
+      <div>{ground && <SmallMap map={map.id} ground={ground} crowds={crowds} label={nameOfMap(map)} href={href} />}</div>
+      <a href={href}>
         {nameOfMap(map)}
         {count !== undefined && <i>{amount(count)}</i>}
-      </span>
-    </a>
+      </a>
+    </div>
   );
 }
 

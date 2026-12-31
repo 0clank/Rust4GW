@@ -1,8 +1,9 @@
 // A route map by map: where it goes on the ground, what happens there, and what is done before the first run and between two of them.
 
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useOutline } from "../database/details";
 import type { Point } from "../route-planner/way";
+import { Crowds, Turnable, type Crowd, type Place } from "../site/board";
 import { outpostGround, type OutpostGround } from "../site/data";
 import { Sign, useSeen } from "../site/ui";
 import type { Glyph } from "../site/glyphs";
@@ -136,6 +137,8 @@ export function frameOf(points: readonly Point[]): { west: number; north: number
   return { west: middle(west, east) - width / 2, north: middle(south, north) + height / 2, width, height };
 }
 
+const NOBODY: readonly Crowd[] = [];
+
 interface OfPicture extends OnFoot {
   map: number;
   hasGround: boolean;
@@ -143,16 +146,18 @@ interface OfPicture extends OnFoot {
   from?: string | undefined;
   to?: string | undefined;
   label: string;
-  children?: ReactNode;
+  /** Others on the ground. */
+  crowds?: readonly Crowd[];
 }
 
-/** The ground with the way on it, and a pin for each place where more is done than to walk. `children` are between the two, in the X and Y of the map. */
-export function Picture({ map, hasGround, steps, walk, from, to, label, children }: OfPicture) {
+/** The ground with the way on it, and a pin for each place where more is done than to walk. */
+export function Picture({ map, hasGround, steps, walk, from, to, label, crowds = NOBODY }: OfPicture) {
   const box = useRef<HTMLDivElement>(null);
   const isSeen = useSeen(box);
   const under = groundOf({ map, ...(walk ? { walk } : {}) }, hasGround);
   const ground = useOutline(under ?? map, isSeen && under !== null);
-  const lines = linesOf({ steps, walk }).filter((it) => it.length > 0);
+  const lines = useMemo(() => linesOf({ steps, walk }).filter((it) => it.length > 0), [steps, walk]);
+  const jumps = useMemo(() => lines.slice(1).map((it, at): Point[] => [lines[at]!.at(-1)!, it[0]!]), [lines]);
   const line = lines.flat();
   const parts = steps.flatMap((it) => it.parts);
   const all = [...line, ...parts.flatMap((it) => it.points)];
@@ -161,28 +166,55 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, children
   const pins = parts.filter((it) => it.do !== "walk" && it.do !== "exit").flatMap((it) => it.points.map((at) => ({ at, do: it.do })));
   const isMany = pins.length > MOST_PINS;
   const [begin, end] = [line[0], line.at(-1)];
+  const still = (
+    <svg viewBox={`${west} ${-north} ${width} ${height}`} role="img" aria-label={label}>
+      <g transform="scale(1 -1)">
+        {ground && <path className="ground" d={ground.path} />}
+        {ground?.walked && <path className="ground" d={ground.walked} />}
+        <Crowds all={crowds} />
+        {jumps.map((it, at) => (
+          <polyline key={at} className="way is-jump" points={textOf(it)} />
+        ))}
+        {lines.map((it, at) => (
+          <polyline key={at} className="way" points={textOf(it)} />
+        ))}
+        {pins.map(({ at: [x, y], do: what }, at) => (
+          <circle key={at} className={`pin is-${what}`} cx={x} cy={y} r={isMany ? unit * 0.7 : unit * 1.2}>
+            <title>{DOING[what].name}</title>
+          </circle>
+        ))}
+        {begin && <rect className="begin" x={begin[0] - unit} y={begin[1] - unit} width={2 * unit} height={2 * unit} />}
+        {end && line.length > 1 && <circle className="end" cx={end[0]} cy={end[1]} r={unit} />}
+      </g>
+    </svg>
+  );
+  const at = (point: Point, place: Place) => `translate(${place.at(...point).map(Math.round).join(" ")})`;
+  const marks = (place: Place) => (
+    <>
+      {jumps.map((it, index) => (
+        <path key={index} className="way is-jump" d={place.line(it)} />
+      ))}
+      {lines.map((it, index) => (
+        <path key={index} className="way" d={place.line(it)} />
+      ))}
+      {pins.map((it, index) => (
+        <circle key={index} className={`pin is-${it.do}`} transform={at(it.at, place)} r={isMany ? 4 : 6} />
+      ))}
+      {begin && <rect className="begin" transform={at(begin, place)} x={-6} y={-6} width={12} height={12} />}
+      {end && line.length > 1 && <circle className="end" transform={at(end, place)} r={6} />}
+    </>
+  );
   return (
     <div ref={box} className="leg-picture">
-      <svg viewBox={`${west} ${-north} ${width} ${height}`} role="img" aria-label={label}>
-        <g transform="scale(1 -1)">
-          {ground && <path className="ground" d={ground.path} />}
-          {ground?.walked && <path className="ground" d={ground.walked} />}
-          {children}
-          {lines.slice(1).map((it, at) => (
-            <polyline key={at} className="way is-jump" points={textOf([lines[at]!.at(-1)!, it[0]!])} />
-          ))}
-          {lines.map((it, at) => (
-            <polyline key={at} className="way" points={textOf(it)} />
-          ))}
-          {pins.map(({ at: [x, y], do: what }, at) => (
-            <circle key={at} className={`pin is-${what}`} cx={x} cy={y} r={isMany ? unit * 0.7 : unit * 1.2}>
-              <title>{DOING[what].name}</title>
-            </circle>
-          ))}
-          {begin && <rect className="begin" x={begin[0] - unit} y={begin[1] - unit} width={2 * unit} height={2 * unit} />}
-          {end && line.length > 1 && <circle className="end" cx={end[0]} cy={end[1]} r={unit} />}
-        </g>
-      </svg>
+      <Turnable
+        label={label}
+        area={{ west, north, east: west + width, south: north - height }}
+        land={under !== null && ground ? { map: under, within: ground.walked ? [ground.path, ground.walked] : [ground.path] } : undefined}
+        crowds={crowds}
+        marks={marks}
+      >
+        {still}
+      </Turnable>
       {begin && line.length > 1 && (
         <p className="leg-ends">
           <span>

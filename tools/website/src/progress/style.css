@@ -75,7 +75,6 @@
 
 .first-place { border-top: 1px solid var(--line); }
 .ground-of-place { position: relative; display: block; height: 170px; background: var(--deep); }
-.ground-of-place > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .name-of-place { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 11px 12px 0; }
 .name-of-place > span { display: grid; }
 .name-of-place h3 { font-size: 18px; }

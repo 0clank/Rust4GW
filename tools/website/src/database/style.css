@@ -172,13 +172,12 @@ tr:hover > td.open .button:first-child:not(:last-child) { color: var(--on-accent
 .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; padding: 10px; }
 .mini { display: flex; flex-direction: column; min-width: 0; color: inherit; text-decoration: none; background: var(--raised); border-radius: 3px; overflow: hidden; }
 .mini > div { height: 236px; background: var(--deep); }
-.mini svg { display: block; width: 100%; height: 100%; }
 .mini .ground { stroke-width: 0.8px; }
 .mini .dots path { stroke-width: 6; }
 .mini .dots .edge { stroke-width: 7.5; }
-.mini > span { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-weight: 500; }
+.mini > a { display: flex; color: inherit; text-decoration: none; justify-content: space-between; gap: 8px; padding: 7px 10px; font-weight: 500; }
 .mini i { color: var(--bad); font-style: normal; font-variant-numeric: tabular-nums; }
-a.mini:hover { background: var(--over); }
+.mini:has(a:hover) { background: var(--over); }
 .mini.is-missing { gap: 8px; padding: 12px; color: var(--soft); }
 .mini.is-missing b { color: var(--ink); }
 .minis > button { grid-column: 1 / -1; justify-content: center; min-height: 36px; }

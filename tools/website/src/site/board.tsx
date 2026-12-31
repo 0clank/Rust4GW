@@ -56,7 +56,7 @@ export interface Crowd {
   boss?: boolean;
 }
 
-const Crowds = ({ all }: { all: readonly Crowd[] }) =>
+export const Crowds = ({ all }: { all: readonly Crowd[] }) =>
   all.map(({ at, kind = "foe", color }, index) => (
     <g key={index} style={color === undefined ? undefined : ({ "--dot": color } as CSSProperties)}>
       <Dots at={at} kind={color === undefined ? kind : "colored"} />
@@ -128,7 +128,7 @@ function Painted({ area, picture, strength = 1 }: Paint) {
 
 const NOBODY: readonly Crowd[] = [];
 
-export function Board(props: {
+export interface BoardProps {
   label: string;
   /** What is shown at first, and again with the last button. */
   area: Area;
@@ -152,9 +152,13 @@ export function Board(props: {
   press?: (x: number, y: number, away: (at: Point) => number) => void;
   /** Told when the map is there in 3D, and with `null` when it is not any more. */
   opened?: ((view: Opened | null) => void) | undefined;
+  /** Goes back to 2D in another way than this map does. Then the choice is not kept. */
+  flat?: (() => void) | undefined;
   /** A corner for buttons or an explanation. */
   children?: ReactNode;
-}) {
+}
+
+export function Board(props: BoardProps) {
   const { land, crowds = NOBODY, doors, paint } = props;
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -348,6 +352,7 @@ export function Board(props: {
   });
   const choose = () => {
     isFree();
+    if (isWanted && props.flat) return props.flat();
     want(!isWanted);
     keep(DEEP, !isWanted);
   };
@@ -415,5 +420,37 @@ export function Board(props: {
       )}
       {props.children}
     </div>
+  );
+}
+
+/** A small picture of a map among other things of a page. It stays still, so that the page can be scrolled over it, until it is shown in 3D. */
+export function Turnable({ children, ...board }: Omit<BoardProps, "children" | "ground" | "isDeep" | "flat"> & { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  /** So high is the picture, so that nothing around it moves. `null` in 2D. */
+  const [height, setHeight] = useState<number | null>(null);
+  const isDeep = height !== null;
+  return (
+    <div ref={box} className={isDeep ? "turnable is-deep" : "turnable"} style={isDeep ? { height } : undefined}>
+      {isDeep ? <Board {...board} ground={null} isDeep flat={() => setHeight(null)} /> : children}
+      {!isDeep && board.land && (
+        <button type="button" className="icon-only board-deep" title="In 3D, with its hills and walls" aria-label={`Show ${board.label} in 3D`} onClick={() => setHeight(Math.max(170, box.current!.offsetHeight))}>
+          3D
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The whole ground of a map with some who stand on it. With `href` it is a link as long as it is in 2D. */
+export function SmallMap({ map, ground, crowds, label, href }: { map: LandOf["map"]; ground: Outline; crowds: readonly Crowd[]; label: string; href?: string }) {
+  const still = (
+    <StillMap ground={ground} label={label}>
+      <Crowds all={crowds} />
+    </StillMap>
+  );
+  return (
+    <Turnable label={label} area={ground} land={{ map, within: [ground.path] }} crowds={crowds}>
+      {href ? <a href={href}>{still}</a> : still}
+    </Turnable>
   );
 }

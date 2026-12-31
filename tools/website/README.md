@@ -274,6 +274,9 @@ the choice for all maps. The server only sends the land, about 200 KB for a map,
 - **What is on it** is the same in both. `crowds` are dots in 2D and miniatures in 3D, `paint` is a picture that lies on the ground, such as a heatmap,
   and `marks` are drawn in pixels over it. For them `place.at` tells where a point is, `place.line` and `place.ring` follow the ground, and
   `place.isDeep` tells which of the two it is. `ground` is only drawn in 2D.
+- **Small pictures** of a map (`SmallMap`, and `Turnable` for one with more on it) stay still in 2D, so that a page can be scrolled over them. Each has its
+  own switch.
+- **The map viewer** has an engine of its own. In 3D it draws its marks over the same land, and only the heights until that is there.
 - **Who leads it**: `opened` hears of the land and of `lead`, with which something else moves the camera, until the visitor moves the map.
 - **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
   when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.

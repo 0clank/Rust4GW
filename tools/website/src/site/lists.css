@@ -20,6 +20,18 @@
 .board-buttons { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; }
 .board-turns { top: auto; bottom: 10px; grid-template-columns: auto auto; }
 .board-deep { font-size: 13px; font-weight: 700; }
+.turnable { position: relative; width: 100%; height: 100%; }
+.turnable > .board, .ground-of-day > .turnable { position: absolute; inset: 0; }
+.turnable > :is(svg, a) { display: block; width: 100%; height: 100%; }
+.turnable > a > svg { display: block; width: 100%; height: 100%; }
+.turnable > .board-deep { position: absolute; top: 6px; right: 6px; }
+.turnable > .board { container-type: inline-size; }
+.turnable .board-buttons { top: 6px; right: 6px; }
+.turnable .board-turns { top: auto; bottom: 6px; }
+@container (max-width: 260px) {
+  .board-buttons { gap: 2px; }
+  .board-turns { display: none; }
+}
 .board-says { position: absolute; left: 50%; bottom: 12px; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px; color: var(--ink); background: #000a; border-radius: 6px; transform: translateX(-50%); pointer-events: none; }
 
 @media (max-width: 900px) {
