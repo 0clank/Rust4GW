@@ -259,8 +259,12 @@ impl Party {
                 }
             }
         }
-        self.members
-            .retain(|place, _| playing.iter().any(|one| one.member == *place));
+        // Nobody can be sent away in the field, but while the party leaves a map, the game already forgets some of them.
+        // https://wiki.guildwars.com/wiki/Party
+        if self.last_hit.is_none() {
+            self.members
+                .retain(|place, _| playing.iter().any(|one| one.member == *place));
+        }
     }
 
     fn member(&mut self, agent: u32) -> Option<&mut Member> {

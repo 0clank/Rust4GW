@@ -1986,6 +1986,39 @@ fn the_team_of_a_recording_is_known_only_if_it_fought() {
     assert_eq!(team[1].used.get(&39), Some(&1));
 }
 
+/// In a recording of Raisu Palace, four of the seven heroes were missing for the last seconds, when the party left the map.
+/// https://wiki.guildwars.com/wiki/Party: "When in the field, leave and kick buttons are no longer available"
+#[test]
+fn heroes_that_are_missing_while_the_map_ends_belong_to_the_team() {
+    let home = Home::new("team-leaves");
+    let party = |t: u64, members: &str| {
+        format!(r#"{{"t":{t},"is":"party","hard_mode":true,"members":[{members}]}}"#) + "\n"
+    };
+    let player = r#"{"member":0,"agent":1,"hero":null,"professions":["ritualist"],"attributes":{},"with_runes":{},"skills":[1253],"skill_names":["Bloodsong"]}"#;
+    let another = r#"{"member":2,"agent":3,"hero":"Another","professions":["monk"],"attributes":{},"with_runes":{},"skills":[1],"skill_names":["Healing Signet"]}"#;
+    // The third one was sent away before the first fight
+    let lines = PARTY.replace(
+        r#""skill_names":["Energy Surge"]}]"#,
+        &format!(r#""skill_names":["Energy Surge"]}},{another}]"#),
+    );
+    assert!(lines.contains("Another"));
+    let both = PARTY
+        .lines()
+        .nth(1)
+        .unwrap()
+        .replace(r#""t":0"#, r#""t":1000"#)
+        + "\n";
+    let lines = lines
+        + &both
+        + &hit(2000, 9, 1, "damage", -0.1)
+        + &hit(7000, 9, 1, "damage", -0.1)
+        + &party(9000, player);
+    home.add(1, &lines);
+    let team = world::team(&home.0, &home.path(1)).unwrap();
+    let who: Vec<_> = team.iter().map(|it| it.profession.as_deref()).collect();
+    assert_eq!(who, [Some("ritualist"), Some("mesmer")]);
+}
+
 /// Heroes of the recording of Archipelagos had 530 health and 52 energy, and 578 and 54 for most of the time, with 10% morale. Whoever
 /// plays them again starts without it. https://wiki.guildwars.com/wiki/Morale_Boost
 #[test]
