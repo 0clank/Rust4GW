@@ -18,7 +18,7 @@
 		{"name": "Afflicted Farmer Xeng Jo", "model": 3834, "at": [-11279, 726]}
 	],
 	"allies": [
-		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 720},
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 720, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
 		{"name": "Headmaster Vhang", "goes_along": true, "speed": 250, "health_in_hard_mode": 720},
 		{
 			"name": "Zunraa",

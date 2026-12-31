@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::{MapId, Position};
+use gw_core::{DialogId, MapId, Position, SkillId};
 
 use crate::scenario::{Foe, MapAlly};
 
@@ -17,6 +17,10 @@ pub enum If {
     Passed(Duration),
     /// This step has happened.
     Happened(String),
+    /// So many allies have come along because the player asked them, see [`Joining`].
+    Joined(usize),
+    /// This one has, and is alive.
+    IsWith(String),
     /// All of them have been there and are dead or gone.
     Dead(String),
     /// One of them has at most this part of its health left.
@@ -59,8 +63,18 @@ pub enum Do {
         every: Duration,
         most: usize,
     },
+    /// The whole team comes now and every so often again, however many of it are left. If there is a way, foes run it with this speed as
+    /// soon as they are there, and fight whomever they meet.
+    ComeAgain {
+        team: String,
+        every: Duration,
+        way: Vec<Position>,
+        speed: f32,
+    },
     /// No more of them come.
     EndRefill(String),
+    /// From now on the ground does not do this any more.
+    EndGround(SkillId),
     /// It flies straight from place to place with this speed, over walls and gates, and does nothing else meanwhile. Then it is on this
     /// plane.
     Fly {
@@ -75,6 +89,8 @@ pub enum Do {
         who: String,
         way: Vec<Position>,
         speed: f32,
+        /// Foes wander about at the last place, and do not stand there.
+        wanders: bool,
     },
     /// An ally goes along with the party from now on.
     GoAlong(String),
@@ -84,10 +100,12 @@ pub enum Do {
     Kill(String),
     /// Allies are foes from now on: those with [`crate::MapAlly::turns_into`].
     Turn(String),
-    /// The whole party and those who go along with it are somewhere else at once.
+    /// The whole party and those who go along with it are somewhere else at once. Its spirits and minions stay where they are, and the
+    /// minions come after it, or they are gone.
     Bring {
         to: Position,
         plane: u32,
+        keeps_minions: bool,
     },
     Cinematic(Duration),
     Win,
@@ -139,6 +157,21 @@ impl Step {
     }
 }
 
+/// Allies who stand there and come along if the player asks them, but not all of them. Nobody can revive one who dies.
+// https://wiki.guildwars.com/wiki/Raisu_Palace: "you must choose two allies from among these heroes to accompany the party"
+#[derive(Clone, Debug)]
+pub struct Joining {
+    pub who: Vec<String>,
+    pub most: usize,
+    /// What the player can answer first,
+    pub asks: (DialogId, String),
+    /// what the ally says to that,
+    pub says: String,
+    /// and the answer after which it comes along.
+    pub accepts: (DialogId, String),
+    pub declines: (DialogId, String),
+}
+
 #[derive(Clone)]
 pub(crate) enum Member {
     Foe(Box<Foe>),
@@ -153,6 +186,8 @@ pub struct Mission {
     pub(crate) teams: Vec<(Arc<str>, Vec<Vec<Member>>)>,
     /// Teams of which no two have the same line-up.
     pub(crate) unlike: Vec<Vec<String>>,
+    pub(crate) joining: Option<Joining>,
+    pub(crate) allies_follow: Option<(f32, f32)>,
     pub(crate) leads_to: Option<MapId>,
 }
 
@@ -169,6 +204,18 @@ impl Mission {
 
     pub fn step(mut self, step: Step) -> Self {
         self.steps.push(step);
+        self
+    }
+
+    pub fn joining(mut self, joining: Joining) -> Self {
+        self.joining = Some(joining);
+        self
+    }
+
+    /// Those who go along with the player set out when it is farther away than `far`, and stop when it is as close as `near`. Without this
+    /// they do as in most missions.
+    pub fn allies_follow(mut self, far: f32, near: f32) -> Self {
+        self.allies_follow = Some((far, near));
         self
     }
 

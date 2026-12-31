@@ -480,6 +480,12 @@ impl MapAlly {
         self
     }
 
+    /// It does not use this skill here, although it has it elsewhere.
+    pub fn never_uses(mut self, skill: SkillId) -> Self {
+        self.is.skills.retain(|it| it.data.id != skill);
+        self
+    }
+
     /// It uses this skill on nobody else, although others could.
     pub fn only_for_itself(mut self, skill: SkillId) -> Self {
         let mut skills = self.is.skills.iter_mut();
@@ -1588,6 +1594,7 @@ pub struct Foe {
     pub(crate) name: Option<Arc<str>>,
     pub(crate) is_deathless: bool,
     pub(crate) rises_as: Option<Box<Foe>>,
+    pub(crate) team: Option<Arc<str>>,
 }
 
 /// When a foe takes one of its forms.
@@ -1642,6 +1649,7 @@ impl Foe {
             name: None,
             is_deathless: false,
             rises_as: None,
+            team: None,
         }
     }
 
@@ -1677,6 +1685,12 @@ impl Foe {
     /// What a [`Mission`] calls it.
     pub fn named(mut self, name: &str) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    /// What a [`Mission`] calls it together with others, as if they had come as one of its teams.
+    pub fn of_team(mut self, team: &str) -> Self {
+        self.team = Some(team.into());
         self
     }
 

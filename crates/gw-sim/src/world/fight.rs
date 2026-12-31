@@ -2596,7 +2596,13 @@ impl World {
         points.min(most)
     }
 
-    fn perform_all(&mut self, by: By, target: Option<usize>, at: Position, deeds: &[Deed]) {
+    pub(super) fn perform_all(
+        &mut self,
+        by: By,
+        target: Option<usize>,
+        at: Position,
+        deeds: &[Deed],
+    ) {
         self.perform_with(by, target, at, deeds, Done::default());
     }
 

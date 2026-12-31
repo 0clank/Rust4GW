@@ -23,6 +23,8 @@ const STAYS_THERE: f32 = 0.13;
 /// 200 to 250 to the middle ran, 27% with 250 to 300, 68% with 300 to 350 and 87% with 400 to 500.
 const IS_BEHIND: f32 = 300.0;
 
+/// So often foes that wander about where a mission has sent them come together there again. As long as most groups wait at a stop.
+const GATHERS: Duration = ms(8_000);
 /// How often a group that begins its patrol in sight looks for the party.
 const LOOKS_FOR_PARTY: Duration = ms(500);
 
@@ -43,6 +45,8 @@ pub(crate) struct Round {
     pub runs: bool,
     /// It stays at the last stop, and does not begin again.
     is_only_way: bool,
+    /// And then it wanders about there, so fast.
+    wanders: Option<f32>,
 }
 
 impl Foe {
@@ -74,17 +78,19 @@ impl Foe {
 }
 
 impl World {
-    /// From now on a foe goes this way, once, unless it is in a fight. Then it goes there afterwards.
-    pub(super) fn sends(&mut self, index: usize, way: &[Position], speed: f32) {
+    /// From now on a foe goes this way, once, unless it is in a fight. Then it goes there afterwards. It stands at the end of it, or it
+    /// wanders about there.
+    pub(super) fn sends(&mut self, index: usize, way: &[Position], speed: f32, wanders: bool) {
         let unit = &mut self.units[index];
         let Role::Foe { kind, awake } = &mut unit.role else {
             return;
         };
         kind.patrol = way.to_vec();
-        kind.patrol_speed = speed;
+        let before = std::mem::replace(&mut kind.patrol_speed, speed);
         kind.waits = None;
         kind.round = Round {
             is_only_way: true,
+            wanders: wanders.then_some(before),
             ..Round::default()
         };
         if !*awake {
@@ -105,7 +111,15 @@ impl World {
         };
         let Some(waits) = kind.waits else {
             if kind.round.is_only_way && kind.round.stop >= kind.patrol.len() {
-                kind.patrol.clear();
+                let last = kind.patrol.len() - 1;
+                kind.patrol.drain(..last);
+                if let Some(speed) = kind.round.wanders {
+                    kind.waits = Some(GATHERS);
+                    kind.patrol_speed = speed;
+                } else {
+                    kind.patrol.clear();
+                }
+                kind.round = Round::default();
             } else if unit.doing == Doing::Nothing {
                 unit.doing = Doing::Walk(kind.patrol[kind.round.stop % kind.patrol.len()]);
                 kind.round.stop += 1;

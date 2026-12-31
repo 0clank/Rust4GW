@@ -108,7 +108,8 @@ impl World {
             }
             Command::TalkTo(id) => {
                 let npc = self.find(id).ok_or("there is no such agent")?;
-                if !matches!(self.units[npc].role, Role::Npc { .. }) {
+                let is_npc = matches!(self.units[npc].role, Role::Npc { .. });
+                if !is_npc && self.asks_to_join(npc).is_none() {
                     return Err("it is not an NPC");
                 }
                 self.living_player()?.doing = Doing::TalkTo(id);
@@ -129,6 +130,7 @@ impl World {
                     .filter(|&npc| self.units[0].distance_to(&self.units[npc]) <= TALK_RANGE)
                     .ok_or("no dialog is open")?;
                 let npc = self.units[index].id();
+                let is_offered = self.is_offered(dialog);
                 self.note_answer(dialog);
                 self.happened(Happened::Answered { npc, dialog });
                 if let Role::Npc { answers, .. } = &self.units[index].role {
@@ -140,6 +142,8 @@ impl World {
                     for change in changes {
                         change(self);
                     }
+                } else if is_offered {
+                    self.answers_ally(index, dialog);
                 }
             }
             Command::AbandonQuest(quest) => {

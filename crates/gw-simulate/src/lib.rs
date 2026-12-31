@@ -503,8 +503,14 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             (sums, details::watch(&sim, size, journey.clone()))
         });
         let session = Session::new(&sim, Control::new(), 1, |event| {
-            if let (Event::Step { number, .. }, Some((sums, _))) = (event, &watched) {
-                statistics::begins(&sim, sums, number);
+            match (&event, &watched, &seen) {
+                (Event::Step { number, .. }, Some((sums, _)), _) => {
+                    statistics::begins(&sim, sums, *number);
+                }
+                (Event::Message { text, .. }, _, Some(seen)) => {
+                    events::says(seen, sim.world(|world| world.now()), text);
+                }
+                _ => {}
             }
         });
         let ended = bot.run(&session);
@@ -518,8 +524,8 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let mut run = Run::read(&sim.log(), size);
         let journey = journey.lock().map_err(|error| error.to_string())?;
         (run.way, run.lasted) = journey.walked();
-        if let (Some(folder), Some(seen)) = (&options.events, seen) {
-            events::write(&folder.join(format!("{seed}.jsonl")), &seen, &sim.log())?;
+        if let (Some(folder), Some(seen)) = (&options.events, &seen) {
+            events::write(&folder.join(format!("{seed}.jsonl")), seen, &sim.log())?;
         }
         let count = sim.world(|world| journey.count(world));
         (run.left, run.hidden) = (count.left as u32, count.hidden as u32);
@@ -1355,7 +1361,13 @@ impl<'a> Loader<'a> {
             };
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
+                let known = mission.as_ref();
+                if known.is_some_and(|it| it.comes_later(spawn.model, at)) {
+                    continue;
+                }
                 let foe = self.foe(id, spawn.model, (spawn.level, mode), at)?;
+                let team = known.and_then(|it| it.group_of(at));
+                let foe = team.into_iter().fold(foe, Foe::of_team);
                 let foe = foe.plane(spawn.plane).in_group(group.number);
                 // One that walks came into sight, and did not hide
                 let hides = spawn.appeared && !spawn.walking && spawn.wave == 0;

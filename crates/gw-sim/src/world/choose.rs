@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::{AgentId, Profession, SkillId, math, range};
 
 use super::act::NOBODY_IS_HURT;
-use super::eager::eagerness;
+use super::eager::{eagerness, protects_itself};
 use super::units::Mark;
 use super::{THINK, World, usage};
 use crate::fight::{
@@ -1899,6 +1899,15 @@ impl World {
             return Some((5, aim));
         }
         match skill.aim {
+            // In recordings of three missions, Master Togo used Vengeful Weapon and Vengeful Was Khanhei only on himself, and 31 of 34 times
+            // within 4 s of a hit. The wiki does not say it
+            Aim::Own
+                if own.is_summoned()
+                    && (skill.kind == SkillKind::Weapon || protects_itself(skill)) =>
+            {
+                let is_hurt = own.hurt_at.is_some_and(|at| at + SAME_FIGHT > self.now);
+                (is_hurt && !has_it(own)).then_some((5, index))
+            }
             Aim::Own if skill.is_kept_up => {
                 // With one of the party below 80% recorded heroes took up the ashes of Protective Was Kaolai before anything else in 22 of
                 // 47 cases, and simulated ones that healed first in 25%

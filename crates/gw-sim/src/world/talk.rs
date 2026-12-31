@@ -76,8 +76,17 @@ impl World {
         self.talk.watched = true;
     }
 
+    pub(super) fn is_offered(&self, answer: DialogId) -> bool {
+        self.talk.offers.iter().any(|it| it.id == answer)
+    }
+
     /// Everything the NPC answers to is offered.
     pub(super) fn open_dialog(&mut self, npc: usize) {
+        if let Some((joining, _)) = self.asks_to_join(npc) {
+            let (id, text) = joining.asks.clone();
+            self.say("", &[(id, &text)]);
+            return;
+        }
         let Role::Npc {
             answers,
             texts,
@@ -192,6 +201,7 @@ impl World {
             Role::Npc { name, .. } => name.clone(),
             // Made up as well
             Role::Foe { .. } => Some(format!("Foe {}", unit.agent.model)),
+            Role::Summoned { .. } => unit.names[0].as_deref().map(str::to_owned),
             _ => None,
         }))
     }

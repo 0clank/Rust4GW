@@ -388,8 +388,13 @@ const OF_SPIRIT_TO_AREAS: f32 = -0.2;
 const OF_MINION_TO_AREAS: f32 = -1.9;
 /// Allies that the game gives the party for a mission, such as Brother Mhenlo. The wiki says nothing about it. In five recordings of
 /// Imperial Sanctum, Unwaking Waters and Zen Daijun foes turned to a new target 59 times with one of them within 400. By chance 21 would
-/// have been such an ally, and it was 6. Shiro never attacked Mhenlo, who stood beside him for 100 s.
-const OF_ALLY_OF_MISSION: f32 = -1.6;
+/// have been such an ally, and it was 6. Shiro never attacked Mhenlo, who stood beside him for 100 s. In two recordings of Raisu Palace
+/// it was 5 of 90 without [`FOR_MONKS`], and 25 by chance.
+const OF_ALLY_OF_MISSION: f32 = -3.0;
+/// Shroud of Silence, Diversion and Ether Feast. In two recordings of Raisu Palace, 28 of 50 were on one of two monks among the allies, and
+/// none on the other two, with minions, spirits and the party in reach. By chance it would have been 2. The wiki does not say it.
+const FOR_MONKS: [SkillId; 3] = [SkillId(801), SkillId(30), SkillId(40)];
+const OF_MONK: f32 = 3.7;
 /// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
 const OF_SPIRIT_WHERE_IT_HELPS: f32 = 1.0;
 const OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
@@ -727,6 +732,7 @@ impl World {
         }
         let mut likes_crowds = false;
         let mut of_attacked_spirit = OF_ATTACKED_SPIRIT;
+        let likes_monks = skill.is_some_and(|it| FOR_MONKS.contains(&it.data.id));
         let likes_health = skill.is_some_and(|it| it.data.id == GRENTHS_BALANCE);
         if let Some(skill) = skill {
             likes_crowds = skill.data.id == SPIRIT_RIFT;
@@ -840,7 +846,9 @@ impl World {
             if !is_summoned && self.is_idle(unit) {
                 worth += of_idle;
             }
-            if unit.is_ally_of_mission() {
+            if likes_monks && unit.agent.primary == Some(Profession::Monk) {
+                worth += OF_MONK;
+            } else if unit.is_ally_of_mission() {
                 worth += OF_ALLY_OF_MISSION;
             }
             worth += company(unit).unwrap_or(0.0);

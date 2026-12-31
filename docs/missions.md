@@ -46,8 +46,13 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `bot` | The file of the bot that plays it |
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
+| `come_later` | Recorded foes that are left out, because a team has them or only a cutscene showed them: `[{"at": [x, y], "within": 700, "model": 4135}]`. Without `model`, all who were first seen there |
+| `groups` | A name for all recorded foes around a place, so that steps can name them together: `[{"name": "NAME", "at": [x, y], "within": 350}]` |
+| `joining` | Allies who come along if the player asks them: `who`, at most how many (`most`), and what is said: `asks`, `says`, `accepts` and `declines`. Answers are `[132, "TEXT"]`, with their number in the game. An ally only takes the answer that it has just offered |
+| `allies_follow` | `[600, 300]`: those who go along set out when the player is farther away than the first number, and stop when it is as close as the second. Once the player is 200 farther away than that, they leave a fight. Without it they set out at 1,000 |
+| `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected` |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
 | `infected` | People with the plague: `{"name": "NAME", "model": 3866, "level": 20, "at": [x, y], "rises_as": {"model": 3906, "level": 26}}`. They do not fight, foes attack them, and 2 s after their death they are that foe at the same place. Several can have the same `name`. In `rises_as` a `name` is for the steps, and with `only_flees` it never fights |
@@ -67,6 +72,8 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 |---|---|
 | `{"passed": 60}` | so many seconds have passed |
 | `{"step": "NAME"}` | that step has happened |
+| `{"joined": 2}` | so many allies have come along because the player asked them, see `joining` |
+| `{"is_with": "Danika"}` | this one of them has, and is alive |
 | `{"dead": "WHO"}` | all with this name, or of this team, have come and are dead |
 | `{"below": {"who": "WHO", "health": 0.5}}` | one of them has less than this part of its health |
 | `{"near": {"at": [x, y], "within": 1250}}` | somebody of the party is there |
@@ -80,11 +87,14 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"open": 19}`, `{"close": 19}` | A gate, by its plane |
 | `{"come": "TEAM"}` | The team is there now |
 | `{"refill": {"team": "TEAM", "every": 120, "most": 7}}`, `{"end_refill": "TEAM"}` | As many of the dead ones come again each time, until that ends |
-| `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies have their own speed |
+| `{"come_again": {"team": "TEAM", "every": 20, "way": [...], "speed": 383}}` | The whole team comes now and every so often again, however many of it are alive, until `end_refill`. With a `way`, they run it as soon as they are there, and fight whom they meet |
+| `{"end_ground": 1105}` | The ground does not do this any more, by the number of its effect |
+| `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies have their own speed. With `"wanders": true`, foes wander about at the end of it |
 | `{"fly": {"who": "WHO", "way": [...], "speed": 532}}` | The same in the air, over everything |
 | `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
 | `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |
-| `{"bring": [x, y, plane]}` | The whole party is there now |
+| `{"bring": [x, y, plane]}` | The whole party is there now, and its spirits and minions are gone |
+| `{"bring_ahead": [x, y, plane]}` | The whole party is there now. Its spirits and minions stay where they are, and the minions come after it |
 | `{"cinematic": 4}` | A cutscene of so many seconds |
 | `"win"`, `"fail"` | The end |
 
@@ -125,7 +135,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 3. Write both files, and name in `sources` what is from where. `cargo test -p mcp missions` checks them.
 4. Simulate it with the team of the recording, and compare the times of the steps.
 
-## How the four play out
+## How the five play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -140,10 +150,18 @@ The wiki does not say what happens to skills that were recharging. Here they are
   twice. The gate opens once the boss and all others are dead, so the bot waits for the gate and does not guess from the foes it sees whether a place is
   cleared. At the first square Mhenlo arrives with eight henchmen, who walk along from then on. Peasants on the way have the plague and are Afflicted
   after death. In 10 of the 19 lost runs Mhenlo died at the third square.
+- **Raisu Palace**: the player asks two of six allies to come along, and each does one thing on the way. The bot takes Talon Silverwing, who closes
+  the gates to the first two rooms with portals, and Danika, who closes the gate to the large room and opens a shorter way. 22 doors open and close on
+  the way, each with a step of the mission. The last gate only opens once all bosses on the way are dead. Two assassins and a mesmer come out of
+  each open portal every 20 s, for ever, so the bot runs over the bridge without fighting. Acid traps lie on the way to the
+  last corridor. Master Togo and Mhenlo must live, and most lost runs are lost in the first three minutes, before Talon has closed his gates. So the
+  bot pulls two groups back into the first room there, and attacks the elementalists first.
 
 ## What is still missing
 
-- The skill that Kuunavang gives, and the pet of the henchman Aurora.
+- In Raisu Palace, where the parts of Argo, Nika, Cynn and Panaku begin, and what comes out of the first portals without Talon Silverwing, are
+  guesses. Only Talon and Danika were recorded that far. Its `sources` name them all.
+- The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.
 - When Kuunavang flies to the second gate, if only the first is open, and where she is then, are guesses. No recording has shown it.
 - Recordings do not say when a cutscene runs.
 - What happens in Vizunah Square after the third place, and where the peasants at the first place die, are guesses: its `sources` name them. A recording

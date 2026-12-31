@@ -307,3 +307,41 @@ fn some_ground_does_nothing_to_foes() {
     assert!(lost(GroundFor::All) > 0.0);
     assert_eq!(lost(GroundFor::Party), 0.0);
 }
+
+/// The acid traps of Raisu Palace: https://wiki.guildwars.com/wiki/Acid_Trap. In a recording they took 15 points at once from whoever stepped on them,
+/// then 15 each second, and nothing for a while
+#[test]
+fn a_trap_goes_on_and_off_and_hurts_at_once() {
+    let loses = || Deed::new(Does::LoseHealth(15), To::Holder);
+    let trap = effect(Stay::new(ms(2_000)).on(When::EachSecond, loses()))
+        .at_first(loses())
+        .rests(ms(4_000), ms(4_000))
+        .ends_outside()
+        .circle(at(1_000.0), 300.0);
+    let sim = Scenario::new(field(trap)).player(player()).start();
+    let has_effect = || {
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let effects = session.effects(Member::Player).unwrap();
+        effects.iter().any(|it| it.skill == EFFECT)
+    };
+    // The trap works from second 0 to 4 and 8 to 12. The player is there after 2.5 s
+    walk(&sim, at(1_000.0));
+    wait(&sim, 2_600);
+    let lost = 500.0 - health(&sim);
+    assert!((14.0..=15.0).contains(&lost), "{lost}");
+    // One more after 3.5 s
+    wait(&sim, 1_400);
+    let before = health(&sim);
+    assert!((470.0..=472.0).contains(&before), "{before}");
+    // It rests, but still shows
+    wait(&sim, 2_000);
+    assert!(health(&sim) >= before);
+    assert!(has_effect());
+    // From second 8 on: at once, and then each second
+    wait(&sim, 2_200);
+    let after = health(&sim);
+    assert!((14.0..=16.0).contains(&(before - after)), "{after}");
+    walk(&sim, at(0.0));
+    wait(&sim, 5_000);
+    assert!(!has_effect());
+}

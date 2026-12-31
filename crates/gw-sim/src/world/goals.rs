@@ -4,12 +4,12 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::Position;
+use gw_core::{DialogId, Position, SkillId};
 
 use super::act::follow_distance;
 use super::{Happened, World};
 use crate::fight::Dice;
-use crate::mission::{Do, If, Member, Mission, Step};
+use crate::mission::{Do, If, Joining, Member, Mission, Step};
 use crate::ms;
 use crate::scenario::Foe;
 use crate::unit::{Doing, Role, Stays, Unit};
@@ -39,6 +39,10 @@ pub(super) struct Goals {
     /// Those of [`If::Dead`] who have been on the map.
     met: Vec<String>,
     refills: Vec<Refill>,
+    /// Allies who came along because the player asked them, by their names.
+    joined: Vec<String>,
+    /// What the ground does not do any more.
+    ended_ground: Vec<SkillId>,
     flights: Vec<Flight>,
     walks: Vec<Walk>,
     /// Foes that somebody becomes after death, and when.
@@ -49,7 +53,10 @@ pub(super) struct Goals {
 struct Refill {
     team: String,
     every: Duration,
-    most: usize,
+    /// `None`: all of them come each time.
+    most: Option<usize>,
+    way: Vec<Position>,
+    speed: f32,
     next: Duration,
 }
 
@@ -203,6 +210,11 @@ impl World {
         match condition {
             If::Passed(time) => self.now - self.arrived_at >= *time,
             If::Happened(name) => self.has_happened(mission, name),
+            If::Joined(count) => self.goals.joined.len() >= *count,
+            If::IsWith(name) => {
+                let mut those = self.units.iter().filter(|it| it.is_up());
+                self.goals.joined.contains(name) && those.any(|it| it.is_called(name))
+            }
             If::Dead(name) => {
                 // Somebody without health left is dead only a moment later
                 let lives = |unit: &Unit| !unit.agent.is_dead() && unit.is_called(name);
@@ -247,12 +259,28 @@ impl World {
             Do::Open(plane) => self.open_door(*plane),
             Do::Close(plane) => self.close_door(*plane),
             Do::Come(team) => self.come(team, usize::MAX, None),
+            Do::ComeAgain {
+                team,
+                every,
+                way,
+                speed,
+            } => self.goals.refills.push(Refill {
+                team: team.clone(),
+                every: *every,
+                most: None,
+                way: way.clone(),
+                speed: *speed,
+                next: self.now,
+            }),
+            Do::EndGround(skill) => self.goals.ended_ground.push(*skill),
             Do::Refill { team, every, most } => {
                 let next = self.now + *every;
                 self.goals.refills.push(Refill {
                     team: team.clone(),
                     every: *every,
-                    most: *most,
+                    most: Some(*most),
+                    way: Vec::new(),
+                    speed: 0.0,
                     next,
                 });
             }
@@ -271,11 +299,16 @@ impl World {
                     speed: *speed,
                 });
             }
-            Do::Walk { who, way, speed } => {
+            Do::Walk {
+                who,
+                way,
+                speed,
+                wanders,
+            } => {
                 let is_it = |unit: &Unit| unit.is_foe() && unit.is_called(who);
                 let foes = (0..self.units.len()).filter(|&it| is_it(&self.units[it]));
                 for index in foes.collect::<Vec<_>>() {
-                    self.sends(index, way, *speed);
+                    self.sends(index, way, *speed, *wanders);
                 }
                 self.goals.walks.retain(|it| *it.who != **who);
                 self.goals.walks.push(Walk {
@@ -288,7 +321,7 @@ impl World {
                 let Some(player) = self.units.first().map(Unit::id) else {
                     return;
                 };
-                self.stay(who, super::summoned::goes_along_with(player));
+                self.stay(who, self.goes_along_with(player));
             }
             Do::Leave(who) => self.units.retain(|it| !it.is_called(who)),
             Do::Kill(who) => {
@@ -314,7 +347,11 @@ impl World {
                     self.add_foe(foe);
                 }
             }
-            Do::Bring { to, plane } => self.bring_party(*to, *plane),
+            Do::Bring {
+                to,
+                plane,
+                keeps_minions,
+            } => self.bring_party(*to, *plane, *keeps_minions),
             Do::Cinematic(time) => self.play_cinematic(*time),
             Do::Win => {
                 self.goals.is_won = true;
@@ -360,14 +397,59 @@ impl World {
         for refill in &mut self.goals.refills {
             if refill.next <= now {
                 refill.next += refill.every;
-                due.push((refill.team.clone(), refill.most));
+                let sent = (refill.way.clone(), refill.speed);
+                due.push((refill.team.clone(), refill.most, sent));
             }
         }
-        for (team, most) in due {
+        for (team, most, (way, speed)) in due {
             let those = self.units.iter();
             let living = those.filter(|it| it.is_up() && it.is_called(&team));
-            let missing = most.saturating_sub(living.count());
+            let missing = most.map_or(usize::MAX, |most| most.saturating_sub(living.count()));
+            let before = self.units.len();
             self.come(&team, missing, None);
+            if !way.is_empty() {
+                for index in before..self.units.len() {
+                    self.sends(index, &way, speed, false);
+                }
+            }
+        }
+    }
+
+    pub(super) fn has_ended_ground(&self, effect: SkillId) -> bool {
+        self.goals.ended_ground.contains(&effect)
+    }
+
+    /// What an ally can be asked who would come along. `None` for all others, and once enough have come.
+    pub(super) fn asks_to_join(&self, index: usize) -> Option<(&Joining, &str)> {
+        let joining = self.goals.mission.as_ref()?.joining.as_ref()?;
+        let unit = &self.units[index];
+        let name = joining.who.iter().find(|it| unit.is_called(it))?;
+        let may_join = unit.is_up()
+            && self.goals.joined.len() < joining.most
+            && !self.goals.joined.contains(name);
+        may_join.then_some((joining, name.as_str()))
+    }
+
+    /// The player has given this answer to an ally.
+    pub(super) fn answers_ally(&mut self, index: usize, answer: DialogId) {
+        let Some((joining, name)) = self.asks_to_join(index) else {
+            return;
+        };
+        let (asks, accepts) = (joining.asks.0, joining.accepts.0);
+        if answer == asks {
+            let (says, yes, no) = (
+                joining.says.clone(),
+                joining.accepts.clone(),
+                joining.declines.clone(),
+            );
+            self.say(&says, &[(yes.0, &yes.1), (no.0, &no.1)]);
+        } else if answer == accepts {
+            let name = name.to_owned();
+            self.close_dialog();
+            self.carries_on(&Do::GoAlong(name.clone()));
+            self.goals.joined.push(name);
+        } else {
+            self.close_dialog();
         }
     }
 
@@ -473,14 +555,14 @@ impl World {
         }
     }
 
-    /// Spirits and minions stay behind and are gone. So it was in a recording of Unwaking Waters.
-    fn bring_party(&mut self, to: Position, plane: u32) {
+    /// Spirits and minions were gone in a recording of Unwaking Waters, and stayed where they were in one of Raisu Palace.
+    fn bring_party(&mut self, to: Position, plane: u32, keeps_minions: bool) {
         let Some(player) = self.units.first().map(Unit::id) else {
             return;
         };
         self.units.retain(|it| {
             let is_made = it.spirit.is_some() || it.minion.is_some();
-            it.is_hostile() || !is_made
+            keeps_minions || it.is_hostile() || !is_made
         });
         let goes = |unit: &Unit| {
             unit.is_party()

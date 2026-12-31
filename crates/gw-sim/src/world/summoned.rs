@@ -19,6 +19,11 @@ const FOLLOWS: f32 = 200.0;
 /// Master Togo and Headmaster Vhang did in a recording of Zen Daijun: half of the time they were closer than 815, and seldom
 /// closer than 300 or farther away than 1,500.
 const GOES_ALONG: (f32, f32) = (1_000.0, 300.0);
+/// It leaves a fight when the player is so much farther away than what makes it set out. In that recording 8 of the 121 skills of the
+/// two were from more than 1,200 away. In Raisu Palace allies set out at about 600, and used 1 of 222 skills from more than 800 away,
+/// though they had a foe near them in 210 looks from there, and in 1,570 from nearer.
+// https://wiki.guildwars.com/wiki/Ally only says that they fight and heal by themselves
+const LEAVES_FIGHT: f32 = 200.0;
 /// One with a post does not follow foes farther than this. Recorded guards went up to 1,480.
 const LEAVES_POST: f32 = 1_500.0;
 /// A priest sets out to somebody hurt who is up to so far away, and follows until that one is further away than the second number. In
@@ -30,11 +35,6 @@ const AT_POST: f32 = 50.0;
 /// Ground that does nothing to them.
 // https://wiki.guildwars.com/wiki/Summoning_stone: "immune to the poisoned Swamp water in Kryta and Sulfurous Haze"
 const HARMLESS: [SkillId; 2] = [SkillId(585), SkillId(1384)];
-
-pub(super) fn goes_along_with(player: AgentId) -> Stays {
-    let (far, near) = GOES_ALONG;
-    Stays::With(player, far, near)
-}
 
 impl Unit {
     /// Called by an item, or an ally of the map. It is on the side of the party, but not in it.
@@ -204,6 +204,14 @@ impl World {
         }
     }
 
+    pub(super) fn goes_along_with(&self, player: AgentId) -> Stays {
+        let mission = self.here().and_then(|map| map.mission.as_ref());
+        let (far, near) = mission
+            .and_then(|it| it.allies_follow)
+            .unwrap_or(GOES_ALONG);
+        Stays::With(player, far, near)
+    }
+
     /// The allies that are on the map from the beginning.
     pub(super) fn place_allies(&mut self, allies: Vec<MapAlly>) {
         let Some(player) = self.units.first().map(Unit::id) else {
@@ -211,7 +219,7 @@ impl World {
         };
         for ally in allies {
             let stays = match ally.goes_along {
-                true => goes_along_with(player),
+                true => self.goes_along_with(player),
                 false => Stays::At(ally.at),
             };
             let id = self.new_id();
@@ -253,6 +261,12 @@ impl World {
             return;
         }
         let unit = &self.units[index];
+        if let Some(place) = self.is_left_behind(unit) {
+            self.units[index].breaks_off_attack();
+            self.units[index].aim = None;
+            self.does(index, Doing::Walk(place));
+            return;
+        }
         let has_foe = || {
             let mut near = self.units.near(unit.agent.position, range::SPIRIT);
             near.any(|(_, foe)| foe.can_be_hurt() && unit.may_fight(foe))
@@ -307,6 +321,36 @@ impl World {
             None => Doing::Nothing,
         });
         self.does(index, doing);
+    }
+
+    /// Where the player is that it goes along with, if that one is too far away to go on fighting. Once it has set out it does not fight on
+    /// its way either.
+    fn is_left_behind(&self, unit: &Unit) -> Option<Position> {
+        let is_of_map = matches!(
+            unit.role,
+            Role::Summoned {
+                by: None,
+                until: None,
+                ..
+            }
+        );
+        let Role::Summoned {
+            stays: Stays::With(player, far, near),
+            ..
+        } = unit.role
+        else {
+            return None;
+        };
+        if !is_of_map || unit.cast.is_some() || unit.free_at > self.now {
+            return None;
+        }
+        let most = match unit.doing {
+            Doing::Walk(_) => near,
+            _ => far + LEAVES_FIGHT,
+        };
+        let player = &self.units[self.find(player)?];
+        let place = player.agent.position;
+        (player.is_up() && unit.agent.position.distance_to(place) > most).then_some(place)
     }
 
     /// The skill for somebody out of its range, whom it goes to for it. Then it stays where it is.

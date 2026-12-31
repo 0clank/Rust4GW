@@ -747,7 +747,7 @@ impl Unit {
             side: foe.side,
             leaves_corpse: foe.leaves_corpse,
             is_fleshy: foe.leaves_corpse,
-            names: [foe.name.clone(), None],
+            names: [foe.name.clone(), foe.team.clone()],
             is_deathless: foe.is_deathless,
             rises_as: foe.rises_as.clone(),
             ..Self::new(

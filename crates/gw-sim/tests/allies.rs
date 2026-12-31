@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use gw_core::*;
 use gw_sim::fight::*;
+use gw_sim::mission::Mission;
 use gw_sim::*;
 
 const HEALTH: u32 = 480;
@@ -133,6 +134,68 @@ fn one_that_goes_along_keeps_some_distance_and_fights_with_the_party() {
     assert_eq!(allies(&sim)[0].position, at(300.0));
     walk(&sim, 4_200.0, 25);
     assert!(were_hurt(&sim));
+}
+
+/// In the recorded Raisu Palace allies set out when the player was about 600 away, and used 1 of 222 skills from more than 800 away.
+#[test]
+fn one_that_goes_along_leaves_a_fight_when_the_player_goes_on() {
+    let fights_on = |map: Map| {
+        let gang = foe(500.0).health(100_000);
+        let sim = start(map.ally(guard(300.0).goes_along()).foe(gang));
+        wait(&sim, 5);
+        assert!(were_hurt(&sim));
+        walk(&sim, -700.0, 5);
+        // Still close enough
+        assert!(allies(&sim)[0].position.x > 200.0);
+        walk(&sim, -4_000.0, 25);
+        allies(&sim)[0].position.x
+    };
+    assert!(fights_on(field()) < -2_500.0);
+    let closer = Mission::new().allies_follow(300.0, 150.0);
+    let sim = start(field().ally(guard(0.0).goes_along()).mission(closer));
+    walk(&sim, 280.0, 5);
+    assert_eq!(allies(&sim)[0].position, at(0.0));
+    walk(&sim, 2_000.0, 20);
+    assert!((1_800.0..=1_900.0).contains(&allies(&sim)[0].position.x));
+}
+
+/// Master Togo used his weapon spells only on himself, and 31 of 34 times within 4 s of a hit.
+#[test]
+fn an_ally_uses_a_weapon_spell_for_itself_only_after_a_hit() {
+    let uses = |x: f32| {
+        let answer = Deed::new(Does::Damage(1, None), To::Target);
+        let answers = Stay::new(ms(3_000)).on(When::HitByAttack, answer);
+        let weapon = Deed::new(Does::Leaves(answers), To::Target);
+        let weapon = SimSkill::new(1, Effect::Nothing)
+            .activation(ms(1_000))
+            .recharge(ms(5_000))
+            .does(SkillKind::Weapon, Aim::Ally, [weapon]);
+        let is = Summoned::new(fighter(1).energy(100), 100_000, range::exact::TOUCH).skill(weapon);
+        let togo = MapAlly::new(is, at(x)).only_for_itself(SkillId(1));
+        let gang = foe(x + 200.0).fighter(fighter(10)).health(100_000);
+        let sim = start(field().ally(togo).foe(gang));
+        wait(&sim, 30);
+        let me = allies(&sim)[0].id;
+        let on_another =
+            |it: &Happened| matches!(it, Happened::SkillUsed { target, .. } if *target != me);
+        assert!(!sim.log().iter().any(|entry| on_another(&entry.what)));
+        heals(&sim)
+    };
+    // There the foe goes for the player, who is near
+    assert_eq!(uses(300.0), 0);
+    assert!(uses(4_500.0) > 2);
+}
+
+#[test]
+fn an_ally_never_uses_a_skill_that_it_does_not_have_here() {
+    let hurt = |ally: MapAlly| {
+        let sim = start(field().ally(ally));
+        set_health(&sim, 0.3);
+        wait(&sim, 5);
+        heals(&sim)
+    };
+    assert!(hurt(priest(300.0)) > 0);
+    assert_eq!(hurt(priest(300.0).never_uses(SkillId(1))), 0);
 }
 
 #[test]

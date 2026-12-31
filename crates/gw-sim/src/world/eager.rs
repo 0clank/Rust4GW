@@ -207,7 +207,7 @@ fn does_more(skill: &SimSkill) -> bool {
 
 /// Whether it is of use only against attacks and wounds. Recorded foes had been hurt within 4 s before 104 of 105 uses of Endure Pain, all 87
 /// of Escape and 20 of 22 of Storm Chaser. The wiki does not say it.
-fn protects_itself(skill: &SimSkill) -> bool {
+pub(super) fn protects_itself(skill: &SimSkill) -> bool {
     lasting(skill).any(|stay| {
         let protects = |it: &Gives| match it {
             Gives::Block(chance) => *chance > 0,

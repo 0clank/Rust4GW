@@ -482,6 +482,7 @@ fn an_ally_leads_the_way_and_follows_later() {
         who: text("Togo"),
         way: vec![at(1_200.0), Position::new(1_200.0, 900.0)],
         speed: 0.0,
+        wanders: false,
     });
     let follows = Step::new("follows")
         .needs(If::Near(Position::new(1_200.0, 900.0), 500.0))
@@ -503,6 +504,40 @@ fn an_ally_leads_the_way_and_follows_later() {
     assert!(place().distance_to(at(4_000.0)) <= 1_100.0);
 }
 
+/// In two recordings of Raisu Palace a group ran to another room, and wandered about there, at most 600 from where it had stopped.
+#[test]
+fn foes_that_are_sent_somewhere_can_wander_about_there() {
+    let send = |wanders| {
+        let sent = Step::new("sent").does(Do::Walk {
+            who: text("guards"),
+            way: vec![at(6_000.0), Position::new(6_000.0, 900.0)],
+            speed: 383.0,
+            wanders,
+        });
+        let guard = || {
+            foe(9_000.0)
+                .of_team("guards")
+                .in_group(1)
+                .patrols(130.0, [])
+        };
+        let map = field(Mission::new().step(sent)).foe(guard()).foe(guard());
+        let sim = start(map);
+        wait(&sim, 30.0);
+        let end = Position::new(6_000.0, 900.0);
+        let mut most = 0.0_f32;
+        for _ in 0..30 {
+            wait(&sim, 1.0);
+            for one in called(&sim, "guards") {
+                most = most.max(one.position.distance_to(end));
+            }
+        }
+        most
+    };
+    assert!(send(false) <= 100.0);
+    let away = send(true);
+    assert!((150.0..=1_000.0).contains(&away), "{away}");
+}
+
 /// In a recording of Vizunah Square, Mhenlo's party walked around the houses and came back into sight 80 s later.
 #[test]
 fn an_ally_also_walks_where_the_party_does_not_see_it() {
@@ -510,6 +545,7 @@ fn an_ally_also_walks_where_the_party_does_not_see_it() {
         who: text("Togo"),
         way: vec![at(7_000.0), Position::new(7_000.0, 900.0)],
         speed: 0.0,
+        wanders: false,
     });
     let sim = start(field(Mission::new().step(leads)).ally(togo(4_000.0)));
     wait(&sim, 20.0);
@@ -576,6 +612,7 @@ fn foes_run_a_way_once_and_stay_at_its_end() {
             who: text("guards"),
             way: vec![at(6_000.0), Position::new(6_000.0, 900.0)],
             speed: 383.0,
+            wanders: false,
         });
     let comes = Step::new("comes").does(Do::Come(text("guards")));
     let mission = Mission::new()
@@ -604,6 +641,7 @@ fn the_party_is_brought_to_the_temple_with_those_who_go_along() {
         .does(Do::Bring {
             to: at(9_000.0),
             plane: 0,
+            keeps_minions: false,
         });
     let mission = Mission::new()
         .step(brings)
@@ -631,6 +669,7 @@ fn a_step_can_wait_until_somebody_is_at_a_place() {
             who: text("Togo"),
             way: vec![at(2_000.0)],
             speed: 288.0,
+            wanders: false,
         });
     let is_there = If::There(text("Togo"), at(2_000.0), 200.0);
     let mission = Mission::new()
@@ -767,4 +806,231 @@ fn each_map_that_the_party_leaves_is_remembered_and_begins_anew_when_it_comes_ba
     let party = ids(&sim);
     walk(&sim, 1_000.0, 20.0);
     assert!(ids(&sim).iter().all(|id| !party.contains(id)));
+}
+
+fn joining(who: &[&str], most: usize) -> Joining {
+    Joining {
+        who: who.iter().map(|it| text(it)).collect(),
+        most,
+        asks: (DialogId(132), text("Shall I come with you?")),
+        says: text("You cannot change your mind."),
+        accepts: (DialogId(133), text("Accept")),
+        declines: (DialogId(134), text("Decline")),
+    }
+}
+
+/// Goes to somebody and gives these answers.
+fn talk(sim: &Sim, name: &str, answers: &[u32]) {
+    let id = called(sim, name)[0].id;
+    session(sim).send(Command::TalkTo(id)).unwrap();
+    wait(sim, 3.0);
+    for answer in answers {
+        let answer = Command::Dialog(DialogId(*answer));
+        // The window can be closed already
+        let _ = session(sim).send(answer);
+        wait(sim, 0.5);
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Raisu_Palace: "you must choose two allies from among these heroes to accompany the party"
+#[test]
+fn two_allies_come_along_if_they_are_asked_and_the_others_stay() {
+    let ally = |name: &str, x: f32| {
+        let is = Summoned::new(fighter(0), 480, range::exact::TOUCH);
+        MapAlly::new(is, at(x)).named(name).stays()
+    };
+    let names = ["Argo", "Nika", "Cynn"];
+    let chosen = Step::new("chosen").needs(If::Joined(2)).does(Do::Open(7));
+    let mission = Mission::new().joining(joining(&names, 2)).step(chosen);
+    let map = names
+        .iter()
+        .zip([200.0, 300.0, 400.0])
+        .fold(field(mission), |map, (name, x)| map.ally(ally(name, x)));
+    let sim = start(map);
+    let step = Happened::Step(text("chosen"));
+
+    // An answer that was not offered yet, and one who is told no
+    talk(&sim, "Argo", &[133]);
+    talk(&sim, "Nika", &[132, 134]);
+    assert!(when(&sim, &step).is_none());
+
+    talk(&sim, "Nika", &[132, 133]);
+    // The same one twice is still one
+    talk(&sim, "Nika", &[132, 133]);
+    assert!(when(&sim, &step).is_none());
+    talk(&sim, "Cynn", &[132, 133]);
+    assert!(when(&sim, &step).is_some());
+    // Too late
+    talk(&sim, "Argo", &[132, 133]);
+
+    walk(&sim, 3_000.0, 14.0);
+    let place = |name: &str| called(&sim, name)[0].position.x;
+    assert!(place("Nika") > 2_500.0, "{}", place("Nika"));
+    assert!(place("Cynn") > 2_500.0, "{}", place("Cynn"));
+    assert_eq!(place("Argo"), 200.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Raisu_Palace: allies who were chosen cannot be resurrected, and have to be alive for their part
+#[test]
+fn nobody_can_revive_an_ally_who_came_along() {
+    let revives = Does::Revive {
+        health: Some(50),
+        energy: 0,
+    };
+    let revives = SimSkill::new(1, Effect::Nothing)
+        .range(1_000.0)
+        .energy(0)
+        .does(
+            SkillKind::Spell,
+            Aim::DeadAlly,
+            [Deed::new(revives, To::Target)],
+        );
+    let ally = |name: &str, x: f32| {
+        let is = Summoned::new(fighter(0), 480, range::exact::TOUCH);
+        MapAlly::new(is, at(x)).named(name).stays()
+    };
+    let with = |name: &str| {
+        Step::new(name)
+            .needs(If::Passed(ms(10_000)))
+            .needs(If::IsWith(text(name)))
+    };
+    let mission = Mission::new()
+        .joining(joining(&["Argo", "Nika"], 1))
+        .step(with("Argo"))
+        .step(with("Nika"));
+    let map = field(mission).ally(ally("Argo", 200.0));
+    let map = map.ally(ally("Nika", 300.0));
+    let hero = Character::new().fighter(fighter(0)).skill(revives);
+    let sim = Scenario::new(map)
+        .player(Character::new().health(5_000).fighter(fighter(0)))
+        .hero(HeroId(1), hero)
+        .start();
+    let happened = |name: &str| when(&sim, &Happened::Step(text(name))).is_some();
+
+    talk(&sim, "Argo", &[132, 133]);
+    kill_all(&sim, "Argo");
+    kill_all(&sim, "Nika");
+    wait(&sim, 30.0);
+    assert_eq!(living(&sim, "Argo") + living(&sim, "Nika"), 0);
+    assert!(!happened("Argo") && !happened("Nika"));
+}
+
+/// In a recording of Raisu Palace, 11 minions and 10 spirits stood where they were when a cutscene brought the party to a gate, and the
+/// minions ran after it. In one of Unwaking Waters all of them were gone.
+#[test]
+fn minions_come_after_a_party_that_was_brought_ahead_or_are_gone() {
+    let minions = |keeps_minions| {
+        let brings = Step::new("brings")
+            .needs(If::Passed(ms(5_000)))
+            .does(Do::Bring {
+                to: at(3_000.0),
+                plane: 0,
+                keeps_minions,
+            });
+        let minion = Minion::new(fighter(0), 400, range::exact::TOUCH);
+        let raises = SimSkill::new(1, Effect::Nothing).energy(0).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Spawn(minion), To::Own)],
+        );
+        let sim = Scenario::new(field(Mission::new().step(brings)))
+            .player(Character::new().health(5_000).skill(raises))
+            .start();
+        let slot = SkillSlot::new(1).unwrap();
+        let target = None;
+        session(&sim)
+            .send(Command::UseSkill { slot, target })
+            .unwrap();
+        let places = || -> Vec<f32> {
+            let all = sim.world(|world| world.fighting()).into_iter();
+            let minions = all.filter(|(who, ..)| *who == Who::Minion);
+            minions.map(|(_, _, agent, _)| agent.position.x).collect()
+        };
+        wait(&sim, 5.5);
+        let first = places();
+        wait(&sim, 15.0);
+        (first, places())
+    };
+    let (first, later) = minions(true);
+    assert!(first.len() == 1 && first[0] < 1_000.0, "{first:?}");
+    assert!(later.len() == 1 && later[0] > 2_500.0, "{later:?}");
+    assert_eq!(minions(false), (vec![], vec![]));
+}
+
+/// The portals of Raisu Palace, in a recording of 2026-12-31: three come out of each every 20 s, whoever is still alive
+#[test]
+fn foes_come_out_of_a_portal_again_and_again_and_run_to_the_party() {
+    let way = vec![at(6_000.0), at(4_000.0)];
+    let come = Step::new("come").does(Do::ComeAgain {
+        team: text("portal"),
+        every: ms(20_000),
+        way,
+        speed: 383.0,
+    });
+    let end = Step::new("closed")
+        .needs(If::Passed(ms(50_000)))
+        .does(Do::EndRefill(text("portal")));
+    let mission = Mission::new()
+        .step(come)
+        .step(end)
+        .foe("portal", foe(8_000.0))
+        .foe("portal", foe(8_050.0));
+    let sim = start(field(mission));
+    wait(&sim, 5.0);
+    assert_eq!(living(&sim, "portal"), 2);
+    let first = called(&sim, "portal")[0].position.x;
+    // 5 s with 383 a second
+    assert!((5_900.0..6_500.0).contains(&first), "{first}");
+    wait(&sim, 20.0);
+    assert_eq!(living(&sim, "portal"), 4);
+    wait(&sim, 20.0);
+    assert_eq!(living(&sim, "portal"), 6);
+    wait(&sim, 40.0);
+    assert_eq!(living(&sim, "portal"), 6);
+    let nearest = called(&sim, "portal")[0].position.x;
+    assert!((3_800.0..4_200.0).contains(&nearest), "{nearest}");
+}
+
+/// https://wiki.guildwars.com/wiki/Raisu_Palace: Panaku turns the acid traps off
+#[test]
+fn a_mission_can_end_what_the_ground_does() {
+    let acid = SkillId(1105);
+    let loses = Deed::new(Does::LoseHealth(15), To::Holder);
+    let stay = Stay::new(ms(2_000)).on(When::EachSecond, loses);
+    let trap = GroundEffect::new(acid, GroundFor::All)
+        .leaves(stay)
+        .ends_outside()
+        .circle(at(0.0), 500.0);
+    let ends = Step::new("off")
+        .needs(If::Passed(ms(5_000)))
+        .does(Do::EndGround(acid));
+    let sim = start(field(Mission::new().step(ends)).ground_effect(trap));
+    let health = || sim.world(|world| world.player().unwrap().health);
+    wait(&sim, 5.5);
+    let after = health();
+    assert!(after < 1.0);
+    wait(&sim, 5.0);
+    assert!(health() >= after);
+}
+
+/// https://wiki.guildwars.com/wiki/Raisu_Palace: Nika kills the lieutenants before the party is there
+#[test]
+fn a_whole_group_can_be_killed_and_counts_as_dead() {
+    let kills = Step::new("Nika")
+        .needs(If::Passed(ms(1_000)))
+        .does(Do::Kill(text("lieutenants")));
+    let wins = Step::new("won")
+        .needs(If::Dead(text("Brrne")))
+        .does(Do::Win)
+        .does(Do::Cinematic(ms(20_000)));
+    let sim = start(
+        field(Mission::new().step(kills).step(wins))
+            .foe(foe(3_000.0).named("Brrne").of_team("lieutenants"))
+            .foe(foe(3_100.0).of_team("lieutenants"))
+            .foe(foe(3_200.0).named("Kai")),
+    );
+    wait(&sim, 3.0);
+    assert_eq!(living(&sim, "lieutenants"), 0);
+    assert_eq!(living(&sim, "Kai"), 1);
+    assert!(when(&sim, &Happened::Won).is_some());
 }

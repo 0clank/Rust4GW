@@ -460,6 +460,7 @@ fn the_party_does_not_go_back_further_than_to_somebody_who_comes_along() {
             who: "Togo".to_owned(),
             way: vec![at(6_500.0, 500.0)],
             speed: 250.0,
+            wanders: false,
         });
     let map = wide_ground().mission(wins_with_the_boss().step(sets_out));
     let map = map.ally(togo(at(300.0, 500.0)).stays().speed(250.0));

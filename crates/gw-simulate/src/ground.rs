@@ -53,6 +53,8 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
         if let Some(condition) = condition(does) {
             let lasts = Duration::from_secs_f32(does.amount);
             effect = effect.leaves(Stay::condition(condition, lasts));
+        } else if let Some(deed) = at_first(does) {
+            effect = effect.at_first(deed);
         } else if does.what == "dies" {
             effect = effect.deadly();
             has_any = true;
@@ -72,6 +74,10 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
     }
     if let Some(every) = every {
         effect = effect.every(every);
+    }
+    if let Some((works, rests)) = known.rests {
+        let [works, rests] = [works, rests].map(Duration::from_secs_f32);
+        effect = effect.rests(works, rests);
     }
     if known.only_standing {
         effect = effect.only_standing();
@@ -93,6 +99,17 @@ fn condition(does: &GroundDoes) -> Option<Condition> {
     match (does.what.as_str(), does.of.as_deref()?) {
         ("condition", "burning") => Some(Condition::Burning),
         ("condition", "crippled") => Some(Condition::Crippled),
+        _ => None,
+    }
+}
+
+/// What happens at once to whoever comes there.
+fn at_first(does: &GroundDoes) -> Option<Deed> {
+    match (does.what.as_str(), does.starts_on.as_deref()?) {
+        ("health_loss", "stepping on it") => {
+            let points = does.amount as u32;
+            Some(Deed::new(Does::LoseHealth(points), To::Holder))
+        }
         _ => None,
     }
 }
@@ -147,7 +164,7 @@ mod tests {
     fn all_effects_of_the_ground_with_a_place_are_simulated() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut names = Vec::new();
-        for map in [46, 196, 213, 237] {
+        for map in [46, 196, 213, 225, 237] {
             for effect in world::ground_effects(&home, map).unwrap() {
                 let (_, missing) = read(&effect);
                 assert!(missing.is_empty(), "{}: {missing:?}", effect.name);
@@ -158,6 +175,7 @@ mod tests {
             "Fount Of Maguuma",
             "Icy Ground",
             "Miasma",
+            "Acid Trap",
             "Haiju Lagoon Water",
         ];
         assert_eq!(names, wanted);

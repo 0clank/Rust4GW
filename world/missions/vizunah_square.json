@@ -16,7 +16,7 @@
 	"bot": "bots/missions/factions/vizunah_square.json",
 	"only_teams": true,
 	"allies": [
-		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 1260},
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 1260, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
 		{"name": "Mhenlo", "speed": 250, "health_in_hard_mode": 1260, "fights": {
 			"model": 3172, "level": 20, "profession": "monk", "at": [-3294, -2514], "ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "skills": ["Word of Healing", "Heal Other", "Orison of Healing"], "ranks_in_hard_mode": {"Divine Favor": 20, "Healing Prayers": 20}, "must_live": true
 		}},

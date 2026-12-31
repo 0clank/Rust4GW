@@ -7,12 +7,14 @@ use gw_core::{Position, SkillId};
 
 use super::fight::By;
 use super::{THINK, World};
-use crate::fight::{Immune, SkillKind, Stay};
+use crate::fight::{Deed, Immune, SkillKind, Stay};
 use crate::ground::{Ground, Lake};
 use crate::unit::Unit;
 
 /// A condition that somebody has from the ground is given again when it has lasted for this long, and not all the time.
 const CONDITION_AGAIN: Duration = Duration::from_secs(1);
+/// The effect of ground that rests is shown again before this is over.
+const SHOWN: Duration = Duration::from_secs(1);
 
 /// Something that the ground of a map does in some places.
 #[derive(Clone, Debug)]
@@ -22,6 +24,10 @@ pub struct GroundEffect {
     /// It ends when one leaves the place.
     ends_outside: bool,
     every: Option<Duration>,
+    /// It works for the first time, and then rests for the second one.
+    rests: Option<(Duration, Duration)>,
+    /// Happens to whoever comes there while it works, and to all who are there when it begins to work.
+    at_first: Vec<Deed>,
     only_standing: bool,
     is_deadly: bool,
     is_for: GroundFor,
@@ -60,6 +66,8 @@ impl GroundEffect {
             stays: Vec::new(),
             ends_outside: false,
             every: None,
+            rests: None,
+            at_first: Vec::new(),
             only_standing: false,
             is_deadly: false,
             is_for,
@@ -88,6 +96,26 @@ impl GroundEffect {
     pub fn every(mut self, time: Duration) -> Self {
         self.every = Some(time);
         self
+    }
+
+    /// It works for so long, does nothing for so long, and so on. Whoever is there still sees its effect meanwhile.
+    pub fn rests(mut self, works: Duration, rests: Duration) -> Self {
+        self.rests = Some((works, rests));
+        self
+    }
+
+    /// This happens at once to whoever comes there, and not only after the first second.
+    pub fn at_first(mut self, deed: Deed) -> Self {
+        self.at_first.push(deed);
+        self
+    }
+
+    /// Whether it does something so long after the party has come to the map.
+    fn works_at(&self, since: Duration) -> bool {
+        self.rests.is_none_or(|(works, rests)| {
+            let round = (works + rests).as_millis().max(1);
+            since.as_millis() % round < works.as_millis()
+        })
     }
 
     /// Whoever moves at that moment does not get it.
@@ -172,20 +200,27 @@ impl World {
         let Some(map) = self.here().filter(|map| !map.ground_effects.is_empty()) else {
             return;
         };
-        let since = self.now.saturating_sub(self.arrived_at).as_millis();
+        let on_map = self.now.saturating_sub(self.arrived_at);
+        let since = on_map.as_millis();
         let mut given = Vec::new();
         let mut left = Vec::new();
+        let mut resting = Vec::new();
         for (place, effect) in map.ground_effects.iter().enumerate() {
             let is_time = effect
                 .every
                 .is_none_or(|every| since.is_multiple_of(every.as_millis().max(1)));
+            let has_ended = self.has_ended_ground(effect.skill);
+            let works = effect.works_at(on_map);
             for (index, unit) in self.units.iter().enumerate() {
                 if !effect.is_meant(unit) {
                     continue;
                 }
                 let agent = &unit.agent;
-                let is_there = effect.is_at(map.ground.as_ref(), agent.position, agent.plane);
-                if is_there && is_time && !(effect.only_standing && unit.is_moving()) {
+                let is_there =
+                    !has_ended && effect.is_at(map.ground.as_ref(), agent.position, agent.plane);
+                if is_there && !works {
+                    resting.push((index, effect.skill));
+                } else if is_there && is_time && !(effect.only_standing && unit.is_moving()) {
                     given.push((index, place));
                 } else if !is_there && effect.ends_outside {
                     left.push((index, effect.skill));
@@ -194,6 +229,12 @@ impl World {
         }
         for (index, skill) in left {
             self.end_ground_effect(index, skill);
+        }
+        for (index, skill) in resting {
+            self.end_ground_effect(index, skill);
+            if self.units[index].is_party() {
+                self.affect(index, skill, SHOWN);
+            }
         }
         for (index, place) in given {
             let effect = self.here().and_then(|map| map.ground_effects.get(place));
@@ -212,6 +253,7 @@ impl World {
             self.dies_free(index);
             return;
         }
+        let is_new = !is_ours(&self.units[index]);
         let by = By {
             index,
             // Nobody can remove it
@@ -232,6 +274,14 @@ impl World {
             if !has_it {
                 self.leave_on(by, index, stay);
             }
+        }
+        if is_new && !effect.at_first.is_empty() {
+            let by = By {
+                holder: Some(index),
+                ..by
+            };
+            let at = self.units[index].agent.position;
+            self.perform_all(by, Some(index), at, &effect.at_first);
         }
     }
 

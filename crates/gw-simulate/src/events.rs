@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use gw_core::AgentId;
 use gw_sim::{Entry, Happened, Sim, Who, World};
+use serde_json::json;
 
 use super::{Answer, skill_name};
 
@@ -23,6 +24,13 @@ const PLACES_BEGIN: &str = r#""is":"places","all":["#;
 
 /// Lines with the time in front, in milliseconds.
 pub type Lines = Arc<Mutex<Vec<(Duration, String)>>>;
+
+/// Notes what the bot says about itself.
+pub fn says(lines: &Lines, now: Duration, text: &str) {
+    if let Ok(mut lines) = lines.lock() {
+        lines.push((now, format!(r#""is":"message","text":{}"#, json!(text))));
+    }
+}
 
 /// Notes again and again who is there, where, and with how much health.
 pub fn watch(sim: &Sim) -> Lines {
@@ -293,6 +301,7 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 lasts.as_millis()
             ),
             Happened::Died(id) => format!(r#""is":"died","agent":{}"#, id.0),
+            Happened::Step(name) => format!(r#""is":"step","name":{}"#, json!(name)),
             _ => return None,
         };
         Some((entry.at, line))
