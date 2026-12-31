@@ -4,6 +4,7 @@
 //   npm run measure -- 239 198     only these maps
 //   npm run measure -- --missions  plays all missions in both modes instead, and with numbers only these
 //   npm run measure -- --players   plays all builds for the player with the same heroes instead
+//   npm run measure -- --heat      plays all teams once on all maps and missions in both modes, for the heatmaps
 //   npm run measure -- --sum       only sums up what is there
 //
 // What it played is kept in logs/measured, so that it can stop and go on. Delete that folder after a change of the simulation.
@@ -21,6 +22,7 @@ import type { Experiments } from "../../src/build-editor/experiments";
 import experiments from "../../src/build-editor/experiments.json";
 import { Game } from "../../src/build-editor/numbers";
 import { MODES, type Mode } from "../../src/build-editor/team";
+import { packed, type HeatOfMap } from "../../src/heat/heat";
 import { better } from "../../src/measured/results";
 import { loadMissions, loadOverview, type MeasuredMission, type MeasuredPlayer, type Overview, type Players } from "../../src/measured/measured";
 import presets from "../../src/build-editor/presets.json";
@@ -197,11 +199,33 @@ async function playMissions(game: Game, wanted: number[], onlySums: boolean) {
   save("missions.json", done);
 }
 
+/** Each known team once, in both modes. With all runs of the best teams, the map would mostly show where those go. */
+async function playHeat(game: Game, wanted: number[], onlySums: boolean) {
+  const known: Known = { game, presets: presets as unknown as Presets, experiments: experiments as unknown as Experiments, overview: await loadOverview(), players: null };
+  const { maps } = (await readDatabase(home)).maps;
+  const places = game.facts.maps.filter((it) => !it.farm && (wanted.length === 0 || wanted.includes(it.id)));
+  for (const mode of [...MODES].reverse()) {
+    for (const place of places.filter((it) => it.modes[mode].foes.length > 0)) {
+      const teams = teamsFor(known, place, mode);
+      const start = Date.now();
+      if (!onlySums) await inParallel(teams, async (it) => void (await play(game, place.id, it, 1, mode)));
+      const runs = teams.flatMap(({ key }) => played(place.id, key, mode).slice(0, 1));
+      if (runs.length === 0) continue;
+      const file = `heat/${maps.find((it) => it.id === place.id)?.slug ?? place.id}.json`;
+      const path = join(home, "tools/website/src/measured", file);
+      const before = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as HeatOfMap) : {};
+      save(file, { ...before, [mode]: packed(runs) } satisfies HeatOfMap);
+      console.log(`${place.name}, ${mode}: ${runs.length} runs in ${Math.round((Date.now() - start) / 1000)} s`);
+    }
+  }
+}
+
 async function main() {
   const words = process.argv.slice(2);
   const onlySums = words.includes("--sum");
   const wanted = words.filter((it) => !it.startsWith("--")).map(Number);
   const game = new Game(await readFacts(home, "server"));
+  if (words.includes("--heat")) return playHeat(game, wanted, onlySums);
   if (words.includes("--missions")) return playMissions(game, wanted, onlySums);
   const places = game.facts.maps.filter((it) => !it.isMission && !it.farm && it.modes.hard);
   const maps = places.map((it) => it.id);

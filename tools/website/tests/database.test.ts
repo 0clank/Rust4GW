@@ -1,8 +1,10 @@
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { readDatabase, withWorld } from "../server/database";
 import { outlineOf, walkedOn } from "../server/outline";
 import type { Piece } from "../src/map-viewer/ground";
+import { recordedOf } from "../src/map-viewer/heat";
 import { distance } from "../src/map-viewer/portal";
 import { slugOf, type Files } from "../src/site/data";
 
@@ -146,4 +148,25 @@ test("a place with several numbers is listed once, and each level of a dungeon b
   expect(called("Shiverpeak Arena")).toEqual([181]);
   // GWCA counts them the same way: the hall in the middle, and four places behind it. Of two, the ground is not known
   expect(called("Slavers' Exile")).toEqual([577, 620, 621]);
+});
+
+test("each file with simulated heat belongs to a map", () => {
+  const slugs = new Set(all.maps.maps.map((it) => it.slug));
+  const files = readdirSync(resolve(home, "tools/website/src/measured/heat")).map((it) => it.replace(".json", ""));
+  expect(files.filter((it) => !slugs.has(it))).toEqual([]);
+});
+
+test("the spots of recorded runs are read, and a database from before it had them has none", async () => {
+  await withWorld(home, async (db, world) => {
+    // Wajjun Bazaar was recorded 13 times in hard mode by the end of 2026
+    const spots = world.recordedSpots(239);
+    // All kinds that the database knows are on some heatmap
+    const { normal, hard } = recordedOf(spots);
+    expect(hard.fights!.runs).toBeGreaterThan(5);
+    expect(hard.deaths!.runs).toBeGreaterThanOrEqual(13);
+    const shown = [normal, hard].flatMap((it) => [it.deaths, it.fights, it.loot]).reduce((sum, it) => sum + (it?.spots.length ?? 0), 0);
+    expect(shown).toBe(spots.length);
+    db.run("DROP TABLE seen_spot");
+    expect(world.recordedSpots(239)).toEqual([]);
+  });
 });

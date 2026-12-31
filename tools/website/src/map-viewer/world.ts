@@ -323,6 +323,19 @@ export class World {
     return new World(db, ground);
   }
 
+  /** Where the parties of recorded runs fought and died on a map, and where loot lay. Fights are in milliseconds. */
+  recordedSpots(map: number): RecordedSpot[] {
+    // A database from before it had them
+    if (has(this.db, "seen_stay", "seen_spot") < 2) return [];
+    return this.rows("SELECT recording, hard, what, x, y, amount FROM seen_stay JOIN seen_spot USING (recording) WHERE map = ?", map).map((r) => ({
+      ...point(r),
+      stay: String(r.recording),
+      hard: r.hard === 1,
+      what: String(r.what),
+      amount: Number(r.amount),
+    }));
+  }
+
   /** The main quests of all campaigns. Empty for a database from before it had them. */
   mainQuests(): MainQuest[] {
     if (has(this.db, "wiki_main_quest") === 0) return [];
@@ -810,6 +823,14 @@ export class World {
       return group;
     });
   }
+}
+
+export interface RecordedSpot extends Point {
+  /** The stay on the map that it is from. */
+  stay: string;
+  hard: boolean;
+  what: string;
+  amount: number;
 }
 
 function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {

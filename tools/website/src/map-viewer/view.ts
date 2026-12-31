@@ -12,6 +12,7 @@ import { LETTERS } from "../site/words";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
 import { foeLayerOf, foeLayers, type FoeLayer } from "./missions";
 import type { OutpostKind } from "./outposts";
+import type { Paint } from "../cinema/theatre";
 import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./world";
 
 /** Each kind can be hidden by itself. */
@@ -41,6 +42,8 @@ export const GROUND = { fill: "#544c6a", edge: "#ece8f3" };
 export const UPPER = { fill: "#4d5c91", edge: "#b9caff" };
 /** Nobody gets there on this map. */
 const BEYOND = { fill: "#33202b", edge: "#a03a46" };
+/** The same beside a heatmap, whose red would look like it. */
+const BEYOND_QUIET = { fill: "#231f2d", edge: "#4a4459" };
 const LIGHT = "#ece8f3";
 /** Letters on light marks. */
 const INK = "#1d1926";
@@ -108,6 +111,8 @@ interface Drawing {
   groundEdge: Path2D;
   upperEdge: Path2D;
   beyondEdge: Path2D;
+  /** All that can be reached. */
+  walkable: Path2D;
 }
 
 export class View {
@@ -115,6 +120,8 @@ export class View {
   /** Only quests that this class can do are marked. Null for all */
   profession: string | null = null;
   chosen: Place | undefined;
+  /** A heatmap, which lies on the ground. */
+  paint: Paint | null = null;
 
   private readonly pen: CanvasRenderingContext2D;
   private map: GameMap | undefined;
@@ -507,7 +514,7 @@ export class View {
     pen.translate(-this.center.x, -this.center.y);
     pen.lineWidth = edgeWidth(zoom) / zoom;
     for (const [area, edge, look] of [
-      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, BEYOND] as const] : []),
+      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, this.paint ? BEYOND_QUIET : BEYOND] as const] : []),
       [drawing.ground, drawing.groundEdge, GROUND],
       [drawing.upper, drawing.upperEdge, UPPER],
     ] as const) {
@@ -516,6 +523,14 @@ export class View {
       pen.strokeStyle = look.edge;
       pen.stroke(edge);
     }
+    if (this.paint) {
+      const { area, picture, strength = 1 } = this.paint;
+      pen.clip(drawing.walkable);
+      pen.scale(1, -1);
+      pen.globalAlpha = strength;
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(picture, area.west, -area.north, area.east - area.west, area.north - area.south);
+    }
     pen.restore();
     this.drawMarks(zoom);
   }
@@ -523,7 +538,8 @@ export class View {
   private drawMarks(zoom: number) {
     if (this.isOverview) this.dots();
     const together = this.isOverview ? [] : this.groups();
-    for (const group of together) this.outline(group);
+    // Their color would mix with those of a heatmap
+    if (!this.paint) for (const group of together) this.outline(group);
     if (this.shown.has("patrols") && !this.isOverview) {
       for (const npc of this.npcs()) this.patrol(npc.patrol, `color-mix(in srgb, ${lookOf(npc.kind).color} 50%, white)`);
       for (const group of together) this.patrol(group.patrol, COLORS.foes);
@@ -952,6 +968,7 @@ function prepare(map: GameMap): Drawing {
   const drawing = {
     ground: new Path2D(), upper: new Path2D(), beyond: new Path2D(),
     groundEdge: new Path2D(), upperEdge: new Path2D(), beyondEdge: new Path2D(),
+    walkable: new Path2D(),
   };
   for (const [place, p] of map.pieces) {
     const path = map.beyond.has(place) ? drawing.beyond : p.plane === 0 ? drawing.ground : drawing.upper;
@@ -961,6 +978,8 @@ function prepare(map: GameMap): Drawing {
     path.lineTo(p.bottomLeft, p.bottom);
     path.closePath();
   }
+  drawing.walkable.addPath(drawing.ground);
+  drawing.walkable.addPath(drawing.upper);
   const add = (path: Path2D, line: Line) => {
     path.moveTo(line.x1, line.y1);
     path.lineTo(line.x2, line.y2);

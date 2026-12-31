@@ -6,10 +6,14 @@ import { lastTeam } from "../build-editor/store";
 import { capturesOf } from "../database/captures";
 import { Line, useOutline } from "../database/details";
 import { canCapture, foeRows } from "../database/model";
+import { HeatBox } from "../heat/box";
+import { Heat, heatOf, type What } from "../heat/heat";
+import { paintOf } from "../heat/paint";
 import { mostOn } from "../measured/known";
 import { shortOf } from "../measured/links";
 import { Classes, minutes, NotRecorded } from "../measured/maps";
 import type { MeasuredMap, MeasuredTeam } from "../measured/measured";
+import type { Kept } from "../measured/sums";
 import { Bar } from "../site/bar";
 import { Board, type Point } from "../site/board";
 import type { Files, MapOf } from "../site/data";
@@ -109,7 +113,7 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
   const chosen = entries.find((it) => it.key === key) ?? entries.find((it) => it.yours === "open") ?? entries.find((it) => open && playsAs(it.team, open)) ?? entries[0]!;
   const [isChoosing, setChoosing] = useState(false);
   const [about] = useState(() => ({ have: readHave(""), mine: readOwned("elites") }));
-  const { guide, play, tryBetter, stop } = useGuide(known, map, place, chosen, candidates, about);
+  const { guide, play, readRuns, tryBetter, stop } = useGuide(known, map, place, chosen, candidates, about);
   busy.current = guide.doing;
   const { sum } = guide;
   const [tab, setTab] = useState<Tab>(sum ? "dangers" : "team");
@@ -142,7 +146,12 @@ function OfMap({ files, known, map, place }: { files: GuideFiles; known: Known; 
     chooseDanger(at);
     list.current?.children[at]?.scrollIntoView({ block: "nearest" });
   };
-  const board = <DangerMap map={map} dangers={sum?.dangers ?? []} way={sum?.way ?? []} chosen={danger} pick={showDanger} />;
+  const [hot, showHot] = useState<What | null>(null);
+  useEffect(() => {
+    if (hot && sum && !guide.runs) void readRuns();
+  }, [hot, sum, guide.runs]);
+  const heat = sum && { what: hot, runs: guide.runs, choose: showHot };
+  const board = <DangerMap map={map} dangers={sum?.dangers ?? []} way={sum?.way ?? []} chosen={danger} pick={showDanger} heat={heat} />;
   const progress = <Progress guide={guide} stop={stop} />;
   const playButton = (
     <button type="button" className={sum ? "" : "act"} onClick={begin}>
@@ -433,10 +442,21 @@ const Pane = ({ title, more, children }: { title: string; more?: ReactNode; chil
   </section>
 );
 
-/** The dangers with their numbers, and the way of the fastest run that cleared the map. */
-function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dangers" | "way"> & { map: MapOf; chosen: number | null; pick: (at: number) => void }) {
+/** The dangers with their numbers, the way of the fastest run that cleared the map, and a heatmap of all runs. */
+function DangerMap({ map, dangers, way, chosen, pick, heat }: Pick<MeasuredMap, "dangers" | "way"> & {
+  map: MapOf;
+  chosen: number | null;
+  pick: (at: number) => void;
+  heat: { what: What | null; runs: readonly Kept[] | null; choose: (what: What | null) => void } | null;
+}) {
   const outline = useOutline(map.id, map.hasGround);
   const ground = useMemo(() => outline && <path className="ground" d={outline.path} />, [outline]);
+  const [what, runs] = [heat?.what ?? null, heat?.runs ?? null];
+  const made = useMemo(() => {
+    const spots = runs && what && what !== "loot" ? heatOf(runs)[what] : null;
+    return spots && { spots, heat: new Heat(spots) };
+  }, [runs, what]);
+  const paint = useMemo(() => (made && what && outline && made.heat.highest > 0 ? paintOf(made.heat, what, new Path2D(outline.path)) : null), [made, outline]);
   if (!outline) return <div className="board" />;
   const press = (_x: number, _y: number, away: (at: Point) => number) => {
     const [first] = dangers.map(({ at }, index) => ({ index, away: away(at) })).sort((a, b) => a.away - b.away);
@@ -449,6 +469,7 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
       ground={ground}
       land={{ map: map.id, within: [outline.path] }}
       press={press}
+      paint={paint}
       marks={(place) => (
         <>
           {way.length > 1 && <path className="way" d={place.line(way)} />}
@@ -468,6 +489,16 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
         </>
       )}
     >
+      {heat && (
+        <HeatBox
+          shown={{ what, from: "simulated" }}
+          mode="hard"
+          of={() => made?.spots ?? null}
+          heat={made?.heat ?? null}
+          choose={(it) => heat.choose(it.what)}
+          isYours
+        />
+      )}
       {way.length > 1 && <p className="legend">The line is the way of the fastest run, from S.</p>}
     </Board>
   );

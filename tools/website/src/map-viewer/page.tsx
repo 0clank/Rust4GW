@@ -47,6 +47,7 @@ export default function MapViewer() {
           <div id="land" hidden></div>
           <canvas id="view" tabIndex={0} aria-label="Map. Drag to move, scroll to zoom, arrow keys and plus or minus also work."></canvas>
           <div id="tip" hidden></div>
+          <div id="heat"></div>
           <div id="zoom">
             <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
             <button type="button" data-zoom="out" aria-label="Zoom out">−</button>

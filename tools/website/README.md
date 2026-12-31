@@ -394,7 +394,23 @@ rm -r ../../logs/measured      # the runs from before the change
 npm run measure -- --players   # builds for the player, for the team finder
 npm run measure                # or for some maps only, by number: npm run measure -- 239 198
 npm run measure -- --missions  # half an hour, and for one mission: npm run measure -- --missions 217
+npm run measure -- --heat      # two hours, for the heatmaps, see below
 ```
+
+## Heatmaps
+
+The map viewer has three for each map: where teams die, where fights take the longest, and where the most loot lies. The vanquish guide has the first
+two for the own team. The page always says whether they are from simulated runs or from recorded ones:
+
+- **Simulated**: each known team plays each map and mission once in each mode. `npm run measure -- --heat` does that and writes one file for each map
+  into `src/measured/heat`. It takes about two hours, goes on where it stopped, and has to be done again after a change of the simulation or of the teams. Numbers of
+  maps behind it play only these.
+- **Recorded**: `seen_stay` and `seen_spot` in `world/world.db`, from the recordings that were added, without names and times. Loot is only from these,
+  because the simulation does not play what foes drop.
+
+The server only has the spots. `src/heat/heat.ts` works out in the browser how much there is around each place, up to 900 away and for one run on average,
+and `paint.ts` makes a picture of it, which goes into the `paint` of a [map](#maps-in-3d). A single run that goes badly can make a place hot, so the list of the
+hottest places also says in how many runs somebody died there. The address has it in it, such as `/map-viewer?map=drazach-thicket&heat=loot&from=recorded`.
 
 ## Farm finder
 

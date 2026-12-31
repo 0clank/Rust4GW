@@ -30,6 +30,8 @@ export interface Doing {
 
 export interface Guide {
   sum: MeasuredMap | null;
+  /** What it is made of, once somebody asked for it or it has played. */
+  runs: readonly Kept[] | null;
   /** With its own runs. */
   entry: Entry;
   /** The best change so far. */
@@ -45,7 +47,7 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
   const start = (): Guide => {
     const kept = guideFor(game.basics, map.slug, chosen.key);
     const entry = { ...chosen, known: NOTHING, hint: NOTHING, own: kept?.own ?? NOTHING, costs: kept?.costs ?? [] };
-    return { sum: kept?.sum ?? null, entry, better: kept?.better ?? null, stranded: kept?.stranded ?? 0, doing: null, failed: "" };
+    return { sum: kept?.sum ?? null, runs: null, entry, better: kept?.better ?? null, stranded: kept?.stranded ?? 0, doing: null, failed: "" };
   };
   const [guide, setGuide] = useState(start);
   const runs = useRef<Kept[]>([]);
@@ -104,11 +106,18 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
           const sum = sumOfMap(map.id, mostOn(place), [played], groups, (skill) => game.skillName(skill));
           const stranded = runs.current.filter((it) => it.isStranded).length;
           keepGuide({ map: map.slug, team: key, sum, own: entry.own, costs: entry.costs, stranded, better: null }, runs.current);
-          change(({ doing }) => ({ sum, entry, stranded, better: null, doing: doing && { ...doing, done: doing.done + 1 } }));
+          change(({ doing }) => ({ sum, runs: runs.current, entry, stranded, better: null, doing: doing && { ...doing, done: doing.done + 1 } }));
         },
         signal,
       );
     });
+
+  /** For the heatmap. */
+  const readRuns = async () => {
+    const all = await runsOf(map.slug, chosen.key);
+    // Another team was chosen in the meantime, or it plays already
+    if (at.current === chosen.key) change(({ runs }) => ({ runs: runs ?? all }));
+  };
 
   const tryBetter = () =>
     work({ done: 0, of: null, trying: null }, (signal) => {
@@ -136,5 +145,5 @@ export function useGuide(known: Known, map: MapOf, place: GameMap, chosen: Entry
       );
     });
 
-  return { guide, play, tryBetter, stop: () => running.current?.abort() };
+  return { guide, play, readRuns, tryBetter, stop: () => running.current?.abort() };
 }

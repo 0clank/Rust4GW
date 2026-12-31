@@ -7,7 +7,7 @@ import { loadMeasured, loadOverview } from "../measured/measured";
 import { keep, readKept } from "../site/kept";
 import { linkTo, readNow, remember, setAddress, setNow } from "../site/now";
 import { CAMPAIGNS } from "../site/quests";
-import { LETTERS } from "../site/words";
+import { capital, LETTERS } from "../site/words";
 import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
@@ -16,6 +16,8 @@ import { FOES, foeLayerOf, foeLayers, isMission } from "./missions";
 import { foeKinds, type FoeKind } from "./foes";
 import { download } from "../site/download";
 import { Loading } from "./loading";
+import { Heatmaps } from "./heat";
+import { TITLES } from "../heat/words";
 import { moreAbout } from "./more";
 import { aboutMap, foesElsewhere, titleOfMap, type MapEntry } from "./names";
 import { Picker } from "./picker";
@@ -58,6 +60,13 @@ const view = new View(canvas, get<HTMLCanvasElement>("scene"), get("land"), (zoo
   const bar = get("bar");
   bar.style.width = `${length * zoom}px`;
   bar.textContent = `${length}`;
+});
+
+/** The list of the hottest places goes with it. */
+const heatmaps = new Heatmaps(get("heat"), lastMode, (paint) => {
+  view.paint = paint;
+  view.redraw();
+  if (map) listPlaces(map);
 });
 
 // Opening the database
@@ -170,6 +179,7 @@ async function show(key: string) {
   listLayers(next);
   listPlaces(next);
   void listMore(next);
+  void heatmaps.show(next.id === null ? [] : from.recordedSpots(next.id), known.find(({ id }) => id === next.id)?.slug);
   keepTitle(next.name);
   if (!continent) {
     get("unpacking").hidden = true;
@@ -455,6 +465,7 @@ function listPlaces(map: GameMap) {
   const foes = kinds.reduce((sum, { foes }) => sum + foes.length, 0);
   put(
     foes > 0 ? times(foes, "foe") : "",
+    ...hottest(map),
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
     ...(kinds.length > 0 ? [part("Foes", 0, foeTable(kinds))] : []),
     ...list("Towns and outposts on this ground", outposts),
@@ -469,6 +480,48 @@ function listPlaces(map: GameMap) {
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
 }
+
+/** The hottest places of the heatmap that is shown. */
+function hottest(map: GameMap): HTMLElement[] {
+  const peaks = heatmaps.peaks();
+  if (!peaks) return [];
+  const items = element("ul");
+  for (const at of peaks.places) {
+    const button = element("button") as HTMLButtonElement;
+    button.type = "button";
+    button.append(element("span", whereIs(map, at)), element("small", at.words));
+    button.addEventListener("click", () => {
+      view.goTo(at);
+      choose({ kind: "point", at: { x: Math.round(at.x), y: Math.round(at.y) } });
+    });
+    const item = element("li");
+    item.append(button);
+    items.append(item);
+  }
+  const all = element("details") as HTMLDetailsElement;
+  all.open = true;
+  all.append(element("summary", TITLES[peaks.what]), element("p", "For one run on average."), items);
+  return [all];
+}
+
+/** The group of foes, the exit or the shrine that is the nearest to a place. */
+function whereIs(map: GameMap, at: Point): string {
+  const isHard = readNow().mode === "hard";
+  const nearest = <T extends Point>(all: T[], name: (it: T) => string) => {
+    const far = (it: T) => Math.hypot(it.x - at.x, it.y - at.y);
+    const [near] = all.filter((it) => far(it) < NEAR).sort((a, b) => far(a) - far(b));
+    return near && { name: name(near), far: far(near) };
+  };
+  const all = [
+    nearest(map.groups.filter(({ hard }) => hard === isHard), groupName),
+    nearest(map.exits, (it) => `Near ${exitName(it)}`),
+    nearest(map.shrines, () => "Near a resurrection shrine"),
+  ];
+  return all.filter((it) => it !== undefined).sort((a, b) => a.far - b.far)[0]?.name ?? written(at);
+}
+
+/** What is further away than this from a hot place has little to do with it. */
+const NEAR = 2_000;
 
 /** The other pages about this map. The website knows them, and a page that only has a file does not. */
 async function listMore(of: GameMap) {
@@ -647,7 +700,8 @@ function factsOf(place: Place): [string, string][] {
       };
       const [near, out] = [planes(false), planes(true)];
       const parts = [...(near ? [`Walkable, level ${near}`] : []), ...(out ? [`Out of reach, level ${out}`] : [])];
-      return [["Ground", parts.join(". ") || "Not walkable"]];
+      const heat = heatmaps.wordsAt(place.at.x, place.at.y);
+      return [["Ground", parts.join(". ") || "Not walkable"], ...(heat ? [["Heatmap", `${capital(heat)} per run around here`] as [string, string]] : [])];
     }
   }
 }
@@ -948,7 +1002,8 @@ function point(at: { x: number; y: number }) {
   if (!map) return;
   const here = view.toMap(at.x, at.y);
   const area = map.areas.find((area) => isIn(area, here));
-  get("cursor").textContent = map.areas.length === 0 ? written(here) : area ? areaName(area) : "";
+  const heat = heatmaps.wordsAt(here.x, here.y);
+  get("cursor").textContent = map.areas.length === 0 ? `${heat ? `${capital(heat)} per run around here  ` : ""}${written(here)}` : area ? areaName(area) : "";
   const place = view.placeAt(at.x, at.y);
   canvas.style.cursor = place ? "pointer" : "";
   tip.hidden = !place;
@@ -1033,6 +1088,7 @@ putBar(get("site"), {
       for (const layer of foeLayers) view.setShown(layer, FOES[layer].mode === mode);
       keepSettings();
       if (map) listLayers(map);
+      heatmaps.setMode(mode);
     }
     if (chosen && String(chosen.id) !== current) void show(String(chosen.id));
   },

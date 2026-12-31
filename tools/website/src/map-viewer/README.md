@@ -79,3 +79,7 @@ A map without foes has a button to the one on the same ground that has some.
   Where nobody is recorded, it is worked out from the known exits (`portals.json`) and bosses of the map. If these do not tell which
   side is the right one, as in missions, only ground behind an exit is red.
 - Blue ground is a level above or below the main one, such as a bridge.
+- "Heatmap" at the top left shows where teams die, where their fights take the longest, or where the most loot lies, in simulated or in recorded runs. The
+  scale tells how much each color is for one run, the corner at the bottom says it for the place under the mouse, and the list on the right has the five
+  hottest places. It goes by the mode in the bar at the top, and is missing on maps that nobody has played. How it is made is in the
+  [README of the website](../../README.md#heatmaps).

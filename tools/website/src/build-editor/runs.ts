@@ -49,6 +49,8 @@ export interface OfSet {
 export interface Death {
   t: number;
   member: number;
+  /** Runs from before 2027 do not have it. */
+  at?: [number, number];
   by: string | null;
   skill: number;
   hits: { before: number; by: string; skill: number; points: number }[];

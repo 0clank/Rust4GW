@@ -1,0 +1,42 @@
+.heat-box {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  width: 264px;
+  background: rgb(39 34 50 / 0.94);
+  border-radius: 4px;
+  font-size: 13px;
+}
+.heat-choice { display: flex; align-items: center; gap: 4px; padding: 4px; }
+.heat-choice > span { margin: 0 auto 0 6px; font-weight: 600; }
+.heat-choice button {
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 9px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.heat-choice button:hover { background: #474058; }
+.heat-choice button[aria-pressed="true"] { background: var(--chosen); border-color: var(--accent); color: var(--accent); }
+.heat-choice button:disabled { color: #8d839f; background: none; border-color: var(--line); cursor: default; }
+.heat-about { display: grid; gap: 8px; padding: 6px 10px 10px; border-top: 1px solid var(--line); }
+.heat-about .heat-choice { padding: 0; }
+.heat-about .heat-choice button { flex: 1; }
+.heat-about p { margin: 0; color: var(--soft); }
+.heat-about figure { margin: 0; }
+.heat-about i { display: block; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+.heat-about figcaption { display: flex; justify-content: space-between; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.heat-about small { font-size: 12px; color: var(--soft); }
+
+@media (max-width: 960px) {
+  .heat-box { top: 6px; left: 6px; width: min(292px, calc(100% - 64px)); font-size: 14px; }
+  .heat-choice button { min-height: 38px; }
+  /* The map is small there, and the box lies on it */
+  .heat-about { gap: 4px; padding: 4px 8px 6px; }
+}
