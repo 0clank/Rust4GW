@@ -26,6 +26,7 @@ const ALL = [
       { key: "map-viewer", name: "Map viewer", what: "Every map, and everything on it" },
       { key: "route-planner", name: "Route planner", what: "Draw a way and see if you survive it" },
       { key: "vanquish-guide", name: "Vanquish guide", what: "What is dangerous for your team on a map" },
+      { key: "tours", name: "Mission tours", what: "A short film for each mission: the way, the doors and the bosses" },
       { key: "farm-finder", name: "Farm finder", what: "What gives the most for your time" },
     ],
   },

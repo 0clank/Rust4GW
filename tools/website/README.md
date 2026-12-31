@@ -22,6 +22,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
+| `/tours` | [Mission tours](#mission-tours): a short film in 3D for each mission, and `/tours/zen-daijun` is that of one |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D, played and drawn by the computer of the viewer |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
@@ -299,6 +300,19 @@ the choice for all maps. The server only sends the land, about 200 KB for a map,
 - **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
   when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.
 - **Bridges** hide what is under them. Whoever knows the plane of something should give it to `place.at`.
+
+## Mission tours
+
+The camera flies along a way over a map in 3D, and says at each place what matters there (`src/flight`). The way, the stops and the times are worked out
+in the browser once before it begins, so one can jump to any second of it. The visitor can take the map at any time, and the flight waits.
+
+- **Tours** at `/tours` have the way through a mission with its doors and bosses. The server puts them together from the way of our bot, the bosses of
+  the database and the words of the wiki (`server/tours.ts`), and each page says how much is known of its mission. A full tour has words that somebody
+  has written: `src/flight/told.ts`. For another one, add the mission there with its stops in the order of the way. The tests compare doors and
+  times with `world/missions`, and look whether the way comes to each stop.
+- **"Fly along the way"** is a button on the maps of the vanquish guide, the routes, the campaign, the farm finder and the route planner. It tells the
+  names of the steps, the bosses and the dangers while the camera goes past. `useAlong` in `src/flight/along.tsx` gives it to any other `Board`.
+- **Dead ends** into which the way goes and comes back, such as to pull foes, are left out if they are short.
 
 ## Checks
 

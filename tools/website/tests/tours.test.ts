@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findHome } from "../server/home";
 import { OURS } from "../server/ours";
-import { bossesOn, rowOf, stopsOf, toursOf } from "../server/tours";
+import { bossesOn, rowOf, toursOf } from "../server/tours";
 import type { RouteStep } from "../src/community/routes";
 import { Flight, optionsFor } from "../src/flight/flight";
+import { stopsOf } from "../src/flight/steps";
 import { TOLD } from "../src/flight/told";
 import { goingThrough } from "../src/flight/tour";
 import type { Point } from "../src/route-planner/way";
@@ -71,14 +72,14 @@ test("what is done at the same place is one stop, and the same once more is no s
   ]);
 });
 
-const boss = (name: string, ...about: Partial<FoeOf["about"][number]>[]) => ({ name, about: about.map((it) => ({ map: 7, x: 1, y: 2, hardOnly: false, seldom: false, when: [], ...it })) }) as unknown as FoeOf;
+const boss = (name: string, ...about: Partial<FoeOf["about"][number]>[]) => ({ name, profession: "warrior", about: about.map((it) => ({ map: 7, x: 1, y: 2, hardOnly: false, seldom: false, when: [], ...it })) }) as unknown as FoeOf;
 const foesOf = (...foes: FoeOf[]) => ({ foes }) as Files["foes"];
 
 test("a boss who can be at several places says so", () => {
   expect(bossesOn(foesOf(boss("Markis", {}), boss("Balasi", { x: 5 }, { x: 6, hardOnly: true }), boss("Elsewhere", { map: 8 })), 7)).toEqual([
-    { name: "Markis", at: [1, 2] },
-    { name: "Balasi", at: [5, 2], onlyIf: "at one of several places" },
-    { name: "Balasi", at: [6, 2], onlyIf: "at one of several places, only in hard mode" },
+    { name: "Markis", at: [1, 2], profession: "warrior" },
+    { name: "Balasi", at: [5, 2], profession: "warrior", onlyIf: "at one of several places" },
+    { name: "Balasi", at: [6, 2], profession: "warrior", onlyIf: "at one of several places, only in hard mode" },
   ]);
 });
 
@@ -103,7 +104,7 @@ test("each mission has only what is known of it, and is there once", () => {
     { slug: "played", name: "played", campaign: "Prophecies", known: "way", stops: 2, bosses: 1 },
     { slug: "seen", name: "seen", campaign: "Prophecies", known: "land", stops: 0, bosses: 1 },
     { slug: "unknown", name: "unknown", campaign: "Prophecies", known: "nothing", stops: 0, bosses: 0 },
-    { slug: "zen-daijun", name: "zen-daijun", campaign: "Prophecies", known: "all", stops: TOLD["zen-daijun"]!.stops.length, bosses: 0 },
+    { slug: "zen-daijun", name: "zen-daijun", campaign: "Prophecies", known: "all", stops: TOLD["zen-daijun"]!.stops.length, bosses: 3 },
   ]);
   const [played] = tours;
   // Only the way of the mission, and not that in its outpost

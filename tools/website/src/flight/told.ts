@@ -7,6 +7,10 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "minister-chos-estate": {
     party: 4,
     times: { normal: { master: 20, expert: 25 } },
+    bosses: [
+      { name: "Afflicted Horror", at: [-4550, -5982], profession: "warrior" },
+      { name: "Diseased Minister", at: [-16850, 2449], profession: "necromancer" },
+    ],
     stops: [
       { is: "start", at: [6588, -8028], title: "Stay with Master Togo and Yijo", text: "Both of them must live. Master Togo leads the way, and each door waits for him." },
       { is: "door", at: [5391, -7754], opens: [9], title: "The first door", text: "It opens once Master Togo has finished talking." },
@@ -28,6 +32,11 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "zen-daijun": {
     party: 6,
     times: { normal: { master: 20, expert: 25 } },
+    bosses: [
+      { name: "Afflicted Yijo", at: [-11194, 877], profession: "ritualist" },
+      { name: "The Afflicted Xai", at: [4864, 1641], profession: "ranger" },
+      { name: "The Afflicted Kana", at: [-6901, -1288], profession: "monk" },
+    ],
     stops: [
       { is: "start", at: [16209, 11436], title: "Master Togo must live", text: "He and Headmaster Vhang come along. He waits when you are too far away." },
       { is: "danger", at: [13741, 10164], title: "The Miasma", text: "This cloud makes you ill, and you infect everybody near you. Lure the foes out of it instead of going in." },
@@ -40,6 +49,7 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "vizunah-square": {
     party: 8,
     times: { normal: { master: 25, expert: 30 }, hard: { master: 35, expert: 40 } },
+    bosses: [{ name: "Shiro's Construct", at: [59, -17211], profession: null }],
     stops: [
       { is: "start", at: [-3432, -12868], title: "Two parties, one mission", text: "Another party starts with Mhenlo in the other quarter. If nobody is there, eight henchmen take its place." },
       { is: "door", at: [-3507, -11046], opens: [73], title: "The first gate", text: "It opens by itself after about a minute and a half. Get ready until then." },
@@ -57,6 +67,16 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "tahnnakai-temple": {
     party: 8,
     times: { normal: { master: 20, expert: 25 }, hard: { master: 30, expert: 35 } },
+    bosses: [
+      { name: "Bound Kitah", at: [-4822, -2474], profession: "mesmer" },
+      { name: "Bound Naku", at: [-1462, -5694], profession: "necromancer" },
+      { name: "Bound Teinai", at: [2158, -1443], profession: "elementalist" },
+      { name: "Bound Karei", at: [7569, -984], profession: "monk" },
+      { name: "Bound Jaizhanju", at: [11268, -4170], profession: "warrior" },
+      { name: "Bound Zojun", at: [10720, -9891], profession: "ranger" },
+      { name: "Bound Kaolai", at: [8263, -15708], profession: "ritualist" },
+      { name: "Bound Vizu", at: [3257, -9880], profession: "assassin" },
+    ],
     stops: [
       { is: "start", at: [-7004, -7421], title: "Free eight heroes, against the clock", text: "You have 10 minutes for the first soul, and get 4 more for each one that you free. Master Togo and Mhenlo must live." },
       { is: "boss", at: [-4822, -2474], title: "Bound Kitah, mesmer", text: "Two pairs of Temple Guardians are with her. Pull one pair after the other." },
@@ -79,6 +99,7 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "unwaking-waters": {
     party: 8,
     times: { normal: { master: 15, expert: 20 } },
+    bosses: [{ name: "Kuunavang", at: [3227, 2878], profession: null }],
     stops: [
       { is: "start", at: [12095, -3983], look: [10481, -2542], title: "Two parties against a dragon", text: "One party comes from the Kurzicks and one from the Luxons. If nobody is there, eight henchmen take its place." },
       { is: "door", at: [11549, -3949], opens: [20], title: "Kuunavang flies ahead", text: "Weaken her to go on. The gates open when she has 75, 50 and 25 percent of her health left.", isBrief: true },
@@ -92,6 +113,16 @@ export const TOLD: Readonly<Record<string, Told>> = {
     party: 8,
     times: { normal: { master: 20, expert: 25 }, hard: { master: 26, expert: 28 } },
     through: [[23062, 340], [24191, -372], [23542, -1660]],
+    bosses: [
+      { name: "Sword Ancient Kai", at: [-8300, -4776], profession: "warrior" },
+      { name: "Doomed Ancient Kkraz", at: [-1379, -4577], profession: "necromancer" },
+      { name: "Famished Ancient Brrne", at: [2930, -4544], profession: "ranger" },
+      { name: "Star Ancient Koosun", at: [6016, -4532], profession: "elementalist" },
+      { name: "Defiant Ancient Sseer", at: [22163, 336], profession: "ritualist" },
+      { name: "Silent Ancient Onata", at: [22934, -4009], profession: "assassin" },
+      { name: "Arcane Ancient Phi", at: [23336, -4021], profession: "mesmer" },
+      { name: "Untouched Ancient Ky", at: [23194, -4220], profession: "monk" },
+    ],
     stops: [
       { is: "start", at: [-15050, -5200], title: "Choose two of six allies", text: "Each of them helps you in another way. This tour takes Talon Silverwing and Danika, the fastest pair." },
       { is: "door", at: [-14461, -4784], opens: [134], title: "The first gate", text: "It opens when you have chosen. The time starts now." },
@@ -112,6 +143,9 @@ export const TOLD: Readonly<Record<string, Told>> = {
   "imperial-sanctum": {
     party: 8,
     times: { normal: { master: 2.5, expert: 5 }, hard: { master: 3, expert: 6 } },
+    bosses: [
+      { name: "Shiro Tagachi", at: [6400, -1553], profession: "assassin" },
+    ],
     stops: [
       { is: "start", at: [-5553, -1353], title: "One fight decides it all", text: "Talk to Kuunavang before you go. She gives you a skill for the fight against Shiro." },
       { is: "door", at: [4281, -1549], closes: [55], title: "There is no way back", text: "This gate closes behind you when the fight begins." },

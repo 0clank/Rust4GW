@@ -23,6 +23,7 @@ export const STEPS = {
   teams: "Teams and their results",
   trips: "Our farms and those of players",
   today: "Quests of the day",
+  tours: "What is known of each mission",
 };
 export type Step = keyof typeof STEPS;
 
@@ -32,6 +33,7 @@ export const NEEDS = {
   "map-viewer": ["world", "ground", "unpack", "draw"],
   "route-planner": ["maps", "foes", "facts"],
   "vanquish-guide": ["maps", "foes", "runs", "facts", "teams"],
+  tours: ["tours"],
   "farm-finder": ["maps", "foes", "items", "runs", "trips"],
   progress: ["maps", "story", "start", "facts", "teams"],
   "shopping-list": ["sources", "facts", "teams"],

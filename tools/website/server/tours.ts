@@ -1,75 +1,33 @@
 // What the server has for the tours of the missions. The browser makes the film of it: src/flight
 
 import type { Story, StoryPart } from "../src/campaign/story.ts";
-import type { BotRoute, RouteLeg, RouteStep } from "../src/community/routes.ts";
-import type { Stop, StopKind } from "../src/flight/flight.ts";
+import type { BotRoute, RouteLeg } from "../src/community/routes.ts";
+import { stopsOf } from "../src/flight/steps.ts";
 import { goingThrough, type Named, type Told, type Tour, type TourLeg, type TourRow } from "../src/flight/tour.ts";
-import type { Point } from "../src/route-planner/way.ts";
 import type { Files } from "../src/site/data.ts";
-
-/** Such a step is about the way to a place, and is told at its beginning. */
-const GOES = /^(Bonus: )?(to|into|through|back|up to|behind|over|with|bring|escape|leaving|way|go|the heroes go)\b/i;
-const KINDS: [StopKind, RegExp][] = [
-  ["boss", /^(Bonus: )?(kill|defeat|destroy)\b/i],
-  ["danger", /\b(guard|protect|hold|defend|secure)\b/i],
-  ["door", /\b(gate|door|lever|bridge|drawbridge)\b/i],
-];
-/** What happens within so many units is one stop. */
-const SAME = 300;
-
-const isNear = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= SAME;
-
-function kindOf({ name, parts }: RouteStep): StopKind {
-  if (parts.some((it) => it.do === "talk")) return "ally";
-  return KINDS.find(([, words]) => words.test(name))?.[0] ?? "task";
-}
-
-/** The steps of our bot as stops. `before` is told at the start. */
-export function stopsOf(steps: readonly RouteStep[], start: Point, before: string[] = []): Stop[] {
-  const all: Stop[] = [];
-  const told = new Set<string>();
-  let here = start;
-  for (const name of before) all.push({ is: "start", at: start, title: name });
-  for (const step of steps) {
-    const places = step.parts.flatMap((it) => it.points);
-    const there = places.at(-1) ?? here;
-    const { name } = step;
-    if (name) {
-      const last = all.at(-1);
-      if (GOES.test(name)) all.push({ is: kindOf(step), at: here, title: name, isBrief: true });
-      // Such as talking to somebody and then taking something there
-      else if (last && !last.isBrief && isNear(last.at, there)) {
-        if (last.title !== name) last.text = last.text ? `${last.text} ${name}.` : `${name}.`;
-      }
-      // The same once more is only told on the way
-      else all.push({ is: kindOf(step), at: there, title: name, ...(told.has(name) ? { isBrief: true } : {}) });
-      told.add(name);
-    }
-    here = there;
-  }
-  return all;
-}
 
 /** The bosses of a map. Of one who can be at several places nobody knows where it is this time. */
 export function bossesOn({ foes }: Files["foes"], map: number): Named[] {
-  return foes.flatMap(({ name, about }) => {
+  return foes.flatMap(({ name, about, profession }) => {
     const own = about.filter((it) => it.map === map);
     return own.map(({ x, y, hardOnly, seldom, when }): Named => {
       const onlyIf = [own.length > 1 && "at one of several places", hardOnly && "only in hard mode", seldom && "not always there", ...when].filter((it) => typeof it === "string");
-      return { name, at: [x, y], ...(onlyIf.length > 0 ? { onlyIf: onlyIf.join(", ") } : {}) };
+      return { name, at: [x, y], profession, ...(onlyIf.length > 0 ? { onlyIf: onlyIf.join(", ") } : {}) };
     });
   });
 }
 
 const hasWay = ({ town, walk }: RouteLeg) => !town && walk !== undefined && !walk.outpost && walk.lines.length > 0;
 
-function legsOf(route: BotRoute, told: Told | undefined, regionOf: (map: number) => string | null, foes: Files["foes"]): TourLeg[] {
+function legsOf(route: BotRoute, told: Told | undefined, hasGround: ReadonlySet<number>, regionOf: (map: number) => string | null, foes: Files["foes"]): TourLeg[] {
   // What is done in the outpost, such as talking to the one who begins the mission
   const before = route.legs.filter((it) => it.town).flatMap((it) => it.steps.map((step) => step.name).filter(Boolean));
-  return route.legs.filter(hasWay).map(({ map, steps, walk }, at) => {
+  return route.legs.filter((it) => hasWay(it) && hasGround.has(it.map)).map(({ map, steps, walk }, at) => {
     const lines = walk!.lines.map((it) => (told?.through && at === 0 ? goingThrough(it, told.through) : it));
     const stops = told ? (at === 0 ? told.stops : []) : stopsOf(steps, lines[0]![0]!, at === 0 ? before : []);
-    return { map, region: regionOf(map), lines, stops, bosses: bossesOn(foes, map) };
+    const own = at === 0 ? (told?.bosses ?? []) : [];
+    const bosses = [...own, ...bossesOn(foes, map).filter((it) => own.every(({ name }) => name !== it.name))];
+    return { map, region: regionOf(map), lines, stops, bosses };
   });
 }
 
@@ -86,7 +44,7 @@ export function toursOf(
   const tourOf = (campaign: string, { slug, name, steps }: StoryPart): Tour => {
     const [quest, own] = [about.get(slug), told[slug]];
     const route = routes.find((it) => it.kind === "campaign" && it.quests?.includes(slug));
-    const legs = route ? legsOf(route, own, regionOf, foes) : [];
+    const legs = route ? legsOf(route, own, hasGround, regionOf, foes) : [];
     const map = quest?.place == null ? null : (quests.places[quest.place]?.map ?? null);
     const known = legs.length > 0 ? (own ? "all" : "way") : map !== null && hasGround.has(map) ? "land" : "nothing";
     if (known === "land") legs.push({ map: map!, region: regionOf(map!), lines: [], stops: [], bosses: bossesOn(foes, map!) });

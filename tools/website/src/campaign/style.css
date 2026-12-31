@@ -20,6 +20,7 @@
 .story-step .head { min-height: 42px; }
 .story-step h1 { font-size: 17px; }
 .story-step .about { padding: 10px 12px; max-width: 75ch; }
+.story-tour { padding: 0 12px 12px; }
 .story-step > h2 { padding: 12px 12px 6px; border-top: 1px solid var(--line); font-size: 15px; }
 .story-step .note-text { padding: 0 12px 10px; max-width: 70ch; }
 .todo { display: grid; gap: 5px; padding: 0 12px 14px 34px; max-width: 75ch; list-style: decimal; }

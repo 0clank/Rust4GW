@@ -18,6 +18,8 @@ export interface Told {
   times?: { normal: Times; hard?: Times };
   /** In the order in which one comes to them. */
   stops: Stop[];
+  /** Where they stand in the recordings, if the database does not know them or only about where they are. */
+  bosses?: Named[];
   /** The way of our bot is worked out with the doors as they are at the start. Where it goes around one that is open by then, this is the
    *  way through it: from a place of the way to a later one. */
   through?: Point[];
@@ -39,6 +41,7 @@ export function goingThrough(line: readonly Point[], through: readonly Point[]):
 export interface Named {
   name: string;
   at: Point;
+  profession: string | null;
   /** Who is not always there. */
   onlyIf?: string;
 }

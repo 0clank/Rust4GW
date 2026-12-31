@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore, type PointerEvent as Pointed } from "react";
 import { useNow, type Clock } from "../build-editor/clock";
 import { placeOf, type Run } from "../build-editor/runs";
+import { useAlong } from "../flight/along";
 import { Board, type Area, type Place } from "../site/board";
 import type { Outline } from "../site/data";
 import { legAt, levelOf, pieces } from "./result";
@@ -148,7 +149,8 @@ export function Plan(props: PlanProps) {
   );
   const ground = useMemo(() => <path className="ground" d={outline.path} />, [outline]);
   const crowds = useMemo(() => (watched ? [] : [{ at: foes }]), [foes, watched === null]);
-  return <Board label={props.label} area={props.area} all={outline} ground={ground} land={{ map: props.map, within: [outline.path] }} crowds={crowds} marks={marks} press={press} />;
+  const { over, ...along } = useAlong(watched ? null : { map: props.map, lines: [line] }, line);
+  return <Board label={props.label} area={props.area} all={outline} ground={ground} land={{ map: props.map, within: [outline.path] }} crowds={crowds} marks={marks} press={press} {...along} children={over} />;
 }
 
 /** A point that can be moved. */

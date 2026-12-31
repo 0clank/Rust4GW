@@ -169,6 +169,14 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
       <p className="about">
         Step {number} of {campaign.name}, {part.isMission ? "a mission" : "a quest"} in the chapter "{chapter.name}".{condition && ` ${condition}.`}
       </p>
+      {part.isMission && played?.some((it) => it.route.before === undefined) && (
+        <p className="story-tour">
+          <a className="button" href={linkTo("tours", part.slug)}>
+            <Sign of="play" size={14} />
+            Watch the tour in 3D
+          </a>
+        </p>
+      )}
       {part.steps.length > 0 && (
         <>
           <h2>What to do</h2>

@@ -12,6 +12,9 @@
 .way { fill: none; stroke: var(--accent); stroke-width: 2.500px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .board .danger circle { fill: var(--bad); stroke: var(--deep); stroke-width: 2px; }
 .board .danger { cursor: pointer; }
+/* The heatmap and the button for the flight, one below the other. The bar of a flight lies on the whole map */
+.board .corner:not(:has(.film)) { position: absolute; top: 10px; left: 10px; right: 64px; z-index: 1; display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+.board .corner:not(:has(.film)) > * { position: static; max-width: 100%; pointer-events: auto; }
 .board .danger.is-chosen circle { stroke: #fff; stroke-width: 3px; }
 .board .start circle { fill: var(--ink); stroke: var(--deep); stroke-width: 2px; }
 .board :is(.danger, .start) text { font-size: 14px; font-weight: 600; text-anchor: middle; fill: #2a0f0a; stroke: none; }

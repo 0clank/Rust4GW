@@ -6,13 +6,15 @@ import { lastTeam } from "../build-editor/store";
 import { capturesOf } from "../database/captures";
 import { Line, useOutline } from "../database/details";
 import { canCapture, foeRows } from "../database/model";
+import { useAlong } from "../flight/along";
+import type { Stop } from "../flight/flight";
 import { HeatBox } from "../heat/box";
 import { Heat, heatOf, type What } from "../heat/heat";
 import { paintOf } from "../heat/paint";
 import { mostOn } from "../measured/known";
 import { shortOf } from "../measured/links";
 import { Classes, minutes, NotRecorded } from "../measured/maps";
-import type { MeasuredMap, MeasuredTeam } from "../measured/measured";
+import { isMeasured, loadMeasured, type MeasuredMap, type MeasuredTeam } from "../measured/measured";
 import type { Kept } from "../measured/sums";
 import { Bar } from "../site/bar";
 import { Board, type Point } from "../site/board";
@@ -442,13 +444,28 @@ const Pane = ({ title, more, children }: { title: string; more?: ReactNode; chil
   </section>
 );
 
-/** The dangers with their numbers, the way of the fastest run that cleared the map, and a heatmap of all runs. */
-function DangerMap({ map, dangers, way, chosen, pick, heat }: Pick<MeasuredMap, "dangers" | "way"> & {
+/** What a flight along the way tells about a danger. */
+function stopOf(danger: MeasuredMap["dangers"][number], at: number): Stop {
+  const { name, others } = namesOf(danger);
+  return { is: "danger", at: danger.at, title: `${at + 1}. ${name}`, text: others && `${capital(others)}.` };
+}
+
+/**
+ * The dangers with their numbers, the way of the fastest run that cleared the map, and a heatmap of all runs. Until the own team has played, the way is
+ * that of the best known team.
+ */
+function DangerMap({ map, dangers, way: own, chosen, pick, heat }: Pick<MeasuredMap, "dangers" | "way"> & {
   map: MapOf;
   chosen: number | null;
   pick: (at: number) => void;
   heat: { what: What | null; runs: readonly Kept[] | null; choose: (what: What | null) => void } | null;
 }) {
+  const [best, setBest] = useState<MeasuredMap | null>(null);
+  useEffect(() => {
+    if (isMeasured(map.slug)) loadMeasured(map.slug).then(setBest, console.error);
+  }, []);
+  const isOwn = own.length > 1;
+  const way = isOwn ? own : (best?.way ?? own);
   const outline = useOutline(map.id, map.hasGround);
   const ground = useMemo(() => outline && <path className="ground" d={outline.path} />, [outline]);
   const [what, runs] = [heat?.what ?? null, heat?.runs ?? null];
@@ -457,6 +474,7 @@ function DangerMap({ map, dangers, way, chosen, pick, heat }: Pick<MeasuredMap, 
     return spots && { spots, heat: new Heat(spots) };
   }, [runs, what]);
   const paint = useMemo(() => (made && what && outline && made.heat.highest > 0 ? paintOf(made.heat, what, new Path2D(outline.path)) : null), [made, outline]);
+  const { over, ...along } = useAlong({ map: map.id, lines: [way], beside: (isOwn ? dangers : (best?.dangers ?? [])).map(stopOf) }, way);
   if (!outline) return <div className="board" />;
   const press = (_x: number, _y: number, away: (at: Point) => number) => {
     const [first] = dangers.map(({ at }, index) => ({ index, away: away(at) })).sort((a, b) => a.away - b.away);
@@ -468,6 +486,7 @@ function DangerMap({ map, dangers, way, chosen, pick, heat }: Pick<MeasuredMap, 
       area={outline}
       ground={ground}
       land={{ map: map.id, within: [outline.path] }}
+      {...along}
       press={press}
       paint={paint}
       marks={(place) => (
@@ -489,17 +508,20 @@ function DangerMap({ map, dangers, way, chosen, pick, heat }: Pick<MeasuredMap, 
         </>
       )}
     >
-      {heat && (
-        <HeatBox
-          shown={{ what, from: "simulated" }}
-          mode="hard"
-          of={() => made?.spots ?? null}
-          heat={made?.heat ?? null}
-          choose={(it) => heat.choose(it.what)}
-          isYours
-        />
-      )}
-      {way.length > 1 && <p className="legend">The line is the way of the fastest run, from S.</p>}
+      <div className="corner">
+        {heat && (
+          <HeatBox
+            shown={{ what, from: "simulated" }}
+            mode="hard"
+            of={() => made?.spots ?? null}
+            heat={made?.heat ?? null}
+            choose={(it) => heat.choose(it.what)}
+            isYours
+          />
+        )}
+        {over}
+      </div>
+      {way.length > 1 && <p className="legend">The line is the way of {isOwn ? "your fastest run" : "the best known team"}, from S.</p>}
     </Board>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useOutline } from "../database/details";
+import { useAlong } from "../flight/along";
+import { stopsOf } from "../flight/steps";
 import type { Point } from "../route-planner/way";
 import { Crowds, Turnable, type Crowd, type Place } from "../site/board";
 import { outpostGround, type OutpostGround } from "../site/data";
@@ -158,6 +160,7 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
   const ground = useOutline(under ?? map, isSeen && under !== null);
   const lines = useMemo(() => linesOf({ steps, walk }).filter((it) => it.length > 0), [steps, walk]);
   const jumps = useMemo(() => lines.slice(1).map((it, at): Point[] => [lines[at]!.at(-1)!, it[0]!]), [lines]);
+  const along = useAlong(under !== null && ground && lines[0] && !walk?.outpost ? { map, lines, stops: stopsOf(steps, lines[0][0]!) } : null);
   const line = lines.flat();
   const parts = steps.flatMap((it) => it.parts);
   const all = [...line, ...parts.flatMap((it) => it.points)];
@@ -212,6 +215,7 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
         land={under !== null && ground ? { map: under, within: ground.walked ? [ground.path, ground.walked] : [ground.path] } : undefined}
         crowds={crowds}
         marks={marks}
+        {...along}
       >
         {still}
       </Turnable>
