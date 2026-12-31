@@ -243,6 +243,11 @@ export class View {
     this.redraw();
   }
 
+  /** Where somebody would begin to walk: in the middle of what is seen. Nothing while the whole map is shown. */
+  get looksAt(): { at?: [x: number, y: number]; turn?: number } {
+    return this.whole ? {} : { at: [this.center.x, this.center.y], ...(this.isTilted ? { turn: this.camera.turn } : {}) };
+  }
+
   /** After each change of the center, the zoom or the size. */
   private aim() {
     if (!this.isTilted) return;

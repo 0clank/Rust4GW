@@ -9,6 +9,7 @@ import { OF_FIGURE } from "../cinema/shaders";
 import { putGate, Theatre, type Paint } from "../cinema/theatre";
 import { Camera } from "../map-viewer/camera";
 import type { Crowd, Place, Point } from "../site/board";
+import { Sharpness } from "./sharp";
 
 /** Where somebody looks at. */
 export interface Seen {
@@ -44,9 +45,6 @@ const CLEAR = 120;
 /** Units between two points of a line on the ground. */
 const EVERY = 90;
 const ROUND = 72;
-/** A picture may take so long, in milliseconds. */
-const SLOW_PICTURE = 40;
-const LEAST_SHARP = 0.75;
 /** The color around the maps in 2D: `--deep` of look.css. */
 const TABLE = "#15121c";
 const NO_LIGHTS = new Float32Array(0);
@@ -68,9 +66,7 @@ export class DeepView {
   private seen: Seen = { x: 0, y: 0, scale: 1, turn: 0, tilt: 1 };
   private middle: Triple = [0, 0, 0];
   private size: [width: number, height: number] = [1, 1];
-  private sharp = Math.min(2, devicePixelRatio || 1);
-  private before = 0;
-  private slow = 0;
+  private readonly sharp = new Sharpness();
 
   constructor(
     holder: HTMLElement,
@@ -121,10 +117,7 @@ export class DeepView {
   /** The point of the map that is seen there. */
   under(left: number, top: number): [x: number, y: number] {
     const { camera, land } = this;
-    const [across, up] = [(left - this.size[0] / 2) / camera.focus, (this.size[1] / 2 - top) / camera.focus];
-    const way = camera.forward.map((it, i) => it + camera.right[i]! * across + camera.up[i]! * up);
-    const long = Math.hypot(...way);
-    const found = land.seenFrom([...camera.eye], way.map((it) => it / long) as Triple, camera.distance * 4 + 20_000);
+    const found = land.seenFrom([...camera.eye], [...camera.way(left, top)], camera.distance * 4 + 20_000);
     if (found) return [found[0], found[1]];
     const flat = camera.toMap(left, top, this.middle[2]);
     return flat ? [flat.x, flat.y] : [this.middle[0], this.middle[1]];
@@ -153,7 +146,7 @@ export class DeepView {
   draw({ crowds, doors = [], paint }: Things) {
     const { land, theatre, camera } = this;
     const [width, height] = this.size;
-    this.spare();
+    this.sharp.next();
     const figures = new Map<string, Figures>();
     for (const crowd of crowds) this.put(figures, crowd);
     const gates: number[] = [];
@@ -170,18 +163,7 @@ export class DeepView {
     // Close to the ground, walls before the middle would be all that one sees
     const open = clamp((this.seen.scale - 0.07) / 0.12, 0, 1);
     theatre.enter(land, lookOf(land.region), new Set(doors.map((it) => it.plane)));
-    theatre.draw(camera, width, height, this.sharp, { at: this.middle, reach, open, watched: [], around: { table: TABLE }, paint: paint ?? null }, picture);
-  }
-
-  /** Fewer points on a device that cannot keep up while the map is moved. */
-  private spare() {
-    const now = performance.now();
-    const took = now - this.before;
-    this.before = now;
-    if (took > 400) return;
-    this.slow = this.slow * 0.9 + (took > SLOW_PICTURE ? 0.1 : 0);
-    if (this.slow < 0.6 || this.sharp <= LEAST_SHARP) return;
-    [this.sharp, this.slow] = [Math.max(LEAST_SHARP, this.sharp * 0.75), 0];
+    theatre.draw(camera, width, height, this.sharp.now, { at: this.middle, reach, open, watched: [], around: { table: TABLE }, paint: paint ?? null }, picture);
   }
 
   private put(figures: Map<string, Figures>, { at, kind = "foe", color, profession, boss }: Crowd) {

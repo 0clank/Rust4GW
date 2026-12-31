@@ -222,6 +222,7 @@ function listViews() {
   button.textContent = view.isDeep ? "2D" : "3D";
   button.setAttribute("aria-label", view.isDeep ? "Show the map from above" : "Show the map in 3D");
   get("turning").hidden = !view.isDeep;
+  get("walk").hidden = !map || map.id === null || map.pieces.size === 0;
 }
 
 const SETTINGS = "map-viewer";
@@ -1047,10 +1048,14 @@ canvas.addEventListener("keydown", (event) => {
 });
 
 get("zoom").addEventListener("click", (event) => {
-  const which = (event.target as HTMLElement).dataset.zoom;
+  const which = (event.target as Element).closest<HTMLElement>("[data-zoom]")?.dataset.zoom;
   if (which === "in") view.zoomBy(1.6);
   if (which === "out") view.zoomBy(1 / 1.6);
   if (which === "all") view.fit();
+  if (which === "walk" && map && map.id !== null) {
+    const { id } = map;
+    void import("../walk/open").then(({ openWalk }) => openWalk({ map: id, ...view.looksAt }));
+  }
   if (which === "deep") {
     try {
       view.setDeep(!view.isDeep);

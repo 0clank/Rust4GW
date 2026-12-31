@@ -8,7 +8,7 @@ import type { Door, Seen } from "../deep/view";
 import { useDeep, type LandOf, type Opened, type Pilot } from "../deep/use";
 import type { Outline } from "./data";
 import { keep, readKept } from "./kept";
-import { Icon } from "./ui";
+import { Icon, Sign } from "./ui";
 
 /** A part of a map, in its X and Y. */
 export interface Area {
@@ -114,6 +114,9 @@ const TIPS = 700;
 const DEEP = "maps-in-3d";
 
 const clamp = (it: number, least: number, most: number) => Math.min(most, Math.max(least, it));
+
+/** One can not walk over a whole continent. */
+const isMap = (key: LandOf["map"] | undefined) => typeof key === "number" || key?.startsWith("outpost-") === true;
 
 /** The picture for an SVG. */
 function addressOf(picture: Paint["picture"]): string {
@@ -356,6 +359,10 @@ export function Board(props: BoardProps) {
   useLayoutEffect(() => {
     if (width > 0 && height > 0) view?.draw({ crowds, doors, paint });
   });
+  /** On foot from the middle of the picture, looking the same way. From an exit while the whole map is shown. */
+  const walk = () => {
+    if (land) void import("../walk/open").then((it) => it.openWalk({ map: land.map, at: seen ? [x, y] : undefined, turn: seen?.turn }));
+  };
   const choose = () => {
     isFree();
     if (isWanted && props.flat) return props.flat();
@@ -400,6 +407,11 @@ export function Board(props: BoardProps) {
         {land && (
           <button type="button" className="icon-only board-deep" aria-pressed={isWanted} title={isWanted ? "From above, in 2D" : "In 3D, with its hills and walls"} onClick={choose}>
             {isWanted ? "2D" : "3D"}
+          </button>
+        )}
+        {isDeep && isMap(land?.map) && (
+          <button type="button" className="icon-only board-walk" aria-label="Walk there" title="Walk there on foot" onClick={walk}>
+            <Sign of="walk" size={18} />
           </button>
         )}
       </div>

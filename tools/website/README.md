@@ -11,6 +11,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/build-editor` | [Build editor](#build-editor) |
 | `/team-finder` | [Team finder](#team-finder) |
 | `/map-viewer` | [Map viewer](src/map-viewer/README.md) |
+| `/walk` | [A map on foot](#on-foot) |
 | `/route-planner` | [Route planner](#route-planner) |
 | `/vanquish-guide` | [Vanquish guide](#vanquish-guide), and `/vanquish-guide/wajjun-bazaar` is that of one map |
 | `/farm-finder` | [Farm finder](#farm-finder) |
@@ -314,6 +315,17 @@ the choice for all maps. The server only sends the land, about 200 KB for a map,
 - **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
   when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.
 - **Bridges** hide what is under them. Whoever knows the plane of something should give it to `place.at`.
+
+### On foot
+
+`/walk?map=ferndale` is a map on foot, and the button with the walker on each map in 3D opens the same over the whole window (`openWalk` in
+`src/walk/open.tsx`), where the map was looked at. `at=x,y` and `turn` (degrees from the north) in the address say where one stands, for links.
+
+- **Where one can walk**: `src/walk/feet.ts` goes from piece to piece of the ground where the game links them, along walls, over bridges or under
+  them. It also finds the way to a click. The ground ends at the exits, as the outline of the map does.
+- **What one sees**: `src/walk/walker.ts` has the keys, the fingers, the camera behind the walker and each picture. `drawn.ts` draws the names and the
+  compass, with the circle in which foes notice somebody.
+- **Who is there**: `src/walk/people.ts`, from the same files as the pages of foes and NPCs, and the exits from `connections.txt`.
 
 ## Mission tours
 

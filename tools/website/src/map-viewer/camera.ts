@@ -53,6 +53,14 @@ export class Camera {
     return [this.width / 2 + dot(from, this.right) * scale, this.height / 2 - dot(from, this.up) * scale];
   }
 
+  /** From the eye through a point of the canvas, 1 long. */
+  way(x: number, y: number): Vector {
+    const [sideways, upwards] = [(x - this.width / 2) / this.focus, (this.height / 2 - y) / this.focus];
+    const along = (i: 0 | 1 | 2) => this.forward[i] + this.right[i] * sideways + this.up[i] * upwards;
+    const long = Math.hypot(1, sideways, upwards);
+    return [along(0) / long, along(1) / long, along(2) / long];
+  }
+
   /** The point at that height under a point of the canvas. Undefined above the horizon. */
   toMap(x: number, y: number, z: number): { x: number; y: number } | undefined {
     const [sideways, upwards] = [(x - this.width / 2) / this.focus, (this.height / 2 - y) / this.focus];

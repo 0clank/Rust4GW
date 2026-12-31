@@ -37,6 +37,21 @@ export function MapPreview({ ground, foes }: { ground: Outline; foes: [number, n
   );
 }
 
+/** The compass of somebody on foot, next to some foes. */
+export function WalkPreview({ ground, foes }: { ground: Outline; foes: [number, number][] }) {
+  const [x, y] = foes[0]!;
+  const size = 2_600;
+  return (
+    <Ground ground={{ ...ground, west: x - size, east: x + size, south: y - size, north: y + size }}>
+      <circle className="near" cx={x - 300} cy={y - 200} r={1_012} />
+      {foes.map(([x, y], at) => (
+        <circle key={at} className="foe" cx={x} cy={y} r={70} />
+      ))}
+      <path className="self" d={`M${x - 300} ${y + 20}l170-420-170 110-170-110z`} />
+    </Ground>
+  );
+}
+
 /** The most dangerous groups of a map, and the way of the best team. */
 export function GuidePreview({ guide: { ground, measured } }: { guide: { ground: Outline; measured: MeasuredMap } }) {
   // Nearer than the whole map, around the first pin

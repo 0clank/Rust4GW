@@ -37,6 +37,8 @@ body { min-height: 100dvh; }
 .preview svg:not(.sign-of) { display: block; width: 100%; height: 100%; }
 .preview .ground { fill: #544c6a; fill-rule: evenodd; stroke: #cfc8de; stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
 .preview .foe { fill: var(--bad); }
+.preview .near { fill: #ffffff1c; stroke: #ffffff8c; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.preview .self { fill: #fff; }
 .preview .way { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .preview .way.is-fair { stroke: var(--gold); }
 .preview .way.is-bad { stroke: var(--bad); }

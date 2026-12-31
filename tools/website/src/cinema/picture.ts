@@ -46,7 +46,7 @@ const [FALLS, OPENS, FADES, FLASHES] = [650, 1_300, 900, 260];
 /** The sizes of miniatures. People of the game are about as high as 75. */
 const SIZES = { normal: 1.15, party: 1.25, boss: 1.95, minion: 0.95, spirit: 1.1 };
 /** A step of the legs for so many units. */
-const STEP_LENGTH = 26;
+export const STEP_LENGTH = 26;
 /** Shots begin and end so high. */
 const [HAND, CHEST] = [75, 70];
 
@@ -344,9 +344,9 @@ export class Pictures {
 function mix(a: Triple, b: Triple, part: number, high: number): Triple {
   return [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part + 4 * high * part * (1 - part)];
 }
-const dot = (lights: number[], at: Triple, size: number, tint: Tint, strong: number) => void lights.push(...at, size, 0, 0, 0, 0, ...tint, strong);
+export const dot = (lights: number[], at: Triple, size: number, tint: Tint, strong: number) => void lights.push(...at, size, 0, 0, 0, 0, ...tint, strong);
 /** `full` goes from 0 to 1. */
-const ring = (lights: number[], at: Triple, size: number, tint: Tint, strong: number, full: number) => void lights.push(...at, size, full, 0, 0, 1, ...tint, strong);
+export const ring = (lights: number[], at: Triple, size: number, tint: Tint, strong: number, full: number) => void lights.push(...at, size, full, 0, 0, 1, ...tint, strong);
 function burst(lights: number[], at: Triple, part: number, tint: Tint, size: number, chance: number) {
   dot(lights, at, size * (0.5 + part * 0.5), tint, 0.9 * (1 - part) ** 2);
   for (let i = 0; i < 6; i++) {

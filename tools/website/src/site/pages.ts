@@ -24,6 +24,7 @@ const ALL = [
     name: "Map tools",
     tools: [
       { key: "map-viewer", name: "Map viewer", what: "Every map, and everything on it" },
+      { key: "walk", name: "On foot", what: "Walk through any map in 3D" },
       { key: "route-planner", name: "Route planner", what: "Draw a way and see if you survive it" },
       { key: "vanquish-guide", name: "Vanquish guide", what: "What is dangerous for your team on a map" },
       { key: "tours", name: "Mission tours", what: "A short film for each mission: the way, the doors and the bosses" },

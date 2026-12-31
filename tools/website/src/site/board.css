@@ -26,7 +26,7 @@
 .turnable > .board { container-type: inline-size; }
 .turnable .board-buttons { top: 6px; right: 6px; }
 .turnable .board-turns { top: auto; bottom: 6px; }
-@container (max-width: 260px) {
+@container (max-width: 360px) {
   .board-buttons { gap: 2px; }
   .board-turns { display: none; }
 }

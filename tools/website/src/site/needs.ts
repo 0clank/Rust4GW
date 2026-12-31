@@ -31,6 +31,7 @@ export const NEEDS = {
   "build-editor": ["facts"],
   "team-finder": ["maps", "facts", "teams"],
   "map-viewer": ["world", "ground", "unpack", "draw"],
+  walk: ["maps", "foes", "npcs"],
   "route-planner": ["maps", "foes", "facts"],
   "vanquish-guide": ["maps", "foes", "runs", "facts", "teams"],
   tours: ["tours"],

@@ -8,6 +8,7 @@ import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
 import "../site/loading.css";
 import "./style.css";
 import { useEffect } from "react";
+import { Sign } from "../site/ui";
 import { Loading } from "./loading";
 
 export default function MapViewer() {
@@ -53,6 +54,7 @@ export default function MapViewer() {
             <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
             <button type="button" data-zoom="all" aria-label="Whole map" title="Whole map"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>
             <button type="button" id="deep" data-zoom="deep">3D</button>
+            <button type="button" id="walk" data-zoom="walk" aria-label="Walk there" title="Walk there on foot" hidden><Sign of="walk" size={18} /></button>
           </div>
           <p id="turning" hidden>Drag with the right mouse button or two fingers to turn, or use Q, E, R and F.</p>
           <div id="scale"><span id="cursor"></span><span id="bar"></span></div>

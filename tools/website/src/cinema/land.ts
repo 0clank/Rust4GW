@@ -64,6 +64,22 @@ export function topOf({ at, half, axes }: Box, x: number, y: number): number | n
   return low < high ? at[2] + high : null;
 }
 
+/** Where a line goes into a box, in parts of `way`. It is 0 if it begins in there, and nothing if it does not meet it. */
+function meets({ at, half, axes }: Box, from: Triple, way: Triple): number | null {
+  let [low, high] = [0, 1];
+  for (const [i, axis] of axes.entries()) {
+    const beside = (from[0] - at[0]) * axis[0] + (from[1] - at[1]) * axis[1] + (from[2] - at[2]) * axis[2];
+    const along = way[0] * axis[0] + way[1] * axis[1] + way[2] * axis[2];
+    if (Math.abs(along) < 1e-9) {
+      if (Math.abs(beside) > half[i]!) return null;
+      continue;
+    }
+    const [one, other] = [(-half[i]! - beside) / along, (half[i]! - beside) / along];
+    [low, high] = [Math.max(low, Math.min(one, other)), Math.min(high, Math.max(one, other))];
+  }
+  return low <= high ? low : null;
+}
+
 /** Corners are rounded to whole numbers, so one can stand a little beside. */
 function isOn(p: Piece, x: number, y: number): boolean {
   if (y < p.bottom || y > p.top || p.top === p.bottom) return false;
@@ -160,6 +176,7 @@ export class Land {
   }
 
   piece = (place: number): Piece => this.place.pieces.get(place)!;
+  places = (): number[] => [...this.place.pieces.keys()];
   get links(): readonly [number, number][] {
     return this.place.links;
   }
@@ -173,6 +190,25 @@ export class Land {
     if (planes.size === 0) return this.terrainAt(x, y);
     const heights = [...planes].map((it) => this.heightAt(x, y, it, before));
     return heights.reduce((a, b) => ((before === undefined ? b > a : Math.abs(b - before) < Math.abs(a - before)) ? b : a));
+  }
+
+  /** How much of a straight line is free until it meets a box, from 0 to 1. Boxes around its beginning do not count: an arch is one, too. */
+  freeUntil(from: Triple, to: Triple): number {
+    const way = to.map((it, i) => it - from[i]!) as Triple;
+    const steps = Math.max(1, Math.ceil(Math.hypot(way[0], way[1]) / (SQUARE / 4)));
+    const seen = new Set<Box>();
+    let free = 1;
+    for (let step = 0; step <= steps; step++) {
+      if (step / steps > free + 1 / steps) break;
+      const [x, y] = [from[0] + (way[0] * step) / steps, from[1] + (way[1] * step) / steps];
+      for (const box of this.squares.get(`${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`) ?? []) {
+        if (seen.has(box)) continue;
+        seen.add(box);
+        const met = meets(box, from, way);
+        if (met !== null && met > 0) free = Math.min(free, met);
+      }
+    }
+    return free;
   }
 
   /** Where a look from a point first meets the ground. `null` if it goes over the land. */
