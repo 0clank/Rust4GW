@@ -37,6 +37,7 @@ import { openOwn, type Store } from "../server/store/open";
 import { collectionTeam, shared, user } from "../server/store/tables";
 import type { Team } from "../src/build-editor/team";
 import { MOST_TEAMS_IN, type Source } from "../src/collections/collections";
+import { newTeams } from "../src/collections/take";
 import { loadTeams } from "../src/measured/measured";
 import type { Files } from "../src/site/data";
 import { game, player, skill, team } from "./facts";
@@ -256,3 +257,18 @@ test("ours have the best team for each map that somebody has played, and name th
   const line = copy.teams[0]!;
   expect(await teamFrom(store, game, { tested: line.tested!, map: line.map, farm: null, mode: "hard" }, async (id) => measured.teams.get(id) ?? null)).toMatchObject({ content: { name: line.name } });
 }, 120_000);
+
+test("saving all teams keeps those that somebody already has, and leaves out the same ones", () => {
+  const other = (name: string): Team => ({ ...spirits(name), members: team([player("monk")]).members });
+  const names = (before: Team[], teams: Team[]) => newTeams(before, teams).map((it) => it.name);
+  expect(names([], [spirits("A"), other("B")])).toEqual(["A", "B"]);
+  expect(names([spirits("A")], [spirits("A"), other("B")])).toEqual(["B"]);
+  // Another team with that name is not lost
+  const before = [other("A")];
+  const added = newTeams(before, [spirits("A")]);
+  expect(added.map((it) => it.name)).toEqual(["A (2)"]);
+  // And a second time nothing is new
+  expect(names([...before, ...added], [spirits("A")])).toEqual([]);
+  // Two different ones of one collection can have the same name as well
+  expect(names([], [spirits("A"), other("A"), spirits("A")])).toEqual(["A", "A (2)"]);
+});

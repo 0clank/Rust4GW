@@ -19,6 +19,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
+| `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D, played and drawn by the computer of the viewer |
@@ -92,6 +93,22 @@ Whether a team worked for players in the game, beside what the simulation says: 
 - **Against spam**: an account is needed, 20 comments in an hour are the most, and links are refused. Three reports hide a comment until an admin has decided
   at `/admin/reports`. Admins can also hide it right where it is, and all comments of a blocked user are gone.
 - **Only in the game**: simulated runs never count here, and the comments change nothing on the leaderboards. They are not in the public API and not in Discord.
+
+## Collections
+
+Several teams in one list with a name, such as "Cheap teams for beginners" (`src/collections`, `server/collections.ts`). Everybody can see one as soon
+as it has a team, and only whoever has made it can change it.
+
+- **Two kinds of teams are in it.** A [shared](#shared) team stays that of its owner: if they change it, it changes in the collection, and if they take
+  it back, it is gone there too. A team of a leaderboard or a known one is kept as a copy, for the map where it was found.
+- **"Add to a collection"** is at each shared team and at each team of a [leaderboard](#leaderboards). In one's own collection there is a search too.
+- **"Save all to my teams"** puts them into the build editor of this browser. It never writes over a team: another one of the same name gets a number
+  behind it, and one that is there already is left out (`src/collections/take.ts`).
+- **Vanquishes can be ticked off** in it. These are the same ticks as in [My progress](#progress).
+- **Ours** are "Vanquish all of Cantha" and "All missions of Cantha in hard mode", and the same for the other campaigns (`server/our-collections.ts`).
+  They have the best team of each leaderboard, are made anew every 10 minutes, and name the maps that have none yet. One without any team is not in the
+  list. A new one is a line in `WANTED` there.
+- **Order**: those that the most people have saved are first, and ours are last. Admins see what was reported, and can hide a collection.
 
 ## Routes
 

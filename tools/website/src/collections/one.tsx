@@ -80,7 +80,7 @@ function Shown({ one, maps, read }: { one: Collection; maps: readonly MapOf[]; r
       {all.length > 1 && (
         <p className="done-so-far">
           <span className="bar" style={{ "--part": `${(done / all.length) * 100}%` }} />
-          {done === all.length ? "You have vanquished all of these maps" : `You have vanquished ${done} of these ${all.length} maps. Tick those that you have done.`}
+          {done === all.length ? "You have vanquished all of these maps" : `You have vanquished ${done} of these ${all.length} maps. Tick those that you have done.`} <a href="/progress">My progress</a>
         </p>
       )}
       {one.teams.length === 0 ? (
