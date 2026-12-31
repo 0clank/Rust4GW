@@ -144,6 +144,8 @@ What is known about these 39:
   Mouth, Hell's Precipice and Tihark Orchard leave it out.
 - Guesses: where the first powder keg stands in the Ice Caves of Sorrow, which is where the way there turns back, and how long the party has to
   hold a place, where the wiki does not say it.
+- In Gate of Madness the gate of the temple opens once all five rifts are closed. The bot goes from one to the next and then stays, and
+  fights whoever is left, until it can go through. After half an hour it gives up.
 - In Nundu Bay the player needs the skill Vial of Purified Water in the bar. Without it nobody can harm the harbingers, and heroes cannot use it.
 
 ### Which mission to record next

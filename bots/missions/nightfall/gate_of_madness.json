@@ -18,22 +18,29 @@
 		},
 		{"do": "wait", "seconds": 22},
 		{
-			"do": "route",
-			"note": "To the Temple of the Six Gods",
-			"points": [[12692, -5092], [13314, -8726], [12309, -5112], [8256, -4721], [8643, -11623], [8910, -8122], [7738, -10554]]
+			"do": "mission",
+			"timeout": 1800,
+			"goals": [
+				{
+					"name": "Close the five rifts, until the gate of the temple opens",
+					"way": [
+						[12692, -5092], [13314, -8726], [12309, -5112], [8256, -4721], [8643, -11623], [8910, -8122], [7738, -10554], [5255, -10677]
+					],
+					"reach": [5255, -10677]
+				}
+			]
 		},
-		{"do": "route", "note": "To the rifts", "points": [[5255, -10677]]},
-		{"do": "flag", "note": "The heroes go to the first rift", "at": [4476, -7780]},
+		{"do": "flag", "note": "The heroes go to the shrine of Lyssa", "at": [4476, -7780]},
 		{"do": "route", "note": "To a place out of the fights", "points": [[15837, -6917]]},
 		{"do": "flag", "at": [4476, -7780]},
 		{"do": "wait", "seconds": 60},
-		{"do": "flag", "note": "The heroes go to the next rift", "at": [1885, -6792]},
+		{"do": "flag", "note": "The heroes go to the shrine of Grenth", "at": [1885, -6792]},
 		{"do": "wait", "seconds": 60},
-		{"do": "flag", "note": "The heroes go to the next rift", "at": [-1888, -12953]},
+		{"do": "flag", "note": "The heroes go to the shrine of Dwayna", "at": [-1888, -12953]},
 		{"do": "wait", "seconds": 60},
-		{"do": "flag", "note": "The heroes go to the next rift", "at": [1576, -14819]},
+		{"do": "flag", "note": "The heroes go to the shrine of Balthazar", "at": [1576, -14819]},
 		{"do": "wait", "seconds": 60},
-		{"do": "flag", "note": "The heroes go to the last rift", "at": [4222, -13762]},
+		{"do": "flag", "note": "The heroes go to the shrine of Melandru", "at": [4222, -13762]},
 		{"do": "wait", "seconds": 60},
 		{"do": "flag", "note": "The heroes come back", "at": [6871, -10371]},
 		{"do": "wait", "seconds": 20},
