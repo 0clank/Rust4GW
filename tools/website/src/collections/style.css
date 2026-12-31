@@ -31,6 +31,7 @@
 
 .change-one .fields { display: grid; gap: 12px; padding: 12px; }
 .change-one .line-of { gap: 12px; padding: 6px 12px; }
+.change-one .line-of:hover { background: none; }
 .change-one .line-of::before { flex: 0 0 24px; }
 .change-one .title { flex: 1; min-width: 0; }
 .change-one .moves { display: flex; gap: 4px; }
