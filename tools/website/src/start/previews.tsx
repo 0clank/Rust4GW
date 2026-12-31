@@ -219,6 +219,24 @@ export const PodiumPreview = () => (
   </div>
 );
 
+/** Where somebody stands on the ground, and the color of the class. The last one is a boss. */
+const ON_STAGE: [x: number, y: number, color: string, size?: number][] = [[52, 62, "#a7d36c"], [70, 74, "#6fd6bb"], [44, 82, "#c7a3e8"], [84, 90, "#e9b949"], [176, 66, "#e5685c", 1.9]];
+export const CinemaPreview = () => (
+  <svg className="cinema-preview" viewBox="0 0 240 116" preserveAspectRatio="xMidYMid slice">
+    <path className="land" d="M0 52L70 38L150 42L240 30V116H0z" />
+    {[48, 62, 82, 108].map((y) => <path key={y} className="line" d={`M0 ${y}L240 ${y - 10}`} />)}
+    {[-60, 0, 60, 120, 180, 240, 300].map((x) => <path key={x} className="line" d={`M${120 + (x - 120) * 0.45} 38L${x} 116`} />)}
+    <path className="shot" d="M86 78Q128 38 168 54" />
+    {ON_STAGE.map(([x, y, color, size = 1]) => (
+      <g key={x} transform={`translate(${x} ${y}) scale(${size})`} fill={color}>
+        <ellipse cy="1" rx="8" ry="3" fill="#0c0912" opacity="0.5" />
+        <path d="M-5 0L-3 -13H3L5 0z" />
+        <circle cy="-16.5" r="3.6" />
+      </g>
+    ))}
+  </svg>
+);
+
 const RATED = [5, 5, 4, 4];
 export const StarsPreview = () => (
   <div className="rated">

@@ -1,12 +1,14 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { castOf } from "../src/cinema/cast";
 import { Director } from "../src/cinema/director";
 import type { Film, Somebody, Stage } from "../src/cinema/film";
-import { mayMake, mayWatch } from "../src/cinema/film";
 import { boxOf, Land, topOf } from "../src/cinema/land";
+import { isSameRun, linkToFilm, readFilmLink } from "../src/cinema/link";
 import { Pictures } from "../src/cinema/picture";
+import { playFilm } from "../src/cinema/play";
 import { Playback } from "../src/cinema/playback";
 import { endOfFilm, momentsOf, scenesOf } from "../src/cinema/story";
+import { game, hero, player, team } from "./facts";
 
 const somebody = (id: number, more: Partial<Somebody>): Somebody => ({
   id, side: "foe", name: null, model: 0, level: 20, profession: 1, boss: false, by: null, skill: null, way: [[0, 0, 0, 0]], health: [[0, 100]], gone: null, ...more,
@@ -30,8 +32,44 @@ const stage: Stage = {
   boxes: [],
 };
 
-test("only admins may watch and make films", () => {
-  for (const may of [mayWatch, mayMake]) expect([{ isAdmin: true }, { isAdmin: false }, null, undefined].map(may)).toEqual([true, false, false, false]);
+const spirits = team([player("ritualist"), hero("Gwen")], { name: "Spirits", map: 215, mode: "hard" });
+const lost = { ...filmOf([]).run, seed: 1_000_007, seconds: 190, mission: { won: null, reward: null, lost: { at: 163.4, why: "Master Togo died" }, goals: [], steps: [] } };
+
+test("a link to a film has the team and the run, and says when the simulation plays it differently now", async () => {
+  const link = await linkToFilm(game, spirits, lost.seed, lost);
+  expect(link).toMatch(/^\/cinema#team=/);
+  const wanted = await readFilmLink(game, link.slice(link.indexOf("#")));
+  // The run went on until 190 s, but the mission was over before
+  expect(wanted).toEqual({ team: spirits, seed: 1_000_007, took: 163 });
+  if (!wanted || wanted === "broken") throw new Error("not read");
+  expect(isSameRun(wanted, lost)).toBe(true);
+  expect(isSameRun(wanted, { ...lost, mission: { ...lost.mission, lost: { at: 171, why: "Master Togo died" } } })).toBe(false);
+  // Of a team that nobody has played yet
+  const any = await linkToFilm(game, spirits, 1);
+  expect(await readFilmLink(game, any.slice(any.indexOf("#")))).toEqual({ team: spirits, seed: 1, took: null });
+  expect(isSameRun({ ...wanted, took: null }, lost)).toBe(true);
+  expect(await Promise.all(["", "#runs=1", "#team=nonsense&chance=3"].map((it) => readFilmLink(game, it)))).toEqual([null, null, "broken"]);
+});
+
+test("a film is made of one run, and an earlier simulation that cannot do it is told", async () => {
+  const { film } = filmOf([ann]);
+  const progress = { is: "progress", seed: 5, seconds: 60, killed: 1, left: 2 };
+  let asked: unknown;
+  let lines: object[] = [progress, lost, film];
+  vi.stubGlobal("fetch", async (_: string, { body }: { body: string }) => {
+    asked = JSON.parse(body);
+    return new Response(lines.map((it) => JSON.stringify(it)).join("\n"));
+  });
+  const heard: unknown[] = [];
+  const play = () => playFilm(game, spirits, 5, (line) => heard.push(line), new AbortController().signal);
+  expect(await play()).toEqual({ format: 1, name: "Vizunah Square", team: spirits, run: lost, film });
+  expect(asked).toMatchObject({ map: 215, mode: "hard", runs: 1, seed: 5, film: true });
+  expect(heard).toEqual([progress]);
+  lines = [lost];
+  await expect(play()).rejects.toThrow("did not tell enough");
+  lines = [{ is: "failed", error: "No ground" }];
+  await expect(play()).rejects.toThrow("No ground");
+  vi.unstubAllGlobals();
 });
 
 test("somebody walks between two places, stands, and does not glide when a skill takes it away", () => {

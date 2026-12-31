@@ -33,16 +33,22 @@ export function forgetTeam(basics: Basics, name: string): Team[] {
   return all;
 }
 
-/** How often to play, and with which chance. */
+/** How often to play, with which chance, and whether one can watch it in 3D afterwards. */
 export interface Often {
   runs: number;
   seed: number;
+  isFilmed: boolean;
 }
 
 export function lastOrder(): Often {
-  const { runs, seed } = (readKept(ORDER) ?? {}) as Partial<Often>;
+  const { runs, seed, isFilmed } = (readKept(ORDER) ?? {}) as Partial<Often>;
   const isWhole = (it: unknown): it is number => Number.isSafeInteger(it) && Number(it) >= 0;
-  return { runs: isWhole(runs) ? Math.min(MOST_RUNS, Math.max(1, runs)) : 3, seed: isWhole(seed) ? Math.min(HIGHEST_SEED, seed) : 1 };
+  return {
+    runs: isWhole(runs) ? Math.min(MOST_RUNS, Math.max(1, runs)) : 3,
+    seed: isWhole(seed) ? Math.min(HIGHEST_SEED, seed) : 1,
+    // It is more work for the computer, so somebody has to want it
+    isFilmed: isFilmed === true,
+  };
 }
 export const keepOrder = (order: Often) => keep(ORDER, order);
 

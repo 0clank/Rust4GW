@@ -21,7 +21,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them. `/shared` leads there |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/recordings` | [Send in recordings](#recordings) of the game |
-| `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D. Only admins can open it for now |
+| `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D, played and drawn by the computer of the viewer |
 | `/account`, `/privacy` | [Accounts](#accounts), and what the website stores |
 | `/admin` | [Dashboard](#admins) that only admins can open |
 | `/api` | Documentation of the [public API](#public-api), which is below `/api/v1` |
@@ -213,16 +213,20 @@ in needs an account.
 
 ## Fight cinema
 
-"Watch in 3D" under the result of a run in the build editor makes a film of it, and `/cinema` has all of them. The camera follows the fight by itself,
-goes to bosses and to gates that open, and can be turned, or led by hand.
+With "Record in 3D" beside "Simulate" in the build editor, the next runs can be watched with "Watch in 3D" under their result. `/cinema` also has a run of
+the best team of each mission, and the leaderboard one of each team. The camera follows the fight by itself, goes to bosses and to gates that open, and can
+be turned, or led by hand.
 
-- **Who may**: `mayWatch` and `mayMake` in `src/cinema/film.ts` say it, for the pages and for the server. Now it is only admins, also for a link that
-  somebody got. To open the cinema for everybody, `mayWatch` is all that has to change.
+- **Who plays it**: the browser of the viewer. A film is only a link with the team, the chance of the run and how long it took (`src/cinema/link.ts`), so
+  the server keeps nothing and only sends the simulation and the ground. The same team and chance play the same run until the simulation changes. Then the
+  page says that it is another one.
 - **What a film is**: the run as always, and with the option `--film` of `mcp simulate` also where everybody was all the time, their health, the shots
-  and the gates (`crates/gw-simulate/src/film.rs`). It has no pictures, the page draws them. The same seed plays the same run, so the build editor
-  only asks for it when somebody wants the film.
-- **Where it lies**: packed, in pieces of 1 MB in the table `film_part`, 500 MB for all. It stays as it was when the simulation changes. The copies of
-  the database leave the films out.
+  and the gates (`crates/gw-simulate/src/film.rs`). It has no pictures, the page draws them.
+- **The switch**: off at first, because recording is more work and more memory for the computer. It is kept with the runs and the chance
+  (`src/build-editor/store.ts`). A run that was not recorded is played once more when somebody watches it.
+- **What stays in the browser**: the last 20 films, so that they open at once (`src/cinema/play.ts`).
+- **Older films**: when the cinema was only for admins, films were sent to the server. Those that are there stay in the tables `film` and `film_part`, only
+  admins can open them, and they can delete them at the end of `/cinema`. The copies of the database leave them out.
 - **The stage**: `server/stage.ts` reads the ground from `world/ground.db` and the walls from `world/props.db`. Everybody can have them, at `/land/215`,
   and `/land/outpost-424` is the outpost of a mission that is played on another ground. The height of bridges is not in there: `src/cinema/land.ts`
   takes the top of the box that fits.

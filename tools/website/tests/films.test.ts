@@ -1,9 +1,9 @@
-import { gunzipSync, gzipSync } from "node:zlib";
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { Who } from "../server/auth";
 import { allFilms, dropFilm } from "../server/films";
-import { getFilm, sendFilm } from "../server/films-here";
+import { getFilm } from "../server/films-here";
 import { openOwn, type Store } from "../server/store/open";
 import { film, filmPart, user } from "../server/store/tables";
 
@@ -21,71 +21,36 @@ beforeEach(async () => {
   now.me = root;
 });
 
-const made = (seed = 3, more: object = {}) => ({
-  format: 1,
-  name: "Vizunah Square",
-  team: { name: "Spirits", map: 215, mode: "hard", members: [{ name: "You" }] },
-  run: {
-    is: "run", seed, seconds: 190, error: null, is_farm: false, killed: 4, left: 0, maps: [[0, 215]],
-    mission: { won: null, reward: null, lost: { at: 163.4, why: "Master Togo died" }, goals: [], steps: [] },
-  },
-  film: { is: "film", seed, who: [{ id: 1, side: "party", way: [[0, 10, 20, 0]], health: [[0, 100]] }], doors: [[0, 7, true]], shots: [] },
-  ...more,
-});
-const post = (body: BodyInit | null) => sendFilm(new Request("http://here/api/films", { method: "POST", body }));
-const send = async (it: object) => {
-  const answer = await post(gzipSync(JSON.stringify(it)));
-  return { status: answer.status, ...((await answer.json()) as { id?: string; error?: string }) };
-};
+/** Films came in pieces of 1 MB. */
+const packed = randomBytes(2_500_000);
+async function kept(id: string) {
+  await store.insert(film).values({ id, userId: root.id, hash: id, name: "Vizunah Square", map: 215, mode: "hard", team: "Spirits", isSuccess: false, ending: "Lost, because Master Togo died", seconds: 163, size: packed.length });
+  for (const number of [2, 0, 1]) await store.insert(filmPart).values({ filmId: id, number, bytes: packed.subarray(number * 1_000_000, (number + 1) * 1_000_000) });
+}
 const ask = (id: string) => getFilm(new Request(`http://here/api/films/${id}`), id);
 
-test("only admins can send and open films, also with a link", async () => {
-  const { id } = await send(made());
-  expect((await ask(id!)).status).toBe(200);
+test("a film that was kept for admins opens only for them, also with a link", async () => {
+  await kept("one");
+  const answer = await ask("one");
+  expect(answer.headers.get("content-encoding")).toBe("gzip");
+  expect(answer.headers.get("content-length")).toBe(String(packed.length));
+  expect(Buffer.from(await answer.arrayBuffer()).equals(packed)).toBe(true);
   for (const [me, status] of [[ann, 403], [null, 401]] as const) {
     now.me = me;
-    const answers = [await ask(id!), await post(gzipSync(JSON.stringify(made(4))))];
-    for (const answer of answers) {
+    // It does not even say whether there is such a film
+    for (const id of ["one", "nothing"]) {
+      const answer = await ask(id);
       expect(answer.status).toBe(status);
       expect(answer.headers.get("cache-control")).toContain("no-store");
       expect(Object.keys((await answer.json()) as object)).toEqual(["error"]);
     }
-    // It does not even say whether there is such a film
-    expect((await ask("nothing")).status).toBe(status);
   }
-  expect(await store.select().from(film)).toHaveLength(1);
 });
 
-test("a film comes back as it was sent, in pieces, and the list tells how it ended", async () => {
-  // Two pieces of 1 MB and a bit: numbers that cannot be packed well
-  let chance = 1;
-  const shots = Array.from({ length: 90_000 }, () => Array.from({ length: 6 }, () => (chance = (chance * 48_271) % 2_147_483_647)));
-  const whole = made(3, { film: { ...made().film, shots } });
-  const { id } = await send(whole);
-  expect((await store.select().from(filmPart).where(eq(filmPart.filmId, id!))).length).toBeGreaterThan(2);
-  const answer = await ask(id!);
-  expect(answer.headers.get("content-encoding")).toBe("gzip");
-  const bytes = Buffer.from(await answer.arrayBuffer());
-  expect(bytes.length).toBe(Number(answer.headers.get("content-length")));
-  expect(JSON.parse(gunzipSync(bytes).toString())).toEqual(whole);
-  expect(await allFilms(store)).toMatchObject([{ id, name: "Vizunah Square", map: 215, mode: "hard", team: "Spirits", isSuccess: false, end: "Lost, because Master Togo died", seconds: 163, by: "ROOT" }]);
-});
-
-test("the same film is only kept once, and a deleted one is gone with all its pieces", async () => {
-  const { id } = await send(made());
-  expect(await send(made())).toEqual({ status: 200, id });
-  expect((await send(made(4))).id).not.toBe(id);
-  await dropFilm(store, id!);
-  expect((await ask(id!)).status).toBe(404);
-  expect(await store.select().from(filmPart).where(eq(filmPart.filmId, id!))).toEqual([]);
-  expect(await allFilms(store)).toHaveLength(1);
-});
-
-test("what is no film is refused", async () => {
-  const packed = gzipSync(JSON.stringify(made()));
-  const wrong: (BodyInit | null)[] = [null, "Dear diary", packed.subarray(0, 100), gzipSync("{}")];
-  for (const body of wrong) expect((await post(body)).status).toBe(400);
-  // Of a later format, without anybody in it, and of two runs
-  for (const it of [made(3, { format: 2 }), made(3, { film: { ...made().film, who: [] } }), made(3, { film: made(4).film })]) expect((await send(it)).status).toBe(400);
-  expect(await store.select().from(film)).toEqual([]);
+test("a deleted film is gone with all its pieces", async () => {
+  await Promise.all(["one", "two"].map(kept));
+  await dropFilm(store, "one");
+  expect((await ask("one")).status).toBe(404);
+  expect(await store.select().from(filmPart).where(eq(filmPart.filmId, "one"))).toEqual([]);
+  expect(await allFilms(store)).toMatchObject([{ id: "two", team: "Spirits", end: "Lost, because Master Togo died", by: "ROOT" }]);
 });

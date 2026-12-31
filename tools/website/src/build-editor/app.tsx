@@ -59,10 +59,10 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const [isLibraryOpen, setLibraryOpen] = useState(false);
   const [isPublishing, setPublishing] = useState(false);
   const simulations = useSimulations(game);
-  const [{ runs, seed }, setOrder] = useState(lastOrder);
+  const [{ runs, seed, isFilmed }, setOrder] = useState(lastOrder);
   const setRuns = (runs: number) => setOrder((it) => ({ ...it, runs }));
   const setSeed = (seed: number) => setOrder((it) => ({ ...it, seed }));
-  useEffect(() => void keepOrder({ runs, seed }), [runs, seed]);
+  useEffect(() => void keepOrder({ runs, seed, isFilmed }), [runs, seed, isFilmed]);
   /** The simulation that is shown, or nothing for the newest one. */
   const [shown, setShown] = useState<number | null>(null);
   const isNarrow = useNarrow();
@@ -90,7 +90,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const play = (team: Team, runs: number, seed: number) => {
     setShown(null);
     setView("simulation");
-    simulations.start(team, runs, seed);
+    simulations.start(team, { runs, seed, isFilmed });
     remember({ tool: "build-editor", title: team.name, note: `build editor, simulated on ${nameOfPlace(game, team)}`, link: "/build-editor" });
   };
   const simulate = () => {
@@ -292,6 +292,21 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
       </button>
     </>
   );
+  const record = (
+    <button
+      type="button"
+      className="record"
+      role="switch"
+      aria-checked={isFilmed}
+      aria-label="Record in 3D"
+      title="Records the next simulations, so that you can watch them in 3D. It is a little more work for your computer"
+      onClick={() => setOrder((it) => ({ ...it, isFilmed: !it.isFilmed }))}
+    >
+      <span className="switch" aria-hidden="true" />
+      <span className="long">Record in</span>
+      3D
+    </button>
+  );
   const act = (
     <button type="button" className="act" disabled={simulations.running} onClick={simulate}>
       <Icon of="play" />
@@ -338,6 +353,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 {files}
                 {others}
               </Menu>
+              {record}
               {act}
             </>
           ) : isEditing ? (
@@ -391,6 +407,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                   Results
                 </button>
               )}
+              {record}
               {act}
             </>
           ) : (
@@ -401,6 +418,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               </button>
               <span className="gap" />
               {setup}
+              {record}
               {act}
               <button type="button" onClick={share}>
                 <Icon of="link" />
@@ -489,6 +507,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             open={open}
             setup={isNarrow && setup}
             warnings={warnings}
+            isFilmed={isFilmed}
           />
         )}
         {isNarrow && (

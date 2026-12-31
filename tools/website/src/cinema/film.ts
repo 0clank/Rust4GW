@@ -1,14 +1,13 @@
-// Films of simulated runs: what is in one, and who may see them. The server goes by the same rules.
+// Films of simulated runs: what is in one. Everybody can watch them, and the browser of the viewer plays the run: link.ts
 
 import type { SideOf } from "../build-editor/events";
 import type { Run } from "../build-editor/runs";
 import type { Mode, Team } from "../build-editor/team";
 import type { OutpostGround } from "../site/data";
 
-/** The only place that says who may watch, make and delete films. The server asks here each time, so to open the films for everybody,
- *  `mayWatch` is all that has to change. */
-export const mayWatch = (who: { isAdmin: boolean } | null | undefined): boolean => who?.isAdmin === true;
-export const mayMake = (who: { isAdmin: boolean } | null | undefined): boolean => who?.isAdmin === true;
+/** The first films were kept on the server, when the cinema was only for admins. Who made them was told that nobody else can see them, so
+ *  it stays like that. The server asks here as well. */
+export const mayOpenKept = (who: { isAdmin: boolean } | null | undefined): boolean => who?.isAdmin === true;
 
 /** Somebody who was there. See crates/gw-simulate/src/film.rs. Times are in milliseconds since the start. */
 export interface Somebody {
@@ -45,7 +44,7 @@ export interface Filmed {
 /** Goes up when an older page could not show the file any more. */
 export const FORMAT = 1;
 
-/** The file that is kept. */
+/** What the player shows. */
 export interface Film {
   format: typeof FORMAT;
   /** "Vizunah Square". */
@@ -55,7 +54,7 @@ export interface Film {
   film: Filmed;
 }
 
-/** One line of the list. */
+/** A film that the server has kept. */
 export interface FilmInList {
   id: string;
   name: string;
@@ -73,10 +72,6 @@ export interface FilmInList {
   by: string;
   madeAt: number;
 }
-
-const MB = 1024 * 1024;
-/** What one may have, packed as it is sent and kept. A vanquish of an hour takes about 2 MB. */
-export const MOST_PACKED = 20 * MB;
 
 export const FILMS = "/api/films";
 export const fileOf = (id: string) => `${FILMS}/${id}`;

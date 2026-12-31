@@ -90,8 +90,8 @@ export async function simulateHere(
   const own = [...(bot ? ["--bot", BOT_FILE] : []), ...(film ? ["--film"] : [])];
   const orders = Array.from({ length: runs }, (_, at) => [...orderFor(team, 0, seed + at), ...own]);
   const tell = (line: Line) => {
-    // What another bot does with the team says nothing about the team, and a run that is filmed was told before
-    if (line.is === "run" && !bot && !film) tellRun({ team, run: line, version });
+    // What another bot does with the team says nothing about the team
+    if (line.is === "run" && !bot) tellRun({ team, run: line, version });
     hear(line);
   };
   await playAll({ players: playersHere(runs), orders, equipment }, tell, signal);

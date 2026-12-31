@@ -33,7 +33,6 @@ export function AdminPage({ part = "overview" }: { part: string | undefined }) {
               {name}
             </a>
           ))}
-          <a href="/cinema">Fight cinema</a>
         </nav>
         {PARTS[part]?.show() ?? <p className="empty">There is no such page.</p>}
       </main>

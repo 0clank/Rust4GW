@@ -1,6 +1,6 @@
 // The player: the stage, the party, and below them the time with everything that happens in the film.
 
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as Press, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as Press, type PointerEvent, type ReactNode } from "react";
 import { clock, endOf, isSuccess } from "../build-editor/runs";
 import type { Game } from "../build-editor/numbers";
 import type { Glyph } from "../site/glyphs";
@@ -35,10 +35,22 @@ const MARKS: Record<Moment["is"], { sign: Glyph; how: string }> = {
 /** These are on the line of the time. The others would hide them. */
 const isMarked = ({ is }: Moment) => is !== "revived" && is !== "boss";
 
-export function Player({ game, film, lands, close }: { game: Game; film: Film; lands: ReadonlyMap<number, Land>; close: () => void }) {
+interface PlayerProps {
+  game: Game;
+  film: Film;
+  lands: ReadonlyMap<number, Land>;
+  /** What the viewer has to know before it begins. */
+  note?: string | undefined;
+  close: () => void;
+  /** What else one can do when the film is over. */
+  more?: ReactNode;
+}
+
+export function Player({ game, film, lands, note, close, more }: PlayerProps) {
   const [stage, names, box] = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null), useRef<HTMLElement>(null)];
   const [show, setShow] = useState<Show | null>(null);
   const [failed, setFailed] = useState("");
+  const [isNoted, setNoted] = useState(false);
   const [, change] = useReducer((it: number) => it + 1, 0);
   const told = useRef(() => {});
   useEffect(() => {
@@ -49,6 +61,8 @@ export function Player({ game, film, lands, close }: { game: Game; film: Film; l
       return setFailed(whyOf(error));
     }
     setShow(made);
+    // Who does not want things to move begins it with the button
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) made.playback.change({ plays: true });
     return () => made.close();
   }, [game, film, lands]);
 
@@ -73,7 +87,15 @@ export function Player({ game, film, lands, close }: { game: Game; film: Film; l
             <Heading film={film} show={show} close={close} />
             <Bosses show={show} />
             <Party show={show} />
-            <Words show={show} film={film} />
+            <Words show={show} film={film} more={more} />
+            {note && !isNoted && (
+              <p className="note" role="status">
+                {note}
+                <button type="button" className="ghost icon-only" aria-label="Close" onClick={() => setNoted(true)}>
+                  <Sign of="close" size={12} />
+                </button>
+              </p>
+            )}
           </>
         )}
       </div>
@@ -89,7 +111,7 @@ function Heading({ film, show, close }: { film: Film; show: Show; close: () => v
   return (
     <header>
       <div>
-        <button type="button" className="ghost icon-only" onClick={close} aria-label="All films" title="All films">
+        <button type="button" className="ghost icon-only" onClick={close} aria-label="To the cinema" title="To the cinema">
           <Sign of="left" />
         </button>
         <h1>{film.name}</h1>
@@ -157,7 +179,7 @@ function Party({ show }: { show: Show }) {
 }
 
 /** The title, what just happened, and the end. */
-function Words({ show, film }: { show: Show; film: Film }) {
+function Words({ show, film, more }: { show: Show; film: Film; more: ReactNode }) {
   const { playback, moments } = show;
   const { now, end, speed } = playback;
   if (now >= end) {
@@ -172,6 +194,7 @@ function Words({ show, film }: { show: Show; film: Film }) {
         <button type="button" className="act" onClick={() => playback.toggle()}>
           Watch again
         </button>
+        {more}
       </div>
     );
   }
@@ -289,7 +312,7 @@ function Controls({ show, film, box }: { show: Show; film: Film; box: { readonly
         <button type="button" className="ghost" aria-pressed={names.numbers} onClick={() => show.show({ numbers: !names.numbers })} title="Damage and healing over everybody">
           Numbers
         </button>
-        <button type="button" className="ghost" onClick={copy} title="Only admins can open it">
+        <button type="button" className="ghost" onClick={copy} title="Whoever opens it plays the same run on their own computer">
           <Sign of="link" /> <span aria-live="polite">{said || "Copy link"}</span>
         </button>
         <button type="button" className="ghost icon-only" onClick={toggleWhole} aria-pressed={isWhole} aria-label="Whole screen" title="Whole screen (F)">

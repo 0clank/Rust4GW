@@ -35,6 +35,7 @@ export const NEEDS = {
   progress: ["maps", "story", "start", "facts", "teams"],
   today: ["today"],
   leaderboard: ["maps", "facts"],
+  cinema: ["facts"],
   routes: ["maps"],
   teams: ["maps"],
   collections: ["maps"],

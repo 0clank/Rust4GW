@@ -1,4 +1,4 @@
-// Fight cinema: the list of all films, or one of them. Only for those whom film.ts allows it, and the server asks as well.
+// Fight cinema: the front page, or one film. A film is a run that this browser plays, or one that it has played before.
 
 import "../site/look.css";
 import "../site/lists.css";
@@ -6,143 +6,158 @@ import "../account/style.css";
 import "./style.css";
 import { useEffect, useState } from "react";
 import { me } from "../account/me";
-import { useAnswer } from "../admin/page";
+import { linkTo } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
+import { clock, type Line } from "../build-editor/runs";
 import { Bar } from "../site/bar";
 import { loadFacts } from "../site/load";
 import { LoadingPart } from "../site/loading";
-import { Sign } from "../site/ui";
-import { clock, whyOf } from "../site/words";
-import { askFilms, dropThisFilm } from "./calls";
-import { fileOf, mayMake, mayWatch, pageOf, stageOf, type Film, type FilmInList, type Stage } from "./film";
+import { remember } from "../site/now";
+import { whyOf } from "../site/words";
+import { fileOf, mayOpenKept, stageOf, type Film, type Stage } from "./film";
+import { Front } from "./front";
 import type { Land } from "./land";
+import { isSameRun, linkToFilm, readFilmLink } from "./link";
+import { keepFilm, keptFilm, playFilm } from "./play";
 import { Player } from "./player";
 import { loadLands } from "./show";
 
-const TITLE = "Fight cinema";
-
 export function CinemaPage({ id }: { id: string | undefined }) {
-  const { user } = me();
-  if (!mayWatch(user)) return <NotYet isUser={user !== null} />;
-  return id ? <OneFilm key={id} id={id} /> : <AllFilms />;
+  // Another link in the same tab only changes this part of the address
+  const [hash, setHash] = useState(() => location.hash);
+  useEffect(() => {
+    const hear = () => setHash(location.hash);
+    addEventListener("hashchange", hear);
+    return () => removeEventListener("hashchange", hear);
+  }, []);
+  if (id) return mayOpenKept(me().user) ? <Screening key={id} bring={() => openKept(id)} /> : <OnlyAdmins />;
+  return hash.startsWith("#team=") ? <Screening key={hash} bring={(hear, signal) => openLink(`/cinema${hash}`, hear, signal)} /> : <Front />;
 }
 
-const NotYet = ({ isUser }: { isUser: boolean }) => (
+const OnlyAdmins = () => (
   <>
-    <Bar />
+    <Bar at="cinema" />
     <main className="account">
       <section className="pane">
         <div className="head">
-          <h1>{TITLE}</h1>
+          <h1>Fight cinema</h1>
         </div>
-        <p className="card-text">Films of simulated fights are only for the admins of this website for now.</p>
-        {!isUser && (
-          <div className="card-buttons">
-            <a className="button is-main" href="/account">
-              Sign in
-            </a>
-          </div>
-        )}
+        <p className="card-text">This is one of the first films, and only admins can open it. All others are for everybody.</p>
+        <div className="card-buttons">
+          <a className="button is-main" href="/cinema">
+            To the cinema
+          </a>
+        </div>
       </section>
     </main>
   </>
 );
 
-function AllFilms() {
-  const { answer, failed, again } = useAnswer(() => askFilms());
-  const [wrong, setWrong] = useState("");
-  const drop = (it: FilmInList) => {
-    if (!confirm(`Delete the film of ${it.name}? Its link will not work any more.`)) return;
-    setWrong("");
-    dropThisFilm({ data: { id: it.id } }).then(again, (error: unknown) => setWrong(whyOf(error)));
-  };
-  return (
-    <>
-      <Bar />
-      <main className="films">
-        <header>
-          <h1>{TITLE}</h1>
-          <p className="quiet">
-            Watch a simulated run in 3D, on the real ground of its map. To make a film, <a href="/build-editor">play a team</a> and press "Watch in 3D" under its result. Only admins can see this page and the
-            films.
-          </p>
-        </header>
-        {(failed || wrong) && <p className="wrong">{failed || wrong}</p>}
-        {!answer && !failed && <LoadingPart what="Looking for films" />}
-        {answer?.length === 0 && <p className="empty">There is no film yet.</p>}
-        <ul>
-          {answer?.map((it) => (
-            <li key={it.id} className="pane">
-              <a href={pageOf(it.id)}>
-                <Sign of="play" size={22} />
-                <span>
-                  <b>{it.name}</b>
-                  <span className="quiet">
-                    {it.team}, {it.mode} mode
-                  </span>
-                </span>
-              </a>
-              <p>
-                <span className={it.isSuccess ? "good" : "bad"}>{it.end}</span>
-                <span className="number">{clock(it.seconds)}</span>
-              </p>
-              <p className="quiet">
-                <span>
-                  {it.by}, {new Date(it.madeAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                </span>
-                {mayMake(me().user) && (
-                  <button type="button" className="ghost danger" onClick={() => drop(it)}>
-                    Delete
-                  </button>
-                )}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </main>
-    </>
-  );
-}
-
 interface Ready {
   game: Game;
   film: Film;
   lands: ReadonlyMap<number, Land>;
+  note?: string;
 }
 
 async function ask<T>(address: string): Promise<T> {
   const answer = await fetch(address);
   if (answer.ok) return (await answer.json()) as T;
   const said = (await answer.json().catch(() => ({}))) as { error?: string };
-  throw new Error(said.error ?? `The server did not send the film (${answer.status}).`);
+  throw new Error(said.error ?? `The server did not send it (${answer.status}).`);
 }
+const landsOf = (film: Film) => loadLands(film, (map) => ask<Stage>(stageOf(map)));
 
-async function open(id: string): Promise<Ready> {
+async function openKept(id: string): Promise<Ready> {
   const [facts, film] = await Promise.all([loadFacts(), ask<Film>(fileOf(id))]);
-  return { game: new Game(facts), film, lands: await loadLands(film, (map) => ask<Stage>(stageOf(map))) };
+  return { game: new Game(facts), film, lands: await landsOf(film) };
 }
 
-function OneFilm({ id }: { id: string }) {
+async function openLink(link: string, hear: (line: Line) => void, signal: AbortSignal): Promise<Ready> {
+  const game = new Game(await loadFacts());
+  const before = await keptFilm(link);
+  if (before) return { game, film: before, lands: await landsOf(before) };
+  const wanted = await readFilmLink(game, link.slice(link.indexOf("#")));
+  if (!wanted || wanted === "broken") throw new Error("The link does not hold a run that can be played.");
+  const film = await playFilm(game, wanted.team, wanted.seed, hear, signal);
+  // Now it is known how long the run takes, and whoever gets the link from here can see whether it is still the same one
+  const own = await linkToFilm(game, film.team, wanted.seed, film.run);
+  signal.throwIfAborted();
+  history.replaceState(null, "", own);
+  void keepFilm(own, film);
+  const note = isSameRun(wanted, film.run) ? undefined : "The simulation has changed since this link was made, so this is not the same run any more.";
+  return { game, film, lands: await landsOf(film), ...(note ? { note } : {}) };
+}
+
+function Screening({ bring }: { bring: (hear: (line: Line) => void, signal: AbortSignal) => Promise<Ready> }) {
   const [ready, setReady] = useState<Ready | null>(null);
   const [failed, setFailed] = useState("");
-  useEffect(() => void open(id).then(setReady, (error: unknown) => setFailed(whyOf(error))), [id]);
+  const [heard, hear] = useState<Line | null>(null);
+  useEffect(() => {
+    const stop = new AbortController();
+    const { signal } = stop;
+    bring((line) => void (signal.aborted || hear(line)), signal).then(
+      (it) => {
+        if (signal.aborted) return;
+        const { film } = it;
+        document.title = `${film.name} - Fight cinema - Rust4GW`;
+        remember({ tool: "cinema", title: film.name, note: `film, ${film.team.name}`, link: location.pathname + location.hash });
+        setReady(it);
+      },
+      (error: unknown) => void (signal.aborted || setFailed(whyOf(error))),
+    );
+    return () => stop.abort();
+  }, []);
   return (
     <div className="cinema-page">
-      <Bar />
+      <Bar at="cinema" />
       {ready ? (
-        <Player {...ready} close={() => location.assign("/cinema")} />
+        <Player {...ready} close={() => location.assign("/cinema")} more={<More {...ready} />} />
       ) : (
         <main className="cinema is-loading">
           {failed ? (
             <div>
               <p className="wrong">{failed}</p>
-              <a href="/cinema">All films</a>
+              <a href="/cinema">Fight cinema</a>
             </div>
           ) : (
-            <LoadingPart what="Setting the stage" isBig />
+            <Playing line={heard} />
           )}
         </main>
       )}
     </div>
+  );
+}
+
+/** What the browser does until the film can begin. */
+function Playing({ line }: { line: Line | null }) {
+  if (line?.is === "loading") return <LoadingPart what="Getting the simulation ready. The first time it downloads about 8 MB" isBig />;
+  if (line?.is !== "progress") return <LoadingPart what="Setting the stage" isBig />;
+  const { seconds, killed, left } = line;
+  return (
+    <div className="plays" role="status">
+      <h1>Playing the run in your browser</h1>
+      <progress max={Math.max(1, killed + left)} value={killed} aria-label="Foes killed" />
+      <p className="quiet number">
+        {killed} of {killed + left} foes after {clock(seconds * 1_000)}
+      </p>
+    </div>
+  );
+}
+
+/** What one can do when the film is over. */
+function More({ game, film: { team, run } }: Ready) {
+  const [failed, setFailed] = useState("");
+  const go = (to: Promise<string>) => void to.then((it) => location.assign(it), (error: unknown) => setFailed(whyOf(error)));
+  return (
+    <>
+      <button type="button" onClick={() => go(linkToFilm(game, team, run.seed + 1))}>
+        Play another run
+      </button>
+      <button type="button" onClick={() => go(linkTo(game, { team, simulation: null }).then((it) => `/build-editor${it}`))}>
+        Open this team
+      </button>
+      {failed && <span className="wrong">{failed}</span>}
+    </>
   );
 }

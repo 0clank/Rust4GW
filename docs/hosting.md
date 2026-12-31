@@ -131,8 +131,8 @@ docker exec <backup> pg_restore --clean --if-exists --dbname rust4gw /backups/20
 ```
 
 [Recordings that people send in](recordings.md#recordings-of-others) are not in the copies, because they are large: up to 5 GB, all of them in the volume `database`.
-After a copy is brought back, there are none on the website. The same goes for the films of the
-[fight cinema](../tools/website/README.md#fight-cinema), up to 500 MB: an admin can make them anew.
+After a copy is brought back, there are none on the website. The same goes for the first films of the
+[fight cinema](../tools/website/README.md#fight-cinema), which only admins could make. New ones are not on the server at all.
 
 Devices that are signed in notice it, and send again what the copy does not have yet.
 

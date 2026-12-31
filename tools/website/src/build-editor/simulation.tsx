@@ -3,6 +3,8 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Field } from "../site/field";
 import { LoadingPart } from "../site/loading";
+import { linkToFilm } from "../cinema/link";
+import { filmOf, keepFilm } from "../cinema/play";
 import { isPhone, simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
@@ -12,7 +14,7 @@ import { Results } from "./results";
 import type { Warnings } from "./rules";
 import type { GameMap } from "./facts";
 import { clock, count, HIGHEST_SEED, isSuccess, lengthOf, listOf, MOST_RUNS, simulate, type Ground, type Run } from "./runs";
-import { keepSession, keptSessions, MOST_SESSIONS } from "./store";
+import { keepSession, keptSessions, MOST_SESSIONS, type Often } from "./store";
 import { MODES, type Mode, type Team } from "./team";
 import { Choose } from "./ui";
 
@@ -38,6 +40,8 @@ export interface Session {
   isOver: boolean;
   /** Milliseconds that it took. Nothing until it is over. */
   took: number | null;
+  /** Its runs can be watched in 3D at once. Older ones do not say it. */
+  isFilmed?: boolean;
 }
 
 /** Runs that are read again when the page is opened. */
@@ -47,7 +51,7 @@ const WORDS_OF_MODE: Record<Mode, string> = { normal: "normal mode", hard: "hard
 export interface Simulations {
   sessions: Session[];
   running: boolean;
-  start: (team: Team, runs: number, seed: number) => void;
+  start: (team: Team, often: Often) => void;
   stop: () => void;
 }
 
@@ -83,7 +87,7 @@ export function useSimulations(game: Game): Simulations {
 
   const isHere = game.facts.plays === "browser";
 
-  const start = (team: Team, wanted: number, seed: number) => {
+  const start = (team: Team, { runs: wanted, seed, isFilmed }: Often) => {
     playing.current?.abort();
     const stop = new AbortController();
     playing.current = stop;
@@ -104,7 +108,9 @@ export function useSimulations(game: Game): Simulations {
       isLoading: false,
       isOver: false,
       took: null,
+      isFilmed,
     };
+    const played = new Map<number, Run>();
     const pressed = performance.now();
     setSessions((all) => [begun, ...all].slice(0, MOST_SESSIONS));
     const change = (how: (session: Session) => Partial<Session>) =>
@@ -115,16 +121,22 @@ export function useSimulations(game: Game): Simulations {
     play(
       game,
       team,
-      { runs: wanted, seed },
+      { runs: wanted, seed, film: isFilmed },
       (line) => {
         if (line.is === "map") change(() => ({ ground: line, isLoading: false }));
         else if (line.is === "loading") change(() => ({ isLoading: true }));
         else if (line.is === "progress") change((it) => ({ playing: { ...it.playing, [line.seed]: line } }));
         else if (line.is === "run") {
+          if (isFilmed) played.set(line.seed, line);
           change((it) => {
             const { [line.seed]: _, ...others } = it.playing;
             return { playing: others, runs: [...it.runs, line].sort((a, b) => a.seed - b.seed) };
           });
+        } else if (line.is === "film") {
+          const run = played.get(line.seed);
+          played.delete(line.seed);
+          // Without it the cinema plays the run once more
+          if (run) linkToFilm(game, team, run.seed, run).then((link) => keepFilm(link, filmOf(game, team, run, line)), console.error);
         } else if (line.is === "end") change(() => ({ missing: line.missing }));
         else if (line.is === "failed") change(() => ({ error: line.error }));
       },
@@ -279,8 +291,10 @@ export function Simulation(props: {
   /** The fields, where there is no room for them in the head of the page. */
   setup: ReactNode;
   warnings: Warnings;
+  /** Runs are recorded in 3D, so one can also watch those from before. */
+  isFilmed: boolean;
 }) {
-  const { game, team, simulations, session, show, open, setup, warnings } = props;
+  const { game, team, simulations, session, show, open, setup, warnings, isFilmed } = props;
   const { sessions } = simulations;
   const map = placeOf(game, team);
   // A team that was kept is the same one, but not the same object
@@ -328,7 +342,7 @@ export function Simulation(props: {
   if (session && session.runs.length > 0) {
     return (
       <Shown key={session.number} instead={(why) => <Broken why={why} before={before} after={after} />}>
-        <Results game={game} session={session} isOpen={isOpen} open={open} before={before} after={after} />
+        <Results game={game} session={session} isOpen={isOpen} isWatched={isFilmed || session.isFilmed === true} open={open} before={before} after={after} />
       </Shown>
     );
   }

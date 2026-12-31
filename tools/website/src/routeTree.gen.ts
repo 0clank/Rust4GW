@@ -46,7 +46,6 @@ import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as TeamsChar123IdChar125RouteImport } from './routes/teams.{-$id}'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as ApiFilmsIndexRouteImport } from './routes/api/films/index'
 import { Route as ApiFilmsIdRouteImport } from './routes/api/films/$id'
 import { Route as ApiRecordingsIndexRouteImport } from './routes/api/recordings/index'
 import { Route as ApiRecordingsIdRouteImport } from './routes/api/recordings/$id'
@@ -243,11 +242,6 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFilmsIndexRoute = ApiFilmsIndexRouteImport.update({
-  id: '/api/films/',
-  path: '/api/films/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiFilmsIdRoute = ApiFilmsIdRouteImport.update({
   id: '/api/films/$id',
   path: '/api/films/$id',
@@ -310,7 +304,6 @@ export interface FileRoutesByFullPath {
   '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -354,7 +347,6 @@ export interface FileRoutesByTo {
   '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/films': typeof ApiFilmsIndexRoute
   '/api/recordings': typeof ApiRecordingsIndexRoute
 }
 export interface FileRoutesById {
@@ -399,7 +391,6 @@ export interface FileRoutesById {
   '/api/films/$id': typeof ApiFilmsIdRoute
   '/api/recordings/$id': typeof ApiRecordingsIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/films/': typeof ApiFilmsIndexRoute
   '/api/recordings/': typeof ApiRecordingsIndexRoute
 }
 export interface FileRouteTypes {
@@ -445,7 +436,6 @@ export interface FileRouteTypes {
     | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
-    | '/api/films/'
     | '/api/recordings/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -489,7 +479,6 @@ export interface FileRouteTypes {
     | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
-    | '/api/films'
     | '/api/recordings'
   id:
     | '__root__'
@@ -533,7 +522,6 @@ export interface FileRouteTypes {
     | '/api/films/$id'
     | '/api/recordings/$id'
     | '/api/v1/$'
-    | '/api/films/'
     | '/api/recordings/'
   fileRoutesById: FileRoutesById
 }
@@ -578,7 +566,6 @@ export interface RootRouteChildren {
   ApiFilmsIdRoute: typeof ApiFilmsIdRoute
   ApiRecordingsIdRoute: typeof ApiRecordingsIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
-  ApiFilmsIndexRoute: typeof ApiFilmsIndexRoute
   ApiRecordingsIndexRoute: typeof ApiRecordingsIndexRoute
 }
 
@@ -843,13 +830,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/films/': {
-      id: '/api/films/'
-      path: '/api/films'
-      fullPath: '/api/films/'
-      preLoaderRoute: typeof ApiFilmsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/films/$id': {
       id: '/api/films/$id'
       path: '/api/films/$id'
@@ -922,7 +902,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFilmsIdRoute: ApiFilmsIdRoute,
   ApiRecordingsIdRoute: ApiRecordingsIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
-  ApiFilmsIndexRoute: ApiFilmsIndexRoute,
   ApiRecordingsIndexRoute: ApiRecordingsIndexRoute,
 }
 export const routeTree = rootRouteImport
