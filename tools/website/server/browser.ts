@@ -122,7 +122,8 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
       for (const old of others.slice(0, Math.max(0, others.length + 1 - MOST_KEPT))) kept.delete(old);
     }
     return keep(name, [world("ground.db"), world("props.db")], async () => {
-      const places = `SELECT landscape FROM map_place WHERE map IN (${wanted.join(",")})`;
+      const placesIn = (table: string) => `SELECT landscape FROM ${table} WHERE map IN (${wanted.join(",")})`;
+      const places = `${placesIn("map_place")} UNION ${placesIn("mission_ground")}`;
       if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${places})`);
       const landscapes = await withCopy(world("ground.db"), (db) => (db.exec(places)[0]?.values ?? []).map(([it]) => Number(it)));
       return smaller(world("props.db"), `DELETE FROM props WHERE landscape NOT IN (${landscapes.join(",")})`);

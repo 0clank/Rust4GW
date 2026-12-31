@@ -37,9 +37,10 @@ beforeAll(async () => {
   const ground = ["ground_link", "ground_height", "ground_piece"].map((it) => `CREATE TABLE ${it} (map); INSERT INTO ${it} VALUES (1), (2), (3);`);
   await write("world/world.db", database(`CREATE TABLE foe (name); INSERT INTO foe VALUES ('Mantis'); ${ground.join("")}`));
   // Two maps can be parts of the same landscape
-  const places = "CREATE TABLE map_place (map, landscape); INSERT INTO map_place VALUES (1, 70), (2, 80), (3, 80);";
-  await write("world/ground.db", database(`${places} CREATE TABLE landscape (file); INSERT INTO landscape VALUES (70), (80);`));
-  await write("world/props.db", database("CREATE TABLE props (landscape, box); INSERT INTO props VALUES (70, 'wall'), (80, 'rock');"));
+  const places = "CREATE TABLE map_place (map, landscape); INSERT INTO map_place VALUES (1, 70), (2, 80), (3, 80), (4, 70);";
+  const missions = "CREATE TABLE mission_ground (map, landscape); INSERT INTO mission_ground VALUES (4, 90);";
+  await write("world/ground.db", database(`${places} ${missions} CREATE TABLE landscape (file); INSERT INTO landscape VALUES (70), (80), (90);`));
+  await write("world/props.db", database("CREATE TABLE props (landscape, box); INSERT INTO props VALUES (70, 'wall'), (80, 'rock'), (90, 'gate');"));
   await write("world/missions/zen_daijun.json", '{"bot": "bots/missions/factions/zen_daijun.json"}');
   await write("bots/missions/factions/zen_daijun.json", "the mission");
   await write("bots/missions/factions/arborstone.json", "of no use, because nobody can play it");
@@ -49,7 +50,7 @@ beforeAll(async () => {
   await write("skills/monk.json", "the monk");
   await write("skills/builds/tank.json", "the tank");
   await write("logs/secret.json", "who plays");
-  const files = filesForBrowser(home, async () => [1, 2]);
+  const files = filesForBrowser(home, async () => [1, 2, 4]);
   server = createServer(toNodeHandler((request) => answerFile(files, new URL(request.url).pathname.slice(1), request)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -67,12 +68,17 @@ test("says how long a packed file is unpacked, so that a page can show how far i
 
 test("the browser gets the ground of one map, and everything else from the database", async () => {
   expect(await ask("2/ground.db", "SELECT file FROM landscape")).toEqual([80]);
-  expect(await ask("2/ground.db", "SELECT count(*) FROM map_place")).toEqual([3]);
+  expect(await ask("2/ground.db", "SELECT count(*) FROM map_place")).toEqual([4]);
   expect(await ask("2/props.db", "SELECT box FROM props")).toEqual(["rock"]);
   expect(await ask("world.db", "SELECT name FROM foe")).toEqual(["Mantis"]);
   for (const table of ["ground_link", "ground_height", "ground_piece"]) {
     expect(await ask("world.db", `SELECT map FROM ${table} ORDER BY map`)).toEqual([1, 2]);
   }
+});
+
+test("a mission that is played on another ground than its outpost gets both", async () => {
+  expect(await ask("4/ground.db", "SELECT file FROM landscape ORDER BY file")).toEqual([70, 90]);
+  expect(await ask("4/props.db", "SELECT box FROM props ORDER BY landscape")).toEqual(["wall", "gate"]);
 });
 
 test("a way over several maps gets the ground of all of them", async () => {

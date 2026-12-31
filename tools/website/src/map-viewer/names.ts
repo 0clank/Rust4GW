@@ -96,6 +96,33 @@ const OTHERS = byNumber({
   "Lion's Arch Keep": [840, 844],
   "Divinity Coast (War in Kryta)": [839],
   "D'Alessio Seaboard (War in Kryta)": [841],
+  "Riverside Province (War in Kryta)": [843],
+  Rise: [846],
+  "Beetletun (War in Kryta)": [850],
+  "Aurora Glade (War in Kryta)": [851],
+  "Majesty's Rest (War in Kryta)": [852],
+  "Watchtower Coast (War in Kryta)": [853],
+  "What Waits in Shadow": [860],
+  "Tracking the Corruption": [862],
+  "Cantha Courier Crisis": [863],
+  "A Treaty's a Treaty": [864],
+  "Deadly Cargo": [865],
+  "The Rescue Attempt": [866],
+  "Violence in the Streets": [867],
+  "Calling All Thugs": [869],
+  "Finding Jinnai": [870],
+  "Raid on Shing Jea Monastery": [871],
+  "Raid on Kaineng Center": [872],
+  "Ministry of Oppression": [873],
+  "The Rise of the White Mantle": [773],
+  "Haiju Lagoon (quest)": [506],
+  "Jaya Bluffs (quest)": [507],
+  "Tsumei Village (quest)": [509, 511],
+  "Minister Cho's Estate (quest)": [512],
+  "Varajar Fells (quest)": [708],
+  "Beknur Harbor": [457],
+  "Lion's Arch (Sunspears in Kryta)": [385],
+  "Kaineng Center (Sunspears in Cantha)": [400],
   "Lion's Arch (Halloween)": [808],
   "Lion's Arch (Wintersday)": [809],
   "Lion's Arch (Canthan New Year)": [810],
@@ -105,11 +132,12 @@ const OTHERS = byNumber({
   "Kaineng Center (Canthan New Year)": [817],
   "Kamadan, Jewel of Istan (Halloween)": [818],
   "Kamadan, Jewel of Istan (Wintersday)": [819],
+  "Kamadan, Jewel of Istan (Canthan New Year)": [820],
   "Eye of the North (Wintersday)": [821],
 });
 
 /** Towns during a festival, and where one waits for a battle. The list of the outposts does not have them. */
-const TOWNS: ReadonlySet<number> = new Set([189, 549, 808, 809, 810, 811, 812, 813, 817, 818, 819, 821]);
+const TOWNS: ReadonlySet<number> = new Set([189, 385, 400, 549, 808, 809, 810, 811, 812, 813, 817, 818, 819, 820, 821]);
 
 /** What a map is that has nothing to do with the areas and missions of its name. */
 export const whatForPlayers = (id: number): "guild hall" | "arena" | "town" | null => (GUILD_HALLS.has(id) ? "guild hall" : ARENAS.has(id) ? "arena" : TOWNS.has(id) ? "town" : null);
