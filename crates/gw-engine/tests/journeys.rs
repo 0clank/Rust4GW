@@ -188,3 +188,31 @@ fn a_journey_leads_through_an_exit_that_begins_early() {
     assert_eq!(ended, Ok(Ended::Done));
     assert_eq!(entered, [MARKETPLACE]);
 }
+
+/// The last corridor of Raisu Palace. The door at its end is an exit to the outpost, and the client does not tell of it.
+fn corridor() -> Scenario {
+    let (palace, outpost) = (MapId(233), MapId(225));
+    let map = Map::explorable(palace, at(-12_000.0, -4_700.0));
+    let map = open(map, at(-20_000.0, -4_800.0), at(-11_800.0, -4_600.0));
+    let there = at(-19_365.0, -5_390.0);
+    let outpost = open(
+        Map::outpost(outpost, there),
+        at(-21_000.0, -6_000.0),
+        at(-17_000.0, -4_000.0),
+    );
+    scenario(map.unmarked_exit(at(-16_485.0, -4_728.0), MapId(225), there)).map(outpost)
+}
+
+#[test]
+fn a_search_does_not_leave_through_a_door_without_a_portal() {
+    let sim = corridor().start();
+    let session = Play::new().session(&sim);
+    assert_eq!(session.walkable().unwrap().exits, Some(vec![]));
+    let mut walker = Walker::start(&session).unwrap();
+    let ended = walker.sweep(&session, &Sweep::EXPLORE, &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(session.map().unwrap().id, MapId(233));
+    // It has still been in the corridor, up to 800 before the door
+    let x = player(&sim).position.x;
+    assert!((-15_685.0..-13_000.0).contains(&x), "{x}");
+}

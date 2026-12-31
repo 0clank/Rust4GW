@@ -529,6 +529,8 @@ pub(crate) struct Exit {
     pub begins: Position,
     pub to: MapId,
     pub arrive: Position,
+    /// Whether the client knows of it.
+    pub has_portal: bool,
 }
 
 #[derive(Clone)]
@@ -609,6 +611,19 @@ impl Map {
             begins,
             to,
             arrive,
+            has_portal: true,
+        });
+        self
+    }
+
+    /// An exit without a portal: it takes the player as any other, but the client does not tell of it.
+    pub fn unmarked_exit(mut self, at: Position, to: MapId, arrive: Position) -> Self {
+        self.exits.push(Exit {
+            at,
+            begins: at,
+            to,
+            arrive,
+            has_portal: false,
         });
         self
     }

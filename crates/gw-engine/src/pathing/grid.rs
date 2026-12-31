@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use gw_core::{Position, Walkable, math};
-use gw_data::connections::EarlyExit;
+use gw_core::{MapId, Position, Walkable, math};
+use gw_data::connections::{self, EarlyExit};
 
 use super::cells::CellSet;
 use super::pieces::{Area, Piece, Pieces};
@@ -423,9 +423,12 @@ impl WalkMap {
         }
     }
 
-    /// Keeps the player away from the places where these exits begin too.
-    pub fn close_early_exits(&mut self, early: impl IntoIterator<Item = EarlyExit>) {
-        self.early.extend(early);
+    /// Keeps the player away from what the client does not know of the exits of this map too: those without a portal, and where
+    /// those begin that take the player early.
+    pub fn close_exits_of(&mut self, map: MapId) {
+        let unmarked = connections::unmarked_exits(map);
+        self.exits.extend(unmarked.map(|exit| exit.at));
+        self.early.extend(connections::early_exits(map));
         self.close_exits();
         self.has_changed();
     }

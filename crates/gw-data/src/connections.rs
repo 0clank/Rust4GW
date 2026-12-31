@@ -39,6 +39,42 @@ const EARLY: [(MapId, EarlyExit); 2] = [
     ),
 ];
 
+/// Exits that the game has no portal for, so the client does not know of them: whoever walks there is on the next map. All of them
+/// are where the ground of an outpost begins, most at a door that is closed on the side of the outpost, so nobody gets back that way.
+/// The list is by hand. The places are the middle of those doors in `world.db`, and the last number is where the player comes in.
+const UNMARKED: [Connection; 6] = [
+    // To the outpost of the same name, https://wiki.guildwars.com/wiki/Raisu_Palace_(explorable_area): "one-way exit". Recorded on
+    // 2026-12-31: the player was taken 150 to 900 after -16345, -4696. Door 125
+    unmarked(233, (-16_485., -4_728.), 225, (-19_365., -5_390.)),
+    // To the outpost, https://wiki.guildwars.com/wiki/Tahnnakai_Temple_(explorable_area): hard to spot, because it can look like an
+    // ordinary door. Recorded on 2026-12-31: the player was taken at -7070, -7864. Door 48
+    unmarked(269, (-7_088., -7_840.), 217, (-7_018., -8_850.)),
+    // To the outpost, https://wiki.guildwars.com/wiki/Gyala_Hatchery_(explorable_area): one-way. Not recorded. Door 2
+    unmarked(144, (1_919., 20_362.), 224, (1_978., 22_746.)),
+    // To the outposts of the Luxons and the Kurzicks, https://wiki.guildwars.com/wiki/Unwaking_Waters_(explorable_area). Somebody at
+    // each gate has to open it first. Not recorded. Doors 7 and 8
+    unmarked(227, (12_018., 8_269.), 297, (13_062., 6_955.)),
+    unmarked(227, (-10_454., -179.), 298, (-8_325., 834.)),
+    // Senji's Corner to Nahpui Quarter. Recorded four times on 2026-12-26: the player was taken after 7321, -16906. The place is from
+    // GWToolboxpp, which has it as a point set by hand
+    unmarked(51, (7_368., -16_966.), 265, (10_479., 12_811.)),
+];
+
+const fn unmarked(from: u32, at: (f32, f32), to: u32, arrive: (f32, f32)) -> Connection {
+    Connection {
+        from: MapId(from),
+        at: Position::new(at.0, at.1),
+        to: MapId(to),
+        arrive: Position::new(arrive.0, arrive.1),
+    }
+}
+
+/// The exits of a map that the client does not know of, as far as that is known. [`exits`] and [`way`] are without them, because
+/// nobody comes in through them.
+pub fn unmarked_exits(map: MapId) -> impl Iterator<Item = &'static Connection> {
+    UNMARKED.iter().filter(move |it| it.from == map)
+}
+
 /// An exit that takes the player to the next map long before the player is there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EarlyExit {
@@ -251,6 +287,19 @@ mod tests {
         let begins = |to| exits(MapId(240)).find(|exit| exit.to == MapId(to));
         assert_eq!(begins(303).unwrap().begins(), at(-13837., -11274.));
         assert_eq!(begins(194).unwrap().begins(), at(-6677., 20382.));
+    }
+
+    #[test]
+    fn an_exit_without_a_portal_is_none_that_somebody_comes_in_through() {
+        // The outpost of Raisu Palace is behind one, and has two exits with a portal and one that Imperial Sanctum leads to
+        let to = |map| unmarked_exits(MapId(map)).map(|it| it.to.0);
+        assert!(to(233).eq([225]));
+        assert_eq!(to(225).count(), 0);
+        assert!(exits(MapId(225)).all(|exit| exit.to != MapId(233)));
+        for unmarked in &UNMARKED {
+            let mut marked = exits(unmarked.from);
+            assert!(marked.all(|exit| exit.at.distance_to(unmarked.at) > 800.0));
+        }
     }
 
     #[test]

@@ -24,7 +24,6 @@ use gw_core::{
     Agent, AgentId, AgentKind, Command, Error, Instance, MapState, ModelId, Position, Result,
     Session, WalkableMark, range,
 };
-use gw_data::connections;
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
@@ -227,7 +226,7 @@ impl Walker {
     pub fn start(session: &Session) -> Result<Self> {
         let (mut ground, mark) = WalkMap::read(session)?;
         let map = session.map()?;
-        ground.close_early_exits(connections::early_exits(map.id));
+        ground.close_exits_of(map.id);
         Ok(Self {
             ground,
             mark,
@@ -577,8 +576,7 @@ impl Walker {
         // Another map would be the reason why it cannot be read, and its ground is of no use here
         watch.check_map()?;
         (self.ground, self.mark) = read?;
-        let early = connections::early_exits(self.map.id);
-        self.ground.close_early_exits(early);
+        self.ground.close_exits_of(self.map.id);
         self.stuck_places.clear();
         self.forget_tour();
         self.forget_foes();
