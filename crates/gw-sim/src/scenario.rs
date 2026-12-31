@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, AreaInfo, AttributeId, BagIndex, Completion, Continent, DialogId, District,
+    AgentId, AreaInfo, AreaKind, AttributeId, BagIndex, Completion, Continent, DialogId, District,
     ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, Item, MapEdges, MapId,
     ModelId, Position, Profession, Skill, SkillId, SkillSlot, Square, Strike, TitleId,
     WorldRectangle, range,
@@ -624,8 +624,9 @@ impl Map {
         self
     }
 
-    /// What happens here by itself, until it is won or lost.
+    /// What happens here by itself, until it is won or lost. The game then knows the map as that of a mission.
     pub fn mission(mut self, mission: Mission) -> Self {
+        self.area.kind = AreaKind::MISSION_OUTPOST;
         self.mission = Some(Arc::new(mission));
         self
     }

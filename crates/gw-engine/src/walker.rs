@@ -47,6 +47,8 @@ pub struct GoOptions {
     pub timeout: Duration,
     /// If the point itself cannot be reached, a place this close to it will do.
     pub close_enough: f32,
+    /// If only a closed door is in the way, the player waits there for it to open, at most so long without a fight.
+    pub at_door: Duration,
 }
 
 impl Default for GoOptions {
@@ -57,6 +59,7 @@ impl Default for GoOptions {
             failures: 6,
             timeout: Duration::from_secs(20 * 60),
             close_enough: CLOSE_ENOUGH,
+            at_door: AT_DOOR,
         }
     }
 }
@@ -202,6 +205,10 @@ const LOOK_PAUSE: Duration = Duration::from_millis(300);
 const NEAR: u32 = 6;
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_RANGE
 const CLOSE_ENOUGH: f32 = 1_200.0;
+/// The doors of a mission open once somebody has said something, or once enough foes are dead. In recordings, the first one of
+/// Vizunah Square opened 94 seconds after the beginning, and the next one 22 seconds after the last foe before it had died.
+const AT_DOOR: Duration = Duration::from_secs(5 * 60);
+const DOOR_PAUSE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Walked {
@@ -299,6 +306,9 @@ impl Walker {
     /// The end of the way is the place nearest to the point. That can be off by a square, and by more if the point lies in a
     /// wall or near an exit. If nothing leads there, a place up to 1200 away from it counts too.
     ///
+    /// If only a closed door is in the way, the player goes to it and waits for it to open, see [`GoOptions::at_door`]. It fights
+    /// whoever comes meanwhile.
+    ///
     /// A dead player waits for the heroes, and a wiped party for being revived at a shrine. Fails with [`Error::PartyWiped`]
     /// if that takes longer than two minutes, or at the sixth wipe on this map. Fails too if there is no way.
     // CampaignStory.au3: CampaignStoryGoTo
@@ -345,18 +355,25 @@ impl Walker {
         let start = session.now();
         let mut around = Around::new(session);
         let mut failures = 0;
+        let mut at_door = None;
         while session.now().saturating_sub(start) < options.timeout {
             self.wait_while_dead(watch)?;
             watch.check_until()?;
             let me = watch.me()?;
             self.last_seen = me.position;
-            self.ground.look_at_doors(session)?;
+            self.look_at_doors(session)?;
             let search = self.search_from(&me);
             if options.fight && self.fight(watch, search.as_ref())? {
+                at_door = None;
                 continue;
             }
             if let Some(search) = search.as_ref().filter(|_| options.fight)
                 && self.open_chest(watch, search)?
+            {
+                continue;
+            }
+            if let Some(search) = &search
+                && self.wait_at_door(watch, search, to, options, &mut at_door)?
             {
                 continue;
             }
@@ -383,6 +400,54 @@ impl Walker {
         Ok(Ended::TimeLimit)
     }
 
+    /// If only a closed door is in the way to a point, goes to that door and waits there a moment. `since` is when it began to wait.
+    /// False if there is no such door, or if the time is over.
+    fn wait_at_door(
+        &mut self,
+        watch: &Watch,
+        search: &Search,
+        to: Position,
+        options: &GoOptions,
+        since: &mut Option<Duration>,
+    ) -> watch::Result<bool> {
+        let target = self.ground.nearest_walkable(to, None, NEAR);
+        // Whoever is sent to the door itself only has to come near it
+        let target = target.filter(|&cell| !self.ground.is_closed_door(cell));
+        let door = target.and_then(|cell| self.ground.before_door(search, cell));
+        let Some(door) = door else {
+            return Ok(false);
+        };
+        let session = watch.session;
+        let now = session.now();
+        let is_first = since.is_none();
+        if now.saturating_sub(*since.get_or_insert(now)) >= options.at_door {
+            return Ok(false);
+        }
+        let at = self.ground.center(door);
+        if is_first {
+            session.info(format!(
+                "A closed door at {:.0}, {:.0} is in the way to {:.0}, {:.0}, waiting for it to open",
+                at.x, at.y, to.x, to.y
+            ));
+        }
+        if self.has_ground_changed(watch)? {
+            self.read_again(watch)?;
+            return Ok(true);
+        }
+        let away = watch.me()?.position.distance_to(at);
+        if away > self.ground.square_size() {
+            let stops = Stops {
+                foes: options.fight,
+                ..Stops::default()
+            };
+            if self.walk_way(watch, search, door, stops)? == Walked::Interrupted {
+                return Ok(true);
+            }
+        }
+        session.sleep(DOOR_PAUSE)?;
+        Ok(true)
+    }
+
     /// One try to walk to a point, which ends at the first foe. Chests do not interrupt it.
     fn walk_once(
         &mut self,
@@ -391,7 +456,7 @@ impl Walker {
         around: &mut Around,
     ) -> watch::Result<Walked> {
         let me = watch.me()?;
-        self.ground.look_at_doors(watch.session)?;
+        self.look_at_doors(watch.session)?;
         match self.search_from(&me) {
             Some(search) => self.walk(watch, &search, to, &GoOptions::default(), false),
             None => {
@@ -399,6 +464,14 @@ impl Walker {
                 Ok(Walked::Stuck)
             }
         }
+    }
+
+    /// Learns which doors are closed. What could not be reached before can lie behind one that has opened.
+    fn look_at_doors(&mut self, session: &Session) -> Result<()> {
+        if self.ground.look_at_doors(session)? {
+            self.forget_skipped();
+        }
+        Ok(())
     }
 
     /// `None` if there is no ground near the player.

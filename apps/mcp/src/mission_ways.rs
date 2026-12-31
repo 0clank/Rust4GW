@@ -81,6 +81,7 @@ fn places(action: &Action) -> Vec<Position> {
     }
 }
 
+/// The ground is without the portals on it, because they are no exits in a mission: see `WalkMap::read`.
 #[test]
 fn bots_of_missions_get_to_all_their_places() {
     let close = GoOptions::default().close_enough;

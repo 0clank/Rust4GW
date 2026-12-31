@@ -90,6 +90,19 @@ numbers! {
     }
 }
 
+impl AreaKind {
+    /// A mission that a party enters from an outpost, most of them under the same ID. Nobody walks in or out: it ends once it is won
+    /// or lost. An elite mission is not one of these, as it can have portals from one part to the next.
+    pub fn is_mission(self) -> bool {
+        let missions = [
+            Self::MISSION_OUTPOST,
+            Self::COOPERATIVE_MISSION,
+            Self::CHALLENGE,
+        ];
+        missions.contains(&self)
+    }
+}
+
 /// What the game knows about a map, whether or not the character was ever there. Never changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AreaInfo {

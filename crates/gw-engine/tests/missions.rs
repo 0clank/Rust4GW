@@ -262,3 +262,20 @@ fn the_party_waits_for_somebody_who_has_to_live() {
     let waits = furthest(guards_togo());
     assert!(waits < 3_000.0, "{waits}");
 }
+
+/// Without a goal behind the gate, the search looks there once it is open, although it found no way there before.
+#[test]
+fn ground_behind_a_gate_is_searched_once_the_gate_opens() {
+    let opens = Step::new("opens")
+        .needs(If::Passed(ms(90_000)))
+        .does(Do::Open(1));
+    let plan = Mission::new()
+        .step(opens)
+        .step(wins(If::Dead("boss".to_owned())));
+    let sim = scenario(area(plan).foe(boss(7_500.0).notices(0.0)))
+        .player(fighter())
+        .start();
+    let play = Play::new();
+    assert_eq!(mission(&play, &sim, &[], 400_000), Ok(Ended::MapChanged));
+    assert_eq!(sim.map().unwrap().id, WON);
+}

@@ -367,7 +367,7 @@ impl Walker {
             self.last_seen = me.position;
             self.swept.marked_at = None;
             self.mark_seen(&me);
-            self.ground.look_at_doors(session)?;
+            self.look_at_doors(session)?;
             let search = self.search_from(&me);
             if self.fight(watch, search.as_ref())? {
                 self.note_progress(watch)?;
@@ -724,6 +724,14 @@ impl Walker {
 
     /// The plan is for the ground as it was.
     pub(super) fn forget_tour(&mut self) {
+        self.swept.tour.forget();
+    }
+
+    /// Ground that was left because no way led there is gone to again.
+    pub(super) fn forget_skipped(&mut self) {
+        self.swept.skipped.clear();
+        self.swept.cut_off.clear();
+        self.swept.failed.clear();
         self.swept.tour.forget();
     }
 

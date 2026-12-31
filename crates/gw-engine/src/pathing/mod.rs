@@ -11,7 +11,7 @@ mod tour;
 
 use std::time::Duration;
 
-use gw_core::{Error, Result, Session, Walkable, WalkableMark};
+use gw_core::{Error, Instance, Result, Session, Walkable, WalkableMark};
 
 pub use cells::CellSet;
 pub(crate) use grid::EXIT_RADIUS;
@@ -34,11 +34,17 @@ impl WalkMap {
     /// ground: another one from [`gw_core::Game::walkable_mark`] says that it is out of date.
     ///
     /// If a part of the ground stays unreadable for 20 seconds, the rest is used.
+    ///
+    /// In a mission, the portals on the map take nobody anywhere, so there they are no exits. In a recording of Vizunah Square, one
+    /// stands right in the first gate: nobody could go through it as long as the player was kept away from exits.
     // Utils-Pathing.au3: PathingLoadMap
     pub fn read(session: &Session) -> Result<(Self, WalkableMark)> {
         let mut reads = 1;
         loop {
-            let (walkable, mark) = read_when_stable(session)?;
+            let (mut walkable, mark) = read_when_stable(session)?;
+            if is_mission(session)? {
+                walkable.exits = Some(Vec::new());
+            }
             let mut map = Self::new(&walkable);
             map.look_at_doors(session)?;
             let is_same = match session.walkable_mark() {
@@ -65,18 +71,33 @@ impl WalkMap {
         }
     }
 
-    /// Learns which doors are closed right now. Without an answer from the game, those closed before stay closed.
-    pub fn look_at_doors(&mut self, session: &Session) -> Result<()> {
+    /// Learns which doors are closed right now. Without an answer from the game, those closed before stay closed. Returns whether one
+    /// has opened, so that ways can lead to more ground than before.
+    pub fn look_at_doors(&mut self, session: &Session) -> Result<bool> {
         match session.closed_planes() {
             Ok(planes) => {
+                let mut before = self.pieces.closed.iter();
+                let has_opened = before.any(|plane| !planes.contains(plane));
                 if self.set_closed_planes(&planes) {
                     session.debug(format!("Closed doors are on the planes {planes:?}"));
                 }
-                Ok(())
+                Ok(has_opened)
             }
-            Err(error) if error.is_passing() => Ok(()),
+            Err(error) if error.is_passing() => Ok(false),
             Err(error) => Err(error),
         }
+    }
+}
+
+/// If the game does not say what the map is, it counts as one that can be left on foot.
+fn is_mission(session: &Session) -> Result<bool> {
+    let kind = session.map().and_then(|map| {
+        let is_outside = map.instance == Instance::Explorable;
+        Ok(is_outside && session.area(map.id)?.kind.is_mission())
+    });
+    match kind {
+        Err(error) if error.is_passing() => Ok(false),
+        other => other,
     }
 }
 

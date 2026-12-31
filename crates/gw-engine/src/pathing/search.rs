@@ -1,6 +1,7 @@
 //! Finding ways on a [`WalkMap`], and making few straight legs of them.
 
 use std::cell::{OnceCell, Ref, RefCell};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use gw_core::Position;
@@ -276,6 +277,30 @@ impl WalkMap {
             .filter(|(_, distance)| *distance < range)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(cell, _)| cell)
+    }
+
+    /// The reached cell in front of the closed door that is in the way to a cell which was not reached. `None` if something else is
+    /// in the way too. With several doors in a row it is the first one, and with several ways the one with the shortest rest.
+    pub(crate) fn before_door(&self, search: &Search, to: CellId) -> Option<CellId> {
+        if !self.is_walkable(to) || search.is_reached(to) {
+            return None;
+        }
+        // Backwards from the end, until the ground begins that was reached
+        let mut is_met = vec![false; self.cell_count()];
+        is_met[to.index()] = true;
+        let mut next = VecDeque::from([to]);
+        while let Some(cell) = next.pop_front() {
+            for &link in self.links_with_open_doors(cell) {
+                if !self.is_walkable(link) || std::mem::replace(&mut is_met[link.index()], true) {
+                    continue;
+                }
+                if search.is_reached(link) {
+                    return Some(link);
+                }
+                next.push_back(link);
+            }
+        }
+        None
     }
 
     /// The way from the start of a search to a reached cell, without the start. Empty if it was not reached.

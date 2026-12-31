@@ -785,6 +785,16 @@ impl WalkMap {
         self.links.get(cell.index()).map_or(&[], Links::all)
     }
 
+    /// Where one could go on to if no door were closed.
+    pub(super) fn links_with_open_doors(&self, cell: CellId) -> &[CellId] {
+        self.all_links.get(cell.index()).map_or(&[], Links::all)
+    }
+
+    /// Whether a cell belongs to a door that is closed.
+    pub(crate) fn is_closed_door(&self, cell: CellId) -> bool {
+        self.pieces.closed.contains(&self.plane(cell))
+    }
+
     /// Distance between two cells, in squares.
     // Utils-Pathing.au3: PathingCellsDistance
     pub(super) fn squares_between(&self, a: CellId, b: CellId) -> f64 {

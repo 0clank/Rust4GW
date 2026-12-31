@@ -5,6 +5,7 @@ mod common;
 use common::*;
 use gw_core::*;
 use gw_engine::*;
+use gw_sim::mission::Mission;
 use gw_sim::*;
 
 /// 15 by 9 squares, with a wall from the lower edge up to y = 1200. The player starts at (500, 500), left of it.
@@ -421,4 +422,103 @@ fn waits_at_a_closed_door_and_goes_through_once_it_opens() {
     assert_eq!(ended, Ok(Ended::Done));
     assert!(is_near(&sim, BEHIND));
     assert_eq!(blocked(&sim), 0);
+}
+
+/// With a door that is the only way to the other side.
+fn behind_a_door() -> Map {
+    let mut wall = WALL;
+    wall[..3].fill(WALL[8]);
+    let ground = with_a_door(&wall).door(1);
+    Map::explorable(FIELD, at(500.0, 500.0)).ground(ground)
+}
+
+/// The first gate of Vizunah Square opens 94 seconds after the beginning. The bot gave up after 18 and left out the points behind it.
+#[test]
+fn waits_at_a_closed_door_for_as_long_as_a_mission_may_take() {
+    let sim = scenario(behind_a_door())
+        .at(ms(94_000), |world| {
+            assert!(
+                world
+                    .player()
+                    .unwrap()
+                    .position
+                    .distance_to(at(1_300.0, 500.0))
+                    <= 200.0
+            );
+            world.open_door(1);
+        })
+        .start();
+    let play = Play::new();
+    let ended = go(&play, &sim, BEHIND, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, BEHIND));
+    assert_eq!(play.messages_with("waiting for it to open").len(), 1);
+    assert!(session(&sim).now() < ms(110_000));
+}
+
+#[test]
+fn does_not_take_the_near_side_of_a_closed_door_for_the_far_one() {
+    let sim = scenario(behind_a_door())
+        .at(ms(30_000), |world| world.open_door(1))
+        .start();
+    // 500 behind the door, so the place before it is close enough if nothing else can be done
+    let to = at(2_000.0, 500.0);
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+}
+
+#[test]
+fn a_door_that_stays_closed_is_given_up() {
+    let sim = scenario(behind_a_door()).start();
+    let to = at(2_700.0, 500.0);
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert!(
+        matches!(&ended, Err(Error::Failed(why)) if why.contains("no way")),
+        "{ended:?}"
+    );
+    let now = session(&sim).now();
+    assert!(now > ms(310_000) && now < ms(330_000), "{now:?}");
+}
+
+#[test]
+fn foes_that_come_to_a_closed_door_are_fought_and_it_is_waited_for_longer() {
+    let sim = scenario(behind_a_door())
+        .player(fighter())
+        .at(ms(200_000), |world| {
+            world.add_foe(Foe::at(700.0, 500.0));
+        })
+        .at(ms(400_000), |world| world.open_door(1))
+        .start();
+    let ended = go(&Play::new(), &sim, BEHIND, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(is_near(&sim, BEHIND));
+}
+
+#[test]
+fn stop_ends_the_wait_at_a_closed_door() {
+    let play = Play::new();
+    let control = play.control.clone();
+    let sim = scenario(behind_a_door())
+        .at(ms(60_000), move |_| control.stop())
+        .start();
+    let ended = go(&play, &sim, BEHIND, &GoOptions::default());
+    assert_eq!(ended, Err(Error::Stopped));
+    assert!(session(&sim).now() <= ms(60_300));
+}
+
+/// One stands in the first gate of Vizunah Square. The party walked through it in a recording and stayed on the map.
+#[test]
+fn a_portal_in_a_mission_is_no_exit() {
+    let to = at(2_700.0, 300.0);
+    let map = || on(&["###############"; 3]).closed_exit(at(1_500.0, 300.0));
+    let sim = scenario(map()).start();
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert!(matches!(ended, Err(Error::Failed(_))), "{ended:?}");
+
+    let sim = scenario(map().mission(Mission::new())).start();
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, to));
 }

@@ -345,6 +345,11 @@ the run fails at once and the bot goes back to its outpost.
 {"do": "wait_map", "map": "FRONTIER_GATE"}
 ```
 
+A closed door needs no step of its own. `route` goes up to it and waits until it opens, for five minutes without a fight at most, and `mission`
+waits for as long as its `timeout`. Both fight whoever comes meanwhile. So a `hold` or `wait` before a door is not needed, and the open door is what
+says that a place is cleared: a time without foes can also be the pause before the next ones. Portals that stand on the map of a mission lead
+nowhere, so ways go through them there. Everywhere else the bot stays 800 away from them.
+
 Whether a mission can be won like that is seen in the simulation, see `missions.md`. It is not for campaign steps.
 
 ### `buy`
