@@ -1,9 +1,9 @@
 // The map of the planner: the way, its steps, the foes, and a run that is watched.
 
-import { memo, useMemo, useSyncExternalStore, type PointerEvent as Pointed } from "react";
+import { useMemo, useSyncExternalStore, type PointerEvent as Pointed } from "react";
 import { useNow, type Clock } from "../build-editor/clock";
 import { placeOf, type Run } from "../build-editor/runs";
-import { Board, Dots, type Area, type Place } from "../site/board";
+import { Board, type Area, type Place } from "../site/board";
 import type { Outline } from "../site/data";
 import { legAt, levelOf, pieces } from "./result";
 import { drawn, exitOf, placesOf, reachOf, type Part, type Point, type Step } from "./way";
@@ -53,17 +53,9 @@ function handlesOf(step: Step): { at: Point; moved: (to: Point) => Step }[] {
 const circlesOf = (step: Step) =>
   step.parts.flatMap((part) => ((part.do === "pull" || part.do === "among" || part.do === "fight") && part.range !== undefined ? [{ at: part.at, range: reachOf(part.range) }] : []));
 
-const Land = memo(function Land({ outline, foes }: { outline: Outline; foes: readonly Point[] }) {
-  return (
-    <>
-      <path className="ground" d={outline.path} />
-      <Dots at={foes} />
-    </>
-  );
-});
-
 export interface PlanProps {
   label: string;
+  map: number;
   outline: Outline;
   area: Area;
   /** Where foes stand at the beginning. */
@@ -97,12 +89,12 @@ export function Plan(props: PlanProps) {
   /** The one that the way goes through has the pin of its step. */
   const taken = steps.at(-1) && exitOf(steps.at(-1)!);
   const open = watched || taken ? [] : exits;
-  const press = (x: number, y: number, unit: number) => {
-    const exit = open.find((it) => Math.hypot(it.at[0] - x, it.at[1] - y) / unit < NEAR);
+  const press = (x: number, y: number, away: (at: Point) => number) => {
+    const exit = open.find((it) => away(it.at) < NEAR);
     if (exit) return props.leave(exit);
     if (props.put) return props.put(x, y);
     const near = pins
-      .map((pin) => ({ pin, away: Math.hypot(pin.at[0] - x, pin.at[1] - y) / unit }))
+      .map((pin) => ({ pin, away: away(pin.at) }))
       .filter((it) => it.away < NEAR)
       .sort((a, b) => a.away - b.away)[0];
     if (!near) return;
@@ -110,15 +102,13 @@ export function Plan(props: PlanProps) {
     const own = near.pin.steps;
     props.choose(own[(own.indexOf(chosen ?? -1) + 1) % own.length]!);
   };
-  const path = (place: Place, points: readonly Point[]) => points.map(([x, y]) => place.at(x, y).map((it) => it.toFixed(1)).join(",")).join(" ");
   const marks = (place: Place) => (
     <>
       {!watched && step && circlesOf(step).map(({ at, range }, index) => {
-        const [x, y] = place.at(...at);
-        return <circle key={index} className="reach" cx={x} cy={y} r={range * place.scale} />;
+        return <path key={index} className="reach" d={place.ring(...at, range)} />;
       })}
-      {!watched && !colored && <polyline className="planned" points={path(place, line)} />}
-      {!watched && colored?.map(({ level, points }, index) => <polyline key={index} className={`gone is-${level}`} points={path(place, points)} />)}
+      {!watched && !colored && <path className="planned" d={place.line(line)} />}
+      {!watched && colored?.map(({ level, points }, index) => <path key={index} className={`gone is-${level}`} d={place.line(points)} />)}
       {watched && <Watched place={place} leg={leg} {...watched} />}
       {open.map((exit) => {
         const [x, y] = place.at(...exit.at);
@@ -156,10 +146,10 @@ export function Plan(props: PlanProps) {
       })}
     </>
   );
-  return <Board label={props.label} area={props.area} all={outline} ground={<Land outline={outline} foes={watched ? NOBODY : foes} />} marks={marks} press={press} />;
+  const ground = useMemo(() => <path className="ground" d={outline.path} />, [outline]);
+  const crowds = useMemo(() => (watched ? [] : [{ at: foes }]), [foes, watched === null]);
+  return <Board label={props.label} area={props.area} all={outline} ground={ground} land={{ map: props.map, within: [outline.path] }} crowds={crowds} marks={marks} press={press} />;
 }
-
-const NOBODY: Point[] = [];
 
 /** A point that can be moved. */
 function Handle({ place, at, moved, move }: { place: Place; at: Point; moved: (to: Point) => Step; move: (next: Step, isFirst: boolean) => void }) {

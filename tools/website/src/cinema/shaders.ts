@@ -1,5 +1,5 @@
-// The programs that draw a film. Everything is lit by one sun, whose shadows are drawn first, and only a circle around the
-// middle of the picture is in the light, as on a stage.
+// The programs that draw the land and those on it. Everything is lit by one sun, whose shadows are drawn first. In a film only a circle
+// around the middle of the picture is in the light, as on a stage. A map is light everywhere: `air`.
 
 /** Where a point is in the picture, or for the shadows how the sun sees it. */
 const PLACE = `
@@ -32,15 +32,24 @@ uniform vec2 sunReach;
 uniform sampler2DShadow shadows;
 uniform vec3 sunColor, skyColor, bounce, fog;
 uniform vec4 stage; // the middle of the picture, and how far it is in the light
+uniform vec2 air; // what is around it: 0 the dark of a stage, 1 nothing, 2 a sky, and how far one can see there
 out vec4 color;
 float sunny(vec3 at, vec3 normal) {
-  vec3 from = at + normal * 5.0 - sunAt;
+  float texel = 1.0 / float(textureSize(shadows, 0).x);
+  vec3 from = at + normal * max(5.0, sunReach.x * texel * 1.6) - sunAt;
   vec3 seen = vec3(dot(from, sunRight) / sunReach.x, dot(from, sunUp) / sunReach.x, -dot(from, sun) / sunReach.y) * 0.5 + 0.5;
   if (any(greaterThan(abs(seen - 0.5), vec3(0.499)))) return 1.0;
   float all = 0.0;
-  float texel = 1.0 / float(textureSize(shadows, 0).x);
   for (int i = 0; i < 4; i++) all += texture(shadows, seen + vec3(float(i & 1) * 1.4 - 0.7, float(i >> 1) * 1.4 - 0.7, 0.0) * vec3(texel, texel, 0.0) - vec3(0.0, 0.0, 0.0012));
-  return all * 0.25;
+  // Where nobody knows the shadows any more, they do not end all at once
+  vec2 edge = abs(seen.xy - 0.5);
+  return mix(all * 0.25, 1.0, air.x < 0.5 ? 0.0 : smoothstep(0.4, 0.49, max(edge.x, edge.y)));
+}
+vec3 skyAt(vec3 way) {
+  vec3 low = mix(skyColor, sunColor * 0.5, 0.45) * 1.25;
+  vec3 all = mix(low, skyColor * vec3(0.55, 0.72, 1.05), pow(clamp(way.z, 0.0, 1.0), 0.6));
+  float near = max(0.0, dot(way, sun));
+  return all + sunColor * (smoothstep(0.9994, 0.9998, near) * 4.0 + pow(near, 160.0) * 0.35 + pow(near, 10.0) * 0.1);
 }
 vec3 lit(vec3 own, vec3 at, vec3 normal, float shine) {
   float straight = max(0.0, dot(normal, sun)) * sunny(at, normal);
@@ -51,6 +60,12 @@ vec3 lit(vec3 own, vec3 at, vec3 normal, float shine) {
 }
 // Towards the edge of the stage it gets dark
 vec3 staged(vec3 own, vec3 at) {
+  if (air.x > 1.5) {
+    vec3 from = at - eye;
+    float away = length(from) / air.y;
+    return mix(own, skyAt(normalize(vec3(from.xy, max(0.0, from.z)))), 1.0 - exp(-3.0 * away * away));
+  }
+  if (air.x > 0.5) return own;
   float far = length(at.xy - stage.xy) / stage.w;
   return mix(own, fog, smoothstep(0.62, 1.5, far));
 }
@@ -87,6 +102,9 @@ uniform sampler2D walkable;
 uniform vec4 field; // west and north, and how wide and high it is
 uniform vec3 ground, wild, rock, edge;
 uniform float isBridge;
+uniform sampler2D paint; // a picture that lies on the ground, such as a heatmap
+uniform vec4 painted; // its west and north, and how wide and high it is
+uniform float strength;
 in vec3 point, looks;
 void main() {
   // Half as smooth as it is and half in facets, as cut from wood
@@ -99,6 +117,12 @@ void main() {
   vec3 own = mix(beyond, ground, smoothstep(0.42, 0.58, walk)) * (0.84 + 0.32 * rough);
   float rim = smoothstep(0.3, 0.5, walk) * smoothstep(0.72, 0.5, walk);
   own = mix(own, edge, rim * 0.5);
+  if (strength > 0.0) {
+    vec2 there = (point.xy - painted.xy) * vec2(1.0, -1.0) / painted.zw;
+    vec4 cover = texture(paint, there);
+    float isOn = step(0.0, min(there.x, there.y)) * step(max(there.x, there.y), 1.0);
+    own = mix(own, pow(cover.rgb, vec3(2.2)), cover.a * strength * isOn);
+  }
   color = vec4(bright(staged(lit(own, point, normal, 0.0), point)), 1.0);
 }`,
 ] as const;
@@ -140,6 +164,8 @@ void main() {
     float hole = smoothstep(0.98, 0.5, away) * open;
     if (hole > grain()) discard;
   }
+  // On a map nothing stands right before the eye
+  if (air.x > 0.5 && smoothstep(0.75, 0.55, deep / middle) * open > grain()) discard;
   vec2 seen = vec2(dot(from, right) * lens.x, dot(from, up) * lens.y) / deep;
   for (int i = 0; i < 8; i++) {
     if (deep > watched[i].z) continue;
@@ -153,7 +179,7 @@ void main() {
   // A lighter edge, as on carved wood
   vec3 left = size - abs(inside);
   float second = left.x + left.y + left.z - min(left.x, min(left.y, left.z)) - max(left.x, max(left.y, left.z));
-  own = mix(own, trim, smoothstep(9.0, 3.0, second) * 0.45);
+  own = mix(own, trim, smoothstep(9.0, 3.0, second) * smoothstep(14.0, 5.0, length(fwidth(point))) * 0.45);
   color = vec4(bright(staged(lit(own, point, normal, 0.05), point)), 1.0);
 }`,
 ] as const;
@@ -218,6 +244,7 @@ void main() {
 }`,
   `${LIGHT}
 uniform float ghostly;
+uniform float hidden; // 1 for what is behind a wall
 uniform float time;
 in vec3 point, looks;
 flat in vec3 clothColor, teamColor;
@@ -225,6 +252,11 @@ flat in float paint;
 flat in vec4 now; // the flash, how much is seen, the glow and how far it fell
 void main() {
   if (now.y < 0.995 && now.y <= grain()) discard;
+  if (hidden > 0.5) {
+    if (grain() > 0.72) discard;
+    color = vec4(bright(teamColor * 0.9), 1.0);
+    return;
+  }
   vec3 normal = normalize(looks);
   vec3 look = normalize(eye - point);
   vec3 own = clothColor;
@@ -296,6 +328,31 @@ void main() {
   } else if (kind.x < 2.5) strong = pow(1.0 - abs(at.x), 1.6) * smoothstep(-1.0, 0.9, at.y);
   else strong = pow(1.0 - abs(at.x), 1.5) * smoothstep(1.0, -1.0, at.y);
   color = vec4(own.rgb * own.a * strong, 0.0);
+}`,
+] as const;
+
+/** The sky behind everything: one triangle over the whole picture. */
+export const SKY = [
+  `#version 300 es
+out vec2 seen;
+void main() {
+  seen = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  gl_Position = vec4(seen, 0.0, 1.0);
+}`,
+  `${LIGHT}
+${NOISE}
+uniform float time;
+in vec2 seen;
+void main() {
+  vec3 way = normalize(forward + right * seen.x / lens.x + up * seen.y / lens.y);
+  vec3 all = skyAt(way);
+  if (way.z > 0.0) {
+    // Clouds on a plane far above
+    vec2 at = way.xy / (way.z + 0.12) * 1.6 + time * 0.004;
+    float cloud = noise(at) * 0.5 + noise(at * 2.3) * 0.28 + noise(at * 5.1) * 0.14 + noise(at * 11.0) * 0.08;
+    all = mix(all, sunColor * 0.42 + skyColor * 0.55, smoothstep(0.52, 0.82, cloud) * 0.7 * smoothstep(0.02, 0.25, way.z));
+  }
+  color = vec4(bright(all), 1.0);
 }`,
 ] as const;
 

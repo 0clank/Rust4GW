@@ -10,7 +10,7 @@ import { healthOf } from "../database/strength";
 import { damageOf, DROP_KINDS, gives, kindOf, listed, seconds, several, some } from "../database/words";
 import { useAddress } from "../site/address";
 import { Bar } from "../site/bar";
-import { around, Board, Dots, type Place, type Point } from "../site/board";
+import { around, Board, Dots, type Crowd, type Place, type Point } from "../site/board";
 import { areaOf, CONTINENTS, inContinent, LyingGround, nameOfContinent, useContinent } from "../site/continent";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, setNow, useNow } from "../site/now";
@@ -270,27 +270,25 @@ function OneMap({ map, question, others, children }: { map: MapOf; question: Que
   const [picked, pick] = useState<Picked | null>(null);
   const kinds = useMemo(() => question.sought.kinds.map((it) => ({ ...it, spots: it.spots.filter((spot) => spot.map === map.id) })).filter((it) => it.spots.length > 0), [question.sought, map]);
   useEffect(() => pick(null), [kinds]);
-  const ground = useMemo(
-    () => (
-      <>
-        {outline && <path className="ground" d={outline.path} />}
-        <Dots at={others.map((it) => it.at)} kind="other" />
-        {kinds.map((it) => (it.color === ACCENT ? null : <Colored key={it.key} kind={it} at={it.spots.map(toPoint)} />))}
-      </>
-    ),
-    [outline, kinds, others],
+  const ground = useMemo(() => outline && <path className="ground" d={outline.path} />, [outline]);
+  const crowds = useMemo<Crowd[]>(
+    () => [
+      { at: others.map((it) => it.at), kind: "other" },
+      ...kinds.filter((it) => it.color !== ACCENT).map((it) => ({ at: it.spots.map(toPoint), color: it.color, boss: it.isNamed })),
+    ],
+    [kinds, others],
   );
   if (!outline) return <div className="board">{!map.hasGround && <p className="empty">The ground of this map is not known.</p>}{children}</div>;
   const isPerson = (it: Kind) => it.color === ACCENT;
   const named = kinds.filter((it) => it.isNamed).flatMap((it) => it.spots.map((spot) => ({ at: toPoint(spot), words: it.name, kind: isPerson(it) ? ("person" as const) : ("boss" as const) })));
   const people = question.people.flatMap((it) => it.spots.filter((spot) => spot.map === map.id).map((spot) => ({ at: toPoint(spot), words: it.words, kind: "person" as const })));
-  const press = (x: number, y: number, unit: number) => {
+  const press = (_x: number, _y: number, away: (at: Point) => number) => {
     const all = [...kinds.flatMap((it) => it.spots.map((spot) => ({ at: toPoint(spot), words: [it.name, spot.words].filter(Boolean).join(", ") }))), ...others];
-    const [best] = all.map((it) => ({ it, away: Math.hypot(it.at[0] - x, it.at[1] - y) / unit })).sort((a, b) => a.away - b.away);
+    const [best] = all.map((it) => ({ it, away: away(it.at) })).sort((a, b) => a.away - b.away);
     pick(best && best.away <= NEAR ? best.it : null);
   };
   return (
-    <Board label={`${question.ask} ${question.name} on ${map.name}`} area={outline} ground={ground} press={press} marks={(place) => <Marks place={place} all={[...people, ...named.filter((it) => it.words !== picked?.words), ...(picked ? [{ ...picked, kind: "picked" as const }] : [])]} />}>
+    <Board label={`${question.ask} ${question.name} on ${map.name}`} area={outline} ground={ground} land={{ map: map.id, within: [outline.path] }} crowds={crowds} press={press} marks={(place) => <Marks place={place} all={[...people, ...named.filter((it) => it.words !== picked?.words), ...(picked ? [{ ...picked, kind: "picked" as const }] : [])]} />}>
       {children}
     </Board>
   );

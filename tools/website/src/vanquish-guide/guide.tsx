@@ -11,7 +11,7 @@ import { shortOf } from "../measured/links";
 import { Classes, minutes, NotRecorded } from "../measured/maps";
 import type { MeasuredMap, MeasuredTeam } from "../measured/measured";
 import { Bar } from "../site/bar";
-import { Board } from "../site/board";
+import { Board, type Point } from "../site/board";
 import type { Files, MapOf } from "../site/data";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { readOwned } from "../site/owned";
@@ -436,19 +436,10 @@ const Pane = ({ title, more, children }: { title: string; more?: ReactNode; chil
 /** The dangers with their numbers, and the way of the fastest run that cleared the map. */
 function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dangers" | "way"> & { map: MapOf; chosen: number | null; pick: (at: number) => void }) {
   const outline = useOutline(map.id, map.hasGround);
-  const ground = useMemo(
-    () =>
-      outline && (
-        <>
-          <path className="ground" d={outline.path} />
-          {way.length > 1 && <path className="way" d={`M${way.map((it) => it.join(" ")).join("L")}`} />}
-        </>
-      ),
-    [outline, way],
-  );
+  const ground = useMemo(() => outline && <path className="ground" d={outline.path} />, [outline]);
   if (!outline) return <div className="board" />;
-  const press = (x: number, y: number, unit: number) => {
-    const [first] = dangers.map(({ at }, index) => ({ index, away: Math.hypot(at[0] - x, at[1] - y) / unit })).sort((a, b) => a.away - b.away);
+  const press = (_x: number, _y: number, away: (at: Point) => number) => {
+    const [first] = dangers.map(({ at }, index) => ({ index, away: away(at) })).sort((a, b) => a.away - b.away);
     if (first && first.away < 24) pick(first.index);
   };
   return (
@@ -456,9 +447,11 @@ function DangerMap({ map, dangers, way, chosen, pick }: Pick<MeasuredMap, "dange
       label={`${map.name} with its ${count(dangers.length, "danger")} and the way of the fastest run`}
       area={outline}
       ground={ground}
+      land={{ map: map.id, within: [outline.path] }}
       press={press}
       marks={(place) => (
         <>
+          {way.length > 1 && <path className="way" d={place.line(way)} />}
           {way[0] && (
             <g className="start" transform={`translate(${place.at(...way[0]).map(Math.round).join(" ")})`}>
               <circle r={11} />

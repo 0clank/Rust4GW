@@ -682,6 +682,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
                 {outline && area ? (
                   <Plan
                     key={at}
+                    map={leg.map}
                     label={`The way on ${nameOf(leg.map)}`}
                     outline={outline}
                     area={area}

@@ -84,7 +84,7 @@
 .exit path { fill: none; stroke: var(--deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .board .exit text { fill: var(--ink); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; }
 .plan-map .ground { fill: #554b68; stroke: #e8e3f0; stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
-.board polyline { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.board :is(polyline, .planned, .gone) { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .board .planned { stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 1 6; }
 .board .gone.is-good { stroke: var(--accent); }
 .board .gone.is-fair { stroke: var(--gold); }

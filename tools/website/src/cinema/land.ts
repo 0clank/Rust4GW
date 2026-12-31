@@ -1,4 +1,5 @@
-// The land of a film: how high it is, what stands on it, and where one can walk. All of it is worked out once from the file of the server.
+// The land of a map in 3D: how high it is, what stands on it, and where one can walk. All of it is worked out once from the file of the
+// server: server/stage.ts
 
 import type { Piece } from "../map-viewer/ground";
 import { heightAt, heightsOf, STEP, type Landscape } from "../map-viewer/landscape";
@@ -29,6 +30,8 @@ const SQUARE = 400;
 const NEAR = 260;
 /** Units of a picture that tells where one can walk. */
 const CELL = 48;
+/** Pieces of the ground are looked up by squares of this size. */
+const PIECES = 500;
 
 /** First rolled, then pitched, then yawed: world/props.db */
 export function boxOf([x, y, z, length, width, height, yaw, pitch, roll]: readonly number[]): Box {
@@ -61,6 +64,13 @@ export function topOf({ at, half, axes }: Box, x: number, y: number): number | n
   return low < high ? at[2] + high : null;
 }
 
+/** Corners are rounded to whole numbers, so one can stand a little beside. */
+function isOn(p: Piece, x: number, y: number): boolean {
+  if (y < p.bottom || y > p.top || p.top === p.bottom) return false;
+  const up = (y - p.bottom) / (p.top - p.bottom);
+  return x >= p.bottomLeft + (p.topLeft - p.bottomLeft) * up - 1 && x <= p.bottomRight + (p.topRight - p.bottomRight) * up + 1;
+}
+
 const pieceOf = ([plane, top, topLeft, topRight, bottom, bottomLeft, bottomRight]: Stage["pieces"][number]): Piece => ({
   plane, top, topLeft, topRight, bottom, bottomLeft, bottomRight,
 });
@@ -73,9 +83,13 @@ export class Land {
   readonly rows: number;
   readonly heights: Int16Array;
   readonly boxes: Box[];
+  /** Paths of an SVG, in the X and Y of the map: only the ground in them is shown as such on which one can walk. The rest is behind an exit. */
+  within: readonly string[] = [];
   private readonly place: Landscape;
   private readonly relief: Relief;
   private readonly squares = new Map<string, Box[]>();
+  /** The places of the pieces in each square, in rows from the south-west corner on. */
+  private pieces: { columns: number; rows: number; all: number[][] } | null = null;
 
   constructor(stage: Stage) {
     const { west, north, columns, terrain } = stage;
@@ -123,6 +137,69 @@ export class Land {
       [best, away] = [top, Math.abs(top - wanted)];
     }
     return best;
+  }
+
+  /** The places of all pieces at a point, on any plane. */
+  piecesAt(x: number, y: number): number[] {
+    this.pieces ??= this.sorted();
+    const { columns, rows, all } = this.pieces;
+    const [column, row] = [Math.floor((x - this.west) / PIECES), Math.floor((y - this.south) / PIECES)];
+    if (column < 0 || row < 0 || column >= columns || row >= rows) return [];
+    return all[row * columns + column]!.filter((place) => isOn(this.place.pieces.get(place)!, x, y));
+  }
+
+  piece = (place: number): Piece => this.place.pieces.get(place)!;
+  get links(): readonly [number, number][] {
+    return this.place.links;
+  }
+
+  /**
+   * How high something is at a point of a map from above, of which nobody has written down the plane: that of the bridge if there is only a
+   * bridge, and of two on top of each other the one nearest to `before`, or else the upper one.
+   */
+  standAt(x: number, y: number, before?: number): number {
+    const planes = new Set(this.piecesAt(x, y).map((it) => this.piece(it).plane));
+    if (planes.size === 0) return this.terrainAt(x, y);
+    const heights = [...planes].map((it) => this.heightAt(x, y, it));
+    return heights.reduce((a, b) => ((before === undefined ? b > a : Math.abs(b - before) < Math.abs(a - before)) ? b : a));
+  }
+
+  /** Where a look from a point first meets the ground. `null` if it goes over the land. */
+  seenFrom(eye: Triple, way: Triple, far: number): Triple | null {
+    const at = (away: number): Triple => [eye[0] + way[0] * away, eye[1] + way[1] * away, eye[2] + way[2] * away];
+    const isUnder = (away: number) => {
+      const [x, y, z] = at(away);
+      return z <= this.standAt(x, y);
+    };
+    let before = 0;
+    for (let away = 0; away < far; ) {
+      const [x, y, z] = at(away);
+      if (x >= this.west && x <= this.east && y >= this.south && y <= this.north && isUnder(away)) {
+        let [low, high] = [before, away];
+        for (let step = 0; step < 12; step++) {
+          const middle = (low + high) / 2;
+          if (isUnder(middle)) high = middle;
+          else low = middle;
+        }
+        return at(high);
+      }
+      before = away;
+      // High over the ground it can take larger steps
+      away += Math.max(30, (z - this.terrainAt(x, y)) * 0.25);
+    }
+    return null;
+  }
+
+  private sorted() {
+    const [columns, rows] = [Math.ceil((this.east - this.west) / PIECES) + 1, Math.ceil((this.north - this.south) / PIECES) + 1];
+    const all: number[][] = Array.from({ length: columns * rows }, () => []);
+    const within = (at: number, most: number) => Math.min(most - 1, Math.max(0, Math.floor(at / PIECES)));
+    for (const [place, p] of this.place.pieces) {
+      const [left, right] = [within(Math.min(p.topLeft, p.bottomLeft) - 1 - this.west, columns), within(Math.max(p.topRight, p.bottomRight) + 1 - this.west, columns)];
+      const [low, high] = [within(p.bottom - this.south, rows), within(p.top - this.south, rows)];
+      for (let row = low; row <= high; row++) for (let column = left; column <= right; column++) all[row * columns + column]!.push(place);
+    }
+    return { columns, rows, all };
   }
 
   /** A picture from above, 255 where one can walk on the land. The first row is the northern one. */

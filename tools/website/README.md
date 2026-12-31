@@ -233,6 +233,19 @@ be turned, or led by hand.
 - **How it is drawn**: with WebGL, without pictures or models of the game. `cast.ts` knows where everybody is, `director.ts` where the camera goes,
   `picture.ts` what is on the stage at a time, and `theatre.ts` draws that. All of it only goes by the time, so one can jump to any place.
 
+## Maps in 3D
+
+`Board` in `src/site/board.tsx` is the map of all pages. One that is told its `land` has a button that switches between 2D and 3D, and the browser keeps
+the choice for all maps. The server only sends the land, about 200 KB for a map, and everything is worked out and drawn on the device of the visitor.
+
+- **What is on it** is the same in both. `crowds` are dots in 2D and miniatures in 3D, `paint` is a picture that lies on the ground, such as a heatmap,
+  and `marks` are drawn in pixels over it. For them `place.at` tells where a point is, `place.line` and `place.ring` follow the ground, and
+  `place.isDeep` tells which of the two it is. `ground` is only drawn in 2D.
+- **Who leads it**: `opened` hears of the land and of `lead`, with which something else moves the camera, until the visitor moves the map.
+- **The program** is in `src/deep/` and is only loaded for the first map in 3D. It draws with the stage of the fight cinema (`theatre.ts`), and only
+  when something changes. A page keeps at most four maps in 3D, because browsers do not draw more at once.
+- **Bridges** hide what is under them. Whoever knows the plane of something should give it to `place.at`.
+
 ## Checks
 
 ```bash

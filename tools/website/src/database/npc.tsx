@@ -1,7 +1,7 @@
 // The page of one NPC: /npcs/kegai
 
 import { useMemo, useState } from "react";
-import { Board, Dots, type Point } from "../site/board";
+import { Board, type Point } from "../site/board";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap, useNow } from "../site/now";
 import { ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
@@ -22,22 +22,16 @@ const NO_FOES: readonly Point[] = [];
 /** The ground around somebody, with the foes that drop what they take. The first one stands out. */
 export function Around({ map, people, foes = NO_FOES }: { map: MapOf; people: readonly Person[]; foes?: readonly Point[] }) {
   const outline = useOutline(map.id, map.hasGround);
-  const ground = useMemo(
-    () =>
-      outline && (
-        <>
-          <path className="ground" d={outline.path} />
-          <Dots at={foes} />
-        </>
-      ),
-    [outline, foes],
-  );
+  const ground = useMemo(() => outline && <path className="ground" d={outline.path} />, [outline]);
+  const crowds = useMemo(() => [{ at: foes }], [foes]);
   if (!outline) return <div className="board" />;
   return (
     <Board
       label={people.length > 0 ? `Where ${listed(people.map((it) => it.name))} ${people.length === 1 ? "stands" : "stand"} on ${map.name}` : map.name}
       area={outline}
       ground={ground}
+      land={{ map: map.id, within: [outline.path] }}
+      crowds={crowds}
       marks={({ at: place }) =>
         people
           .flatMap(({ name, at }, index) => at.map(([x, y]) => ({ name, x, y, isFirst: index === 0 })))

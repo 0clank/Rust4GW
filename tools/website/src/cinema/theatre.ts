@@ -1,4 +1,4 @@
-// Draws a film with WebGL: the land once, and everybody as the picture of the moment has them.
+// Draws a land in 3D with WebGL, for films and for maps: the land once, and everybody as the picture of the moment has them.
 
 import type { Camera, Vector } from "../map-viewer/camera";
 import { STEP } from "../map-viewer/landscape";
@@ -6,13 +6,15 @@ import type { Gate, Land, Triple } from "./land";
 import { lightOf, SIDES, type Look } from "./looks";
 import { CORNER, gateModel, modelOf } from "./models";
 import type { Picture } from "./picture";
-import { BOXES, FIGURES, LIGHTS, NOTHING, OF_FIGURE, OF_LIGHT, TERRAIN, wholeOf } from "./shaders";
+import { BOXES, FIGURES, LIGHTS, NOTHING, OF_FIGURE, OF_LIGHT, SKY, TERRAIN, wholeOf } from "./shaders";
 
 /** Points of the picture with the shadows, to each side. */
 const SHADOWS = 2_048;
 /** From where the sun shines: the south-west, rather high. */
 const SUN: Triple = [-0.42, -0.34, 0.8415];
 const DEEP = 9_000;
+/** So far under its lowest point a land ends that lies there as a whole. */
+const THICK = 500;
 /** The height and the thickness of a gate. */
 const [GATE_HEIGHT, GATE_THICK] = [230, 34];
 /** Numbers for each box: the middle, the halves, two axes and a chance. */
@@ -84,8 +86,19 @@ interface Scenery {
   look: Look;
   walkable: WebGLTexture;
   ground: Mesh;
+  /** Down from the edges of the land, or on to the horizon. */
+  sides: Mesh;
+  apron: Mesh;
   bridges: Mesh;
   walls: Mesh & { count: number };
+}
+
+/** A picture that lies on the ground, with north at the top. */
+export interface Paint {
+  area: { west: number; south: number; east: number; north: number };
+  picture: HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
+  /** From 0 to 1. Without it, all of the picture counts. */
+  strength?: number;
 }
 
 /** The middle of what is seen, and how far from it there is light. */
@@ -96,6 +109,10 @@ export interface Lit {
   open: number;
   /** Where nobody should be hidden behind a wall, at most `MOST_WATCHED`. */
   watched: readonly Vector[];
+  /** What is around it. Without this it is the dark of a stage. A `table` is a color such as "#15121c", on which the whole land lies, and
+   *  a sky says how far one can see. */
+  around?: { table: string } | { sky: number };
+  paint?: Paint | null;
 }
 
 export class Theatre {
@@ -104,6 +121,10 @@ export class Theatre {
   private readonly boxes: Pair;
   private readonly figures: Pair;
   private readonly lights: Program;
+  private readonly sky: Program;
+  private readonly nothing: WebGLVertexArrayObject;
+  private readonly paint: WebGLTexture;
+  private painted: Paint["picture"] | null = null;
   private readonly shadows: WebGLTexture;
   private readonly darkroom: WebGLFramebuffer;
   private readonly sets = new Map<Land, Scenery>();
@@ -119,6 +140,10 @@ export class Theatre {
     const pair = ([vertex, fragment]: readonly [string, string]): Pair => ({ seen: this.program(wholeOf(vertex, false), wholeOf(fragment, false)), dark: this.program(wholeOf(vertex, true), NOTHING) });
     [this.terrain, this.boxes, this.figures] = [pair(TERRAIN), pair(BOXES), pair(FIGURES)];
     this.lights = this.program(wholeOf(LIGHTS[0], false), LIGHTS[1]);
+    this.sky = this.program(SKY[0], wholeOf(SKY[1], false));
+    this.nothing = gl.createVertexArray();
+    this.paint = this.texture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     [this.shadows, this.darkroom] = this.makeDarkroom();
     this.gate = this.crowd(gateModel());
     this.sparks = this.makeSparks();
@@ -128,7 +153,11 @@ export class Theatre {
   /** From now on this land is drawn. `doors` are its planes that can be closed. */
   enter(land: Land, look: Look, doors: ReadonlySet<number>) {
     let set = this.sets.get(land);
-    if (!set) this.sets.set(land, (set = { land, look, walkable: this.pictureOfGround(land), ground: this.makeGround(land), bridges: this.makeBridges(land, doors), walls: this.makeWalls(land) }));
+    if (!set) {
+      const [sides, apron] = [this.makeSides(land, 0, -THICK), this.makeSides(land, 60_000, 0)];
+      set = { land, look, walkable: this.pictureOfGround(land), ground: this.makeGround(land), sides, apron, bridges: this.makeBridges(land, doors), walls: this.makeWalls(land) };
+      this.sets.set(land, set);
+    }
     this.scenery = set;
   }
 
@@ -137,6 +166,11 @@ export class Theatre {
     const { gl, canvas, scenery } = this;
     if (!scenery) return;
     const { land, look } = scenery;
+    const { around, paint } = lit;
+    const [isTable, isSky] = [around !== undefined && "table" in around, around !== undefined && "sky" in around];
+    /** What else of the land is seen. On a stage nobody sees its edge. */
+    const beyond = isTable ? scenery.sides : isSky ? scenery.apron : null;
+    const farthest = camera.distance + (around ? Math.max(60_000, 1.6 * Math.hypot(land.east - land.west, land.north - land.south)) : 30_000);
     const [w, h] = [Math.max(1, Math.round(width * sharp)), Math.max(1, Math.round(height * sharp))];
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     for (const [shape, { numbers, count }] of picture.figures) this.fill(this.crowdOf(shape), numbers, count * OF_FIGURE);
@@ -155,7 +189,7 @@ export class Theatre {
       program.set("sunRight", ...SUN_RIGHT);
       program.set("sunUp", ...SUN_UP);
       program.set("sun", ...SUN);
-      program.set("sunReach", reach, DEEP);
+      program.set("sunReach", reach, around ? Math.max(DEEP, reach * 1.3) : DEEP);
     };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.darkroom);
     gl.viewport(0, 0, SHADOWS, SHADOWS);
@@ -167,25 +201,38 @@ export class Theatre {
     this.drawAll((pair) => {
       share(pair.dark);
       return pair.dark;
-    }, scenery, picture);
+    }, scenery, picture, null);
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // The picture
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
-    const [r, g, b] = look.fog.map((it) => tone(it)) as Triple;
+    const [r, g, b] = around && "table" in around ? lightOf(around.table).map((it) => it ** (1 / 2.2)) as Triple : look.fog.map((it) => tone(it)) as Triple;
     gl.clearColor(r, g, b, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bindTexture(gl.TEXTURE_2D, this.shadows);
+    gl.activeTexture(gl.TEXTURE2);
+    this.putPaint(paint?.picture ?? null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scenery.walkable);
     const see = (program: Program) => {
       share(program);
       for (const name of ["eye", "right", "up", "forward"] as const) program.set(name, ...camera[name]);
       const lens = 2 * camera.focus;
-      program.set("lens", lens / Math.max(1, width), lens / Math.max(1, height), Math.max(8, camera.distance / 40), camera.distance + 30_000);
+      program.set("lens", lens / Math.max(1, width), lens / Math.max(1, height), Math.max(8, camera.distance / 40), farthest);
       program.set("stage", ...lit.at, lit.reach);
+      program.set("air", isSky ? 2 : isTable ? 1 : 0, around && "sky" in around ? around.sky : 1);
     };
+    const colors = { sunColor: look.sun, skyColor: look.sky, bounce: look.bounce, fog: look.fog, ground: look.ground, wild: look.wild, rock: look.rock, edge: look.edge, wall: look.wall, roof: look.roof, trim: look.trim };
+    if (isSky) {
+      see(this.sky);
+      for (const name of ["sunColor", "skyColor", "bounce"] as const) this.sky.set(name, ...colors[name]);
+      this.sky.set("time", picture.now / 1_000);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(this.nothing);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.DEPTH_TEST);
+    }
     const watched = new Float32Array(MOST_WATCHED * 4);
     for (const [i, at] of lit.watched.slice(0, MOST_WATCHED).entries()) {
       const from = at.map((it, axis) => it - camera.eye[axis]!);
@@ -198,14 +245,16 @@ export class Theatre {
       see(seen);
       seen.picture("walkable", 0);
       seen.picture("shadows", 1);
-      const colors = { sunColor: look.sun, skyColor: look.sky, bounce: look.bounce, fog: look.fog, ground: look.ground, wild: look.wild, rock: look.rock, edge: look.edge, wall: look.wall, roof: look.roof, trim: look.trim };
+      seen.picture("paint", 2);
       for (const [name, color] of Object.entries(colors)) seen.set(name, ...color);
       seen.set("field", land.west, land.north, land.east - land.west, land.north - land.south);
       seen.set("open", lit.open);
       seen.list("watched", watched);
       seen.set("time", picture.now / 1_000);
+      seen.set("strength", paint ? (paint.strength ?? 1) : 0);
+      if (paint) seen.set("painted", paint.area.west, paint.area.north, paint.area.east - paint.area.west, paint.area.north - paint.area.south);
       return seen;
-    }, scenery, picture);
+    }, scenery, picture, beyond, isTable);
     if (picture.lights.length === 0) return;
     this.fill(this.sparks, picture.lights, picture.lights.length);
     see(this.lights);
@@ -223,12 +272,16 @@ export class Theatre {
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
-  private drawAll(use: (pair: Pair) => Program, { ground, bridges, walls }: Scenery, picture: Picture) {
+  private drawAll(use: (pair: Pair) => Program, { ground, bridges, walls }: Scenery, picture: Picture, beyond: Mesh | null, isMap = false) {
     const { gl } = this;
     const terrain = use(this.terrain);
     terrain.set("isBridge", 0);
     gl.bindVertexArray(ground.shape);
     gl.drawElements(gl.TRIANGLES, ground.corners, gl.UNSIGNED_INT, 0);
+    if (beyond) {
+      gl.bindVertexArray(beyond.shape);
+      gl.drawArrays(gl.TRIANGLES, 0, beyond.corners);
+    }
     if (bridges.corners > 0) {
       terrain.set("isBridge", 1);
       gl.bindVertexArray(bridges.shape);
@@ -241,13 +294,26 @@ export class Theatre {
     }
     const figures = use(this.figures);
     figures.set("stretch", 1, 1, 1);
-    for (const [shape, { count }] of picture.figures) {
-      if (count === 0) continue;
-      const crowd = this.crowdOf(shape);
-      figures.set("ghostly", shape === "spirit" ? 1 : 0);
-      gl.bindVertexArray(crowd.shape);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, crowd.corners, count);
+    const drawFigures = () => {
+      for (const [shape, { count }] of picture.figures) {
+        if (count === 0) continue;
+        const crowd = this.crowdOf(shape);
+        figures.set("ghostly", shape === "spirit" ? 1 : 0);
+        gl.bindVertexArray(crowd.shape);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, crowd.corners, count);
+      }
+    };
+    if (isMap) {
+      // On a map nobody is lost behind a wall. Those who are in sight are drawn over it
+      figures.set("hidden", 1);
+      gl.depthFunc(gl.GREATER);
+      gl.depthMask(false);
+      drawFigures();
+      gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
     }
+    figures.set("hidden", 0);
+    drawFigures();
     figures.set("ghostly", 0);
     gl.bindVertexArray(this.gate.shape);
     for (let at = 0; at < picture.gates.length / OF_FIGURE; at++) {
@@ -347,6 +413,36 @@ export class Theatre {
     return { shape, corners: corners.length };
   }
 
+  /** A strip around the land, from its edge `out` to the sides. It ends at the same height, or so far `down` under the lowest point. */
+  private makeSides({ columns, rows, heights, west, north }: Land, out: number, down: number): Mesh {
+    const { gl } = this;
+    let low = 0;
+    if (down !== 0) low = heights.reduce((a, b) => Math.min(a, b), Infinity) + down;
+    const numbers: number[] = [];
+    const strip = (count: number, at: (step: number) => [column: number, row: number], [right, up]: [number, number]) => {
+      const corner = (step: number, isOuter: boolean) => {
+        const [column, row] = at(step);
+        // The corners go out in both directions, so that no gap stays between two strips
+        const side = out * (step === 0 ? -1 : step === count - 1 ? 1 : 0);
+        const [x, y, z] = [west + column * STEP, north - row * STEP, heights[row * columns + column]!];
+        const [east, south] = up === 0 ? [right * out, side] : [side, -up * out];
+        const normal = out > 0 ? [0, 0, 1] : [right, up, 0];
+        numbers.push(isOuter ? x + east : x, isOuter ? y - south : y, isOuter && down !== 0 ? low : z, ...normal);
+      };
+      for (let step = 0; step + 1 < count; step++) {
+        for (const [one, isOuter] of [[step, false], [step, true], [step + 1, false], [step + 1, false], [step, true], [step + 1, true]] as const) corner(one, isOuter);
+      }
+    };
+    strip(columns, (it) => [it, 0], [0, 1]);
+    strip(columns, (it) => [it, rows - 1], [0, -1]);
+    strip(rows, (it) => [0, it], [-1, 0]);
+    strip(rows, (it) => [columns - 1, it], [1, 0]);
+    const shape = gl.createVertexArray();
+    gl.bindVertexArray(shape);
+    this.buffer(new Float32Array(numbers), 6, [3, 3]);
+    return { shape, corners: numbers.length / 6 };
+  }
+
   private makeBridges(land: Land, doors: ReadonlySet<number>): Mesh {
     const { gl } = this;
     const places = land.bridges(doors);
@@ -385,15 +481,39 @@ export class Theatre {
     const { gl } = this;
     const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     const { width, height, cells } = land.walkable();
+    const pen = land.within.length === 0 ? null : new OffscreenCanvas(width, height).getContext("2d");
+    if (pen) {
+      pen.scale(width / (land.east - land.west), -height / (land.north - land.south));
+      pen.translate(-land.west, -land.north);
+      for (const path of land.within) pen.fill(new Path2D(path), "evenodd");
+      const { data } = pen.getImageData(0, 0, width, height);
+      for (let at = 0; at < cells.length; at++) cells[at] = Math.min(cells[at]!, data[at * 4 + 3]!);
+    }
     if (Math.max(width, height) > most) throw new Error("This map is too large for this device.");
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
+    const texture = this.texture();
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, cells);
+    return texture;
+  }
+
+  /** A new one, which is bound. */
+  private texture(): WebGLTexture {
+    const { gl } = this;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
     return texture;
+  }
+
+  /** Binds the paint, and brings it to the graphics card when it is another picture than before. */
+  private putPaint(picture: Paint["picture"] | null) {
+    const { gl } = this;
+    gl.bindTexture(gl.TEXTURE_2D, this.paint);
+    if (picture === null || picture === this.painted) return;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    this.painted = picture;
   }
 
   private makeDarkroom(): [WebGLTexture, WebGLFramebuffer] {
