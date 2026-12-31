@@ -1,12 +1,11 @@
 // Which bosses have the elite skills that somebody wants, and the shortest tour to get them all: /foes?elite=my-team
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useArrived } from "../site/arrived";
 import { Board, Dots, type Point } from "../site/board";
 import { CONTINENTS, inContinent, LyingGround, middleOf, nameOfContinent, useContinent, type Continent } from "../site/continent";
 import { slugOf, type MapOf, type SkillOf } from "../site/data";
-import { keep } from "../site/kept";
 import { linkTo, nameOfMap, readOpen } from "../site/now";
+import { useOwned } from "../site/owned";
 import { SkillTile, Tabs, useNarrow } from "../site/ui";
 import { capital, count } from "../site/words";
 import { capturesOf, COSTS, type Capture } from "./captures";
@@ -15,7 +14,6 @@ import type { FoeFiles } from "./foes";
 import { canCapture, isAt, says, type FoeRow } from "./model";
 import { shortestTour } from "./tour";
 import { listed } from "./words";
-import { OWNED, readOwned } from "./owned";
 
 /** Is sent when another team was chosen in the bar. */
 export const TEAM = "site-team";
@@ -67,8 +65,7 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
   const { address, set } = chosen;
   const isNarrow = useNarrow();
   const [tab, setTab] = useState<Tab>("list");
-  const [owned, setOwned] = useState(readOwned);
-  useArrived(OWNED, () => setOwned(readOwned()));
+  const [owned, tick] = useOwned("elites");
   const byPlace = usePlaces(chosen, files.maps.maps);
   const isHard = chosen.mode === "hard";
 
@@ -129,14 +126,6 @@ export function ElitesPage(props: { files: FoeFiles; rows: FoeRow[]; maps: Reado
 
   const shown = CONTINENTS.filter(([key]) => groups.some((it) => it.captures.some(({ map }) => map.continent === key)));
   const continent = shown.find(([key]) => key === address.get("continent"))?.[0] ?? stops[0]?.map.continent ?? shown[0]?.[0] ?? "tyria";
-
-  const tick = (slug: string, is: boolean) => {
-    const next = new Set(owned);
-    if (is) next.add(slug);
-    else next.delete(slug);
-    setOwned(next);
-    keep(OWNED, [...next]);
-  };
 
   const bosses = new Set(groups.flatMap((it) => it.captures.map(({ row }) => row.foe.slug))).size;
   const chips: Chip[] = [

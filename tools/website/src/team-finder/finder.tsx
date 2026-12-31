@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playersHere, playJobs } from "../build-editor/browser";
 import type { Mode, Team } from "../build-editor/team";
 import { Part } from "../database/frame";
-import { OWNED, readOwned } from "../database/owned";
 import { askFound } from "../leaderboard/calls";
 import type { Found, Knowing } from "../leaderboard/leaderboard";
 import { shortOf } from "../measured/links";
@@ -15,6 +14,7 @@ import { Bar } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { keep, readKept } from "../site/kept";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
+import { LISTS, readOwned } from "../site/owned";
 import { textOf } from "../site/same";
 import { ClassTile, Sign, SkillTile, Tabs, useNarrow } from "../site/ui";
 import { amount, capital, clock, count } from "../site/words";
@@ -93,8 +93,8 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
   const [have, setHave] = useState<Have>(() => readHave(location.search));
   /** Whether this is what this browser knows. A link may say something else, and that is only kept once somebody changes it. */
   const isOwn = useRef(textOf(have) === textOf(readHave("")));
-  const [mine, setMine] = useState(readOwned);
-  useArrived(OWNED, () => void (running.current || setMine(readOwned())));
+  const [mine, setMine] = useState(() => readOwned("elites"));
+  useArrived(LISTS.elites, () => void (running.current || setMine(readOwned("elites"))));
   const [measured, setMeasured] = useState<Measured | undefined>(undefined);
   useEffect(() => {
     document.title = `${map.name} - Team finder - Rust4GW`;

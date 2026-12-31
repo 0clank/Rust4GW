@@ -1,5 +1,6 @@
 // Where the things of an account are in this browser: site/kept.ts
 
+import { LISTS as OWNED } from "../site/owned";
 import { textOf } from "../site/same";
 import { idOf, MOST_LETTERS, MOST_OF_KIND, type Kind } from "./things";
 import type { Here } from "./merge";
@@ -10,9 +11,10 @@ const LISTS = {
   // Two maps can have ways of the same name
   way: { shelf: "route-planner.saved", keyOf: (it: Named) => `${String(it.map)}/${it.name}` },
 } as const;
-/** What somebody has: heroes and classes, the ticked elites, and the build that they play. */
-const ELITES = "site.elites";
-const SETTINGS = ["site.have", ELITES, "site.build"];
+/** What somebody has and has done: whatever they ticked. */
+const TICKED: readonly string[] = Object.values(OWNED);
+/** Heroes and classes, the build that they play, and what they ticked. */
+const SETTINGS = ["site.have", "site.build", ...TICKED];
 
 /** All that belongs to an account. */
 export const SHELVES: readonly string[] = [...Object.values(LISTS).map((it) => it.shelf), ...SETTINGS];
@@ -61,9 +63,9 @@ export function writeHere(before: Here, after: Here, read: (shelf: string) => un
   }
 }
 
-/** Elites that are ticked on one of two devices are ticked. */
+/** What is ticked on one of two devices is ticked. */
 export const join = (_: Kind, key: string, mine: unknown, theirs: unknown): unknown =>
-  key === ELITES ? [...new Set([...listOf(theirs), ...listOf(mine)])] : undefined;
+  TICKED.includes(key) ? [...new Set([...listOf(theirs), ...listOf(mine)])] : undefined;
 
 /** "Spirits" becomes "Spirits (2)". */
 export function rename(kind: Kind, value: unknown, isTaken: (key: string) => boolean): { key: string; value: unknown } | null {

@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { syncOnce } from "../src/account/sync";
 import { MOST_OF_KIND, type Answered, type Asked } from "../src/account/things";
 import { arrive, hearArrived, keep, readKept } from "../src/site/kept";
+import { readOwned, tick } from "../src/site/owned";
 import { allOf, asked, sync } from "../server/kept";
 import { openOwn, type Store } from "../server/store/open";
 import { kept, user } from "../server/store/tables";
@@ -101,6 +102,22 @@ test("ticked elites are added up, and of the rest the account is right the first
   await syncing(phone);
   await syncing(pc);
   expect(on(pc, () => readKept(HAVE))).toEqual({ play: "ranger" });
+});
+
+test("what was done in the game is in the account too, and each tick stays", async () => {
+  on(pc, () => (tick("vanquished", ["ferndale", "arborstone"], true), tick("hardMissions", "vizunah-square", true)));
+  on(phone, () => (tick("vanquished", "ferndale", true), tick("vanquished", "maishang-hills", true), tick("runes", "gwen.chest.rune-of-superior-vigor", true)));
+  await syncing(pc);
+  await syncing(phone);
+  await syncing(pc);
+  for (const it of [pc, phone]) {
+    expect(on(it, () => [...readOwned("vanquished")].sort())).toEqual(["arborstone", "ferndale", "maishang-hills"]);
+    expect(on(it, () => [...readOwned("hardMissions"), ...readOwned("runes")])).toEqual(["vizunah-square", "gwen.chest.rune-of-superior-vigor"]);
+  }
+  on(phone, () => tick("vanquished", "ferndale", false));
+  await syncing(phone);
+  await syncing(pc);
+  expect(on(pc, () => readOwned("vanquished"))).toEqual(new Set(["arborstone", "maishang-hills"]));
 });
 
 test("a page hears only of what is different, and what it does in the meantime is not lost", async () => {

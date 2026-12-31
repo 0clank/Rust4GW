@@ -3,12 +3,11 @@ import "../site/lists.css";
 import "../team-finder/style.css";
 import "./style.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { OWNED, readOwned } from "../database/owned";
 import { useArrived } from "../site/arrived";
 import { Bar } from "../site/bar";
-import { keep } from "../site/kept";
 import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
+import { useOwned } from "../site/owned";
 import { Sign } from "../site/ui";
 import { amount, count } from "../site/words";
 import { buildAt, keepBuild } from "../team-finder/build";
@@ -218,10 +217,9 @@ function YourHave() {
 function HaveOf({ known }: { known: Known }) {
   const { game } = known;
   const [have, setHave] = useState<Have>(() => readHave(""));
-  const [owned, setOwned] = useState(readOwned);
+  const [owned, tick] = useOwned("elites");
   const [isChoosing, setChoosing] = useState(false);
   useArrived(HAVE, () => setHave(readHave("")));
-  useArrived(OWNED, () => setOwned(readOwned()));
   const players = useMemo(() => waysToPlay(known), []);
   const yours = useYours(game, [], useRef(null));
   const build = useMemo(() => buildAt(game, have.build, players), [have.build]);
@@ -254,7 +252,7 @@ function HaveOf({ known }: { known: Known }) {
               <span>{owned.size}</span>
             </h3>
             {owned.size > 0 && (
-              <button type="button" className="plain account-left" onClick={() => (keep(OWNED, []), setOwned(new Set()))}>
+              <button type="button" className="plain account-left" onClick={() => tick([...owned], false)}>
                 I have none of them
               </button>
             )}
