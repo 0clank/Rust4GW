@@ -68,6 +68,11 @@ body { min-height: 100dvh; }
 .story-steps i { color: var(--soft); font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
 .story-steps b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .story-steps svg { color: var(--accent); }
+.so-far { display: grid; align-content: center; gap: 12px; height: 100%; padding: 12px 16px; }
+.so-far > span { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.so-far b { font-weight: 500; }
+.so-far small { color: var(--soft); font-size: inherit; font-variant-numeric: tabular-nums; }
+.so-far i { grid-column: 1 / -1; height: 5px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--part) 100% no-repeat var(--thin); }
 .of-today { display: grid; align-content: center; gap: 7px; height: 100%; padding: 10px 16px; }
 .of-today > span { display: grid; grid-template-columns: 15px 62px minmax(0, 1fr); align-items: center; gap: 9px; }
 .of-today svg { color: var(--accent); }

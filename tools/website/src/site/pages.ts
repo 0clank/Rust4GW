@@ -30,6 +30,10 @@ const ALL = [
     ],
   },
   {
+    name: "For you",
+    tools: [{ key: "progress", name: "My progress", what: "Tick off what you have done, and see where your team goes next" }],
+  },
+  {
     name: "Community",
     tools: [
       { key: "today", name: "Today", what: "Zaishen mission, bounty and vanquish of today" },

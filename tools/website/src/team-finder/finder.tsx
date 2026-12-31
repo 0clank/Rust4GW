@@ -22,14 +22,13 @@ import { namesOf } from "../vanquish-guide/advice";
 import { buildAt, keepBuild, type OwnBuild } from "./build";
 import { changed, randomFrom, type Pool } from "./change";
 import { Bar as SkillBar, ChooseBuild } from "./choose";
-import { hashOf } from "./hash";
 import type { LeftOut } from "./fit";
 import { HAVE, inAddress, keepHave, readHave, type Have } from "./have";
 import { HaveList } from "./have-list";
 import type { Known } from "./known";
 import { leftIn, leftInAll, leftOfYours, ranked, ROUNDS, totalOf, tryAll, tryChanges, tryYours, withRun, type Entry, type Job, type Trying } from "./search";
 import { OpenButton } from "./open";
-import { keepPlayed, keptOf, readPlayed, type Played } from "./store";
+import { keepPlayed, keptOf, readPlayed, signOf, type Played } from "./store";
 import { entriesOf, teamsFor, teamsFound, waysToPlay } from "./teams";
 import { useYours } from "./yours";
 
@@ -120,7 +119,7 @@ function OnMap({ map, mode, known }: { map: MapOf; mode: Mode; known: Known }) {
 
   // The own runs
   const kept = `${map.slug} ${mode}`;
-  const sign = useMemo(() => hashOf(JSON.stringify(measured?.teams ?? [])), [measured]);
+  const sign = useMemo(() => signOf(measured ?? null), [measured]);
   const played = useRef<Played>({});
   const [version, setVersion] = useState(0);
   const [now, setProgress] = useState<Now | null>(null);

@@ -19,6 +19,7 @@ import { Route as HealthRouteImport } from './routes/health'
 import { Route as MapViewerRouteImport } from './routes/map-viewer'
 import { Route as MapsRouteImport } from './routes/maps'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as RecordingsRouteImport } from './routes/recordings'
 import { Route as RoutePlannerRouteImport } from './routes/route-planner'
 import { Route as SimulateRouteImport } from './routes/simulate'
@@ -99,6 +100,11 @@ const MapsRoute = MapsRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProgressRoute = ProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecordingsRoute = RecordingsRouteImport.update({
@@ -274,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
@@ -317,6 +324,7 @@ export interface FileRoutesByTo {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
@@ -361,6 +369,7 @@ export interface FileRoutesById {
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
   '/privacy': typeof PrivacyRoute
+  '/progress': typeof ProgressRoute
   '/recordings': typeof RecordingsRoute
   '/route-planner': typeof RoutePlannerRoute
   '/simulate': typeof SimulateRoute
@@ -406,6 +415,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/progress'
     | '/recordings'
     | '/route-planner'
     | '/simulate'
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/progress'
     | '/recordings'
     | '/route-planner'
     | '/simulate'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/map-viewer'
     | '/maps'
     | '/privacy'
+    | '/progress'
     | '/recordings'
     | '/route-planner'
     | '/simulate'
@@ -536,6 +548,7 @@ export interface RootRouteChildren {
   MapViewerRoute: typeof MapViewerRoute
   MapsRoute: typeof MapsRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProgressRoute: typeof ProgressRoute
   RecordingsRoute: typeof RecordingsRoute
   RoutePlannerRoute: typeof RoutePlannerRoute
   SimulateRoute: typeof SimulateRoute
@@ -639,6 +652,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/progress': {
+      id: '/progress'
+      path: '/progress'
+      fullPath: '/progress'
+      preLoaderRoute: typeof ProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recordings': {
@@ -872,6 +892,7 @@ const rootRouteChildren: RootRouteChildren = {
   MapViewerRoute: MapViewerRoute,
   MapsRoute: MapsRoute,
   PrivacyRoute: PrivacyRoute,
+  ProgressRoute: ProgressRoute,
   RecordingsRoute: RecordingsRoute,
   RoutePlannerRoute: RoutePlannerRoute,
   SimulateRoute: SimulateRoute,

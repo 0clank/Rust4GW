@@ -23,7 +23,7 @@ export function joined(a: Result, b: Result): Result {
 
 /** How sure it is that the next run clears the map. */
 // Laplace's rule: https://en.wikipedia.org/wiki/Rule_of_succession
-const chance = ({ cleared, runs }: Result) => (cleared + 1) / (runs + 2);
+export const chance = ({ cleared, runs }: Result) => (cleared + 1) / (runs + 2);
 
 /** Whoever nearly always clears the map comes first, and of those the ones with fewer deaths. One lucky run counts less than ten good ones. */
 export const better = (a: Result, b: Result) => chance(b) - chance(a) || a.left - b.left || a.deaths - b.deaths || (a.seconds ?? 0) - (b.seconds ?? 0);

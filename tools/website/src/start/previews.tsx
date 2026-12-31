@@ -3,12 +3,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Classes } from "../measured/maps";
 import type { MeasuredMap } from "../measured/measured";
-import type { Outline, Start } from "../site/data";
+import { slugOf, type Outline, type Start } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { readOpen } from "../site/now";
+import { readOwned, type List } from "../site/owned";
 import type { ToolKey } from "../site/pages";
 import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
-import { endOf, questDay, questsOf, ZAISHEN } from "../today/rotation";
+import { endOf, questDay, questsOf, ROTATIONS, ZAISHEN } from "../today/rotation";
 import { KINDS, SIGN_OF, timeLeft } from "../today/today";
 
 /** The ground of a map with north at the top, and what is put on it in the X and Y of the map. */
@@ -156,6 +157,33 @@ export function FarmPreview({ farms }: { farms: Start["farms"] }) {
           <span>{name}</span>
           <i style={{ "--part": `${(gold / most) * 100}%` }} />
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** How far somebody is with what they tick. */
+export function ProgressPreview() {
+  const [counts] = useState(() => {
+    const [vanquishes, missions] = [ROTATIONS.vanquish.names, ROTATIONS.mission.names];
+    const part = (list: List, of: readonly string[]) => {
+      const owned = readOwned(list);
+      return { done: of.filter((it) => owned.has(slugOf(it))).length, of: of.length };
+    };
+    return [
+      { name: "Vanquishes", ...part("vanquished", vanquishes) },
+      { name: "Missions", ...part("missions", missions) },
+      { name: "Hard missions", ...part("hardMissions", missions) },
+    ];
+  });
+  return (
+    <div className="so-far">
+      {counts.map(({ name, done, of }) => (
+        <span key={name}>
+          <b>{name}</b>
+          <small>{`${done} of ${of}`}</small>
+          <i style={{ "--part": `${(100 * done) / of}%` }} />
+        </span>
       ))}
     </div>
   );

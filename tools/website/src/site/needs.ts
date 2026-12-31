@@ -32,6 +32,7 @@ export const NEEDS = {
   "route-planner": ["maps", "foes", "facts"],
   "vanquish-guide": ["maps", "foes", "runs", "facts", "teams"],
   "farm-finder": ["maps", "foes", "items", "runs", "trips"],
+  progress: ["maps", "story", "start", "facts", "teams"],
   today: ["today"],
   leaderboard: ["maps", "facts"],
   routes: ["maps"],
@@ -57,6 +58,7 @@ export interface Opened {
 
 export function openedTool(at: ToolKey): Opened {
   if (at === "today") return { what: "the quests of today", steps: NEEDS[at] };
+  if (at === "progress") return { what: "your progress", steps: NEEDS[at] };
   const { name } = GROUPS.flatMap((it) => it.tools).find((it) => it.key === at)!;
   // "NPCs" stays as it is
   const isShort = /^[A-Z]{2}/.test(name);

@@ -3,7 +3,9 @@
 import type { Basics } from "../build-editor/facts";
 import { readTeam } from "../build-editor/team";
 import { NOTHING, type Result } from "../measured/results";
+import type { MeasuredPlace } from "../measured/measured";
 import { Shelf } from "../site/kept";
+import { hashOf } from "./hash";
 import type { Entry } from "./search";
 
 /** The own runs of an entry, and the whole team only of those that were made here. */
@@ -23,6 +25,9 @@ interface Place {
   of: string;
   played: Played;
 }
+
+/** What was measured in a place, as `of` has it. */
+export const signOf = (measured: MeasuredPlace | null) => hashOf(JSON.stringify(measured?.teams ?? []));
 
 /** A place is a map and a mode. */
 const PLACES = new Shelf<Place>("team-finder", { most: 200, version: 1 });
