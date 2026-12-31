@@ -1,0 +1,336 @@
+{
+	"map": 214,
+	"name": "Minister Cho's Estate",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Minister_Cho's_Estate: the goals, that Togo and Yijo have to live, that a door opens after each lesson, that somebody has to go to the tree, that Togo lures guards who attack nobody before he is close, that the two go on once the party is with them, that the minister is another one when spoken to, and the times for the rewards",
+		"The pages of Master Togo and Yijo Tahn: their skills",
+		"Recording of 2026-12-31, 14:16, in hard mode, from the beginning to the end: where the foes stand, the way of Togo and Yijo and how long they stay at each of their stops, when each door opens, that two pairs of guards patrol around the ruin before the sixth door in opposite directions, that all foes who are left are gone when the player talks to the minister, where everybody is then, and that Togo and Yijo have 720 health. What healed them by a known amount shows it. The wiki has nothing about these",
+		"Not here: the Lost Boy, who runs from the tree to the estate. He neither fights nor opens anything",
+		"Guesses, because neither tells it: what a door waits for, besides that Togo stands there and the foes before it are dead, and how close the party has to be for Togo to go on: 1,250, which is what it was at most"
+	],
+	"start": [6588, -8028],
+	"leads_to": 251,
+	"master_below": 1200,
+	"expert_below": 1500,
+	"bot": "bots/missions/factions/minister_chos_estate.json",
+	"allies": [
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 720},
+		{"name": "Yijo Tahn", "waits": true, "speed": 250, "health_in_hard_mode": 720},
+		{"name": "the minister's own guards", "model": 3130},
+		{"name": "the minister's own guards", "model": 3131}
+	],
+	"foes": [
+		{"name": "the guards behind the second door", "model": 3825, "at": [-480, -7950]},
+		{"name": "the guards in the garden", "model": 3825, "at": [1550, -6500]},
+		{"name": "the guards at the crossing", "model": 3825, "at": [5434, -2146]},
+		{"name": "the guards with Tahnjo", "model": 3825, "at": [6561, -1514]},
+		{"name": "the guards behind the bridge", "model": 3825, "at": [1899, 1523]},
+		{"name": "the guards whom Togo lures", "model": 3825, "at": [224, 1069], "within": 30, "stands": true, "heeds_nobody": true},
+		{"name": "the guards whom Togo lures", "model": 3825, "at": [0, 898], "within": 30, "stands": true, "heeds_nobody": true},
+		{"name": "the guards on patrol", "model": 3825, "at": [-80, 1100], "within": 160, "stands": true, "heeds_nobody": true},
+		{"name": "the guards on the square", "model": 3825, "at": [-475, -672]},
+		{"name": "the first pair on patrol", "model": 3825, "at": [-1386, -3139], "within": 30, "patrol": [[-1300, -2950], [-2800, -1850], [-3750, -3560]]},
+		{"name": "the first pair on patrol", "model": 3825, "at": [-1303, -2727], "within": 30},
+		{"name": "the second pair on patrol", "model": 3825, "at": [-1490, -2770], "within": 60, "patrol": [[-1300, -2950], [-3750, -3560], [-2800, -1850]]}
+	],
+	"people": [
+		{"name": "Minister Cho", "model": 3292, "at": [-17031, 2448]}
+	],
+	"teams": [
+		{"name": "the minister", "recorded": ["Diseased Minister"]}
+	],
+	"steps": [
+		{"name": "begins", "does": [
+			{"add_goal": "Find Minister Cho"},
+			{"add_goal": "Master Togo must survive to reach the Minister's Estate"},
+			{"add_goal": "Yijo Tahn must survive to reach the Minister's Estate"}
+		]},
+		{"name": "Yijo sets out", "needs": [{"passed": 12.8}], "does": [{"walk": {"who": "Yijo Tahn", "way": [[5977, -7677]]}}]},
+		{"name": "Togo sets out", "needs": [{"passed": 13.8}], "does": [{"walk": {"who": "Master Togo", "way": [[6139, -7246], [5553, -7650]]}}]},
+		{"name": "the first door opens", "later": 10.8, "needs": [{"step": "Togo sets out"}, {"there": {"who": "Master Togo", "at": [5553, -7650], "within": 150}}], "does": [
+			{"open": 9},
+			{"walk": {"who": "Master Togo", "way": [[3568, -9301], [2621, -9593], [1400, -9693]]}}
+		]},
+		{"name": "Yijo goes through the first door", "later": 5.4, "needs": [{"step": "the first door opens"}], "does": [
+			{"walk": {"who": "Yijo Tahn", "way": [[5379, -7909], [3621, -9490], [2544, -9676], [1463, -9560]]}}
+		]},
+		{"name": "the second door opens", "later": 29, "needs": [{"step": "the first door opens"}, {"there": {"who": "Master Togo", "at": [1400, -9693], "within": 150}}], "does": [
+			{"open": 13},
+			{"walk": {"who": "Master Togo", "way": [[432, -8772]]}}
+		]},
+		{"name": "Yijo goes through the second door", "later": 6.3, "needs": [{"step": "the second door opens"}], "does": [
+			{"walk": {"who": "Yijo Tahn", "way": [[1341, -9484], [467, -8829], [364, -8707]]}}
+		]},
+		{"name": "Togo goes into the garden", "later": 12.3, "needs": [
+			{"step": "the second door opens"},
+			{"dead": "the guards behind the second door"},
+			{"there": {"who": "Master Togo", "at": [432, -8772], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[413, -8746], [192, -8097], [192, -7890]]}}
+		]},
+		{"name": "Yijo goes into the garden", "later": 3.5, "needs": [
+			{"step": "Yijo goes through the second door"},
+			{"dead": "the guards behind the second door"},
+			{"there": {"who": "Yijo Tahn", "at": [364, -8707], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Yijo Tahn", "way": [[-174, -8069], [142, -7831], [206, -7784]]}}
+		]},
+		{"name": "the third door opens", "later": 10.4, "needs": [{"step": "the second door opens"}, {"dead": "the guards behind the second door"}, {"dead": "the guards in the garden"}], "does": [
+			{"open": 24}
+		]},
+		{"name": "Togo goes to the third door", "later": 3.7, "needs": [
+			{"step": "Togo goes into the garden"},
+			{"dead": "the guards in the garden"},
+			{"there": {"who": "Master Togo", "at": [192, -7890], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[392, -7672], [1308, -7060], [1523, -6182], [1667, -6013], [2992, -5221]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[799, -7419], [1731, -6936], [1737, -6401], [2389, -5538], [2926, -5063]]}}
+		]},
+		{"name": "Togo goes to the tree", "later": 17, "needs": [
+			{"step": "Togo goes to the third door"},
+			{"there": {"who": "Master Togo", "at": [2992, -5221], "within": 150}},
+			{"near": {"at": [4579, -5539], "within": 700}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[3791, -6158], [4579, -5539]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[3595, -5825], [4016, -5931], [4636, -5611]]}}
+		]},
+		{"name": "the fourth door opens", "later": 31.6, "needs": [{"step": "Togo goes to the tree"}, {"there": {"who": "Master Togo", "at": [4579, -5539], "within": 150}}], "does": [
+			{"open": 18},
+			{"walk": {"who": "Master Togo", "way": [[4577, -4969], [4171, -4146]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[4384, -4323], [4320, -4109]]}}
+		]},
+		{"name": "Togo goes to the crossing", "later": 2, "needs": [{"step": "the fourth door opens"}, {"there": {"who": "Master Togo", "at": [4171, -4146], "within": 150}}], "does": [
+			{"walk": {"who": "Master Togo", "way": [[4403, -2656]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[4367, -4264], [4307, -2802]]}}
+		]},
+		{"name": "Togo goes on from the crossing", "later": 5.2, "needs": [
+			{"step": "Togo goes to the crossing"},
+			{"dead": "the guards at the crossing"},
+			{"there": {"who": "Master Togo", "at": [4403, -2656], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[4995, -2284]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[4331, -2790], [4648, -2634]]}}
+		]},
+		{"name": "Togo goes to the bridge", "later": 1, "needs": [
+			{"step": "Togo goes on from the crossing"},
+			{"dead": "the guards with Tahnjo"},
+			{"there": {"who": "Master Togo", "at": [4995, -2284], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[5986, -1661]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[4670, -2623], [6136, -1899]]}}
+		]},
+		{"name": "Togo goes onto the bridge", "later": 1.9, "needs": [{"step": "Togo goes to the bridge"}, {"there": {"who": "Master Togo", "at": [5986, -1661], "within": 150}}], "does": [
+			{"walk": {"who": "Master Togo", "way": [[5955, -1600], [5429, -655], [5206, -403], [4821, -213]]}}
+		]},
+		{"name": "Yijo goes onto the bridge", "later": 6.2, "needs": [{"step": "Togo goes onto the bridge"}], "does": [
+			{"walk": {"who": "Yijo Tahn", "way": [[5452, -878], [5082, -485]]}}
+		]},
+		{"name": "Togo leaves the bridge", "later": 2.8, "needs": [
+			{"step": "Togo goes onto the bridge"},
+			{"dead": "the guards behind the bridge"},
+			{"there": {"who": "Master Togo", "at": [4821, -213], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[2963, 664], [2658, 1195]]}}
+		]},
+		{"name": "Yijo leaves the bridge", "needs": [
+			{"step": "Yijo goes onto the bridge"},
+			{"step": "Togo leaves the bridge"},
+			{"there": {"who": "Yijo Tahn", "at": [5082, -485], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Yijo Tahn", "way": [[3009, 630], [2609, 1045]]}}
+		]},
+		{"name": "the fifth door opens", "later": 22.5, "needs": [{"step": "Togo leaves the bridge"}, {"there": {"who": "Master Togo", "at": [2658, 1195], "within": 150}}], "does": [
+			{"open": 32},
+			{"walk": {"who": "the guards on patrol", "speed": 380, "way": [[-340, 732], [-789, -388], [-1651, -1487], [-1650, -2100], [-1487, -2668], [-1615, -1886], [-1115, -994], [-739, -576], [-355, 650], [-64, 1048]]}}
+		]},
+		{"name": "Togo lures the guards", "later": 3.3, "needs": [{"step": "the fifth door opens"}], "does": [
+			{"walk": {"who": "Master Togo", "way": [[1280, 1800], [816, 1315]]}}
+		]},
+		{"name": "the guards come", "needs": [{"step": "Togo lures the guards"}, {"there": {"who": "Master Togo", "at": [816, 1315], "within": 250}}], "does": [
+			{"wake": "the guards whom Togo lures"}
+		]},
+		{"name": "Togo runs back", "later": 1.5, "needs": [{"step": "the guards come"}], "does": [
+			{"run": {"who": "Master Togo", "way": [[1232, 1834], [2421, 1298], [2575, 1232]]}}
+		]},
+		{"name": "Togo goes to the square", "later": 0.5, "needs": [
+			{"step": "Togo runs back"},
+			{"dead": "the guards whom Togo lures"},
+			{"there": {"who": "Master Togo", "at": [2575, 1232], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[1462, 1658], [225, 969]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[1865, 1593], [1432, 1652], [-282, 881], [-313, 770]]}}
+		]},
+		{"name": "the patrol comes", "needs": [{"step": "Togo goes to the square"}, {"there": {"who": "Master Togo", "at": [225, 969], "within": 1000}}], "does": [
+			{"wake": "the guards on patrol"}
+		]},
+		{"name": "Togo crosses the square", "later": 2.3, "needs": [
+			{"step": "the patrol comes"},
+			{"dead": "the guards on patrol"},
+			{"there": {"who": "Master Togo", "at": [225, 969], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-171, 452]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-458, 149]]}}
+		]},
+		{"name": "Togo leaves the square", "later": 1.9, "needs": [
+			{"step": "Togo crosses the square"},
+			{"dead": "the guards on the square"},
+			{"there": {"who": "Master Togo", "at": [-171, 452], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-474, -559]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-592, -359], [-1309, -1056]]}}
+		]},
+		{"name": "Togo goes to the last guards", "later": 2.3, "needs": [
+			{"step": "Togo leaves the square"},
+			{"there": {"who": "Master Togo", "at": [-474, -559], "within": 150}},
+			{"near": {"at": [-474, -559], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-1669, -1635], [-1343, -3123], [-2264, -4348]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-1753, -1512], [-1624, -2127], [-1235, -2900], [-2572, -4436]]}}
+		]},
+		{"name": "Togo goes to the sixth door", "later": 1.8, "needs": [
+			{"step": "Togo goes to the last guards"},
+			{"there": {"who": "Master Togo", "at": [-2264, -4348], "within": 150}},
+			{"clear": {"at": [-2264, -4348], "within": 1400}},
+			{"near": {"at": [-2264, -4348], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-3292, -4610]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-3173, -4711]]}}
+		]},
+		{"name": "the sixth door opens", "later": 24.7, "needs": [{"step": "Togo goes to the sixth door"}, {"there": {"who": "Master Togo", "at": [-3292, -4610], "within": 150}}], "does": [
+			{"open": 62}
+		]},
+		{"name": "Togo goes through the sixth door", "later": 7.7, "needs": [{"step": "the sixth door opens"}], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-3514, -4886]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-3526, -5010]]}}
+		]},
+		{"name": "Togo goes on after the Afflicted Horror", "later": 1.1, "needs": [
+			{"step": "Togo goes through the sixth door"},
+			{"dead": "Afflicted Horror"},
+			{"there": {"who": "Master Togo", "at": [-3514, -4886], "within": 150}},
+			{"clear": {"at": [-3514, -4886], "within": 1400}},
+			{"near": {"at": [-3514, -4886], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-4150, -5697], [-5271, -6804], [-6240, -7204]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-5224, -6900], [-6009, -7157], [-7243, -7352], [-7498, -7129]]}}
+		]},
+		{"name": "Togo goes into the menagerie", "later": 3.8, "needs": [
+			{"step": "Togo goes on after the Afflicted Horror"},
+			{"there": {"who": "Master Togo", "at": [-6240, -7204], "within": 150}},
+			{"clear": {"at": [-6240, -7204], "within": 1400}},
+			{"near": {"at": [-6240, -7204], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-7316, -7219], [-7761, -6882], [-8503, -5380]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-7828, -6791], [-8244, -5727]]}}
+		]},
+		{"name": "Togo goes to the first animals", "later": 1, "needs": [
+			{"step": "Togo goes into the menagerie"},
+			{"there": {"who": "Master Togo", "at": [-8503, -5380], "within": 150}},
+			{"clear": {"at": [-8503, -5380], "within": 1400}},
+			{"near": {"at": [-8503, -5380], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-8561, -5340], [-8997, -5295], [-9140, -5066], [-9038, -4501]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-9107, -4892], [-9109, -4214]]}}
+		]},
+		{"name": "Togo goes through the menagerie", "later": 2.5, "needs": [
+			{"step": "Togo goes to the first animals"},
+			{"there": {"who": "Master Togo", "at": [-9038, -4501], "within": 150}},
+			{"clear": {"at": [-9038, -4501], "within": 1400}},
+			{"near": {"at": [-9038, -4501], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-9049, -4384], [-9349, -3028], [-8737, -2448]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-9190, -3960], [-9579, -2717], [-8832, -2212]]}}
+		]},
+		{"name": "Togo goes to the last animals", "later": 2.4, "needs": [
+			{"step": "Togo goes through the menagerie"},
+			{"there": {"who": "Master Togo", "at": [-8737, -2448], "within": 150}},
+			{"clear": {"at": [-8737, -2448], "within": 1400}},
+			{"near": {"at": [-8737, -2448], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-8551, -2281]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-8685, -2118], [-8307, -1874]]}}
+		]},
+		{"name": "Togo leaves the menagerie", "later": 3.6, "needs": [
+			{"step": "Togo goes to the last animals"},
+			{"there": {"who": "Master Togo", "at": [-8551, -2281], "within": 150}},
+			{"clear": {"at": [-8551, -2281], "within": 1400}},
+			{"near": {"at": [-8551, -2281], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-8086, -1883], [-7597, -1004], [-6912, 1186]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-7824, -1359], [-7020, 29], [-7013, 1190]]}}
+		]},
+		{"name": "Togo goes to the estate", "later": 1.4, "needs": [
+			{"step": "Togo leaves the menagerie"},
+			{"there": {"who": "Master Togo", "at": [-6912, 1186], "within": 150}},
+			{"clear": {"at": [-6912, 1186], "within": 1400}},
+			{"near": {"at": [-6912, 1186], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-7171, 1814], [-8111, 2230]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-7200, 1837], [-8240, 2402]]}}
+		]},
+		{"name": "Togo goes past the pond", "later": 3.2, "needs": [
+			{"step": "Togo goes to the estate"},
+			{"there": {"who": "Master Togo", "at": [-8111, 2230], "within": 150}},
+			{"clear": {"at": [-8111, 2230], "within": 1400}},
+			{"near": {"at": [-8111, 2230], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-9970, 1530]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-8747, 2143], [-10019, 1465], [-10292, 1500]]}}
+		]},
+		{"name": "Togo goes through the estate", "later": 1.7, "needs": [
+			{"step": "Togo goes past the pond"},
+			{"there": {"who": "Master Togo", "at": [-9970, 1530], "within": 150}},
+			{"clear": {"at": [-9970, 1530], "within": 1400}},
+			{"near": {"at": [-9970, 1530], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-10443, 1399], [-11222, 2148], [-12139, 1441]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-10415, 1562], [-11111, 2171], [-11443, 2074], [-11953, 1586], [-12506, 1370]]}}
+		]},
+		{"name": "Togo goes to the minister", "later": 1.8, "needs": [
+			{"step": "Togo goes through the estate"},
+			{"there": {"who": "Master Togo", "at": [-12139, 1441], "within": 150}},
+			{"clear": {"at": [-12139, 1441], "within": 1400}},
+			{"near": {"at": [-12139, 1441], "within": 1250}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[-14254, 1220], [-14388, 1378], [-14528, 2355], [-16751, 2449]]}},
+			{"walk": {"who": "Yijo Tahn", "way": [[-13014, 1247], [-14457, 1233], [-14495, 2321], [-16703, 2406]]}}
+		]},
+		{"name": "the minister turns", "needs": [{"talked_to": "Minister Cho"}], "does": [
+			{"reach_goal": "Find Minister Cho"},
+			{"reach_goal": "Master Togo must survive to reach the Minister's Estate"},
+			{"reach_goal": "Yijo Tahn must survive to reach the Minister's Estate"},
+			{"add_goal": "Defeat the afflicted minister"},
+			{"go_along": "Master Togo"},
+			{"go_along": "Yijo Tahn"},
+			{"leave": "Sickened Guard"},
+			{"leave": "Sickened Servant"},
+			{"leave": "Sickened Scribe"},
+			{"leave": "Sickened Lynx"},
+			{"leave": "Sickened Moa"},
+			{"leave": "Sickened Stalker"},
+			{"leave": "Sickened Wolf"},
+			{"leave": "Sickened Warthog"},
+			{"leave": "Sickened Bear"},
+			{"leave": "the guards behind the second door"},
+			{"leave": "the guards in the garden"},
+			{"leave": "the guards at the crossing"},
+			{"leave": "the guards with Tahnjo"},
+			{"leave": "the guards behind the bridge"},
+			{"leave": "the guards whom Togo lures"},
+			{"leave": "the guards on patrol"},
+			{"leave": "the guards on the square"},
+			{"leave": "the first pair on patrol"},
+			{"leave": "the second pair on patrol"},
+			{"leave": "Afflicted Horror"},
+			{"leave": "Minister Cho"},
+			{"kill": "the minister's own guards"},
+			{"bring": [-16618, 2456]},
+			{"come": "the minister"},
+			{"cinematic": 4}
+		]},
+		{"name": "the minister is dead", "needs": [{"dead": "Diseased Minister"}], "does": [
+			{"reach_goal": "Defeat the afflicted minister"},
+			"win",
+			{"cinematic": 4}
+		]}
+	]
+}

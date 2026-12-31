@@ -23,6 +23,14 @@
 		},
 		{"do": "route", "note": "To the tree. Master Togo stays at the door until somebody is there", "points": [[4889, -5043]]},
 		{
+			"do": "hold",
+			"note": "Wait there for Master Togo. He might only see somebody at the tree once he stands at the door",
+			"at": [4889, -5043],
+			"radius": 1200,
+			"until": {"model": 3132, "at": [4579, -5539]},
+			"seconds": 90
+		},
+		{
 			"do": "mission",
 			"goals": [
 				{

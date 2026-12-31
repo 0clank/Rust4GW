@@ -6,7 +6,8 @@
 		"The pages of Mhenlo, Devona, Aidan, Eve, Cynn, Jamei, Vhang, Emi and Chiyo: their skills and ranks. In the recording they used no others",
 		"Recording of 2026-12-31, 09:42, in hard mode, up to the last fight at the third place: where and when everybody comes, who comes in which wave, the way of Togo and what he waits for, which peasant becomes what, and how much health the allies have. What healed them by a known amount shows it: 1260 for Togo and Mhenlo, 735 to 880 for the henchmen, and 480 for guards and peasants, as their level gives. The wiki has nothing about it. Two groups come at once, and the next two as soon as one of them is dead",
 		"The wiki says that the risen Afflicted do not attack and only flee. In the recording that was so for the warriors. All others fought, and here they do so too",
-		"Guesses, because neither tells it: when the peasants at the first place die, that the parties meet only once the first boss is dead, and everything after the third place, which nobody has recorded: how long Togo talks, that the last gate opens for him, one more group of Am Fah, and who is in the last group. Who comes in which wave is that of one run"
+		"Recording of 2026-12-31, 14:30, in hard mode, to the end: everything after the third place. How long Togo talks at the last gate, that it opens then, the last Am Fah, who is in the last group, and that Togo goes on to the construct once they are dead. Its Shiro's Construct is a Shiro'ken Ritualist of level 30",
+		"Guesses, because neither tells it: when the peasants at the first place die, that the parties meet only once the first boss is dead, and that who comes in which wave is always as in the first recording"
 	],
 	"start": [-3432, -12868],
 	"leads_to": 274,
@@ -110,12 +111,12 @@
 			{"model": 4242, "level": 26, "at": [11368, -7216]}
 		]},
 		{"name": "the last Am Fah", "foes": [
-			{"model": 4243, "level": 26, "at": [5121, -17087]},
-			{"model": 4242, "level": 26, "at": [5010, -17190]},
-			{"model": 4242, "level": 26, "at": [5230, -17010]},
-			{"model": 4244, "level": 26, "at": [5080, -16960]},
-			{"model": 4242, "level": 26, "at": [4960, -17050]},
-			{"model": 4242, "level": 26, "at": [5190, -17150]}
+			{"model": 4243, "level": 26, "at": [8977, -15560]},
+			{"model": 4242, "level": 26, "at": [8753, -15878]},
+			{"model": 4242, "level": 26, "at": [8681, -15658]},
+			{"model": 4242, "level": 26, "at": [8881, -15962]},
+			{"model": 4245, "level": 26, "at": [8872, -15696]},
+			{"model": 4242, "level": 26, "at": [8718, -16107]}
 		]},
 		{"name": "the party of Mhenlo", "allies": ["Mhenlo", "Devona", "Aidan", "Jamei", "Eve", "Cynn", "Headmaster Vhang", "Emi", "Chiyo"]},
 		{"name": "first place, wave 1, south", "foes": [
@@ -410,23 +411,26 @@
 			[{"model": 3844, "level": 30, "at": [8067, -9703, 83]}]
 		]},
 		{"name": "the last Afflicted", "foes": [
-			{"model": 3892, "level": 26, "at": [330, -17100]},
-			{"model": 3899, "level": 26, "at": [-20, -17120]},
-			{"model": 3885, "level": 26, "at": [200, -17500]},
-			{"model": 3906, "level": 26, "at": [60, -17450]},
-			{"model": 3913, "level": 26, "at": [360, -17330]},
-			{"model": 3921, "level": 26, "at": [-60, -17320]},
-			{"model": 3878, "level": 26, "at": [250, -17000]}
+			{"model": 3892, "level": 26, "at": [564, -16877]},
+			{"model": 3894, "level": 26, "at": [407, -17528]},
+			{"model": 3887, "level": 26, "at": [383, -17127]},
+			{"model": 3885, "level": 26, "at": [473, -17529]},
+			{"model": 3913, "level": 26, "at": [538, -17615]},
+			{"model": 3913, "level": 26, "at": [580, -17511]},
+			{"model": 3901, "level": 26, "at": [605, -17574]},
+			{"model": 3872, "level": 26, "at": [169, -17128]},
+			{"model": 3921, "level": 26, "at": [693, -17328]},
+			{"model": 3880, "level": 26, "at": [493, -17213]}
 		]},
 		{"name": "Shiro's Construct", "foes": [
-			{"kind": "Shiro'ken Ranger", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}
+			{"kind": "Shiro'ken Ranger", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}
 		], "or": [
-			[{"kind": "Shiro'ken Monk", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
-			[{"kind": "Shiro'ken Necromancer", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
-			[{"kind": "Shiro'ken Mesmer", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
-			[{"kind": "Shiro'ken Elementalist", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
-			[{"kind": "Shiro'ken Assassin", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}],
-			[{"kind": "Shiro'ken Ritualist", "level": 30, "at": [162, -17307], "name": "Shiro's Construct"}]
+			[{"kind": "Shiro'ken Monk", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Necromancer", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Mesmer", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Elementalist", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Assassin", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}],
+			[{"kind": "Shiro'ken Ritualist", "level": 30, "at": [59, -17211], "name": "Shiro's Construct"}]
 		]}
 	],
 	"never_the_same": [
@@ -974,41 +978,55 @@
 			{"dead": "the fourth boss"},
 			{"gone": "the risen of the third place"}
 		]},
-		{"name": "Togo goes to the last gate", "needs": [{"step": "the third place is cleared"}], "later": 28, "does": [
-			{"walk": {"who": "Master Togo", "way": [[10703, -11407], [10814, -12298], [10620, -12788], [9801, -13244]]}},
-			{"walk": {"who": "Mhenlo", "way": [[10703, -11407], [10814, -12298], [10620, -12788], [10100, -13050]]}}
+		{"name": "Togo goes to the last gate", "needs": [{"step": "the third place is cleared"}], "later": 9.3, "does": [
+			{"walk": {"who": "Master Togo", "way": [[10672, -11856], [10684, -12216], [10456, -12818], [9855, -13543]]}},
+			{"walk": {"who": "Mhenlo", "way": [[10665, -11649], [10687, -12297], [10267, -12917], [9849, -13248], [9762, -13534]]}}
 		]},
-		{"name": "the last gate opens", "later": 8, "needs": [
+		{"name": "the last gate opens", "later": 8.7, "needs": [
 			{"step": "Togo goes to the last gate"},
-			{"there": {"who": "Master Togo", "at": [9801, -13244], "within": 250}}
+			{"there": {"who": "Master Togo", "at": [9855, -13543], "within": 150}}
 		], "does": [
 			{"open": 64},
 			{"come": "the last Am Fah"},
 			{"come": "the last Afflicted"},
 			{"come": "Shiro's Construct"},
-			{"add_goal": "Defeat Shiro's Construct"},
+			{"add_goal": "Defeat Shiro's Construct"}
+		]},
+		{"name": "Togo goes through the last gate", "needs": [{"step": "the last gate opens"}], "later": 12.7, "does": [
 			{"walk": {
 				"who": "Master Togo",
-				"way": [[9806, -13438], [9725, -13624], [9068, -14032], [8856, -14431], [8783, -15718], [8736, -16464], [8732, -17630], [7986, -18004], [7369, -18255], [6444, -18156], [6092, -17828]]
+				"way": [[9455, -13853], [9129, -14294], [9062, -14802], [8943, -15705], [8879, -16188], [8799, -16792]]
 			}},
-			{"walk": {
-				"who": "Mhenlo",
-				"way": [[9725, -13624], [9250, -13850], [8856, -14431], [8783, -15718], [8736, -16464], [8732, -17630], [7986, -18004], [7369, -18255], [6444, -18156], [6300, -17850]]
-			}}
+			{"walk": {"who": "Mhenlo", "way": [[9538, -13799], [9275, -14083], [9201, -14163]]}}
 		]},
-		{"name": "Togo goes on after the last Am Fah", "later": 2, "needs": [
-			{"step": "the last gate opens"},
+		{"name": "Togo goes on after the last Am Fah", "later": 12.3, "needs": [
+			{"step": "Togo goes through the last gate"},
 			{"dead": "the last Am Fah"},
-			{"there": {"who": "Master Togo", "at": [6092, -17828], "within": 150}}
+			{"there": {"who": "Master Togo", "at": [8799, -16792], "within": 150}}
 		], "does": [
 			{"walk": {
 				"who": "Master Togo",
-				"way": [[5121, -17087], [2009, -16580], [2010, -16529], [1926, -15950], [1391, -15924], [999, -15879], [726, -15851], [438, -15858], [356, -16858], [162, -17307]]
+				"way": [[8600, -17158], [8338, -17637], [7969, -17898], [7191, -18233], [6660, -18203], [5662, -17625], [4728, -17111], [3677, -16831]]
 			}},
 			{"walk": {
 				"who": "Mhenlo",
-				"way": [[5121, -17087], [2009, -16580], [2010, -16529], [1926, -15950], [1391, -15924], [999, -15879], [726, -15851], [438, -15858], [400, -16900]]
+				"way": [[9119, -14318], [8947, -15161], [8748, -16138], [8647, -16632], [8455, -17249], [8241, -17724], [7486, -18113], [6910, -18238], [6084, -17870], [5042, -17267], [3584, -16800]]
 			}}
+		]},
+		{"name": "Togo goes to the last Afflicted", "later": 2.5, "needs": [
+			{"step": "Togo goes on after the last Am Fah"},
+			{"there": {"who": "Master Togo", "at": [3677, -16831], "within": 150}},
+			{"there": {"who": "Mhenlo", "at": [3584, -16800], "within": 150}}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[2844, -16937], [2216, -17009], [2079, -16742], [1947, -16488]]}},
+			{"walk": {"who": "Mhenlo", "way": [[3234, -16771], [2821, -16624], [2294, -16425], [2097, -16379]]}}
+		]},
+		{"name": "Togo goes to Shiro's Construct", "later": 3, "needs": [
+			{"step": "Togo goes to the last Afflicted"},
+			{"dead": "the last Afflicted"}
+		], "does": [
+			{"walk": {"who": "Master Togo", "way": [[1744, -15977], [1473, -15925], [777, -15863], [628, -15852]]}},
+			{"walk": {"who": "Mhenlo", "way": [[1921, -16080], [1587, -15936], [965, -15897], [733, -15863]]}}
 		]},
 		{"name": "Shiro's Construct is dead", "needs": [{"dead": "Shiro's Construct"}], "does": [
 			{"reach_goal": "Defeat Shiro's Construct"},
