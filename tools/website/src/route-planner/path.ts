@@ -92,8 +92,9 @@ class Queue {
     if (all.length > 0 && last) {
       all[0] = last;
       for (let at = 0; ; ) {
-        const below = [2 * at + 1, 2 * at + 2].filter((it) => it < all.length).sort((a, b) => all[a]![0] - all[b]![0])[0];
-        if (below === undefined || all[below]![0] >= all[at]![0]) break;
+        let below = 2 * at + 1;
+        if (below + 1 < all.length && all[below + 1]![0] < all[below]![0]) below += 1;
+        if (below >= all.length || all[below]![0] >= all[at]![0]) break;
         [all[at], all[below]] = [all[below]!, all[at]!];
         at = below;
       }
