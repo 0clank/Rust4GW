@@ -2817,6 +2817,10 @@ mod tests {
         // Recorded in Gyala Hatchery, where the wiki has fish and Leviathans as rivals too
         assert!(fight(144, "Creeping Carp", "Outcast Assassin"));
         assert!(!fight(144, "Creeping Carp", "Leviathan Claw"));
+        // Recorded in Mourning Veil Falls, where the wiki has Wardens as the rivals of all others
+        assert!(fight(209, "Mantis Hunter", "Stone Scale Kirin"));
+        assert!(fight(209, "Mantis Hunter", "Warden of Earth"));
+        assert!(!fight(209, "Warden of Earth", "Stone Scale Kirin"));
         // Recorded in Sunjiang District and Maishang Hills
         assert!(!fight(256, "Warrior's Construct", "Afflicted Monk"));
         assert!(fight(199, "Naga Warrior", "Rot Wallow"));
