@@ -3363,8 +3363,8 @@ fn a_foe_that_is_alone_brings_nobody() {
     assert!(comes(false));
 }
 
-/// In recordings 66% of those 750 to 1,000 from the nearest one that came did so too, 45% at 1,000 to 1,250, and 7% at 1,750 to 2,500.
-/// Here it is less for those near it, because nobody is of the same group, and nobody else can bring them.
+/// In recordings 82% of the groups with up to 500 to the one that began came within 6 s and 96% within 12 s, 49 and 68% of those with 750
+/// to 1,000, and 2 and 4% with 2,000 to 2,500. Here it is less, because nobody notices the player by itself, and nobody else can bring them.
 #[test]
 fn fewer_foes_come_from_further_away() {
     let part = |away: f32| {
@@ -3372,8 +3372,8 @@ fn fewer_foes_come_from_further_away() {
         (0..200).filter(comes).count() as f32 / 200.0
     };
     let (near, middle, far) = (part(400.0), part(875.0), part(2_000.0));
-    assert!((0.45..0.7).contains(&near), "{near}");
-    assert!((0.1..0.3).contains(&middle), "{middle}");
+    assert!(near > 0.82, "{near}");
+    assert!((0.33..0.6).contains(&middle), "{middle}");
     assert!(far < 0.06, "{far}");
 }
 

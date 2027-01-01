@@ -29,12 +29,12 @@ use crate::unit::{
 /// first of them. They were looked at every 0.1 s.
 pub(super) const FALL_TIME: Duration = ms(270);
 /// A foe that begins to fight brings others, and they bring more. So far away from one of those that fight the others still hear it:
-/// all up to the first number, and then fewer and fewer, half of them 0.7 times the second number further away.
-// https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In twenty recordings 90% of
-// 182 foes at 375 to 500 from the nearest other one in the fight had done something to the party after 12 s, 80% of 257 at 500 to 750,
-// 66% of 223 at 750 to 1,000, 45% of 209 at 1,000 to 1,250, 24% of 371 at 1,250 to 1,750 and 7% of 526 at 1,750 to 2,500. With these
-// numbers it is as many in the simulation, where some are of the same group or hear it from more than one
-const ALERTS: (f32, f32) = (150.0, 450.0);
+/// all up to the first number, and beyond that the fewer the further away, three of eight the second number further.
+// https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In 27 recordings other groups
+// took part 6 s after a fight had begun in 82% of 50 cases with up to 500 between the two groups, 77% of 57 at 500 to 750, 49% of 53 at
+// 750 to 1,000, 38% of 45 at 1,000 to 1,250, 20% of 40 at 1,250 to 1,500, 4% of 50 at 1,500 to 1,750 and 2% of 159 at 1,750 to 2,500.
+// Simulated ones came in 86, 78, 46, 34, 11, 9 and 3% with these numbers. Some notice the party themselves or hear it from more than one
+const ALERTS: (f32, f32) = (250.0, 700.0);
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
 // In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000
 const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
@@ -681,7 +681,7 @@ impl World {
                 Some((_, far)) => *far,
                 None => {
                     let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
-                    ALERTS.0 - math::ln(part) * ALERTS.1
+                    ALERTS.0 + (-math::ln(part)).sqrt() * ALERTS.1
                 }
             };
             hears.push((it, far));
