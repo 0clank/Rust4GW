@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Boreas Seabed",
+	"note": "Mission",
+	"bot": "../missions/factions/boreas_seabed.json"
+}

@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Nahpui Quarter",
+	"note": "Mission",
+	"bot": "../missions/factions/nahpui_quarter.json"
+}

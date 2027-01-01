@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Eternal Grove",
+	"note": "Mission",
+	"bot": "../missions/factions/the_eternal_grove.json"
+}

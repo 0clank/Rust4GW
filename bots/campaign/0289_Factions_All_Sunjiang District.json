@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Sunjiang District",
+	"note": "Mission",
+	"bot": "../missions/factions/sunjiang_district.json"
+}
