@@ -4,8 +4,8 @@
   "deaths": 0
  },
  "four-skills": {
-  "seconds": 47.6,
-  "deaths": 0.6
+  "seconds": 43.8,
+  "deaths": 0.2
  },
  "no-healers": {
   "seconds": 29.6,
@@ -36,11 +36,11 @@
   "deaths": 0.4
  },
  "shiro-with-three-heroes": {
-  "seconds": 77.8,
-  "deaths": 0
+  "seconds": 84.6,
+  "deaths": 0.2
  },
  "kuunavang-without-monks": {
-  "seconds": 508,
-  "deaths": 6.6
+  "seconds": 461,
+  "deaths": 5.6
  }
 }

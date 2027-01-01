@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { me } from "../account/me";
 import { useDoing } from "../account/sign-in";
 import type { Game } from "../build-editor/numbers";
-import { findings, type Run } from "../build-editor/runs";
+import type { Run } from "../build-editor/runs";
 import type { Team } from "../build-editor/team";
 import { linkToFilm } from "../cinema/link";
 import { enterContest } from "../contest/calls";
@@ -12,14 +12,13 @@ import type { Entering } from "../contest/contest";
 import { Sign } from "../site/ui";
 import { clock, count } from "../site/words";
 import type { Fight, Fought } from "./fight";
+import { whyLost } from "./lost";
 import { SEEDS, type Puzzle } from "./puzzles";
 import type { Rankings } from "./ranking";
 import { byScore, isSolved, scoreOf, type Score } from "./season";
 import { solvedIn } from "./solved";
 import { exactly, resultOf } from "./words";
 
-/** Reasons that a lost run shows. */
-const REASONS = 2;
 const MOST_NAME = 40;
 
 interface Props {
@@ -70,16 +69,13 @@ export function Result({ game, puzzle, contest, fight: { fought, isBusy, failed 
 }
 
 function OneRun({ played: { seed, isCleared, seconds, deaths }, whole, game, team, contest }: Fought["runs"][number] & { game: Game; team: Team; contest: string }) {
-  const reasons = isCleared ? [] : findings(game, team, whole).filter((it) => it.is === "bad");
   return (
     <li className={isCleared ? "is-won" : "is-lost"}>
       <b>{seed}</b>
       <span>
         {isCleared ? `Won after ${clock(seconds)}` : "Lost"}
         {isCleared && <small>{deaths === 0 ? "Nobody died" : count(deaths, "death")}</small>}
-        {reasons.slice(0, REASONS).map((it) => (
-          <small key={it.text}>{it.text}</small>
-        ))}
+        {!isCleared && whyLost(game, whole).map((it) => <small key={it}>{it}</small>)}
       </span>
       <Watch game={game} team={team} run={whole} contest={contest} />
     </li>

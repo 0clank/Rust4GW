@@ -6,7 +6,7 @@ import { frozenFileOf, type Source } from "../server/frozen";
 import { beginContests, contestWith, playForContests } from "../server/kinds";
 import { openOwn, type Store } from "../server/store/open";
 import { duel, entry, frozen, frozenFile, tournament, user } from "../server/store/tables";
-import { lastFinals, mapsFor, pageOf, raceOf, teamOfFinalist } from "../server/tournament";
+import { lastFinals, mapsFor, pageOf, raceOf, teamOfFinalist, TOURNAMENTS } from "../server/tournament";
 import type { Team } from "../src/build-editor/team";
 import type { Outcome } from "../src/leaderboard/leaderboard";
 import { mostOn } from "../src/measured/known";
@@ -28,7 +28,8 @@ const at = (time: string) => Date.parse(`2027-01-${time}:00Z`);
 const MONDAY = at("04T16:00");
 const SATURDAY = at("09T16:00");
 const simulation = (version = "v1"): Source => ({ version: async () => version, file: async (name): Promise<Packed> => ({ kind: "text/plain", tag: `"${name}"`, bytes: Buffer.from(`${name} ${version}`) }) });
-const begin = (now: number, version?: string) => beginContests(store, simulation(version), game, now);
+/** Without the puzzles, which keep simulations of their own. */
+const begin = (now: number, version?: string) => beginContests(store, simulation(version), game, now, [TOURNAMENTS]);
 const won = (seconds: number, deaths = 0): Outcome => ({ isCleared: true, seconds, deaths, left: 0 });
 
 /** So many skills of a ritualist, so that each team has one of its own. The first one is the name of how fast it is. */

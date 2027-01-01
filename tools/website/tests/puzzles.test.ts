@@ -12,6 +12,7 @@ import { warningsOf } from "../src/build-editor/rules";
 import type { Run } from "../src/build-editor/runs";
 import { newTeam, readTeam } from "../src/build-editor/team";
 import { wrongWith } from "../src/contest/rules";
+import { whyLost } from "../src/puzzles/lost";
 import { keepBest, ownBests } from "../src/puzzles/own";
 import { beatenAfter, packed, PUZZLES, puzzleAt, type Puzzle } from "../src/puzzles/puzzles";
 import { byScore, contestOf, contestWithId, isSolved, monthBefore, monthOf, outcomeOf, puzzlesIn, scoreOf, timesOf } from "../src/puzzles/season";
@@ -58,6 +59,19 @@ test("a mission is over when it is won, also if the boss of it never dies", () =
   const mission = (won: number | null) => ({ won, reward: null, lost: won ? null : { at: 90, why: "the whole party died" }, goals: [], steps: [] });
   expect(beatenAfter(alone, runWith({ died: null, mission: mission(508) }))).toBe(508);
   expect(beatenAfter(alone, runWith({ died: 30_000, mission: mission(null) }))).toBeNull();
+});
+
+test("a lost run says when and by whom, and nothing of what came after it", () => {
+  const death = (t: number, by: string, name: string | null) => ({ t, member: 0, by, skill: name === null ? 0 : skill(name).id, hits: [] });
+  const lost = (more: object) => whyLost(game, { shrines: [], mission: null, seconds: 600, error: null, looks: { every: 1, at: [], health: [], energy: [] }, members: [{}, {}], fights: [], ...more } as unknown as Run);
+  const fights = [
+    { deaths: [death(8_000, "Tahkayun Tsi", "Nine Tail Strike"), death(9_000, "Mantis Hunter", null)] },
+    { deaths: [death(10_000, "Tahkayun Tsi", "Nine Tail Strike"), death(90_000, "Mantis Hunter", null), death(91_000, "Mantis Hunter", null)] },
+  ];
+  expect(lost({ shrines: [[10_000, [0, 0]], [91_000, [0, 0]]], fights })).toEqual(["The whole party was dead after 0:10.", "Tahkayun Tsi killed 2 of 3 who died, mostly with Nine Tail Strike."]);
+  expect(lost({ shrines: [[10_000, [0, 0]]], members: [{}], fights: [{ deaths: [death(10_000, "Mantis Hunter", null)] }] })).toEqual(["You were dead after 0:10.", "Mantis Hunter did it with plain attacks."]);
+  expect(lost({ mission: { won: null, lost: { at: 75, why: "the whole party died" } } })).toEqual(["The mission was lost after 1:15, because the whole party died."]);
+  expect(lost({})).toEqual(["The boss was still alive after 10:00."]);
 });
 
 test("who wins more runs is better, then who is faster, then who has fewer deaths", () => {
