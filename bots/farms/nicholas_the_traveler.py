@@ -63,6 +63,8 @@ def run(gw, clock=time.time, database=DATABASE):
     gw.map.wait_loaded()
     if gw.map.id() in PRE_SEARING:
         raise gw.Refused("Nicholas the Traveler is not in pre-Searing Ascalon")
+    if not Path(database).exists():
+        raise gw.Refused("world/world.db is missing, which comes with the program: without it the bot knows no farms")
     with nicholas_farms.Database(database) as world:
         Errand(world, clock, gw.variant() == ANOTHER_ACCOUNT).run()
 
@@ -349,7 +351,7 @@ class Errand:
                 best = trades[0]
                 costs = [f"{amount} {name}" for name, amount in best.costs] + [f"{best.gold} gold"] * bool(best.gold)
                 return f"{best.npc} in {' or '.join(best.places)} {does} for {' and '.join(costs)}. {BRING}"
-        return f"Nobody in world/world.db has it. {BRING}"
+        return f"The database does not say who has it. {BRING}"
 
     # Nicholas
 

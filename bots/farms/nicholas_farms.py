@@ -191,7 +191,9 @@ class Database:
             kinds = areas.setdefault(area, (name, foes or USUAL_FOES, {}))[2]
             kinds[foe] = foe in droppers and fits_place(droppers[foe], (name, region, campaign), self.places)
         return [
-            (name, foes, foes * sum(kinds.values()) / len(kinds)) for name, foes, kinds in areas.values() if any(kinds.values())
+            (name, foes, foes * sum(kinds.values()) / len(kinds))
+            for name, foes, kinds in areas.values()
+            if any(kinds.values())
         ]
 
     @property
