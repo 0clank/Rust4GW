@@ -111,6 +111,12 @@ body { min-height: 100dvh; }
 .lists-of > span { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: center; gap: 9px; }
 .lists-of > span > svg { color: var(--accent); }
 .lists-of b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.puzzle-of { display: grid; place-content: center; justify-items: center; gap: 9px; height: 100%; }
+.puzzle-of .portrait { width: 42px; }
+.puzzle-of > span:last-child { display: flex; gap: 5px; }
+.puzzle-of .is-out { position: relative; display: grid; }
+.puzzle-of .is-out > .class-tile { opacity: 0.45; }
+.puzzle-of .is-out::after { content: ""; position: absolute; inset: -3px 50%; width: 2px; margin-left: -1px; background: var(--bad); rotate: 50deg; }
 .bracket-of { display: flex; align-items: stretch; justify-content: center; gap: 30px; height: 100%; padding: 13px 20px; }
 .bracket-of > span { display: flex; flex-direction: column; justify-content: space-around; }
 .bracket-of i { display: block; width: 34px; height: 7px; border-radius: 2px; background: color-mix(in oklab, var(--of) 72%, #1c1826); }

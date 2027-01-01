@@ -332,6 +332,20 @@ export const CinemaPreview = () => (
   </svg>
 );
 
+/** A boss, and somebody who may not come along. */
+export const PuzzlePreview = () => (
+  <div className="puzzle-of">
+    <Portrait file={null} sign="skull" of="elementalist" />
+    <span>
+      {["warrior", "ranger", "monk", "assassin"].map((it) => (
+        <span key={it} className={it === "monk" ? "is-out" : undefined}>
+          <ClassTile of={it} />
+        </span>
+      ))}
+    </span>
+  </div>
+);
+
 const RATED = [5, 5, 4, 4];
 export const StarsPreview = () => (
   <div className="rated">
