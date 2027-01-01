@@ -32,6 +32,8 @@ pub struct Stuff {
     /// Since it was put down the last time. For an urn: how much damage whoever carries it has taken. For a spear: how many have
     /// died near it.
     pub(crate) charge: f32,
+    /// A spear that nobody has taken yet.
+    pub(crate) strikes_party: bool,
 }
 
 /// What a bundle is good for.
@@ -72,6 +74,7 @@ impl Stuff {
             captures: None,
             name: None,
             charge: 0.0,
+            strikes_party: false,
         }
     }
 
@@ -222,6 +225,14 @@ impl Stuff {
     pub fn spear(mut self) -> Self {
         self.tool = Some(Tool::Spear);
         self.bundle()
+    }
+
+    /// Until the player has taken it for the first time, this spear strikes the party instead of its foes: once enough have died near it,
+    /// and again and again if the party stays there although it could take it.
+    // https://wiki.guildwars.com/wiki/Archemorus%27_Strike
+    pub fn strikes_party(mut self) -> Self {
+        self.strikes_party = true;
+        self
     }
 
     /// What the steps of a [`crate::mission::Mission`] call it.

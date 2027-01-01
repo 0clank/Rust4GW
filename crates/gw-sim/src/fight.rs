@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use gw_core::{Position, math, range};
+use gw_core::{ModelId, Position, math, range};
 
 use crate::ms;
 use crate::summons::CalledAlly;
@@ -1165,6 +1165,10 @@ pub enum Against {
     NoCreature(&'static str),
     /// One of these creatures, by the name the wiki has for them.
     Creature(&'static str),
+    /// This foe, by its number in the game.
+    Model(ModelId),
+    /// Everybody but this foe.
+    OtherThan(ModelId),
     Has(SkillKind),
     /// Somebody of the other side is this close.
     NearEnemy(f32),
@@ -1295,6 +1299,13 @@ pub enum Does {
     RemoveHexOf(gw_core::Profession),
     /// This happens at the same place, later.
     Later(Duration, Vec<Deed>),
+    /// These happen to everybody whom the deed is for now, but to one after the other: to the first one after a time, and then to one
+    /// more every so often. Chance says in which order.
+    InTurn {
+        deeds: Vec<Deed>,
+        after: Duration,
+        every: Duration,
+    },
     Summon(Spirit),
     /// An ally that fights with its own skills appears beside the target, and is gone when its time is over.
     CallAlly(CalledAlly),

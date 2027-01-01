@@ -1,5 +1,5 @@
-//! Skills that only Shiro Tagachi and Kuunavang have. Each is read as a whole. What the wiki leaves open comes from the recordings
-//! of Imperial Sanctum and Unwaking Waters.
+//! Skills that only Shiro Tagachi, Kuunavang and Zhu Hanuku have. Each is read as a whole. What the wiki leaves open comes from the
+//! recordings of Imperial Sanctum, Unwaking Waters and Boreas Seabed.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -18,6 +18,7 @@ const RIPOSTING_SHADOWS: &str = "Riposting Shadows";
 const MEDITATION: &str = "Meditation of the Reaper";
 const ECHOING_BANISHMENT: &str = "Echoing Banishment";
 const DARK_CHAIN_LIGHTNING: &str = "Dark Chain Lightning";
+const JADE_FURY: &str = "Jade Fury";
 /// "Similar to Shiro's other skills, the descriptions do not mention that this skill cannot be disabled" is on the page of each.
 /// Hard mode does not change them either: there he used Battle Scars again after 11.4 to 13.2 s and Riposting Shadows after 11.3 s,
 /// and in normal mode after 11.2 to 13.6 s and 11.0 s.
@@ -51,6 +52,13 @@ const KNOCKS_DOWN: Duration = Duration::from_secs(2);
 /// How far from the first one the others are, and from the target the creatures. Neither is on the wiki. It is the number of the
 /// game for these skills, and of 26 recorded blows of lightning all were within 477 of the first.
 const AROUND_TARGET: f32 = 468.0;
+
+/// The number of the game for Jade Fury. In the recording it hit 19 at once, up to 1,413 away, and nobody at 1,502 and farther.
+const FURY_REACH: f32 = 1_400.0;
+/// Recorded: the second blow fell on the first of them 2.0 s after the spell, and then on one more every 0.5 s, in no order that could
+/// be seen. Each got it once and was knocked down for 2 s.
+const FURY_FALLS: Duration = Duration::from_secs(2);
+const FURY_GOES_ON: Duration = Duration::from_millis(500);
 
 /// How long after the spell the creatures of the dragon come. Recorded, the first four had the effect 0.9 s after it.
 const CREATURES_COME: Duration = Duration::from_millis(900);
@@ -148,6 +156,24 @@ impl Reader<'_> {
                     struck: Vec::new(),
                 };
                 self.does_now(goes_on, To::Target);
+            }
+            // "All foes in the area take 50 damage, are knocked down, and then take an additional 150 damage"
+            JADE_FURY => {
+                let (wave, blow) = (points(0)?, points(2)?);
+                let all = To::FoesNear {
+                    range: FURY_REACH,
+                    most: None,
+                };
+                self.does_now(Does::Damage(wave, None), all);
+                let blows = Does::InTurn {
+                    deeds: vec![
+                        Deed::new(Does::Damage(blow, None), To::Target),
+                        Deed::new(Does::KnockDown(KNOCKS_DOWN), To::Target),
+                    ],
+                    after: FURY_FALLS,
+                    every: FURY_GOES_ON,
+                };
+                self.does_now(blows, all);
             }
             // "If Kuunavang is in casting range when this creature dies, Kuunavang is healed": she uses it on herself, so she is dead then
             "Renewing Corruption" => {
@@ -264,6 +290,15 @@ mod tests {
             (
                 "Dark Chain Lightning",
                 vec!["Damage(300,", "KnockDown(2s)", "fades: 30", "more: 9"],
+            ),
+            (
+                "Jade Fury",
+                vec![
+                    "Damage(50, None), to: FoesNear { range: 1400.0",
+                    "Damage(150,",
+                    "KnockDown(2s)",
+                    "after: 2s, every: 500ms",
+                ],
             ),
             (
                 "Renewing Corruption",

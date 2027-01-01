@@ -194,7 +194,7 @@ impl World {
         let Some(mission) = self.goals.mission.clone() else {
             return;
         };
-        if !self.map.loaded || self.defeated {
+        if !self.map.loaded || self.defeated && !self.may_raise_party(&mission) {
             return;
         }
         if self.goals.is_won {
@@ -231,6 +231,13 @@ impl World {
         self.fly();
         self.follow_holder();
         self.walk_ahead();
+    }
+
+    /// A lost party is not the end yet if a step that is still to come makes it stand up.
+    fn may_raise_party(&self, mission: &Mission) -> bool {
+        let raises = |step: &Step| step.does.iter().any(|it| matches!(it, Do::RaiseParty));
+        let mut steps = mission.steps.iter().zip(&self.goals.happened);
+        steps.any(|(step, has_happened)| !has_happened && raises(step))
     }
 
     /// Whoever is not there yet is not dead.
@@ -333,7 +340,10 @@ impl World {
             }),
             Do::EndGround(skill) => self.goals.ended_ground.push(*skill),
             Do::BeginGround(skill) => self.goals.ended_ground.retain(|it| it != skill),
-            Do::Free(thing) => self.goals.free.push(thing.clone()),
+            Do::Free(thing) => {
+                self.goals.free.push(thing.clone());
+                self.can_be_taken(thing);
+            }
             Do::Refill { team, every, most } => {
                 let next = self.now + *every;
                 self.goals.refills.push(Refill {
@@ -431,6 +441,7 @@ impl World {
                 plane,
                 keeps_minions,
             } => self.bring_party(*to, *plane, *keeps_minions),
+            Do::RaiseParty => self.raise_party(),
             Do::Cinematic(time) => self.play_cinematic(*time),
             Do::Win => {
                 self.goals.is_won = true;
@@ -780,6 +791,20 @@ impl World {
                 *stays = place;
             }
         }
+    }
+
+    /// Nobody of them comes back with less than all health and energy, as at a shrine.
+    // https://wiki.guildwars.com/wiki/Boreas_Seabed: "the party will be resurrected after the mid-mission cinematic"
+    fn raise_party(&mut self) {
+        for index in 0..self.party_size().min(self.units.len()) {
+            if self.units[index].agent.is_dead() {
+                self.revive(index);
+                let unit = &mut self.units[index];
+                unit.health = unit.max_health as f32;
+                unit.energy = unit.most_energy();
+            }
+        }
+        (self.defeated, self.defeat_at) = (false, None);
     }
 
     /// Spirits and minions were gone in a recording of Unwaking Waters, and stayed where they were in one of Raisu Palace.

@@ -1,5 +1,5 @@
-//! Rules that only skills of Shiro Tagachi and Kuunavang need. All numbers are worked out by hand from the pages of their skills on
-//! <https://wiki.guildwars.com>, or come from the recordings of Imperial Sanctum and Unwaking Waters.
+//! Rules that only skills of Shiro Tagachi, Kuunavang and Zhu Hanuku need. All numbers are worked out by hand from the pages of their
+//! skills on <https://wiki.guildwars.com>, or come from the recordings of Imperial Sanctum, Unwaking Waters and Boreas Seabed.
 
 #![allow(clippy::unwrap_used)]
 
@@ -292,6 +292,42 @@ fn lightning_goes_to_the_nearest_around_the_first_and_fades() {
     wait(&sim, 6_000);
     let hits: Vec<_> = (0..4).map(|foe| taken_from(&sim, foe)).collect();
     assert_eq!(hits, [vec![300.0], vec![240.0], vec![270.0], vec![]]);
+}
+
+/// https://wiki.guildwars.com/wiki/Jade_Fury: "All foes in the area take 50 damage, are knocked down, and then take an additional 150
+/// damage". Recorded: the 150 fell on one after the other, every 0.5 s, and on each of them once.
+#[test]
+fn jade_fury_strikes_everybody_at_once_and_then_one_after_the_other() {
+    let all = To::FoesNear {
+        range: 1_400.0,
+        most: None,
+    };
+    let blows = Does::InTurn {
+        deeds: vec![Deed::new(damage(150), To::Target)],
+        after: ms(2_000),
+        every: ms(500),
+    };
+    let deeds = [Deed::new(damage(50), all), Deed::new(blows, all)];
+    let fury = skill(1, SkillKind::Spell, Aim::Own, deeds);
+    let foes = [idle(500.0), idle(900.0), idle(1_300.0), idle(1_500.0)];
+    let sim = start(foes, player(unarmed(), [fury]));
+    let second = |sim: &Sim| {
+        (0..3)
+            .filter(|&it| taken_from(sim, it) == [50.0, 150.0])
+            .count()
+    };
+    use_on(&sim, 1, 0);
+    wait(&sim, 1_900);
+    for foe in 0..3 {
+        assert_eq!(taken_from(&sim, foe), [50.0]);
+    }
+    for struck in 1..=3 {
+        wait(&sim, if struck == 1 { 200 } else { 500 });
+        assert_eq!(second(&sim), struck);
+    }
+    wait(&sim, 5_000);
+    assert_eq!(second(&sim), 3);
+    assert!(taken_from(&sim, 3).is_empty());
 }
 
 /// Recorded: Dark Chain Lightning did its damage, and nobody was struck with a weapon too.

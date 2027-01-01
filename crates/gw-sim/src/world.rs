@@ -463,6 +463,8 @@ pub struct World {
     tolls: Vec<morale::Toll>,
     /// A Spear of Archemorus on the ground is full, and strikes the next foe.
     spear_waits: bool,
+    /// When one that nobody has taken yet strikes the party, if it is still near.
+    spear_strikes_at: Option<Duration>,
     /// Killed foes are counted here.
     is_vanquish: bool,
     killed: u32,
@@ -983,6 +985,7 @@ impl World {
             hard_mode: scenario.hard_mode,
             tolls: Vec::new(),
             spear_waits: false,
+            spear_strikes_at: None,
             is_vanquish: false,
             killed: 0,
             defeat_at: None,

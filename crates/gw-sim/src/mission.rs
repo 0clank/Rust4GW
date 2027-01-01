@@ -138,6 +138,8 @@ pub enum Do {
         plane: u32,
         keeps_minions: bool,
     },
+    /// The dead of the party stand up where they are, also if all of them are dead.
+    RaiseParty,
     Cinematic(Duration),
     Win,
     Fail,

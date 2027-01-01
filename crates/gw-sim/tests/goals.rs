@@ -169,6 +169,31 @@ fn a_mission_without_a_party_is_lost_and_not_won_later() {
     assert!(when(&sim, &Happened::Won).is_none());
 }
 
+/// https://wiki.guildwars.com/wiki/Boreas_Seabed: a party that is wiped in the third fight, while its foes die too, is resurrected after
+/// the cutscene
+#[test]
+fn a_dead_party_stands_up_if_its_last_foes_died_too() {
+    let raises = Step::new("raises")
+        .needs(If::Dead(text("Argo")))
+        .later(ms(2_700))
+        .does(Do::RaiseParty);
+    let map = field(Mission::new().step(raises)).foe(foe(3_000.0).named("Argo"));
+    let sim = start(map);
+    sim.world(|world| world.kill_party());
+    wait(&sim, 2.0);
+    kill_all(&sim, "Argo");
+    wait(&sim, 2.0);
+    assert!(session(&sim).player().unwrap().is_dead());
+    wait(&sim, 1.0);
+    assert_eq!(session(&sim).player().unwrap().health, 1.0);
+    // It is a party like any other again
+    wait(&sim, 5.0);
+    assert!(!session(&sim).party().unwrap().defeated);
+    sim.world(|world| world.kill_party());
+    wait(&sim, 3.0);
+    assert!(session(&sim).party().unwrap().defeated);
+}
+
 /// https://wiki.guildwars.com/wiki/Unwaking_Waters: "the first gate opens when she reaches 75% health, the second at 50%"
 #[test]
 fn gates_open_as_the_boss_loses_health() {
@@ -1394,46 +1419,115 @@ fn points(sim: &Sim, name: &str) -> f32 {
     (called(sim, name)[0].health * 1_000.0).round()
 }
 
-/// https://wiki.guildwars.com/wiki/Spear_of_Archemorus_(skill): 10, 25 and 55 points at the first three levels, for foes nearby. That each
-/// death is one level is a guess.
+fn kill_new(sim: &Sim, count: usize, x: f32) {
+    for _ in 0..count {
+        sim.world(|world| world.add_foe(foe(x).named("new")));
+    }
+    kill_all(sim, "new");
+    wait(sim, 0.5);
+}
+
+fn drop_it(sim: &Sim) {
+    session(sim).send(Command::DropBundle).unwrap();
+}
+
+/// https://wiki.guildwars.com/wiki/Spear_of_Archemorus_(skill): 25 points at the second level, and 300 at the sixth, for foes nearby. In a
+/// recording of Boreas Seabed two deaths made a level, those 873 away did count, and those 1,028 away did not. The effect of the fifth
+/// level stayed although many more died
 #[test]
-fn deaths_near_the_spear_make_it_stronger_until_it_is_put_down() {
+fn two_deaths_near_the_spear_make_it_stronger_until_it_is_put_down() {
     let (place, spear) = spear_at(100.0);
     let map = Map::explorable(HERE, at(0.0))
         .item(place, spear)
-        .foe(foe(200.0).named("near"))
-        .foe(foe(210.0).named("near"))
-        .foe(foe(900.0).named("far"))
         .foe(foe(300.0).health(1_000).named("hurt"))
         .foe(foe(500.0).health(1_000).named("safe"));
     let sim = start(map);
+    // On the ground too
+    kill_new(&sim, 1, 900.0);
     pick_up(&sim);
     assert!(holds(&sim) && has(&sim, 966));
-    kill_all(&sim, "far");
-    wait(&sim, 1.0);
+    kill_new(&sim, 3, 1_140.0);
     assert!(has(&sim, 966));
-    kill_all(&sim, "near");
-    wait(&sim, 1.0);
-    assert!(has(&sim, 968) && !has(&sim, 966));
-    session(&sim).send(Command::DropBundle).unwrap();
+    kill_new(&sim, 1, 960.0);
+    assert!(has(&sim, 967) && !has(&sim, 966));
+    drop_it(&sim);
     wait(&sim, 0.5);
-    assert!(!has(&sim, 968));
+    assert!(!has(&sim, 967));
     assert_eq!(points(&sim, "hurt"), 1_000.0);
     wait(&sim, 1.0);
-    assert_eq!(points(&sim, "hurt"), 945.0);
+    assert_eq!(points(&sim, "hurt"), 975.0);
     assert_eq!(points(&sim, "safe"), 1_000.0);
-    // The new one begins at the first level. The sixth one has no effect that can be seen
+    // The new one begins at the first level
     pick_up(&sim);
     assert!(has(&sim, 966));
-    for _ in 0..5 {
-        sim.world(|world| world.add_foe(foe(120.0).named("more")));
-    }
-    kill_all(&sim, "more");
-    wait(&sim, 1.0);
-    assert!(holds(&sim) && (966..=970).all(|it| !has(&sim, it)));
-    session(&sim).send(Command::DropBundle).unwrap();
+    kill_new(&sim, 8, 400.0);
+    assert!(has(&sim, 970));
+    kill_new(&sim, 2, 400.0);
+    assert!(has(&sim, 970));
+    drop_it(&sim);
     wait(&sim, 1.5);
-    assert_eq!(points(&sim, "hurt"), 645.0);
+    assert_eq!(points(&sim, "hurt"), 675.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Zhu_Hanuku: from 450 points at the first level to 1,900 at the fifth
+#[test]
+fn the_spear_hurts_zhu_hanuku_far_more_than_others() {
+    let (place, spear) = spear_at(100.0);
+    let zhu = foe(200.0).health(6_720).model(ModelId(3148));
+    let map = Map::explorable(HERE, at(0.0))
+        .item(place, spear)
+        .foe(zhu.named("Zhu Hanuku"))
+        .foe(foe(200.0).health(1_000).named("other"));
+    let sim = start(map);
+    let left = || (called(&sim, "Zhu Hanuku")[0].health * 6_720.0).round();
+    pick_up(&sim);
+    drop_it(&sim);
+    wait(&sim, 1.5);
+    assert_eq!(left(), 6_270.0);
+    assert_eq!(points(&sim, "other"), 990.0);
+    pick_up(&sim);
+    kill_new(&sim, 8, 400.0);
+    drop_it(&sim);
+    wait(&sim, 1.5);
+    assert_eq!(left(), 4_370.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Archemorus%27_Strike: 300 points and a knock down for the party, once enough have died near the spear
+/// before the party has it, and again and again if it lingers there without taking it
+#[test]
+fn a_spear_that_nobody_has_taken_yet_strikes_the_party() {
+    let (place, spear) = spear_at(100.0);
+    let free = Step::new("free")
+        .needs(If::Passed(ms(20_000)))
+        .does(Do::Free(text("the spear")));
+    let mission = Mission::new()
+        .thing(place, 0, spear.named("the spear").strikes_party())
+        .step(free);
+    let sim = start(field(mission).foe(foe(200.0).health(1_000).named("safe")));
+    let me = session(&sim).player().unwrap().id;
+    let struck = || {
+        let log = sim.log().into_iter();
+        let hurt = log.filter(
+            |it| matches!(it.what, Happened::Hurt { target, points: 300.0, .. } if target == me),
+        );
+        hurt.count()
+    };
+    kill_new(&sim, 9, 500.0);
+    assert_eq!(struck(), 0);
+    kill_new(&sim, 1, 500.0);
+    assert_eq!(struck(), 1);
+    assert!(session(&sim).player().unwrap().is_knocked_down());
+    assert_eq!(points(&sim, "safe"), 1_000.0);
+    // Free after 20 s
+    wait(&sim, 28.0);
+    assert_eq!(struck(), 1);
+    wait(&sim, 30.0);
+    assert_eq!(struck(), 2);
+    // Whoever has had it is safe
+    pick_up(&sim);
+    drop_it(&sim);
+    wait(&sim, 60.0);
+    assert_eq!(struck(), 2);
 }
 
 /// The same page: the sixth level has 300 points and knocks down.
@@ -1451,12 +1545,10 @@ fn a_full_spear_on_the_ground_strikes_the_next_foe_by_itself() {
         .foe("first", foe(250.0).health(1_000))
         .foe("second", foe(260.0).health(1_000));
     let (place, spear) = spear_at(100.0);
-    let weak = (0..5).map(|it| foe(150.0 + 10.0 * it as f32).named("weak"));
-    let map = field(mission).item(place, spear);
-    let sim = start(weak.fold(map, Map::foe));
+    let sim = start(field(mission).item(place, spear));
     wait(&sim, 1.0);
-    kill_all(&sim, "weak");
-    wait(&sim, 10.5);
+    kill_new(&sim, 10, 150.0);
+    wait(&sim, 10.0);
     assert_eq!(points(&sim, "first"), 700.0);
     assert!(called(&sim, "first")[0].is_knocked_down());
     wait(&sim, 7.0);

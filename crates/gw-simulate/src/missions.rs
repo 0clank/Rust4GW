@@ -97,6 +97,9 @@ struct Thing {
     model: u32,
     at: Place,
     is: ThingIs,
+    /// As long as nobody has had it, see [`Stuff::strikes_party`].
+    #[serde(default)]
+    strikes_party: bool,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -111,6 +114,10 @@ enum ThingIs {
 impl Thing {
     fn read(&self) -> Stuff {
         let stuff = Stuff::new(ModelId(self.model)).named(&self.name);
+        let stuff = match self.strikes_party {
+            true => stuff.strikes_party(),
+            false => stuff,
+        };
         match self.is {
             ThingIs::Urn => stuff.urn(),
             ThingIs::Spear => stuff.spear(),
@@ -631,6 +638,8 @@ enum Deed {
     Bring(Place),
     /// The spirits and minions of the party stay where they are.
     BringAhead(Place),
+    /// The dead of the party live again, also if all of them are dead.
+    RaiseParty,
     Cinematic(f32),
     Win,
     Fail,
@@ -708,6 +717,7 @@ impl Deed {
                 plane: place.plane(),
                 keeps_minions: matches!(self, Self::BringAhead(_)),
             },
+            Self::RaiseParty => Do::RaiseParty,
             Self::Cinematic(time) => Do::Cinematic(Duration::from_secs_f32(*time)),
             Self::Win => Do::Win,
             Self::Fail => Do::Fail,

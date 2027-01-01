@@ -2365,6 +2365,8 @@ impl World {
                 .any(|it| it.spirit.is_some() && it.is_up() && it.distance_to(unit) <= range),
             Against::NotHexed => !has_kind(SkillKind::Hex),
             Against::Spirit => unit.spirit.is_some(),
+            Against::Model(model) => unit.agent.model == model,
+            Against::OtherThan(model) => unit.agent.model != model,
             Against::Character(profession) => unit.is_character_of(profession),
             Against::NoSpirit => unit.spirit.is_none(),
             Against::Minion => unit.minion.as_ref().is_some_and(|it| !it.is_pet),
@@ -2676,6 +2678,27 @@ impl World {
                     cause: by.cause,
                     deeds: deeds.clone(),
                 }),
+                Does::InTurn {
+                    deeds,
+                    after,
+                    every,
+                } => {
+                    let mut those = self.those(by, target, at, deed.to);
+                    let mut time = self.now + *after;
+                    while !those.is_empty() {
+                        let place = (self.dice.roll() * those.len() as f32) as usize;
+                        let one = those.swap_remove(place.min(those.len() - 1));
+                        self.pending.push(Pending {
+                            at: time,
+                            place: self.units[one].agent.position,
+                            target: Some(self.units[one].id()),
+                            by: self.units[by.index].id(),
+                            cause: by.cause,
+                            deeds: deeds.clone(),
+                        });
+                        time += *every;
+                    }
+                }
                 Does::OneOf(all) => {
                     let place = (self.dice.roll() * all.len() as f32) as usize;
                     if let Some(deed) = all.get(place.min(all.len().saturating_sub(1))) {
@@ -3664,6 +3687,7 @@ impl World {
             | Does::Place(_)
             | Does::Lay(_)
             | Does::Later(..)
+            | Does::InTurn { .. }
             | Does::OneOf(_)
             | Does::All(_)
             | Does::Summon(_)

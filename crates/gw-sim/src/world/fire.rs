@@ -24,7 +24,7 @@ const NEARLY_DEAD: f32 = 0.25;
 
 impl World {
     /// The player takes this in both hands.
-    pub(super) fn take_in_hands(&mut self, bundle: Stuff) {
+    pub(super) fn take_in_hands(&mut self, mut bundle: Stuff) {
         let began = self.now - self.arrived_at;
         let holds_staff = bundle.tool == Some(Tool::FlameStaff);
         let player = &mut self.units[0];
@@ -40,6 +40,7 @@ impl World {
         if let Some(name) = &bundle.name {
             self.goals.takes(name.clone());
         }
+        bundle.strikes_party = false;
         player.bundle = Some(bundle);
         self.show_carried();
     }
