@@ -58,11 +58,17 @@
 					"pass_others": true
 				},
 				{
-					"name": "Kill the Kraken Spawn around the place of Zhu Hanuku, and then him",
-					"way": [[1555, -2019], [3067, -2043], [4374, -2882], [5257, -2685]],
+					"name": "To the place of Zhu Hanuku",
+					"way": [[1555, -2019], [3067, -2043], [4374, -2882]],
+					"reach": [4374, -2882],
+					"carry": {"model": 6102, "waits": 0},
+					"pass_others": true
+				},
+				{
+					"name": "Kill the Kraken Spawn around it, and Zhu Hanuku, who only comes then",
+					"way": [[5257, -3000]],
 					"dead": [{"model": 3148}],
 					"carry": {"model": 6102, "waits": 0, "put_down_beside": {"model": 3148}},
-					"pass_others": true,
 					"first": [{"model": 3148}]
 				}
 			]

@@ -43,6 +43,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Sunjiang District | normal | won in 60 of 60 runs, after about 6:42 | not yet |
 | Arborstone | hard | won in 252 of 260 runs, after about 11:40 | 12:36, by hand |
 | Arborstone | normal | won in 60 of 60 runs, after about 10:09 | not yet |
+| Boreas Seabed | hard | won in 194 of 200 runs, after about 6:22 | 6:40, by hand |
+| Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -206,8 +208,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
   the simulation it is about a minute faster. It goes around Shiro, who stands in the middle until the end and cannot be hurt. Before the ten foes
   in the east it waits 6 s for the heroes and minions, attacks the Afflicted Monks first, and leads Master Togo and Mhenlo out of their Ray of Judgment
   (`lead_out`). 10 of the 16 lost runs ended there. The Spear of Archemorus and the Urn of Saint Viktor lie at the start. The wiki calls them "boosts only", and the
-  bot leaves them there: all they do comes when they are put down, and the action `mission` does not do that
-  in a fight.
+  bot leaves them there: all they do comes when they are put down, and no foe there is hurt as much by it as Zhu Hanuku in Boreas Seabed.
 - **Arborstone**: Danika opens the door of the cathedral with a spell of 10 s, Blood of zu Heltzer, which foes can interrupt. Five groups of guardians
   stand around the Urn of Saint Viktor, and nobody can take it while one of them lives. Once it is taken a cutscene shuts Mhenlo out, the door closes, three
   ways out open, the stones in the cathedral wake up, and rocks fall on some stairs and bridges, and now and then anywhere. From then on Danika only follows
@@ -216,6 +217,14 @@ The wiki does not say what happens to skills that were recharging. Here they are
   nobody has to have it in the end. The bot carries it all the way, because Danika would else stay where it was put down, and run 22,000 alone after the
   death of the Judge, which takes more than a minute. It takes the middle way out, as the recording did, and kills the Judge last. All 8 lost runs ended in the
   first two minutes, where up to ten foes come at once on the way down from the bridge.
+- **Boreas Seabed**: the entrance opens after 39 s. Three clans of the Luxons then come out of their gates, each once the last one is dead: the Crab, the
+  Serpent and the Turtle. A cutscene brings the party to the middle and raises its dead, the way to the east opens, and about 10 s later the Spear of
+  Archemorus on its pedestal can be taken. It gets a level for every two deaths near it. Zhu Hanuku only comes once the five Kraken Spawn around his place
+  are dead, and the party is moved 2,480 away from him then. The mission is won with his death. Nobody needs the spear for that. The bot takes it all the
+  same, and leaves foes alone that are not in the way. It puts the spear down beside Zhu Hanuku, which takes 1,900 of his 6,720 points at the fifth level,
+  takes the new one and puts it down again, for 450 each time. So he dies in about 10 s instead of 25 s, and the mission is won 8 s earlier than without
+  the spear. All 6 lost runs ended against the Turtle clan, most of all through Argo, so the bot attacks Argo first. Around the place of Zhu Hanuku it
+  kills everybody: when it left those alone that did not come near, one of the five sometimes lived, and he never came.
 
 ## What is still missing
 
@@ -227,6 +236,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
 - In Sunjiang District, that the cutscene needs the Shiro'ken of all four rifts dead, where four of the eight Constructs stand, and how far the poisoned
   water goes around the hill in the north, are guesses. Its `sources` and `ground_effect_place` name them.
+- In Boreas Seabed, why the gate of the Turtle clan opens 15 s later than that of the Serpent clan, and when exactly the spear can be taken, here 10 s after
+  the cutscene, are guesses. Its `sources` name them. That a new spear is there as soon as one is put down is from the wiki, and nobody has tried it with
+  the bot.
 - Of the Spear of Archemorus nobody has written down how long after it was put down it strikes, here 1 s, for how long it knocks down, here 2 s, how often
   it strikes a party that does not take it, here every 30 s, and what its levels 2 to 4 do to Zhu Hanuku. No recording has shown it being put down.
 - In Arborstone, most foes and falling rocks on the ways out in the north and the south. Nobody has recorded these ways. With the foes that are known they
