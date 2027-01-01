@@ -285,6 +285,31 @@ fn foes_who_fight_somebody_who_has_to_live_are_fought_wherever_they_are() {
     assert_eq!(others_left(fight(), guards_togo()), 0);
 }
 
+/// In Arborstone the player stood on a bridge and walked to and fro towards a foe below it, while Danika died in another fight.
+#[test]
+fn somebody_who_has_to_live_does_not_fight_alone_while_the_player_gets_nowhere() {
+    let mut lines = vec!["#".repeat(40); 30];
+    // From y = 600 to 800 there is a wall, open only at its end
+    lines[26] = format!("{}##", ".".repeat(38));
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let map = Map::explorable(FIELD, at(500.0, 500.0)).ground(Ground::drawn(&lines));
+    let behind_wall = Foe::at(500.0, 1_950.0).damage(1).moves(Moves::Never);
+    let at_togo = Foe::at(2_600.0, 500.0).damage(1).model(BOSS);
+    let map = map
+        .mission(Mission::new().step(wins(If::Dead("boss".to_owned()))))
+        .foe(behind_wall)
+        .foe(at_togo.named("boss"))
+        .ally(togo(at(2_500.0, 500.0)).stays());
+    let goal = MissionGoal {
+        passes_others: false,
+        ..guards_togo()
+    };
+    let sim = once_reached(map, goal);
+    let died = when(&sim, |it| matches!(it, Happened::Died(_)));
+    // It takes some seconds to get there and some more to kill it, and it was 79 s before
+    assert!(died.is_some_and(|at| at < ms(20_000)), "{died:?}");
+}
+
 /// https://wiki.guildwars.com/wiki/Zen_Daijun: the mission is lost if Master Togo dies, so the party does not leave him behind
 #[test]
 fn the_party_waits_for_somebody_who_has_to_live() {

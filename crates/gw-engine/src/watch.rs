@@ -219,6 +219,7 @@ fn patiently<T>(session: &Session, read: impl Fn() -> Result<T>) -> Result<T> {
 
 /// Points around a point, in another of eight directions each time.
 // GWA2.au3: MoveRadial
+#[derive(Clone, Copy)]
 pub(crate) struct Around {
     direction: u8,
 }

@@ -5,12 +5,12 @@ use std::time::Duration;
 use gw_core::{Agent, Command, Error, Position, Result, Session, range};
 
 use crate::Ended;
-use crate::combat::{FightOptions, Fighter};
+use crate::combat::{FightOptions, Fighter, is_living_foe};
 use crate::loot::{Looter, visit_chest};
 use crate::stuck::{StuckDetector, UNSTUCK_LIMIT, get_unstuck};
 use crate::survival::{call_heroes_back, is_wiped};
 use crate::targets::{Path, nearest_enemy};
-use crate::watch::{self, Around, Halt, Watch, finish};
+use crate::watch::{self, Around, Halt, View, Watch, finish};
 
 /// How to go to a point without fighting.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,8 +38,10 @@ impl Default for MoveOptions {
 pub fn move_to(session: &Session, to: Position, options: &MoveOptions) -> Result<Ended> {
     finish((|| {
         let watch = Watch::start(session)?;
-        match walk(&watch, to, options, &mut Around::new(session))? {
-            Walk::Arrived => Ok(Ended::Done),
+        match walk(&watch, to, options, &mut Around::new(session), &|| {
+            Ok(false)
+        })? {
+            Walk::Arrived | Walk::Over => Ok(Ended::Done),
             Walk::TimeLimit => Ok(Ended::TimeLimit),
             Walk::Died => Err(Error::Failed("the player died on the way".into()).into()),
             Walk::Blocked => Err(stuck_on_the_way_to(to).into()),
@@ -59,6 +61,8 @@ enum Walk {
     TimeLimit,
     Died,
     Blocked,
+    /// There is no need to go there any more.
+    Over,
 }
 
 const STEP_PAUSE: Duration = Duration::from_millis(100);
@@ -74,6 +78,7 @@ fn walk(
     to: Position,
     options: &MoveOptions,
     around: &mut Around,
+    is_over: &dyn Fn() -> watch::Result<bool>,
 ) -> watch::Result<Walk> {
     let session = watch.session;
     let start = session.now();
@@ -82,6 +87,9 @@ fn walk(
     while watch.me()?.position.distance_to(to) > precision {
         if session.now().saturating_sub(start) > options.timeout {
             return Ok(Walk::TimeLimit);
+        }
+        if is_over()? {
+            return Ok(Walk::Over);
         }
         watch.send(Command::Move(to))?;
         session.sleep_with_ping(STEP_PAUSE)?;
@@ -102,13 +110,15 @@ fn walk(
     Ok(Walk::Arrived)
 }
 
-/// Goes towards a foe, but not so close that it notices the player.
-// Utils.au3: GetAlmostInRangeOfAgent
+/// Goes towards a foe, but not so close that it notices the player. Stops once the foe is dead or `is_over` is true: the way is a
+/// straight line, and a foe below a bridge could keep the player busy for the whole time of a fight.
+// Utils.au3: GetAlmostInRangeOfAgent, which always goes to the end
 pub(crate) fn approach(
     watch: &Watch,
     target: &Agent,
     timeout: Duration,
     around: &mut Around,
+    is_over: &dyn Fn(&View) -> bool,
 ) -> watch::Result<()> {
     let me = watch.me()?.position;
     let distance = me.distance_to(target.position);
@@ -124,8 +134,13 @@ pub(crate) fn approach(
         timeout,
         ..MoveOptions::default()
     };
+    let is_over = || {
+        let view = watch.look()?;
+        let foe = view.agents.iter().find(|agent| agent.id == target.id);
+        Ok(!foe.is_some_and(is_living_foe) || is_over(&view))
+    };
     // Whatever stopped it, the caller looks at the player and the foe again
-    walk(watch, to, &options, around).map(|_| ())
+    walk(watch, to, &options, around, &is_over).map(|_| ())
 }
 
 const WALK_PAUSE: Duration = Duration::from_millis(250);
@@ -180,7 +195,8 @@ pub(crate) fn walk_fighting(
             .filter(|target| target.distance_to(&view.me) < options.range);
         if let Some(target) = target {
             if options.approach_first {
-                approach(watch, target, options.timeout, &mut around)?;
+                let is_over = |view: &View| fighter.ends_early(view);
+                approach(watch, target, options.timeout, &mut around, &is_over)?;
             }
             let fought = match looter.as_deref_mut() {
                 Some(looter) => looter.fight(&mut fighter, watch, options, leash),

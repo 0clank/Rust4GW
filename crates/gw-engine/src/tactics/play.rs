@@ -241,7 +241,11 @@ impl Fighter<'_> {
         let mut skills = watch.read(|| Skills::read(session, book, &bar))?;
         let mut known = bar;
         let left = end.saturating_sub(session.now());
-        approach(watch, target, left, &mut self.around)?;
+        let mut around = self.around;
+        approach(watch, target, left, &mut around, &|view| {
+            self.ends_early(view)
+        })?;
+        self.around = around;
 
         let mut attacked: Option<(AgentId, Duration)> = None;
         let mut target = self.agent(target.id)?;

@@ -426,6 +426,22 @@ fn the_walker_leaves_what_it_cannot_walk_to() {
     assert!(player(&sim).position.distance_to(at(2_500.0, 500.0)) <= 150.0);
 }
 
+/// As with an item below the bridge that the player stands on. In Arborstone that took 12 s, in which somebody else was killed.
+#[test]
+fn the_walker_does_not_try_to_take_an_item_to_which_only_a_long_way_leads() {
+    let mut lines = vec!["#".repeat(40); 7];
+    // Above y = 1000, and open only at its end
+    lines[1] = format!("{}##", ".".repeat(38));
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let map = Map::explorable(FIELD, at(500.0, 500.0)).ground(Ground::drawn(&lines));
+    let foe = Foe::at(1_200.0, 500.0).drops(picks(1));
+    let map = map.foe(foe).item(at(1_100.0, 1_300.0), picks(1));
+    let sim = scenario(map).player(killer()).start();
+    assert_eq!(go(&Play::new(), &sim, &mut looter()), Ok(Ended::Done));
+    assert_eq!(sim.world(|world| world.carried(LOCKPICK)), 1);
+    assert_eq!(count(&sim, is_pick_up), 1);
+}
+
 #[test]
 fn the_walker_gives_up_a_chest_that_is_blocked() {
     let map = room()

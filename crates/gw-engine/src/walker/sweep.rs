@@ -616,6 +616,20 @@ impl Walker {
         foe.is_fighting() && guarded.is_some_and(|it| it.distance_to(foe) <= MEET)
     }
 
+    /// The foe nearest to somebody who has to live and fights where the player does not reach anybody, while no foe that fights is in
+    /// reach of the player. In Arborstone Danika runs ahead at times, while the player on a bridge has chosen a foe below it.
+    pub(super) fn foe_of_guarded_alone<'a>(&self, view: &'a View) -> Option<&'a Agent> {
+        let guarded = self.guarded(view)?;
+        let fight =
+            || foes_around(&view.agents, &view.me, SIGHT, None).filter(|it| it.is_fighting());
+        if view.me.is_dead() || fight().any(|foe| foe.distance_to(&view.me) <= range::SPELLCAST) {
+            return None;
+        }
+        let those =
+            fight().filter(|foe| self.is_after_guarded(view, foe) && !self.is_given_up(foe));
+        those.min_by(|a, b| a.distance_to(guarded).total_cmp(&b.distance_to(guarded)))
+    }
+
     /// Whether the one who has to live is so far behind that the player waits for it. Not while it fights: then the player goes there.
     /// Not either if it does not come along anyway.
     pub(super) fn is_guarded_behind(&self, view: &View) -> bool {

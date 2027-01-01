@@ -107,7 +107,7 @@ pub(crate) struct Fighter<'a> {
     nearest: Cell<Option<(AgentId, f32, Duration)>>,
     out_of_reach: Cell<Option<AgentId>>,
     /// Notices who has to be led out of the fire.
-    burns: Option<&'a dyn Fn(&View) -> bool>,
+    is_needed: Option<&'a dyn Fn(&View) -> bool>,
 }
 
 impl<'a> Fighter<'a> {
@@ -125,13 +125,13 @@ impl<'a> Fighter<'a> {
             is_far: None,
             nearest: Cell::new(None),
             out_of_reach: Cell::new(None),
-            burns: None,
+            is_needed: None,
         }
     }
 
-    /// Breaks the fight off too once `burns` says that somebody has to be led out of the fire.
-    pub(crate) fn unless_burning(mut self, burns: &'a dyn Fn(&View) -> bool) -> Self {
-        self.burns = Some(burns);
+    /// Breaks the fight off too once `is_needed` says that the player has to go to somebody, such as out of the fire with it.
+    pub(crate) fn unless_needed(mut self, is_needed: &'a dyn Fn(&View) -> bool) -> Self {
+        self.is_needed = Some(is_needed);
         self
     }
 
@@ -201,11 +201,18 @@ impl<'a> Fighter<'a> {
         self.was_cut_short.get()
     }
 
-    pub(crate) fn ends_early(&self, view: &View) -> bool {
-        self.notice_far(view);
-        if self.burns.is_some_and(|burns| burns(view)) {
+    /// Whether the player has to go to somebody, see [`Fighter::unless_needed`]. Then the fight is broken off.
+    pub(crate) fn is_needed(&self, view: &View) -> bool {
+        let is_needed = self.is_needed.is_some_and(|is_needed| is_needed(view));
+        if is_needed {
             self.was_cut_short.set(true);
         }
+        is_needed
+    }
+
+    pub(crate) fn ends_early(&self, view: &View) -> bool {
+        self.notice_far(view);
+        self.is_needed(view);
         self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 
@@ -323,7 +330,11 @@ impl<'a> Fighter<'a> {
         let watch = self.watch;
         let session = watch.session;
         let left = end.saturating_sub(session.now());
-        approach(watch, target, left, &mut self.around)?;
+        let mut around = self.around;
+        approach(watch, target, left, &mut around, &|view| {
+            self.ends_early(view)
+        })?;
+        self.around = around;
 
         let mut target = self.agent(target.id)?;
         // False until the game has shown its target: the command to change it may still be on its way

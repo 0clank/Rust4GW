@@ -240,7 +240,7 @@ impl Looter {
             } else {
                 place
             };
-            if self.pick_up(watch, place)? != Looted::Foes {
+            if self.pick_up(watch, place)? != Looted::Foes || fighter.is_needed(&watch.look()?) {
                 return Ok(ended);
             }
         }

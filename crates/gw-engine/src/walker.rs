@@ -9,7 +9,7 @@ mod special;
 mod stay;
 mod sweep;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
@@ -179,8 +179,12 @@ const MOST_TRIES: u32 = 9;
 const NEAR_FOE: [f32; 2] = [600.0, 300.0];
 /// So many ways are tried for that.
 const WAYS_TO_FOE: u32 = 3;
+/// Somebody who has to live fights for so long out of reach of the player, who has no foe in reach either, before the player goes there.
+const FIGHTS_ALONE: Duration = Duration::from_secs(1);
 /// This close to a waypoint is there.
 const PRECISION: f32 = 150.0;
+/// Longest way to an item, for each unit in a straight line, and [`CLOSE`] more.
+const ITEM_WALK: f32 = 2.0;
 /// Longest way to a chest, for each unit in a straight line.
 // AutoSweep.au3: AUTO_SWEEP_CHEST_WALK
 const CHEST_WALK: f32 = 1.5;
@@ -915,22 +919,32 @@ impl Walker {
         let fires = RefCell::new(std::mem::take(&mut self.fires));
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
-        let burns = |view: &View| {
+        let (alone_since, in_need) = (Cell::new(None), Cell::new(None));
+        let is_needed = |view: &View| {
             let now = watch.session.now();
-            fights.lead_out && fires.borrow_mut().look(view, now)
+            let burns = fights.lead_out && fires.borrow_mut().look(view, now);
+            let foe = self.foe_of_guarded_alone(view);
+            let foe = foe.filter(|foe| self.could_go_nearer(view, search, foe));
+            alone_since.set(foe.map(|_| alone_since.get().unwrap_or(now)));
+            let is_long = |since| now.saturating_sub(since) >= FIGHTS_ALONE;
+            in_need.set(
+                foe.filter(|_| alone_since.get().is_some_and(is_long))
+                    .map(|foe| foe.id),
+            );
+            burns || in_need.get().is_some()
         };
         let mut fighter = Fighter::new(watch, &fights)
             .until(&is_over)
             .cut_short(watch.until)
             .unless_far(&is_far)
-            .unless_burning(&burns);
+            .unless_needed(&is_needed);
         fighter.left_dead = self.left_dead.clone();
         fighter.memory = memory;
         let fought = match &mut looter {
             Some(looter) => {
                 let place = Place {
                     range: fights.range,
-                    has_foes: &|view| self.has_foes(view, search),
+                    has_foes: &|view| self.has_foes(view, search) || is_needed(view),
                     is_reached: &|me, item| self.can_pick_up(search, me, item),
                 };
                 looter.fight_at(&mut fighter, watch, &place, None)
@@ -950,9 +964,21 @@ impl Walker {
             self.lead_out(watch, who)?;
             return Ok(true);
         }
+        if let Some(foe) = in_need.get()
+            && fought.is_ok()
+        {
+            watch.session.info(format!(
+                "Going to foe {foe}: it fights somebody who has to live, and nobody else is there"
+            ));
+            self.go_nearer(watch, foe)?;
+            return Ok(true);
+        }
         if let Some(foe) = out_of_reach
             && fought.is_ok()
         {
+            watch.session.info(format!(
+                "Not getting at foe {foe} from here, walking nearer to it"
+            ));
             self.go_nearer(watch, foe)?;
             return Ok(true);
         }
@@ -1016,9 +1042,6 @@ impl Walker {
     /// Walks to a foe that is out of reach, on ways around walls and past other foes. In a fight the player only goes to its
     /// target in a straight line.
     fn go_nearer(&mut self, watch: &Watch, foe: AgentId) -> watch::Result<()> {
-        watch.session.info(format!(
-            "Not getting at foe {foe} from here, walking nearer to it"
-        ));
         let stops = Stops {
             hunted: Some(foe),
             ..Stops::default()
@@ -1044,11 +1067,19 @@ impl Walker {
         Ok(())
     }
 
-    /// Whether the player can walk to an item, and in a straight line without leaving the map.
+    /// Whether the player can walk to an item, and in a straight line without leaving the map. Not to one below the bridge that the
+    /// player stands on.
     // AutoSweep.au3: AutoSweepShouldPickItem and AutoSweepCanReach
     fn can_pick_up(&self, search: Option<&Search>, me: &Agent, item: &Agent) -> bool {
-        search.is_some_and(|search| self.cell_near(search, item).is_some())
-            && !self.leads_past_exit(me.position, item.position)
+        let is_reached = search.is_some_and(|search| {
+            let way = |agent| search.length_to(self.cell_near(search, agent)?);
+            // The way between the two is at least as long as the difference of the ways to them
+            way(item).is_some_and(|there| {
+                let longer = (there - way(me).unwrap_or(there)).abs();
+                longer <= ITEM_WALK * me.distance_to(item) + CLOSE
+            })
+        });
+        is_reached && !self.leads_past_exit(me.position, item.position)
     }
 
     /// The square of an agent, if the search has a way to it.
