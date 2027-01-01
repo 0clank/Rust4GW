@@ -91,7 +91,7 @@ impl Goals {
     /// Whether this is something of the mission that the player cannot pick up yet.
     pub fn keeps(&self, thing: &str) -> bool {
         let things = self.mission.iter().flat_map(|it| &it.things);
-        let mut names = things.filter_map(|(_, stuff)| stuff.name.as_deref());
+        let mut names = things.filter_map(|(.., stuff)| stuff.name.as_deref());
         names.any(|it| it == thing) && !self.free.iter().any(|it| it == thing)
     }
 
@@ -185,8 +185,8 @@ impl World {
                 self.goals.ended_ground.push(*skill);
             }
         }
-        for (at, stuff) in &mission.things {
-            self.drop_stuff(*at, stuff.clone(), None);
+        for (at, plane, stuff) in &mission.things {
+            self.drop_on(*at, *plane, stuff.clone());
         }
     }
 

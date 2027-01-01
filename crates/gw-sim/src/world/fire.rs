@@ -48,7 +48,7 @@ impl World {
     /// effect persists on your character when the torch is dropped."
     pub(super) fn lay_down(&mut self, index: usize) -> bool {
         let unit = &mut self.units[index];
-        let at = unit.agent.position;
+        let (at, plane) = (unit.agent.position, unit.agent.plane);
         let Some(mut bundle) = unit.bundle.take() else {
             return false;
         };
@@ -57,7 +57,7 @@ impl World {
         if bundle.tool == Some(Tool::Urn) {
             self.shield_from_urn(index, std::mem::take(&mut bundle.charge));
         }
-        self.drop_stuff(at, bundle, None);
+        self.drop_on(at, plane, bundle);
         true
     }
 

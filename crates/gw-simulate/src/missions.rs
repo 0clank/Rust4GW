@@ -7,7 +7,7 @@ use std::time::Duration;
 use gw_core::{DialogId, MapId, ModelId, Position, SkillId};
 use gw_record::world;
 use gw_sim::mission::{Do, If, Joining, Mission, Step};
-use gw_sim::{Effect, Foe, MapAlly, Moves, Npc, SimSkill};
+use gw_sim::{Effect, Foe, MapAlly, Moves, Npc, SimSkill, Stuff};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -83,7 +83,36 @@ struct File {
     people: Vec<Person>,
     #[serde(default)]
     bells: Vec<Bell>,
+    /// What lies there from the beginning, and can only be picked up once a step frees it.
+    #[serde(default)]
+    things: Vec<Thing>,
     steps: Vec<FileStep>,
+}
+
+/// Something that the player can carry in both hands.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Thing {
+    name: String,
+    model: u32,
+    at: Place,
+    is: ThingIs,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ThingIs {
+    /// It shields those around whoever puts it down, see [`Stuff::urn`].
+    Urn,
+}
+
+impl Thing {
+    fn read(&self) -> Stuff {
+        let stuff = Stuff::new(ModelId(self.model)).named(&self.name);
+        match self.is {
+            ThingIs::Urn => stuff.urn(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -246,6 +275,9 @@ struct SpecialAlly {
     /// Skills that the wiki has for it, but that it was never seen to use here.
     #[serde(default)]
     never_uses: Vec<String>,
+    /// What a step can let it use, such as a spell that opens a door. It never does so by itself.
+    #[serde(default)]
+    for_steps: Vec<String>,
     /// Only for one whom the database does not know the skills of here.
     #[serde(default)]
     fights: Option<Fights>,
@@ -460,11 +492,13 @@ enum Need {
         within: f32,
     },
     TalkedTo(String),
-    /// One of the people has used this skill to the end.
+    /// One of the people or allies has used this skill to the end since a step last told it to.
     HasUsed {
         who: String,
         skill: String,
     },
+    /// The player has had this thing in the hands.
+    Taken(String),
     Any(Vec<Need>),
 }
 
@@ -481,6 +515,13 @@ impl File {
     fn everybody(&self) -> impl Iterator<Item = &Person> {
         let with_teams = self.teams.iter().flat_map(|it| &it.people);
         self.people.iter().chain(with_teams)
+    }
+
+    /// Who has which skills that only steps let them use.
+    fn for_steps(&self) -> impl Iterator<Item = (&str, &[String])> {
+        let people = self.everybody().map(|it| (&*it.name, &*it.skills));
+        let allies = self.allies.iter();
+        people.chain(allies.map(|it| (&*it.name, &*it.for_steps)))
     }
 }
 
@@ -507,6 +548,7 @@ impl Need {
             Self::Clear { at, within } => If::Clear(at.at(), *within),
             Self::TalkedTo(name) => If::TalkedTo(name.clone()),
             Self::HasUsed { who, skill } => If::HasUsed(who.clone(), skill_in(skills, skill)),
+            Self::Taken(thing) => If::Taken(thing.clone()),
             Self::Any(all) => If::Any(all.iter().map(|it| it.read(skills)).collect()),
         }
     }
@@ -545,6 +587,10 @@ enum Deed {
     },
     /// By the number of its effect.
     EndGround(u32),
+    /// It is not there from the beginning, but from now on.
+    BeginGround(u32),
+    /// The player can pick up a thing from now on.
+    Free(String),
     Fly {
         who: String,
         way: Vec<Place>,
@@ -565,12 +611,17 @@ enum Deed {
         way: Vec<Place>,
     },
     Wake(String),
-    /// One of the people uses a skill.
+    /// One of the people or allies uses a skill, and again if it is interrupted.
     Use {
         who: String,
         skill: String,
     },
     GoAlong(String),
+    /// But only while the player carries this thing.
+    GoAlongWith {
+        who: String,
+        thing: String,
+    },
     Leave(String),
     Kill(String),
     Turn(String),
@@ -613,6 +664,8 @@ impl Deed {
                 speed: speed.map_or(SPEED, of_mode),
             },
             Self::EndGround(effect) => Do::EndGround(SkillId(*effect)),
+            Self::BeginGround(effect) => Do::BeginGround(SkillId(*effect)),
+            Self::Free(thing) => Do::Free(thing.clone()),
             Self::Fly { who, way, speed } => Do::Fly {
                 who: who.clone(),
                 way: all(way),
@@ -640,6 +693,10 @@ impl Deed {
                 skill: skill_in(skills, skill),
             },
             Self::GoAlong(who) => Do::GoAlong(who.clone()),
+            Self::GoAlongWith { who, thing } => Do::GoAlongWith {
+                who: who.clone(),
+                thing: thing.clone(),
+            },
             Self::Leave(who) => Do::Leave(who.clone()),
             Self::Kill(who) => Do::Kill(who.clone()),
             Self::Turn(who) => Do::Turn(who.clone()),
@@ -664,7 +721,7 @@ pub struct Told {
     master_below: Duration,
     expert_below: Duration,
     clock_starts: Option<String>,
-    /// What people do whom nobody fights, such as opening a door.
+    /// What people and allies only do because a step tells them to, such as opening a door.
     skills_of_people: BTreeSet<String>,
 }
 
@@ -902,7 +959,8 @@ pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
                 master_below: Duration::from_secs(rewards.master_below),
                 expert_below: Duration::from_secs(rewards.expert_below),
                 clock_starts: file.clock_starts.clone(),
-                skills_of_people: file.everybody().flat_map(|it| it.skills.clone()).collect(),
+                skills_of_people: (file.for_steps().flat_map(|(_, skills)| skills.to_vec()))
+                    .collect(),
             },
             file,
         }
@@ -959,6 +1017,10 @@ impl Loader<'_> {
                 None => foes_there.push(foe),
             }
         }
+        for thing in &file.things {
+            mission = mission.thing(thing.at.at(), thing.at.plane(), thing.read());
+        }
+        let mut skills = Skills::new();
         let mut there = Vec::new();
         for (name, ally) in allies {
             let ally = ally.named(&name);
@@ -980,6 +1042,9 @@ impl Loader<'_> {
                     }
                     for name in &is.never_uses {
                         ally = ally.never_uses(self.skill_called(name)?);
+                    }
+                    for name in &is.for_steps {
+                        ally = ally.has_for_steps(self.for_step(name, &mut skills)?);
                     }
                     ally
                 }
@@ -1050,7 +1115,6 @@ impl Loader<'_> {
         // What they do is up to the steps, so it is not missing
         let of_people = known.told.skills_of_people.iter();
         of_people.for_each(|name| drop(self.missing.remove(name)));
-        let mut skills = Skills::new();
         let people = file.people.iter();
         let people = people.map(|it| self.person(it, &mut skills));
         let people = people.collect::<Answer<_>>()?;
@@ -1087,14 +1151,18 @@ impl Loader<'_> {
         let person = person.name(&is.name).plane(is.at.plane());
         let mut person = is.speed.into_iter().fold(person, Npc::speed);
         for name in &is.skills {
-            let id = self.skill_called(name)?;
-            // All that it does is up to the steps
-            let skill = SimSkill::real(id, 0, Effect::Nothing);
-            let skill = skill.ok_or_else(|| format!("nobody knows how long {name:?} takes"))?;
-            person = person.skill(skill);
-            skills.insert(name.clone(), id);
+            person = person.skill(self.for_step(name, skills)?);
         }
         Ok(person)
+    }
+
+    /// A skill that does nothing by itself, because all that comes of it is up to the steps.
+    fn for_step(&self, name: &str, skills: &mut Skills) -> Answer<SimSkill> {
+        let id = self.skill_called(name)?;
+        let skill = SimSkill::real(id, 0, Effect::Nothing);
+        let skill = skill.ok_or_else(|| format!("nobody knows how long {name:?} takes"))?;
+        skills.insert(name.to_owned(), id);
+        Ok(skill)
     }
 
     fn skill_called(&self, name: &str) -> Answer<SkillId> {
@@ -1148,9 +1216,11 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             _ => None,
         })
         .collect();
-    let people = || file.everybody();
-    let has_skill =
-        |who: &str, skill: &String| people().any(|it| it.name == *who && it.skills.contains(skill));
+    let has_skill = |who: &str, skill: &String| {
+        let mut all = file.for_steps();
+        all.any(|(name, skills)| name == who && skills.contains(skill))
+    };
+    let has_thing = |name: &String| file.things.iter().any(|it| it.name == *name);
     let needs = file.steps.iter().flat_map(|it| &it.needs);
     for need in needs.flat_map(Need::parts) {
         match need {
@@ -1165,8 +1235,9 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
                 return wrong("foe or ally", who);
             }
             Need::HasUsed { who, skill } if !has_skill(who, skill) => {
-                return wrong("person with the skill", skill);
+                return wrong("person or ally with the skill for its steps", skill);
             }
+            Need::Taken(thing) if !has_thing(thing) => return wrong("thing", thing),
             Need::IsWith(who) if !asked.contains(&who) => {
                 return wrong("ally whom the player can ask", who);
             }
@@ -1206,6 +1277,7 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             | Deed::Run { who, .. }
             | Deed::Wake(who)
             | Deed::GoAlong(who)
+            | Deed::GoAlongWith { who, .. }
             | Deed::Leave(who)
             | Deed::Kill(who)
             | Deed::Turn(who)
@@ -1213,8 +1285,11 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             {
                 return wrong("foe or ally", who);
             }
+            Deed::Free(thing) | Deed::GoAlongWith { thing, .. } if !has_thing(thing) => {
+                return wrong("thing", thing);
+            }
             Deed::Use { who, skill } if !has_skill(who, skill) => {
-                return wrong("person with the skill", skill);
+                return wrong("person or ally with the skill for its steps", skill);
             }
             Deed::ReachGoal(goal) if !goals.contains(&**goal) => return wrong("goal", goal),
             _ => {}
@@ -1299,6 +1374,8 @@ mod tests {
                 "master_below": 1, "expert_below": 2, "bot": "", "teams": [{{"name": "first"}}, {{"name": "soul",
                     "people": [{{"name": "Kitah", "model": 3258, "at": [0, 0], "skills": ["Passage"]}}]}}],
                 "groups": [{{"name": "guards", "at": [0, 0], "within": 350}}],
+                "allies": [{{"name": "Danika", "for_steps": ["Blood"]}}],
+                "things": [{{"name": "the urn", "model": 6104, "at": [0, 0], "is": "urn"}}],
                 "joining": {{"who": ["Danika"], "most": 1, "asks": [132, "Come?"], "says": "Shall I?",
                     "accepts": [133, "Accept"], "declines": [134, "Decline"]}},
                 "steps": [{{"name": "begins", "does": [{{"add_goal": "Win"}}]}}, {steps}]}}"#
@@ -1320,7 +1397,24 @@ mod tests {
         let right = r#"{"name": "all", "needs": [{"has_used": {"who": "Kitah", "skill": "Passage"}}],
             "does": [{"use": {"who": "Kitah", "skill": "Passage"}}, {"come": "soul"}]}"#;
         assert_eq!(read(right), Ok(()));
+        let right = r#"{"name": "all", "needs": [{"has_used": {"who": "Danika", "skill": "Blood"}}, {"taken": "the urn"}],
+            "does": [{"free": "the urn"}, {"go_along_with": {"who": "Danika", "thing": "the urn"}}, {"begin_ground": 1103},
+                {"use": {"who": "Danika", "skill": "Blood"}}]}"#;
+        assert_eq!(read(right), Ok(()));
         for (wrong, missing) in [
+            // Danika cannot do what Kitah can
+            (
+                r#"{"name": "a", "does": [{"use": {"who": "Danika", "skill": "Passage"}}]}"#,
+                "Passage",
+            ),
+            (
+                r#"{"name": "a", "needs": [{"taken": "the vase"}], "does": []}"#,
+                "vase",
+            ),
+            (
+                r#"{"name": "a", "does": [{"go_along_with": {"who": "Danika", "thing": "the vase"}}]}"#,
+                "vase",
+            ),
             // Shiro does not have it, and nobody has the other one
             (
                 r#"{"name": "a", "does": [{"use": {"who": "Shiro", "skill": "Passage"}}]}"#,

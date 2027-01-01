@@ -107,6 +107,15 @@ impl World {
         }
     }
 
+    /// The same on a certain plane of the ground, and everybody can have it.
+    pub(super) fn drop_on(&mut self, at: Position, plane: u32, stuff: Stuff) {
+        let before = self.units.len();
+        self.drop_stuff(at, stuff, None);
+        if self.units.len() > before {
+            self.units[before].agent.plane = plane;
+        }
+    }
+
     /// The items on the ground.
     pub fn items_on_ground(&self) -> Vec<Item> {
         let stuff = self.units.iter().filter_map(|unit| match &unit.role {

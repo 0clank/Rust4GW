@@ -222,7 +222,7 @@ pub struct Mission {
     pub(crate) allies_follow: Option<(f32, f32)>,
     pub(crate) leads_to: Option<MapId>,
     /// What lies there from the beginning.
-    pub(crate) things: Vec<(Position, Stuff)>,
+    pub(crate) things: Vec<(Position, u32, Stuff)>,
 }
 
 impl Mission {
@@ -242,8 +242,8 @@ impl Mission {
     }
 
     /// Something with a name lies there, and the player cannot pick it up before a step [frees](Do::Free) it.
-    pub fn thing(mut self, at: Position, stuff: Stuff) -> Self {
-        self.things.push((at, stuff));
+    pub fn thing(mut self, at: Position, plane: u32, stuff: Stuff) -> Self {
+        self.things.push((at, plane, stuff));
         self
     }
 

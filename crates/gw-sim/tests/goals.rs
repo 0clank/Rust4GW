@@ -1295,7 +1295,7 @@ fn an_ally_follows_whoever_carries_the_urn_and_nobody_has_it_too_early() {
     let (place, urn) = urn_at(100.0);
     let (thing, who) = (text(URN), text("Togo"));
     let mission = Mission::new()
-        .thing(place, urn)
+        .thing(place, 0, urn)
         .step(
             Step::new("free")
                 .needs(If::Dead(text("Wardens")))
