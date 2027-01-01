@@ -19,6 +19,7 @@ import { Route as GroundDotdbRouteImport } from './routes/ground[.]db'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as MapViewerRouteImport } from './routes/map-viewer'
 import { Route as MapsRouteImport } from './routes/maps'
+import { Route as NicholasTheTravelerRouteImport } from './routes/nicholas-the-traveler'
 import { Route as NickSetsRouteImport } from './routes/nick-sets'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProgressRouteImport } from './routes/progress'
@@ -104,6 +105,11 @@ const MapViewerRoute = MapViewerRouteImport.update({
 const MapsRoute = MapsRouteImport.update({
   id: '/maps',
   path: '/maps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NicholasTheTravelerRoute = NicholasTheTravelerRouteImport.update({
+  id: '/nicholas-the-traveler',
+  path: '/nicholas-the-traveler',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NickSetsRoute = NickSetsRouteImport.update({
@@ -305,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/nicholas-the-traveler': typeof NicholasTheTravelerRoute
   '/nick-sets': typeof NickSetsRoute
   '/privacy': typeof PrivacyRoute
   '/progress': typeof ProgressRoute
@@ -353,6 +360,7 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/nicholas-the-traveler': typeof NicholasTheTravelerRoute
   '/nick-sets': typeof NickSetsRoute
   '/privacy': typeof PrivacyRoute
   '/progress': typeof ProgressRoute
@@ -402,6 +410,7 @@ export interface FileRoutesById {
   '/health': typeof HealthRoute
   '/map-viewer': typeof MapViewerRoute
   '/maps': typeof MapsRoute
+  '/nicholas-the-traveler': typeof NicholasTheTravelerRoute
   '/nick-sets': typeof NickSetsRoute
   '/privacy': typeof PrivacyRoute
   '/progress': typeof ProgressRoute
@@ -452,6 +461,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/nicholas-the-traveler'
     | '/nick-sets'
     | '/privacy'
     | '/progress'
@@ -500,6 +510,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/nicholas-the-traveler'
     | '/nick-sets'
     | '/privacy'
     | '/progress'
@@ -548,6 +559,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/map-viewer'
     | '/maps'
+    | '/nicholas-the-traveler'
     | '/nick-sets'
     | '/privacy'
     | '/progress'
@@ -597,6 +609,7 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   MapViewerRoute: typeof MapViewerRoute
   MapsRoute: typeof MapsRoute
+  NicholasTheTravelerRoute: typeof NicholasTheTravelerRoute
   NickSetsRoute: typeof NickSetsRoute
   PrivacyRoute: typeof PrivacyRoute
   ProgressRoute: typeof ProgressRoute
@@ -705,6 +718,13 @@ declare module '@tanstack/react-router' {
       path: '/maps'
       fullPath: '/maps'
       preLoaderRoute: typeof MapsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nicholas-the-traveler': {
+      id: '/nicholas-the-traveler'
+      path: '/nicholas-the-traveler'
+      fullPath: '/nicholas-the-traveler'
+      preLoaderRoute: typeof NicholasTheTravelerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nick-sets': {
@@ -973,6 +993,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   MapViewerRoute: MapViewerRoute,
   MapsRoute: MapsRoute,
+  NicholasTheTravelerRoute: NicholasTheTravelerRoute,
   NickSetsRoute: NickSetsRoute,
   PrivacyRoute: PrivacyRoute,
   ProgressRoute: ProgressRoute,

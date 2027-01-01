@@ -63,7 +63,7 @@ export function FarmsOf({ week: { farms, item, farmed } }: { week: NickWeek }) {
           ))}
         </div>
       )}
-      {farm ? <Farm key={at} of={farm} /> : <p>Nobody has to farm it. The set says who makes or sells it.</p>}
+      {farm ? <Farm key={at} of={farm} /> : <p>You do not have to farm it: somebody makes or sells it. Under "What he wants" it says who.</p>}
     </section>
   );
 }

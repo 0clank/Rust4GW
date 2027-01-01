@@ -19,7 +19,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/shopping-list` | [Shopping list](#shopping-list): what one still needs for a team, and where to get it. `/shopping-list?team=7-hero-paneptitude` is that of a known team, and what follows `/build-editor` in the link of a team works here too |
 | `/beginner-path` | [Beginner path](#beginner-path): what a new player does next, from the first area to hard mode. `/beginner-path?from=factions&class=monk` is that of a monk from Factions |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
-| `/nick-sets` | [Nick sets](#nick-sets): what Nicholas the Traveler wants this week, where to farm it, and the way to him. `/nick-sets?week=2027-01-04` is the week of that Monday |
+| `/nicholas-the-traveler` | [Nicholas the Traveler](#nicholas-the-traveler): what he wants this week, where to farm it, and the way to him. `/nicholas-the-traveler?week=2027-01-04` is the week of that Monday. `/nick-sets` leads there |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
@@ -195,9 +195,9 @@ the [bot in Discord](#discord-bot) show them as well.
 - **The team**: the best one of the [leaderboard](#leaderboards) of the map, or the one that we have measured there. Where nobody has recorded the foes,
   the page says so and names the best team of all maps or missions. `server/today.ts` puts it together.
 
-## Nick sets
+## Nicholas the Traveler
 
-`/nick-sets` has what Nicholas the Traveler wants this week: the set for all five gifts, who drops it, the farms for it with the solo ones first, and the
+`/nicholas-the-traveler` has what Nicholas the Traveler wants this week: the set for all five gifts, who drops it, the farms for it with the solo ones first, and the
 way from the nearest outpost to the farm and to him. Below are all 137 weeks with the next date of each.
 
 - **Which ones**: `src/nick/weeks.ts` has the list of the wiki in its order. A new week begins on Monday at 15:00 UTC.

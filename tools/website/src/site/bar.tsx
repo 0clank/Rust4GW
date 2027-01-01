@@ -26,7 +26,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "shopping-list": "cart",
   "beginner-path": "hand",
   today: "clock",
-  "nick-sets": "gift",
+  "nicholas-the-traveler": "gift",
   leaderboard: "podium",
   cinema: "play",
   routes: "flag",
@@ -135,7 +135,7 @@ export function Bar({ at, choose, team }: BarProps) {
         <Sign of="down" size={15} />
       </button>
       <span className="site-gap" />
-      <button type="button" className="site-pick" aria-haspopup="dialog" onClick={() => show("map")}>
+      <button type="button" className="site-pick" aria-haspopup="dialog" aria-label={ofMap} onClick={() => show("map")}>
         <Sign of="map" size={14} />
         <span>{ofMap}</span>
         <Sign of="down" size={13} />

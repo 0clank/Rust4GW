@@ -43,7 +43,7 @@ const ALL = [
     name: "Community",
     tools: [
       { key: "today", name: "Today", what: "Zaishen mission, bounty and vanquish of today" },
-      { key: "nick-sets", name: "Nick sets", what: "What Nicholas wants this week, where to farm it, and the way to him" },
+      { key: "nicholas-the-traveler", name: "Nicholas the Traveler", what: "What he wants this week, where to farm it, and the way to him" },
       { key: "leaderboard", name: "Leaderboard", what: "The best teams overall, on each map and in each mission" },
       { key: "cinema", name: "Cinema", what: "Watch simulated fights in 3D, of the best teams or of yours" },
       { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },

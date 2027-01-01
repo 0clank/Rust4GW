@@ -1,5 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { NickPage } from "../nick/page";
-import { titled } from "../site/titled";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/nick-sets")({ head: () => titled("Nick sets"), component: NickPage });
+// The name of the page on its first day, for links that somebody has kept
+export const Route = createFileRoute("/nick-sets")({
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: `/nicholas-the-traveler${location.searchStr}` });
+  },
+});

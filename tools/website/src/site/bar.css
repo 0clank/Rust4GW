@@ -167,4 +167,9 @@
 }
 @media (max-width: 420px) {
   .site-pick > span { max-width: 118px; }
+  /* Next to a long name of a page only the sign has room, and no first letter that is cut off */
+  .site-bar .site-pick { flex: 0 1 163px; justify-content: center; min-width: 44px; container-type: inline-size; }
+  @container (max-width: 60px) {
+    .site-pick > span { display: none; }
+  }
 }

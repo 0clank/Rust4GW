@@ -54,7 +54,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   "shopping-list": ({ start }) => <ShoppingPreview skills={start.skills} />,
   "beginner-path": () => <BeginnerPreview />,
   today: () => <TodayPreview />,
-  "nick-sets": () => <NickPreview />,
+  "nicholas-the-traveler": () => <NickPreview />,
   leaderboard: () => <PodiumPreview />,
   cinema: () => <CinemaPreview />,
   routes: () => <TripsPreview />,

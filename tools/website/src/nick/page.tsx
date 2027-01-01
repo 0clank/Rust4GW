@@ -1,4 +1,4 @@
-// What Nicholas the Traveler wants this week, where to farm it, and the way to him: /nick-sets and /nick-sets?week=2027-01-04
+// What Nicholas the Traveler wants this week, where to farm it, and the way to him: /nicholas-the-traveler and /nicholas-the-traveler?week=2027-01-04
 
 import "../site/look.css";
 import "../site/lists.css";
@@ -32,7 +32,7 @@ const timeOf = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-
 const left = (milliseconds: number) => (milliseconds >= 2 * DAY ? count(Math.floor(milliseconds / DAY), "day") : timeLeft(milliseconds));
 
 /** `from` is the moment when the week begins. */
-export const linkToWeek = (from: number, now: number) => linkTo("nick-sets", null, { week: wishAt(now).from === from ? null : dayOfWeek(from) });
+export const linkToWeek = (from: number, now: number) => linkTo("nicholas-the-traveler", null, { week: wishAt(now).from === from ? null : dayOfWeek(from) });
 
 function useMinutes(): number {
   const [now, setNow] = useState(Date.now);
@@ -65,7 +65,7 @@ export function NickPage() {
   }, [wish.at]);
   return (
     <>
-      <Bar at="nick-sets" />
+      <Bar at="nicholas-the-traveler" />
       {rows ? (
         <main className="nick">
           <Head row={rows[wish.at]!} from={from} until={until} now={now} />
@@ -73,7 +73,7 @@ export function NickPage() {
           <AllWeeks rows={rows} now={now} shown={from} />
         </main>
       ) : (
-        <LoadingScreen of={openedTool("nick-sets")} failed={failed} />
+        <LoadingScreen of={openedTool("nicholas-the-traveler")} failed={failed} />
       )}
     </>
   );
@@ -86,7 +86,7 @@ function Head({ row, from, until, now }: { row: NickRow; from: number; until: nu
     <header>
       <ItemTile name={row.item} />
       <div>
-        <h1>{`${written(row.amount * MOST_GIFTS)} ${row.item} for Nicholas`}</h1>
+        <h1>{`Nicholas the Traveler wants ${written(row.amount * MOST_GIFTS)} ${row.item}`}</h1>
         <p>
           {isNow ? (
             <>
@@ -105,7 +105,7 @@ function Head({ row, from, until, now }: { row: NickRow; from: number; until: nu
           Week before
         </a>
         {!isNow && (
-          <a className="button" href={linkTo("nick-sets", null)}>
+          <a className="button" href={linkTo("nicholas-the-traveler", null)}>
             This week
           </a>
         )}
@@ -143,20 +143,20 @@ function TheSet({ of: { item, slug, amount, farmed, made, sold, isTraded, droppe
   const farm = farmed ?? { item, slug };
   const drops = farm.slug && droppers.length > 0 ? linkTo("map-viewer", null, { drops: farm.slug }) : null;
   return (
-    <section className="pane the-set" aria-label="The set">
+    <section className="pane the-set" aria-label="What he wants">
       <div className="head">
-        <h2>The set</h2>
+        <h2>What he wants</h2>
         <a className="last" href={source} target="_blank" rel="noreferrer">
           Wiki page
         </a>
       </div>
       <dl className="facts">
         <div>
-          <dt>For one gift</dt>
+          <dt>For one Gift of the Traveler</dt>
           <dd>{`${written(amount)} ${item}`}</dd>
         </div>
         <div>
-          <dt>{`For all ${MOST_GIFTS} gifts of a week`}</dt>
+          <dt>{`For all ${MOST_GIFTS} that you can get in a week`}</dt>
           <dd>
             <b>{`${written(all)} ${item}`}</b>
           </dd>
@@ -177,7 +177,7 @@ function TheSet({ of: { item, slug, amount, farmed, made, sold, isTraded, droppe
       )}
       {sold && (
         <p>
-          <Who of={sold.traders} /> sells it for {written(sold.gold)} gold, so the set costs {written(sold.gold * all)}.
+          <Who of={sold.traders} /> sells it for {written(sold.gold)} gold, so all of them cost {written(sold.gold * all)}.
         </p>
       )}
       {made && (
