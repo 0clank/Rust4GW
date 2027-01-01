@@ -29,6 +29,7 @@ const RESURRECTION_SIGNET: u32 = 2;
 const HEALING_SIGNET: u32 = 1;
 const URSAN_STRIKE: u32 = 2375;
 const TOTEM_OF_MAN: u32 = 2389;
+const STONE_DAGGERS: u32 = 172;
 const BLIND: SkillId = SkillId(479);
 
 fn rule(rule: Value) -> SkillRule {
@@ -292,6 +293,40 @@ fn an_effect_on_the_player_is_only_renewed_when_it_ends() {
     let eye = json!({"type": "skill", "target": "self", "keep_up": true});
     fight_for(&sim, &by(json!({"Critical Eye": eye})), 15);
     assert_eq!(times(&sim, CRITICAL_EYE), 2);
+}
+
+#[test]
+fn the_next_spell_begins_when_the_aftercast_is_over() {
+    // The game shows the movement of casting until the end of the aftercast, which is 0.75 s
+    let spell = |id| {
+        SimSkill::damage(id, 10)
+            .activation(ms(1_000))
+            .recharge(ms(60_000))
+            .poses(ms(2_000))
+    };
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(
+            Character::new()
+                .energy(1_000)
+                .skill(spell(FLARE))
+                .skill(spell(STONE_DAGGERS)),
+        )
+        .start();
+    let options = by(json!({
+        "Flare": {"type": "spell", "priority": 60},
+        "Stone Daggers": {"type": "spell"},
+    }));
+    fight_for(&sim, &options, 6);
+    let first = when(
+        &sim,
+        |what| matches!(what, Happened::SkillUsed { skill, .. } if skill.0 == FLARE),
+    );
+    let second = when(
+        &sim,
+        |what| matches!(what, Happened::SkillBegun { skill, .. } if skill.0 == STONE_DAGGERS),
+    );
+    let pause = second.unwrap() - first.unwrap();
+    assert!(ms(750) <= pause && pause <= ms(800), "{pause:?}");
 }
 
 #[test]

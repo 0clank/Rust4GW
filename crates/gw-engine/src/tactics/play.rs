@@ -43,6 +43,12 @@ const TELL_PAUSE: Duration = Duration::from_secs(3);
 /// After a skill was used, the game shows so much later at the latest that it recharges.
 const SHOWN_LATE: Duration = Duration::from_millis(400);
 
+/// The next skill is chosen this much before the end of the aftercast, on top of two pings. The game begins with it at the end.
+// In recordings 1,900 skills that the bot sent 0.3 to 0.7 s after the end of Summon Spirits began 0.7 to 0.8 s after it, when the
+// aftercast is over, and 44% of those that the user sent by hand began then too. After Channeled Strike, whose movement the bot waited
+// for, they began after 1.0 to 1.2 s
+const AHEAD: Duration = Duration::from_millis(200);
+
 /// While another skill is being used, the player looks this often whether there is a shout or a stance to use.
 const SHOUT_PAUSE: Duration = Duration::from_millis(300);
 /// So many of them at once, so that something else gets its turn.
@@ -580,6 +586,8 @@ impl Fighter<'_> {
         let start = session.now();
         let mut has_begun = false;
         let mut cast_since = None;
+        // Since when it recharges
+        let mut done_since = None;
         // Since when the player does nothing any more, though the skill does not recharge
         let mut stopped_at = None;
         let mut looked_at = start;
@@ -615,6 +623,13 @@ impl Fighter<'_> {
                 let casts = self.memory.casts.entry(place.skill.id);
                 let casts = casts.or_insert([took; 2]);
                 *casts = [took, casts[0]];
+            }
+            if is_recharging && !place.rule.kind.is_attack() && !place.skill.aftercast.is_zero() {
+                let since = *done_since.get_or_insert(session.now());
+                let rest = place.skill.aftercast.saturating_sub(AHEAD + 2 * ping);
+                if session.now().saturating_sub(since) >= rest {
+                    return Ok(Used::Done);
+                }
             }
             // Some skills have no recharge
             let is_over = is_recharging || place.skill.recharge.is_zero();
