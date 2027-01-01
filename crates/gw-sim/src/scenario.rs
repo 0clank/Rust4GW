@@ -1608,6 +1608,7 @@ pub struct Foe {
     pub(crate) is_passive: bool,
     pub(crate) heeds_nobody: bool,
     pub(crate) hears_nobody: bool,
+    pub(crate) calls_nobody: bool,
     pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
     pub(crate) has_form: bool,
     pub(crate) others: Vec<Foe>,
@@ -1615,6 +1616,8 @@ pub struct Foe {
     pub(crate) name: Option<Arc<str>>,
     pub(crate) is_deathless: bool,
     pub(crate) rises_as: Option<Box<Foe>>,
+    pub(crate) returns: Option<(Duration, f32)>,
+    pub(crate) has_returned: bool,
     pub(crate) team: Option<Arc<str>>,
 }
 
@@ -1665,6 +1668,7 @@ impl Foe {
             is_passive: false,
             heeds_nobody: false,
             hears_nobody: false,
+            calls_nobody: false,
             forms: Vec::new(),
             has_form: false,
             others: Vec::new(),
@@ -1672,6 +1676,8 @@ impl Foe {
             name: None,
             is_deathless: false,
             rises_as: None,
+            returns: None,
+            has_returned: false,
             team: None,
         }
     }
@@ -1876,6 +1882,12 @@ impl Foe {
         self
     }
 
+    /// The same, and it does not bring other groups into its own fights either.
+    pub fn alone(mut self) -> Self {
+        (self.hears_nobody, self.calls_nobody) = (true, true);
+        self
+    }
+
     /// Nobody sees it, and it does not count for a vanquish, until somebody of the party comes near. Then all of its group come out.
     // https://wiki.guildwars.com/wiki/Popup
     pub fn hides(mut self) -> Self {
@@ -1917,6 +1929,13 @@ impl Foe {
     /// It has the plague, and is this foe a moment after its death, wherever that is.
     pub fn rises_as(mut self, foe: Self) -> Self {
         self.rises_as = Some(Box::new(foe));
+        self
+    }
+
+    /// So long after each death it stands at its place again, as soon as somebody of the party is this close to that. The party gets
+    /// nothing for it any more then. Only on the map of a mission.
+    pub fn returns(mut self, after: Duration, within: f32) -> Self {
+        self.returns = Some((after, within));
         self
     }
 

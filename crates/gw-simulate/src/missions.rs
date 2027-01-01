@@ -21,6 +21,9 @@ const ALWAYS: f32 = 2.0;
 /// Groups that only a mission has are far from the numbers of those from recordings.
 const TEAMS: u32 = 1_000_000;
 const PATROLS: u32 = 2_000_000;
+const ALONE: u32 = 3_000_000;
+/// More than any team has.
+const MEMBERS: u32 = 1_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -373,6 +376,21 @@ struct Team {
     /// People who only come with this team.
     #[serde(default)]
     people: Vec<Person>,
+    /// Each of its foes fights only whom it notices itself, and brings nobody.
+    #[serde(default)]
+    alone: bool,
+    /// Its foes come again after each death.
+    #[serde(default)]
+    returns: Option<Returns>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Returns {
+    /// Seconds after its death.
+    after: f32,
+    /// But only once somebody of the party is so close to its place.
+    within: f32,
 }
 
 #[derive(Deserialize)]
@@ -990,7 +1008,7 @@ impl Loader<'_> {
                 if line_up > 0 {
                     mission = mission.or(&team.name);
                 }
-                for member in members {
+                for (place, member) in members.iter().enumerate() {
                     let at = member.at.at();
                     let level = (member.level, true);
                     let foe = match (member.model, &member.kind) {
@@ -1002,7 +1020,17 @@ impl Loader<'_> {
                         format!("somebody of the team {:?} is nobody known", team.name)
                     })?;
                     let foe = foe.plane(member.at.plane());
-                    let foe = foe.in_group(TEAMS + number as u32);
+                    let number = number as u32;
+                    let foe = match team.alone {
+                        true => foe
+                            .in_group(ALONE + number * MEMBERS + place as u32)
+                            .alone(),
+                        false => foe.in_group(TEAMS + number),
+                    };
+                    let foe = match team.returns {
+                        Some(it) => foe.returns(Duration::from_secs_f32(it.after), it.within),
+                        None => foe,
+                    };
                     let own_name = member.model.and_then(|it| self.name_of(it));
                     let own_name = own_name.or_else(|| member.kind.clone());
                     let name = member.name.clone().or(own_name);

@@ -214,11 +214,13 @@ impl World {
         }
     }
 
-    /// Whether the party gets anything for this dead foe. It does not for a revived one, nor for one that lost most to others.
+    /// Whether the party gets anything for this dead foe. It does not for a revived one, nor for one that came again after its
+    /// death or lost most to others.
     // https://guildwars.fandom.com/wiki/Loot
     pub(super) fn is_earned(&self, foe: usize) -> bool {
-        let toll = &self.units[foe].toll;
-        toll.revived_at.is_none() && toll.taken.1 <= toll.taken.0
+        let foe = &self.units[foe];
+        let toll = &foe.toll;
+        toll.revived_at.is_none() && !foe.has_returned() && toll.taken.1 <= toll.taken.0
     }
 
     /// Everybody of the party who is near and alive gets a part of the experience for a dead foe.

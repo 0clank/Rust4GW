@@ -3307,6 +3307,23 @@ fn a_foe_that_hears_nobody_only_fights_whom_its_own_group_notices() {
     assert!(comes(true));
 }
 
+/// In the recording of Nahpui Quarter each Essence began to fight when somebody was about 1,000 away from it, and not with those 200 from it.
+#[test]
+fn a_foe_that_is_alone_brings_nobody() {
+    let comes = |is_alone: bool| {
+        let foe = |x| Foe::at(x, 0.0).fighter(unarmed()).notices(0.0);
+        let first = foe(900.0).notices(1_010.0);
+        let first = if is_alone { first.alone() } else { first };
+        let sim = Scenario::new(field().foe(first).foe(foe(1_000.0)))
+            .player(mage([]).health(100_000))
+            .start();
+        wait(&sim, 15_000);
+        sim.world(|world| world.foes())[1].position.x < 950.0
+    };
+    assert!(!comes(true));
+    assert!(comes(false));
+}
+
 /// In recordings 66% of those 750 to 1,000 from the nearest one that came did so too, 45% at 1,000 to 1,250, and 7% at 1,750 to 2,500.
 /// Here it is less for those near it, because nobody is of the same group, and nobody else can bring them.
 #[test]

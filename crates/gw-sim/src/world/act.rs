@@ -672,7 +672,7 @@ impl World {
             let brings: Vec<_> = brings
                 .iter()
                 .map(|index| &self.units[*index])
-                .filter(|unit| unit.fighter.is_some())
+                .filter(|unit| unit.fighter.is_some() && !unit.calls_nobody())
                 .collect();
             let close = hears.iter().filter(|(it, far)| {
                 let mut near = brings.iter();
@@ -3163,7 +3163,7 @@ impl World {
             let unit = &mut self.units[index];
             unit.agent.effects |= Agent::EFFECT_DEAD;
             let id = unit.id();
-            let is_first_death = unit.toll.revived_at.is_none();
+            let is_first_death = unit.toll.revived_at.is_none() && !unit.has_returned();
             if unit.is_foe() && self.is_vanquish && is_first_death {
                 self.killed += 1;
             }
@@ -3200,6 +3200,7 @@ impl World {
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             self.rises_later(index);
+            self.returns_later(index);
             self.explode(index);
             self.reap(index);
             let me = self.units[0].id();

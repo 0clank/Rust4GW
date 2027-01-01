@@ -145,6 +145,16 @@ impl Unit {
         matches!(&self.role, Role::Foe { kind, .. } if kind.hears_nobody)
     }
 
+    /// A foe that does not bring other groups into its fights.
+    pub fn calls_nobody(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.calls_nobody)
+    }
+
+    /// A foe that has died before and came again: the party gets nothing for it.
+    pub fn has_returned(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.has_returned)
+    }
+
     fn heeds_nobody(&self) -> bool {
         matches!(&self.role, Role::Foe { kind, .. } if kind.heeds_nobody)
     }

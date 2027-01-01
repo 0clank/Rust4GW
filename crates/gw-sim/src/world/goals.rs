@@ -51,6 +51,8 @@ pub(super) struct Goals {
     used: Vec<(Arc<str>, SkillId)>,
     /// Foes that somebody becomes after death, and when.
     rising: Vec<(Duration, Foe)>,
+    /// Dead foes that come again, from when on, and how close somebody of the party has to be.
+    returning: Vec<(Duration, f32, Foe)>,
     pub is_won: bool,
 }
 
@@ -174,6 +176,7 @@ impl World {
         }
         self.meet(&mission);
         self.rise();
+        self.come_back();
         for (number, step) in mission.steps.iter().enumerate() {
             let is_off = step.unless.as_ref();
             if self.goals.happened[number]
@@ -512,6 +515,40 @@ impl World {
         let now = self.now;
         let due = self.goals.rising.extract_if(.., |(at, _)| *at <= now);
         for (_, foe) in due.collect::<Vec<_>>() {
+            self.add_foe(foe);
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Celestial_Essence: "after a short period of time, essences will respawn upon returning to their
+    // original locations". https://wiki.guildwars.com/wiki/Nahpui_Quarter has the time, and that these give no experience and no loot
+    pub(super) fn returns_later(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let Role::Foe { kind, .. } = &unit.role else {
+            return;
+        };
+        if let Some((after, within)) = kind.returns
+            && self.goals.mission.is_some()
+        {
+            let mut foe = (**kind).clone();
+            foe.team = unit.names[1].clone();
+            foe.has_returned = true;
+            (self.goals.returning).push((self.now + after, within, foe));
+        }
+    }
+
+    fn come_back(&mut self) {
+        let now = self.now;
+        if self.goals.returning.iter().all(|(at, ..)| *at > now) {
+            return;
+        }
+        let party = self.units.party().filter(|it| it.is_up());
+        let party: Vec<_> = party.map(|it| it.agent.position).collect();
+        let is_due = |(at, within, foe): &mut (Duration, f32, Foe)| {
+            let mut near = party.iter();
+            *at <= now && near.any(|it| it.distance_to(foe.position) <= *within)
+        };
+        let due = self.goals.returning.extract_if(.., is_due);
+        for (_, _, foe) in due.collect::<Vec<_>>() {
             self.add_foe(foe);
         }
     }

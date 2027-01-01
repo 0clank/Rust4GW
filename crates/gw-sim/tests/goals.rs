@@ -1211,3 +1211,57 @@ fn whoever_draws_the_map_sees_people_the_dead_and_which_gates_are_closed() {
     wait(&sim, 2.0);
     assert_eq!(sim.world(|world| world.closed_doors()), [1]);
 }
+
+/// https://wiki.guildwars.com/wiki/Nahpui_Quarter: three minutes after their death. https://wiki.guildwars.com/wiki/Celestial_Essence:
+/// "upon returning to their original locations"
+#[test]
+fn an_essence_stands_at_its_place_again_when_the_party_is_back_there() {
+    let essence = foe(3_000.0).returns(ms(180_000), 1_000.0);
+    let come = Step::new("come").does(Do::Come(text("essences")));
+    let mission = Mission::new().step(come).foe("essences", essence);
+    let sim = start(field(mission));
+    wait(&sim, 1.0);
+    kill_all(&sim, "essences");
+    walk(&sim, 2_500.0, 20.0);
+    // The party waits there, but it is too early
+    wait(&sim, 155.0);
+    assert_eq!(living(&sim, "essences"), 0);
+    walk(&sim, 0.0, 30.0);
+    assert_eq!(living(&sim, "essences"), 0);
+    walk(&sim, 2_500.0, 20.0);
+    let back = called(&sim, "essences").into_iter();
+    let back: Vec<_> = back.filter(|it| it.health > 0.0).collect();
+    assert_eq!(back.len(), 1);
+    assert_eq!(back[0].position, at(3_000.0));
+    // And so after each death
+    kill_all(&sim, "essences");
+    wait(&sim, 175.0);
+    assert_eq!(living(&sim, "essences"), 0);
+    wait(&sim, 10.0);
+    assert_eq!(living(&sim, "essences"), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Nahpui_Quarter: those that came again give neither
+#[test]
+fn a_foe_that_came_again_gives_no_experience_and_no_items() {
+    let gold = Stuff::new(ModelId(2_511)).stack(10);
+    let essence = foe(300.0).drops(gold).returns(ms(20_000), 1_000.0);
+    let come = Step::new("come").does(Do::Come(text("essences")));
+    let sim = start(field(Mission::new().step(come).foe("essences", essence)));
+    let given = || {
+        let agents = sim.agents().unwrap();
+        let items = agents.iter().filter(|it| it.kind == AgentKind::Item);
+        (items.count(), sim.experience().unwrap())
+    };
+    wait(&sim, 1.0);
+    kill_all(&sim, "essences");
+    wait(&sim, 5.0);
+    let first = given();
+    assert_eq!(first, (1, 100));
+    wait(&sim, 30.0);
+    assert_eq!(living(&sim, "essences"), 1);
+    kill_all(&sim, "essences");
+    wait(&sim, 5.0);
+    assert_eq!(living(&sim, "essences"), 0);
+    assert_eq!(given(), first);
+}
