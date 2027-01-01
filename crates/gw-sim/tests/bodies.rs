@@ -274,6 +274,40 @@ fn heroes_go_with_the_player_onto_a_bridge_and_not_below_it() {
     assert_eq!(session.player().unwrap().plane, 1);
 }
 
+/// In Unwaking Waters the party comes in on a way down that lies over other ground. The heroes came in on the ground below it, and were not
+/// with the player for the first fights.
+#[test]
+fn heroes_come_in_and_are_revived_on_the_bridge_with_the_player() {
+    let street = "####################";
+    let bridge = ".............###";
+    let ground = || {
+        Ground::drawn(&["", street, "#", street])
+            .plane(&[bridge, bridge, bridge, ""])
+            .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)))
+    };
+    let on_bridge = at(2_900.0, 700.0);
+    let planes = |entry: Position, dies: bool| {
+        let map = Map::explorable(MapId(1), entry).ground(ground());
+        let mut scenario = Scenario::new(map.shrine(on_bridge));
+        for number in 1..=7 {
+            scenario = scenario.hero(HeroId(number), Character::new());
+        }
+        let sim = scenario.start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        if dies {
+            sim.world(|world| world.kill_party());
+            // It is there again after 10 s
+            session.sleep(ms(11_000)).unwrap();
+            assert!(!session.player().unwrap().is_dead());
+        }
+        let heroes = session.party().unwrap().heroes.into_iter();
+        let heroes = heroes.map(|hero| session.agent(hero.agent.unwrap()).unwrap().unwrap());
+        heroes.map(|hero| hero.plane).collect::<Vec<_>>()
+    };
+    assert_eq!(planes(on_bridge, false), [1; 7]);
+    assert_eq!(planes(at(100.0, 100.0), true), [1; 7]);
+}
+
 /// In Nahpui Quarter a way past a corner of the bridge near -8140, 6390 led one unit beside its edge. From there the player fell down to
 /// the ground below, and fought there without its party.
 #[test]

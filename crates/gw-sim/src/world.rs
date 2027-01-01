@@ -1250,6 +1250,7 @@ impl World {
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
             self.units.push(hero);
         }
+        self.stand_with_player();
         // Death penalty and morale stay from one area to the next, and end in an outpost
         let tolls = std::mem::take(&mut self.tolls);
         if self.map.instance != Instance::Outpost {
@@ -1460,6 +1461,15 @@ impl World {
             }
         }
         self.find_footing();
+        self.stand_with_player();
+    }
+
+    /// Heroes that came in with the player or were revived beside it are on its plane, and not on the ground below a bridge.
+    fn stand_with_player(&mut self) {
+        let plane = self.units.first().map_or(0, |player| player.agent.plane);
+        for index in 1..self.party_size() {
+            self.units[index].agent.plane = plane;
+        }
     }
 
     fn happened(&mut self, what: Happened) {
