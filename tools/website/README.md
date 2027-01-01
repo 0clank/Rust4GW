@@ -19,6 +19,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/shopping-list` | [Shopping list](#shopping-list): what one still needs for a team, and where to get it. `/shopping-list?team=7-hero-paneptitude` is that of a known team, and what follows `/build-editor` in the link of a team works here too |
 | `/beginner-path` | [Beginner path](#beginner-path): what a new player does next, from the first area to hard mode. `/beginner-path?from=factions&class=monk` is that of a monk from Factions |
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
+| `/nick-sets` | [Nick sets](#nick-sets): what Nicholas the Traveler wants this week, where to farm it, and the way to him. `/nick-sets?week=2027-01-04` is the week of that Monday |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
@@ -193,6 +194,24 @@ the [bot in Discord](#discord-bot) show them as well.
   on several foes. A test looks for all of them.
 - **The team**: the best one of the [leaderboard](#leaderboards) of the map, or the one that we have measured there. Where nobody has recorded the foes,
   the page says so and names the best team of all maps or missions. `server/today.ts` puts it together.
+
+## Nick sets
+
+`/nick-sets` has what Nicholas the Traveler wants this week: the set for all five gifts, who drops it, the farms for it with the solo ones first, and the
+way from the nearest outpost to the farm and to him. Below are all 137 weeks with the next date of each.
+
+- **Which ones**: `src/nick/weeks.ts` has the list of the wiki in its order. A new week begins on Monday at 15:00 UTC.
+- **What to farm**: some things are not loot, such as a Bowl of Skalefin Soup. `src/nick/made.ts` finds the collector, and the page shows farms for what the
+  collector wants.
+- **The farms** are of four kinds, and each says which one it is:
+  - Those of our bots that are after foes who drop it, with their whole route.
+  - Solo farms that worked in the simulation: `npm run nick` sends about 200 builds alone to the recorded places of these foes in normal mode, and writes
+    `src/nick/solo.json`. A build is in it if it lived through at least 16 of 20 runs in the end, with other seeds than in the search. All items take
+    about two hours. `npm run nick -- "Vermin Hide"` plays only that one. Play them again after changes of the simulation.
+  - Those that players have written down in the wikis: `src/nick/known.ts`, in our own words and with a link.
+  - If there is none of these, the areas where most of them live.
+- **The ways**: `server/nick.ts` goes from exit to exit and looks for the way on the ground of each map. Nobody has measured where Nicholas stands, so the
+  last map shows where one comes in, and beside it is the picture from the wiki.
 
 ## Leaderboards
 

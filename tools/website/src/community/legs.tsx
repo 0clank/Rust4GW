@@ -46,7 +46,7 @@ const MOST_PINS = 30;
 export function Legs({ legs, first, again, placeOf }: Pick<BotRoute, "first" | "again"> & { legs: readonly ShownLeg[]; placeOf: PlaceOf }) {
   const back = again === null ? null : legs[again];
   /** The first one without ground says so for all others. */
-  const bare = legs.findIndex((it) => hasPicture(it, placeOf(it.map)) && groundOf(it, placeOf(it.map).hasGround) === null);
+  const bare = legs.findIndex((it) => hasPicture(it, placeOf(it.map, it.town)) && groundOf(it, placeOf(it.map, it.town).hasGround) === null);
   const nameOf = (leg: ShownLeg | undefined) => leg && placeOf(leg.map, leg.town).name;
   return (
     <>
@@ -150,10 +150,12 @@ interface OfPicture extends OnFoot {
   label: string;
   /** Others on the ground. */
   crowds?: readonly Crowd[];
+  /** Shows the whole map, and not only what is around the way. */
+  isWhole?: boolean;
 }
 
 /** The ground with the way on it, and a pin for each place where more is done than to walk. */
-export function Picture({ map, hasGround, steps, walk, from, to, label, crowds = NOBODY }: OfPicture) {
+export function Picture({ map, hasGround, steps, walk, from, to, label, crowds = NOBODY, isWhole = false }: OfPicture) {
   const box = useRef<HTMLDivElement>(null);
   const isSeen = useSeen(box);
   const under = groundOf({ map, ...(walk ? { walk } : {}) }, hasGround);
@@ -163,7 +165,8 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
   const along = useAlong(under !== null && ground && lines[0] && !walk?.outpost ? { map, lines, stops: stopsOf(steps, lines[0][0]!) } : null);
   const line = lines.flat();
   const parts = steps.flatMap((it) => it.parts);
-  const all = [...line, ...parts.flatMap((it) => it.points)];
+  const own = [...line, ...parts.flatMap((it) => it.points)];
+  const all = isWhole && ground ? [...own, [ground.west, ground.south] as Point, [ground.east, ground.north] as Point] : own;
   const { west, north, width, height } = frameOf(all);
   const unit = Math.max(width, height) / 100;
   const pins = parts.filter((it) => it.do !== "walk" && it.do !== "exit").flatMap((it) => it.points.map((at) => ({ at, do: it.do })));
@@ -219,16 +222,18 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
       >
         {still}
       </Turnable>
-      {begin && line.length > 1 && (
+      {begin && (line.length > 1 || isWhole) && (
         <p className="leg-ends">
           <span>
             <Mark of="begin" />
             {walk?.in ? `You come in ${from ? `from ${from}` : "here"}` : "First place"}
           </span>
-          <span>
-            <Mark of="end" />
-            {to ? `On to ${to}` : "Last place"}
-          </span>
+          {line.length > 1 && (
+            <span>
+              <Mark of="end" />
+              {to ? `On to ${to}` : "Last place"}
+            </span>
+          )}
         </p>
       )}
     </div>

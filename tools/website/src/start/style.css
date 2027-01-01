@@ -94,6 +94,12 @@ body { min-height: 100dvh; }
 .of-today i { color: var(--soft); font-style: normal; }
 .of-today b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .of-today small { color: var(--soft); font-size: inherit; }
+.of-nick { display: grid; align-content: center; gap: 10px; height: 100%; padding: 10px 16px; }
+.of-nick > span { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 0 10px; }
+.of-nick .item-tile { grid-row: span 2; width: 32px; }
+.of-nick :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-nick b { font-weight: 500; }
+.of-nick small { color: var(--soft); font-size: inherit; }
 .trips { display: grid; align-content: center; gap: 7px; height: 100%; padding: 10px 16px; }
 .trips > span { display: grid; grid-template-columns: 1fr auto 52px; align-items: center; gap: 12px; }
 .trips b { font-weight: 500; }

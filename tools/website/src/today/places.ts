@@ -23,6 +23,9 @@ const OTHER_NAMES: Record<string, number> = {
   "Lahtenda Bog": 484,
 };
 
+/** The name in the wiki, which is the one in the game. Ours has a few typing errors. */
+export const wikiNameOf = ({ id, name }: Pick<MapOf, "id" | "name">): string => Object.keys(OTHER_NAMES).find((it) => OTHER_NAMES[it] === id) ?? name;
+
 /** Bounties whose name is not that of one foe, and those whose foe is in several places. Each is from the page of the quest in the wiki. */
 const BOUNTIES: Record<string, { where: string; foes?: string[] }> = {
   "Vengeful Aatxe": { where: "The Underworld" },
@@ -50,7 +53,7 @@ const BOUNTIES: Record<string, { where: string; foes?: string[] }> = {
 const isArea = ({ what, foes }: MapOf) => what === null || what === "area" || (what === "outpost" && foes.hard > 0);
 
 /** An area by its name, or the first level of a dungeon, and how many levels there are. */
-function areaCalled(maps: readonly MapOf[], name: string): Pick<PlaceOfQuest, "map" | "levels"> {
+export function areaCalled(maps: readonly MapOf[], name: string): Pick<PlaceOfQuest, "map" | "levels"> {
   const wanted = slugOf(name);
   const own = maps.find((it) => it.id === OTHER_NAMES[name]) ?? maps.find((it) => isArea(it) && slugOf(it.name) === wanted);
   if (own) return { map: own, levels: 1 };

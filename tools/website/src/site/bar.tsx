@@ -26,6 +26,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "shopping-list": "cart",
   "beginner-path": "hand",
   today: "clock",
+  "nick-sets": "gift",
   leaderboard: "podium",
   cinema: "play",
   routes: "flag",

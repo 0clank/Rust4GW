@@ -2,6 +2,7 @@
 
 import type { Facts } from "../build-editor/facts";
 import type { Tour, TourRow } from "../flight/tour";
+import type { NickRow, NickWeek } from "../nick/nick";
 import { DATA, type Files, type Floor, type Group, type Outline, type OutpostGround } from "./data";
 import { read, type Progress } from "./download";
 
@@ -81,6 +82,10 @@ export const loadGroups = (map: number): Promise<Group[]> => fetched(`groups-${m
 
 /** The ground of all maps of a continent, by their numbers. */
 export const loadOutlines = (continent: string): Promise<Partial<Record<number, Outline>>> => fetched(`outlines-${continent}`);
+
+/** What Nicholas wants in each of his weeks, and one of them with its farms and ways. */
+export const loadNick = (): Promise<NickRow[]> => fetched("nick");
+export const loadNickWeek = (week: number): Promise<NickWeek> => fetched(`nick-${week}`);
 
 /** The guided tours of the missions, and one of them with its ways. */
 export const loadTours = (): Promise<TourRow[]> => fetched("tours");

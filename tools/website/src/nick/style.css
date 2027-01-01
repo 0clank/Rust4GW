@@ -1,0 +1,84 @@
+.nick { width: 100%; max-width: 1500px; margin: 0 auto; padding: 18px 14px 40px; }
+.nick > header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.nick > header > .item-tile { flex: none; width: 52px; }
+.nick > header > div { flex: 1; min-width: 0; }
+.nick h1 { font-size: 22px; }
+.nick > header p { margin-top: 2px; color: var(--soft); }
+.nick > header p b { color: var(--ink); font-weight: 600; }
+.nick > header nav { display: flex; gap: 6px; }
+.nick .head > svg { color: var(--accent); }
+.nick .head .last { margin-left: auto; font-weight: 400; }
+.nick .head h2 { overflow-wrap: anywhere; }
+
+.is-solo { display: inline-block; padding: 1px 7px; color: var(--on-accent); background: var(--accent); border-radius: 3px; font-size: 12px; font-style: normal; font-weight: 600; }
+
+.week-of-nick { display: grid; grid-template-columns: 290px minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+.the-set > p, .to-nick > p, .farms-of-nick > p { padding: 9px 12px 0; max-width: 70ch; }
+.farms-of-nick > p { padding-bottom: 11px; }
+.the-set h3 { padding: 12px 12px 0; font-weight: 400; color: var(--soft); }
+.the-set .facts b { font-weight: 600; }
+.droppers { padding: 6px 12px 0; }
+.droppers a { display: flex; align-items: center; gap: 9px; min-height: 34px; color: inherit; text-decoration: none; }
+.droppers a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.droppers .portrait { flex: none; width: 28px; }
+.buttons-of-nick { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+
+.farms-of-nick .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.farms-of-nick .choices button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; justify-items: start; gap: 2px 8px; min-height: 48px; padding: 6px 9px; text-align: left; white-space: normal; }
+.farms-of-nick .choices b { font-weight: 500; }
+.farms-of-nick .choices small { grid-column: 1; color: var(--soft); font-size: 13px; font-weight: 400; }
+.farms-of-nick .choices .is-solo { grid-row: 1; grid-column: 2; }
+.farms-of-nick .choices button[aria-pressed="true"] { background: var(--chosen); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.farm-words { display: grid; gap: 6px; padding: 11px 12px 12px; }
+.farm-words > * { max-width: 70ch; }
+.farm-words h3 { font-size: 16px; }
+.farm-words .buttons-of-nick { padding: 4px 0 0; }
+.about-farm { color: var(--soft); }
+.about-farm .is-solo { margin-right: 8px; }
+
+.nick .legs { margin-top: 10px; }
+.nick :is(.farm-words, .build-of-nick) + .legs { margin-top: 0; }
+.nick .leg-picture { padding-bottom: 12px; }
+.nick .leg-picture .turnable > svg { max-height: 330px; }
+.place-of-nick { margin: 10px 12px 0; }
+.place-of-nick a { display: block; background: var(--deep); }
+.place-of-nick img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
+.place-of-nick figcaption { padding-top: 5px; color: var(--soft); font-size: 13px; }
+
+.all-weeks { margin-top: 12px; }
+.choose-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.all-weeks th { height: 32px; vertical-align: middle; }
+.all-weeks td { height: 38px; }
+.all-weeks td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.all-weeks td a { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; text-decoration: none; }
+.all-weeks td a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.all-weeks .item-tile { flex: none; width: 26px; }
+.all-weeks td .is-solo { margin-left: 8px; }
+
+@media (max-width: 1250px) {
+  .week-of-nick { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .the-set { grid-column: 1 / -1; }
+  .droppers { display: flex; flex-wrap: wrap; gap: 0 18px; }
+}
+
+@media (max-width: 900px) {
+  .nick { padding: 14px 0 30px; }
+  .nick > header { flex-wrap: wrap; margin-inline: 14px; }
+  .nick > header nav { flex: 1 0 100%; }
+  .nick > header nav .button { flex: 1; justify-content: center; }
+  .nick .pane { border-radius: 0; }
+  .week-of-nick { grid-template-columns: minmax(0, 1fr); }
+  .droppers a { min-height: 42px; }
+  .farms-of-nick .choices { grid-template-columns: minmax(0, 1fr); }
+
+  /* Each week is a small list */
+  .all-weeks thead { display: none; }
+  .all-weeks :is(table, tbody, tr, td) { display: block; height: auto; padding: 0; border: 0; }
+  .all-weeks tr { padding: 10px 14px; border-top: 1px solid var(--thin); }
+  .all-weeks tr.shown { box-shadow: inset 2px 0 var(--accent); }
+  .all-weeks tr.shown > td { box-shadow: none; }
+  .all-weeks td:first-child { color: var(--soft); }
+  .all-weeks td[data-kind] { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; padding-top: 2px; }
+  .all-weeks td[data-kind]::before { content: attr(data-kind); color: var(--soft); }
+  .all-weeks td a { min-height: 40px; }
+}

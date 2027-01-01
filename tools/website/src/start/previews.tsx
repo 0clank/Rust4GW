@@ -10,6 +10,7 @@ import { readOpen } from "../site/now";
 import { readOwned, type List } from "../site/owned";
 import type { ToolKey } from "../site/pages";
 import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
+import { MOST_GIFTS, shownItem, wishAt } from "../nick/weeks";
 import { endOf, questDay, questsOf, ROTATIONS, ZAISHEN } from "../today/rotation";
 import { KINDS, SIGN_OF, timeLeft } from "../today/today";
 
@@ -267,6 +268,23 @@ export function TodayPreview() {
         </span>
       ))}
       <small>{`New ones in ${timeLeft(endOf(day) - now)}`}</small>
+    </div>
+  );
+}
+
+/** What Nicholas wants now, and what he wants next. */
+export function NickPreview() {
+  const [now] = useState(Date.now);
+  const { wish, until } = wishAt(now);
+  return (
+    <div className="of-nick">
+      {[wish, wishAt(until).wish].map(({ item, amount, map }, at) => (
+        <span key={at}>
+          <ItemTile name={shownItem(item)} />
+          <b>{`${amount * MOST_GIFTS} ${shownItem(item)}`}</b>
+          <small>{at === 0 ? map : "next week"}</small>
+        </span>
+      ))}
     </div>
   );
 }

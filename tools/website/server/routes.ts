@@ -2,7 +2,7 @@
 
 import { mapsOf, placed, walkFrom, type BotRoute, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
 import { legsOf, secondsOf } from "../src/route-planner/way.ts";
-import { OURS } from "./ours.ts";
+import { OUR_TRIPS, OURS } from "./ours.ts";
 import { listShared, waysOfShared } from "./shared.ts";
 import type { Store } from "./store/open.ts";
 
@@ -36,20 +36,6 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
   return { unseen: OURS.maps, rows: [...theirs, ...ours] };
 }
 
-const ourTrips: Trip[] = OURS.routes
-  .filter((it) => it.kind === "farm")
-  .map(({ id, name, about, legs, mode, minutes, size }) => ({
-    id,
-    name,
-    by: null,
-    about,
-    maps: mapsOf(legs),
-    mode,
-    seconds: minutes === null ? null : minutes * 60,
-    party: size,
-    legs: legs.filter((it) => !it.town).map(({ map, steps, walk }) => ({ map, parts: steps.flatMap((it) => it.parts), ...(walk ? { walk } : {}) })),
-  }));
-
 /** The farms of our bots, and what people share, with their places. */
 export async function listTrips(store: Store): Promise<Trips> {
   const [shared, drawn] = await Promise.all([listShared(store, null, "way"), waysOfShared(store)]);
@@ -61,7 +47,7 @@ export async function listTrips(store: Store): Promise<Trips> {
     });
     return { id, name, by, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, ...(from === undefined ? {} : { from }), legs };
   });
-  return { unseen: OURS.maps, trips: [...theirs, ...ourTrips] };
+  return { unseen: OURS.maps, trips: [...theirs, ...OUR_TRIPS] };
 }
 
 export function ourRoute(id: string): OneOfOurs | null {

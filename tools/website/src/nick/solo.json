@@ -1,0 +1,44 @@
+{
+ "Azure Crest": [
+  {"map":202,"outpost":234,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[15574,-237],[16294,603],[16414,1803],[16114,2583],[16011,2744]]],"runs":20,"lived":17,"foes":3,"seconds":79},
+  {"map":203,"outpost":297,"profession":"warrior","name":"Seven Weapons Stance Daggers","page":"Build:W/A Seven Weapons Stance Daggers","steps":[[[-6771,-14153],[-4551,-13553],[-4652,-9266]]],"runs":20,"lived":17,"foes":2,"seconds":48},
+  {"map":203,"outpost":297,"profession":"elementalist","name":"Assassin's Promise","page":"Build:E/A Assassin's Promise","steps":[[[-6771,-14153],[-4551,-13553],[-4652,-9266]]],"runs":20,"lived":17,"foes":2,"seconds":57}
+ ],
+ "Bolt of Linen": [
+  {"map":237,"outpost":213,"profession":"ranger","name":"Beast Master","page":"Build:R/any PvE Beast Master","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]],[[3071,-15990],[2771,-16470],[1451,-17490],[1031,-17370],[-227,-16059]]],"runs":20,"lived":19,"foes":19,"seconds":171},
+  {"map":237,"outpost":213,"profession":"elementalist","name":"Searing Flames","page":"Build:E/any Searing Flames","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]],[[3071,-15990],[2771,-16470],[1451,-17490],[1031,-17370],[-227,-16059]]],"runs":20,"lived":20,"foes":19,"seconds":192},
+  {"map":237,"outpost":213,"profession":"necromancer","name":"Order of Undeath","page":"Build:N/any Order of Undeath","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]]],"runs":20,"lived":16,"foes":16,"seconds":163}
+ ],
+ "Dredge Incisor": [
+  {"map":210,"outpost":388,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[15558,21558],[14598,21678],[14118,21858],[13218,21738],[12558,21258],[12318,20898],[10544,17308]]],"runs":20,"lived":17,"foes":4,"seconds":63},
+  {"map":210,"outpost":388,"profession":"mesmer","name":"Ineptitude","page":"Build:Me/E Ineptitude","steps":[[[15558,21558],[14598,21678],[14118,21858],[13218,21738],[12558,21258],[12318,20898],[10544,17308]]],"runs":20,"lived":19,"foes":4,"seconds":60},
+  {"map":201,"outpost":286,"profession":"elementalist","name":"Assassin's Promise","page":"Build:E/A Assassin's Promise","steps":[[[-11541,-18318],[-10041,-17118],[-9801,-15018],[-6801,-12858],[-4881,-12978],[-4161,-13098],[-3021,-12138],[-3261,-11238],[-3321,-11178],[-3381,-11118],[-3441,-11058],[-3561,-10578],[-3197,-10084]]],"runs":20,"lived":16,"foes":4.7,"seconds":115}
+ ],
+ "Feathered Scalp": [
+  {"map":238,"outpost":249,"profession":"ranger","name":"Expert's Dexterity Bow","page":"Build:R/any Expert's Dexterity Bow","steps":[[[-5209,-7590],[-6889,-3390],[-6589,-2670],[-7818,-1243]],[[-6949,-1470],[-5809,-390],[-4669,210],[-4849,570],[-4669,990],[-2989,2370],[-781,2487]],[[611,2670],[2190,2177]],[[3011,870],[3124,6]]],"runs":20,"lived":20,"foes":7.1,"seconds":122},
+  {"map":238,"outpost":249,"profession":"elementalist","name":"Ride the Lightning Dagger Spammer","page":"Build:E/A Dagger Spammer","steps":[[[-5209,-7590],[-6889,-3390],[-6589,-2670],[-6949,-330],[-7369,-30],[-8281,348]],[[-9428,-653]],[[-9889,-810],[-10369,-570],[-11329,-330],[-12289,-450],[-13060,-1310]],[[-14149,-390],[-14888,-312]],[[-10609,-450],[-10129,-690],[-9589,-810],[-8329,450],[-8209,1650],[-7369,2010],[-6289,2190],[-5629,2370],[-781,2487]],[[611,2670],[2190,2177]]],"runs":20,"lived":20,"foes":8.5,"seconds":171},
+  {"map":238,"outpost":249,"profession":"assassin","name":"Shadow Theft Dagger Spammer","page":"Build:A/any Dagger Spammer","steps":[[[-5209,-7590],[-6889,-3390],[-6589,-2670],[-6949,-330],[-7369,-30],[-8281,348]],[[-9428,-653]],[[-9889,-810],[-10369,-570],[-11329,-330],[-12289,-450],[-13060,-1310]],[[-14149,-390],[-14888,-312]],[[-10609,-450],[-10129,-690],[-9589,-810],[-8329,450],[-8209,1650],[-7369,2010],[-6289,2190],[-5629,2370],[-781,2487]],[[611,2670],[2190,2177]]],"runs":20,"lived":20,"foes":8.8,"seconds":179}
+ ],
+ "Guardian Moss": [
+  {"map":211,"outpost":219,"profession":"mesmer","name":"Psychic Instability Orders","page":"Build:Me/N Lyssa's Aura Orders","steps":[[[22230,1825],[21683,4260]]],"runs":20,"lived":20,"foes":1,"seconds":54},
+  {"map":211,"outpost":219,"profession":"elementalist","name":"EA Air Magic","page":"Build:E/any EA Air Magic","steps":[[[22230,1825],[21683,4260]]],"runs":20,"lived":19,"foes":1,"seconds":65}
+ ],
+ "Mantid Pincer": [
+  {"map":313,"outpost":250,"profession":"elementalist","name":"EA Air Magic","page":"Build:E/any EA Air Magic","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]]],"runs":20,"lived":20,"foes":21.3,"seconds":96},
+  {"map":313,"outpost":250,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]],[[8624,11784]],[[8476,12342],[7923,13322]]],"runs":20,"lived":20,"foes":26.5,"seconds":133},
+  {"map":313,"outpost":250,"profession":"necromancer","name":"Order of Undeath","page":"Build:N/any Order of Undeath","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]]],"runs":20,"lived":20,"foes":20.9,"seconds":110}
+ ],
+ "Plague Idol": [
+  {"map":239,"outpost":303,"profession":"monk","name":"Zealous Benediction","page":"Build:Mo/any PvE Boon Prot","steps":[[[10535,13953],[10655,13353],[11255,12393],[11915,11613],[11915,11073],[12095,10953],[13295,11133],[13355,11193],[13355,11313],[13475,11433],[14255,11373],[14915,10053],[14675,8793],[14560,8548]],[[14892,6770]]],"runs":20,"lived":18,"foes":6.8,"seconds":878}
+ ],
+ "Stolen Supplies": [
+  {"map":196,"outpost":250,"profession":"dervish","name":"Earth Prayers Teardown Scythe","page":"Build:D/any General Teardown Scythe","steps":[[[8838,-12340],[8298,-11200],[8418,-8320],[8587,-7275]],[[7765,-4714]]],"runs":20,"lived":17,"foes":7,"seconds":77},
+  {"map":196,"outpost":250,"profession":"necromancer","name":"Assassin's Promise Curses","page":"Build:N/A Assassin's Promise Curses","steps":[[[8838,-12340],[8298,-11200],[8418,-8320],[8587,-7275]],[[7765,-4714]]],"runs":20,"lived":19,"foes":7.2,"seconds":77},
+  {"map":196,"outpost":250,"profession":"elementalist","name":"Glimmering Mark","page":"Build:E/R Glimmering Mark","steps":[[[8838,-12340],[8298,-11200],[8418,-8320],[8587,-7275]],[[7765,-4714]]],"runs":20,"lived":17,"foes":7,"seconds":76}
+ ],
+ "Vermin Hide": [
+  {"map":31,"outpost":51,"profession":"ranger","name":"Blackout","page":"Build:R/Me Blackout","steps":[[[2680,-9305],[2560,-7505],[1960,-7085],[760,-6965],[100,-7625],[-980,-7925],[-5360,-8405],[-5840,-8405],[-6049,-7331]]],"runs":20,"lived":18,"foes":6.1,"seconds":120},
+  {"map":31,"outpost":51,"profession":"dervish","name":"Ebon Dust Aura","page":"Build:D/A Ebon Dust Aura","steps":[[[2680,-9305],[2560,-7505],[1900,-7025],[760,-6965],[100,-7625],[-980,-7925],[-1760,-7985],[-1898,-5262]]],"runs":20,"lived":18,"foes":3,"seconds":60},
+  {"map":31,"outpost":51,"profession":"warrior","name":"Hundred Blades Instant Spike","page":"Build:W/any Hundred Blades","steps":[[[2680,-9305],[2560,-7505],[1900,-7025],[760,-6965],[100,-7625],[-980,-7925],[-1760,-7985],[-1898,-5262]]],"runs":20,"lived":18,"foes":3,"seconds":69}
+ ]
+}
