@@ -26,10 +26,10 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 
 | Campaign | Quests and other steps | Missions by our bots | Left to the player |
 | --- | --- | --- | --- |
-| EotN | 30 | they are part of the quests | nothing |
+| EotN | 19 | 11 | nothing |
 | Nightfall | 69 | 17 | the choice of the second profession |
 | Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
-| Factions | 28 | 7 | the second profession, "To Zen Daijun", and most of the story after "Closer to the Stars" |
+| Factions | 28 | 13, all that there are | the second profession, "To Zen Daijun", and the quests between the missions after "Closer to the Stars" |
 
 - The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
   `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.
@@ -41,7 +41,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 ## Written steps
 
 A step can also be written by hand: the file says what to do and the bot finds the way, fighting the foes it meets.
-All steps in this folder are made this way. Same file names, same progress.
+All quests in this folder are made this way. Same file names, same progress.
 
 ```json
 {
@@ -90,6 +90,9 @@ A mission has a bot of its own in `bots/missions`. The step only names it, and i
 }
 ```
 
+That is so in all four campaigns, and a test checks that each mission with a bot is played by it. What is changed in the bot is changed in the
+campaign too. Two missions of Eye of the North begin with the quest that leads to them: Blood Washes Blood and Against the Charr.
+
 ## Steps for the player
 
 Where no bot plays the story yet, a step says so. The campaign stops there, names the quests, and goes on with the next step when the
@@ -125,7 +128,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `flag`, `unflag` | Flag heroes, all or some | `at`, `heroes` |
 | `kneel` | Kneel where the player stands, for quests that wait for it | |
 | `follow` | Follow an NPC until near a point | `model`, `until`, `radius`, `range`, `seconds` |
-| `skill`, `bear`, `blast`, `golem_bomb`, `keg_boss` | Special parts of EotN missions | see the EotN steps |
+| `skill`, `bear`, `blast`, `golem_bomb`, `keg_boss` | Special parts of Eye of the North | see its missions in `bots/missions`, and Heart of the Shiverpeaks here |
 
 Keys for every action: `note` (shown in the console), `optional` (true: the step goes on when it fails), and `here` (a map ID:
 when the character is in that map as the step starts, it starts with this action).

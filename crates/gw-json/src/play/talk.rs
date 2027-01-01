@@ -15,7 +15,7 @@ use gw_data::maps::without_festival;
 use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
-use super::stage::{Stage, TalkKey};
+use super::stage::{Stage, StepStage, TalkKey};
 use super::{map_name, step_name};
 use crate::format::{Action, ActionKind, Expect, Fight};
 
@@ -27,7 +27,8 @@ const FIND_LIMIT_OPTIONAL: Duration = Duration::from_secs(5);
 const NAME_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Stage<'_> {
-    /// Talks to an NPC. In a campaign step the quest goes on with it, so there more is tried before it fails.
+    /// Talks to an NPC. In a campaign step and in a mission of the story the quest goes on with it, so there more is tried before it
+    /// fails.
     // CampaignStory.au3: CampaignStoryTalk
     pub fn talk(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
@@ -57,13 +58,14 @@ impl Stage<'_> {
             Talked::InVain => {}
         }
         let in_vain = Error::Failed("the talk did nothing".into());
-        let Some(step) = &self.step else {
+        if self.step.is_none() && !self.is_story {
             return Err(in_vain);
-        };
+        }
         if talk.expect == Some(gw_engine::Expect::Bundle) {
             return Err(in_vain);
         }
-        if step.talked.contains(&key) {
+        let was_had = |step: &StepStage| step.talked.contains(&key);
+        if self.step.as_ref().is_some_and(was_had) {
             session.info("This talk was already done, going on");
             return Ok(Ended::Done);
         }
@@ -77,11 +79,12 @@ impl Stage<'_> {
                 Ok(Ended::Done)
             }
             Talked::MapChanged => Ok(Ended::MapChanged),
-            Talked::InVain => Err(self.cancel(action)),
+            Talked::InVain if self.step.is_some() => Err(self.cancel(action)),
+            Talked::InVain => Err(in_vain),
         }
     }
 
-    /// Last resort in a campaign step.
+    /// Last resort.
     pub fn look_for_quest(&mut self, action: &Action) -> Result<Talked> {
         let session = self.session;
         match self.talk_of(action)? {

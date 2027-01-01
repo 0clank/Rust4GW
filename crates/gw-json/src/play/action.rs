@@ -171,15 +171,15 @@ impl Stage<'_> {
                 return self.walker()?.wait(session, *time);
             }
             ActionKind::Wait { time } => return self.wait(*time, &action.fight),
-            ActionKind::Exit { at, map, .. } if self.step.is_some() => {
-                if self.loaded_map()?.id != *map {
-                    return self.walker()?.exit(session, *at, *map);
-                }
-            }
             ActionKind::Exit { at, part: true, .. } => {
                 exit_to_part(session, *at)?;
                 // The ID of the map does not tell
                 self.forget_map();
+            }
+            ActionKind::Exit { at, map, .. } if self.step.is_some() || self.is_story => {
+                if self.loaded_map()?.id != *map {
+                    return self.walker_for(&action.fight)?.exit(session, *at, *map);
+                }
             }
             ActionKind::Exit { at, map, .. } => exit_to(session, *at, *map)?,
             ActionKind::WalkTo { map } => return self.walk_to(*map, &action.fight),
@@ -262,13 +262,18 @@ impl Stage<'_> {
                 until_foes,
             } => self.pause(*time, *while_foes, *until_foes)?,
             ActionKind::OpenChests { range } => self.open_chests(*range)?,
-            ActionKind::Skill { skills } => return self.walker()?.wait_for_skill(session, skills),
+            ActionKind::Skill { skills } => {
+                let walker = self.walker_for(&action.fight)?;
+                return walker.wait_for_skill(session, skills);
+            }
             ActionKind::Bear { at, timeout } => {
                 let limit = self.at_most(*timeout);
-                return self.walker()?.break_through(session, *at, limit);
+                let walker = self.walker_for(&action.fight)?;
+                return walker.break_through(session, *at, limit);
             }
             ActionKind::Blast { keeper, at, past } => {
-                return self.walker()?.blast(session, *keeper, *at, *past);
+                let walker = self.walker_for(&action.fight)?;
+                return walker.blast(session, *keeper, *at, *past);
             }
             // The golem has to be seen in any case
             ActionKind::GolemBomb {
@@ -284,7 +289,7 @@ impl Stage<'_> {
                     charger: *charger,
                     limit: self.at_most(*timeout),
                 };
-                return self.walker()?.bomb_golem(session, &bomb);
+                return self.walker_for(&action.fight)?.bomb_golem(session, &bomb);
             }
             ActionKind::KegBoss {
                 boss,
@@ -301,7 +306,8 @@ impl Stage<'_> {
                     at: at.unwrap_or(Position::new(0.0, 0.0)),
                     limit: self.at_most(*timeout),
                 };
-                return self.walker()?.kill_with_kegs(session, &plan);
+                let walker = self.walker_for(&action.fight)?;
+                return walker.kill_with_kegs(session, &plan);
             }
         }
         Ok(Ended::Done)
@@ -416,14 +422,13 @@ impl Stage<'_> {
                     Err(error) => session.warn(error.to_string()),
                     Ok(_) => {}
                 }
-            } else if self.step.is_some() {
-                if has_looked {
-                    return Err(self.cancel(talk));
-                }
+            } else if !has_looked && (self.step.is_some() || self.is_story) {
                 has_looked = true;
                 if let Talked::MapChanged = self.look_for_quest(talk)? {
                     return Ok(Ended::MapChanged);
                 }
+            } else if self.step.is_some() {
+                return Err(self.cancel(talk));
             }
         }
         Ok(Ended::Done)

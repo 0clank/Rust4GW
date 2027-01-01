@@ -53,9 +53,6 @@ fn bot_parts(bot: &Bot) -> Vec<Part> {
     match &bot.play {
         Play::Script(_) => vec![("script", "Python scripts")],
         Play::Planned => vec![("planned", "nothing plays this mission")],
-        Play::CampaignStep { .. } => {
-            vec![("campaign_step", "only the campaign plays this mission")]
-        }
         Play::Actions(_) if bot.consumables.morale.is_some() => vec![(
             "use.morale",
             "only scripts use items against the death penalty",

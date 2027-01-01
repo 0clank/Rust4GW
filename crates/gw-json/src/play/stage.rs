@@ -34,6 +34,9 @@ pub(crate) struct Stage<'a> {
     pub resigns: bool,
     /// Skills of heroes for later.
     pub later: Vec<Later>,
+    /// The bot plays a mission of the story. What leads to one, such as the way out of a town or the answer of an NPC, is played
+    /// as in a campaign step.
+    pub is_story: bool,
     /// `None` for a bot.
     pub step: Option<StepStage>,
     walker: Option<(MapState, Walker)>,
@@ -90,6 +93,7 @@ impl<'a> Stage<'a> {
             bought: None,
             resigns: false,
             later: Vec::new(),
+            is_story: false,
             step: None,
             walker: None,
             looter: Some(supplies.looter),

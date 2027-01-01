@@ -17,7 +17,7 @@ pub fn script(file: &File) -> Option<&str> {
     match &file.content {
         Content::Bot(bot) => match &bot.play {
             Play::Script(script) => Some(script),
-            Play::Actions(_) | Play::Planned | Play::CampaignStep { .. } => None,
+            Play::Actions(_) | Play::Planned => None,
         },
         Content::Step(_) => None,
     }

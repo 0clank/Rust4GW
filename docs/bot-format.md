@@ -173,18 +173,17 @@ cannot be changed. The window remembers the choice for each bot.
 
 Exactly one of them. `script` names a Python file next to the JSON file.
 
-Missions are in the list even if this program cannot play them alone. They have one of these instead, and cannot be started:
+Missions are in the list even if no bot plays them yet. They have this instead, and cannot be started:
 
 | Field | Meaning |
 |---|---|
 | `"planned": true` | No bot plays the mission yet. Whoever writes one replaces this by `actions` or `script`, and adds the `duration` |
-| `"campaign_step": "0007_EotN_All_Curse of the Nornbear.json"` | This step in `bots/campaign` plays it. The window says so |
 
 ## Actions
 
 Already used by the campaign steps, and kept: `route`, `run`, `exit`, `wait_map`, `travel`, `talk`, `use`, `loot`, `drop`,
-`wait`, `hold`, `flag`, `unflag`, `follow`, `kneel`. The special EotN actions (`skill`, `bear`, `blast`, `golem_bomb`, `keg_boss`)
-stay for the existing files; new special cases are written in Python.
+`wait`, `hold`, `flag`, `unflag`, `follow`, `kneel`, and the special ones of Eye of the North (`skill`, `bear`, `blast`, `golem_bomb`,
+`keg_boss`). Bots have them too, for its missions. New special cases are written in Python.
 
 `run` goes to its points in straight lines, without fighting. Where the player gets stuck, it looks for a way around.
 
@@ -228,6 +227,9 @@ Changed for bots, but not in campaign steps:
 | `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs an answer with `take` or `reward`, see below |
 | `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
+
+In a bot with `story`, two actions are played as in a campaign step, because the mission depends on them: `exit` finds the way to the exit and
+fights on it, and a `talk` that does nothing looks for a quest among what the NPC offers before it fails.
 
 Changed for bots and campaign steps:
 

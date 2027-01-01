@@ -5,7 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use gw_api::quests::quest_of;
 use gw_core::{Answer, DialogId, Position};
-use gw_json::format::{ActionKind, Mode, Play, Story, StoryCampaign};
+use gw_json::format::{ActionKind, Mode, Play, StepPlay, Story, StoryCampaign};
 use gw_json::{Content, File, StepFile, read_file};
 
 fn folder() -> PathBuf {
@@ -83,24 +83,45 @@ fn every_mission_of_the_story_is_listed_once() {
     assert_eq!(places, all.collect::<Vec<_>>());
 }
 
+/// Each mission is written once, and nothing is left to the user that a bot can play.
 #[test]
-fn a_mission_that_a_campaign_plays_names_a_step_that_exists() {
-    let steps = std::fs::read_dir(folder().join("campaign")).unwrap();
-    let steps = steps.map(|entry| entry.unwrap().path());
-    let steps: Vec<_> = steps
-        .filter_map(|path| StepFile::parse(&path))
-        .map(|(campaign, step)| (campaign, step.name))
-        .collect();
-    for entry in std::fs::read_dir(folder().join("missions/eye_of_the_north")).unwrap() {
+fn the_campaigns_play_all_missions_that_have_a_bot() {
+    let (mut by_bot, mut by_hand) = (Vec::new(), Vec::new());
+    for entry in std::fs::read_dir(folder().join("campaign")).unwrap() {
         let path = entry.unwrap().path();
-        let Content::Bot(bot) = read(&path).unwrap().content else {
-            panic!("{} is a campaign step", path.display());
+        let Some((campaign, _)) = StepFile::parse(&path) else {
+            continue;
         };
-        if let Play::CampaignStep { campaign, step } = bot.play {
-            assert!(
-                steps.contains(&(campaign, step.clone())),
-                "there is no step {step}"
-            );
+        let Content::Step(step) = read(&path).unwrap().content else {
+            panic!("{} is a bot", path.display());
+        };
+        match step.play {
+            StepPlay::Written(_) => {}
+            StepPlay::Bot(bot) => by_bot.push((campaign, bot)),
+            StepPlay::ByHand(names) => by_hand.extend(names),
+        }
+    }
+    for (campaign, missions) in [
+        ("Prophecies", "prophecies"),
+        ("Factions", "factions"),
+        ("Nightfall", "nightfall"),
+        ("EotN", "eye_of_the_north"),
+    ] {
+        for entry in std::fs::read_dir(folder().join("missions").join(missions)).unwrap() {
+            let path = entry.unwrap().path();
+            let Content::Bot(bot) = read(&path).unwrap().content else {
+                panic!("{} is a campaign step", path.display());
+            };
+            if bot.play == Play::Planned {
+                continue;
+            }
+            let file = path.file_name().unwrap();
+            let file = Path::new("../missions").join(missions).join(file);
+            let times = by_bot
+                .iter()
+                .filter(|(of, bot)| of == campaign && *bot == file);
+            assert_eq!(times.count(), 1, "{campaign}: {}", bot.name);
+            assert!(!by_hand.contains(&bot.name), "{} is by hand", bot.name);
         }
     }
 }

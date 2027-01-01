@@ -51,7 +51,6 @@ impl Bots {
                             Play::Script(_) => ", Python",
                             Play::Actions(_) => "",
                             Play::Planned => ", not built yet",
-                            Play::CampaignStep { .. } => ", played by a campaign",
                         };
                         writeln!(out, "{name}: {} ({}{kind})", bot.name, bot.category)
                     }

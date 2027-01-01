@@ -13,12 +13,30 @@ use crate::format::{
 };
 
 /// In both kinds of file.
-// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones. `walk_to` and `kneel` are new
-const COMMON: [&str; 16] = [
-    "route", "run", "exit", "wait_map", "travel", "talk", "use", "loot", "drop", "wait", "hold",
-    "flag", "unflag", "follow", "walk_to", "kneel",
+// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES. `walk_to` and `kneel` are new
+const COMMON: [&str; 21] = [
+    "route",
+    "run",
+    "exit",
+    "wait_map",
+    "travel",
+    "talk",
+    "use",
+    "loot",
+    "drop",
+    "wait",
+    "hold",
+    "flag",
+    "unflag",
+    "follow",
+    "walk_to",
+    "kneel",
+    "skill",
+    "bear",
+    "blast",
+    "golem_bomb",
+    "keg_boss",
 ];
-const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
 const ONLY_IN_BOTS: [&str; 20] = [
     "clear",
     "defend",
@@ -59,20 +77,17 @@ impl Reader<'_> {
             timeout: Duration::from_secs(3 * 60),
             ..Fight::default()
         };
-        self.action(node, &ONLY_IN_STEPS, &ONLY_IN_BOTS, |_, _| fight)
+        self.action(node, false, |_, _| fight)
     }
 
     pub fn bot_action(&mut self, node: Node, defaults: Fight) -> Option<Action> {
-        self.action(node, &ONLY_IN_BOTS, &ONLY_IN_STEPS, |r, fields| {
-            r.fight(fields, defaults)
-        })
+        self.action(node, true, |r, fields| r.fight(fields, defaults))
     }
 
     fn action(
         &mut self,
         node: Node,
-        also: &[&str],
-        elsewhere: &[&str],
+        is_bot: bool,
         fight: impl FnOnce(&mut Self, &mut Fields) -> Fight,
     ) -> Option<Action> {
         let mut fields = self.object(node)?;
@@ -82,10 +97,12 @@ impl Reader<'_> {
         let here = self.maybe(&mut fields, "here", Self::map);
         // Without a known name, nobody knows which of the other fields are right
         let name = name?;
-        if !COMMON.contains(&&*name) && !also.contains(&&*name) {
-            let reason = if elsewhere.contains(&&*name) {
+        let is_for_bots = ONLY_IN_BOTS.contains(&&*name);
+        if !COMMON.contains(&&*name) && !(is_bot && is_for_bots) {
+            let reason = if is_for_bots {
                 format!("the action {name:?} is not for this kind of file")
             } else {
+                let also = if is_bot { &ONLY_IN_BOTS[..] } else { &[] };
                 let known = [&COMMON, also].concat().join(", ");
                 format!("there is no action {name:?}. Known: {known}")
             };
@@ -98,7 +115,6 @@ impl Reader<'_> {
             self.report(&place, "is not possible for an action that spends gold");
         }
         // First the fields of the action itself: some of them have the name of a field for fighting
-        let is_bot = also == ONLY_IN_BOTS;
         let kind = self.kind(&name, &mut fields, is_bot);
         let fight = fight(self, &mut fields);
         self.finish(fields);

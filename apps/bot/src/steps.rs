@@ -147,7 +147,7 @@ impl Plan {
                 let text = std::fs::read_to_string(folder.join(script));
                 Self::in_script(&text.unwrap_or_default())
             }
-            Play::Planned | Play::CampaignStep { .. } => Self::default(),
+            Play::Planned => Self::default(),
         }
     }
 

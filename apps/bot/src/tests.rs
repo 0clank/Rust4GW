@@ -998,7 +998,7 @@ fn bot_files_in_every_state() {
             ("Farms", "Warden", BotState::Python),
             // In the order of the story
             ("Missions", "Zen Daijun", BotState::Planned),
-            ("Missions", "Curse of the Nornbear", BotState::InCampaign),
+            ("Missions", "Curse of the Nornbear", BotState::Ready),
             ("Vanquish", "Mount Qinkai", BotState::Ready),
             ("Vanquish", "Mount Qinkai, first group", BotState::Ready),
             ("With mistakes", "misspelled", BotState::Mistakes),
@@ -1056,10 +1056,6 @@ fn only_a_ready_bot_can_be_started() {
             "Python bots need the program gw-python next to this one.",
         ),
         ("missions/zen_daijun.json", "No bot plays this mission yet."),
-        (
-            "missions/curse_of_the_nornbear.json",
-            "The campaign plays this mission. Start it there.",
-        ),
         ("gone.json", "Choose a bot."),
     ] {
         window.select_bot(bot);
@@ -1067,6 +1063,8 @@ fn only_a_ready_bot_can_be_started() {
         window.hub.start();
         assert_eq!(window.status(), Status::Free, "{bot}");
     }
+    window.select_bot("missions/curse_of_the_nornbear.json");
+    assert_eq!(window.hub.why_not_start(), None);
 }
 
 #[test]

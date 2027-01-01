@@ -37,8 +37,6 @@ pub struct BotFile {
     /// To show it on a map, if the file says it.
     pub route: Option<Route>,
     pub campaign: Option<Campaign>,
-    /// The campaign and the name of its step that plays this mission.
-    pub campaign_step: Option<(String, String)>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
     pub problems: Vec<Mistake>,
@@ -51,8 +49,6 @@ pub enum BotState {
     NotBuiltYet,
     /// A mission that no bot plays yet.
     Planned,
-    /// A mission that a campaign plays, and no bot by itself.
-    InCampaign,
     /// Needs the program for Python bots, which is not there.
     Python,
     Mistakes,
@@ -180,7 +176,6 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             },
             problems,
             campaign: Some(campaign),
-            campaign_step: None,
         }
     });
     campaigns.collect()
@@ -208,7 +203,6 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         plans: Vec::new(),
         route: None,
         campaign: None,
-        campaign_step: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
         path,
@@ -252,17 +246,9 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             bot.story = content.story;
             bot.description = content.description;
             bot.duration = Some(content.duration).filter(|duration| !duration.is_zero());
-            match content.play {
-                Play::Actions(_) | Play::Script(_) => {}
-                Play::Planned => {
-                    bot.state = BotState::Planned;
-                    bot.problems.clear();
-                }
-                Play::CampaignStep { campaign, step } => {
-                    bot.state = BotState::InCampaign;
-                    bot.problems.clear();
-                    bot.campaign_step = Some((campaign, step));
-                }
+            if content.play == Play::Planned {
+                bot.state = BotState::Planned;
+                bot.problems.clear();
             }
             content.start
         }

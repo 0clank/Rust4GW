@@ -97,8 +97,6 @@ pub enum Play {
     Script(String),
     /// Nothing yet: the file only says that the mission exists.
     Planned,
-    /// Nothing here, because this step of a campaign plays it.
-    CampaignStep { campaign: String, step: String },
 }
 
 /// Missions are listed in this order.
@@ -412,7 +410,7 @@ pub enum ActionKind {
         timeout: Duration,
     },
 
-    /// Ask the user to equip one of these skills. Only in campaign steps, as the next four.
+    /// Ask the user to equip one of these skills.
     Skill { skills: Vec<SkillId> },
     /// Break the barricades on the way to a point in bear form.
     Bear { at: Position, timeout: Duration },

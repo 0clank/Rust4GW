@@ -3,12 +3,5 @@
 	"version": 1,
 	"name": "A Time for Heroes",
 	"note": "Last mission: the Great Destroyer",
-	"start": 652,
-	"actions": [
-		{"do": "talk", "note": "High Priest Alkar", "at": [17, -820], "dialogs": ["0x86", "0x84"]},
-		{"do": "wait_map", "map": 673},
-		{"do": "route", "note": "To the Great Destroyer", "points": [[-15488, 19062], [-14486, 16187]]},
-		{"do": "hold", "note": "The Great Destroyer", "at": [-14486, 16187], "radius": 5000, "seconds": 1500},
-		{"do": "wait_map", "map": 710, "seconds": 60}
-	]
+	"bot": "../missions/eye_of_the_north/a_time_for_heroes.json"
 }

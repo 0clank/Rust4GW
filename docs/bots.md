@@ -16,8 +16,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | Obsolete | 14 |
 | **All** | **101** |
 
-The 29 steps of the Eye of the North campaign are not `.au3` files and are not counted. They are ported, in `bots/campaign`. The steps
-of the other campaigns there are not from the original, see decisions 994 to 996.
+The 29 steps of the Eye of the North campaign are not `.au3` files and are not counted. They are ported, the quests in `bots/campaign` and the
+11 missions in `bots/missions/eye_of_the_north`. The steps of the other campaigns there are not from the original, see decisions 994 to 996.
 
 ## How to read the tables
 
@@ -129,7 +129,7 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 | Prophecies | 25 | 20, not yet tried | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
 | Factions | 13 | all: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, on a way with places of Py4GW, won in the game in hard mode after 8:45, Vizunah Square, won in the game in hard mode after 23:00, where the user had to help after the last gate, Raisu Palace, won in 314 of 400 simulated runs, Tahnnakai Temple, won in 82 of 100 simulated runs, Nahpui Quarter, won in all of 60 simulated runs, Sunjiang District, won in 184 of 200 simulated runs, Arborstone, won in 252 of 260 simulated runs, Boreas Seabed, won in 194 of 200 simulated runs, Gyala Hatchery, won in all of 100 simulated runs, 95 of them with the Master's reward, The Eternal Grove, won in the game in hard mode after 17:47 with the Expert's reward, and after the changes in 191 of 200 simulated runs, 190 of them with the Master's reward, and Minister Cho's Estate, won in the game in hard mode after 12:08 | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
 | Nightfall | 20 | 17, not yet tried | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
-| Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
+| Eye of the North | 11 | all, not yet tried. They are from the steps of the original | 11 |
 
 As of 26 December 2026, commit `1f39957`. That repository has no licence, so its code cannot be copied (decision 14). Of the 39 bots that are
 "not yet tried", the places and the numbers of the answers are from there, with the user's permission. The steps and the goals follow the

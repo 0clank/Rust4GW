@@ -34,7 +34,8 @@ fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The actions of each bot from the beginning of the mission to its end, and the map of the mission.
+/// The actions of each bot from the beginning of the mission to its end, and the map of the mission. Those of Eye of the North go
+/// through several maps, as the steps of the campaigns do, and are checked with them.
 fn missions() -> BTreeMap<String, (MapId, Vec<Action>)> {
     let mut found = BTreeMap::new();
     for campaign in ["prophecies", "factions", "nightfall"] {
@@ -206,8 +207,22 @@ fn wrong_door((exits, ground): &Here, reached: Option<&Search>, at: Position) ->
     end.is_none().then(what)
 }
 
+/// What a step or a bot does itself, and where it begins.
+fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
+    match read_file(path, UNIX_EPOCH).unwrap().content {
+        Content::Step(step) => match step.play {
+            StepPlay::Written(step) => Some((step.start, step.actions)),
+            StepPlay::Bot(_) | StepPlay::ByHand(_) => None,
+        },
+        Content::Bot(bot) => match bot.play {
+            Play::Actions(actions) => Some((bot.start?, actions)),
+            Play::Script(_) | Play::Planned => None,
+        },
+    }
+}
+
 #[test]
-fn steps_of_the_campaigns_get_to_all_their_places() {
+fn steps_of_the_campaigns_and_missions_in_the_north_get_to_all_their_places() {
     let close = GoOptions::default().close_enough;
     let mut grounds = HashMap::new();
     let mut ground = |map: MapId| {
@@ -222,28 +237,25 @@ fn steps_of_the_campaigns_get_to_all_their_places() {
         });
         known.clone()
     };
-    let mut files: Vec<_> = fs::read_dir(home().join("bots/campaign"))
-        .unwrap()
-        .collect();
-    files.sort_by_key(|file| file.as_ref().unwrap().path());
+    let folders = ["bots/campaign", "bots/missions/eye_of_the_north"];
+    let files = folders.map(|folder| fs::read_dir(home().join(folder)).unwrap());
+    let files = files.into_iter().flatten().map(|file| file.unwrap().path());
+    let mut files: Vec<_> = files.collect();
+    files.sort();
     let mut wrong = Vec::new();
     let (mut checked, mut unknown) = (0, 0);
-    for file in files {
-        let path = file.unwrap().path();
+    for path in files {
         if path.extension().is_none_or(|end| end != "json") {
             continue;
         }
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let Content::Step(step) = read_file(&path, UNIX_EPOCH).unwrap().content else {
+        let Some((start, actions)) = written(&path) else {
             continue;
         };
-        let StepPlay::Written(step) = step.play else {
-            continue;
-        };
-        let mut map = step.start;
+        let mut map = start;
         let mut here: Option<Rc<Here>> = ground(map);
         let mut reached = None;
-        for (number, action) in step.actions.iter().enumerate() {
+        for (number, action) in actions.iter().enumerate() {
             let mut miss = |what: String| {
                 wrong.push(format!("{name}, action {}, map {map}: {what}", number + 1));
             };

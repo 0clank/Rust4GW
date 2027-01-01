@@ -27,6 +27,7 @@ pub struct JsonBot {
     setup: Setup,
     max_duration: Duration,
     ends_with_death: bool,
+    is_story: bool,
     actions: Vec<Action>,
 }
 
@@ -40,6 +41,7 @@ impl JsonBot {
                 setup: Setup::new(bot, choices),
                 max_duration: bot.max_duration,
                 ends_with_death: bot.ends_with_death,
+                is_story: bot.story.is_some(),
                 actions: actions.clone(),
             }),
             _ => Err(missing),
@@ -136,6 +138,7 @@ impl<'a> Run<'a> {
         let outpost = setup.start.unwrap_or(MapId(0));
         let mut stage = Stage::new(session, setup.districts, outpost, supplies);
         stage.limit = Some((session.now(), bot.max_duration));
+        stage.is_story = bot.is_story;
         Self {
             bot,
             session,
@@ -252,6 +255,7 @@ impl<'a> Run<'a> {
         let place = format!("action {} ({})", index + 1, step_name(action));
         let mut before = self.stage.loaded_map()?;
         loop {
+            let wipes = self.wipes;
             // LuxonMountQinkai.au3: CheckStuck before every point
             self.limit.check(self.session, &place)?;
             self.stage.keep_up()?;
@@ -294,8 +298,9 @@ impl<'a> Run<'a> {
             }
             let now = self.stage.loaded_map()?;
             if now != before {
+                let was_wiped = self.wipes > wipes || self.stage.was_wiped();
                 self.stage.forget_map();
-                return self.go_on_in(&before, &now, index, action);
+                return self.go_on_in(&before, &now, was_wiped, index, action);
             }
             if is_revived {
                 // The original goes on with the next points, and leaves the foes here behind
@@ -322,15 +327,27 @@ impl<'a> Run<'a> {
         &mut self,
         before: &MapState,
         now: &MapState,
+        was_wiped: bool,
         index: usize,
         action: &Action,
     ) -> Result<usize> {
         let map = now.id;
+        let place = || format!("action {} ({})", index + 1, step_name(action));
         let from = self.stage.outpost;
         self.stage.remember_outpost()?;
         let is_back = matches!(action.kind, ActionKind::Resign) && map == from;
         if is_back {
             return Ok(index + 1);
+        }
+        // Missions can lead to the same town when they are won and when they are lost
+        let waits = matches!(
+            action.kind,
+            ActionKind::WaitMap { .. } | ActionKind::Mission { .. }
+        );
+        let is_sent = waits || action.kind.leads_to() != Some(map);
+        if was_wiped && is_sent {
+            let why = format!("{} failed: the party was wiped", place());
+            return Err(Error::Failed(why));
         }
         // Only the next change of the map counts: any later one would leave out a part of the bot
         let rest = self.bot.actions.iter().enumerate().skip(index);
@@ -340,18 +357,11 @@ impl<'a> Run<'a> {
         match next {
             Some((next, to)) if to == map => Ok(next + 1),
             // The user can take the way back too, to an outpost that mostly has the same ID
-            _ if map == before.id && now.instance == Instance::Outpost => {
-                let place = format!("action {} ({})", index + 1, step_name(action));
-                Err(match self.stage.was_wiped() {
-                    true => Error::Failed(format!("{place} failed: the party was wiped")),
-                    false => lost_at(&place),
-                })
-            }
+            _ if map == before.id && now.instance == Instance::Outpost => Err(lost_at(&place())),
             _ => Err(Error::Failed(format!(
-                "the player came to {} during action {} ({})",
+                "the player came to {} during {}",
                 map_name(map),
-                index + 1,
-                step_name(action)
+                place()
             ))),
         }
     }

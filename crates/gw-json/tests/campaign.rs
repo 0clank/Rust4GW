@@ -49,9 +49,19 @@ impl Folder {
 
     /// A bot that begins at the gate, in a folder next to the campaign.
     fn and_bot(self, actions: &[&str]) -> Self {
+        self.and_bot_with("", actions)
+    }
+
+    /// The same for a mission of the story.
+    fn and_mission(self, actions: &[&str]) -> Self {
+        let story = r#""story": {"campaign": "Eye of the North", "place": 1}, "#;
+        self.and_bot_with(story, actions)
+    }
+
+    fn and_bot_with(self, fields: &str, actions: &[&str]) -> Self {
         let text = format!(
             r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Missions", "duration": 5,
-                "start": "ASPENWOOD_GATE_LUXON", "actions": [{}]}}"#,
+                "start": "ASPENWOOD_GATE_LUXON", {fields}"actions": [{}]}}"#,
             actions.join(", ")
         );
         std::fs::write(self.0.join("mission.json"), text).unwrap();
@@ -119,6 +129,8 @@ impl Drop for Folder {
 const EXIT: &str = r#"{"do": "exit", "at": [2900, 500], "map": "MOUNT_QINKAI"}"#;
 const BACK: &str = r#"{"do": "exit", "at": [2900, 500], "map": "CAVALON"}"#;
 const ROUTE: &str = r#"{"do": "route", "points": [[1500, 500]]}"#;
+/// What a step says that leaves everything to the bot next to the campaign.
+const BY_BOT: &str = r#""bot": "../mission.json""#;
 
 /// 15 by 5 squares.
 fn ground() -> Ground {
@@ -290,11 +302,20 @@ fn a_file_of_the_original_tells_where_to_go_on() {
 fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
     let wait = r#"{"do": "wait", "seconds": 60}"#;
     let end = r#"{"do": "wait_map", "map": "CAVALON"}"#;
-    for (is_wiped, arrivals_there) in [(false, 1), (true, 3)] {
-        let folder = Folder::new(
-            &format!("mission-{is_wiped}"),
-            &[("0001_EotN_All_Mission", &[EXIT, wait, end])],
-        );
+    for (is_wiped, arrivals_there, by_bot) in [
+        (false, 1, false),
+        (true, 3, false),
+        (false, 1, true),
+        (true, 3, true),
+    ] {
+        let name = format!("mission-{is_wiped}-{by_bot}");
+        let actions = [EXIT, wait, end];
+        let folder = match by_bot {
+            true => Folder::new(&name, &[])
+                .and("0001_EotN_All_Mission", BY_BOT)
+                .and_mission(&actions),
+            false => Folder::new(&name, &[("0001_EotN_All_Mission", &actions)]),
+        };
         let sim = scenario(field()).start();
         // As the game does it, each time
         for try_number in 0..3 {
@@ -478,6 +499,39 @@ fn a_bot_in_a_campaign_gets_three_tries_too() {
     assert_eq!(arrivals(&sim, FIELD).len(), 3);
     let progress = folder.progress().read(WHO, "EotN").unwrap();
     assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
+}
+
+/// Only there: a farm does not go for any quest that somebody offers.
+#[test]
+fn a_wrong_dialog_is_replaced_in_a_mission_of_the_story_too() {
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    for is_story in [true, false] {
+        let folder = Folder::new(&format!("bot-replaced-{is_story}"), &[])
+            .and("0001_EotN_All_Mission", BY_BOT);
+        let folder = match is_story {
+            true => folder.and_mission(&[EXIT, talk]),
+            false => folder.and_bot(&[EXIT, talk]),
+        };
+        let other = DialogId(0x83_4001);
+        let npc = Npc::at(1_500.0, 500.0).answer(other, |world| world.take_quest(QuestId(0x340)));
+        let sim = scenario(field().npc(npc)).start();
+        assert_eq!(play(&folder.bot(), &sim).result.is_ok(), is_story);
+        let taken = sim.world(|world| world.quests());
+        assert_eq!(taken.contains(&QuestId(0x340)), is_story);
+    }
+}
+
+/// Between the levels of a dungeon, the way to the exit is not empty.
+#[test]
+fn a_mission_of_the_story_fights_on_its_way_out_of_a_map() {
+    let folder = Folder::new("bot-way-out", &[])
+        .and("0001_EotN_All_Mission", BY_BOT)
+        .and_mission(&[EXIT, BACK]);
+    let sim = scenario(field().foe(Foe::at(1_500.0, 500.0))).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(map_of(&sim), TOWN);
+    let mut log = sim.log().into_iter();
+    assert!(log.any(|entry| matches!(entry.what, Happened::Died(_))));
 }
 
 #[test]
@@ -695,7 +749,7 @@ fn all_steps_of_the_original_are_there_and_can_be_played() {
 }
 
 #[test]
-fn plays_the_actions_that_only_single_steps_have() {
+fn plays_the_actions_that_only_single_missions_have() {
     // Each of them finds its work done
     let actions = [
         EXIT,
@@ -705,21 +759,24 @@ fn plays_the_actions_that_only_single_steps_have() {
         r#"{"do": "golem_bomb", "golem": 2, "item": 3, "charger": [1000, 500]}"#,
         r#"{"do": "keg_boss", "boss": 4, "keeper": 1, "at": [1000, 500]}"#,
     ];
-    let folder = Folder::new("special", &[("0001_EotN_All_First", &actions)]);
-    let dead = |model| Foe::at(1_200.0, 700.0).model(ModelId(model)).notices(0.0);
-    let field = field().foe(dead(2)).foe(dead(4));
-    let sim = scenario(field).start();
-    sim.world(|world| {
-        // Once the player is in the field
-        world.after(ms(30_000), |world| {
-            for foe in world.foes() {
-                world.kill(foe.id);
-            }
+    let by_step = Folder::new("special", &[("0001_EotN_All_First", &actions)]);
+    let by_bot = Folder::new("special-bot", &[]).and("0001_EotN_All_First", BY_BOT);
+    for folder in [by_step, by_bot.and_mission(&actions)] {
+        let dead = |model| Foe::at(1_200.0, 700.0).model(ModelId(model)).notices(0.0);
+        let field = field().foe(dead(2)).foe(dead(4));
+        let sim = scenario(field).start();
+        sim.world(|world| {
+            // Once the player is in the field
+            world.after(ms(30_000), |world| {
+                for foe in world.foes() {
+                    world.kill(foe.id);
+                }
+            });
         });
-    });
-    let played = play(&folder.bot(), &sim);
-    assert_eq!(played.result, Ok(()));
-    assert_eq!(played.numbers(), [1, 2, 3, 4, 5, 6]);
+        let played = play(&folder.bot(), &sim);
+        assert_eq!(played.result, Ok(()));
+        assert_eq!(played.numbers(), [1, 2, 3, 4, 5, 6]);
+    }
 }
 
 // GWA2_ID.au3: CHESTS_ARRAY

@@ -9,7 +9,6 @@ use serde_json::{Map, Value};
 
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
-use crate::StepFile;
 use crate::format::{
     Action, ActionKind, Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission,
     Play, Player, Story, StoryCampaign, Team, Variant,
@@ -77,10 +76,7 @@ impl Reader<'_> {
         let category = self.need(f, "category", Self::text);
         let story = self.maybe(f, "story", Self::story);
         let description = self.maybe(f, "description", Self::text);
-        let is_only_listed = ["planned", "campaign_step"]
-            .iter()
-            .any(|name| f.left.contains_key(*name));
-        let duration = match is_only_listed {
+        let duration = match f.left.contains_key("planned") {
             // Nobody has played it to know
             true => Some(self.maybe(f, "duration", Self::minutes).unwrap_or_default()),
             false => self.need(f, "duration", Self::minutes),
@@ -189,8 +185,7 @@ impl Reader<'_> {
         let actions = fields.take("actions");
         let script = fields.take("script");
         let planned = fields.take("planned");
-        let step = fields.take("campaign_step");
-        let found = [&actions, &script, &planned, &step];
+        let found = [&actions, &script, &planned];
         let found = found.iter().filter(|one| one.is_some()).count();
         if found != 1 {
             let reason = "a bot needs either `actions` or a `script`";
@@ -201,11 +196,10 @@ impl Reader<'_> {
             };
             self.report(
                 &fields.place,
-                format!("{reason}, or else `planned` or `campaign_step`, and this has {found}"),
+                format!("{reason}, or else `planned`, and this has {found}"),
             );
         }
         // With several, the mistakes in all are of interest
-        let step = step.and_then(|node| self.campaign_step(node));
         let planned = planned.and_then(|node| match node.value {
             Value::Bool(true) => Some(Play::Planned),
             _ => self.must_be(&node, "true"),
@@ -216,23 +210,6 @@ impl Reader<'_> {
             .map(Play::Actions)
             .or_else(|| script.map(Play::Script))
             .or(planned)
-            .or(step)
-    }
-
-    /// By the name of its file, which says all that is needed.
-    fn campaign_step(&mut self, node: Node) -> Option<Play> {
-        let place = node.place.clone();
-        let name = self.text(node)?;
-        let Some((campaign, step)) = StepFile::parse(name.as_ref()) else {
-            let reason = "must be the name of a file with a campaign step, such as \
-                \"0001_EotN_All_Name.json\"";
-            self.report(&place, reason);
-            return None;
-        };
-        Some(Play::CampaignStep {
-            campaign,
-            step: step.name,
-        })
     }
 
     /// Another file, seen from the folder of this one.

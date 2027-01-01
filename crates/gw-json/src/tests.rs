@@ -842,12 +842,6 @@ fn an_action_is_known_and_made_for_the_kind_of_file() {
         "actions[0].do",
         "not for this kind of file",
     );
-    let bear = r#"{"do": "bear", "at": [0, 0]}"#;
-    assert_mistake(
-        &bot_with_action(bear),
-        "actions[0].do",
-        "not for this kind of file",
-    );
     // Steps have no fields for fighting
     let route = r#"{"do": "route", "points": [[0, 0]], "chase": true}"#;
     assert_mistake(
@@ -916,10 +910,6 @@ fn names_what_cannot_be_played_yet() {
     for (play, place) in [
         (r#""script": "test.py""#, "script"),
         (r#""planned": true"#, "planned"),
-        (
-            r#""campaign_step": "0007_EotN_All_Curse of the Nornbear.json""#,
-            "campaign_step",
-        ),
     ] {
         assert_eq!(not_built_yet(&bot(play))[0].0, place);
     }
@@ -938,12 +928,6 @@ fn a_mission_can_be_listed_before_a_bot_plays_it() {
         (mission.story, mission.play, mission.duration),
         (Some(story), Play::Planned, Duration::ZERO)
     );
-    let elsewhere = r#""campaign_step": "0007_EotN_All_Curse of the Nornbear.json""#;
-    let step = Play::CampaignStep {
-        campaign: "EotN".into(),
-        step: "Curse of the Nornbear".into(),
-    };
-    assert_eq!(read_bot(&listed(elsewhere)).play, step);
     // What is played needs its duration all the same
     assert_mistake(
         &listed(r#""actions": [{"do": "wait", "seconds": 1}]"#),
@@ -958,11 +942,6 @@ fn a_mission_is_either_played_or_only_listed() {
     for (fields, place, reason) in [
         (format!(r#""planned": true, {wait}"#), "", "this has both"),
         (r#""planned": false"#.into(), "planned", "must be true"),
-        (
-            r#""campaign_step": "Nornbear""#.into(),
-            "campaign_step",
-            "0001_EotN_All_Name.json",
-        ),
         (
             format!(r#""story": {{"campaign": "Cantha", "place": 1}}, {wait}"#),
             "story.campaign",
