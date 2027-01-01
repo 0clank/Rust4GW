@@ -32,6 +32,15 @@ impl Stage<'_> {
     // CampaignStory.au3: CampaignStoryTalk
     pub fn talk(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
+        let shortened = self.without_what_is_done(action)?;
+        let action = shortened.as_ref().unwrap_or(action);
+        if let ActionKind::Talk { dialogs, .. } = &action.kind
+            && dialogs.is_empty()
+            && shortened.is_some()
+        {
+            session.info("The quest log shows that this talk was done already, going on");
+            return Ok(Ended::Done);
+        }
         let Some(key) = self.key(action)? else {
             return Err(Error::Failed("this is not a talk".into()));
         };
@@ -82,6 +91,42 @@ impl Stage<'_> {
             Talked::InVain if self.step.is_some() => Err(self.cancel(action)),
             Talked::InVain => Err(in_vain),
         }
+    }
+
+    /// A step that is played again finds some of its quests taken already, and the rewards of others had: then the talk is only about
+    /// the rest. `None` if the log says nothing like that.
+    fn without_what_is_done(&self, action: &Action) -> Result<Option<Action>> {
+        let ActionKind::Talk { dialogs, .. } = &action.kind else {
+            return Ok(None);
+        };
+        if self.step.is_none() {
+            return Ok(None);
+        }
+        let log = self.read("the quest log", || self.session.quest_log())?;
+        // For some moments after a map has loaded, it is empty
+        if log.is_empty() {
+            return Ok(None);
+        }
+        let is_done = |answer: &&Answer| {
+            let Answer::Id(id) = answer else {
+                return false;
+            };
+            let has = |quest| log.iter().any(|one| one.id == quest);
+            match quest_of(*id) {
+                Some((quest, QuestStep::Take)) => has(quest),
+                Some((quest, QuestStep::TakeReward)) => !has(quest),
+                _ => false,
+            }
+        };
+        let left: Vec<_> = dialogs.iter().filter(|it| !is_done(it)).cloned().collect();
+        if left.len() == dialogs.len() {
+            return Ok(None);
+        }
+        let mut action = action.clone();
+        if let ActionKind::Talk { dialogs, .. } = &mut action.kind {
+            *dialogs = left;
+        }
+        Ok(Some(action))
     }
 
     /// Last resort.

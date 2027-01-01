@@ -380,6 +380,30 @@ fn a_talk_finds_somebody_by_name() {
     );
 }
 
+/// The program was closed in the middle of a step, and it begins again from its start.
+#[test]
+fn quests_that_are_taken_and_rewards_that_were_had_do_not_stop_a_step_that_is_played_again() {
+    // GWA2_ID_Quests.au3: ID_QUEST_JOURNEY_TO_THE_MASTER and ID_QUEST_THE_ROAD_LESS_TRAVELED
+    let (first, second) = (QuestId(341), QuestId(342));
+    let answer = |quest: QuestId, step| DialogId(0x80_0000 | quest.0 << 8 | step);
+    let talk = r#"{"do": "talk", "at": [1000, 900], "dialogs": [{"reward": "JOURNEY_TO_THE_MASTER"}, {"take": "THE_ROAD_LESS_TRAVELED"}]}"#;
+    let npc = || {
+        Npc::at(1_000.0, 900.0)
+            .answer(answer(first, 7), move |world| world.end_quest(first))
+            .answer(answer(second, 1), move |world| world.take_quest(second))
+    };
+    // What is in the log, and how many answers are given
+    for (log, answers) in [(vec![first], 2), (vec![QuestId(5)], 1), (vec![second], 0)] {
+        let folder = Folder::new("again", &[("0001_Factions_All_First", &[EXIT, talk])]);
+        let sim = scenario(field().npc(npc())).start();
+        sim.world(|world| log.iter().for_each(|quest| world.take_quest(*quest)));
+        assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+        let given = count(&sim, |command| matches!(command, Command::Dialog(_)));
+        assert_eq!(given, answers);
+        assert!(sim.world(|world| world.quests()).contains(&second));
+    }
+}
+
 #[test]
 fn a_wrong_dialog_is_replaced_by_the_quest_that_is_offered() {
     let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
