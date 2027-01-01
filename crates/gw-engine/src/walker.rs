@@ -191,6 +191,9 @@ const CHEST_WALK: f32 = 1.5;
 /// An item this close is picked up without going there first.
 // CampaignStory.au3: CampaignStoryLoot
 const ITEM_REACH: f32 = 400.0;
+/// So long the player asks for an item, and at least so long that it gets there from [`ITEM_REACH`].
+const ASKS_FOR: Duration = Duration::from_secs(8);
+const ASKS_AT_LEAST: Duration = Duration::from_secs(3);
 /// So often a fight goes on after its time is over, if the foes still fight. Only in a hunt: on the way to a point, foes that
 /// cannot be killed are none of its business.
 const MOST_OVERTIMES: u32 = 3;
@@ -935,6 +938,7 @@ impl Walker {
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
         let (alone_since, in_need) = (Cell::new(None), Cell::new(None));
+        let strikes = Cell::new(false);
         let is_needed = |view: &View| {
             let now = watch.session.now();
             let burns = fights.lead_out && fires.borrow_mut().look(view, now);
@@ -946,7 +950,8 @@ impl Walker {
                 foe.filter(|_| alone_since.get().is_some_and(is_long))
                     .map(|foe| foe.id),
             );
-            burns || in_need.get().is_some()
+            strikes.set(self.struck(view, search, now).is_some());
+            strikes.get() || burns || in_need.get().is_some()
         };
         let mut fighter = Fighter::new(watch, &fights)
             .until(&is_over)
@@ -973,6 +978,9 @@ impl Walker {
         self.looter = looter;
         self.left_dead = left_dead;
         self.fires = fires.into_inner();
+        if strikes.get() && fought.is_ok() {
+            return Ok(true);
+        }
         if let Some(who) = self.fires.who()
             && fought.is_ok()
         {
@@ -1247,7 +1255,7 @@ impl Walker {
                         Err(halt) => return Err(halt),
                     }
                 }
-                if ask_for(watch, item.id)? {
+                if ask_for(watch, item.id, ASKS_FOR)? {
                     session.info("Picked up the item");
                     return Ok(());
                 }
@@ -1318,15 +1326,15 @@ fn find_item(watch: &Watch, wanted: &ItemFilter) -> watch::Result<Option<Agent>>
     Ok(None)
 }
 
-/// Asks for an item until it is gone from the ground. False if it is still there after 8 seconds.
-fn ask_for(watch: &Watch, item: AgentId) -> watch::Result<bool> {
+/// Asks for an item until it is gone from the ground. False if it is still there after this time.
+fn ask_for(watch: &Watch, item: AgentId, limit: Duration) -> watch::Result<bool> {
     let session = watch.session;
     let start = session.now();
     loop {
         if !watch.look()?.agents.iter().any(|agent| agent.id == item) {
             return Ok(true);
         }
-        if session.now().saturating_sub(start) >= Duration::from_secs(8) {
+        if session.now().saturating_sub(start) >= limit {
             return Ok(false);
         }
         watch.send(Command::PickUp(item))?;

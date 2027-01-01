@@ -5,14 +5,15 @@ use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
 use gw_core::{
-    Agent, AgentId, Allegiance, Error, Instance, ModelId, Position, Result, Session, range,
+    Agent, AgentId, Allegiance, Command, Error, Instance, ModelId, Position, Result, Session, range,
 };
 
 use super::course::Course;
 use super::mission::{MissionGoal, MissionOpener};
+use super::special::put_down;
 use super::{
-    ITEM_REACH, ItemFilter, NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, ask_for, find_item,
-    step_off,
+    ASKS_AT_LEAST, ASKS_FOR, ITEM_REACH, ItemFilter, NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker,
+    ask_for, find_item, step_off,
 };
 use crate::Ended;
 use crate::farm::Unstuck;
@@ -88,6 +89,13 @@ const LONGEST_MISSION: Duration = Duration::from_secs(60 * 60);
 const WAIT_FOR_MISSION: Duration = Duration::from_secs(1);
 /// What the player has to carry and could not take is tried again after this time.
 const TAKES_IT_AGAIN: Duration = Duration::from_secs(5);
+/// From here on what the player puts down hurts a foe for sure. The Spear of Archemorus does so nearby, which is 252.
+const BESIDE: f32 = 180.0;
+/// A foe to which no way leads, or beside which the player could not put it down, is left alone for this time.
+const STRIKES_AGAIN: Duration = Duration::from_secs(10);
+/// The last steps to it are in a straight line.
+const LAST_STEPS: Duration = Duration::from_secs(3);
+const LAST_STEPS_PAUSE: Duration = Duration::from_millis(200);
 /// The player waits for somebody who has to live from this distance until that one. Those who go along with a party walk closely
 /// behind it, so this only happens if they stay to fight, or if the party is faster.
 const TOO_FAR_BEHIND: f32 = 2_500.0;
@@ -195,6 +203,12 @@ pub(super) struct Swept {
     /// Where it belongs. The player may have been there without it.
     carries_to: Option<Position>,
     takes_it_again: Duration,
+    /// The player stays beside it for so long until it can be taken, and since when.
+    waits: Option<Duration>,
+    waits_since: Option<Duration>,
+    /// Beside whom it is put down, and until when the player does not try that again.
+    strikes: Option<ModelId>,
+    strikes_again: Duration,
     /// Where that one stood when the player went back to it, and how often it was there.
     went_back: Option<(Position, u32)>,
     /// Where that one was seen last.
@@ -314,6 +328,9 @@ impl Walker {
                 opener: self.swept.opener,
                 carries: self.swept.carries,
                 carries_to: self.swept.carries_to,
+                waits: self.swept.waits,
+                waits_since: self.swept.waits_since,
+                strikes: self.swept.strikes,
                 ..Swept::default()
             };
             self.forget_foes();
@@ -430,6 +447,10 @@ impl Walker {
             self.mark_seen(&me);
             self.look_at_doors(session)?;
             let search = self.search_from(&me);
+            if self.strike_with_carried(watch, search.as_ref())? {
+                self.note_progress(watch)?;
+                continue;
+            }
             if self.fight(watch, search.as_ref())? {
                 self.note_progress(watch)?;
                 continue;
@@ -453,11 +474,11 @@ impl Walker {
             if self.wait_for_guarded(watch, &search)? {
                 continue;
             }
-            if self.hunt(watch, &search)? {
-                continue;
-            }
             if self.takes_carried(watch, &search)? {
                 self.note_progress(watch)?;
+                continue;
+            }
+            if self.hunt(watch, &search)? {
                 continue;
             }
             if self.go_to_first(watch, &search)? {
@@ -560,6 +581,9 @@ impl Walker {
         self.swept.carries = goal.carries;
         self.swept.carries_to = goal.reach;
         self.swept.takes_it_again = Duration::ZERO;
+        (self.swept.waits, self.swept.waits_since) = (goal.waits, None);
+        self.swept.strikes = goal.strikes;
+        self.swept.strikes_again = Duration::ZERO;
         self.fights.first.clone_from(&goal.first);
     }
 
@@ -579,8 +603,19 @@ impl Walker {
             return Ok(false);
         };
         let is_far = me.distance_to(&item) > ITEM_REACH;
+        let since = match is_far {
+            true => session.now(),
+            false => *self.swept.waits_since.get_or_insert(session.now()),
+        };
+        let waited = || session.now().saturating_sub(since);
+        let asks_for = self.swept.waits.map_or(ASKS_FOR, |limit| {
+            let left = limit.saturating_sub(waited());
+            left.clamp(ASKS_AT_LEAST, ASKS_FOR)
+        });
         let to = self.ground.cell_to_go_to(search, item.position, NEAR);
-        if let Some(to) = to.filter(|&cell| is_far && search.is_reached(cell)) {
+        let to = to.filter(|&cell| search.is_reached(cell));
+        let to = to.or_else(|| self.reached_beside(search, item.position));
+        if let Some(to) = to.filter(|_| is_far) {
             let stops = Stops {
                 foes: true,
                 ..Stops::default()
@@ -588,15 +623,104 @@ impl Walker {
             if self.walk_way(watch, search, to, stops)? != Walked::Stuck {
                 return Ok(true);
             }
-        } else if !is_far && ask_for(watch, item.id)? {
+        } else if !is_far && ask_for(watch, item.id, asks_for)? {
             session.info("Took what has to be carried");
             if self.swept.first.is_empty() {
                 self.swept.first.extend(self.swept.carries_to);
             }
             return Ok(true);
         }
+        if !is_far && self.swept.waits.is_some_and(|limit| waited() < limit) {
+            return Ok(true);
+        }
         self.swept.takes_it_again = session.now() + TAKES_IT_AGAIN;
         Ok(false)
+    }
+
+    /// The nearest ground that the player gets to, if something lies so close to it that it can be picked up from there: the Spear of
+    /// Archemorus lies on a pedestal in Boreas Seabed.
+    fn reached_beside(&self, search: &Search, at: Position) -> Option<CellId> {
+        let ground = &self.ground;
+        let away = |cell: &CellId| ground.center(*cell).distance_to(at);
+        let cells = ground.walkable_cells();
+        let near = cells.filter(|cell| search.is_reached(*cell) && away(cell) <= ITEM_REACH);
+        near.min_by(|one, other| away(one).total_cmp(&away(other)))
+    }
+
+    /// The foe beside whom the player puts down now what it carries. Nobody if its hands are empty.
+    pub(super) fn struck<'a>(
+        &self,
+        view: &'a View,
+        search: Option<&Search>,
+        now: Duration,
+    ) -> Option<&'a Agent> {
+        let model = self.swept.strikes?;
+        if view.me.weapon_type != 0 || now < self.swept.strikes_again {
+            return None;
+        }
+        let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
+        foes.find(|foe| {
+            let is_reached = |search: &Search| self.cell_near(search, foe).is_some();
+            foe.model == model && search.is_some_and(is_reached)
+        })
+    }
+
+    /// Goes right up to the foe whom it hurts most and puts down what the player carries, and takes the next one, which is there at once.
+    /// False if there is no such foe here.
+    // https://wiki.guildwars.com/wiki/Spear_of_Archemorus: "it is instantly re-spawned upon dropping it"
+    fn strike_with_carried(
+        &mut self,
+        watch: &Watch,
+        search: Option<&Search>,
+    ) -> watch::Result<bool> {
+        let session = watch.session;
+        let view = watch.look()?;
+        let Some((search, foe)) = search.zip(self.struck(&view, search, session.now())) else {
+            return Ok(false);
+        };
+        let stops = Stops {
+            hunted: Some(foe.id),
+            ..Stops::default()
+        };
+        if foe.distance_to(&view.me) > range::exact::AREA
+            && let Some(to) = self.cell_near(search, foe)
+        {
+            self.walk_way(watch, search, to, stops)?;
+        }
+        if self.goes_beside(watch, foe.id)? && put_down(watch)? {
+            session.info("Put down what was carried beside the foe");
+            if let Some(model) = self.swept.carries
+                && let Some(item) = find_item(watch, &ItemFilter::of(model))?
+                && watch.me()?.distance_to(&item) <= ITEM_REACH
+            {
+                ask_for(watch, item.id, ASKS_FOR)?;
+            }
+        } else {
+            self.swept.strikes_again = session.now() + STRIKES_AGAIN;
+        }
+        Ok(true)
+    }
+
+    /// The last steps to a foe. False if the player does not get there, or has nothing in its hands any more.
+    fn goes_beside(&self, watch: &Watch, foe: AgentId) -> watch::Result<bool> {
+        let start = watch.session.now();
+        loop {
+            let view = watch.look()?;
+            let Some(foe) = view.agents.iter().find(|it| it.id == foe) else {
+                return Ok(false);
+            };
+            if foe.is_dead() || view.me.is_dead() || view.me.weapon_type != 0 {
+                return Ok(false);
+            }
+            if foe.distance_to(&view.me) <= BESIDE {
+                return Ok(true);
+            }
+            if watch.session.now().saturating_sub(start) >= LAST_STEPS {
+                return Ok(false);
+            }
+            watch.send(Command::Move(foe.position))?;
+            watch.session.sleep(LAST_STEPS_PAUSE)?;
+        }
     }
 
     /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.

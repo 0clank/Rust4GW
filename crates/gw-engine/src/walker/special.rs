@@ -383,7 +383,7 @@ fn use_skill(watch: &Watch, slot: SkillSlot) -> watch::Result<()> {
 }
 
 /// False if the player carried nothing, or still does.
-fn put_down(watch: &Watch) -> watch::Result<bool> {
+pub(super) fn put_down(watch: &Watch) -> watch::Result<bool> {
     if watch.me()?.weapon_type != 0 {
         return Ok(false);
     }

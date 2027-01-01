@@ -33,6 +33,10 @@ pub struct MissionGoal {
     /// Something that the player carries in both hands, such as an urn. It takes it, also again after it was dropped, and `reach` only
     /// counts with it.
     pub carries: Option<ModelId>,
+    /// So long it waits for that at `reach`, and goes on without it then. `None` if the mission cannot go on without it.
+    pub waits: Option<Duration>,
+    /// The foe whom it hurts most when it is put down. The player does that right beside it, and takes the next one for the next time.
+    pub strikes: Option<ModelId>,
 }
 
 /// Somebody who opens a door once the party is there, such as a freed soul in Tahnnakai Temple.
@@ -74,6 +78,8 @@ const THERE: f32 = 600.0;
 #[derive(Default)]
 struct Progress {
     dead: Vec<bool>,
+    /// When the player came to the place for the first time since it is the turn of this goal.
+    there_at: Option<Duration>,
     is_reached: bool,
 }
 
@@ -83,7 +89,13 @@ impl MissionGoal {
         !self.dead.is_empty() || self.below.is_some() || self.reach.is_some()
     }
 
-    fn look(&self, progress: &mut Progress, me: Option<&Agent>, agents: &[Agent]) {
+    fn look(
+        &self,
+        progress: &mut Progress,
+        me: Option<&Agent>,
+        agents: &[Agent],
+        turn: Option<Duration>,
+    ) {
         if progress.is_reached {
             return;
         }
@@ -101,11 +113,15 @@ impl MissionGoal {
             let mut those = agents.iter().filter(|agent| agent.model == model);
             those.any(|agent| agent.health <= health)
         });
-        let has_it = |me: &Agent| self.carries.is_none() || me.weapon_type == 0;
-        let is_there = self
-            .reach
-            .zip(me)
-            .is_some_and(|(to, me)| to.distance_to(me.position) <= THERE && has_it(me));
+        let near = self.reach.zip(me);
+        let near = near.filter(|(to, me)| to.distance_to(me.position) <= THERE);
+        let is_there = near.is_some_and(|(_, me)| {
+            let has_waited = turn.zip(self.waits).is_some_and(|(now, limit)| {
+                let there_at = *progress.there_at.get_or_insert(now);
+                now.saturating_sub(there_at) >= limit
+            });
+            self.carries.is_none() || me.weapon_type == 0 || has_waited
+        });
         progress.is_reached = are_dead || is_weak || is_there;
     }
 
@@ -156,8 +172,9 @@ impl Walker {
             let id = session.player_id().ok();
             let me = agents.iter().find(|agent| Some(agent.id) == id);
             let mut progress = progress.borrow_mut();
-            for (goal, progress) in goals.iter().zip(progress.iter_mut()) {
-                goal.look(progress, me, &agents);
+            for (place, (goal, progress)) in goals.iter().zip(progress.iter_mut()).enumerate() {
+                let turn = (place == number).then(|| session.now());
+                goal.look(progress, me, &agents, turn);
             }
             progress.get(number).is_some_and(|it| it.is_reached)
         };

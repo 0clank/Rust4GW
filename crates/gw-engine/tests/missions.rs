@@ -546,6 +546,87 @@ fn the_player_takes_it_again_after_it_was_dropped() {
     assert_eq!(sim.map().unwrap().id, WON);
 }
 
+/// The Spear of Archemorus lies on a pedestal in Boreas Seabed, and nobody can walk there.
+#[test]
+fn the_player_takes_something_from_beside_the_ground_on_which_it_lies() {
+    // The room ends at 800
+    let plan = with_urn(Position::new(2_000.0, 860.0), ms(0));
+    let sim = scenario(area(plan)).player(fighter()).start();
+    let ended = mission(&Play::new(), &sim, &[carry_to(3_500.0)], 100_000);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+}
+
+/// Nobody needs the Spear of Archemorus to win Boreas Seabed, and it can only be taken a while after the cutscene:
+/// https://wiki.guildwars.com/wiki/Boreas_Seabed
+#[test]
+fn the_player_waits_only_so_long_for_what_it_could_carry() {
+    let won = |free_after: u64, waits: Option<Duration>, needs: Option<If>| {
+        let free = Step::new("free")
+            .needs(If::Passed(ms(free_after)))
+            .does(Do::Free("urn".to_owned()));
+        let won = needs
+            .into_iter()
+            .fold(wins(If::Near(at(3_500.0, 500.0), 300.0)), |step, needs| {
+                step.needs(needs)
+            });
+        let urn = Stuff::new(URN).bundle().urn().named("urn");
+        let plan = Mission::new().thing(at(1_500.0, 500.0), 0, urn);
+        let map = area(plan.step(free).step(won));
+        let sim = scenario(map).player(fighter()).start();
+        let take = MissionGoal {
+            waits,
+            ..carry_to(1_500.0)
+        };
+        let go_on = MissionGoal {
+            waits: waits.map(|_| Duration::ZERO),
+            ..carry_to(3_500.0)
+        };
+        let ended = mission(&Play::new(), &sim, &[take, go_on], 100_000);
+        ended.map(|_| sim.now())
+    };
+    let limit = Some(ms(20_000));
+    let with_it = won(15_000, limit, Some(If::Taken("urn".to_owned())));
+    assert!(with_it.is_ok(), "{with_it:?}");
+    // At 288 a second: 3 s to it, the time limit, and 6 s from there to where the mission is won
+    let without_it = won(90_000, limit, None).unwrap();
+    let expected = ms(28_000)..ms(45_000);
+    assert!(expected.contains(&without_it), "{without_it:?}");
+}
+
+/// The Spear of Archemorus hurts the foes around the place where it is put down, Zhu Hanuku with 450 points at its first level, and a new
+/// one is there at once: https://wiki.guildwars.com/wiki/Zhu_Hanuku and https://wiki.guildwars.com/wiki/Spear_of_Archemorus
+#[test]
+fn the_player_puts_down_what_it_carries_beside_the_foe_whom_it_hurts_most() {
+    const SPEAR: ModelId = ModelId(6102);
+    const ZHU_HANUKU: ModelId = ModelId(3148);
+    let strikes = |x: f32, player: Character| {
+        let zhu = Foe::at(x, 500.0).health(2_000).damage(1).model(ZHU_HANUKU);
+        let map = area(Mission::new().step(wins(If::Dead("Zhu Hanuku".to_owned()))))
+            .item(at(800.0, 500.0), Stuff::new(SPEAR).spear())
+            .foe(zhu.named("Zhu Hanuku").moves(Moves::Never));
+        let sim = scenario(map).player(player).start();
+        let goal = MissionGoal {
+            dead: vec![MissionFoe {
+                model: ZHU_HANUKU,
+                at: None,
+            }],
+            carries: Some(SPEAR),
+            waits: Some(Duration::ZERO),
+            strikes: Some(ZHU_HANUKU),
+            ..goal("Defeat Zhu Hanuku", 3_500.0)
+        };
+        let ended = mission(&Play::new(), &sim, &[goal], 200_000);
+        assert_eq!(ended, Ok(Ended::MapChanged));
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::Hurt { points, .. } if points == 450.0))
+            .count()
+    };
+    // Without skills, only the spear can have done it in time
+    assert!(strikes(3_000.0, Character::new()) >= 4);
+    // No way leads to one behind the gate, so the player fights from where it gets to
+    assert_eq!(strikes(4_900.0, fighter()), 0);
+}
+
 /// In a simulated run of Raisu Palace, Master Togo stood where nobody can walk. The bot was as close as it gets, set out for him again and
 /// again without a step, and no time passed any more.
 #[test]

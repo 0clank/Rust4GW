@@ -606,8 +606,15 @@ impl Reader<'_> {
         let carries = self.maybe(fields, "carry", |r, node| {
             let mut fields = r.object(node)?;
             let model = r.need(&mut fields, "model", Self::model);
+            let strikes = r.maybe(&mut fields, "put_down_beside", |r, node| {
+                let mut fields = r.object(node)?;
+                let model = r.need(&mut fields, "model", Self::model);
+                r.finish(fields);
+                model
+            });
+            let waits = r.maybe(&mut fields, "waits", Self::seconds_or_none);
             r.finish(fields);
-            model
+            Some((model?, strikes, waits))
         });
         self.finish(goal);
         Some(MissionGoal {
@@ -620,7 +627,9 @@ impl Reader<'_> {
             first: first.unwrap_or_default(),
             guarded,
             opener,
-            carries,
+            carries: carries.map(|(model, ..)| model),
+            waits: carries.and_then(|(.., waits)| waits),
+            strikes: carries.and_then(|(_, strikes, _)| strikes),
         })
     }
 

@@ -257,21 +257,32 @@ fn a_goal_of_a_mission_can_tell_who_opens_the_door() {
     assert_eq!(with_place, Some(kitah(Some(Position::new(3.0, 4.0)))));
 }
 
-/// https://wiki.guildwars.com/wiki/Arborstone: Danika only follows whoever carries the Urn of Saint Viktor
+/// https://wiki.guildwars.com/wiki/Arborstone: Danika only follows whoever carries the Urn of Saint Viktor.
+/// https://wiki.guildwars.com/wiki/Zhu_Hanuku: the Spear of Archemorus hurts him most where it is put down
 #[test]
 fn a_goal_of_a_mission_can_name_what_the_player_carries() {
     let carries = |key: &str| {
         let text =
             format!(r#"{{"do": "mission", "goals": [{{"name": "Go", "reach": [1, 2]{key}}}]}}"#);
         match read_action(&bot_with_action(&text)).kind {
-            ActionKind::Mission { goals, .. } => goals[0].carries,
+            ActionKind::Mission { goals, .. } => {
+                (goals[0].carries, goals[0].waits, goals[0].strikes)
+            }
             other => panic!("{other:?}"),
         }
     };
-    assert_eq!(carries(""), None);
+    assert_eq!(carries(""), (None, None, None));
     assert_eq!(
         carries(r#", "carry": {"model": 6104}"#),
-        Some(ModelId(6104))
+        (Some(ModelId(6104)), None, None)
+    );
+    assert_eq!(
+        carries(r#", "carry": {"model": 6102, "waits": 0, "put_down_beside": {"model": 3148}}"#),
+        (
+            Some(ModelId(6102)),
+            Some(Duration::ZERO),
+            Some(ModelId(3148))
+        )
     );
 }
 
