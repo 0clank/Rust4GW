@@ -15,6 +15,9 @@ use crate::unit::{Doing, Role, Unit};
 /// Close enough to pick something up. Of 453 recorded items the player stood on 201 when it took them, and was up to 100 away from
 /// most of the others, 33 on average. The wiki does not say it.
 pub(super) const PICK_UP_RANGE: f32 = 33.0;
+/// It is picked up from here if nothing leads closer to it. In a recording of Boreas Seabed the player took the Spear of Archemorus from its
+/// pedestal, on which nobody can walk, from 55 away.
+pub(super) const PICKS_UP_FROM: f32 = 100.0;
 /// So long the player bends down until it has the item, and so long it stands there afterwards. From 647 recorded ones.
 pub(super) const PICKS_UP: Duration = Duration::from_millis(500);
 const STANDS_AFTERWARDS: Duration = Duration::from_millis(200);

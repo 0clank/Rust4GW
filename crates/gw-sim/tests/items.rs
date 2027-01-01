@@ -93,6 +93,26 @@ fn picking_something_up_takes_time() {
     assert_ne!(place(), start);
 }
 
+/// In a recording of Boreas Seabed the player took the Spear of Archemorus from a pedestal on which nobody can walk, from 55 away.
+#[test]
+fn something_that_lies_where_nobody_can_walk_is_picked_up_from_beside_it() {
+    let is_taken = |away: f32| {
+        // The ground ends at 1,000
+        let map = Map::explorable(MapId(2), Position::new(300.0, 100.0))
+            .ground(Ground::drawn(&["#####"]))
+            .item(Position::new(1_000.0 + away, 100.0), Stuff::new(SWORD));
+        let sim = Scenario::new(map).start();
+        let session = session(&sim);
+        session
+            .send(Command::PickUp(agent_of(&sim, SWORD)))
+            .unwrap();
+        session.sleep(ms(6_000)).unwrap();
+        sim.world(|world| world.carried(SWORD)) == 1
+    };
+    assert!(is_taken(55.0));
+    assert!(!is_taken(150.0));
+}
+
 #[test]
 fn a_chest_opens_once_and_only_with_a_lockpick() {
     let start = |count| {

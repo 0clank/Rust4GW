@@ -12,7 +12,7 @@ use super::choose::{
     IS_AHEAD_OF_ROUND, LOOKS_AFTER_ATTACK_SKILL, LOOKS_BEFORE_NEXT_BLOW, Looked, NEAR, Only,
     ROUND_OF_FOES, SAME_FIGHT, THINK_SO_FOR,
 };
-use super::items::{PICK_UP_RANGE, PICKS_UP};
+use super::items::{PICK_UP_RANGE, PICKS_UP, PICKS_UP_FROM};
 use super::units::{Due, Mark};
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
@@ -2217,7 +2217,13 @@ impl World {
                     Doing::PickUp(_) => (self.units[object].agent.position, PICK_UP_RANGE),
                     _ => (self.units[object].agent.position, TALK_RANGE),
                 };
-                if self.walk(index, at, range) {
+                let from = self.units[index].agent.position;
+                let is_there = self.walk(index, at, range);
+                let can_reach_it = matches!(doing, Doing::PickUp(_))
+                    && self.is_blocked
+                    && self.units[index].agent.position == from
+                    && from.distance_to(at) <= PICKS_UP_FROM;
+                if is_there || can_reach_it {
                     self.units[index].doing = Doing::Nothing;
                     match doing {
                         Doing::PickUp(_) => {
