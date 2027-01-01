@@ -1,12 +1,13 @@
 //! Which places to go to in which order, so that everything is seen on a short way.
 
-use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use gw_core::math;
 
 use super::grid::{CellId, WalkMap};
 use super::known::Known;
+use super::quick::QuickMap;
 use super::search::STEP;
 use super::tour::{Goal, Stop};
 
@@ -42,15 +43,16 @@ pub(super) struct Plan<'a> {
     /// What has to be seen: the ground, and then the goals.
     open: Vec<bool>,
     ground_count: usize,
-    /// The goals that are reached at a place.
-    goals_at: HashMap<usize, Vec<u32>>,
+    /// The goals that are reached at each place, one place after the other, and where those of each place begin.
+    goals_at: Vec<u32>,
+    goals_begin: Vec<u32>,
     /// The places at which each goal is reached.
     places_of: Vec<Rc<[u32]>>,
     /// How often each of `open` that is true is seen on the way.
     seen: Vec<u32>,
     is_ground_open: bool,
     /// What is seen on legs, once somebody has asked, and how often [`Known`] had forgotten all legs before.
-    sights: HashMap<(usize, usize), Rc<Sight>>,
+    sights: QuickMap<(usize, usize), Rc<Sight>>,
     forgotten: usize,
     /// For [`Self::sight`], with 0 for everything.
     times: Vec<u32>,
@@ -90,28 +92,25 @@ impl<'a> Plan<'a> {
         random: &mut Random,
     ) -> Self {
         let ground_count = open.len();
-        let mut goals_at = HashMap::<usize, Vec<u32>>::new();
         let mut places_of = Vec::new();
         for goal in goals {
             let places = known.around(ground, goal.at, goal.reach);
-            for &place in places.iter() {
-                let goals = goals_at.entry(place as usize).or_default();
-                goals.push(open.len() as u32);
-            }
             open.push(!places.is_empty());
             places_of.push(places);
         }
+        let (goals_at, goals_begin) = by_place(&places_of, ground_count);
         let mut plan = Self {
             start,
             stops,
             seen: vec![0; open.len()],
             is_ground_open: open[..ground_count].contains(&true),
-            sights: HashMap::new(),
+            sights: QuickMap::default(),
             forgotten: known.forgotten,
             times: vec![0; open.len()],
             open,
             ground_count,
             goals_at,
+            goals_begin,
             places_of,
             apart: (known.cover / ground.square_size() / 5.0).max(1.0) as usize,
             ground,
@@ -173,8 +172,8 @@ impl<'a> Plan<'a> {
         for at in 0..self.stops.len() {
             let stop = self.stops[at];
             for place in self.leg(self.before(at), stop) {
-                let goals = self.goals_at.get(&place).into_iter().flatten();
-                passes.extend(goals.map(|&goal| goal as usize - self.ground_count));
+                let goals = &self.goals_at[self.goals_of(place)];
+                passes.extend(goals.iter().map(|&goal| goal as usize - self.ground_count));
             }
             let mut only_here = Vec::new();
             self.uncount(self.before(at), Some(stop), &mut only_here);
@@ -250,15 +249,24 @@ impl<'a> Plan<'a> {
         length
     }
 
-    /// What is seen from a place and has to be seen: ground and goals.
-    fn view(&mut self, place: usize) -> impl DoubleEndedIterator<Item = usize> {
-        let ground = self.known.view(self.ground, place);
-        self.known.work += ground.len();
-        let count = if self.is_ground_open { ground.len() } else { 0 };
-        let ground = (0..count).map(move |at| ground[at] as usize);
-        let goals = self.goals_at.get(&place).into_iter().flatten();
-        let goals = goals.map(|&goal| goal as usize);
-        ground.filter(|&it| self.open[it]).chain(goals)
+    /// Where the goals that are reached at a place are in [`Self::goals_at`].
+    fn goals_of(&self, place: usize) -> Range<usize> {
+        self.goals_begin[place] as usize..self.goals_begin[place + 1] as usize
+    }
+
+    /// What is seen from a place and has to be seen: ground and goals. The ground only if there is any that has to be seen, and then also
+    /// what does not, which [`Self::open`] tells.
+    fn view(&mut self, place: usize) -> (Option<Rc<[u32]>>, Range<usize>) {
+        let (ground, count) = match self.is_ground_open {
+            true => {
+                let ground = self.known.view(self.ground, place);
+                let count = ground.len();
+                (Some(ground), count)
+            }
+            false => (None, self.known.view_count(self.ground, place)),
+        };
+        self.known.work += count;
+        (ground, self.goals_of(place))
     }
 
     /// The places on the way from which one looks around, also from its end. Its start is the end of the leg before.
@@ -284,16 +292,22 @@ impl<'a> Plan<'a> {
         let mut sees = Vec::new();
         let mut times = std::mem::take(&mut self.times);
         for place in places.rev() {
-            for it in self.view(place).rev() {
-                if times[it] == 0 {
+            let (ground, goals) = self.view(place);
+            let mut see = |it: u32| {
+                let times = &mut times[it as usize];
+                if *times == 0 {
                     sees.push(it);
                 }
-                times[it] += 1;
-            }
+                *times += 1;
+            };
+            self.goals_at[goals].iter().rev().for_each(|&it| see(it));
+            let ground = ground.iter().flat_map(|ground| ground.iter().rev());
+            let ground = ground.filter(|&&it| self.open[it as usize]);
+            ground.for_each(|&it| see(it));
         }
         let work = self.known.work - begun;
         let sees = sees.into_iter().rev();
-        let sees = sees.map(|it| (it as u32, std::mem::take(&mut times[it])));
+        let sees = sees.map(|it| (it, std::mem::take(&mut times[it as usize])));
         let sees = sees.collect();
         self.times = times;
         let sight = Rc::new(Sight { sees, work });
@@ -387,13 +401,13 @@ impl<'a> Plan<'a> {
         let mut added = Vec::new();
         let mut is_left = vec![false; self.open.len()];
         // How much it counts that more is seen from a place
-        let weight = 0.3 + random.part();
+        let mut weight = Weight::new(0.3 + random.part());
         while !left.is_empty() {
             let one = left[random.below(left.len())];
             for &it in &left {
                 is_left[it] = true;
             }
-            let (at, stop) = self.best_for(one, &is_left, weight, random);
+            let (at, stop) = self.best_for(one, &is_left, &mut weight, random);
             for &it in &left {
                 is_left[it] = false;
             }
@@ -409,7 +423,7 @@ impl<'a> Plan<'a> {
         &mut self,
         what: usize,
         is_left: &[bool],
-        weight: f64,
+        weight: &mut Weight,
         random: &mut Random,
     ) -> (usize, usize) {
         let goal = what.checked_sub(self.ground_count);
@@ -428,15 +442,22 @@ impl<'a> Plan<'a> {
         let some = places.iter().skip(random.below(apart)).step_by(apart);
         for place in some.map(|&place| place as usize) {
             let (mut worth, mut sees_it) = (0, false);
-            for it in self.view(place) {
-                worth += u32::from(is_left[it]);
-                sees_it |= it == what;
-            }
+            let (ground, goals) = self.view(place);
+            let mut see = |it: u32| {
+                worth += u32::from(is_left[it as usize]);
+                sees_it |= it as usize == what;
+            };
+            // Nothing is left of what does not have to be seen
+            ground
+                .iter()
+                .flat_map(|it| it.iter())
+                .for_each(|&it| see(it));
+            self.goals_at[goals].iter().for_each(|&it| see(it));
             // Around a corner, one place can see the other without being seen
             if !sees_it {
                 continue;
             }
-            let worth = math::powf_f64(f64::from(worth), weight);
+            let worth = weight.of(worth);
             let wall = self.at_wall(place);
             for &(_, at) in &closest {
                 let more = self.detour(&legs[at], place) + wall;
@@ -502,6 +523,55 @@ impl<'a> Plan<'a> {
             self.seen[it as usize] -= times;
         }
         false
+    }
+}
+
+/// The goals of all places, one place after the other, and where those of each begin. `places_of` are the places of each goal, and goals
+/// are numbered after the places.
+fn by_place(places_of: &[Rc<[u32]>], place_count: usize) -> (Vec<u32>, Vec<u32>) {
+    // One further on than where they belong, because filling the list moves them there
+    let mut begins = vec![0; place_count + 2];
+    for &place in places_of.iter().flat_map(|places| places.iter()) {
+        begins[place as usize + 2] += 1;
+    }
+    let mut count = 0;
+    for begin in &mut begins {
+        count += *begin;
+        *begin = count;
+    }
+    let mut goals_at = vec![0; count as usize];
+    for (places, goal) in places_of.iter().zip(place_count as u32..) {
+        for &place in places.iter() {
+            let next = &mut begins[place as usize + 1];
+            goals_at[*next as usize] = goal;
+            *next += 1;
+        }
+    }
+    begins.pop();
+    (goals_at, begins)
+}
+
+/// For how much it counts that so many things are seen: their number to this power. That takes long to find out, and the numbers are
+/// small and come again and again.
+struct Weight {
+    power: f64,
+    known: Vec<Option<f64>>,
+}
+
+impl Weight {
+    fn new(power: f64) -> Self {
+        Self {
+            power,
+            known: Vec::new(),
+        }
+    }
+
+    fn of(&mut self, count: u32) -> f64 {
+        let place = count as usize;
+        if place >= self.known.len() {
+            self.known.resize(place + 1, None);
+        }
+        *self.known[place].get_or_insert_with(|| math::powf_f64(f64::from(count), self.power))
     }
 }
 

@@ -57,6 +57,30 @@ pub(super) struct Open {
     steps: Vec<Step>,
     /// Column and row of each cell.
     squares: Vec<(u32, u32)>,
+    /// For straight lines: see [`Beside`].
+    beside: Vec<[Beside; 4]>,
+}
+
+/// The cell in the square to the right, to the left, above or below, if it is linked, on the same plane and can be walked on.
+#[derive(Clone, Copy, Debug)]
+struct Beside(u32);
+
+impl Beside {
+    const NONE: Self = Self(u32::MAX);
+    /// Set if the cell is next to a wall or to the edge of its plane.
+    const EDGE: u32 = 1 << 31;
+
+    fn cell(self) -> CellId {
+        CellId::new((self.0 & !Self::EDGE) as usize)
+    }
+
+    fn is_edge(self) -> bool {
+        self.0 & Self::EDGE != 0
+    }
+
+    fn is_none(self) -> bool {
+        self.0 == Self::NONE.0
+    }
 }
 
 /// How far a [`Search`] has come.
@@ -115,6 +139,19 @@ impl Open {
                 open.steps
                     .extend(steps.filter(|step| ground.is_walkable(step.to)));
             }
+            let (column, row) = (column as i64, row as i64);
+            let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(right, up)| {
+                let beside = ground.linked_at(cell, column + right, row + up);
+                beside.map_or(Beside::NONE, |cell| {
+                    let edge = if ground.cell(cell).edge {
+                        Beside::EDGE
+                    } else {
+                        0
+                    };
+                    Beside(cell.index() as u32 | edge)
+                })
+            });
+            open.beside.push(beside);
         }
         open.begins.push(open.steps.len() as u32);
         open
@@ -130,6 +167,52 @@ impl Open {
             Some(&[from, to]) => &self.steps[from as usize..to as usize],
             _ => &[],
         }
+    }
+
+    /// See [`WalkMap::walk_line`]. Both cells have to be on the same plane.
+    fn walk_line(
+        &self,
+        from: CellId,
+        to: CellId,
+        on_chain: &[bool],
+        mut pass: impl FnMut(CellId),
+    ) -> bool {
+        let (column, row) = self.column_and_row(from);
+        let (last_column, last_row) = self.column_and_row(to);
+        let (columns, rows) = (last_column.abs_diff(column), last_row.abs_diff(row));
+        let sideways = if last_column > column { 0 } else { 1 };
+        let upwards = if last_row > row { 2 } else { 3 };
+        // Which line the way crosses first, the one to the side if this is negative: (2 * across + 1) * rows - (2 * along + 1) * columns
+        let mut first = i64::from(rows) - i64::from(columns);
+        let (more, less) = (2 * i64::from(rows), 2 * i64::from(columns));
+        let (mut across, mut along) = (0, 0);
+        let mut cell = from;
+        while across < columns || along < rows {
+            let is_sideways = along >= rows || (across < columns && first < 0);
+            let side = if is_sideways {
+                across += 1;
+                first += more;
+                sideways
+            } else {
+                along += 1;
+                first -= less;
+                upwards
+            };
+            let Some(next) = self.beside.get(cell.index()).map(|beside| beside[side]) else {
+                return false;
+            };
+            if next.is_none() {
+                return false;
+            }
+            cell = next.cell();
+            let steps = across + along;
+            let is_at_end = steps <= 1 || steps + 1 >= columns + rows;
+            if next.is_edge() && !on_chain[cell.index()] && !is_at_end {
+                return false;
+            }
+            pass(cell);
+        }
+        cell == to
     }
 }
 
@@ -234,7 +317,7 @@ impl Search {
     }
 
     /// The cells from the start to this one. Only itself if it was not reached.
-    fn chain(&self, to: CellId) -> Vec<CellId> {
+    pub(super) fn chain(&self, to: CellId) -> Vec<CellId> {
         let is_final = |found: &Found| found.place(to).cost <= found.cost;
         let found = self.found_until(is_final);
         let before = |cell: &CellId| found.place(*cell).before;
@@ -394,11 +477,15 @@ impl WalkMap {
         on_chain: &[bool],
         mut line: impl FnMut(CellId, CellId),
     ) {
+        let ground = self.open();
         // Each time to the furthest cell of the chain to which the ground is open
         let mut from = 0;
         while from + 1 < chain.len() {
             let mut ahead = (from + 2..chain.len()).rev();
-            let is_open = |to: &usize| self.walk_line(chain[from], chain[*to], on_chain, |_| {});
+            let is_open = |to: &usize| {
+                let (from, to) = (chain[from], chain[*to]);
+                self.plane(from) == self.plane(to) && ground.walk_line(from, to, on_chain, |_| {})
+            };
             let furthest = ahead.find(is_open).unwrap_or(from + 1);
             line(chain[from], chain[furthest]);
             from = furthest;
@@ -577,42 +664,9 @@ impl WalkMap {
         from: CellId,
         to: CellId,
         on_chain: &[bool],
-        mut pass: impl FnMut(CellId),
+        pass: impl FnMut(CellId),
     ) -> bool {
-        if self.plane(from) != self.plane(to) {
-            return false;
-        }
-        let (column, row) = self.column_and_row(self.cell(from).square);
-        let (last_column, last_row) = self.column_and_row(self.cell(to).square);
-        let (columns, rows) = (last_column.abs_diff(column), last_row.abs_diff(row));
-        let (mut column, mut row) = (column as i64, row as i64);
-        let right = (last_column as i64 - column).signum();
-        let up = (last_row as i64 - row).signum();
-        let (mut across, mut along) = (0, 0);
-        let mut cell = from;
-        while across < columns || along < rows {
-            // To the side whose line the way crosses first
-            let is_sideways = along >= rows
-                || (across < columns && (2 * across + 1) * rows < (2 * along + 1) * columns);
-            if is_sideways {
-                column += right;
-                across += 1;
-            } else {
-                row += up;
-                along += 1;
-            }
-            let Some(next) = self.linked_at(cell, column, row) else {
-                return false;
-            };
-            cell = next;
-            let steps = across + along;
-            let is_at_end = steps <= 1 || steps + 1 >= columns + rows;
-            if self.cell(cell).edge && !on_chain[cell.index()] && !is_at_end {
-                return false;
-            }
-            pass(cell);
-        }
-        cell == to
+        self.plane(from) == self.plane(to) && self.open().walk_line(from, to, on_chain, pass)
     }
 
     /// The walkable cell of a square that is linked to another cell and on its plane.

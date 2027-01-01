@@ -7,8 +7,10 @@ mod grid;
 mod known;
 mod pieces;
 mod plan;
+mod quick;
 mod search;
 mod tour;
+mod ways;
 
 use std::time::Duration;
 
