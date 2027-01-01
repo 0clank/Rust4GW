@@ -416,6 +416,12 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
             .stopped_by_each(creature_skills::STOPS_TURTLES)
             .flies();
     }
+    if skill.ids.contains(&creature_skills::TURTLES_OF_GYALA) {
+        // "Can be activated from approximately spirit range", which was this far for the others.
+        // https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(Gyala_Hatchery)
+        let reach = creature_skills::REACH_OF_TURTLES;
+        skill_of_game = skill_of_game.range(reach).at_smoke();
+    }
     if MISS_WHO_STANDS.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.needs_knock_down();
     }

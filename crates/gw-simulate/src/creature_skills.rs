@@ -37,6 +37,14 @@ pub const TURTLES_OF_THE_GROVE: u32 = 1186;
 /// Who is as near as the first number got all of its damage in a recording of 30 shots, and who was further away than the second got none.
 /// The wiki only calls it "blast area".
 const BLAST_OF_TURTLES: (f32, f32) = (range::exact::AREA, 1_030.0);
+/// The one of Gyala Hatchery. Nobody has recorded it, so its blast is taken for as wide as that of the other.
+pub const TURTLES_OF_GYALA: u32 = 1188;
+/// "250 to the target", and there is none: whoever is so close to the canister. That is the area that the game has for this skill, and that
+/// of the other one is where it does all of its damage.
+const TARGET_OF_SMOKE: f32 = 156.0;
+/// "The knockdown area of the siege attack is huge", https://guildwars.fandom.com/wiki/Gyala_Hatchery_(mission). How huge is a guess, as is
+/// the time: where it does all of its damage, and as long as nearly everything that knocks down.
+const TOPPLED_BY_SMOKE: (f32, Duration) = (range::exact::AREA, Duration::from_secs(2));
 /// In as many rings around it the damage falls.
 const RINGS_OF_BLAST: usize = 6;
 /// The wiki only has "about spirit range" for how far away they notice others. In the same recording they began to shoot as soon as a
@@ -84,6 +92,14 @@ pub fn with_weapons(
         Deed::new(does, others).against([Against::NoSpirit]),
     ];
     made.does(SkillKind::Weapon, Aim::Own, deeds)
+}
+
+fn around(range: f32) -> To {
+    To::FoesAround {
+        range,
+        with_target: true,
+        most: None,
+    }
 }
 
 impl Reader<'_> {
@@ -282,23 +298,22 @@ impl Reader<'_> {
             }
             // In a recording of The Eternal Grove it did its whole damage up to about here, and from there less and less
             ("Siege Turtle Attack", "damage") if self.skill.ids.contains(&TURTLES_OF_THE_GROVE) => {
-                let points = self.points(effect)? as f32;
-                let (full, none) = BLAST_OF_TURTLES;
-                let wide = (none - full) / RINGS_OF_BLAST as f32;
-                let around = To::FoesAround {
-                    range: full,
-                    with_target: true,
-                    most: None,
-                };
-                let hurts = |part: f32| {
-                    Does::Damage((points * part).round() as u32, Some(DamageKind::Earth))
-                };
-                self.does_now(hurts(1.0), around);
-                for ring in 0..RINGS_OF_BLAST {
-                    let from = full + wide * ring as f32;
-                    let part = 1.0 - (ring as f32 + 0.5) / RINGS_OF_BLAST as f32;
-                    let to = from + wide;
-                    self.does_now(hurts(part), To::FoesInRing { from, to });
+                let points = self.points(effect)?;
+                let all = Does::Damage(points, Some(DamageKind::Earth));
+                self.does_now(all, around(BLAST_OF_TURTLES.0));
+                self.falls_off(points);
+            }
+            ("Siege Turtle Attack", "damage") if self.skill.ids.contains(&TURTLES_OF_GYALA) => {
+                let points = self.points(effect)?;
+                let all = Does::Damage(points, Some(DamageKind::Earth));
+                if effect.only_if.is_none() {
+                    let (range, time) = TOPPLED_BY_SMOKE;
+                    self.does_now(all, around(TARGET_OF_SMOKE));
+                    self.does_now(Does::KnockDown(time), around(range));
+                } else {
+                    let (from, to) = (TARGET_OF_SMOKE, BLAST_OF_TURTLES.0);
+                    self.does_now(all, To::FoesInRing { from, to });
+                    self.falls_off(points);
                 }
             }
             ("Juggernaut Toss", "knock_down") => {
@@ -314,6 +329,20 @@ impl Reader<'_> {
             _ => return None,
         }
         Some(())
+    }
+
+    /// What the blast of a Siege Turtle does to those who are not in the middle of it.
+    fn falls_off(&mut self, points: u32) {
+        let (full, none) = BLAST_OF_TURTLES;
+        let wide = (none - full) / RINGS_OF_BLAST as f32;
+        for ring in 0..RINGS_OF_BLAST {
+            let from = full + wide * ring as f32;
+            let part = 1.0 - (ring as f32 + 0.5) / RINGS_OF_BLAST as f32;
+            let points = (points as f32 * part).round() as u32;
+            let hurts = Does::Damage(points, Some(DamageKind::Earth));
+            let to = from + wide;
+            self.does_now(hurts, To::FoesInRing { from, to });
+        }
     }
 
     pub fn numbers_of_game(&self) -> Option<&'static skills::SkillNumbers> {
@@ -362,6 +391,24 @@ mod tests {
             from += place.unwrap_or_else(|| panic!("no {wanted} after {from}: {shown}"));
         }
         assert!(shown.contains("withstands: 3"), "{shown}");
+    }
+
+    /// https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(Fort_Aspenwood), which does the same: 250 damage to the target and 80 to others
+    #[test]
+    fn a_siege_turtle_of_gyala_hatchery_hurts_most_at_the_canister_and_topples() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let attack = world::skills_by_id(&home, &[TURTLES_OF_GYALA]).unwrap();
+        let read = effects::read(TURTLES_OF_GYALA, &attack[0], |_| 0, 0.0).unwrap();
+        assert!(read.missing.is_empty(), "{:?}", read.missing);
+        let shown = format!("{:?}", read.skill);
+        for wanted in [
+            "Damage(250, Some(Earth))",
+            "Damage(80, Some(Earth))",
+            "KnockDown(2s)",
+            "at_smoke: true",
+        ] {
+            assert!(shown.contains(wanted), "no {wanted}: {shown}");
+        }
     }
 
     /// https://wiki.guildwars.com/wiki/Resurrect_(monster_skill)

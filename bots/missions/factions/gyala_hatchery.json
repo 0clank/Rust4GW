@@ -6,5 +6,27 @@
 	"story": {"campaign": "Factions", "place": 10},
 	"description": "For the Luxons: bring the five young turtles south to the Leviathan Pits and kill the afflicted on the way. At least one must live, and the more, the better the reward.",
 	"start": "GYALA_HATCHERY",
-	"planned": true
+	"duration": 22,
+	"actions": [
+		{"do": "enter_mission", "map": "GYALA_HATCHERY"},
+		{
+			"do": "mission",
+			"here": "GYALA_HATCHERY",
+			"map": "LEVIATHAN_PITS",
+			"goals": [
+				{
+					"name": "Go to Argo, so that the caravan sets out",
+					"way": [[2200, 17250]],
+					"reach": [2200, 17250],
+					"first": [{"model": 3400}]
+				},
+				{
+					"name": "Protect the young turtles on their way to the Leviathan Pits",
+					"way": [[3600, 16150], [5150, 9550], [0, 4500], [4350, -2600], [2950, -9600], [3100, -12400]],
+					"guard": {"model": 3638, "leads": true},
+					"first": [{"model": 3400}]
+				}
+			]
+		}
+	]
 }

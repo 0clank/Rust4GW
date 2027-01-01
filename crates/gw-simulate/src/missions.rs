@@ -12,7 +12,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::camps::Camp;
-use super::{Answer, Loader, MOVES_FASTER_IN_HARD_MODE, PATROL_SPEED, Run, SPEED};
+use super::{
+    Answer, Loader, MOVES_FASTER_IN_HARD_MODE, PATROL_SPEED, Run, SPEED, creature_skills, effects,
+};
 
 const FOLDER: &str = "world/missions";
 /// A recorded foe is so close to the place that the file has for it.
@@ -118,6 +120,31 @@ enum ThingIs {
     Urn,
     /// It hurts the foes around whoever puts it down, see [`Stuff::spear`].
     Spear,
+    /// Siege turtles shoot at it, see [`Stuff::smoke_canister`].
+    SmokeCanister,
+}
+
+impl ThingIs {
+    fn make(self, stuff: Stuff) -> Stuff {
+        match self {
+            Self::Urn => stuff.urn(),
+            Self::Spear => stuff.spear(),
+            Self::SmokeCanister => stuff.smoke_canister(),
+        }
+    }
+}
+
+/// What an ally hands to the player who talks to it and carries nothing.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Gift {
+    name: String,
+    /// Left out if nobody knows it.
+    #[serde(default)]
+    model: u32,
+    is: ThingIs,
+    /// So many times.
+    most: u32,
 }
 
 impl Thing {
@@ -127,10 +154,7 @@ impl Thing {
             true => stuff.strikes_party(),
             false => stuff,
         };
-        match self.is {
-            ThingIs::Urn => stuff.urn(),
-            ThingIs::Spear => stuff.spear(),
-        }
+        self.is.make(stuff)
     }
 }
 
@@ -306,6 +330,11 @@ struct SpecialAlly {
     /// Foes attack it, but it does not fight back.
     #[serde(default)]
     never_fights: bool,
+    /// The same, but it shoots at smoke canisters, as the siege turtles of Gyala Hatchery do.
+    #[serde(default)]
+    shoots_at_smoke: bool,
+    #[serde(default)]
+    gives: Option<Gift>,
     #[serde(default)]
     speed: Option<f32>,
     /// If it is not that of its level.
@@ -349,6 +378,9 @@ struct Revived {
 struct Fights {
     model: u32,
     level: u8,
+    /// If it is not the same there.
+    #[serde(default)]
+    level_in_hard_mode: Option<u8>,
     profession: String,
     at: Place,
     skills: Vec<String>,
@@ -374,7 +406,10 @@ impl SpecialAlly {
         Some(world::Ally {
             name: self.name.clone(),
             model: is.model,
-            level: is.level,
+            level: is
+                .level_in_hard_mode
+                .filter(|_| is_hard)
+                .unwrap_or(is.level),
             profession: Some(is.profession),
             x: at.x as i32,
             y: at.y as i32,
@@ -691,6 +726,11 @@ enum Deed {
     Bring(Place),
     /// The spirits and minions of the party stay where they are.
     BringAhead(Place),
+    /// They are somewhere else at once, as after a cutscene.
+    Put {
+        who: String,
+        at: Place,
+    },
     /// The dead of the party live again, also if all of them are dead.
     RaiseParty,
     Cinematic(f32),
@@ -770,6 +810,11 @@ impl Deed {
                 to: place.at(),
                 plane: place.plane(),
                 keeps_minions: matches!(self, Self::BringAhead(_)),
+            },
+            Self::Put { who, at } => Do::Put {
+                who: who.clone(),
+                at: at.at(),
+                plane: at.plane(),
             },
             Self::RaiseParty => Do::RaiseParty,
             Self::Cinematic(time) => Do::Cinematic(Duration::from_secs_f32(*time)),
@@ -1179,6 +1224,13 @@ impl Loader<'_> {
                     if is.never_fights {
                         ally = ally.does_not_fight();
                     }
+                    if is.shoots_at_smoke {
+                        ally = ally.shoots_at_smoke(self.at_smoke()?);
+                    }
+                    if let Some(gift) = &is.gives {
+                        let stuff = Stuff::new(ModelId(gift.model)).named(&gift.name);
+                        mission = mission.gives(&name, gift.is.make(stuff), gift.most);
+                    }
                     if let Some(speed) = is.follows_hurt {
                         ally = ally.does_not_fight().follows_hurt(speed);
                     }
@@ -1325,6 +1377,16 @@ impl Loader<'_> {
         Ok(skill)
     }
 
+    /// The attack of the siege turtles of Gyala Hatchery.
+    // https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(Gyala_Hatchery)
+    fn at_smoke(&self) -> Answer<SimSkill> {
+        let id = creature_skills::TURTLES_OF_GYALA;
+        let known = world::skills_by_id(self.home, &[id])?;
+        let read = (known.first()).and_then(|it| effects::read(id, it, |_| 0, 0.0));
+        let read = read.ok_or("the database does not have the attack of siege turtles")?;
+        Ok(read.skill)
+    }
+
     fn skill_called(&self, name: &str) -> Answer<SkillId> {
         let known = world::skills_by_name(self.home, name)?;
         let id = known.iter().find_map(super::id_of);
@@ -1384,7 +1446,11 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
         let mut all = file.for_steps();
         all.any(|(name, skills)| name == who && skills.contains(skill))
     };
-    let has_thing = |name: &String| file.things.iter().any(|it| it.name == *name);
+    let has_thing = |name: &String| {
+        let gifts = file.allies.iter().filter_map(|it| it.gives.as_ref());
+        let mut things = file.things.iter().map(|it| &it.name);
+        things.any(|it| it == name) || gifts.into_iter().any(|it| it.name == *name)
+    };
     let needs = file.steps.iter().flat_map(|it| &it.needs);
     for need in needs.flat_map(Need::parts) {
         match need {
@@ -1439,6 +1505,7 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             Deed::Fly { who, .. }
             | Deed::Walk { who, .. }
             | Deed::Run { who, .. }
+            | Deed::Put { who, .. }
             | Deed::Wake(who)
             | Deed::GoAlong(who)
             | Deed::GoAlongWith { who, .. }

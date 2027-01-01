@@ -1,0 +1,514 @@
+{
+	"map": 224,
+	"name": "Gyala Hatchery",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Gyala_Hatchery and https://guildwars.fandom.com/wiki/Gyala_Hatchery_(mission): the goals, that Argo's caravan sets out once somebody comes to it, that Kurzicks attack it at five places from several sides at once, that the death of a group brings more, that a cutscene at the gate of the Leviathan Pits is not yet the end, that three waves of Afflicted come after it, that Kurzicks who survive it fight on your side, and the rewards by how many of the five young turtles live",
+		"https://wiki.guildwars.com/wiki/Smoke_Canister, https://wiki.guildwars.com/wiki/Petras and https://guildwars.fandom.com/wiki/Siege_Turtle: that the siege turtles only fire at smoke canisters, that Petras has three of them, and that they can be used again. Nobody knows the number of a canister in the game, because nobody has recorded one",
+		"https://wiki.guildwars.com/wiki/Young_Turtle: level 15, and 20 in hard mode. https://wiki.guildwars.com/wiki/Siege_Turtle has 24, and 26 in hard mode, but the recording in hard mode shows 24, and that is what they have here",
+		"Recording of 2027-01-01, 13:55, in hard mode, by hand, won after 21:48 with all five young turtles: where everybody of the caravan is, their ways and the places where each of them stops, that they walk with 100 and Petras with 80, who comes when and from where, and when the caravan goes on. Nobody used a smoke canister in it, and the siege turtles never fired",
+		"The same recording: each attack began when Petras was 330 to 460 away from the place where he stops. At the first stop the next ones came 15.1 s and 30 s after the first, and stood for 2 s before they ran. At the others the Kurzicks who waited there ran then, and the next ones came at the moment when the last one of them died, some 15 s later. At the last stop the western ones are enough for that. The caravan went on 9 s after the last foe was dead, five times",
+		"The same recording: those who came from more than 5,000 away were only seen once they were that close, so their places and times are those. All Kurzicks run with 382, and Juggernauts always walk with 133",
+		"The same recording: health of 980 for the siege turtles and 720 for the young turtles, Argo, Petras and Endre, worked out from a pip of health regeneration. None of the turtles attacked anybody. All turtles use Turtle Shell every 21 s",
+		"The same recording: the cutscene began when the first siege turtle had reached the gate, and it was cut short after 4.7 s. Then everybody was behind the gate, and the mission was won 4.1 s after the death of the last Afflicted",
+		"Guesses, because neither tells it: that the caravan needs somebody within 1,250 to set out, 39 s later. That those who wait at a stop are there from when the caravan leaves the last one. That it is enough for the cutscene if any one of the caravan is at the gate. That all foes run on to the middle of the caravan, because in the recording they died on the way there. What exactly brings each group of Afflicted, here the time since the one before"
+	],
+	"start": [3884, 18894],
+	"leads_to": 279,
+	"lives": {"who": ["the first Young Turtle", "the second Young Turtle", "the third Young Turtle", "the fourth Young Turtle", "the fifth Young Turtle"], "master": 5, "expert": 2},
+	"bot": "bots/missions/factions/gyala_hatchery.json",
+	"only_teams": true,
+	"allies": [
+		{"name": "Argo", "waits": true, "speed": 100, "health_in_hard_mode": 720, "fights": {"model": 3697, "level": 20, "profession": "elementalist", "at": [1660, 16994], "skills": ["Aura of Restoration", "Bed of Coals", "Fireball", "Meteor", "Mind Burn", "Argo's Cry"]}},
+		{"name": "Petras", "waits": true, "speed": 80, "health_in_hard_mode": 720, "never_fights": true, "gives": {"name": "a smoke canister", "is": "smoke_canister", "most": 3}, "fights": {"model": 3659, "level": 20, "profession": "monk", "at": [1559, 17546], "skills": []}},
+		{"name": "Endre", "waits": true, "speed": 100, "health_in_hard_mode": 720, "fights": {"model": 3646, "level": 20, "profession": "ranger", "at": [1078, 17378], "skills": ["Disrupting Lunge", "Heal as One", "Run as One"]}},
+		{"name": "the first Siege Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 980, "shoots_at_smoke": true, "fights": {"model": 3637, "level": 24, "profession": "ranger", "at": [1460, 16467], "skills": ["Turtle Shell"]}},
+		{"name": "the second Siege Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 980, "shoots_at_smoke": true, "fights": {"model": 3637, "level": 24, "profession": "ranger", "at": [2096, 16699], "skills": ["Turtle Shell"]}},
+		{"name": "the third Siege Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 980, "shoots_at_smoke": true, "fights": {"model": 3637, "level": 24, "profession": "ranger", "at": [2164, 17343], "skills": ["Turtle Shell"]}},
+		{"name": "the first Young Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 720, "never_fights": true, "fights": {"model": 3638, "level": 15, "level_in_hard_mode": 20, "profession": "ranger", "at": [1593, 17239], "skills": ["Turtle Shell"]}},
+		{"name": "the second Young Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 720, "never_fights": true, "fights": {"model": 3638, "level": 15, "level_in_hard_mode": 20, "profession": "ranger", "at": [1394, 16941], "skills": ["Turtle Shell"]}},
+		{"name": "the third Young Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 720, "never_fights": true, "fights": {"model": 3638, "level": 15, "level_in_hard_mode": 20, "profession": "ranger", "at": [1295, 17159], "skills": ["Turtle Shell"]}},
+		{"name": "the fourth Young Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 720, "never_fights": true, "fights": {"model": 3638, "level": 15, "level_in_hard_mode": 20, "profession": "ranger", "at": [1278, 17468], "skills": ["Turtle Shell"]}},
+		{"name": "the fifth Young Turtle", "waits": true, "speed": 100, "health_in_hard_mode": 720, "never_fights": true, "fights": {"model": 3638, "level": 15, "level_in_hard_mode": 20, "profession": "ranger", "at": [1045, 17154], "skills": ["Turtle Shell"]}},
+		{"name": "the first Kurzick ranger", "fights": {"model": 3407, "level": 20, "profession": "ranger", "at": [3305, -12813], "skills": ["Melandru's Shot", "Pin Down", "Power Shot", "Sundering Attack"]}},
+		{"name": "the second Kurzick ranger", "fights": {"model": 3407, "level": 20, "profession": "ranger", "at": [3526, -12719], "skills": ["Melandru's Shot", "Pin Down", "Power Shot", "Sundering Attack"]}},
+		{"name": "the third Kurzick ranger", "fights": {"model": 3407, "level": 20, "profession": "ranger", "at": [3079, -12985], "skills": ["Melandru's Shot", "Pin Down", "Power Shot", "Sundering Attack"]}},
+		{"name": "the first Kurzick warrior", "fights": {"model": 3406, "level": 20, "profession": "warrior", "at": [3227, -12800], "skills": ["Power Attack", "Savage Slash", "Seeking Blade", "\"Watch Yourself!\""]}},
+		{"name": "the second Kurzick warrior", "fights": {"model": 3406, "level": 20, "profession": "warrior", "at": [3170, -12948], "skills": ["Power Attack", "Savage Slash", "Seeking Blade", "\"Watch Yourself!\""]}},
+		{"name": "the Kurzick elementalist", "fights": {"model": 3404, "level": 20, "profession": "elementalist", "at": [3373, -12599], "skills": ["Obsidian Flame", "Sliver Armor", "Unsteady Ground"]}}
+	],
+	"teams": [
+		{"name": "the first Juggernauts", "foes": [
+			{"model": 3400, "level": 30, "at": [5310, 13778]},
+			{"model": 3400, "level": 30, "at": [5215, 13677]},
+			{"model": 3400, "level": 30, "at": [5096, 13986]}
+		]},
+		{"name": "the Kurzicks from the west", "foes": [
+			{"model": 3406, "level": 26, "at": [367, 15261]},
+			{"model": 3406, "level": 26, "at": [234, 14961]},
+			{"model": 3406, "level": 26, "at": [501, 14992]},
+			{"model": 3405, "level": 26, "at": [258, 14884]}
+		]},
+		{"name": "the Kurzicks from the east", "foes": [
+			{"model": 3406, "level": 26, "at": [8467, 17614]},
+			{"model": 3406, "level": 26, "at": [8173, 17615]},
+			{"model": 3406, "level": 26, "at": [8352, 17323]},
+			{"model": 3405, "level": 26, "at": [8356, 17448]}
+		]},
+		{"name": "the Kurzicks from the north-west", "foes": [
+			{"model": 3406, "level": 26, "at": [-1132, 17449]},
+			{"model": 3406, "level": 26, "at": [-1258, 17449]},
+			{"model": 3406, "level": 26, "at": [-1169, 17854]},
+			{"model": 3405, "level": 26, "at": [-1171, 17868]}
+		]},
+		{"name": "the Kurzicks from the north-east", "foes": [
+			{"model": 3406, "level": 26, "at": [7036, 16391]},
+			{"model": 3406, "level": 26, "at": [7067, 16394]},
+			{"model": 3406, "level": 26, "at": [7092, 16259]},
+			{"model": 3405, "level": 26, "at": [6977, 16133]}
+		]},
+		{"name": "the Kurzicks who wait at the second stop", "foes": [
+			{"model": 3407, "level": 26, "at": [3205, 8458]},
+			{"model": 3402, "level": 26, "at": [3072, 8410]},
+			{"model": 3407, "level": 26, "at": [3102, 8197]},
+			{"model": 3402, "level": 26, "at": [3588, 7964]},
+			{"model": 3407, "level": 26, "at": [3379, 7927]}
+		]},
+		{"name": "the Juggernauts who wait at the second stop", "foes": [
+			{"model": 3400, "level": 30, "at": [3132, 8235]},
+			{"model": 3400, "level": 30, "at": [3360, 7984]}
+		]},
+		{"name": "the Kurzicks from the south-east", "foes": [
+			{"model": 3407, "level": 26, "at": [7834, 6672]},
+			{"model": 3406, "level": 26, "at": [7524, 6551]},
+			{"model": 3407, "level": 26, "at": [7341, 6481]},
+			{"model": 3407, "level": 26, "at": [7519, 6668]},
+			{"model": 3406, "level": 26, "at": [7584, 6190]},
+			{"model": 3406, "level": 26, "at": [7457, 6666]},
+			{"model": 3404, "level": 26, "at": [7876, 6520]}
+		]},
+		{"name": "the Kurzicks from the hill", "foes": [
+			{"model": 3407, "level": 26, "at": [8412, 12349]},
+			{"model": 3404, "level": 26, "at": [8548, 12142]},
+			{"model": 3407, "level": 26, "at": [8439, 12277]},
+			{"model": 3407, "level": 26, "at": [8484, 12245]}
+		]},
+		{"name": "the Kurzicks from the south-west", "foes": [
+			{"model": 3407, "level": 26, "at": [958, 8516]},
+			{"model": 3407, "level": 26, "at": [1130, 8586]},
+			{"model": 3407, "level": 26, "at": [1073, 8523]},
+			{"model": 3404, "level": 26, "at": [1119, 8516]}
+		]},
+		{"name": "the Juggernauts on the way back", "foes": [
+			{"model": 3400, "level": 30, "at": [5440, 13979]},
+			{"model": 3400, "level": 30, "at": [5564, 13731]},
+			{"model": 3400, "level": 30, "at": [5586, 14001]}
+		]},
+		{"name": "the Juggernauts from the east", "foes": [
+			{"model": 3400, "level": 30, "at": [9775, 7445]},
+			{"model": 3400, "level": 30, "at": [9763, 7417]},
+			{"model": 3400, "level": 30, "at": [9833, 7589]}
+		]},
+		{"name": "the Kurzicks who wait at the third stop", "foes": [
+			{"model": 3406, "level": 26, "at": [2526, 1038]},
+			{"model": 3403, "level": 26, "at": [2571, 1002]},
+			{"model": 3406, "level": 26, "at": [2811, 1103]},
+			{"model": 3406, "level": 26, "at": [664, 529]},
+			{"model": 3406, "level": 26, "at": [3461, 1419]},
+			{"model": 3406, "level": 26, "at": [-10, 228]},
+			{"model": 3406, "level": 26, "at": [757, 142]},
+			{"model": 3406, "level": 26, "at": [39, 122]},
+			{"model": 3403, "level": 26, "at": [3044, 866]},
+			{"model": 3406, "level": 26, "at": [469, -143]},
+			{"model": 3406, "level": 26, "at": [3173, 680]},
+			{"model": 3406, "level": 26, "at": [3430, 785]}
+		]},
+		{"name": "the Juggernauts who wait at the third stop", "foes": [
+			{"model": 3400, "level": 30, "at": [2709, 536]},
+			{"model": 3400, "level": 30, "at": [2959, 593]}
+		]},
+		{"name": "the Kurzicks from the valley", "foes": [
+			{"model": 3402, "level": 26, "at": [-1139, 9292]},
+			{"model": 3402, "level": 26, "at": [-906, 9341]},
+			{"model": 3402, "level": 26, "at": [-1040, 9329]},
+			{"model": 3403, "level": 26, "at": [-802, 9350]}
+		]},
+		{"name": "the Kurzicks from the far west", "foes": [
+			{"model": 3405, "level": 26, "at": [-4061, 7705]},
+			{"model": 3406, "level": 26, "at": [-4118, 7601]},
+			{"model": 3406, "level": 26, "at": [-4251, 7431]},
+			{"model": 3406, "level": 26, "at": [-4221, 7497]}
+		]},
+		{"name": "the second Kurzicks from the valley", "foes": [
+			{"model": 3402, "level": 26, "at": [-1238, 9629]},
+			{"model": 3402, "level": 26, "at": [-1120, 9696]},
+			{"model": 3406, "level": 26, "at": [-1044, 9677]},
+			{"model": 3406, "level": 26, "at": [-935, 9729]},
+			{"model": 3406, "level": 26, "at": [-1492, 9580]},
+			{"model": 3403, "level": 26, "at": [-1507, 9567]},
+			{"model": 3402, "level": 26, "at": [-1335, 9607]}
+		]},
+		{"name": "the Kurzicks who wait west of the fourth stop", "foes": [
+			{"model": 3402, "level": 26, "at": [1328, -5167]},
+			{"model": 3407, "level": 26, "at": [1264, -5305]},
+			{"model": 3408, "level": 26, "at": [1965, -5552]},
+			{"model": 3405, "level": 26, "at": [1057, -5549]}
+		]},
+		{"name": "the Juggernauts who wait west of the fourth stop", "foes": [
+			{"model": 3400, "level": 30, "at": [1562, -5181]},
+			{"model": 3400, "level": 30, "at": [1629, -5416]}
+		]},
+		{"name": "the Kurzicks who wait east of the fourth stop", "foes": [
+			{"model": 3402, "level": 26, "at": [7593, -4585]},
+			{"model": 3405, "level": 26, "at": [7573, -4794]},
+			{"model": 3405, "level": 26, "at": [7609, -4920]}
+		]},
+		{"name": "the Juggernaut who waits east of the fourth stop", "foes": [
+			{"model": 3400, "level": 30, "at": [7494, -5534]}
+		]},
+		{"name": "the Kurzicks from the western beach", "foes": [
+			{"model": 3407, "level": 26, "at": [-87, -5043]},
+			{"model": 3407, "level": 26, "at": [-154, -4924]},
+			{"model": 3406, "level": 26, "at": [-41, -5214]},
+			{"model": 3406, "level": 26, "at": [-269, -4720]},
+			{"model": 3404, "level": 26, "at": [-9, -5313]},
+			{"model": 3407, "level": 26, "at": [-179, -4910]},
+			{"model": 3406, "level": 26, "at": [-122, -5006]}
+		]},
+		{"name": "the Kurzicks from behind", "foes": [
+			{"model": 3406, "level": 26, "at": [5912, 1812]},
+			{"model": 3406, "level": 26, "at": [5455, 1902]},
+			{"model": 3406, "level": 26, "at": [5601, 1886]},
+			{"model": 3406, "level": 26, "at": [5865, 1828]},
+			{"model": 3406, "level": 26, "at": [5737, 1874]},
+			{"model": 3406, "level": 26, "at": [5449, 1925]},
+			{"model": 3405, "level": 26, "at": [5419, 1924]},
+			{"model": 3406, "level": 26, "at": [5752, 1875]},
+			{"model": 3406, "level": 26, "at": [5655, 1875]},
+			{"model": 3406, "level": 26, "at": [5537, 1896]},
+			{"model": 3408, "level": 26, "at": [5934, 1781]}
+		]},
+		{"name": "the Kurzicks who wait south of the last stop", "foes": [
+			{"model": 3405, "level": 26, "at": [2086, -13310]},
+			{"model": 3405, "level": 26, "at": [2472, -13494]},
+			{"model": 3407, "level": 26, "at": [2670, -13598]},
+			{"model": 3404, "level": 26, "at": [2500, -13585]}
+		]},
+		{"name": "the Juggernauts who wait south of the last stop", "foes": [
+			{"model": 3400, "level": 30, "at": [2268, -13217]},
+			{"model": 3400, "level": 30, "at": [2546, -13739]}
+		]},
+		{"name": "the Kurzicks who wait west of the last stop", "foes": [
+			{"model": 3402, "level": 26, "at": [-998, -8918]},
+			{"model": 3402, "level": 26, "at": [-1062, -8941]},
+			{"model": 3404, "level": 26, "at": [-1116, -9247]},
+			{"model": 3402, "level": 26, "at": [-1316, -9403]}
+		]},
+		{"name": "the Juggernauts who wait west of the last stop", "foes": [
+			{"model": 3400, "level": 30, "at": [-1095, -9371]},
+			{"model": 3400, "level": 30, "at": [-1132, -8913]}
+		]},
+		{"name": "the Kurzicks from the quarry", "foes": [
+			{"model": 3402, "level": 26, "at": [-1191, -7434]},
+			{"model": 3406, "level": 26, "at": [-1046, -7192]},
+			{"model": 3402, "level": 26, "at": [-1240, -7562]},
+			{"model": 3402, "level": 26, "at": [-1137, -7344]},
+			{"model": 3406, "level": 26, "at": [-1311, -7668]},
+			{"model": 3406, "level": 26, "at": [-1109, -7286]},
+			{"model": 3403, "level": 26, "at": [-1361, -7763]}
+		]},
+		{"name": "the Kurzicks from the west beach", "foes": [
+			{"model": 3404, "level": 26, "at": [-1780, -10441]},
+			{"model": 3407, "level": 26, "at": [-1809, -10289]},
+			{"model": 3407, "level": 26, "at": [-1802, -10346]},
+			{"model": 3407, "level": 26, "at": [-1822, -9943]},
+			{"model": 3407, "level": 26, "at": [-1811, -9925]},
+			{"model": 3407, "level": 26, "at": [-1828, -10159]},
+			{"model": 3407, "level": 26, "at": [-1828, -10174]}
+		]},
+		{"name": "the last Kurzicks from the south-west", "foes": [
+			{"model": 3406, "level": 26, "at": [-2542, -11486]},
+			{"model": 3406, "level": 26, "at": [-2589, -11444]},
+			{"model": 3405, "level": 26, "at": [-2670, -11220]},
+			{"model": 3406, "level": 26, "at": [-2639, -11264]}
+		]},
+		{"name": "the last Kurzicks from the quarry", "foes": [
+			{"model": 3407, "level": 26, "at": [-2805, -7460]},
+			{"model": 3407, "level": 26, "at": [-2937, -7790]},
+			{"model": 3407, "level": 26, "at": [-2866, -7708]},
+			{"model": 3407, "level": 26, "at": [-2863, -7618]},
+			{"model": 3404, "level": 26, "at": [-2902, -7775]},
+			{"model": 3407, "level": 26, "at": [-2814, -7457]},
+			{"model": 3407, "level": 26, "at": [-2887, -7729]}
+		]},
+		{"name": "the first Afflicted", "foes": [
+			{"model": 3900, "level": 26, "at": [2921, -12322]},
+			{"model": 3879, "level": 26, "at": [2995, -12164, 22]},
+			{"model": 3914, "level": 26, "at": [3023, -12030]},
+			{"model": 3886, "level": 26, "at": [3134, -12193, 22]}
+		]},
+		{"name": "the second Afflicted", "foes": [
+			{"model": 3907, "level": 26, "at": [757, -9673]},
+			{"model": 3914, "level": 26, "at": [171, -10009]}
+		]},
+		{"name": "the third Afflicted", "foes": [
+			{"model": 3907, "level": 26, "at": [-799, -9981]},
+			{"model": 3922, "level": 26, "at": [-640, -9809]}
+		]},
+		{"name": "the fourth Afflicted", "foes": [
+			{"model": 3907, "level": 26, "at": [4906, -8298]},
+			{"model": 3900, "level": 26, "at": [4963, -8340]},
+			{"model": 3879, "level": 26, "at": [4807, -8261]},
+			{"model": 3886, "level": 26, "at": [4940, -8288]}
+		]},
+		{"name": "the last Afflicted", "foes": [
+			{"model": 3907, "level": 26, "at": [-1468, -10598]},
+			{"model": 3893, "level": 26, "at": [-1469, -10569]}
+		]},
+		{"name": "the Kurzicks who survive", "allies": ["the first Kurzick ranger", "the second Kurzick ranger", "the third Kurzick ranger", "the first Kurzick warrior", "the second Kurzick warrior", "the Kurzick elementalist"]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Escort the young turtles to the Leviathan Pits"},
+			{"add_goal": "At least 1 young turtle must survive"}
+		]},
+		{"name": "the caravan sets out", "later": 39, "needs": [{"near": {"at": [1660, 16994], "within": 1250}}], "does": [
+			{"walk": {"who": "Argo", "way": [[3326, 16083]]}},
+			{"walk": {"who": "Petras", "way": [[2134, 17005], [3510, 16390]]}},
+			{"walk": {"who": "Endre", "way": [[3648, 16692]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[3032, 16055]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[4188, 16588]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[3923, 15733]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[3864, 16212]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[3715, 15966]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[3693, 16398]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[3551, 16163]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[3681, 16183]]}}
+		]},
+		{"name": "the caravan is at the first stop without Petras", "later": 4, "needs": [{"step": "the caravan sets out"}, {"gone": "Petras"}, {"any": [{"there": {"who": "the first Siege Turtle", "at": [3032, 16055], "within": 150}}, {"there": {"who": "the second Siege Turtle", "at": [4188, 16588], "within": 150}}, {"there": {"who": "the third Siege Turtle", "at": [3923, 15733], "within": 150}}, {"there": {"who": "the first Young Turtle", "at": [3864, 16212], "within": 150}}, {"there": {"who": "the second Young Turtle", "at": [3715, 15966], "within": 150}}, {"there": {"who": "the third Young Turtle", "at": [3693, 16398], "within": 150}}, {"there": {"who": "the fourth Young Turtle", "at": [3551, 16163], "within": 150}}, {"there": {"who": "the fifth Young Turtle", "at": [3681, 16183], "within": 150}}]}], "does": []},
+		{"name": "the first Juggernauts come", "needs": [{"any": [{"there": {"who": "Petras", "at": [3510, 16390], "within": 400}}, {"step": "the caravan is at the first stop without Petras"}]}], "does": [
+			{"come": "the first Juggernauts"}
+		]},
+		{"name": "the first Juggernauts walk", "later": 2, "needs": [{"step": "the first Juggernauts come"}], "does": [
+			{"walk": {"who": "the first Juggernauts", "speed": 133, "way": [[4318, 15334], [3600, 16150]]}}
+		]},
+		{"name": "Kurzicks come from both sides", "later": 15.1, "needs": [{"step": "the first Juggernauts come"}], "does": [
+			{"come": "the Kurzicks from the west"},
+			{"come": "the Kurzicks from the east"}
+		]},
+		{"name": "they run to the caravan", "later": 2, "needs": [{"step": "Kurzicks come from both sides"}], "does": [
+			{"walk": {"who": "the Kurzicks from the west", "speed": 382, "way": [[0, 16200], [1480, 15900], [2540, 16060], [3600, 16150]]}},
+			{"walk": {"who": "the Kurzicks from the east", "speed": 382, "way": [[7040, 17150], [5800, 17160], [4580, 16600], [3600, 16150]]}}
+		]},
+		{"name": "more come from both sides", "later": 30, "needs": [{"step": "the first Juggernauts come"}], "does": [
+			{"come": "the Kurzicks from the north-west"},
+			{"come": "the Kurzicks from the north-east"}
+		]},
+		{"name": "these run to the caravan too", "later": 2, "needs": [{"step": "more come from both sides"}], "does": [
+			{"walk": {"who": "the Kurzicks from the north-west", "speed": 382, "way": [[2500, 17350], [2850, 16900], [3600, 16150]]}},
+			{"walk": {"who": "the Kurzicks from the north-east", "speed": 382, "way": [[6000, 16100], [4680, 16150], [3600, 16150]]}}
+		]},
+		{"name": "the first stop is cleared", "later": 9, "needs": [{"dead": "the first Juggernauts"}, {"dead": "the Kurzicks from the west"}, {"dead": "the Kurzicks from the east"}, {"dead": "the Kurzicks from the north-west"}, {"dead": "the Kurzicks from the north-east"}], "does": [
+			{"walk": {"who": "Argo", "way": [[5531, 14021], [5350, 9729]]}},
+			{"walk": {"who": "Petras", "way": [[4196, 15576], [5216, 13760], [4963, 9754]]}},
+			{"walk": {"who": "Endre", "way": [[5692, 13300], [5041, 9149]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[5004, 13597], [5313, 10169]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[5770, 13636], [5587, 9370]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[5319, 13079], [4735, 9179]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[5279, 13562], [4915, 9459]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[5421, 13589], [5021, 9333]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[5241, 13786], [5046, 9584]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[5473, 13701], [5136, 9450]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[5271, 13987], [5208, 9635]]}},
+			{"come": "the Kurzicks who wait at the second stop"},
+			{"come": "the Juggernauts who wait at the second stop"}
+		]},
+		{"name": "the caravan is at the second stop without Petras", "later": 4, "needs": [{"step": "the first stop is cleared"}, {"gone": "Petras"}, {"any": [{"there": {"who": "the first Siege Turtle", "at": [5313, 10169], "within": 150}}, {"there": {"who": "the second Siege Turtle", "at": [5587, 9370], "within": 150}}, {"there": {"who": "the third Siege Turtle", "at": [4735, 9179], "within": 150}}, {"there": {"who": "the first Young Turtle", "at": [4915, 9459], "within": 150}}, {"there": {"who": "the second Young Turtle", "at": [5021, 9333], "within": 150}}, {"there": {"who": "the third Young Turtle", "at": [5046, 9584], "within": 150}}, {"there": {"who": "the fourth Young Turtle", "at": [5136, 9450], "within": 150}}, {"there": {"who": "the fifth Young Turtle", "at": [5208, 9635], "within": 150}}]}], "does": []},
+		{"name": "the second attack begins", "needs": [{"step": "the first stop is cleared"}, {"any": [{"there": {"who": "Petras", "at": [4963, 9754], "within": 400}}, {"step": "the caravan is at the second stop without Petras"}]}], "does": [
+			{"walk": {"who": "the Kurzicks who wait at the second stop", "speed": 382, "way": [[5150, 9550]]}},
+			{"walk": {"who": "the Juggernauts who wait at the second stop", "speed": 133, "way": [[5150, 9550]]}}
+		]},
+		{"name": "Kurzicks come from the south-east", "needs": [{"dead": "the Kurzicks who wait at the second stop"}, {"dead": "the Juggernauts who wait at the second stop"}], "does": [
+			{"come": "the Kurzicks from the south-east"}
+		]},
+		{"name": "they run to the second stop", "later": 2, "needs": [{"step": "Kurzicks come from the south-east"}], "does": [
+			{"walk": {"who": "the Kurzicks from the south-east", "speed": 382, "way": [[7205, 7864], [5945, 7952], [5150, 9550]]}}
+		]},
+		{"name": "Kurzicks come from the hill", "later": 5.4, "needs": [{"step": "Kurzicks come from the south-east"}], "does": [
+			{"come": "the Kurzicks from the hill"},
+			{"walk": {"who": "the Kurzicks from the hill", "speed": 382, "way": [[6820, 10250], [6509, 10074], [5150, 9550]]}}
+		]},
+		{"name": "more come from behind", "later": 15, "needs": [{"step": "Kurzicks come from the south-east"}], "does": [
+			{"come": "the Kurzicks from the south-west"},
+			{"come": "the Juggernauts on the way back"}
+		]},
+		{"name": "these go to the second stop too", "later": 2, "needs": [{"step": "more come from behind"}], "does": [
+			{"walk": {"who": "the Kurzicks from the south-west", "speed": 382, "way": [[3310, 8123], [4037, 8561], [5150, 9550]]}},
+			{"walk": {"who": "the Juggernauts on the way back", "speed": 133, "way": [[5600, 11660], [5120, 10980], [5215, 10637], [5150, 9550]]}}
+		]},
+		{"name": "Juggernauts come from the east", "later": 28.8, "needs": [{"step": "Kurzicks come from the south-east"}], "does": [
+			{"come": "the Juggernauts from the east"},
+			{"walk": {"who": "the Juggernauts from the east", "speed": 133, "way": [[7420, 8700], [7140, 8660], [6750, 9180], [6223, 9340], [5150, 9550]]}}
+		]},
+		{"name": "the second stop is cleared", "later": 9, "needs": [{"dead": "the Kurzicks who wait at the second stop"}, {"dead": "the Juggernauts who wait at the second stop"}, {"dead": "the Kurzicks from the south-east"}, {"dead": "the Kurzicks from the hill"}, {"dead": "the Kurzicks from the south-west"}, {"dead": "the Juggernauts on the way back"}, {"dead": "the Juggernauts from the east"}], "does": [
+			{"walk": {"who": "Argo", "way": [[3194, 8091], [98, 4833]]}},
+			{"walk": {"who": "Petras", "way": [[2967, 8183], [1716, 6819], [1751, 6751], [-236, 4689]]}},
+			{"walk": {"who": "Endre", "way": [[2629, 7523], [216, 4236]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[2560, 8291], [-736, 4619]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[2828, 8305], [562, 4554]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[2235, 7590], [-366, 3923]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[2703, 7909], [-249, 4272]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[2770, 7729], [-83, 4220]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[2776, 7966], [-232, 4437]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[2912, 7843], [-67, 4391]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[2960, 7987], [-143, 4572]]}},
+			{"come": "the Kurzicks who wait at the third stop"},
+			{"come": "the Juggernauts who wait at the third stop"}
+		]},
+		{"name": "the caravan is at the third stop without Petras", "later": 4, "needs": [{"step": "the second stop is cleared"}, {"gone": "Petras"}, {"any": [{"there": {"who": "the first Siege Turtle", "at": [-736, 4619], "within": 150}}, {"there": {"who": "the second Siege Turtle", "at": [562, 4554], "within": 150}}, {"there": {"who": "the third Siege Turtle", "at": [-366, 3923], "within": 150}}, {"there": {"who": "the first Young Turtle", "at": [-249, 4272], "within": 150}}, {"there": {"who": "the second Young Turtle", "at": [-83, 4220], "within": 150}}, {"there": {"who": "the third Young Turtle", "at": [-232, 4437], "within": 150}}, {"there": {"who": "the fourth Young Turtle", "at": [-67, 4391], "within": 150}}, {"there": {"who": "the fifth Young Turtle", "at": [-143, 4572], "within": 150}}]}], "does": []},
+		{"name": "the third attack begins", "needs": [{"step": "the second stop is cleared"}, {"any": [{"there": {"who": "Petras", "at": [-236, 4689], "within": 400}}, {"step": "the caravan is at the third stop without Petras"}]}], "does": [
+			{"walk": {"who": "the Kurzicks who wait at the third stop", "speed": 382, "way": [[0, 4500]]}},
+			{"walk": {"who": "the Juggernauts who wait at the third stop", "speed": 133, "way": [[0, 4500]]}}
+		]},
+		{"name": "Kurzicks come from the valley", "later": 11.5, "needs": [{"step": "the third attack begins"}], "does": [
+			{"come": "the Kurzicks from the valley"},
+			{"walk": {"who": "the Kurzicks from the valley", "speed": 382, "way": [[-623, 8854], [-322, 7244], [351, 5890], [0, 4500]]}}
+		]},
+		{"name": "Kurzicks come from the far west", "later": 9.4, "needs": [{"dead": "the Kurzicks who wait at the third stop"}, {"dead": "the Juggernauts who wait at the third stop"}], "does": [
+			{"come": "the Kurzicks from the far west"},
+			{"walk": {"who": "the Kurzicks from the far west", "speed": 382, "way": [[-2986, 5595], [-898, 4911], [0, 4500]]}}
+		]},
+		{"name": "more come from the valley", "later": 12.2, "needs": [{"dead": "the Kurzicks who wait at the third stop"}, {"dead": "the Juggernauts who wait at the third stop"}], "does": [
+			{"come": "the second Kurzicks from the valley"},
+			{"walk": {"who": "the second Kurzicks from the valley", "speed": 382, "way": [[-650, 8860], [-360, 7320], [200, 6110], [100, 5620], [0, 4500]]}}
+		]},
+		{"name": "the third stop is cleared", "later": 9, "needs": [{"dead": "the Kurzicks who wait at the third stop"}, {"dead": "the Juggernauts who wait at the third stop"}, {"dead": "the Kurzicks from the valley"}, {"dead": "the Kurzicks from the far west"}, {"dead": "the second Kurzicks from the valley"}], "does": [
+			{"walk": {"who": "Argo", "way": [[1588, 1669], [3857, -2185]]}},
+			{"walk": {"who": "Petras", "way": [[509, 2501], [3793, -2131], [3752, -2188], [4029, -2464]]}},
+			{"walk": {"who": "Endre", "way": [[740, 2443], [4939, -2590]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[339, 1774], [3863, -2988]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[1251, 2706], [4633, -1929]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[1228, 1559], [4899, -3111]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[894, 2025], [4505, -2773]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[979, 2172], [4572, -2591]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[742, 2113], [4337, -2654]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[885, 2270], [4416, -2496]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[622, 2474], [4217, -2474]]}},
+			{"come": "the Kurzicks who wait west of the fourth stop"},
+			{"come": "the Juggernauts who wait west of the fourth stop"},
+			{"come": "the Kurzicks who wait east of the fourth stop"},
+			{"come": "the Juggernaut who waits east of the fourth stop"}
+		]},
+		{"name": "the caravan is at the fourth stop without Petras", "later": 4, "needs": [{"step": "the third stop is cleared"}, {"gone": "Petras"}, {"any": [{"there": {"who": "the first Siege Turtle", "at": [3863, -2988], "within": 150}}, {"there": {"who": "the second Siege Turtle", "at": [4633, -1929], "within": 150}}, {"there": {"who": "the third Siege Turtle", "at": [4899, -3111], "within": 150}}, {"there": {"who": "the first Young Turtle", "at": [4505, -2773], "within": 150}}, {"there": {"who": "the second Young Turtle", "at": [4572, -2591], "within": 150}}, {"there": {"who": "the third Young Turtle", "at": [4337, -2654], "within": 150}}, {"there": {"who": "the fourth Young Turtle", "at": [4416, -2496], "within": 150}}, {"there": {"who": "the fifth Young Turtle", "at": [4217, -2474], "within": 150}}]}], "does": []},
+		{"name": "the fourth attack begins", "needs": [{"step": "the third stop is cleared"}, {"any": [{"there": {"who": "Petras", "at": [4029, -2464], "within": 400}}, {"step": "the caravan is at the fourth stop without Petras"}]}], "does": [
+			{"walk": {"who": "the Kurzicks who wait west of the fourth stop", "speed": 382, "way": [[4350, -2600]]}},
+			{"walk": {"who": "the Juggernauts who wait west of the fourth stop", "speed": 133, "way": [[4350, -2600]]}},
+			{"walk": {"who": "the Kurzicks who wait east of the fourth stop", "speed": 382, "way": [[4350, -2600]]}},
+			{"walk": {"who": "the Juggernaut who waits east of the fourth stop", "speed": 133, "way": [[4350, -2600]]}}
+		]},
+		{"name": "Kurzicks come from the western beach", "later": 13.1, "needs": [{"dead": "the Kurzicks who wait west of the fourth stop"}, {"dead": "the Juggernauts who wait west of the fourth stop"}, {"dead": "the Kurzicks who wait east of the fourth stop"}, {"dead": "the Juggernaut who waits east of the fourth stop"}], "does": [
+			{"come": "the Kurzicks from the western beach"},
+			{"walk": {"who": "the Kurzicks from the western beach", "speed": 382, "way": [[3220, -3390], [4350, -2600]]}}
+		]},
+		{"name": "Kurzicks come from behind", "later": 18.6, "needs": [{"dead": "the Kurzicks who wait west of the fourth stop"}, {"dead": "the Juggernauts who wait west of the fourth stop"}, {"dead": "the Kurzicks who wait east of the fourth stop"}, {"dead": "the Juggernaut who waits east of the fourth stop"}], "does": [
+			{"come": "the Kurzicks from behind"},
+			{"walk": {"who": "the Kurzicks from behind", "speed": 382, "way": [[6100, 1250], [5850, 960], [5300, -900], [4660, -1580], [4350, -2600]]}}
+		]},
+		{"name": "the fourth stop is cleared", "later": 9, "needs": [{"dead": "the Kurzicks who wait west of the fourth stop"}, {"dead": "the Juggernauts who wait west of the fourth stop"}, {"dead": "the Kurzicks who wait east of the fourth stop"}, {"dead": "the Juggernaut who waits east of the fourth stop"}, {"dead": "the Kurzicks from the western beach"}, {"dead": "the Kurzicks from behind"}], "does": [
+			{"walk": {"who": "Argo", "way": [[6223, -4062], [7466, -5345], [3732, -9388]]}},
+			{"walk": {"who": "Petras", "way": [[4287, -2620], [4480, -2536], [4670, -2630], [7351, -4452], [4718, -8141], [2906, -10075]]}},
+			{"walk": {"who": "Endre", "way": [[7593, -4517], [4703, -8161], [4499, -8359], [3116, -9057]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[6232, -4069], [6970, -4865], [5217, -8079], [2741, -9977]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[7721, -4954], [5486, -8015], [2655, -9554]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[6546, -4338], [7132, -5205], [5168, -7986], [2744, -9109]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[6237, -4074], [7224, -5026], [4709, -8154], [3113, -9738]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[7395, -5024], [4709, -8155], [3130, -9450]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[7173, -4844], [4697, -8167], [2921, -9586]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[7433, -4873], [4702, -8162], [2753, -9716]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[7216, -4689], [4698, -8166], [2788, -9411]]}},
+			{"come": "the Kurzicks who wait south of the last stop"},
+			{"come": "the Juggernauts who wait south of the last stop"},
+			{"come": "the Kurzicks who wait west of the last stop"},
+			{"come": "the Juggernauts who wait west of the last stop"}
+		]},
+		{"name": "the caravan is at the last stop without Petras", "later": 4, "needs": [{"step": "the fourth stop is cleared"}, {"gone": "Petras"}, {"any": [{"there": {"who": "the first Siege Turtle", "at": [2741, -9977], "within": 150}}, {"there": {"who": "the second Siege Turtle", "at": [2655, -9554], "within": 150}}, {"there": {"who": "the third Siege Turtle", "at": [2744, -9109], "within": 150}}, {"there": {"who": "the first Young Turtle", "at": [3113, -9738], "within": 150}}, {"there": {"who": "the second Young Turtle", "at": [3130, -9450], "within": 150}}, {"there": {"who": "the third Young Turtle", "at": [2921, -9586], "within": 150}}, {"there": {"who": "the fourth Young Turtle", "at": [2753, -9716], "within": 150}}, {"there": {"who": "the fifth Young Turtle", "at": [2788, -9411], "within": 150}}]}], "does": []},
+		{"name": "the fifth attack begins", "needs": [{"step": "the fourth stop is cleared"}, {"any": [{"there": {"who": "Petras", "at": [2906, -10075], "within": 400}}, {"step": "the caravan is at the last stop without Petras"}]}], "does": [
+			{"walk": {"who": "the Kurzicks who wait south of the last stop", "speed": 382, "way": [[2950, -9600]]}},
+			{"walk": {"who": "the Juggernauts who wait south of the last stop", "speed": 133, "way": [[2950, -9600]]}},
+			{"walk": {"who": "the Kurzicks who wait west of the last stop", "speed": 382, "way": [[2950, -9600]]}},
+			{"walk": {"who": "the Juggernauts who wait west of the last stop", "speed": 133, "way": [[2950, -9600]]}}
+		]},
+		{"name": "Kurzicks come from the quarry", "later": 7.8, "needs": [{"dead": "the Kurzicks who wait west of the last stop"}, {"dead": "the Juggernauts who wait west of the last stop"}], "does": [
+			{"come": "the Kurzicks from the quarry"},
+			{"walk": {"who": "the Kurzicks from the quarry", "speed": 382, "way": [[-780, -7940], [300, -8300], [437, -8508], [1680, -9250], [2950, -9600]]}}
+		]},
+		{"name": "Kurzicks come from the west beach", "later": 9.7, "needs": [{"dead": "the Kurzicks who wait west of the last stop"}, {"dead": "the Juggernauts who wait west of the last stop"}], "does": [
+			{"come": "the Kurzicks from the west beach"},
+			{"walk": {"who": "the Kurzicks from the west beach", "speed": 382, "way": [[-861, -10282], [508, -9692], [1199, -9669], [2950, -9600]]}}
+		]},
+		{"name": "the last Kurzicks come from the south-west", "later": 7, "needs": [{"dead": "the Kurzicks from the quarry"}], "does": [
+			{"come": "the last Kurzicks from the south-west"},
+			{"walk": {"who": "the last Kurzicks from the south-west", "speed": 382, "way": [[-1120, -10150], [169, -9448], [1640, -9290], [2950, -9600]]}}
+		]},
+		{"name": "the last Kurzicks come from the quarry", "later": 9, "needs": [{"dead": "the Kurzicks from the quarry"}], "does": [
+			{"come": "the last Kurzicks from the quarry"},
+			{"walk": {"who": "the last Kurzicks from the quarry", "speed": 382, "way": [[-216, -7918], [713, -8336], [457, -8764], [2950, -9600]]}}
+		]},
+		{"name": "the last stop is cleared", "later": 9, "needs": [{"dead": "the Kurzicks who wait south of the last stop"}, {"dead": "the Juggernauts who wait south of the last stop"}, {"dead": "the Kurzicks who wait west of the last stop"}, {"dead": "the Juggernauts who wait west of the last stop"}, {"dead": "the Kurzicks from the quarry"}, {"dead": "the Kurzicks from the west beach"}, {"dead": "the last Kurzicks from the south-west"}, {"dead": "the last Kurzicks from the quarry"}], "does": [
+			{"walk": {"who": "Argo", "way": [[3050, -11499], [3025, -11869], [3656, -14520], [4096, -15201]]}},
+			{"walk": {"who": "Petras", "way": [[3150, -12421], [3495, -14393], [4096, -15201]]}},
+			{"walk": {"who": "Endre", "way": [[2910, -11237], [2948, -11845], [3579, -14347], [4096, -15201]]}},
+			{"walk": {"who": "the first Siege Turtle", "way": [[2805, -11404], [4093, -15194]]}},
+			{"walk": {"who": "the second Siege Turtle", "way": [[2980, -11521], [2903, -11558], [3015, -11932], [2955, -11954], [3096, -12336], [3007, -12381], [3103, -12968], [3508, -14643], [4096, -15201]]}},
+			{"walk": {"who": "the third Siege Turtle", "way": [[3101, -11295], [3157, -12469], [3660, -14457], [4096, -15201]]}},
+			{"walk": {"who": "the first Young Turtle", "way": [[3032, -10983], [3157, -12461], [4133, -14938], [4096, -15201]]}},
+			{"walk": {"who": "the second Young Turtle", "way": [[3159, -12474], [4173, -14582], [4096, -15201]]}},
+			{"walk": {"who": "the third Young Turtle", "way": [[2903, -11184], [2982, -11866], [3874, -14646], [4096, -15201]]}},
+			{"walk": {"who": "the fourth Young Turtle", "way": [[3126, -11520], [3158, -12470], [4125, -14882], [4096, -15201]]}},
+			{"walk": {"who": "the fifth Young Turtle", "way": [[2872, -10812], [3157, -12469], [4025, -14575], [4096, -15201]]}}
+		]},
+		{"name": "the caravan is at the gate", "needs": [{"step": "the last stop is cleared"}, {"any": [{"there": {"who": "Argo", "at": [4096, -15201], "within": 110}}, {"there": {"who": "Petras", "at": [4096, -15201], "within": 110}}, {"there": {"who": "Endre", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the first Siege Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the second Siege Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the third Siege Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the first Young Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the second Young Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the third Young Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the fourth Young Turtle", "at": [4096, -15201], "within": 110}}, {"there": {"who": "the fifth Young Turtle", "at": [4096, -15201], "within": 110}}]}], "does": [
+			{"cinematic": 4.7},
+			{"open": 23},
+			{"bring": [4037, -15557]},
+			{"put": {"who": "Argo", "at": [3821, -15192]}},
+			{"put": {"who": "Petras", "at": [3557, -16062]}},
+			{"put": {"who": "Endre", "at": [3740, -15415]}},
+			{"put": {"who": "the first Siege Turtle", "at": [3724, -16067]}},
+			{"put": {"who": "the second Siege Turtle", "at": [3787, -15795]}},
+			{"put": {"who": "the third Siege Turtle", "at": [3933, -15534]}},
+			{"put": {"who": "the first Young Turtle", "at": [4471, -15386]}},
+			{"put": {"who": "the second Young Turtle", "at": [4376, -15520]}},
+			{"put": {"who": "the third Young Turtle", "at": [4295, -15696]}},
+			{"put": {"who": "the fourth Young Turtle", "at": [4218, -15866]}},
+			{"put": {"who": "the fifth Young Turtle", "at": [4171, -16028]}},
+			{"come": "the Kurzicks who survive"},
+			{"come": "the first Afflicted"},
+			{"add_goal": "Destroy the attacking plague force"}
+		]},
+		{"name": "the second Afflicted come", "later": 13, "needs": [{"step": "the caravan is at the gate"}], "does": [
+			{"come": "the second Afflicted"},
+			{"walk": {"who": "the second Afflicted", "speed": 382, "way": [[1373, -9308], [2807, -9400], [2950, -9660], [3120, -11500], [4130, -15650]]}}
+		]},
+		{"name": "the third Afflicted come", "later": 13.9, "needs": [{"dead": "the first Afflicted"}], "does": [
+			{"come": "the third Afflicted"},
+			{"walk": {"who": "the third Afflicted", "speed": 382, "way": [[2702, -9492], [2928, -9668], [3000, -10700], [2990, -11280], [4130, -15650]]}}
+		]},
+		{"name": "the fourth Afflicted come", "later": 9.7, "needs": [{"dead": "the second Afflicted"}], "does": [
+			{"come": "the fourth Afflicted"},
+			{"walk": {"who": "the fourth Afflicted", "speed": 382, "way": [[3850, -9900], [3397, -11411], [4130, -15650]]}}
+		]},
+		{"name": "the last Afflicted come", "later": 13.4, "needs": [{"dead": "the second Afflicted"}], "does": [
+			{"come": "the last Afflicted"},
+			{"walk": {"who": "the last Afflicted", "speed": 382, "way": [[785, -9673], [2665, -9450], [2937, -9570], [3020, -10400], [3497, -11178], [4130, -15650]]}}
+		]},
+		{"name": "the mission is won", "later": 4.1, "needs": [{"dead": "the first Afflicted"}, {"dead": "the second Afflicted"}, {"dead": "the third Afflicted"}, {"dead": "the fourth Afflicted"}, {"dead": "the last Afflicted"}], "does": [
+			{"reach_goal": "Escort the young turtles to the Leviathan Pits"},
+			{"reach_goal": "At least 1 young turtle must survive"},
+			{"reach_goal": "Destroy the attacking plague force"},
+			"win"
+		]},
+		{"name": "all young turtles are dead", "unless": "the mission is won", "needs": [{"step": "arrived"}, {"gone": "the first Young Turtle"}, {"gone": "the second Young Turtle"}, {"gone": "the third Young Turtle"}, {"gone": "the fourth Young Turtle"}, {"gone": "the fifth Young Turtle"}], "does": [
+			"fail"
+		]}
+	]
+}
