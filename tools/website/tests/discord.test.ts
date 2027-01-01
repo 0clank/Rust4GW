@@ -167,7 +167,7 @@ test("/today has the quests that are there now, until when, and a team where we 
   expect(it).toMatchObject({ url: `${HOME}/today?day=2027-07-21`, description: expect.stringContaining(`<t:${Date.parse("2027-07-22T16:00:00Z") / 1000}:R>`) });
   expect(it!.fields!.map((one) => one.name)).toEqual(["Mission", "Bounty", "Vanquish"]);
   const [mission, bounty, vanquish] = it!.fields!.map((one) => one.value);
-  expect(mission).toBe("**[Arborstone](https://wiki.guildwars.com/wiki/Arborstone)**");
+  expect(mission).toMatch(/^\*\*\[Arborstone\]\(https:\/\/wiki\.guildwars\.com\/wiki\/Arborstone\)\*\*\nBest team here: \[.+\]\(.+\), \d+ of \d+ runs, \d+:\d\d$/);
   expect(bounty).toContain("in Frostmaw's Burrows, 5 levels\nElite skill: ");
   expect(vanquish).toMatch(/^\*\*\[Jaya Bluffs\]\(.*\)\*\*\nBest team here: \[.+\]\(https:\/\/builds\.example\.com\/team-finder\?map=jaya-bluffs&mode=hard\), \d+ of \d+ runs, \d+:\d\d$/);
 });

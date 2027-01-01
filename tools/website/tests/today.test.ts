@@ -124,5 +124,6 @@ test("without the leaderboards the quests are there all the same", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { quests } = await todayOf({ ...knows, board: async () => Promise.reject(new Error("the database is away")) }, "2027-07-21");
   vi.restoreAllMocks();
-  expect(quests.map((it) => [it.name, it.team === null])).toEqual([["Arborstone", false], ["Frostmaw the Kinslayer", false], ["Jaya Bluffs", true]]);
+  // The best teams of the mission and the vanquish are on leaderboards
+  expect(quests.map((it) => [it.name, it.team === null])).toEqual([["Arborstone", true], ["Frostmaw the Kinslayer", false], ["Jaya Bluffs", true]]);
 });

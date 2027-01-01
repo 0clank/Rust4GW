@@ -58,7 +58,6 @@ test("only what is recorded as a whole can be compared, and the rest is named", 
   const { places, partly, unknown } = playable(game, goalsIn(vanquishes(files.maps.maps)), "hard");
   const names = (all: Goal[]) => all.map((it) => it.name);
   expect(names(places.map((it) => it.goal))).toContain("Wajjun Bazaar");
-  expect(names(partly)).toContain("Arborstone");
   // 58 foes from farming in normal mode, and the wiki has 288
   expect(names(partly)).toContain("Verdant Cascades");
   expect(names(unknown)).toContain("Kessex Peak");
