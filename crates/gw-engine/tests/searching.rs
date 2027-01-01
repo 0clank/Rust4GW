@@ -480,6 +480,38 @@ fn a_foe_that_comes_to_a_place_already_seen_is_found_in_the_next_pass() {
     assert!(play.has_message("Searching the map again (2/3)"));
 }
 
+/// This foe appears once the player is so far away from its place.
+fn come_behind(world: &mut World, at: Position, range: f32) {
+    let me = world.player();
+    if me.is_some_and(|me| me.position.distance_to(at) > range) {
+        world.add_foe(foe(at));
+    } else {
+        world.after(ms(100), move |world| come_behind(world, at, range));
+    }
+}
+
+/// In Arborstone six foes came to a place that the player had passed long before, and were left at the end. The search of the whole map
+/// began anew, and after five minutes the user went there.
+#[test]
+fn foes_that_are_left_are_first_looked_for_where_recordings_show_them() {
+    let (first, late) = (at(11_800.0, 300.0), at(300.0, 300.0));
+    for how in [Sweep::HUNT, Sweep::HUNT_ALL] {
+        // From here the player sees the left end, and nobody is there yet
+        let map = Map::explorable(FIELD, at(2_900.0, 300.0));
+        let map = map.ground(ground(&vec!["#".repeat(60); 3]));
+        let sim = scenario(map.foe(foe(first)))
+            .player(fighter())
+            .hard_mode()
+            .at(ms(0), move |world| come_behind(world, late, 8_000.0))
+            .start();
+        let play = Play::new();
+        let ended = sweep_with(&play, &sim, how, &[first, late]);
+        assert_eq!((ended, living_foes(&sim)), (Ok(Ended::Done), 0));
+        assert!(play.has_message("where recordings show foes and none were met"));
+        assert!(!play.has_message("Searching the map again"));
+    }
+}
+
 #[test]
 fn a_door_that_the_ground_does_not_know_is_closed_is_given_up() {
     // Something stands in the only door to the second room. It is 400 wide
@@ -530,6 +562,21 @@ fn ground_behind_an_exit_is_given_up_before_the_game_leads_the_player_out() {
     assert!(play.has_message("trying a straight line"));
     assert!(play.has_message("Could not get to"));
     assert_eq!(session(&sim).map().unwrap().id, FIELD);
+}
+
+/// In Nahpui Quarter portals lead to the other parts of the map.
+#[test]
+fn ground_to_which_a_portal_takes_the_player_is_not_given_up() {
+    // Two rooms without a door, each 3000 wide. Halfway to the wall a portal takes the player to the far end of the second one
+    let wall = format!("{}.{}", "#".repeat(15), "#".repeat(15));
+    let map = Map::explorable(FIELD, at(300.0, 500.0)).ground(ground(&vec![wall; 5]));
+    let sim = scenario(map)
+        .at(ms(11_000), |world| world.put_player(at(6_100.0, 500.0)))
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::EXPLORE), Ok(Ended::Done));
+    assert!(play.has_message("trying a straight line"));
+    assert!(!play.has_message("Could not get to"));
 }
 
 /// In Morostav Trail the log said that all 8,270 cells of the map were left, and that 86% of it had been seen.

@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
-use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Session, range};
+use gw_core::{
+    Agent, AgentId, Allegiance, Error, Instance, ModelId, Position, Result, Session, range,
+};
 
 use super::course::Course;
 use super::mission::{MissionGoal, MissionOpener};
@@ -108,6 +110,8 @@ const STANDS_BY: f32 = 300.0;
 const SIGHT: f32 = range::exact::PARTY;
 /// One that is so near and that the compass does not show is not there any more.
 const SURELY_SEEN: f32 = 4_000.0;
+/// A foe this close to a place where recordings show one is probably that one. Some of them walk around.
+const MET: f32 = 1_500.0;
 /// The player goes to a foe at once if the way to it is not longer than this. All others are met on the way through the map.
 const HUNT_WALK: f32 = 2_000.0;
 /// The way leads so near to foes. That is well within the range of a fight, because they walk around a little.
@@ -221,6 +225,9 @@ pub(super) struct Swept {
     /// Where recordings show foes, without the places that the player has looked at since. As long as there are any, only they
     /// and the foes that were seen are gone to, and not the rest of the ground.
     expected: BTreeMap<usize, Position>,
+    /// Where recordings show foes, and no foe was met yet. If some are left at the end, they are probably there: some come only
+    /// after the player has looked at their place.
+    not_met: Vec<Position>,
     /// Where the player was, the newest last.
     trail: VecDeque<Waypoint>,
     /// Cells seen and foes killed at the last look, and since when nothing was new.
@@ -336,10 +343,14 @@ impl Walker {
     /// gets shorter by that.
     fn expect_foes(&mut self, watch: &Watch, sweep: &Sweep) -> watch::Result<()> {
         let session = watch.session;
-        if !sweep.hunt || sweep.whole || sweep.waits || self.known_foes.is_empty() {
+        if !sweep.hunt || sweep.waits || self.known_foes.is_empty() {
             return Ok(());
         }
         if !watch.read(|| Ok(session.party()?.hard_mode))? {
+            return Ok(());
+        }
+        self.swept.not_met.clone_from(&self.known_foes);
+        if sweep.whole {
             return Ok(());
         }
         let count = watch.read(|| session.vanquish())?;
@@ -497,6 +508,13 @@ impl Walker {
                 if self.is_vanquished(watch)? {
                     continue;
                 }
+            }
+            if self.expect_those_not_met() {
+                session.info(format!(
+                    "{}. Going to the places where recordings show foes and none were met",
+                    self.seen_so_far(watch)?
+                ));
+                continue;
             }
             if self.look_closer() {
                 session.info(format!(
@@ -844,6 +862,14 @@ impl Walker {
         Ok(self.walk_way(watch, &search, to, stops)? != Walked::Stuck)
     }
 
+    /// From now on the player goes where recordings show foes and none were met. False if there is no such place.
+    fn expect_those_not_met(&mut self) -> bool {
+        let places = std::mem::take(&mut self.swept.not_met);
+        self.swept.expected = places.into_iter().enumerate().collect();
+        self.swept.tour.forget();
+        !self.swept.expected.is_empty()
+    }
+
     /// From now on only what was seen from near counts as seen. False if it is so already, or not wanted.
     fn look_closer(&mut self) -> bool {
         let Some(sweep) = &mut self.swept.sweep else {
@@ -972,6 +998,12 @@ impl Walker {
         });
         known.extend(self.prey(view).map(|foe| (foe.id, foe.position)));
         self.swept.sighted = known;
+        // Also the dead ones
+        let foes = view.agents.iter();
+        let foes = foes.filter(|agent| agent.allegiance == Allegiance::Foe);
+        let foes: Vec<_> = foes.map(|foe| foe.position).collect();
+        let is_met = |at: &Position| foes.iter().any(|foe| foe.distance_to(*at) <= MET);
+        self.swept.not_met.retain(|at| !is_met(at));
         let me = view.me.position;
         self.swept
             .keep_expected(|_, at| at.distance_to(me) > SURELY_SEEN);
