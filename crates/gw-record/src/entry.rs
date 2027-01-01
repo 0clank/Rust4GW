@@ -250,6 +250,7 @@ pub enum What {
     /// The name of an NPC, an animal or the first foe of a kind, in the language of the game.
     Name {
         agent: u32,
+        #[serde(deserialize_with = "with_single_spaces")]
         name: String,
     },
     /// An NPC has opened its dialog window, or shows another page of it.
@@ -471,4 +472,10 @@ pub struct Playing {
     /// IDs, 0 for an empty slot.
     pub skills: Vec<u32>,
     pub skill_names: Vec<Option<String>>,
+}
+
+/// The game has two spaces in some names, such as `Whyk  Steelshell`, and the wiki only one.
+fn with_single_spaces<'de, D: serde::Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+    let name = String::deserialize(from)?;
+    Ok(name.split_whitespace().collect::<Vec<_>>().join(" "))
 }

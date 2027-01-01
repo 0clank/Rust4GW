@@ -1680,6 +1680,21 @@ fn which_foe_of_the_wiki_it_is_stays_after_reading_all_again() {
     assert_eq!((kappa.name.as_deref(), kappa.foe), (Some("Kappa"), Some(2)));
 }
 
+/// The game calls Whyk Steelshell of Gyala Hatchery `Whyk  Steelshell`, with two spaces.
+#[test]
+fn a_name_with_two_spaces_is_the_one_of_the_wiki() {
+    let home = Home::new("two-spaces");
+    home.change("INSERT INTO foe (id, name, source) VALUES (1, 'Whyk Steelshell', 'here')");
+    let name = r#"{"t":2000,"is":"name","agent":7,"name":"Whyk  Steelshell"}"#;
+    let seen = foe(0, 7, 4026, r#""x":1000,"y":0"#);
+    home.add(1, &(ARRIVED.to_owned() + &seen + name + "\n"));
+    let whyk = &home.foes()[0];
+    assert_eq!(
+        (whyk.name.as_deref(), whyk.foe),
+        (Some("Whyk Steelshell"), Some(1))
+    );
+}
+
 /// Bound Naku of Tahnnakai Temple is the same kind as the Gate Guard of Raisu Palace, who was recorded first. The simulated mission
 /// asks for Naku by the name.
 #[test]
