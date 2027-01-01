@@ -47,8 +47,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
 | Gyala Hatchery | hard | won in 100 of 100 runs, 95 with the Master's reward, after about 21:04 | 21:48, by hand, with the Master's reward |
 | Gyala Hatchery | normal | won in 60 of 60 runs, all with the Master's reward, after about 20:15 | not yet |
-| The Eternal Grove | hard | won in 198 of 200 runs, 171 with the Master's reward, after about 16:31 | 16:36, by hand, with the Expert's reward |
-| The Eternal Grove | normal | won in 100 of 100 runs, 99 with the Master's reward, after about 16:33 | not yet |
+| The Eternal Grove | hard | won in 199 of 200 runs, 178 with the Master's reward, after about 16:33 | 16:36, by hand, with the Expert's reward |
+| The Eternal Grove | normal | won in 100 of 100 runs, 97 with the Master's reward, after about 16:33 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -249,8 +249,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   and goes to each Siege Turtle as soon as it comes. When one is in the north, the two change sides until it is dead, as the wiki advises. Against the
   Afflicted everybody is between the trees. With everybody together from the beginning none of 16 runs got the Master's reward. The bot leaves the
   Juggernauts at their trees: following the player, as the wiki suggests, 16 of 32 runs got the Master's reward, and without it 24. Most Tree Singers who
-  still die do so to the Rangers and Elementalists of the third group of Afflicted. Both lost runs ended on the
-  way to a second Siege Turtle, one in the north and one in the south, where the player with three heroes met two groups of Luxons at once.
+  still die do so to the Rangers and Elementalists of the third group of Afflicted. When the
+  player dies at a far Siege Turtle, where it sometimes meets two groups of Luxons at once, the heroes at the gate leave it to revive the player. The one lost
+  run ended against the Afflicted.
 
 ## What is still missing
 

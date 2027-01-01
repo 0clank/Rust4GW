@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::sync::mpsc;
 use std::time::Duration;
 
 use common::*;
@@ -54,6 +55,19 @@ fn deaths(sim: &Sim) -> Vec<(AgentId, Duration)> {
         _ => None,
     };
     sim.log().into_iter().filter_map(died).collect()
+}
+
+/// Where the only guard was sent, and when. The same place once more does not count.
+fn flags(sim: &Sim) -> Vec<(Duration, Option<f32>)> {
+    let sent = sim.commands().into_iter();
+    let mut flags: Vec<_> = sent
+        .filter_map(|(when, it)| match it {
+            Command::FlagHero { at, .. } => Some((when, at.map(|it| it.x))),
+            _ => None,
+        })
+        .collect();
+    flags.dedup_by_key(|it| it.1);
+    flags
 }
 
 fn run(sim: &Sim, defend: &Defend) -> Result<Ended> {
@@ -118,18 +132,60 @@ fn guards_take_the_place_of_the_player_while_it_hunts_on_their_side() {
         ..defend(60)
     };
     assert_eq!(run(&sim, &hunts), Ok(Ended::Done));
-    let flags = sim
-        .commands()
-        .into_iter()
-        .filter_map(|(when, it)| match it {
-            Command::FlagHero { at, .. } => Some((when, at.map(|it| it.x))),
-            _ => None,
-        });
-    let (times, flags): (Vec<_>, Vec<_>) = flags.unzip();
+    let (times, flags): (Vec<_>, Vec<_>) = flags(&sim).into_iter().unzip();
     let [own, of_player] = [Some(8_500.0), Some(6_000.0)];
     assert_eq!(flags, [own, of_player, own, None]);
     let died = deaths(&sim)[0].1;
     assert!(times[1] < died && died < times[2], "{died:?} {times:?}");
+}
+
+#[test]
+fn a_guard_whose_flag_was_lost_gets_it_again() {
+    let hero = Character::new().health(1_000);
+    let sim = scenario(grove())
+        .player(fighter())
+        .hero(HeroId(1), hero)
+        .start();
+    sim.world(|world| world.lose_next_of(1, |it| matches!(it, Command::FlagHero { .. })));
+    let guard = Guard {
+        at: at(8_500.0, 900.0),
+        heroes: vec![HeroIndex::new(1).unwrap()],
+    };
+    let guarded = Defend {
+        guards: vec![guard],
+        ..defend(60)
+    };
+    let (tell, told) = mpsc::channel();
+    sim.world(|world| {
+        world.after(ms(50_000), move |world| {
+            tell.send(world.heroes()[0].position.x).unwrap();
+        });
+    });
+    assert_eq!(run(&sim, &guarded), Ok(Ended::Done));
+    let place: f32 = told.recv().unwrap();
+    assert!((place - 8_500.0).abs() < 200.0, "{place}");
+}
+
+#[test]
+fn guards_leave_their_flags_to_revive_the_player() {
+    let sim = scenario(grove())
+        .player(fighter())
+        .hero(HeroId(1), healer())
+        .start();
+    let guard = Guard {
+        at: at(10_500.0, 900.0),
+        heroes: vec![HeroIndex::new(1).unwrap()],
+    };
+    let guarded = Defend {
+        guards: vec![guard],
+        ..defend(200)
+    };
+    sim.world(|world| world.after(ms(30_000), |world| world.kill_player()));
+    assert_eq!(run(&sim, &guarded), Ok(Ended::Done));
+    assert!(!player(&sim).is_dead());
+    let flags: Vec<_> = flags(&sim).into_iter().map(|it| it.1).collect();
+    // At the end it is called back once more
+    assert_eq!(flags, [Some(10_500.0), None, Some(10_500.0), None]);
 }
 
 #[test]

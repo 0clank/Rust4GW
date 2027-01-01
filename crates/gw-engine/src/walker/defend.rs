@@ -47,6 +47,11 @@ const LOOK_PAUSE: Duration = Duration::from_secs(1);
 const OUT_OF_SIGHT: f32 = range::COMPASS - 300.0;
 /// Once nobody has come for so long, the player goes to those who have stood still as long, further away. They would stay there for ever.
 const QUIET: Duration = Duration::from_secs(20);
+/// So long the heroes beside the dead player have to revive it. Then the guards come too.
+const HELP_PAUSE: Duration = Duration::from_secs(10);
+/// The game does not tell whether a flag was set. So often the guards who are this far from their place get it again.
+const REMIND_PAUSE: Duration = Duration::from_secs(10);
+const LOST: f32 = 1_300.0;
 /// Who has moved less than this stands still.
 const STILL: f32 = 100.0;
 
@@ -99,9 +104,10 @@ impl Stands {
 }
 
 impl Guard {
-    fn go_to(&self, watch: &Watch, at: Position) -> watch::Result<()> {
+    /// `None` is back to the player.
+    fn go_to(&self, watch: &Watch, at: Option<Position>) -> watch::Result<()> {
         for &hero in &self.heroes {
-            watch.send(Command::FlagHero { hero, at: Some(at) })?;
+            watch.send(Command::FlagHero { hero, at })?;
         }
         Ok(())
     }
@@ -111,6 +117,23 @@ impl Defend {
     fn posts(&self) -> Posts {
         let of_guards = self.guards.iter().map(|it| it.at);
         std::iter::once(self.at).chain(of_guards).collect()
+    }
+
+    /// Once more the flags of those guards who are not where they should be.
+    fn remind(&self, watch: &Watch, view: &View, posts: &Posts) -> watch::Result<()> {
+        let party = watch.read(|| watch.session.party())?;
+        for (guard, &at) in self.guards.iter().zip(posts.iter().skip(1)) {
+            for &hero in &guard.heroes {
+                let place = usize::from(hero.number()).saturating_sub(1);
+                let id = party.heroes.get(place).and_then(|it| it.agent);
+                let agent = view.agents.iter().find(|it| Some(it.id) == id);
+                if agent.is_some_and(|it| !it.is_dead() && it.position.distance_to(at) > LOST) {
+                    let at = Some(at);
+                    watch.send(Command::FlagHero { hero, at })?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Whoever is nearest to the hunted one goes there, and the player takes that place.
@@ -184,7 +207,7 @@ impl Walker {
         finish((|| {
             let watch = self.on_map(session)?;
             for guard in &defend.guards {
-                guard.go_to(&watch, guard.at)?;
+                guard.go_to(&watch, Some(guard.at))?;
             }
             let first = std::mem::replace(&mut self.fights.first, defend.hunt.clone());
             let ended = self.defend_until_over(&watch, defend);
@@ -206,8 +229,17 @@ impl Walker {
         let mut stands = Stands::default();
         let mut quiet_since = start;
         let mut last = None;
+        let reminded_at = Cell::new(start);
+        let remind = |view: &View, posts: &Posts| {
+            let now = session.now();
+            if now.saturating_sub(reminded_at.get()) < REMIND_PAUSE {
+                return Ok(());
+            }
+            reminded_at.set(now);
+            defend.remind(watch, view, posts)
+        };
         while session.now().saturating_sub(start) < defend.limit {
-            self.wait_while_dead(watch)?;
+            self.wait_for_help(watch, defend, &posts)?;
             let view = watch.look()?;
             let ends = |it: &Agent| is_living_foe(it) && defend.until.contains(&it.model);
             if view.agents.iter().any(ends) {
@@ -241,9 +273,10 @@ impl Walker {
                 .zip(of_guards)
                 .filter(|it| it.1.0 != it.1.1)
             {
-                guard.go_to(watch, *to)?;
+                guard.go_to(watch, Some(*to))?;
             }
             posts = wanted;
+            remind(&view, &posts)?;
             let what = task.map(|it| (it.why, it.foe));
             if last != Some(what) {
                 last = Some(what);
@@ -267,6 +300,8 @@ impl Walker {
                 let Ok(view) = View::read(session) else {
                     return false;
                 };
+                // What keeps it from being sent ends the walk or the fight as well
+                remind(&view, &posts).ok();
                 let other = defend.next(&view, &posts, &mut hunted.borrow_mut(), &left);
                 other.is_some_and(|other| task.is_none_or(|task| other.why < task.why))
             };
@@ -276,6 +311,31 @@ impl Walker {
                 Ok(()) | Err(Halt::CutShort) => {}
                 Err(halt) => return Err(halt),
             }
+        }
+        Ok(())
+    }
+
+    /// While the player is dead. The guards would stay at their flags and let it lie.
+    fn wait_for_help(
+        &mut self,
+        watch: &Watch,
+        defend: &Defend,
+        posts: &Posts,
+    ) -> watch::Result<()> {
+        let session = watch.session;
+        let start = session.now();
+        while watch.me()?.is_dead() && session.now().saturating_sub(start) < HELP_PAUSE {
+            session.sleep(PAUSE)?;
+        }
+        if !watch.me()?.is_dead() {
+            return Ok(());
+        }
+        for guard in &defend.guards {
+            guard.go_to(watch, None)?;
+        }
+        self.wait_while_dead(watch)?;
+        for (guard, at) in defend.guards.iter().zip(posts.iter().skip(1)) {
+            guard.go_to(watch, Some(*at))?;
         }
         Ok(())
     }

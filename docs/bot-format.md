@@ -358,7 +358,7 @@ any other map. It has an hour, or the `timeout` in seconds.
 | `who` | Who has to live, by model |
 | `at` | Where the player waits with the other heroes while nobody comes |
 | `radius` | Foes this close to one of them are fought. Without it, 2,500 |
-| `guards` | Heroes at flags, who fight there on their own. The player only helps them once it has nothing else to do |
+| `guards` | Heroes at flags, who fight there on their own. The player only helps them once it has nothing else to do. When it has been dead for 10 s, they come to revive it, and go back then |
 | `hunt` | Foes who strike from afar. The player goes to them wherever it has seen them, first to the one that came first. If that leads it to the place of the guards, they go to `at` until it is dead |
 | `until` | Done as soon as one of these foes is in sight. Without it, the action ends with the map, or after `seconds`, which are 3,600 if it does not say |
 
