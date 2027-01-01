@@ -4,7 +4,7 @@
 	"name": "The Eternal Grove",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 9},
-	"description": "For the Kurzicks: protect the 12 Tree Singers from the Luxons and then from five waves of Afflicted. The master's reward needs all 12 alive, and the time does not matter. Heroes 1, 4, 5 and 6 guard the northern gate: put a minion master, a healer, a Ritualist with Soul Twisting and somebody who stops spells there. The others fight beside you at the southern gate and go with you to the Siege Turtles. During the Afflicted heroes 6 and 7 stay in the middle.",
+	"description": "For the Kurzicks: protect the 12 Tree Singers from the Luxons and then from five waves of Afflicted. The master's reward needs all 12 alive, and the time does not matter. Heroes 1, 4, 5 and 6 guard the northern gate: put a minion master, a healer, a Ritualist with Soul Twisting and somebody who stops spells there. The others fight beside you at the southern gate and go with you to the Siege Turtles. Both groups need somebody who can revive. During the Afflicted heroes 6 and 7 stay in the middle.",
 	"start": "THE_ETERNAL_GROVE",
 	"duration": 18,
 	"actions": [
