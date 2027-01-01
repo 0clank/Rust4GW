@@ -37,6 +37,7 @@ pub mod trade_town;
 pub mod upgrades;
 pub mod walker;
 mod watch;
+mod worth;
 
 pub use buying::{Purchase, buy_material, take_from_storage};
 pub use combat::{FightOptions, kill_foes, spread_heroes};

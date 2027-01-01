@@ -16,6 +16,7 @@ use crate::survival::{call_heroes_back, is_wiped};
 use crate::tactics::{Memory, RuleBook};
 use crate::targets::{Leash, count_foes, enemies, is_within, nearest_enemy};
 use crate::watch::{self, Around, View, Watch, finish};
+use crate::worth::{Foes, MUCH_MORE};
 
 /// How to fight.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,7 +38,7 @@ pub struct FightOptions {
     ///
     /// [`Walker`]: crate::Walker
     pub lead_out: bool,
-    /// Foes of these kinds are attacked before nearer ones, once the player's spells reach them.
+    /// Foes of these kinds are attacked before all others, once the player's spells reach them.
     pub first: Vec<ModelId>,
     /// Rules for the skills of the player. `None`, or without a rule for a skill of the player's profession: the skills are used
     /// from 1 to 8.
@@ -61,7 +62,8 @@ impl Default for FightOptions {
     }
 }
 
-/// Kills the foes around the player, the nearest first, with the skills from 1 to 8 or by the rules of the options. Foes outside the leash are left alone.
+/// Kills the foes around the player, first the one that it is worth most to attack, with the skills from 1 to 8 or by the rules of the
+/// options. Foes outside the leash are left alone.
 ///
 /// While the player is dead, this waits for the heroes to revive it. Fails with [`Error::PartyWiped`] if none can.
 // Utils.au3: KillFoesInArea
@@ -81,6 +83,11 @@ const CAST_PAUSE: Duration = Duration::from_millis(50);
 const FAR_LIMIT: Duration = Duration::from_secs(20);
 const NEARER: f32 = 100.0;
 
+/// The weapons that an attack skill can need: axe, daggers, hammer, scythe and sword, or bow, spear and the like.
+// GWA2_ID_Skills.au3: ID_SKILL_AXE and the ones after it
+const BY_HAND: u32 = 1 | 8 | 16 | 32 | 128;
+const FROM_AFAR: u32 = 2 | 4 | 64;
+
 /// Whether a way leads nearer to a foe than the player is.
 type IsFar<'a> = dyn Fn(&View, &Agent) -> bool + 'a;
 
@@ -91,6 +98,10 @@ pub(crate) struct Fighter<'a> {
     /// The last target shown to the heroes.
     // GWA2.au3: CallTargetOnce
     called: Option<AgentId>,
+    /// The last target that the fighter has chosen. Any other one is that of the user.
+    chosen: Option<AgentId>,
+    /// The player has to stand next to its target.
+    fights_by_hand: bool,
     pub(crate) around: Around,
     /// For fighting by rules.
     pub(crate) memory: Memory,
@@ -116,6 +127,8 @@ impl<'a> Fighter<'a> {
             watch,
             options,
             called: None,
+            chosen: None,
+            fights_by_hand: false,
             around: Around::new(watch.session),
             memory: Memory::default(),
             left_dead: HashSet::new(),
@@ -224,15 +237,25 @@ impl<'a> Fighter<'a> {
         }
     }
 
-    /// The nearest of those who come first, or else of all, but not one that would lead the player away from those that the fight is
-    /// about, such as a spirit behind it. That would end the fight, and the next one would begin in the same way, without end.
-    fn next_target<'b>(&self, view: &'b View, leash: Option<Leash>) -> Option<&'b Agent> {
+    /// The nearest first.
+    fn near<'b>(&self, view: &'b View, leash: Option<Leash>) -> Vec<&'b Agent> {
         let is_near = |foe: &&Agent| foe.distance_to(&view.me) < self.options.range;
         let near = enemies(&view.agents, &view.me, leash);
-        let near: Vec<_> = near.into_iter().take_while(is_near).collect();
+        near.into_iter().take_while(is_near).collect()
+    }
+
+    /// The nearest of those who come first, or else the one that it is worth most to attack, but not one that would lead the player away
+    /// from those that the fight is about, such as a spirit behind it. That would end the fight, and the next one would begin in the same
+    /// way, without end.
+    fn next_target<'b>(
+        &self,
+        near: &[&'b Agent],
+        me: &Agent,
+        leash: Option<Leash>,
+    ) -> Option<&'b Agent> {
         let is_wanted = |foe: &&&Agent| {
             let alone = View {
-                me: view.me.clone(),
+                me: me.clone(),
                 agents: vec![(**foe).clone()],
             };
             self.has_foes(&alone, leash)
@@ -242,19 +265,53 @@ impl<'a> Fighter<'a> {
             let mut wanted = wanted.iter();
             wanted.any(|other| other.distance_to(foe) < self.options.range)
         };
-        let comes_first = |foe: &&&Agent| {
-            self.options.first.contains(&foe.model) && foe.distance_to(&view.me) <= range::SPELLCAST
-        };
-        if let Some(first) = wanted.iter().find(|foe| comes_first(foe)) {
+        if let Some(first) = wanted.iter().find(|foe| self.comes_first(foe, me)) {
             return Some(first);
         }
-        let target = near.iter().find(stays).copied();
-        target.or(near.first().copied())
+        let foes = Foes::new(near, me, self.fights_by_hand);
+        // Of several that are worth the same, the nearest
+        let all = near.iter().filter(stays).map(|foe| (foes.worth(foe), *foe));
+        let best = all.reduce(|best, other| if other.0 > best.0 { other } else { best });
+        best.map(|(_, foe)| foe).or(near.first().copied())
+    }
+
+    fn comes_first(&self, foe: &Agent, me: &Agent) -> bool {
+        self.options.first.contains(&foe.model) && foe.distance_to(me) <= range::SPELLCAST
+    }
+
+    /// Another foe that is worth so much more than the one that the party attacks that it is better to turn to it at once, such as a healer
+    /// that has just come into reach. Never instead of a target that the user has chosen.
+    pub(crate) fn better_target(
+        &self,
+        view: &View,
+        foe: &Agent,
+        leash: Option<Leash>,
+    ) -> Option<AgentId> {
+        if self.chosen != Some(foe.id) || self.comes_first(foe, &view.me) {
+            return None;
+        }
+        let near = self.near(view, leash);
+        let next = self.next_target(&near, &view.me, leash)?;
+        let foes = Foes::new(&near, &view.me, self.fights_by_hand);
+        let is_better = foes.worth(next) > foes.worth(foe) + MUCH_MORE;
+        (next.id != foe.id && is_better).then_some(next.id)
+    }
+
+    /// Takes it as the target, and shows it to the heroes.
+    pub(crate) fn turns_to(&mut self, foe: AgentId) -> watch::Result<()> {
+        self.chosen = Some(foe);
+        self.watch.send(Command::ChangeTarget(foe))?;
+        if self.options.call_target && self.called != Some(foe) {
+            self.watch.send(Command::CallTarget(foe))?;
+            self.called = Some(foe);
+        }
+        Ok(())
     }
 
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
         let (watch, options) = (self.watch, self.options);
         let session = watch.session;
+        self.fights_by_hand = watch.read(|| fights_by_hand(session))?;
         let mut view = watch.look()?;
         if options.flag_heroes {
             send_around(watch, &view, SPREAD)?;
@@ -268,14 +325,11 @@ impl<'a> Fighter<'a> {
                 ended = Ended::TimeLimit;
                 break;
             }
-            let target = self.next_target(&view, leash);
+            let near = self.near(&view, leash);
+            let target = self.next_target(&near, &view.me, leash);
             match target {
                 Some(target) if !view.me.is_dead() => {
-                    watch.send(Command::ChangeTarget(target.id))?;
-                    if options.call_target && self.called != Some(target.id) {
-                        watch.send(Command::CallTarget(target.id))?;
-                        self.called = Some(target.id);
-                    }
+                    self.turns_to(target.id)?;
                     session.sleep_with_ping(COMMAND_PAUSE)?;
                     let has_rules = match &options.rules {
                         Some(rules) => self.use_rules(rules, target, leash, end)?,
@@ -471,6 +525,18 @@ fn send_around(watch: &Watch, view: &View, spread: f32) -> watch::Result<()> {
 
 pub(crate) fn is_living_foe(agent: &Agent) -> bool {
     agent.allegiance == Allegiance::Foe && !agent.is_dead() && agent.health > 0.0
+}
+
+/// The player has attack skills for a weapon that only reaches whoever stands beside it.
+fn fights_by_hand(session: &Session) -> Result<bool> {
+    let bar = session.skillbar(Member::Player)?;
+    for id in bar.slots.iter().filter_map(|slot| slot.skill) {
+        let weapon = session.skill(id)?.weapon;
+        if weapon & BY_HAND != 0 && weapon & FROM_AFAR == 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Time to use a skill. For attacks that of the weapon.

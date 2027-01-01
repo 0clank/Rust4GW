@@ -114,7 +114,7 @@ If it says that another version has modified the client, restart Guild Wars.
 | Recordings, the database and simulated vanquishes | [recordings.md](docs/recordings.md) |
 | Connecting an AI | [mcp.md](docs/mcp.md) |
 | Running the two pages on a server | [hosting.md](docs/hosting.md) |
-| Writing a bot | [bot-format.md](docs/bot-format.md), [python.md](docs/python.md), [skill-rules.md](docs/skill-rules.md), and [an example with every field](docs/bot-example.json) |
+| Writing a bot | [bot-format.md](docs/bot-format.md), [targeting.md](docs/targeting.md), [python.md](docs/python.md), [skill-rules.md](docs/skill-rules.md), and [an example with every field](docs/bot-example.json) |
 | Which bots there are | [bots.md](docs/bots.md) |
 | Versions and releases | [versions.md](docs/versions.md), [release.md](docs/release.md) |
 | Why something is the way it is | [decisions.md](docs/decisions.md) |

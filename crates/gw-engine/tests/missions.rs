@@ -234,7 +234,8 @@ fn foes_beside_the_way_are_only_passed_if_the_goal_says_so_and_they_do_not_notic
 /// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.
 #[test]
 fn foes_who_come_first_are_killed_before_nearer_ones() {
-    const CASTER: ModelId = ModelId(4179);
+    // Not recorded, so nothing else speaks for it
+    const CASTER: ModelId = ModelId(60_000);
     let place_of_caster = |goal: MissionGoal| {
         let near = || Foe::at(2_400.0, 500.0).health(300).in_group(1);
         let far = Foe::at(2_900.0, 500.0).health(300).in_group(1);

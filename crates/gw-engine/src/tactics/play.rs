@@ -265,7 +265,14 @@ impl Fighter<'_> {
             }
             // Again, because it may have died or been hit since
             let foe = view.agents.iter().find(|agent| agent.id == foe.id);
-            if let Some(foe) = foe.filter(|foe| is_living_foe(foe)) {
+            let better = foe.and_then(|foe| self.better_target(&view, foe, leash));
+            if let Some(better) = better {
+                self.turns_to(better)?;
+                // The heroes stay with the old one until the player attacks the new one
+                watch.send(Command::Attack(better))?;
+                attacked = Some((better, session.now()));
+                session.sleep_with_ping(COMMAND_PAUSE)?;
+            } else if let Some(foe) = foe.filter(|foe| is_living_foe(foe)) {
                 let bar = watch.read(|| session.skillbar(Member::Player))?;
                 let has_changed = |known: &Skillbar| {
                     let ids = |bar: &Skillbar| bar.slots.map(|slot| slot.skill);
