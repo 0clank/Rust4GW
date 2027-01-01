@@ -45,6 +45,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Arborstone | normal | won in 60 of 60 runs, after about 10:09 | not yet |
 | Boreas Seabed | hard | won in 194 of 200 runs, after about 6:22 | 6:40, by hand |
 | Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
+| Gyala Hatchery | hard | won in 100 of 100 runs, 95 with the Master's reward, after about 21:04 | 21:48, by hand, with the Master's reward |
+| Gyala Hatchery | normal | won in 60 of 60 runs, all with the Master's reward, after about 20:15 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -66,7 +68,7 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `allies_follow` | `[600, 300]`: those who go along set out when the player is farther away than the first number, and stop when it is as close as the second. Once the player is 200 farther away than that, they leave a fight. Without it they set out at 1,000 |
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `for_steps` are skills that it only uses when a step says so. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `for_steps` are skills that it only uses when a step says so. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `level_in_hard_mode` if that differs, and `must_live` if its death ends the mission. With `"shoots_at_smoke": true` a Siege Turtle only shoots at a Smoke Canister within its range, and fights nobody. `gives` is what it hands to whoever talks to it: `{"name": "NAME", "is": "smoke_canister", "most": 3}`, with its `model` once somebody has recorded it. With `model` those of the database with this number get another name |
 | `things` | What lies there to be carried in both hands, with `name`, `model`, `at` and `is`: `urn` for the Urn of Saint Viktor, or `spear` for the Spear of Archemorus. Nobody can take it before a step does `{"free": "its name"}`. With `"strikes_party": true`, as in Boreas Seabed, a spear that nobody has had yet strikes the party and its allies instead of foes: once enough have died near it, and every 30 s if somebody stays close to it although it could be taken |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul. With `"alone": true` each foe of it is a group of its own, which brings nobody into its fights and is brought into none. With `"returns": {"after": 180, "within": 5000}` each foe stands at its place again so many seconds after each of its deaths, as soon as somebody of the party is this close to that place, and then gives no experience and no items |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
@@ -120,6 +122,7 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |
 | `{"bring": [x, y, plane]}` | The whole party is there now, and its spirits and minions are gone |
 | `{"bring_ahead": [x, y, plane]}` | The whole party is there now. Its spirits and minions stay where they are, and the minions come after it |
+| `{"put": {"who": "WHO", "at": [x, y, plane]}}` | An ally is there now, as after a cutscene that leaves out its way |
 | `"raise_party"` | The dead of the party stand up with all their health and energy, where they are. As long as such a step is still to come, the mission goes on without a living party |
 | `{"cinematic": 4}` | A cutscene of so many seconds |
 | `"win"`, `"fail"` | The end |
@@ -163,7 +166,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
    `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
-## How the ten play out
+## How the eleven play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -225,6 +228,14 @@ The wiki does not say what happens to skills that were recharging. Here they are
   takes the new one and puts it down again, for 450 each time. So he dies in about 10 s instead of 25 s, and the mission is won 8 s earlier than without
   the spear. All 6 lost runs ended against the Turtle clan, most of all through Argo, so the bot attacks Argo first. Around the place of Zhu Hanuku it
   kills everybody: when it left those alone that did not come near, one of the five sometimes lived, and he never came.
+- **Gyala Hatchery**: Argo, Petras, Endre, three Siege Turtles and five Young Turtles walk from the hatchery to the Leviathan Pits. They set out about 39 s
+  after somebody has come close to Argo, and stop at five places. Kurzicks and their Juggernauts attack them at each, from several sides at once, and the
+  death of one group brings the next. 9 s after the last one the caravan goes on. At the gate a cutscene brings everybody to the other side, six Kurzicks
+  who survived ask for help, and five groups of Afflicted come. The mission is won 4 s after the last of them. Time does not count: the reward is the
+  Master's with all five Young Turtles, the Expert's with two to four and the Standard one with a single one. So the bot goes where the Young Turtles go and
+  stands beside them while they stand (`guard` with `leads`), and attacks the Juggernauts first. Without
+  `leads` it goes ahead and waits for them there, so the next foes come while it is not with them: then 17 of 20 runs were won, and only 10 with the
+  Master's reward. The Siege Turtles only shoot at a Smoke Canister. Petras has three, and the bot leaves them with Petras, see below.
 
 ## What is still missing
 
@@ -242,6 +253,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
 - In Boreas Seabed, why the gate of the Turtle clan opens 15 s later than that of the Serpent clan, and when exactly the spear can be taken, here 10 s after
   the cutscene, are guesses. Its `sources` name them. That a new spear is there as soon as one is put down is from the wiki, and nobody has tried it with
   the bot.
+- In Gyala Hatchery, how close somebody has to be to Argo, what brings each group of Afflicted, and that all foes run on to the middle of the caravan, are
+  guesses. Its `sources` name them. Nobody has recorded a Smoke Canister. So its number in the game is not known, and without it the bot cannot put one down.
+  How far the knock down of the Siege Turtles reaches, here 312, and how long it takes, here 2 s, are not known either.
 - Of the Spear of Archemorus nobody has written down how long after it was put down it strikes, here 1 s, for how long it knocks down, here 2 s, how often
   it strikes a party that does not take it, here every 30 s, and what its levels 2 to 4 do to Zhu Hanuku. No recording has shown it being put down.
 - In Arborstone, most foes and falling rocks on the ways out in the north and the south. Nobody has recorded these ways. With the foes that are known they
