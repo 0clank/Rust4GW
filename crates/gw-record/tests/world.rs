@@ -2380,6 +2380,34 @@ fn the_last_moment_of_a_stay_is_no_second_visit() {
     assert_eq!(home.add(4, &of_a_stay("500", "600")).visits, 1);
 }
 
+/// As recorded in Sunjiang District: after the fourth spirit a cutscene brings the party to the bosses on the same map, whose clock goes on.
+#[test]
+fn a_cutscene_that_brings_the_party_elsewhere_does_not_end_the_visit() {
+    let home = Home::new("brought");
+    let first = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let after = ARRIVED
+        .replace("\"t\":0", "\"t\":60000")
+        .replace("\"since\":500", "\"since\":60480")
+        .replace("\"x\":0", "\"x\":9000")
+        + &foe(60_000, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(60_000, 8, 6, r#""x":9500,"y":0"#);
+    let fight = r#"{"t":61000,"is":"hit","agent":8,"by":1,"id":16,"part":-0.1,"ago":5}"#;
+    // What nobody fights after it was only shown in a scene
+    let scene = home.add(1, &(ARRIVED.to_owned() + &first + &after));
+    assert_eq!((scene.visits, scene.new_groups), (1, 1));
+    let home = Home::new("brought to a fight");
+    let added = home.add(1, &(ARRIVED.to_owned() + &first + &after + fight));
+    assert_eq!((added.visits, added.new_groups), (1, 2));
+    let map = world::map(&home.0, 239).unwrap().unwrap();
+    let foes: Vec<_> = map
+        .groups
+        .iter()
+        .flat_map(|it| &it.foes)
+        .map(|it| (it.model, it.appeared))
+        .collect();
+    assert_eq!(foes, [(5, false), (6, false)]);
+}
+
 /// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
 #[test]
 fn nobody_of_the_last_map_is_counted_to_the_next_one() {

@@ -1552,6 +1552,9 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
     let mut met: Vec<Met> = Vec::new();
     let mut clock_of_map = None;
     let mut is_between = false;
+    // When a cutscene brought the party elsewhere, and what came after it. It only counts once the party hurts
+    // somebody there: what the scene at the end of a mission shows does not belong to the map
+    let mut brought: Option<(u64, Vec<(u64, What)>)> = None;
     for line in lines {
         let line = line.map_err(|error| at(recording, error))?;
         if kind_of(&line).is_some_and(|kind| !counts(kind)) {
@@ -1567,13 +1570,19 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
             since,
         } = what
         {
+            let is_same_clock = is_loading(clock_of_map, t, since);
+            if explorable && is_same_clock && open.as_ref().is_some_and(|stay| stay.map == id) {
+                brought = Some((t, Vec::new()));
+                continue;
+            }
+            brought = None;
             if open.is_some()
                 && let Some(met) = met.last_mut()
             {
                 met.ends(t);
             }
             done.extend(open.take());
-            is_between = is_loading(clock_of_map, t, since);
+            is_between = is_same_clock;
             clock_of_map = since.map(|since| (t, since));
             if is_between {
                 continue;
@@ -1589,12 +1598,29 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
         if is_between {
             continue;
         }
-        if let Some(met) = met.last_mut() {
-            met.hears(t, &what);
+        let mut heard = vec![(t, what)];
+        if let Some((at, before)) = &mut brought {
+            let party = open.as_ref().map(|stay| &stay.party);
+            let fights = matches!(heard.last(), Some((_, What::Hit { by, part, .. }))
+                if *part < 0.0 && party.is_some_and(|party| party.contains(by)));
+            before.append(&mut heard);
+            if !fights {
+                continue;
+            }
+            if let Some(stay) = &mut open {
+                stay.is_brought(*at);
+            }
+            heard = std::mem::take(before);
+            brought = None;
         }
-        if let Some(stay) = &mut open {
-            stay.ended = t;
-            stay.hears(t, what);
+        for (t, what) in heard {
+            if let Some(met) = met.last_mut() {
+                met.hears(t, &what);
+            }
+            if let Some(stay) = &mut open {
+                stay.ended = t;
+                stay.hears(t, what);
+            }
         }
     }
     done.extend(open);
@@ -1650,6 +1676,15 @@ impl Stay {
             walkers: BTreeSet::new(),
             ground: None,
         }
+    }
+
+    /// A cutscene of a mission has brought the party to another place of the same map, such as to the bosses of Sunjiang District.
+    /// Everybody is told of anew, under the same numbers.
+    fn is_brought(&mut self, t: u64) {
+        self.in_sight.clear();
+        self.places.clear();
+        self.summoned.clear();
+        self.jumped = Some(t);
     }
 
     /// Whether it is good for anything. The last moment of a stay that began before the recording is
