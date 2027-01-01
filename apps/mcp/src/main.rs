@@ -44,7 +44,7 @@ mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--with NAME]
              [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--normal]
-             [--json] [--film]
+             [--harmless] [--new-map] [--json] [--film]
 mcp playable
 mcp simulated [N]
 
@@ -84,7 +84,8 @@ mcp simulated [N]
   simulate     lets Auto Vanquish clear a map in hard mode without the game, with the foes, skills and builds of the database,
                and shows how long the fights took and who was hurt. A mission with a file in world/missions is played by its own bot.
                The name of a farm that is written in JSON, such as Mantids, plays that bot on its map. Its party has to come with --party.
-               --normal plays in normal mode, with the levels that the wiki has for the foes there. --runs plays it several times with other luck, and
+               --harmless lets foes die at the first hit and hurt nobody, to compare only how the bot walks, and --new-map does not tell it where
+               recordings show foes. --normal plays in normal mode, with the levels that the wiki has for the foes there. --runs plays it several times with other luck, and
                --seed begins with other luck. --team takes the party of a recording instead of the builds that were seen
                most. --events writes a file for each run into a folder that is there, with everything that happens. --with gives the
                whole party something from the start, by its name: a disguise or mount such as \"Desert Wurm\", or what a place

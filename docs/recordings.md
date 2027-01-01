@@ -296,6 +296,12 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 `--normal` plays in normal mode, see `missions.md`.
+
+To compare how two versions of the bot walk, `--harmless` lets foes die at the first hit and hurt nobody, so that luck in fights does not
+count. The summary has the time, the length of the way, and how often the player got stuck. `--new-map` does not tell the bot where
+recordings show foes, as on a map that nobody has recorded. `--bot bots/auto/auto_vanquish_and_explore.json` plays the bot that walks
+through the whole map. Its ways were 1 to 6% shorter than the recorded ones of the same bot on four maps.
+
 A wiped party comes back at a resurrection shrine as in the game, and the summary says how often. See decisions 456 and 457.
 
 `--with NAME` gives the whole party something from the start and after each resurrection: a disguise or mount such as

@@ -1323,3 +1323,19 @@ fn foes_seldom_use_a_skill_on_somebody_on_whom_another_one_uses_the_same() {
     assert!(together_with_same < 0.2, "{together_with_same}");
     assert!(4 * same > 3 * others, "{same} and {others}");
 }
+
+#[test]
+fn a_harmless_foe_comes_and_attacks_but_hurts_nobody_and_dies_at_the_first_hit() {
+    let hits = || Character::new().skill(SimSkill::damage(100, 5).range(5_000.0));
+    let sim = start(hits(), [foe(600.0).harmless()]);
+    wait(&sim, 8_000);
+    assert!(
+        foes(&sim)[0].position.x < 300.0,
+        "{:?}",
+        foes(&sim)[0].position
+    );
+    assert_eq!(players_health(&sim), 1.0);
+    use_on_first(&sim);
+    wait(&sim, 2_000);
+    assert!(foes(&sim).iter().all(Agent::is_dead));
+}

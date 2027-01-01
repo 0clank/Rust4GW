@@ -49,6 +49,7 @@ mod weapon_fighters;
 mod weapons;
 mod words;
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -315,6 +316,10 @@ pub struct Options {
     film: bool,
     /// Normal mode instead of hard mode.
     normal: bool,
+    /// Foes die at the first hit and hurt nobody, to see only how the bot walks.
+    harmless: bool,
+    /// The bot does not know where recordings show foes, as on a map that nobody has recorded.
+    is_new: bool,
 }
 
 impl Options {
@@ -333,6 +338,8 @@ impl Options {
             json: false,
             film: false,
             normal: false,
+            harmless: false,
+            is_new: false,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -365,6 +372,14 @@ impl Options {
             }
             if argument == "--normal" {
                 options.normal = true;
+                continue;
+            }
+            if argument == "--harmless" {
+                options.harmless = true;
+                continue;
+            }
+            if argument == "--new-map" {
+                options.is_new = true;
                 continue;
             }
             if argument == "--with" {
@@ -442,6 +457,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         maps.push(next);
     }
     connect(&mut maps);
+    if options.harmless {
+        for map in &mut maps {
+            let foes = std::mem::take(&mut map.foes);
+            map.foes = foes.into_iter().map(Foe::harmless).collect();
+        }
+    }
     let map = &maps[0];
     let mut party = match &chosen {
         Some(team) => loader.chosen_party(team)?,
@@ -480,7 +501,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             println!("{}", statistics::map(home, map, loader.is_hard)?);
         }
     }
-    let known_foes = Arc::new(world::places_of_foes(home)?);
+    let known_foes = match options.is_new {
+        true => Arc::default(),
+        false => Arc::new(world::places_of_foes(home)?),
+    };
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
         let mut choices = Choices::new(Districts::Europe, mode);
@@ -517,7 +541,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             (sums, details::watch(&sim, size, journey.clone()))
         });
         let filmed = options.film.then(|| film::watch(&sim, journey.clone()));
+        let stuck = Cell::new(0);
         let session = Session::new(&sim, Control::new(), 1, |event| {
+            if let Event::Message { text, .. } = &event
+                && text.starts_with("Stuck at")
+            {
+                stuck.set(stuck.get() + 1);
+            }
             match (&event, &watched, &seen) {
                 (Event::Step { number, .. }, Some((sums, _)), _) => {
                     statistics::begins(&sim, sums, *number);
@@ -539,6 +569,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let mut run = Run::read(&sim.log(), size);
         let journey = journey.lock().map_err(|error| error.to_string())?;
         (run.way, run.lasted) = journey.walked();
+        run.stuck = stuck.get();
         if let (Some(folder), Some(seen)) = (&options.events, &seen) {
             events::write(&folder.join(format!("{seed}.jsonl")), seen, &sim.log())?;
         }
@@ -689,6 +720,8 @@ struct Run {
     lasted: Duration,
     /// How far the player has walked.
     way: f32,
+    /// How often it got stuck on the way.
+    stuck: u32,
     /// The goals of a mission, and when they were reached.
     goals: Vec<(String, Option<Duration>)>,
     /// What else has happened in it, and when.
@@ -815,6 +848,7 @@ impl Run {
             came_back: runs.iter().map(|run| run.came_back).sum(),
             lasted: runs.iter().map(|run| run.lasted).sum::<Duration>() / count,
             way: runs.iter().map(|run| run.way).sum::<f32>() / count as f32,
+            stuck: runs.iter().map(|run| run.stuck).sum(),
             left: mean(|run| run.left),
             hidden: mean(|run| run.hidden),
             goals: Vec::new(),
@@ -832,7 +866,7 @@ impl std::fmt::Display for Run {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} foes killed, {} left, {} never came out, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. They came back at a shrine {} times. It took {} min and a way of {:.0}",
+            "{} foes killed, {} left, {} never came out, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. They came back at a shrine {} times. It took {}:{:02} min and a way of {:.0}, and the player got stuck {} times",
             self.foes_died,
             self.left,
             self.hidden,
@@ -844,7 +878,9 @@ impl std::fmt::Display for Run {
             self.party_died,
             self.came_back,
             self.lasted.as_secs() / 60,
-            self.way
+            self.lasted.as_secs() % 60,
+            self.way,
+            self.stuck
         )?;
         match self.summoned_lost {
             0.0 => Ok(()),
@@ -3087,6 +3123,10 @@ mod tests {
         let options = read("235 --party team.json --json").unwrap();
         assert_eq!(options.party, Some(PathBuf::from("team.json")));
         assert!(options.json);
+        assert!(!options.harmless && !options.is_new);
+        let options = read("235 --harmless --new-map --runs 3").unwrap();
+        assert!(options.harmless && options.is_new);
+        assert_eq!(options.runs, 3);
         assert!(read("238 --party").is_none());
         assert!(read("238 --team").is_none());
         assert!(read("238 --runs 0").is_none());

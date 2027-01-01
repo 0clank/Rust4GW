@@ -1834,6 +1834,17 @@ impl Foe {
         self
     }
 
+    /// It walks and fights as before, but the first hit kills it, and it hurts nobody. So a run shows how somebody walks, and not how well
+    /// they fight.
+    pub fn harmless(mut self) -> Self {
+        (self.health, self.damage, self.heals) = (1, 0, 0.0);
+        (self.fighter, self.uses, self.rises_as) = (None, None, None);
+        self.skills.clear();
+        self.forms.clear();
+        self.others.clear();
+        self
+    }
+
     /// Attacks from this far away.
     pub fn reach(mut self, reach: f32) -> Self {
         self.reach = reach;
