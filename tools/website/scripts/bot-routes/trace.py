@@ -751,15 +751,20 @@ PLAYED_IN_EOTN = {
     "0003": ["Against the Destroyers"],
     "0004": ["Northern Allies"],
     "0005": ["Tracking the Nornbear"],
-    "0008": ["Flames of the Bear Spirit", "Blood Washes Blood"],
     "0009": ["Vision of the Raven Spirit"],
     "0012": ["The Missing Vanguard"],
-    "0013": ["Search for the Ebon Vanguard", "Against the Charr"],
     "0014": ["The Dawn of Rebellion"],
     "0018": ["The Knowledgeable Asura"],
     "0021": ["Lab Space"],
-    "0025": ["Genius Operated Living Enchanted Manifestation"],
     "0026": ["Heart of the Shiverpeaks"],
+}
+
+
+# The same for its missions, which the wiki counts as quests. Two of them begin with the quest before them
+PLAYED_IN_THE_NORTH = {
+    "missions/eye_of_the_north/against_the_charr": ["Search for the Ebon Vanguard", "Against the Charr"],
+    "missions/eye_of_the_north/blood_washes_blood": ["Flames of the Bear Spirit", "Blood Washes Blood"],
+    "missions/eye_of_the_north/golem": ["Genius Operated Living Enchanted Manifestation"],
 }
 
 
@@ -792,13 +797,22 @@ def quest_of(constant):
     return next((QUESTS[it] for it in tries if it in QUESTS), None)
 
 
+def quests_of_mission(key, bot):
+    """The same for the bot of a mission."""
+    names = [plain(it) for it in PLAYED_IN_THE_NORTH.get(key, [bot["name"]])]
+    return [MISSIONS.get(it) or QUESTS[it] for it in names]
+
+
 def quests_of(file, step):
     """The quests and missions that a step of the campaign plays, as the wiki calls them."""
     index, campaign, *_ = file.stem.split("_", 3)
+    if "bot" in step:
+        bot = (file.parent / step["bot"]).resolve()
+        return quests_of_mission(bot.relative_to(BOTS).with_suffix("").as_posix(), json.loads(bot.read_text()))
     if campaign == "EotN":
         return [QUESTS[plain(it)] for it in PLAYED_IN_EOTN.get(index, [step["name"]])]
-    if "by_hand" in step or "bot" in step:
-        names = [plain(it) for it in step.get("by_hand", [step["name"]])]
+    if "by_hand" in step:
+        names = [plain(it) for it in step["by_hand"]]
         return [it for name in names if (it := MISSIONS.get(name) or QUESTS.get(name))]
     answers = [it for action in step["actions"] for it in action.get("dialogs", []) if isinstance(it, dict)]
     # A step that only takes a quest leaves it to the next one
@@ -811,7 +825,7 @@ def of_campaign(key, step):
     """What the page of the campaign has to know of a route: its quests, for which class it is, and what it comes before in the story if
     it is only on the way, such as a side quest."""
     if key.startswith("missions/"):
-        return {"quests": [slug(MISSIONS[plain(step["name"])])]}
+        return {"quests": [slug(it) for it in quests_of_mission(key, step)]}
     file = BOTS / f"{key}.json"
     index, campaign, who, _ = file.stem.split("_", 3)
     quests = quests_of(file, step)
@@ -886,7 +900,7 @@ def read(file):
     folder = file.relative_to(BOTS).parts[0]
     key = file.relative_to(BOTS).with_suffix("").as_posix()
     bot = json.loads(file.read_text())
-    # Missions that the campaign plays are there by themselves, and quests that nobody plays have no way
+    # The campaign plays missions with their bots, which are there by themselves, and quests that nobody plays have no way
     if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
         return
     if "script" not in bot:
