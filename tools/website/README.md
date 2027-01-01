@@ -22,6 +22,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/nicholas-the-traveler` | [Nicholas the Traveler](#nicholas-the-traveler): what he wants this week, where to farm it, and the way to him. `/nicholas-the-traveler?week=2027-01-04` is the week of that Monday. `/nick-sets` leads there |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/tournament` | [Weekly tournament](#weekly-tournament): enter a team, the ranking, and the finals. `/tournament/2027-01-04` is that of another week |
+| `/puzzles` | [Puzzle fights](#puzzle-fights): one boss with one odd rule, and who beats it fastest. `/puzzles/alone` is one of them |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
@@ -336,6 +337,24 @@ the same runs. An account is needed to enter, and not to try.
 - **Watch a game**: `/cinema#tournament=2027-01-04&round=2&duel=0&game=0` plays both runs in the browser of the visitor and shows them beside each other at the same time
   (`src/cinema/race.tsx`). What lies ahead is not on the line of the time, because that would say who wins.
 - **Later**: `/tournament/2027-01-04` shows that week. The simulations of the last 4 weeks are kept, and older games cannot be watched any more.
+
+## Puzzle fights
+
+`/puzzles` (`src/puzzles`, `server/puzzles.ts`) has bosses that always stand at the same place, each with an odd rule for the team, such as "no Monk" or "at most 2 heroes".
+Each puzzle is a [contest](#contests) of one calendar month, in UTC.
+
+- **A puzzle** is an entry in `PUZZLES` of `src/puzzles/puzzles.ts`: the boss, the map, the outpost that the party comes from, and the rules. A small bot goes straight to the boss, and a mission
+  is played by its own bot. What a rule means is in `src/contest/rules.ts`, for the page and for the server. Nobody may bring consumables or summoning stones to any of them.
+- **The result**: everybody plays the same 5 runs, with the seeds 1 to 5. A run is won when the boss is dead before the whole party was dead once, and its time is that moment.
+  Who wins more runs is better, then who is faster on average, then who has fewer deaths, and then who was first. A puzzle is solved with 5 won runs, and one is enough for the ranking.
+- **A month** has one simulation for all puzzles, so an update changes nothing for those who have entered. The next month begins anew. The page shows the best 3 of the month before, whose fights
+  one can watch for that long.
+- **Each of them can be solved**: `npm run puzzles` plays our team for each one with the program `mcp`, and 40 more runs with other luck. It takes less than a minute, and fails if one is not solved.
+  The teams are in `scripts/puzzles/solutions.json`, which the pages do not have, and the times in `src/puzzles/solved.json`, which the pages show as the time to beat.
+  `npm run puzzles -- --search alone 5` looks for a better team for 5 minutes, or for the first one for a new puzzle.
+- **A new puzzle** needs a team that solves it, and `since` with the next month: its map is not in the simulation that is kept for this one. Whoever changes the rules or the boss of one gives it
+  another `slug`, because its results are kept under that.
+- **Who sees what**: nobody else ever sees what a team is made of, unless whoever has made it sends the link to a film.
 
 ## Fight cinema
 

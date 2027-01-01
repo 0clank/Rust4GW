@@ -27,7 +27,8 @@ export const PrivacyPage = ({ contact }: { contact: string }) => (
         <li>What you share and the collections of teams that you make, with your name next to it: everybody can see that. Which collections you have saved is only for you, others see how many have. Your stars are only shown as part of the mean, and what you report is only for admins.</li>
         <li>Whether a team worked for you in the game, which is only shown as part of a count. If you write something about it, everybody can see that with your name.</li>
         <li>
-          The team with which you take part in a <a href="/tournament">tournament</a> or another contest. Everybody can see your name, the name of the team, its classes and its results. What else is in it is shown when it comes to the finals.
+          The teams with which you take part in the <a href="/tournament">weekly tournament</a> and in <a href="/puzzles">puzzle fights</a>. Everybody can see your name, the name of the team, its classes and its results. What else is in it is only shown if it comes into the finals
+          of the tournament.
         </li>
         <li>
           The <a href="/recordings">recordings</a> that you send in. In them is when you played, and the skills, gear and titles of your character and your heroes. What they tell about maps and foes stays with us when you delete them, without anything about you.
