@@ -2,8 +2,8 @@
 
 use gw_core::{ActiveEffect, SkillId, range};
 
-use super::World;
 use super::fight::By;
+use super::{World, spear};
 use crate::fight::{Deed, Does, SkillKind, To};
 use crate::ms;
 use crate::stuff::Tool;
@@ -39,19 +39,23 @@ impl World {
         let before = level(urn.charge);
         urn.charge += points;
         if level(urn.charge) != before {
-            self.show_urn();
+            self.show_carried();
         }
     }
 
-    /// The whole party has the effect of the urn that the player carries, and nobody one without it.
-    pub(super) fn show_urn(&mut self) {
+    /// The whole party has the effect of the urn that the player carries, and nobody one without it. The same is assumed of the Spear of
+    /// Archemorus.
+    pub(super) fn show_carried(&mut self) {
         let began = self.now.saturating_sub(self.arrived_at);
         let bundle = self.units.first().and_then(|it| it.bundle.as_ref());
-        let urn = bundle.filter(|it| it.tool == Some(Tool::Urn));
-        let now = urn.map(|it| LEVELS[level(it.charge)]);
+        let now = bundle.and_then(|it| match it.tool? {
+            Tool::Urn => Some(LEVELS[level(it.charge)]),
+            Tool::Spear => spear::shown(it.charge),
+            Tool::Torch | Tool::FlameStaff => None,
+        });
         for index in 0..self.party_size() {
             let effects = &mut self.units[index].effects;
-            effects.retain(|it| !LEVELS.contains(&it.skill));
+            effects.retain(|it| !LEVELS.contains(&it.skill) && !spear::LEVELS.contains(&it.skill));
             effects.extend(now.map(|skill| ActiveEffect {
                 skill,
                 duration: None,
@@ -62,7 +66,6 @@ impl World {
 
     /// Whoever lays it down shares its shield with the others there.
     pub(super) fn shield_from_urn(&mut self, index: usize, charge: f32) {
-        self.show_urn();
         let shares = Does::ShareShield {
             points: ABSORBS[level(charge)],
             lasts: LASTS,

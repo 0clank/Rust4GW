@@ -39,8 +39,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Tahnnakai Temple | normal | won in 60 of 60 runs, after about 11:49 | not yet |
 | Nahpui Quarter | hard | won in 60 of 60 runs, after about 11:52 | 13:44, by hand and on a longer way |
 | Nahpui Quarter | normal | won in 60 of 60 runs, after about 10:01 | not yet |
-| Sunjiang District | hard | won in 188 of 200 runs, after about 8:33 | 9:57, by hand and in another order |
-| Sunjiang District | normal | won in 60 of 60 runs, after about 6:39 | not yet |
+| Sunjiang District | hard | won in 184 of 200 runs, after about 8:32 | 9:57, by hand and in another order |
+| Sunjiang District | normal | won in 60 of 60 runs, after about 6:42 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -63,6 +63,7 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
 | `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
+| `things` | What lies there to be carried in both hands, with `name`, `model`, `at` and `is`: `urn` for the Urn of Saint Viktor, or `spear` for the Spear of Archemorus. Nobody can take it before a step does `{"free": "its name"}` |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul. With `"alone": true` each foe of it is a group of its own, which brings nobody into its fights and is brought into none. With `"returns": {"after": 180, "within": 5000}` each foe stands at its place again so many seconds after each of its deaths, as soon as somebody of the party is this close to that place, and then gives no experience and no items |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
 | `infected` | People with the plague: `{"name": "NAME", "model": 3866, "level": 20, "at": [x, y], "rises_as": {"model": 3906, "level": 26}}`. They do not fight, foes attack them, and 2 s after their death they are that foe at the same place. Several can have the same `name`. In `rises_as` a `name` is for the steps, and with `only_flees` it never fights |
@@ -198,7 +199,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   and west. That way it does not wait for the door to the west and passes 11 to 14 foes less than the recording, which went south, west, north and east: in
   the simulation it is about a minute faster. It goes around Shiro, who stands in the middle until the end and cannot be hurt. Before the ten foes
   in the east it waits 6 s for the heroes and minions, attacks the Afflicted Monks first, and leads Master Togo and Mhenlo out of their Ray of Judgment
-  (`lead_out`). 8 of the 12 lost runs ended there.
+  (`lead_out`). 10 of the 16 lost runs ended there. The Spear of Archemorus and the Urn of Saint Viktor lie at the start. The wiki calls them "boosts only", and the
+  bot leaves them there: all they do comes when they are put down, and the action `mission` does not do that
+  in a fight.
 
 ## What is still missing
 
@@ -208,9 +211,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   last room run to the middle, are guesses. Its `sources` name them.
 - In Nahpui Quarter, where the other three portals of the first island lead to. One of them may be a faster beginning. The places of the Essences of the Phoenix, and how
   close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
-- In Sunjiang District, the Spear of Archemorus and the Urn of Saint Viktor, which can be carried from the start on, and what Shiro does when he takes hold of
-  a Construct. The wiki has poisoned water all around the hill in the north, and only three places of it are known. That the cutscene needs the
-  Shiro'ken of all four rifts dead, and where four of the eight Constructs stand, are guesses. Its `sources` name them.
+- In Sunjiang District, that the cutscene needs the Shiro'ken of all four rifts dead, where four of the eight Constructs stand, and how far the poisoned
+  water goes around the hill in the north, are guesses. Its `sources` and `ground_effect_place` name them. Of the Spear of Archemorus nobody has written
+  down how many deaths each level needs, here one, how long after it was put down it strikes, here 1 s, and for how long it knocks down, here 2 s.
 - In 1 of 400 simulated runs of Raisu Palace the fight with a monk in a doorway never ended: nobody hit it from where they stood, it
   healed itself, and the bot did not go nearer, because it was within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.

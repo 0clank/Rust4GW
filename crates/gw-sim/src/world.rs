@@ -26,6 +26,7 @@ mod ranks;
 mod read;
 mod renew;
 mod shots;
+mod spear;
 mod straight;
 mod summoned;
 mod talk;
@@ -460,6 +461,8 @@ pub struct World {
     hard_mode: bool,
     /// Death penalty and morale of the party on the way to the next map.
     tolls: Vec<morale::Toll>,
+    /// A Spear of Archemorus on the ground is full, and strikes the next foe.
+    spear_waits: bool,
     /// Killed foes are counted here.
     is_vanquish: bool,
     killed: u32,
@@ -979,6 +982,7 @@ impl World {
             quests: Vec::new(),
             hard_mode: scenario.hard_mode,
             tolls: Vec::new(),
+            spear_waits: false,
             is_vanquish: false,
             killed: 0,
             defeat_at: None,
@@ -1097,6 +1101,7 @@ impl World {
             if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
                 self.show_hidden();
                 self.think();
+                self.tend_spears();
             }
             self.act_all();
             self.enters_combat();

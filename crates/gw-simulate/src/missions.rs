@@ -104,6 +104,8 @@ struct Thing {
 enum ThingIs {
     /// It shields those around whoever puts it down, see [`Stuff::urn`].
     Urn,
+    /// It hurts the foes around whoever puts it down, see [`Stuff::spear`].
+    Spear,
 }
 
 impl Thing {
@@ -111,6 +113,7 @@ impl Thing {
         let stuff = Stuff::new(ModelId(self.model)).named(&self.name);
         match self.is {
             ThingIs::Urn => stuff.urn(),
+            ThingIs::Spear => stuff.spear(),
         }
     }
 }

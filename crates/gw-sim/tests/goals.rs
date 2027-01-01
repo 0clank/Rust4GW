@@ -1386,6 +1386,84 @@ fn damage_makes_the_shield_of_the_urn_stronger() {
     assert!(has(&sim, 1107));
 }
 
+fn spear_at(x: f32) -> (Position, Stuff) {
+    (at(x), Stuff::new(ModelId(6102)).spear())
+}
+
+fn points(sim: &Sim, name: &str) -> f32 {
+    (called(sim, name)[0].health * 1_000.0).round()
+}
+
+/// https://wiki.guildwars.com/wiki/Spear_of_Archemorus_(skill): 10, 25 and 55 points at the first three levels, for foes nearby. That each
+/// death is one level is a guess.
+#[test]
+fn deaths_near_the_spear_make_it_stronger_until_it_is_put_down() {
+    let (place, spear) = spear_at(100.0);
+    let map = Map::explorable(HERE, at(0.0))
+        .item(place, spear)
+        .foe(foe(200.0).named("near"))
+        .foe(foe(210.0).named("near"))
+        .foe(foe(900.0).named("far"))
+        .foe(foe(300.0).health(1_000).named("hurt"))
+        .foe(foe(500.0).health(1_000).named("safe"));
+    let sim = start(map);
+    pick_up(&sim);
+    assert!(holds(&sim) && has(&sim, 966));
+    kill_all(&sim, "far");
+    wait(&sim, 1.0);
+    assert!(has(&sim, 966));
+    kill_all(&sim, "near");
+    wait(&sim, 1.0);
+    assert!(has(&sim, 968) && !has(&sim, 966));
+    session(&sim).send(Command::DropBundle).unwrap();
+    wait(&sim, 0.5);
+    assert!(!has(&sim, 968));
+    assert_eq!(points(&sim, "hurt"), 1_000.0);
+    wait(&sim, 1.0);
+    assert_eq!(points(&sim, "hurt"), 945.0);
+    assert_eq!(points(&sim, "safe"), 1_000.0);
+    // The new one begins at the first level. The sixth one has no effect that can be seen
+    pick_up(&sim);
+    assert!(has(&sim, 966));
+    for _ in 0..5 {
+        sim.world(|world| world.add_foe(foe(120.0).named("more")));
+    }
+    kill_all(&sim, "more");
+    wait(&sim, 1.0);
+    assert!(holds(&sim) && (966..=970).all(|it| !has(&sim, it)));
+    session(&sim).send(Command::DropBundle).unwrap();
+    wait(&sim, 1.5);
+    assert_eq!(points(&sim, "hurt"), 645.0);
+}
+
+/// The same page: the sixth level has 300 points and knocks down.
+/// https://guildwiki.gamepedia.com/Spear_of_Archemorus_(effect): "it discharges by itself when enemies enter its range"
+#[test]
+fn a_full_spear_on_the_ground_strikes_the_next_foe_by_itself() {
+    let comes = |name: &str, after| {
+        Step::new(name)
+            .needs(If::Passed(ms(after)))
+            .does(Do::Come(text(name)))
+    };
+    let mission = Mission::new()
+        .step(comes("first", 10_000))
+        .step(comes("second", 15_000))
+        .foe("first", foe(250.0).health(1_000))
+        .foe("second", foe(260.0).health(1_000));
+    let (place, spear) = spear_at(100.0);
+    let weak = (0..5).map(|it| foe(150.0 + 10.0 * it as f32).named("weak"));
+    let map = field(mission).item(place, spear);
+    let sim = start(weak.fold(map, Map::foe));
+    wait(&sim, 1.0);
+    kill_all(&sim, "weak");
+    wait(&sim, 10.5);
+    assert_eq!(points(&sim, "first"), 700.0);
+    assert!(called(&sim, "first")[0].is_knocked_down());
+    wait(&sim, 7.0);
+    assert_eq!(points(&sim, "first"), 700.0);
+    assert_eq!(points(&sim, "second"), 1_000.0);
+}
+
 /// https://wiki.guildwars.com/wiki/Arborstone: "If I'm interrupted, the spell won't work"
 #[test]
 fn an_ally_opens_a_door_again_and_begins_anew_if_it_is_interrupted() {

@@ -29,7 +29,8 @@ pub struct Stuff {
     pub(crate) captures: Option<Box<Stuff>>,
     /// What a mission calls it.
     pub(crate) name: Option<Arc<str>>,
-    /// For an urn: how much damage whoever carries it has taken since then.
+    /// Since it was put down the last time. For an urn: how much damage whoever carries it has taken. For a spear: how many have
+    /// died near it.
     pub(crate) charge: f32,
 }
 
@@ -39,6 +40,7 @@ pub(crate) enum Tool {
     Torch,
     FlameStaff,
     Urn,
+    Spear,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,6 +213,14 @@ impl Stuff {
     // https://wiki.guildwars.com/wiki/Urn_of_Saint_Viktor
     pub fn urn(mut self) -> Self {
         self.tool = Some(Tool::Urn);
+        self.bundle()
+    }
+
+    /// A bundle that deaths near it make stronger, also while it lies on the ground. Once it is put down, it hurts the foes who are near,
+    /// and there is a new one.
+    // https://wiki.guildwars.com/wiki/Spear_of_Archemorus
+    pub fn spear(mut self) -> Self {
+        self.tool = Some(Tool::Spear);
         self.bundle()
     }
 

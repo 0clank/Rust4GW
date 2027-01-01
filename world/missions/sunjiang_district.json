@@ -8,7 +8,8 @@
 		"The same recording: what the ground before the spirits does, which is in the table ground_effect of the database. That only whoever steps on a trap gets its condition, once, and that the water in the north poisons at once and then again every 3 s",
 		"Master Togo and Brother Mhenlo stand still until 20 to 25 s, and then follow the player like in Tahnnakai Temple: they set out when the player is 280 away, and stop at 100. Their health and ranks are those from there",
 		"Guesses, because nothing tells it: that the two come along 26 s after the start and not because of something that the player does, that the cutscene needs all Shiro'ken dead and not only those of the last rift, and where the Assassin's, Necromancer's, Ranger's and Monk's Construct stand: in the places of the other of each pair, by the wiki",
-		"Missing: the Spear of Archemorus and the Urn of Saint Viktor, which can be carried from the start on. The wiki has poisoned water all around the hill in the north, but only what somebody has walked through is known. What Shiro does when he takes hold of a Construct: the wiki has no numbers, and in the recording nothing showed it"
+		"https://wiki.guildwars.com/wiki/Spear_of_Archemorus and https://wiki.guildwars.com/wiki/Urn_of_Saint_Viktor: both can be carried from the start on, and need not be. The recording has the places where they lie",
+		"https://wiki.guildwars.com/wiki/Construct_Possession: Shiro's skill for a Construct was never put into the game. By the wiki Master Togo says that Shiro controls one of them, and nothing more is known to happen"
 	],
 	"start": [-9437, -7163],
 	"leads_to": 283,
@@ -18,6 +19,10 @@
 	"bot": "bots/missions/factions/sunjiang_district.json",
 	"allies_follow": [280, 100],
 	"open": [32, 33, 35, 36, 68],
+	"things": [
+		{"name": "the urn", "model": 6104, "at": [-9173, -7392], "is": "urn"},
+		{"name": "the spear", "model": 6102, "at": [-9072, -7509], "is": "spear"}
+	],
 	"come_later": [
 		{"at": [0, 0], "within": 100000, "model": 4142},
 		{"at": [0, 0], "within": 100000, "model": 4144},
@@ -86,7 +91,8 @@
 		{"name": "arrived", "does": [
 			{"add_goal": "Close the four spirit rifts"},
 			{"add_goal": "Master Togo must survive"},
-			{"add_goal": "Mhenlo must survive"}
+			{"add_goal": "Mhenlo must survive"},
+			{"free": "the urn"}, {"free": "the spear"}
 		]},
 		{"name": "Master Togo and Mhenlo come along", "needs": [{"passed": 26}], "does": [{"go_along": "Master Togo"}, {"go_along": "Brother Mhenlo"}]},
 		{"name": "the bridge is down", "needs": [{"passed": 29.9}], "does": [{"open": 30}]},

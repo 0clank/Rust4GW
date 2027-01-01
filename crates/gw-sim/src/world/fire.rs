@@ -41,7 +41,7 @@ impl World {
             self.goals.takes(name.clone());
         }
         player.bundle = Some(bundle);
-        self.show_urn();
+        self.show_carried();
     }
 
     /// Somebody has nothing in its hands any more, and it lies there. Returns whether it had anything. A torch burns on for a while: "The
@@ -54,8 +54,12 @@ impl World {
         };
         unit.agent.weapon_type = 1;
         unit.effects.retain(|it| it.skill != FLAME_STAFF);
-        if bundle.tool == Some(Tool::Urn) {
-            self.shield_from_urn(index, std::mem::take(&mut bundle.charge));
+        let charge = std::mem::take(&mut bundle.charge);
+        self.show_carried();
+        match bundle.tool {
+            Some(Tool::Urn) => self.shield_from_urn(index, charge),
+            Some(Tool::Spear) => self.strike_with_spear(index, at, charge),
+            _ => {}
         }
         self.drop_on(at, plane, bundle);
         true

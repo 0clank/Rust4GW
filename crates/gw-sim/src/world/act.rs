@@ -3128,6 +3128,7 @@ impl World {
             unit.more_corpses = corpses.saturating_sub(1);
             unit.toll.dies_free |= unit.is_doomed();
             self.dies(index);
+            self.charge_spears(self.units[index].agent.position);
             self.end_at_death(index);
             self.end_hexes_of(index);
             self.mourn(index);

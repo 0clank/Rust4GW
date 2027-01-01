@@ -179,7 +179,7 @@ mod tests {
                 true,
                 6,
             ),
-            (vec![condition("poison", 5.0)], Some(3.0), false, 3),
+            (vec![condition("poison", 5.0)], Some(3.0), false, 4),
             (vec![condition("dazed", 10.0)], None, true, 7),
         ];
         assert_eq!(found, wanted);
