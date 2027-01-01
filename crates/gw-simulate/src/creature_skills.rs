@@ -32,6 +32,19 @@ const AGONY: [(u32, u32, u32); 6] = [
 /// The wiki says 75 feet, and that this is 900.
 // https://wiki.guildwars.com/wiki/Scorpion_Wire
 const WIRE: u32 = 900;
+/// The Siege Turtle Attack of The Eternal Grove, the only one of these skills that was recorded.
+pub const TURTLES_OF_THE_GROVE: u32 = 1186;
+/// Who is as near as the first number got all of its damage in a recording of 30 shots, and who was further away than the second got none.
+/// The wiki only calls it "blast area".
+const BLAST_OF_TURTLES: (f32, f32) = (range::exact::AREA, 1_030.0);
+/// In as many rings around it the damage falls.
+const RINGS_OF_BLAST: usize = 6;
+/// The wiki only has "about spirit range" for how far away they notice others. In the same recording they began to shoot as soon as a
+/// Tree Singer was this close. The wiki also says that they do not attack spirits, but two of the 12 shots were for one.
+pub const REACH_OF_TURTLES: f32 = 2_920.0;
+/// "Takes at least 3 interrupts to stop".
+// https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove)
+pub const STOPS_TURTLES: u32 = 3;
 /// Neither the wiki nor the game has a time for it. This is a guess, as long as that of other attacks at a middle rank.
 const CRIPPLED_BY_GHOULS: Duration = Duration::from_secs(10);
 
@@ -267,6 +280,27 @@ impl Reader<'_> {
                 self.does_when(To::Own, UNTIL_REMOVED, When::EachSecond, deed);
                 self.gives_to(To::Own, UNTIL_REMOVED, pips);
             }
+            // In a recording of The Eternal Grove it did its whole damage up to about here, and from there less and less
+            ("Siege Turtle Attack", "damage") if self.skill.ids.contains(&TURTLES_OF_THE_GROVE) => {
+                let points = self.points(effect)? as f32;
+                let (full, none) = BLAST_OF_TURTLES;
+                let wide = (none - full) / RINGS_OF_BLAST as f32;
+                let around = To::FoesAround {
+                    range: full,
+                    with_target: true,
+                    most: None,
+                };
+                let hurts = |part: f32| {
+                    Does::Damage((points * part).round() as u32, Some(DamageKind::Earth))
+                };
+                self.does_now(hurts(1.0), around);
+                for ring in 0..RINGS_OF_BLAST {
+                    let from = full + wide * ring as f32;
+                    let part = 1.0 - (ring as f32 + 0.5) / RINGS_OF_BLAST as f32;
+                    let to = from + wide;
+                    self.does_now(hurts(part), To::FoesInRing { from, to });
+                }
+            }
             ("Juggernaut Toss", "knock_down") => {
                 self.does_now(Does::Topple(self.lasts(effect)?), To::Target);
             }
@@ -310,6 +344,24 @@ mod tests {
         let shown = format!("{made:?}");
         // 20 seconds with 15 ranks, and 4% more for each of them
         assert!(shown.contains("LeavesOneOf([Stay { lasts: 32s"), "{shown}");
+    }
+
+    /// https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove): 80 earth damage in the blast area, and only every third
+    /// interruption stops it. In a recording those far from the middle lost less
+    #[test]
+    fn a_siege_turtle_hurts_those_far_from_the_middle_less() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let attack = world::skills_by_id(&home, &[TURTLES_OF_THE_GROVE]).unwrap();
+        let read = effects::read(TURTLES_OF_THE_GROVE, &attack[0], |_| 0, 0.0).unwrap();
+        assert!(read.missing.is_empty(), "{:?}", read.missing);
+        let shown = format!("{:?}", read.skill);
+        let mut from = 0;
+        for points in [80, 73, 60, 47, 33, 20, 7] {
+            let wanted = format!("Damage({points}, Some(Earth))");
+            let place = shown[from..].find(&wanted);
+            from += place.unwrap_or_else(|| panic!("no {wanted} after {from}: {shown}"));
+        }
+        assert!(shown.contains("withstands: 3"), "{shown}");
     }
 
     /// https://wiki.guildwars.com/wiki/Resurrect_(monster_skill)

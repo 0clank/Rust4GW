@@ -93,7 +93,7 @@ fn playable(
             .map(|(name, count)| json!({ "name": name, "count": count }));
         json!({ "foes": foes.collect::<Vec<_>>(), "seen_in_other_mode": mode != is_hard })
     };
-    let told = |known: &Option<missions::Known>| known.as_ref().map(|it| it.told.times());
+    let told = |known: &Option<missions::Known>| known.as_ref().map(|it| it.told.rewards());
     let name = match (farm, &hard) {
         (Some(farm), _) => farm.name.clone(),
         (None, Some(mission)) => mission.told.name.clone(),

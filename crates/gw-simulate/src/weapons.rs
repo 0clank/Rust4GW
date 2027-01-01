@@ -227,6 +227,8 @@ pub fn flight(skill: &Skill) -> Flight {
         "Flare" | "Lightning Orb" => Some(1_800.0),
         "Crippling Dagger" => Some(2_400.0),
         "Broad Head Arrow" => Some(800.0),
+        // 2.3 s for 2,700 in a recording of The Eternal Grove
+        "Siege Turtle Attack" => Some(1_200.0),
         _ => None,
     };
     if let Some(speed) = by_name {

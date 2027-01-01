@@ -12,7 +12,7 @@ use gw_sim::{CalledAlly, MapAlly, SimSkill, Stuff, Summoned, Summons};
 
 use super::{
     Answer, Loader, Ranks, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, patrol,
-    profession_of, weapons, words,
+    pets, profession_of, weapons, words,
 };
 use Who::{Any, Each, One, Same};
 
@@ -593,7 +593,8 @@ impl Loader<'_> {
         let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
         let fights = is_henchman
             || known.profession.as_deref() == Some("warrior")
-            || is.has_skill_for_foes();
+            || is.has_skill_for_foes()
+            || is.has_pet();
         let follows = FOLLOW_HURT.iter().find(|(name, _)| *name == known.name);
         if !fights && !known.is_prey && follows.is_none() {
             return Ok(None);
@@ -689,6 +690,11 @@ impl Loader<'_> {
         }
         let names: BTreeSet<_> = ally.skills.iter().map(|it| it.to_lowercase()).collect();
         fighter = self.always(fighter, &known, &names, rank)?;
+        if self.has_pet(&bar) {
+            let beast_mastery = rank(pets::BEAST_MASTERY);
+            let pet = pets::pet(&self.pets, None, level.into(), beast_mastery)?;
+            fighter = fighter.pet(pet);
+        }
         // 20 points for each level: https://wiki.guildwars.com/wiki/Health
         let health = ally.health - 20 * u32::from(HIGHEST_LEVEL - level.min(HIGHEST_LEVEL));
         let mut summoned = Summoned::new(fighter, health, reach);

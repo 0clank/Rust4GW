@@ -177,7 +177,7 @@ pub fn map(home: &Path, map: &Place, is_hard: bool) -> Answer<String> {
         "version": VERSION,
         "id": map.id.0,
         "mode": if is_hard { "hard" } else { "normal" },
-        "mission": map.mission.as_ref().map(|(told, _)| told.times()),
+        "mission": map.mission.as_ref().map(|(told, _)| told.rewards()),
         "start": whole(map.start),
         "shrines": map.shrines.iter().map(|(at, _)| whole(*at)).collect::<Vec<_>>(),
         "pieces": pieces,

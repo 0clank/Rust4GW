@@ -11,6 +11,7 @@ use gw_sim::{Effect, Foe, MapAlly, Moves, Npc, SimSkill, Stuff};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::camps::Camp;
 use super::{Answer, Loader, MOVES_FASTER_IN_HARD_MODE, PATROL_SPEED, Run, SPEED};
 
 const FOLDER: &str = "world/missions";
@@ -37,11 +38,16 @@ struct File {
     start: Place,
     leads_to: u32,
     /// Below so many seconds in hard mode it is the master's or the expert's reward,
-    master_below: u64,
-    expert_below: u64,
+    #[serde(default)]
+    master_below: Option<u64>,
+    #[serde(default)]
+    expert_below: Option<u64>,
     /// and in normal mode, if that is not the same.
     #[serde(default)]
     in_normal_mode: Option<Rewards>,
+    /// Instead of a time: the reward goes by how many of these live at the end, in both modes.
+    #[serde(default)]
+    lives: Option<Living>,
     /// The bot that plays it if no other is named.
     bot: String,
     /// Doors that recordings show closed, but which are open at the beginning.
@@ -50,6 +56,9 @@ struct File {
     /// Whether the foes from recordings are left out, because the teams have them all.
     #[serde(default)]
     only_teams: bool,
+    /// The foes of teams fight the other foes that the database has as their rivals.
+    #[serde(default)]
+    teams_have_rivals: bool,
     /// Recorded foes that a team has, so they do not stand there from the beginning.
     #[serde(default)]
     come_later: Vec<Around>,
@@ -130,6 +139,15 @@ impl Thing {
 struct Rewards {
     master_below: u64,
     expert_below: u64,
+}
+
+/// With so many of them it is the master's or the expert's reward. Fewer are enough to win.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Living {
+    who: Vec<String>,
+    master: usize,
+    expert: usize,
 }
 
 /// Foes that a recording has first seen there.
@@ -244,9 +262,15 @@ struct Special {
     /// It stays where it is, unless a step sends it away.
     #[serde(default)]
     stands: bool,
+    /// It only goes where a step sends it, also while it fights, and never to somebody it fights.
+    #[serde(default)]
+    keeps_to_its_way: bool,
     /// It fights nobody until a step wakes it.
     #[serde(default)]
     heeds_nobody: bool,
+    /// Its animal is not there, although it has skills for one.
+    #[serde(default)]
+    without_pet: bool,
     /// Other groups do not bring it into their fights.
     #[serde(default)]
     hears_nobody: bool,
@@ -266,6 +290,11 @@ struct SpecialAlly {
     /// Which of the recorded ones it is, if they have another name there.
     #[serde(default)]
     model: Option<u32>,
+    /// Only the one at this place, or so close to it.
+    #[serde(default)]
+    at: Option<Place>,
+    #[serde(default)]
+    within: Option<f32>,
     /// It does not follow the party from the beginning, although it did later in recordings.
     #[serde(default)]
     waits: bool,
@@ -274,11 +303,23 @@ struct SpecialAlly {
     /// It neither fights nor is attacked, although it has skills elsewhere.
     #[serde(default)]
     only_talks: bool,
+    /// Foes attack it, but it does not fight back.
+    #[serde(default)]
+    never_fights: bool,
     #[serde(default)]
     speed: Option<f32>,
     /// If it is not that of its level.
     #[serde(default)]
     health_in_hard_mode: Option<u32>,
+    /// It lives again after each death.
+    #[serde(default)]
+    returns: Option<Revived>,
+    /// It goes along when the player talks to it, and stays where it is when the player does so again.
+    #[serde(default)]
+    minds_player: bool,
+    /// It goes with this speed to those who are hurt, to heal them, and fights nobody.
+    #[serde(default)]
+    follows_hurt: Option<f32>,
     /// Skills that could be for others, but it uses them only on itself.
     #[serde(default)]
     only_for_itself: Vec<String>,
@@ -291,6 +332,16 @@ struct SpecialAlly {
     /// Only for one whom the database does not know the skills of here.
     #[serde(default)]
     fights: Option<Fights>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Revived {
+    /// Seconds after its death, at its first place.
+    after: f32,
+    /// Only if one with this name lives then.
+    #[serde(default)]
+    while_lives: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -635,6 +686,8 @@ enum Deed {
     Leave(String),
     Kill(String),
     Turn(String),
+    /// Foes are allies from now on.
+    Befriend(String),
     Bring(Place),
     /// The spirits and minions of the party stay where they are.
     BringAhead(Place),
@@ -712,6 +765,7 @@ impl Deed {
             Self::Leave(who) => Do::Leave(who.clone()),
             Self::Kill(who) => Do::Kill(who.clone()),
             Self::Turn(who) => Do::Turn(who.clone()),
+            Self::Befriend(who) => Do::Befriend(who.clone()),
             Self::Bring(place) | Self::BringAhead(place) => Do::Bring {
                 to: place.at(),
                 plane: place.plane(),
@@ -731,25 +785,42 @@ pub struct Told {
     pub name: String,
     pub bot: String,
     pub leads_to: MapId,
-    master_below: Duration,
-    expert_below: Duration,
+    rewards: RewardFor,
     clock_starts: Option<String>,
     /// What people and allies only do because a step tells them to, such as opening a door.
     skills_of_people: BTreeSet<String>,
 }
+
+/// What the reward goes by.
+#[derive(Clone)]
+enum RewardFor {
+    /// The time has to be below the first one for the master's reward, and below the second one for the expert's.
+    Time(Duration, Duration),
+    Living(Living),
+}
+
+const REWARDS: [&str; 3] = ["Master's reward", "Expert's reward", "Standard reward"];
 
 impl Told {
     pub fn is_of_people(&self, skill: &str) -> bool {
         self.skills_of_people.contains(skill)
     }
 
-    // https://wiki.guildwars.com/wiki/Mission#Rewards: Factions counts the time
-    pub fn reward(&self, time: Duration) -> &'static str {
-        match time {
-            _ if time < self.master_below => "Master's reward",
-            _ if time < self.expert_below => "Expert's reward",
-            _ => "Standard reward",
-        }
+    /// `None` if it was not won.
+    // https://wiki.guildwars.com/wiki/Mission#Rewards: Factions counts the time, but for a few missions
+    pub fn reward(&self, run: &Run) -> Option<&'static str> {
+        let time = self.time(run)?;
+        let living = run.still_alive.unwrap_or_default();
+        let (is_master, is_expert) = match &self.rewards {
+            RewardFor::Time(master, expert) => (time < *master, time < *expert),
+            RewardFor::Living(all) => (living >= all.master, living >= all.expert),
+        };
+        let [master, expert, standard] = REWARDS;
+        Some(match () {
+            () if is_master => master,
+            () if is_expert => expert,
+            () => standard,
+        })
     }
 
     /// The time that counts for the reward, if the mission was won.
@@ -773,8 +844,12 @@ impl Told {
                     true => String::new(),
                     false => format!(" ({} of them count)", minutes(time)),
                 };
-                let reward = self.reward(time);
-                format!("Won after {}{counted}, {reward}", minutes(at))
+                let reward = self.reward(run).unwrap_or_default();
+                let living = match (&self.rewards, run.still_alive) {
+                    (RewardFor::Living(_), Some(living)) => format!(" with {living} alive"),
+                    _ => String::new(),
+                };
+                format!("Won after {}{counted}{living}, {reward}", minutes(at))
             }
             None => match &run.lost {
                 Some((at, why)) => format!("Lost after {}, because {why}", minutes(*at)),
@@ -803,19 +878,26 @@ impl Told {
         let steps = steps.map(|(step, at)| json!({ "name": step, "at": at.as_secs() }));
         json!({
             "won": run.won.map(|it| it.as_secs()),
-            "reward": self.time(run).map(|it| self.reward(it)),
+            "reward": self.reward(run),
+            "still_alive": run.still_alive,
             "lost": run.lost.as_ref().map(|(at, why)| json!({ "at": at.as_secs(), "why": why })),
             "goals": goals.collect::<Vec<_>>(),
             "steps": steps.collect::<Vec<_>>(),
         })
     }
 
-    /// Below how many seconds which reward is given.
-    pub fn times(&self) -> Value {
-        json!({
-            "master_below": self.master_below.as_secs(),
-            "expert_below": self.expert_below.as_secs(),
-        })
+    /// Below how many seconds, or with how many that live, which reward is given.
+    pub fn rewards(&self) -> Value {
+        match &self.rewards {
+            RewardFor::Time(master, expert) => json!({
+                "master_below": master.as_secs(),
+                "expert_below": expert.as_secs(),
+            }),
+            RewardFor::Living(all) => json!({
+                "master_alive": all.master,
+                "expert_alive": all.expert,
+            }),
+        }
     }
 
     pub fn all(&self, runs: &[Run]) -> String {
@@ -833,6 +915,19 @@ impl Told {
             all.push_str(&format!(
                 ", after {first} to {last}, in the middle {middle}"
             ));
+            for reward in REWARDS {
+                let those = runs.iter().filter(|run| self.reward(run) == Some(reward));
+                match those.count() {
+                    0 => {}
+                    count => all.push_str(&format!(", {count} with the {reward}")),
+                }
+            }
+        }
+        if let RewardFor::Living(_) = self.rewards {
+            let mut living: Vec<_> = runs.iter().filter_map(|run| run.still_alive).collect();
+            living.sort_unstable();
+            let living: Vec<_> = living.iter().map(usize::to_string).collect();
+            all.push_str(&format!(". Alive at the end: {}", living.join(", ")));
         }
         all
     }
@@ -923,9 +1018,15 @@ impl Known {
         } else {
             foe
         };
-        match is.stands {
-            true => foe.moves(Moves::Never),
-            false => foe,
+        let foe = if is.without_pet {
+            foe.without_pet()
+        } else {
+            foe
+        };
+        match () {
+            () if is.stands => foe.moves(Moves::Never),
+            () if is.keeps_to_its_way => foe.moves(Moves::OnlyItsWay),
+            () => foe,
         }
     }
 }
@@ -956,27 +1057,36 @@ pub fn named(home: &Path, name: &str) -> Answer<Option<MapId>> {
 
 /// `None` if there is no file about this map.
 pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
-    let file = files(home)?.into_iter().find(|it| it.map == map.0);
-    Ok(file.map(|file| {
-        let in_hard_mode = Rewards {
-            master_below: file.master_below,
-            expert_below: file.expert_below,
-        };
-        let rewards = file.in_normal_mode.filter(|_| !is_hard);
-        let rewards = rewards.unwrap_or(in_hard_mode);
-        Known {
-            told: Told {
-                name: file.name.clone(),
-                bot: file.bot.clone(),
-                leads_to: MapId(file.leads_to),
-                master_below: Duration::from_secs(rewards.master_below),
-                expert_below: Duration::from_secs(rewards.expert_below),
-                clock_starts: file.clock_starts.clone(),
-                skills_of_people: (file.for_steps().flat_map(|(_, skills)| skills.to_vec()))
-                    .collect(),
-            },
-            file,
+    let Some(file) = files(home)?.into_iter().find(|it| it.map == map.0) else {
+        return Ok(None);
+    };
+    let seconds = Duration::from_secs;
+    let rewards = match (&file.lives, file.master_below, file.expert_below) {
+        (Some(living), None, None) => RewardFor::Living(living.clone()),
+        (None, Some(master), Some(expert)) => {
+            let other = file.in_normal_mode.filter(|_| !is_hard);
+            match other {
+                Some(it) => RewardFor::Time(seconds(it.master_below), seconds(it.expert_below)),
+                None => RewardFor::Time(seconds(master), seconds(expert)),
+            }
         }
+        _ => {
+            let name = &file.name;
+            let why = "needs either the times for its rewards, or who has to live for them";
+            return Err(format!("the mission {name} {why}"));
+        }
+    };
+    let skills_of_people = file.for_steps().flat_map(|(_, skills)| skills.to_vec());
+    Ok(Some(Known {
+        told: Told {
+            name: file.name.clone(),
+            bot: file.bot.clone(),
+            leads_to: MapId(file.leads_to),
+            rewards,
+            clock_starts: file.clock_starts.clone(),
+            skills_of_people: skills_of_people.collect(),
+        },
+        file,
     }))
 }
 
@@ -1003,7 +1113,12 @@ impl Loader<'_> {
         });
         for (name, ally) in &mut allies {
             let mut those = file.allies.iter();
-            let is_it = |it: &&SpecialAlly| it.model.is_some_and(|it| ally.is_a(ModelId(it)));
+            let is_it = |it: &&SpecialAlly| {
+                let (model, within) = (it.model.map(ModelId), it.within.unwrap_or(SAME_PLACE));
+                model.is_some_and(|model| {
+                    ally.is_a(model) && it.at.is_none_or(|at| ally.is_near(model, at.at(), within))
+                })
+            };
             if let Some(is) = those.find(is_it) {
                 name.clone_from(&is.name);
             }
@@ -1015,6 +1130,10 @@ impl Loader<'_> {
         if let Some((far, near)) = file.allies_follow {
             mission = mission.allies_follow(far, near);
         }
+        if let Some(living) = &file.lives {
+            mission = mission.counts(living.who.iter().cloned());
+        }
+        let camps = self.camps_of_teams(file)?;
         let mut names: BTreeSet<String> = foes.iter().filter_map(|(it, _)| it.clone()).collect();
         names.extend(allies.iter().map(|(name, _)| name.clone()));
         names.extend(file.people.iter().map(|it| it.name.clone()));
@@ -1050,6 +1169,19 @@ impl Loader<'_> {
                     let ally = is.speed.into_iter().fold(ally, MapAlly::speed);
                     let health = is.health_in_hard_mode.filter(|_| is_hard);
                     let mut ally = health.into_iter().fold(ally, MapAlly::health);
+                    if let Some(it) = &is.returns {
+                        let after = Duration::from_secs_f32(it.after);
+                        ally = ally.returns(after, it.while_lives.as_deref());
+                    }
+                    if is.minds_player {
+                        ally = ally.minds_player();
+                    }
+                    if is.never_fights {
+                        ally = ally.does_not_fight();
+                    }
+                    if let Some(speed) = is.follows_hurt {
+                        ally = ally.does_not_fight().follows_hurt(speed);
+                    }
                     for name in &is.only_for_itself {
                         ally = ally.only_for_itself(self.skill_called(name)?);
                     }
@@ -1109,6 +1241,10 @@ impl Loader<'_> {
                         Some(it) => foe.returns(Duration::from_secs_f32(it.after), it.within),
                         None => foe,
                     };
+                    let foe = match member.model.and_then(|it| camps.get(&it)) {
+                        Some(camp) => foe.camp(camp.number, camp.fights.iter().copied()),
+                        None => foe,
+                    };
                     let own_name = member.model.and_then(|it| self.name_of(it));
                     let own_name = own_name.or_else(|| member.kind.clone());
                     let name = member.name.clone().or(own_name);
@@ -1155,6 +1291,17 @@ impl Loader<'_> {
             people,
             mission,
         })
+    }
+
+    /// By model, which foes of the teams fight each other. Nobody if the mission does not say that they do.
+    fn camps_of_teams(&self, file: &File) -> Answer<BTreeMap<u32, Camp>> {
+        if !file.teams_have_rivals {
+            return Ok(BTreeMap::new());
+        }
+        let line_ups = file.teams.iter();
+        let line_ups = line_ups.flat_map(|team| [&team.foes].into_iter().chain(&team.or));
+        let models = line_ups.flatten().filter_map(|it| it.model);
+        self.camps(MapId(file.map), &models.collect())
     }
 
     /// Adds what it can use to the skills.
@@ -1208,7 +1355,11 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
     let with_teams = file.teams.iter();
     let with_teams = with_teams.flat_map(|it| it.allies.iter().chain(&it.recorded));
     let asked: Vec<_> = file.joining.iter().flat_map(|it| &it.who).collect();
-    for name in foes.chain(allies).chain(with_teams).chain(asked.clone()) {
+    let counted = file.lives.iter().flat_map(|it| &it.who);
+    let revives = file.allies.iter().filter_map(|it| it.returns.as_ref());
+    let counted = counted.chain(revives.filter_map(|it| it.while_lives.as_ref()));
+    let asked_or_counted = asked.iter().copied().chain(counted);
+    for name in foes.chain(allies).chain(with_teams).chain(asked_or_counted) {
         if !names.contains(name) {
             return wrong("foe or ally", name);
         }
@@ -1294,6 +1445,7 @@ fn check(file: &File, names: &mut BTreeSet<String>) -> Answer<()> {
             | Deed::Leave(who)
             | Deed::Kill(who)
             | Deed::Turn(who)
+            | Deed::Befriend(who)
                 if !names.contains(who) =>
             {
                 return wrong("foe or ally", who);
@@ -1407,6 +1559,8 @@ mod tests {
                 {"walk": {"who": "guards", "way": [[1, 2]], "speed": 383, "wanders": true}},
                 {"kill": "Danika"}, {"end_refill": "first"}]}"#;
         assert_eq!(read(right), Ok(()));
+        let right = r#"{"name": "all", "does": [{"befriend": "soul"}]}"#;
+        assert_eq!(read(right), Ok(()));
         let right = r#"{"name": "all", "needs": [{"has_used": {"who": "Kitah", "skill": "Passage"}}],
             "does": [{"use": {"who": "Kitah", "skill": "Passage"}}, {"come": "soul"}]}"#;
         assert_eq!(read(right), Ok(()));
@@ -1459,6 +1613,7 @@ mod tests {
             (r#"{"name": "a", "does": [{"go_along": "Togo"}]}"#, "Togo"),
             (r#"{"name": "a", "does": [{"kill": "peasant"}]}"#, "peasant"),
             (r#"{"name": "a", "does": [{"wake": "guard"}]}"#, "guard"),
+            (r#"{"name": "a", "does": [{"befriend": "Luxon"}]}"#, "Luxon"),
             (
                 r#"{"name": "a", "needs": [{"talked_to": "Cho"}], "does": []}"#,
                 "Cho",
@@ -1472,6 +1627,24 @@ mod tests {
             let error = read(wrong).unwrap_err();
             assert!(error.contains(missing), "{error}");
         }
+    }
+
+    /// Nobody could ever get the reward for somebody who is not there
+    #[test]
+    fn whoever_has_to_live_for_a_reward_has_to_be_there() {
+        let read = |who: &str, tree: &str| {
+            let text = format!(
+                r#"{{"map": 1, "name": "Test", "sources": [], "start": [0, 0], "leads_to": 2, "bot": "", "steps": [],
+                "lives": {{"who": ["{who}"], "master": 2, "expert": 1}},
+                "allies": [{{"name": "Klaus", "returns": {{"after": 5, "while_lives": "{tree}"}}}}]}}"#
+            );
+            let file: File = serde_json::from_str(&text).unwrap();
+            let names = ["Klaus", "singer"].map(str::to_owned);
+            check(&file, &mut BTreeSet::from(names))
+        };
+        assert_eq!(read("singer", "singer"), Ok(()));
+        assert!(read("singers", "singer").unwrap_err().contains("singers"));
+        assert!(read("singer", "tree").unwrap_err().contains("tree"));
     }
 
     /// https://wiki.guildwars.com/wiki/Imperial_Sanctum: 3 and 6 minutes in hard mode, 2:30 and 5 in normal mode.
@@ -1488,12 +1661,52 @@ mod tests {
     fn the_reward_depends_on_the_time_and_the_mode() {
         let rewards = |map, is_hard, times: [u64; 3]| {
             let known = of_map(&home(), MapId(map), is_hard).unwrap().unwrap();
-            times.map(|seconds| known.told.reward(Duration::from_secs(seconds)))
+            times.map(|seconds| {
+                let won = Some(Duration::from_secs(seconds));
+                let run = Run {
+                    won,
+                    ..Run::default()
+                };
+                known.told.reward(&run).unwrap()
+            })
         };
         let all = ["Master's reward", "Expert's reward", "Standard reward"];
         assert_eq!(rewards(226, true, [179, 181, 361]), all);
         assert_eq!(rewards(226, false, [149, 151, 301]), all);
         assert_eq!(rewards(213, false, [1_199, 1_201, 1_501]), all);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Eternal_Grove: 12 Tree Singers for the master's reward and 6 for the expert's, whatever the time
+    #[test]
+    fn the_reward_can_depend_on_how_many_live() {
+        let told = Told {
+            name: "The Eternal Grove".into(),
+            bot: String::new(),
+            leads_to: MapId(130),
+            rewards: RewardFor::Living(Living {
+                who: vec!["singer".into()],
+                master: 12,
+                expert: 6,
+            }),
+            clock_starts: None,
+            skills_of_people: BTreeSet::new(),
+        };
+        let run = |minutes: u64, still_alive| Run {
+            won: Some(Duration::from_secs(60 * minutes)),
+            still_alive: Some(still_alive),
+            ..Run::default()
+        };
+        let runs = [run(90, 12), run(1, 11), run(1, 6), run(1, 5)];
+        let [master, expert, standard] = REWARDS;
+        let rewards: Vec<_> = runs.iter().filter_map(|run| told.reward(run)).collect();
+        assert_eq!(rewards, [master, expert, expert, standard]);
+        let lost = Run {
+            still_alive: Some(12),
+            ..Run::default()
+        };
+        assert_eq!(told.reward(&lost), None);
+        let all = told.all(&runs);
+        assert!(all.contains("2 with the Expert's reward"), "{all}");
     }
 
     /// https://wiki.guildwars.com/wiki/Raisu_Palace: the time only begins once the leader has chosen two allies and has walked through the

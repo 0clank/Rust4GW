@@ -165,6 +165,7 @@ fn part(stay: Stay, does: &GroundDoes) -> Option<Stay> {
         does.starts_on.as_deref(),
     ) {
         ("slower_move", None, None) => Gives::SlowerMove(percent),
+        ("faster_move", None, None) => Gives::FasterMove(percent),
         ("moves_at", None, None) => Gives::MovesAt(percent),
         ("health_regeneration", None, None) => Gives::HealthPips(does.amount),
         ("damage_percent", None, None) => Gives::DealsPercent(does.amount as i32),
@@ -205,7 +206,7 @@ mod tests {
     fn all_effects_of_the_ground_with_a_place_are_simulated() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut names = Vec::new();
-        for map in [46, 196, 213, 218, 220, 225, 237] {
+        for map in [46, 196, 213, 218, 220, 222, 225, 237] {
             for effect in world::ground_effects(&home, map).unwrap() {
                 let (_, missing) = read(&effect);
                 assert!(missing.is_empty(), "{}: {missing:?}", effect.name);
@@ -224,6 +225,7 @@ mod tests {
             "Burning",
             "Poison",
             "Dazed",
+            "Aura of the Grove",
             "Acid Trap",
             "Haiju Lagoon Water",
         ];

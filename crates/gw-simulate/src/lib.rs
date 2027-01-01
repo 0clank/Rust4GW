@@ -694,6 +694,8 @@ struct Run {
     /// What else has happened in it, and when.
     steps: Vec<(String, Duration)>,
     won: Option<Duration>,
+    /// Those whom the mission counts that lived last.
+    still_alive: Option<usize>,
     /// When it was lost, and why.
     lost: Option<(Duration, String)>,
     /// Damage to foes: by the player, by each hero, and by spirits.
@@ -761,6 +763,8 @@ impl Run {
                     }
                 }
                 Happened::Won => run.won = Some(entry.at),
+                // Whoever falls later does not count any more
+                Happened::StillAlive(count) if run.won.is_none() => run.still_alive = Some(*count),
                 Happened::LostByDeathOf(name) => {
                     run.lost = Some((entry.at, format!("{name} died")));
                 }
@@ -816,6 +820,7 @@ impl Run {
             goals: Vec::new(),
             steps: Vec::new(),
             won: None,
+            still_alive: None,
             lost: None,
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
@@ -1701,6 +1706,9 @@ impl<'a> Loader<'a> {
         if let Some(far) = known.as_ref().and_then(|it| notices_within(&it.name)) {
             foe = foe.notices(far);
         }
+        if used.contains(&creature_skills::TURTLES_OF_THE_GROVE) {
+            foe = foe.notices(creature_skills::REACH_OF_TURTLES);
+        }
         let habits = match &known {
             Some(foe) => world::habits(self.home, foe.id)?,
             None => Habits::default(),
@@ -1807,7 +1815,11 @@ impl<'a> Loader<'a> {
             let name = skill.name.to_lowercase();
             let has = names.contains(&name);
             // The game can have several with this name, and another one was seen
-            let was_seen = seen.iter().any(|id| plain_name(*id) == name);
+            let was_seen = seen.iter().any(|id| {
+                let seen = plain_name(*id);
+                // Some say in brackets for which map they are, such as those of Siege Turtles
+                seen.split(" (").next() == Some(&name)
+            });
             let id = id_of(&skill);
             if let Some(id) = id
                 && has

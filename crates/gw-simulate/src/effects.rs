@@ -410,6 +410,12 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     if skill.name == creature_skills::DEVOURER_SIEGE {
         skill_of_game = skill_of_game.not_nearer(range::exact::NEARBY).flies();
     }
+    if skill.ids.contains(&creature_skills::TURTLES_OF_THE_GROVE) {
+        skill_of_game = skill_of_game
+            .range(creature_skills::REACH_OF_TURTLES)
+            .stopped_by_each(creature_skills::STOPS_TURTLES)
+            .flies();
+    }
     if MISS_WHO_STANDS.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.needs_knock_down();
     }
