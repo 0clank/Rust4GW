@@ -186,14 +186,12 @@ export interface OfMode {
   foes: { name: string; count: number }[];
   /** They stand where they were recorded in the other mode. */
   isSeenInOther: boolean;
-  /** Of a mission: below how many seconds which reward is given. */
+  /** Of a mission: what each reward is given for. */
   rewards: Rewards | null;
 }
 
-export interface Rewards {
-  masterBelow: number;
-  expertBelow: number;
-}
+/** Won in less than so many seconds, or with so many of those alive whom the party has to protect. */
+export type Rewards = { masterBelow: number; expertBelow: number } | { masterAlive: number; expertAlive: number };
 
 /** Those who bless the player. */
 export type Side = "kurzick" | "luxon";

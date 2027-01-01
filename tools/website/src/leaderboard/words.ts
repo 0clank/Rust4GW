@@ -24,8 +24,11 @@ export const linkToPlaces = (mode?: Mode) => linkTo("leaderboard", ALL_PLACES, {
 export const linkToMissions = (mode?: Mode) => linkTo("leaderboard", MISSIONS, { mode });
 export const linkToBest = ({ on, size, mode }: Overall, team?: string) => linkTo("leaderboard", on === "missions" ? MISSIONS : null, { size: `${size}`, mode, team });
 
-/** What the game gives for a mission that is won in this time. */
-export const rewardFor = ({ masterBelow, expertBelow }: Rewards, seconds: number) => (seconds < masterBelow ? "Master’s reward" : seconds < expertBelow ? "Expert’s reward" : "Standard reward");
+/** What the game gives for a mission that is won in this time, or `null` if the time does not decide it. */
+export function rewardFor(rewards: Rewards, seconds: number): string | null {
+  if ("masterAlive" in rewards) return null;
+  return seconds < rewards.masterBelow ? "Master’s reward" : seconds < rewards.expertBelow ? "Expert’s reward" : "Standard reward";
+}
 
 /** "4 mesmers and 2 necromancers", for a team that nobody has given a name. */
 function describe(professions: readonly string[]): string {

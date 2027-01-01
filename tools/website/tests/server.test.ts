@@ -101,8 +101,10 @@ test("the page learns from the simulation which maps and missions there are", as
     only_part: null,
   };
   const trail = { ...shiro, id: 313, is_mission: false, party: null, rewards: { normal: null, hard: null } };
-  const [mission, map] = await readPlayable("", `${JSON.stringify(shiro)}\n${JSON.stringify(trail)}\n`);
+  const grove = { ...shiro, id: 222, rewards: { normal: { master_alive: 12, expert_alive: 6 }, hard: { master_alive: 12, expert_alive: 6 } } };
+  const [mission, map, protects] = await readPlayable("", [shiro, trail, grove].map((it) => JSON.stringify(it)).join("\n"));
   expect(mission).toMatchObject({ isMission: true, party: 8, modes: { normal: { isSeenInOther: true, rewards: { masterBelow: 150 } } } });
   expect(mission!.modes.hard).toEqual({ foes: foes.foes, isSeenInOther: false, rewards: { masterBelow: 180, expertBelow: 360 } });
   expect(map).toMatchObject({ isMission: false, party: null, modes: { hard: { rewards: null } } });
+  expect(protects!.modes.hard.rewards).toEqual({ masterAlive: 12, expertAlive: 6 });
 });

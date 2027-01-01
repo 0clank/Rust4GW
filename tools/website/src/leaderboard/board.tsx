@@ -69,7 +69,9 @@ export function PlaceBoard({ place, game, maps }: { place: Place; game: Game; ma
           </div>
           {rewards && (
             <p className="about-rewards">
-              Master’s reward below {clock(rewards.masterBelow)}, expert’s reward below {clock(rewards.expertBelow)}.
+              {"masterAlive" in rewards
+                ? `Master’s reward with ${rewards.masterAlive} of those alive whom you protect, expert’s reward with ${rewards.expertAlive}.`
+                : `Master’s reward below ${clock(rewards.masterBelow)}, expert’s reward below ${clock(rewards.expertBelow)}.`}
             </p>
           )}
           {placed.length > 0 && (

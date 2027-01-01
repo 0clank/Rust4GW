@@ -410,12 +410,10 @@ function About({ map, mode }: { map: GameMap; mode: Mode }) {
       ) : map.isMission ? (
         <>
           The party plays the mission by its goals. {all > 1 ? `Its foes: ${listOf(some, 5)}.` : ""}{" "}
-          {rewards && (
-            <>
-              Won in less than {clock(rewards.masterBelow * 1_000)} it gives the master’s reward, and in less than{" "}
-              {clock(rewards.expertBelow * 1_000)} the expert’s.
-            </>
-          )}
+          {rewards &&
+            ("masterAlive" in rewards
+              ? `With ${rewards.masterAlive} of those alive whom the party protects it gives the master’s reward, and with ${rewards.expertAlive} the expert’s.`
+              : `Won in less than ${clock(rewards.masterBelow * 1_000)} it gives the master’s reward, and in less than ${clock(rewards.expertBelow * 1_000)} the expert’s.`)}
         </>
       ) : (
         <>

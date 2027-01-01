@@ -308,7 +308,7 @@ interface Playable {
   name: string;
   is_mission: boolean;
   party: number | null;
-  rewards: Record<Mode, { master_below: number; expert_below: number } | null>;
+  rewards: Record<Mode, { master_below: number; expert_below: number } | { master_alive: number; expert_alive: number } | null>;
   normal: { foes: { name: string; count: number }[]; seen_in_other_mode: boolean };
   hard: Playable["normal"];
   only_part: string | null;
@@ -353,10 +353,15 @@ export async function readPlayable(home: string, lines: string): Promise<Facts["
   const read = all.map(async (it) => {
     const ofMode = (mode: Mode): OfMode => {
       const rewards = it.rewards[mode];
+      const ofMission =
+        rewards &&
+        ("master_below" in rewards
+          ? { masterBelow: rewards.master_below, expertBelow: rewards.expert_below }
+          : { masterAlive: rewards.master_alive, expertAlive: rewards.expert_alive });
       return {
         foes: it[mode].foes,
         isSeenInOther: it[mode].seen_in_other_mode,
-        rewards: rewards && { masterBelow: rewards.master_below, expertBelow: rewards.expert_below },
+        rewards: ofMission,
       };
     };
     const modes = { normal: ofMode("normal"), hard: ofMode("hard") };
