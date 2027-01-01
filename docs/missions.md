@@ -47,6 +47,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
 | Gyala Hatchery | hard | won in 100 of 100 runs, 95 with the Master's reward, after about 21:04 | 21:48, by hand, with the Master's reward |
 | Gyala Hatchery | normal | won in 60 of 60 runs, all with the Master's reward, after about 20:15 | not yet |
+| The Eternal Grove | hard | won in 198 of 200 runs, 171 with the Master's reward, after about 16:31 | 16:36, by hand, with the Expert's reward |
+| The Eternal Grove | normal | won in 100 of 100 runs, 99 with the Master's reward, after about 16:33 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -59,16 +61,18 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `start`, `leads_to` | Where the party begins, and the map where it is after the mission |
 | `master_below`, `expert_below` | The times in seconds for the rewards in hard mode |
 | `in_normal_mode` | The same two for normal mode, if the wiki has others there |
+| `lives` | Instead of these times, if the reward goes by how many live at the end: `{"who": ["NAME"], "master": 12, "expert": 6}`. It is the same in both modes |
 | `bot` | The file of the bot that plays it |
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
+| `teams_have_rivals` | `true`: foes of the teams fight each other if the database has them as rivals, like the Luxons and the Afflicted in The Eternal Grove |
 | `come_later` | Recorded foes that are left out, because a team has them or only a cutscene showed them: `[{"at": [x, y], "within": 700, "model": 4135}]`. Without `model`, all who were first seen there |
 | `groups` | A name for all recorded foes around a place, so that steps can name them together: `[{"name": "NAME", "at": [x, y], "within": 350}]` |
 | `joining` | Allies who come along if the player asks them: `who`, at most how many (`most`), and what is said: `asks`, `says`, `accepts` and `declines`. Answers are `[132, "TEXT"]`, with their number in the game. An ally only takes the answer that it has just offered |
 | `allies_follow` | `[600, 300]`: those who go along set out when the player is farther away than the first number, and stop when it is as close as the second. Once the player is 200 farther away than that, they leave a fight. Without it they set out at 1,000 |
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
-| `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `for_steps` are skills that it only uses when a step says so. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `level_in_hard_mode` if that differs, and `must_live` if its death ends the mission. With `"shoots_at_smoke": true` a Siege Turtle only shoots at a Smoke Canister within its range, and fights nobody. `gives` is what it hands to whoever talks to it: `{"name": "NAME", "is": "smoke_canister", "most": 3}`, with its `model` once somebody has recorded it. With `model` those of the database with this number get another name |
+| `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance. `keeps_to_its_way` only goes where a step sends it, also in a fight, and fights from there. `without_pet` has no animal, although it has skills for one |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `for_steps` are skills that it only uses when a step says so. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `level_in_hard_mode` if that differs, and `must_live` if its death ends the mission. With `"shoots_at_smoke": true` a Siege Turtle only shoots at a Smoke Canister within its range, and fights nobody. `gives` is what it hands to whoever talks to it: `{"name": "NAME", "is": "smoke_canister", "most": 3}`, with its `model` once somebody has recorded it. With `model` those of the database with this number get another name, and with `at` and `within` only those close to that place. `never_fights` does not fight back. `"returns": {"after": 5, "while_lives": "NAME"}` lives again at its first place so many seconds after each death, as long as somebody with that name lives. `minds_player` goes along when the player talks to it, and stays when the player does so again. `follows_hurt` goes with this speed to those who are hurt, to heal them, and fights nobody |
 | `things` | What lies there to be carried in both hands, with `name`, `model`, `at` and `is`: `urn` for the Urn of Saint Viktor, or `spear` for the Spear of Archemorus. Nobody can take it before a step does `{"free": "its name"}`. With `"strikes_party": true`, as in Boreas Seabed, a spear that nobody has had yet strikes the party and its allies instead of foes: once enough have died near it, and every 30 s if somebody stays close to it although it could be taken |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul. With `"alone": true` each foe of it is a group of its own, which brings nobody into its fights and is brought into none. With `"returns": {"after": 180, "within": 5000}` each foe stands at its place again so many seconds after each of its deaths, as soon as somebody of the party is this close to that place, and then gives no experience and no items |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
@@ -120,6 +124,7 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
 | `{"go_along_with": {"who": "WHO", "thing": "THING"}}` | An ally follows the player from now on, but only while the player carries this thing |
 | `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |
+| `{"befriend": "WHO"}` | Those foes who are still alive are allies from now on, and fight for the party where they are |
 | `{"bring": [x, y, plane]}` | The whole party is there now, and its spirits and minions are gone |
 | `{"bring_ahead": [x, y, plane]}` | The whole party is there now. Its spirits and minions stay where they are, and the minions come after it |
 | `{"put": {"who": "WHO", "at": [x, y, plane]}}` | An ally is there now, as after a cutscene that leaves out its way |
@@ -166,7 +171,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
    `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
-## How the eleven play out
+## How the twelve play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -236,6 +241,16 @@ The wiki does not say what happens to skills that were recharging. Here they are
   stands beside them while they stand (`guard` with `leads`), and attacks the Juggernauts first. Without
   `leads` it goes ahead and waits for them there, so the next foes come while it is not with them: then 17 of 20 runs were won, and only 10 with the
   Master's reward. The Siege Turtles only shoot at a Smoke Canister. Petras has three, and the bot leaves them with Petras, see below.
+- **The Eternal Grove**: 12 Tree Singers stand at three trees between a northern and a southern gate. Luxons come to both gates, and six Siege
+  Turtles shoot at the trees from the hills in the west, south, north, south, north and west. Once the two in the west and their Rangers are dead, a cutscene
+  brings the party to the middle, the Luxons who still live help, and five groups of Afflicted come. The mission is won with the last of them, and lost when
+  all Tree Singers are dead. Time does not count: the reward is the Master's with all 12 alive, the Expert's with 6 to 11 and the Standard one with fewer.
+  So the bot has an action of its own, `defend`: heroes 1, 4, 5 and 6 stay at the northern gate while the player fights at the southern one with the others
+  and goes to each Siege Turtle as soon as it comes. When one is in the north, the two change sides until it is dead, as the wiki advises. Against the
+  Afflicted everybody is between the trees. With everybody together from the beginning none of 16 runs got the Master's reward. The bot leaves the
+  Juggernauts at their trees: following the player, as the wiki suggests, 16 of 32 runs got the Master's reward, and without it 24. Most Tree Singers who
+  still die do so to the Rangers and Elementalists of the third group of Afflicted. Both lost runs ended on the hill of the second northern Siege Turtle, where
+  the player with three heroes met another group of Luxons.
 
 ## What is still missing
 
@@ -258,6 +273,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   How far the knock down of the Siege Turtles reaches, here 312, and how long it takes, here 2 s, are not known either.
 - Of the Spear of Archemorus nobody has written down how long after it was put down it strikes, here 1 s, for how long it knocks down, here 2 s, how often
   it strikes a party that does not take it, here every 30 s, and what its levels 2 to 4 do to Zhu Hanuku. No recording has shown it being put down.
+- In The Eternal Grove, that the five groups of Afflicted come by the clock after the cutscene, where they come from, which way the second northern Siege
+  Turtle goes, and that normal mode has the same groups, are guesses. Its `sources` name them. The Kurzick soldiers have only the skills that they used in the
+  one recording. Nobody has recorded heroes at flags far from the player, and the bot needs them.
 - In Arborstone, most foes and falling rocks on the ways out in the north and the south. Nobody has recorded these ways. With the foes that are known they
   are about 30 s faster in the simulation, and the wiki calls the one in the middle the most straightforward. When Danika sets out for the first door is a guess.
   Where Defiled Water and Stone Spores are, if the mission has them at all, is not known.

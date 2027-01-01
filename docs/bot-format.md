@@ -338,8 +338,35 @@ any other map. It has an hour, or the `timeout` in seconds.
 - After the last goal the bot searches the rest of the map until the mission ends.
 - Without `map` the action is done with its last goal, which then needs one of the three, and other actions follow.
 
+`defend` keeps others alive who stay where they are, while foes come from several sides, such as the Tree Singers of The Eternal Grove:
+
+```json
+{
+	"do": "defend",
+	"who": [{"model": 3429}],
+	"at": [7200, 6600],
+	"radius": 1800,
+	"guards": [{"at": [7250, 9050], "heroes": [1, 4, 5, 6]}],
+	"hunt": [{"model": 3619}],
+	"until": [{"model": 3905}],
+	"seconds": 1500
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `who` | Who has to live, by model |
+| `at` | Where the player waits with the other heroes while nobody comes |
+| `radius` | Foes this close to one of them are fought. Without it, 2,500 |
+| `guards` | Heroes at flags, who fight there on their own. The player only helps them once it has nothing else to do |
+| `hunt` | Foes who strike from afar. The player goes to them wherever it has seen them, first to the one that came first. If that leads it to the place of the guards, they go to `at` until it is dead |
+| `until` | Done as soon as one of these foes is in sight. Without it, the action ends with the map, or after `seconds`, which are 3,600 if it does not say |
+
+When nobody has come for 20 s, the player also goes to foes who have stood still further away for so long. At the end all heroes come back. It is only for
+bots, not for the steps of a quest.
+
 Most missions want more than fights: talking to somebody, pulling a lever, carrying something. The normal actions do that, between `enter_mission`
-and the end: `route`, `talk`, `use`, `loot`, `drop`, `hold`, `flag`. The last action is then a `wait_map` for the map that the mission leads to.
+and the end: `route`, `talk`, `use`, `loot`, `drop`, `hold`, `flag`, `defend`. The last action is then a `wait_map` for the map that the mission leads to.
 A mission that ends earlier is won too, if it leads there. Once a mission is lost, for example because somebody died who had to live,
 the run fails at once and the bot goes back to its outpost.
 
