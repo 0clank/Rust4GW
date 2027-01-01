@@ -77,6 +77,8 @@
 //! - **Gold** can be moved in outposts, up to the most that the character and the storage chest hold.
 //! - **Merchants and traders** trade while the player stands in front of them, and only at the right price. Kits wear out, and
 //!   salvaging takes one piece.
+//! - **Skill trainers** teach for a skill point and gold, if the scenario has a [`Scenario::skill_book`]. What is not in it stays
+//!   off the bar of the player.
 //! - **Effects** end after their time and on another map.
 //! - **Morale:** each death costs 15%, apart from those soon after a resurrection. It changes the maximum health and energy of those
 //!   with a [`fight::Fighter`], but not what comes from equipment. Dead foes give experience, split between the members who

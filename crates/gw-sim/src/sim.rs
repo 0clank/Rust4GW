@@ -7,8 +7,8 @@ use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
     HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
-    Named, Party, Quest, QuestId, Quote, Result, ShopNews, Skill, SkillId, Skillbar, TitleId,
-    Vanquish, Walkable, WalkableMark, WeaponSet,
+    Named, Party, Quest, QuestId, Quote, Result, ShopNews, Skill, SkillBook, SkillId, Skillbar,
+    TitleId, Vanquish, Walkable, WalkableMark, WeaponSet,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -104,6 +104,14 @@ impl Game for Sim {
 
     fn henchmen(&self) -> Result<Vec<AgentId>> {
         self.lock().read_henchmen()
+    }
+
+    fn skill_book(&self) -> Result<SkillBook> {
+        self.lock().read_skill_book()
+    }
+
+    fn taught_skills(&self) -> Result<Vec<SkillId>> {
+        self.lock().read_taught_skills()
     }
 
     fn party_id(&self) -> Result<u32> {

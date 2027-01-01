@@ -126,7 +126,7 @@ impl<M: Memory> GameClient<M> {
 
     /// A list of bits. Empty if the game has none, which is no error: it is so for a character that has done nothing yet.
     // Utils-Completion.au3: CompletionReadBits
-    fn read_bits(&self, offset: u32, most: u32, what: &str) -> Result<Vec<u32>> {
+    pub(crate) fn read_bits(&self, offset: u32, most: u32, what: &str) -> Result<Vec<u32>> {
         // Without a map, the lists are empty for a while
         self.check_loaded()?;
         let [a, b, c] = WORLD;

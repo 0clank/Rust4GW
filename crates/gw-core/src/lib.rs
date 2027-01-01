@@ -31,7 +31,7 @@ pub mod walkable;
 pub mod world_map;
 
 pub use agent::{Agent, AgentKind, Allegiance, Strike};
-pub use build::{Build, HeroBehaviour, WeaponSet};
+pub use build::{Build, HeroBehaviour, SkillBook, WeaponSet};
 pub use command::{
     Command, Deal, Difficulty, District, ExactDistrict, Language, OnlineStatus, Region,
 };

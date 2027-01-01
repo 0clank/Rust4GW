@@ -100,6 +100,7 @@ impl World {
             Command::LoadSkillbar { of, skills } => {
                 in_outpost()?;
                 let skills = skills.map(|id| {
+                    let id = id.filter(|id| of != Member::Player || self.knows(*id));
                     let id = id.map_or(0, |id| id.0);
                     let mut known = self.known_skills.iter();
                     let known = known.find(|skill| skill.data.id.0 == id);

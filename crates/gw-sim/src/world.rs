@@ -17,6 +17,7 @@ mod forms;
 mod goals;
 mod hidden;
 mod items;
+mod learning;
 mod mission;
 pub(crate) mod morale;
 pub(crate) mod patrol;
@@ -46,7 +47,7 @@ use std::time::Duration;
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
     Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, QuestId, Result,
-    SkillId, Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
+    SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
 use crate::fight::{Condition, Dice, Laid, Pending, SecondStrike};
@@ -492,6 +493,7 @@ pub struct World {
     deeds: world_map::Deeds,
 
     gold: Gold,
+    skill_book: Option<SkillBook>,
     bags: Vec<items::SimBag>,
     next_item: u32,
     trade: trade::Trade,
@@ -1014,6 +1016,7 @@ impl World {
             title_points: scenario.titles,
             deeds: scenario.deeds,
             gold: scenario.gold,
+            skill_book: scenario.skill_book,
             bags: scenario
                 .bags
                 .into_iter()

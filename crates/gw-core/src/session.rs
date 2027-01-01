@@ -64,6 +64,8 @@ reads! {
     walkable_mark() -> Result<crate::WalkableMark>;
     closed_planes() -> Result<Vec<u32>>;
     build(of: crate::Member) -> Result<crate::Build>;
+    skill_book() -> Result<crate::SkillBook>;
+    taught_skills() -> Result<Vec<crate::SkillId>>;
     full_ranks(of: crate::Member) -> Result<Vec<(crate::AttributeId, u32)>>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
     cinematic() -> Result<bool>;

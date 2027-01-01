@@ -7,8 +7,8 @@ use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
     Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position, Quest,
-    QuestId, Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable,
-    WalkableMark, WeaponSet,
+    QuestId, Quote, Result, Session, ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId,
+    Walkable, WalkableMark, WeaponSet,
 };
 
 /// One game client, real or simulated.
@@ -110,6 +110,16 @@ pub trait Game: Send {
     /// Attributes of the player or an own hero and their ranks with runes, headgear and whatever else raises them just now. One that
     /// is not in here has rank 0.
     fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>>;
+
+    /// Which skills the character has learned. Only what it has learned can be put on its bar.
+    fn skill_book(&self) -> Result<SkillBook> {
+        Err(crate::Error::Unreadable("the learned skills".to_owned()))
+    }
+
+    /// What the skill trainer teaches to whom the player talks. Empty without one.
+    fn taught_skills(&self) -> Result<Vec<SkillId>> {
+        Ok(Vec::new())
+    }
 
     /// How many can be in a party on this map. `None` if the game does not say.
     fn party_limit(&self, map: MapId) -> Result<Option<u32>>;

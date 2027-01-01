@@ -28,6 +28,34 @@ impl Build {
     }
 }
 
+/// The skills that the character has learned, for itself, and the points for more. Heroes play what the account has unlocked.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SkillBook {
+    /// One bit for each ID, as the game keeps them.
+    pub known: Vec<u32>,
+    /// Each skill of a trainer costs one.
+    pub points: u32,
+    /// All that the character has ever got.
+    pub earned: u32,
+}
+
+impl SkillBook {
+    pub fn knows(&self, skill: SkillId) -> bool {
+        let word = self.known.get(skill.0 as usize / 32);
+        word.is_some_and(|word| word >> (skill.0 % 32) & 1 != 0)
+    }
+
+    pub fn add(&mut self, skill: SkillId) {
+        let place = skill.0 as usize / 32;
+        if self.known.len() <= place {
+            self.known.resize(place + 1, 0);
+        }
+        if let Some(word) = self.known.get_mut(place) {
+            *word |= 1 << (skill.0 % 32);
+        }
+    }
+}
+
 /// What a hero does by itself.
 // GWA2_ID.au3: ID_HERO_FIGHTING and the ones after it
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

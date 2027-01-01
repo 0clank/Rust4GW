@@ -9,7 +9,7 @@ use std::time::Duration;
 use gw_core::{
     AgentId, AreaInfo, AreaKind, AttributeId, BagIndex, Completion, Continent, DialogId, District,
     ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, Item, MapEdges, MapId,
-    ModelId, Position, Profession, Skill, SkillId, SkillSlot, Square, Strike, TitleId,
+    ModelId, Position, Profession, Skill, SkillBook, SkillId, SkillSlot, Square, Strike, TitleId,
     WorldRectangle, range,
 };
 
@@ -49,6 +49,8 @@ pub struct Scenario {
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
     pub(crate) gold: Gold,
+    /// `None`: the character knows all skills.
+    pub(crate) skill_book: Option<SkillBook>,
     /// Number of slots by bag.
     pub(crate) bags: Vec<(BagIndex, usize)>,
     pub(crate) carried: Vec<Stuff>,
@@ -88,6 +90,7 @@ impl Scenario {
             loading: ms(3_000),
             plans: Vec::new(),
             gold: Gold::default(),
+            skill_book: None,
             bags: [(1, 20), (8, 25)]
                 .into_iter()
                 .filter_map(|(bag, slots)| Some((BagIndex::new(bag)?, slots)))
@@ -160,6 +163,23 @@ impl Scenario {
     /// What the character has at first. More comes from foes and [`World::gain_experience`](crate::World::gain_experience).
     pub fn experience(mut self, points: u32) -> Self {
         self.experience = points;
+        self
+    }
+
+    /// The character knows only these skills. It has so many skill points left of those that it got.
+    pub fn skill_book(
+        mut self,
+        knows: impl IntoIterator<Item = SkillId>,
+        points: u32,
+        earned: u32,
+    ) -> Self {
+        let mut book = SkillBook {
+            known: Vec::new(),
+            points,
+            earned,
+        };
+        knows.into_iter().for_each(|skill| book.add(skill));
+        self.skill_book = Some(book);
         self
     }
 
@@ -2079,6 +2099,7 @@ pub struct Npc {
     pub(crate) takes: Option<Faction>,
     pub(crate) gives: Option<Stuff>,
     pub(crate) shop: Shop,
+    pub(crate) teaches: Vec<SkillId>,
     pub(crate) is_animal: bool,
     pub(crate) plane: u32,
     pub(crate) speed: Option<f32>,
@@ -2110,6 +2131,7 @@ impl Npc {
             takes: None,
             gives: None,
             shop: Shop::None,
+            teaches: Vec::new(),
             is_animal: false,
             plane: 0,
             speed: None,
@@ -2190,6 +2212,12 @@ impl Npc {
     /// Buys and sells ten of each of these basic materials at this price.
     pub fn material_trader(mut self, prices: impl IntoIterator<Item = (ModelId, u32)>) -> Self {
         self.shop = Shop::MaterialTrader(prices.into_iter().collect());
+        self
+    }
+
+    /// A skill trainer, for a [`Scenario::skill_book`].
+    pub fn teaches(mut self, skills: impl IntoIterator<Item = SkillId>) -> Self {
+        self.teaches = skills.into_iter().collect();
         self
     }
 

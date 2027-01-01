@@ -9,7 +9,7 @@ use gw_core::{
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
     Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
     Member, ModelId, Named, Party, Position, Quest, QuestId, Quote, Result, ShopEvent, ShopKind,
-    ShopNews, Skill, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
+    ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
@@ -397,6 +397,14 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn henchmen(&self) -> Result<Vec<AgentId>> {
         self.read_henchmen()
+    }
+
+    fn skill_book(&self) -> Result<SkillBook> {
+        self.read_skill_book()
+    }
+
+    fn taught_skills(&self) -> Result<Vec<SkillId>> {
+        self.read_taught_skills()
     }
 
     fn party_id(&self) -> Result<u32> {

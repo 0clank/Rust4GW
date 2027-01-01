@@ -387,6 +387,7 @@ pub(crate) enum Role {
         takes: Option<Faction>,
         gives: Option<Stuff>,
         shop: Shop,
+        teaches: Vec<SkillId>,
     },
     Foe {
         kind: Box<Foe>,
@@ -828,6 +829,7 @@ impl Unit {
             takes,
             gives: npc.gives.clone(),
             shop: npc.shop.clone(),
+            teaches: npc.teaches.clone(),
         };
         let mut unit = Self::new(agent, role, 480);
         unit.names[0] = npc.name.as_deref().map(Into::into);

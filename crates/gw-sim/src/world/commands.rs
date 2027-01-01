@@ -140,6 +140,9 @@ impl World {
                 let is_offered = self.is_offered(dialog);
                 self.note_answer(dialog);
                 self.happened(Happened::Answered { npc, dialog });
+                if self.is_lesson(dialog) {
+                    return Ok(());
+                }
                 if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);
                     let changes: Vec<_> = answers.map(|(_, change)| change.clone()).collect();
