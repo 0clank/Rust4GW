@@ -308,6 +308,29 @@ fn heroes_come_in_and_are_revived_on_the_bridge_with_the_player() {
     assert_eq!(planes(at(100.0, 100.0), true), [1; 7]);
 }
 
+/// On the bridge near 9300, -12000 in Gyala Hatchery the player was sent to a point 5 beside the lower ground, turned round and went there.
+#[test]
+fn the_player_goes_below_a_bridge_for_a_point_close_to_the_lower_ground() {
+    let street = "####################";
+    let bridge = ".............###";
+    let goes_to = |to: Position| {
+        let ground = Ground::drawn(&["", street, "#", street])
+            .plane(&[bridge, bridge, bridge, ""])
+            .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)));
+        let map = Map::explorable(MapId(1), at(2_900.0, 150.0)).ground(ground);
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.send(Command::Move(to)).unwrap();
+        session.sleep(ms(3_000)).unwrap();
+        session.player().unwrap()
+    };
+    // The upper street begins at y = 400
+    let far = goes_to(at(2_900.0, 340.0));
+    assert!(far.plane == 1 && far.position.x == 2_900.0, "{far:?}");
+    let close = goes_to(at(2_900.0, 395.0));
+    assert!(close.plane == 0 && close.position.x < 2_500.0, "{close:?}");
+}
+
 /// In Nahpui Quarter a way past a corner of the bridge near -8140, 6390 led one unit beside its edge. From there the player fell down to
 /// the ground below, and fought there without its party.
 #[test]

@@ -104,6 +104,9 @@ const LONGER_THAN_STRAIGHT: f32 = 1.5;
 /// A way past a corner can lead a little beside the edge of a bridge. Whoever is so near to it is still on it, and not on the ground
 /// below.
 const ON_THE_EDGE: f32 = 10.0;
+/// The game also takes the ground below a bridge for a point of the bridge that is so close beside that ground. In the recording of Gyala
+/// Hatchery it was 5 away. The wiki names no distance, and from where on the game stays on the bridge is not known.
+const BESIDE_THE_LOWER: f32 = 10.0;
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -2914,7 +2917,8 @@ impl World {
     /// A command to walk to a point does not name its plane. Where ground lies below a bridge, the game leads the player to the lower
     /// one, even if that is a long way. The wiki does not know it. In the recording of Arborstone from 2027-01-01 the player stood on the
     /// bridge near 8200, 5800, was sent 1,500 further along it, turned round and walked 6,000 towards the ground below, which is a way
-    /// of 10,400. In that of Sunqua Vale it did so at the bridge near -8500, 4400.
+    /// of 10,400. In that of Sunqua Vale it did so at the bridge near -8500, 4400. In that of Gyala Hatchery the point near 9731, -12881
+    /// had nothing below, but lay 5 beside the lower ground, and the game took that too.
     pub(super) fn player_goes_to_the_lowest_ground(&mut self, to: Position) {
         if self.is_player_on_its_way(to) {
             return;
@@ -2928,16 +2932,22 @@ impl World {
     fn way_below(&self, to: Position) -> Option<Way> {
         let ground = self.here()?.ground.as_ref()?;
         ground.find(to, |piece| piece.plane != 0)?;
-        ground.find(to, |piece| piece.plane == 0)?;
+        let around = (0..8_u8).map(|eighth| {
+            let angle = f32::from(eighth) * std::f32::consts::FRAC_PI_4;
+            to.towards(angle, BESIDE_THE_LOWER)
+        });
+        let mut close = std::iter::once(to).chain(around);
+        let below = close.find(|&at| ground.find(at, |piece| piece.plane == 0).is_some())?;
         let player = &self.units[0].agent;
         let start = ground.nearest(player.position, Some(player.plane))?;
-        let end = ground.straight_towards(start, to);
-        let is_straight = end.at == to && ground.plane_of(end.piece) == 0;
+        let end = ground.straight_towards(start, below);
+        let is_straight = end.at == below && ground.plane_of(end.piece) == 0;
         if is_straight || !ground.shows_ways() {
             return None;
         }
-        self.look_for_way(0, to)
+        self.look_for_way(0, below)
             .filter(|way| !way.points.is_empty() && is_short_enough(way, player.position))
+            .map(|way| Way { to, ..way })
     }
 
     /// Whether the player stands where the ground is nearest to this point, which is off the ground. It gets no nearer then.
