@@ -249,8 +249,8 @@ The wiki does not say what happens to skills that were recharging. Here they are
   and goes to each Siege Turtle as soon as it comes. When one is in the north, the two change sides until it is dead, as the wiki advises. Against the
   Afflicted everybody is between the trees. With everybody together from the beginning none of 16 runs got the Master's reward. The bot leaves the
   Juggernauts at their trees: following the player, as the wiki suggests, 16 of 32 runs got the Master's reward, and without it 24. Most Tree Singers who
-  still die do so to the Rangers and Elementalists of the third group of Afflicted. Both lost runs ended on the hill of the second northern Siege Turtle, where
-  the player with three heroes met another group of Luxons.
+  still die do so to the Rangers and Elementalists of the third group of Afflicted. Both lost runs ended on the
+  way to a second Siege Turtle, one in the north and one in the south, where the player with three heroes met two groups of Luxons at once.
 
 ## What is still missing
 
