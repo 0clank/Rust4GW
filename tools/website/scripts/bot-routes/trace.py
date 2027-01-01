@@ -613,7 +613,7 @@ def play_actions(bot):
             arrive(action["map"], do == "enter_mission" or action.get("mission", False) or number_of(action["map"]) == number_of(game.map))
         elif do == "travel":
             game.enter(action["map"], True)
-        elif do in ("clear", "hold", "keg_boss", "bear"):
+        elif do in ("clear", "hold", "keg_boss", "bear", "defend"):
             game.note("fight", *point)
         elif do == "run_among":
             game.note("among", *point)
