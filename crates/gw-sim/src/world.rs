@@ -236,6 +236,8 @@ pub enum Happened {
     Step(String),
     GoalAdded(String),
     GoalReached(String),
+    /// So many live of those whom the mission counts, see [`crate::mission::Mission::counts`]: at first, and after each change.
+    StillAlive(usize),
     /// The mission.
     Won,
     /// The whole party was dead, and is back at this shrine.

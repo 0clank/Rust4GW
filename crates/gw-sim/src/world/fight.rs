@@ -3898,7 +3898,7 @@ impl World {
             return is_stopped.then_some(SkillKind::Attack);
         };
         let used = &unit.skills.get(cast.slot)?.skill;
-        let (kind, skill) = (used.kind, used.data.id);
+        let (kind, skill, withstands) = (used.kind, used.data.id, used.withstands);
         if only_spells && !kind.is_spell() {
             return None;
         }
@@ -3909,6 +3909,14 @@ impl World {
             // https://wiki.guildwars.com/wiki/Frustration: "even if an effect prevents interruption"
             self.react(index, index, When::SkillInterrupted);
             return None;
+        }
+        // https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove): only every third one stops it
+        if withstands > 1 && !is_sure {
+            let unit = &mut self.units[index];
+            unit.withstood = (unit.withstood + 1) % withstands;
+            if unit.withstood != 0 {
+                return None;
+            }
         }
         let stopped = self.stop_skill(index);
         self.happened(stops(skill));
@@ -4650,7 +4658,8 @@ impl World {
         for index in 0..self.units.len() {
             let unit = &self.units[index];
             let has_one = unit.fighter.as_ref().is_some_and(|it| it.pet.is_some());
-            let is_there = unit.is_up() && (unit.is_party() || unit.is_awake_foe());
+            let has_come = unit.is_party() || unit.is_awake_foe() || unit.is_ally_of_map();
+            let is_there = unit.is_up() && has_come;
             if has_one && is_there && !unit.lost_pet && self.pet_of(index).is_none() {
                 self.call_pet(index, 100);
             }

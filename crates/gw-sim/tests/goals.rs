@@ -71,6 +71,11 @@ fn kill_all(sim: &Sim, name: &str) {
     }
 }
 
+fn kill_one(sim: &Sim, name: &str) {
+    let id = called(sim, name)[0].id;
+    sim.world(|world| world.kill(id));
+}
+
 fn when(sim: &Sim, what: &Happened) -> Option<f32> {
     let mut log = sim.log().into_iter();
     let entry = log.find(|entry| entry.what == *what)?;
@@ -1645,4 +1650,162 @@ fn a_mission_can_begin_what_the_ground_does() {
     assert_eq!(health(), 1.0);
     wait(&sim, 4.0);
     assert!(health() < 1.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Eternal_Grove: a Juggernaut revives at its tree as long as a Tree Singer of that tree lives
+#[test]
+fn a_juggernaut_lives_again_at_its_tree_while_one_of_its_singers_does() {
+    let klaus = togo(500.0)
+        .named("Klaus")
+        .goes_along()
+        .returns(ms(5_000), Some("singer"));
+    let map = field(Mission::new())
+        .ally(klaus)
+        .ally(togo(3_000.0).named("singer").stays())
+        .ally(togo(3_100.0).named("singer").stays());
+    let sim = start(map);
+    // It goes along, so it does not die at its place
+    walk(&sim, 2_500.0, 15.0);
+    let before = called(&sim, "Klaus")[0].clone();
+    assert!(before.position.x > 1_000.0);
+    kill_one(&sim, "singer");
+    kill_all(&sim, "Klaus");
+    wait(&sim, 5.0);
+    assert_eq!(living(&sim, "Klaus"), 0);
+    wait(&sim, 0.6);
+    let [back]: [Agent; 1] = called(&sim, "Klaus").try_into().unwrap();
+    assert!(back.health > 0.99 && back.position.x < 1_000.0, "{back:?}");
+    // And goes along again
+    wait(&sim, 15.0);
+    assert!(called(&sim, "Klaus")[0].position.x > 1_000.0);
+
+    kill_all(&sim, "singer");
+    wait(&sim, 1.0);
+    kill_all(&sim, "Klaus");
+    wait(&sim, 20.0);
+    assert_eq!(living(&sim, "Klaus"), 0);
+}
+
+/// https://wiki.guildwars.com/wiki/Eternal_Grove: "talking to them" lets a Juggernaut follow, and again lets it defend the spot where it is
+#[test]
+fn a_juggernaut_follows_and_stays_when_the_player_talks_to_it() {
+    let klaus = togo(500.0).named("Klaus").stays().minds_player();
+    let sim = start(field(Mission::new()).ally(klaus));
+    let place = |sim: &Sim| called(sim, "Klaus")[0].position.x;
+    walk(&sim, 3_000.0, 15.0);
+    assert_eq!(place(&sim), 500.0);
+
+    walk(&sim, 400.0, 15.0);
+    talk(&sim, "Klaus", &[]);
+    walk(&sim, 3_000.0, 20.0);
+    let there = place(&sim);
+    assert!(there > 1_500.0, "{there}");
+
+    talk(&sim, "Klaus", &[]);
+    wait(&sim, 5.0);
+    let there = place(&sim);
+    walk(&sim, 0.0, 20.0);
+    assert!((place(&sim) - there).abs() < 300.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Eternal_Grove: the reward goes by how many Tree Singers live
+#[test]
+fn a_mission_says_how_many_of_its_singers_live() {
+    let mission = Mission::new().counts([text("north"), text("south")]);
+    let map = field(mission)
+        .ally(togo(500.0).named("north").stays())
+        .ally(togo(600.0).named("south").stays())
+        .ally(togo(700.0).named("south").stays())
+        .ally(togo(800.0).named("Danika").stays());
+    let sim = start(map);
+    wait(&sim, 1.0);
+    kill_all(&sim, "Danika");
+    wait(&sim, 1.0);
+    kill_all(&sim, "south");
+    wait(&sim, 1.0);
+    let said = sim.log().into_iter().filter_map(|it| match it.what {
+        Happened::StillAlive(count) => Some(count),
+        _ => None,
+    });
+    let said: Vec<_> = said.collect();
+    assert_eq!((said.first(), said.last()), (Some(&3), Some(&1)));
+}
+
+/// https://wiki.guildwars.com/wiki/Eternal_Grove: the last Luxons on the hills are allies once the Afflicted come
+#[test]
+fn foes_can_become_allies_and_keep_their_health() {
+    let luxon = |x| {
+        let foe = Foe::at(x, 0.0).fighter(fighter(30)).health(400);
+        foe.notices(0.0).named("Luxon")
+    };
+    let mission = Mission::new().step(
+        Step::new("peace")
+            .needs(If::Passed(ms(2_000)))
+            .does(Do::Befriend(text("Luxon"))),
+    );
+    let map = field(mission)
+        .foe(luxon(600.0))
+        .foe(luxon(700.0))
+        .foe(foe(900.0).named("Afflicted"));
+    let sim = start(map);
+    wait(&sim, 1.0);
+    let hurt = called(&sim, "Luxon")[0].id;
+    sim.world(|world| world.set_health(hurt, 0.5));
+    let other = called(&sim, "Luxon")[1].id;
+    sim.world(|world| world.kill(other));
+    assert!(called(&sim, "Luxon")[0].is_enemy());
+    wait(&sim, 2.0);
+    let those = called(&sim, "Luxon").into_iter();
+    let left: Vec<_> = those.filter(|it| it.health > 0.0).collect();
+    let [friend]: [Agent; 1] = left.try_into().unwrap();
+    assert!(!friend.is_enemy());
+    assert!((0.45..0.6).contains(&friend.health), "{}", friend.health);
+    // The other one fights it now
+    wait(&sim, 20.0);
+    assert_eq!(living(&sim, "Afflicted"), 0);
+}
+
+/// https://wiki.guildwars.com/wiki/Eternal_Grove: Siege Turtles go to small hills and shoot from there. In a recording they also shot on
+/// their way, and went on then. They never came to those they shot at
+#[test]
+fn a_siege_turtle_shoots_from_its_way_and_never_leaves_it() {
+    let shot = Deed::new(Does::Damage(10, None), To::Target);
+    let shot = SimSkill::new(1, Effect::Nothing).does(SkillKind::Other, Aim::Foe, [shot]);
+    let shot = shot
+        .range(3_000.0)
+        .activation(ms(1_000))
+        .recharge(ms(4_000));
+    let turtle = Foe::at(6_000.0, 0.0)
+        .fighter(fighter(5).energy(50))
+        .health(700)
+        .reach(range::exact::TOUCH)
+        .notices(3_000.0)
+        .skill(shot)
+        .moves(Moves::OnlyItsWay)
+        .named("turtle");
+    let walks = Step::new("walks").does(Do::Walk {
+        who: text("turtle"),
+        way: vec![Position::new(2_000.0, 0.0), Position::new(2_000.0, 600.0)],
+        speed: 200.0,
+        wanders: false,
+    });
+    let sim = start(field(Mission::new().step(walks)).foe(turtle));
+    let place = || called(&sim, "turtle")[0].position;
+    let uses = || {
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(&it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
+            .count()
+    };
+    // It has the player in reach from 3,000 on, after 15 s
+    // Nobody notices a player who has not walked yet
+    walk(&sim, -50.0, 20.0);
+    assert!(uses() > 0);
+    assert!(place().x > 2_100.0, "{:?}", place());
+    wait(&sim, 30.0);
+    let end = Position::new(2_000.0, 600.0);
+    assert!(place().distance_to(end) < 100.0, "{:?}", place());
+    let before = uses();
+    wait(&sim, 20.0);
+    assert!(uses() >= before + 3);
+    assert!(place().distance_to(end) < 100.0, "{:?}", place());
 }

@@ -387,6 +387,8 @@ pub struct MapAlly {
     pub(crate) name: Option<Arc<str>>,
     pub(crate) rises_as: Option<Box<Foe>>,
     pub(crate) turns_into: Option<Box<Foe>>,
+    pub(crate) returns: Option<(Duration, Option<Arc<str>>)>,
+    pub(crate) minds_player: bool,
 }
 
 impl MapAlly {
@@ -406,11 +408,34 @@ impl MapAlly {
             name: None,
             rises_as: None,
             turns_into: None,
+            returns: None,
+            minds_player: false,
         }
+    }
+
+    /// A foe that has become an ally, with the same skills. `None` if it does not fight by the rules.
+    pub(crate) fn once_foe(foe: &Foe) -> Option<Self> {
+        let is = Summoned::new(foe.fighter.clone()?, foe.health, foe.reach).model(foe.model);
+        let is = foe.profession.into_iter().fold(is, Summoned::profession);
+        let is = foe.skills.iter().cloned().fold(is, Summoned::skill);
+        Some(Self::new(is, foe.position).plane(foe.plane))
     }
 
     pub fn plane(mut self, plane: u32) -> Self {
         self.plane = plane;
+        self
+    }
+
+    /// So long after each death it lives again, at the place where it came to the map. With a name only if one of those lives then. Whoever
+    /// went along with the player does so again.
+    pub fn returns(mut self, after: Duration, while_lives: Option<&str>) -> Self {
+        self.returns = Some((after, while_lives.map(Into::into)));
+        self
+    }
+
+    /// When the player talks to it, it goes along, and when the player does so again, it stays where it is then.
+    pub fn minds_player(mut self) -> Self {
+        self.minds_player = true;
         self
     }
 
@@ -1040,6 +1065,8 @@ pub struct SimSkill {
     pub(crate) flies: bool,
     pub(crate) flight: Flight,
     pub(crate) is_easy_to_interrupt: bool,
+    /// It takes so many interruptions until one of them stops it.
+    pub(crate) withstands: u32,
     pub(crate) overcast: u32,
     /// Percent of the health.
     pub(crate) sacrifice: u32,
@@ -1139,6 +1166,7 @@ impl SimSkill {
             flies: false,
             flight: Flight::Usual,
             is_easy_to_interrupt: false,
+            withstands: 1,
             overcast: 0,
             sacrifice: 0,
             attribute: "",
@@ -1318,6 +1346,13 @@ impl SimSkill {
     /// Any hit of an attack interrupts it.
     pub fn is_easy_to_interrupt(mut self) -> Self {
         self.is_easy_to_interrupt = true;
+        self
+    }
+
+    /// Only every so many-th interruption stops it, also if the others were earlier uses.
+    #[must_use]
+    pub fn stopped_by_each(mut self, number: u32) -> Self {
+        self.withstands = number.max(1);
         self
     }
 
@@ -1572,6 +1607,8 @@ pub enum Moves {
     Always,
     /// Only out of places that are damaged again and again.
     OnlyFlees,
+    /// Only on the way that a mission sends it, also while it fights. It goes to nobody.
+    OnlyItsWay,
     Never,
 }
 
@@ -1884,6 +1921,15 @@ impl Foe {
     // https://wiki.guildwars.com/wiki/Passive_foe
     pub fn passive(mut self) -> Self {
         self.is_passive = true;
+        self
+    }
+
+    /// The animal that it has for its skills is not there. They do what they can without one.
+    pub fn without_pet(mut self) -> Self {
+        if let Some(fighter) = &mut self.fighter {
+            fighter.pet = None;
+        }
+        self.skills.retain(|it| it.kind != SkillKind::PetAttack);
         self
     }
 

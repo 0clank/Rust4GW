@@ -504,6 +504,9 @@ impl World {
                     }
                     self.begins_leg(index);
                 }
+                Role::Foe { awake: true, .. } if unit.keeps_to_its_way() => {
+                    self.fights_on_its_way(index);
+                }
                 Role::Foe { awake: true, .. } => self.foe_decision(index),
                 Role::Foe { .. } => {
                     if !self.prepares(index) {
@@ -964,6 +967,29 @@ impl World {
         };
     }
 
+    /// It does what it can do from where it is, and else goes on.
+    // https://wiki.guildwars.com/wiki/Eternal_Grove: the Siege Turtles go to small hills and fire from there. In a recording they stood for
+    // each shot on their way, and went on after it
+    fn fights_on_its_way(&mut self, index: usize) {
+        self.units[index].called_to = None;
+        let before = self.units[index].doing;
+        self.foe_decision(index);
+        let unit = &self.units[index];
+        let aim = unit.doing.aims_at().and_then(|id| self.find(id));
+        let attacks_in_vain = matches!(unit.doing, Doing::Attack(_))
+            && aim.is_none_or(|it| self.units[it].distance_to(unit) > unit.reach);
+        if unit.is_busy(self.now) || unit.doing != Doing::Nothing && !attacks_in_vain {
+            return;
+        }
+        match before {
+            Doing::Walk(_) => self.units[index].doing = before,
+            _ => {
+                self.units[index].doing = Doing::Nothing;
+                self.patrol(index);
+            }
+        }
+    }
+
     /// See [`STOPS`].
     fn stops_on_its_way(&mut self, index: usize) {
         let unit = &self.units[index];
@@ -982,13 +1008,17 @@ impl World {
     /// see [`Self::wake_foes`]. But one that has heard of a fight goes there first, from however far away it was called.
     fn give_up(&mut self, index: usize) {
         let own = &self.units[index];
-        let is_near = |unit: &Unit| {
-            is_followed(unit) && own.fights(unit) && own.distance_to(unit) <= GIVE_UP_RANGE
+        // A Siege Turtle shoots further than that
+        let range = match own.keeps_to_its_way() {
+            true => GIVE_UP_RANGE.max(own.reach_from_here()),
+            false => GIVE_UP_RANGE,
         };
+        let is_near =
+            |unit: &Unit| is_followed(unit) && own.fights(unit) && own.distance_to(unit) <= range;
         let is_in_sight = self.is_in_sight_of_party(own);
         let left = match is_in_sight {
             true => {
-                let near = self.units.near(own.agent.position, GIVE_UP_RANGE);
+                let near = self.units.near(own.agent.position, range);
                 let near = near.map(|(_, unit)| unit).filter(|unit| is_near(unit));
                 near.fold(0, |all, unit| unit.side.and(all))
             }
@@ -2199,6 +2229,7 @@ impl World {
                     self.talking_to = Some(id);
                     self.open_dialog(npc);
                     self.goals.talks_to(&self.units[npc]);
+                    self.minds_player(npc);
                     self.happened(Happened::DialogOpened(id));
                 }
             }
@@ -2769,7 +2800,9 @@ impl World {
         if left <= within {
             return true;
         }
-        if unit.stands_still() && !unit.flees() || unit.rests_until > self.now {
+        let is_on_its_way = unit.keeps_to_its_way() && matches!(unit.doing, Doing::Walk(_));
+        let stands = unit.stands_still() && !is_on_its_way && !unit.flees();
+        if stands || unit.rests_until > self.now {
             return false;
         }
         if index > 0 && self.walk_around(index, to) {

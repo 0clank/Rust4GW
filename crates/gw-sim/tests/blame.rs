@@ -194,6 +194,37 @@ fn healing_tells_how_much_of_it_was_useful() {
     assert_eq!(healed.collect::<Vec<_>>(), [(150.0, 100.0)]);
 }
 
+/// https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove): "only every third interrupt will stop it"
+#[test]
+fn only_every_third_interruption_stops_a_siege_turtle() {
+    let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let nothing = Deed::new(Does::Damage(1, None), To::Target);
+    let own = at_foe(9, SkillKind::Other, [nothing])
+        .activation(Duration::from_secs(20))
+        .stopped_by_each(3);
+    let sim = fight(
+        [at_foe(7, SkillKind::Spell, [stop]).recharge(ms(500))],
+        foe().skill(own),
+    );
+    let stopped = || {
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::Interrupted { skill, .. } if skill.0 == 9))
+            .count()
+    };
+    let began = || {
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == 9))
+    };
+    while !began() {
+        wait(&sim, 100);
+    }
+    for count in [0, 0, 1] {
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        assert_eq!(stopped(), count);
+    }
+}
+
 #[test]
 fn an_interruption_tells_who_stopped_what_with_which_skill() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);

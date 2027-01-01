@@ -58,6 +58,10 @@ impl Summoned {
         self.skills.iter().any(|it| it.aim == Aim::Foe)
     }
 
+    pub fn has_pet(&self) -> bool {
+        self.fighter.pet.is_some()
+    }
+
     /// It cannot bleed, be poisoned or get a disease, and leaves no corpse.
     pub fn not_fleshy(mut self) -> Self {
         self.is_fleshy = false;

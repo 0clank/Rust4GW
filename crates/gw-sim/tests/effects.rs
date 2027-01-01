@@ -910,6 +910,19 @@ fn a_pet_fights_beside_its_master_and_a_pet_attack_counts_once() {
     );
 }
 
+/// https://wiki.guildwars.com/wiki/Luxon_Soldier: those of The Eternal Grove are "accompanied by an Elder Reef Lurker"
+#[test]
+fn an_ally_of_the_map_has_its_pet_beside_it() {
+    let soldier = Summoned::new(unarmed().pet(pet()), 480, 144.0);
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let field = field.ally(MapAlly::new(soldier, Position::new(300.0, 0.0)));
+    let sim = Scenario::new(field.foe(idle(4_000.0)))
+        .player(player([]).fighter(unarmed()))
+        .start();
+    wait(&sim, 1_000);
+    assert_eq!(pets(&sim).len(), 1);
+}
+
 /// https://wiki.guildwars.com/wiki/Pet: its death keeps the master from using skills, and only a skill brings it back.
 #[test]
 fn a_dead_pet_stays_away_until_a_skill_brings_it_back() {

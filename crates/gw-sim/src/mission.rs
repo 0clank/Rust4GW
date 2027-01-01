@@ -131,6 +131,8 @@ pub enum Do {
     Kill(String),
     /// Allies are foes from now on: those with [`crate::MapAlly::turns_into`].
     Turn(String),
+    /// Foes are allies from now on, and stay where they are. They keep their health.
+    Befriend(String),
     /// The whole party and those who go along with it are somewhere else at once. Its spirits and minions stay where they are, and the
     /// minions come after it, or they are gone.
     Bring {
@@ -225,6 +227,8 @@ pub struct Mission {
     pub(crate) leads_to: Option<MapId>,
     /// What lies there from the beginning.
     pub(crate) things: Vec<(Position, u32, Stuff)>,
+    /// Of whom it counts how many live.
+    pub(crate) counted: Vec<String>,
 }
 
 impl Mission {
@@ -246,6 +250,12 @@ impl Mission {
     /// Something with a name lies there, and the player cannot pick it up before a step [frees](Do::Free) it.
     pub fn thing(mut self, at: Position, plane: u32, stuff: Stuff) -> Self {
         self.things.push((at, plane, stuff));
+        self
+    }
+
+    /// How many of them live is known at any time, see [`crate::Happened::StillAlive`]: the reward of some missions goes by it.
+    pub fn counts(mut self, who: impl IntoIterator<Item = String>) -> Self {
+        self.counted.extend(who);
         self
     }
 

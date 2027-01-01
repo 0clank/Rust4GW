@@ -15,8 +15,8 @@ use crate::ground::Place;
 use crate::ms;
 use crate::noted::Noted;
 use crate::scenario::{
-    Answer, Character, Effect, FireKind, Foe, FormFor, Moves, Npc, Shop, SimChest, SimFire,
-    SimSkill,
+    Answer, Character, Effect, FireKind, Foe, FormFor, MapAlly, Moves, Npc, Shop, SimChest,
+    SimFire, SimSkill,
 };
 use crate::sides::Side;
 use crate::summons::Summoned;
@@ -198,6 +198,12 @@ pub(crate) struct Unit {
     pub rises_as: Option<Box<Foe>>,
     /// An ally that will be this foe.
     pub turns_into: Option<Box<Foe>>,
+    /// An ally that lives again after its death, as it came to the map.
+    pub returns_as: Option<Box<MapAlly>>,
+    /// An ally that goes along or stays when the player talks to it.
+    pub minds_player: bool,
+    /// How many interruptions a skill has withstood that takes more than one.
+    pub withstood: u32,
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
@@ -631,6 +637,9 @@ impl Unit {
             is_deathless: false,
             rises_as: None,
             turns_into: None,
+            returns_as: None,
+            minds_player: false,
+            withstood: 0,
             area_hits: Vec::new(),
             flight: None,
             led: None,
@@ -1033,6 +1042,23 @@ impl Unit {
     /// It does not go to those it fights.
     pub fn stands_still(&self) -> bool {
         matches!(&self.role, Role::Foe { kind, .. } if kind.moves != Moves::Always)
+    }
+
+    /// It was there without anybody of the party having called it.
+    pub fn is_ally_of_map(&self) -> bool {
+        matches!(
+            self.role,
+            Role::Summoned {
+                by: None,
+                until: None,
+                ..
+            }
+        )
+    }
+
+    /// It goes on with its way while it fights, and leaves it for nobody.
+    pub fn keeps_to_its_way(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.moves == Moves::OnlyItsWay)
     }
 
     /// The furthest that it can fight from where it stands.

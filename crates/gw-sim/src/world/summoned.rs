@@ -224,6 +224,8 @@ impl World {
             };
             let id = self.new_id();
             let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
+            unit.returns_as = ally.returns.is_some().then(|| Box::new(ally.clone()));
+            unit.minds_player = ally.minds_player;
             unit.agent.plane = ally.plane;
             unit.speed = ally.follows_hurt.or(ally.speed).unwrap_or(unit.speed);
             unit.names[0] = ally.name;
@@ -327,14 +329,6 @@ impl World {
     /// Where the player is that it goes along with, if that one is too far away to go on fighting. Once it has set out it does not fight on
     /// its way either.
     fn is_left_behind(&self, unit: &Unit) -> Option<Position> {
-        let is_of_map = matches!(
-            unit.role,
-            Role::Summoned {
-                by: None,
-                until: None,
-                ..
-            }
-        );
         let Role::Summoned {
             stays: Stays::With(player, far, near),
             ..
@@ -342,7 +336,7 @@ impl World {
         else {
             return None;
         };
-        if !is_of_map || unit.cast.is_some() || unit.free_at > self.now {
+        if !unit.is_ally_of_map() || unit.cast.is_some() || unit.free_at > self.now {
             return None;
         }
         let most = match unit.doing {

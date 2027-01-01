@@ -4,14 +4,14 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::{DialogId, Position, SkillId};
+use gw_core::{AgentId, DialogId, Position, SkillId};
 
 use super::act::follow_distance;
 use super::{Happened, World};
 use crate::fight::Dice;
 use crate::mission::{Do, If, Joining, Member, Mission, Step};
 use crate::ms;
-use crate::scenario::Foe;
+use crate::scenario::{Foe, MapAlly};
 use crate::unit::{Doing, Role, Stays, Unit};
 
 /// How often a mission looks whether something is true by now. In a recording of Unwaking Waters it took less than 0.1 s from the last
@@ -24,6 +24,13 @@ const AHEAD: f32 = 500.0;
 /// So long after its death an infected peasant is an Afflicted. Of 26 in a recording of Vizunah Square the first came after 1.3 s, the
 /// last after 2.7 s.
 const RISES_AFTER: Duration = ms(2_000);
+
+/// A dead ally that comes again.
+struct Fallen {
+    body: AgentId,
+    /// It came with this one.
+    team: Option<Arc<str>>,
+}
 
 /// Where the mission of the current map is.
 #[derive(Default)]
@@ -60,6 +67,10 @@ pub(super) struct Goals {
     rising: Vec<(Duration, Foe)>,
     /// Dead foes that come again, from when on, and how close somebody of the party has to be.
     returning: Vec<(Duration, f32, Foe)>,
+    /// Dead allies that do.
+    allies_returning: Vec<(Duration, MapAlly, Fallen)>,
+    /// How many of those whom the mission counts live.
+    counted: Option<usize>,
     pub is_won: bool,
 }
 
@@ -208,6 +219,8 @@ impl World {
         self.meet(&mission);
         self.rise();
         self.come_back();
+        self.allies_come_back();
+        self.count_living(&mission);
         for (number, step) in mission.steps.iter().enumerate() {
             let is_off = step.unless.as_ref();
             if self.goals.happened[number]
@@ -436,6 +449,7 @@ impl World {
                     self.add_foe(foe);
                 }
             }
+            Do::Befriend(who) => self.befriend(who),
             Do::Bring {
                 to,
                 plane,
@@ -575,6 +589,24 @@ impl World {
     // original locations". https://wiki.guildwars.com/wiki/Nahpui_Quarter has the time, and that these give no experience and no loot
     pub(super) fn returns_later(&mut self, index: usize) {
         let unit = &self.units[index];
+        if let Some(ally) = &unit.returns_as
+            && let Some((after, _)) = ally.returns
+        {
+            let mut ally = (**ally).clone();
+            ally.goes_along = matches!(
+                unit.role,
+                Role::Summoned {
+                    stays: Stays::With(..),
+                    ..
+                }
+            );
+            let fallen = Fallen {
+                body: unit.id(),
+                team: unit.names[1].clone(),
+            };
+            (self.goals.allies_returning).push((self.now + after, ally, fallen));
+            return;
+        }
         let Role::Foe { kind, .. } = &unit.role else {
             return;
         };
@@ -585,6 +617,96 @@ impl World {
             foe.team = unit.names[1].clone();
             foe.has_returned = true;
             (self.goals.returning).push((self.now + after, within, foe));
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Eternal_Grove: a dead Juggernaut revives at its tree if one of the Tree Singers of that tree lives
+    fn allies_come_back(&mut self) {
+        let now = self.now;
+        let due = self
+            .goals
+            .allies_returning
+            .extract_if(.., |(at, ..)| *at <= now);
+        for (_, ally, fallen) in due.collect::<Vec<_>>() {
+            let needs = ally
+                .returns
+                .as_ref()
+                .and_then(|(_, needs)| needs.as_deref());
+            let lives = |name: &str| self.units.iter().any(|it| it.is_up() && it.is_called(name));
+            if needs.is_some_and(|name| !lives(name)) {
+                continue;
+            }
+            self.units.retain(|unit| unit.id() != fallen.body);
+            let count = self.units.len();
+            self.place_allies(vec![ally]);
+            for index in count..self.units.len() {
+                self.units[index].names[1] = fallen.team.clone();
+            }
+        }
+    }
+
+    fn count_living(&mut self, mission: &Mission) {
+        if mission.counted.is_empty() {
+            return;
+        }
+        let is_counted = |unit: &&Unit| {
+            let mut names = mission.counted.iter();
+            !unit.agent.is_dead() && names.any(|name| unit.is_called(name))
+        };
+        let count = self.units.iter().filter(is_counted).count();
+        // Before they have come nobody is missing
+        if self.goals.counted.is_none() && count == 0 || self.goals.counted == Some(count) {
+            return;
+        }
+        self.goals.counted = Some(count);
+        self.happened(Happened::StillAlive(count));
+    }
+
+    /// The player has talked to an ally that goes along or stays as it is told.
+    // https://wiki.guildwars.com/wiki/Eternal_Grove: talking to a Juggernaut lets it follow, and talking to it again lets it defend its spot
+    pub(super) fn minds_player(&mut self, index: usize) {
+        let Some(player) = self.units.first().map(Unit::id) else {
+            return;
+        };
+        let along = self.goes_along_with(player);
+        let unit = &mut self.units[index];
+        if !unit.minds_player {
+            return;
+        }
+        let at = unit.agent.position;
+        if let Role::Summoned { stays, .. } = &mut unit.role {
+            *stays = match stays {
+                Stays::With(..) => Stays::At(at),
+                _ => along,
+            };
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Eternal_Grove: the last Luxons on the hills help against the Afflicted
+    fn befriend(&mut self, who: &str) {
+        let mut new = Vec::new();
+        for unit in self
+            .units
+            .iter()
+            .filter(|it| it.is_up() && it.is_called(who))
+        {
+            if let Role::Foe { kind, .. } = &unit.role
+                && let Some(ally) = MapAlly::once_foe(kind)
+            {
+                let place = (unit.agent.position, unit.agent.plane);
+                new.push((ally, place, unit.health, unit.names.clone()));
+            }
+        }
+        self.units
+            .retain(|unit| !(unit.is_foe() && unit.is_up() && unit.is_called(who)));
+        for (mut ally, (at, plane), health, names) in new {
+            (ally.at, ally.plane) = (at, plane);
+            let count = self.units.len();
+            self.place_allies(vec![ally]);
+            for index in count..self.units.len() {
+                let unit = &mut self.units[index];
+                (unit.health, unit.names) = (health, names.clone());
+            }
         }
     }
 
