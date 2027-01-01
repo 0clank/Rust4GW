@@ -33,7 +33,7 @@ pub(super) const FALL_TIME: Duration = ms(270);
 // https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In 27 recordings other groups
 // took part 6 s after a fight had begun in 82% of 50 cases with up to 500 between the two groups, 77% of 57 at 500 to 750, 49% of 53 at
 // 750 to 1,000, 38% of 45 at 1,000 to 1,250, 20% of 40 at 1,250 to 1,500, 4% of 50 at 1,500 to 1,750 and 2% of 159 at 1,750 to 2,500.
-// Simulated ones came in 86, 78, 46, 34, 11, 9 and 3% with these numbers. Some notice the party themselves or hear it from more than one
+// Simulated ones came in 89, 80, 52, 38, 16, 6 and 4% with these numbers. Some notice the party themselves or hear it from more than one
 const ALERTS: (f32, f32) = (250.0, 700.0);
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
 // In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000

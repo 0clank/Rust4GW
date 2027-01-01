@@ -35,6 +35,10 @@ the number of the next version into the script like `newest`.
 
 Of `crates/gw-simulate/src/lib.rs`, 0.1.0 only goes without the lines that tell the bot where foes are.
 
+On 2027-01-01 the script does not fit any more for 0.1.0, because `pathing/grid.rs` has changed since then. It still works at `d19085fc`. So
+0.1.0 was made from `crates/gw-engine`, `crates/gw-json` and `skills` of there, and the simulated game of today. `crates/gw-simulate` needs four
+small changes for it, because that bot knows no farms in steps and no places of foes.
+
 If it says that changes do not fit, somebody has changed the same lines of the bot later. If that commit only made the bot of 0.2.0
 faster, add it to `faster` in the script. If it only added something that no earlier bot does, such as missions, add it to `later`.
 Otherwise `bot` in the script has to leave that file out.
