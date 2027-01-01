@@ -53,6 +53,10 @@ impl Route {
                     here.points.push(*at);
                     None
                 }
+                ActionKind::Defend(defend) => {
+                    here.points.push(defend.at);
+                    None
+                }
                 ActionKind::Exit { at, map, .. } => {
                     here.points.push(*at);
                     Some(*map)

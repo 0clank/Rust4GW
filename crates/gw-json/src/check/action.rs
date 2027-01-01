@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{Answer, DialogId, Gold, ModelId, Position, SkillId, range};
-use gw_engine::{ItemFilter, MissionFoe, MissionGoal, MissionOpener, MoveOptions};
+use gw_engine::{Defend, Guard, ItemFilter, MissionFoe, MissionGoal, MissionOpener, MoveOptions};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -19,8 +19,9 @@ const COMMON: [&str; 16] = [
     "flag", "unflag", "follow", "walk_to", "kneel",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
-const ONLY_IN_BOTS: [&str; 19] = [
+const ONLY_IN_BOTS: [&str; 20] = [
     "clear",
+    "defend",
     "sweep",
     "enter_mission",
     "mission",
@@ -313,6 +314,37 @@ impl Reader<'_> {
                     until,
                 }
             }
+            "defend" => {
+                let who = self.need(fields, "who", Self::models);
+                let at = self.need(fields, "at", Self::point);
+                let radius = self.maybe(fields, "radius", Self::distance);
+                let guards = self.maybe(fields, "guards", |r, node| {
+                    r.some(node, |r, node| {
+                        let mut fields = r.object(node)?;
+                        let at = r.need(&mut fields, "at", Self::point);
+                        let heroes = r.need(&mut fields, "heroes", |r, node| {
+                            r.some(node, Self::hero_index)
+                        });
+                        r.finish(fields);
+                        Some(Guard {
+                            at: at?,
+                            heroes: heroes?,
+                        })
+                    })
+                });
+                let hunt = self.maybe(fields, "hunt", Self::models);
+                let until = self.maybe(fields, "until", Self::models);
+                let limit = timeout(self, fields, 3_600);
+                ActionKind::Defend(Defend {
+                    who: who?,
+                    at: at?,
+                    radius: radius.unwrap_or(range::SPIRIT),
+                    guards: guards.unwrap_or_default(),
+                    hunt: hunt.unwrap_or_default(),
+                    until: until.unwrap_or_default(),
+                    limit,
+                })
+            }
             // CampaignStoryFlag
             "flag" => {
                 let at = self.need(fields, "at", Self::point);
@@ -585,14 +617,7 @@ impl Reader<'_> {
         });
         let reach = self.maybe(fields, "reach", Self::point);
         let passes_others = self.maybe(fields, "pass_others", Self::flag);
-        let first = self.maybe(fields, "first", |r, node| {
-            r.some(node, |r, node| {
-                let mut fields = r.object(node)?;
-                let model = r.need(&mut fields, "model", Self::model);
-                r.finish(fields);
-                model
-            })
-        });
+        let first = self.maybe(fields, "first", Self::models);
         let guarded = self.maybe(fields, "guard", |r, node| {
             let mut fields = r.object(node)?;
             let model = r.need(&mut fields, "model", Self::model);
@@ -642,6 +667,16 @@ impl Reader<'_> {
         let at = self.maybe(&mut fields, "at", Self::point);
         self.finish(fields);
         Some((model?, at))
+    }
+
+    /// `[{"model": 3129}]`
+    fn models(&mut self, node: Node) -> Option<Vec<ModelId>> {
+        self.some(node, |r, node| {
+            let mut fields = r.object(node)?;
+            let model = r.need(&mut fields, "model", Self::model);
+            r.finish(fields);
+            model
+        })
     }
 
     fn heroes(&mut self, node: Node) -> Option<Heroes> {

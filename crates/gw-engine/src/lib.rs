@@ -55,8 +55,8 @@ pub use targets::Leash;
 pub use together::{Following, follow, gather};
 pub use trade_town::TradeTown;
 pub use walker::{
-    Follow, GoOptions, GolemBomb, Hold, ItemFilter, Journey, KegBoss, MissionFoe, MissionGoal,
-    MissionOpener, Sweep, Walker,
+    Defend, Follow, GoOptions, GolemBomb, Guard, Hold, ItemFilter, Journey, KegBoss, MissionFoe,
+    MissionGoal, MissionOpener, Sweep, Walker,
 };
 
 /// How a walk or a fight ended without failing.

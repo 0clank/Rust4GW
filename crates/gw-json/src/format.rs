@@ -8,7 +8,7 @@ use gw_core::{
     Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
 use gw_data::{Hero, TitleId};
-use gw_engine::{ItemFilter, MissionGoal};
+use gw_engine::{Defend, ItemFilter, MissionGoal};
 
 use crate::equipment::Equipment;
 use crate::template::Template;
@@ -456,6 +456,8 @@ pub enum ActionKind {
         map: MapId,
         timeout: Duration,
     },
+    /// Keep others alive who stay in one place, while foes come from several sides.
+    Defend(Defend),
     /// Play a mission by its goals.
     Mission {
         goals: Vec<MissionGoal>,
@@ -550,6 +552,7 @@ impl ActionKind {
             Self::Drop => "drop",
             Self::Wait { .. } => "wait",
             Self::Hold { .. } => "hold",
+            Self::Defend(_) => "defend",
             Self::Flag { .. } => "flag",
             Self::Unflag { .. } => "unflag",
             Self::Kneel => "kneel",

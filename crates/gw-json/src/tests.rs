@@ -3,8 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use gw_core::{Answer, DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
-use gw_engine::{ItemFilter, MissionOpener};
+use gw_core::{
+    Answer, DialogId, HeroId, HeroIndex, MapId, ModelId, Position, Profession, SkillSlot, range,
+};
+use gw_engine::{Defend, Guard, ItemFilter, MissionOpener};
 
 use crate::format::*;
 use crate::{File, Mistake, read_file, read_text};
@@ -211,6 +213,39 @@ fn a_place_can_be_held_until_somebody_comes_and_a_bell_rung_twice() {
         times: 2,
     };
     assert_eq!(action.kind, expected);
+}
+
+#[test]
+fn others_can_be_defended_with_heroes_at_flags() {
+    let defend = |keys: &str| {
+        let text = format!(r#"{{"do": "defend", "who": [{{"model": 3429}}], "at": [1, 2]{keys}}}"#);
+        read_action(&bot_with_action(&text)).kind
+    };
+    let plain = Defend {
+        who: vec![ModelId(3429)],
+        at: Position::new(1.0, 2.0),
+        radius: range::SPIRIT,
+        guards: Vec::new(),
+        hunt: Vec::new(),
+        until: Vec::new(),
+        limit: Duration::from_secs(3_600),
+    };
+    assert_eq!(defend(""), ActionKind::Defend(plain.clone()));
+    let all = r#", "radius": 1800, "guards": [{"at": [3, 4], "heroes": [1, 5]}], "hunt": [{"model": 3619}], "until": [{"model": 3905}],
+        "seconds": 90"#;
+    let guard = Guard {
+        at: Position::new(3.0, 4.0),
+        heroes: [1, 5].map(|it| HeroIndex::new(it).unwrap()).to_vec(),
+    };
+    let expected = Defend {
+        radius: 1_800.0,
+        guards: vec![guard],
+        hunt: vec![ModelId(3619)],
+        until: vec![ModelId(3905)],
+        limit: Duration::from_secs(90),
+        ..plain
+    };
+    assert_eq!(defend(all), ActionKind::Defend(expected));
 }
 
 #[test]

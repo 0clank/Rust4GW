@@ -78,6 +78,10 @@ fn places(action: &Action) -> Vec<Position> {
         | ActionKind::Hold { at, .. }
         | ActionKind::Flag { at, .. }
         | ActionKind::Follow { until: at, .. } => vec![*at],
+        ActionKind::Defend(defend) => {
+            let guards = defend.guards.iter().map(|it| it.at);
+            std::iter::once(defend.at).chain(guards).collect()
+        }
         ActionKind::Mission { goals, .. } => {
             let places = goals
                 .iter()

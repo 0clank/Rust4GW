@@ -1,6 +1,7 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
 mod course;
+mod defend;
 mod fire;
 mod journey;
 mod mission;
@@ -15,6 +16,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use defend::{Defend, Guard};
 pub use journey::Journey;
 pub use mission::{MissionFoe, MissionGoal, MissionOpener};
 pub use special::{GolemBomb, KegBoss};

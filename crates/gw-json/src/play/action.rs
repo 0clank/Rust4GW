@@ -16,8 +16,9 @@ use gw_core::{
     Command, Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet,
 };
 use gw_engine::{
-    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, ItemFilter, KegBoss, MoveOptions,
-    Purchase, Sweep, Talked, buy_material, is_defeated_alive, kill_foes, move_to, walk_and_fight,
+    Defend, Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, ItemFilter, KegBoss,
+    MoveOptions, Purchase, Sweep, Talked, buy_material, is_defeated_alive, kill_foes, move_to,
+    walk_and_fight,
 };
 
 use super::farm::Later;
@@ -84,6 +85,16 @@ impl Stage<'_> {
                     limit: self.at_most(*timeout),
                 };
                 return self.walker_for(&action.fight)?.hold(session, &hold);
+            }
+            ActionKind::Defend(defend) => {
+                let mut defend = Defend {
+                    limit: self.at_most(defend.limit),
+                    ..defend.clone()
+                };
+                for guard in &mut defend.guards {
+                    guard.heroes = self.heroes_there(&guard.heroes)?;
+                }
+                return self.walker_for(&action.fight)?.defend(session, &defend);
             }
             ActionKind::Follow {
                 model,
