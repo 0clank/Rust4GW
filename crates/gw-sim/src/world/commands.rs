@@ -45,6 +45,7 @@ impl World {
                 player.doing = Doing::Walk(to);
                 self.is_blocked = false;
                 self.attacked = None;
+                self.player_goes_to_the_lowest_ground(to);
             }
             Command::CancelAction => {
                 self.gives_up_skill();

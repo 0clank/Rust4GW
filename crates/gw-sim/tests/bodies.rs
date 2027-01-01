@@ -247,8 +247,11 @@ fn whoever_goes_along_follows_the_player_onto_a_bridge_and_not_below_it() {
 /// while the player was on the bridge, and let it die alone.
 #[test]
 fn heroes_go_with_the_player_onto_a_bridge_and_not_below_it() {
-    let ground = Ground::drawn(&["####################", "#", "####################"])
-        .plane(&[".............###", ".............###", ""])
+    let street = "####################";
+    let bridge = ".............###";
+    // The player is sent to the far side of the street, because a point above the street would mean the street
+    let ground = Ground::drawn(&["", street, "#", street])
+        .plane(&[bridge, bridge, bridge, ""])
         .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)));
     let map = Map::explorable(MapId(1), at(2_900.0, 50.0)).ground(ground);
     let hero = || Character::new().fighter(Fighter::new(20));
@@ -259,7 +262,7 @@ fn heroes_go_with_the_player_onto_a_bridge_and_not_below_it() {
     let sim = scenario.start();
     let session = Session::new(&sim, Control::new(), 1, |_| {});
     for _ in 0..10 {
-        nearest(&sim, at(2_900.0, 550.0), 500, None);
+        nearest(&sim, at(2_900.0, 650.0), 500, None);
         for hero in session.party().unwrap().heroes {
             let hero = session.agent(hero.agent.unwrap()).unwrap().unwrap();
             let away = sim.world(player).distance_to(hero.position);
@@ -269,4 +272,23 @@ fn heroes_go_with_the_player_onto_a_bridge_and_not_below_it() {
         }
     }
     assert_eq!(session.player().unwrap().plane, 1);
+}
+
+/// In Nahpui Quarter a way past a corner of the bridge near -8140, 6390 led one unit beside its edge. From there the player fell down to
+/// the ground below, and fought there without its party.
+#[test]
+fn nobody_falls_through_the_edge_of_a_bridge() {
+    let street = "####################";
+    let bridge = ".............###";
+    let ground = Ground::drawn(&["", street, "#", street])
+        .plane(&[bridge, bridge, bridge, ""])
+        .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)));
+    // From the street to the player it is a way of more than 5,000
+    let map = Map::explorable(MapId(1), at(2_900.0, 150.0)).ground(ground);
+    let foe = Foe::at(2_599.0, 500.0).plane(1).fighter(Fighter::new(20));
+    let sim = Scenario::new(map.foe(foe)).player(Character::new()).start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.sleep(ms(4_000)).unwrap();
+    let foe = sim.world(|world| world.foes()[0].position);
+    assert!(foe.distance_to(sim.world(player)) < 200.0, "{foe:?}");
 }

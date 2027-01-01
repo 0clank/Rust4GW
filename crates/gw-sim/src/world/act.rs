@@ -95,12 +95,15 @@ const BLIND: SkillId = SkillId(479);
 const FOLLOW_RANGE: f32 = 100.0;
 /// Somebody looks for a new way when the old one does not lead to the goal any more, and not more often than after this time.
 const LOOK_AGAIN: Duration = ms(500);
-/// The player goes no longer way than this around walls by itself. The wiki names no limit, so this is assumed. Without one, a point
-/// below a bridge made it walk 14,000 away from its party.
-const LONGEST_WAY_AROUND: f32 = range::COMPASS;
-/// To a point further away than that, the way can be this much longer than the straight line. In six recordings of the bot Mantids the
-/// player went around two corners to a point 6,620 away with a single target, and never stopped. The factor is assumed too.
+/// The player goes no longer way than this around walls by itself, except to a point that is far away. The wiki names no limit. In the
+/// recordings it set out on a way of 10,400 in Arborstone, and of 7,100 for a skill in Raisu Palace, but in Bukdek Byway it stood still
+/// for seven seconds when a skill would have taken one of 15,200. So the limit is assumed to be between them.
+const LONGEST_WAY_AROUND: f32 = 12_500.0;
+/// To a point further away than that, the way can be this much longer than the straight line. This is assumed too.
 const LONGER_THAN_STRAIGHT: f32 = 1.5;
+/// A way past a corner can lead a little beside the edge of a bridge. Whoever is so near to it is still on it, and not on the ground
+/// below.
+const ON_THE_EDGE: f32 = 10.0;
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -2848,6 +2851,35 @@ impl World {
         way.is_some_and(|way| way.to == to && !way.points.is_empty())
     }
 
+    /// A command to walk to a point does not name its plane. Where ground lies below a bridge, the game leads the player to the lower
+    /// one, even if that is a long way. The wiki does not know it. In the recording of Arborstone from 2027-01-01 the player stood on the
+    /// bridge near 8200, 5800, was sent 1,500 further along it, turned round and walked 6,000 towards the ground below, which is a way
+    /// of 10,400. In that of Sunqua Vale it did so at the bridge near -8500, 4400.
+    pub(super) fn player_goes_to_the_lowest_ground(&mut self, to: Position) {
+        if self.is_player_on_its_way(to) {
+            return;
+        }
+        if let Some(way) = self.way_below(to) {
+            self.units[0].way = Some(way);
+        }
+    }
+
+    /// The way of the player to the ground below a bridge, if it does not get there in a straight line.
+    fn way_below(&self, to: Position) -> Option<Way> {
+        let ground = self.here()?.ground.as_ref()?;
+        ground.find(to, |piece| piece.plane != 0)?;
+        ground.find(to, |piece| piece.plane == 0)?;
+        let player = &self.units[0].agent;
+        let start = ground.nearest(player.position, Some(player.plane))?;
+        let end = ground.straight_towards(start, to);
+        let is_straight = end.at == to && ground.plane_of(end.piece) == 0;
+        if is_straight || !ground.shows_ways() {
+            return None;
+        }
+        self.look_for_way(0, to)
+            .filter(|way| !way.points.is_empty() && is_short_enough(way, player.position))
+    }
+
     /// Whether the player stands where the ground is nearest to this point, which is off the ground. It gets no nearer then.
     fn is_player_at_the_end(&mut self, to: Position) -> bool {
         let at = self.units[0].agent.position;
@@ -2989,14 +3021,15 @@ impl World {
         let agent = &self.units[index].agent;
         let start = ground
             .nearest(agent.position, Some(agent.plane))
-            .filter(|place| ground.is_on(place.piece, agent.position))
+            .filter(|place| place.at.distance_to(agent.position) <= ON_THE_EDGE)
             .or_else(|| ground.nearest(agent.position, None))?;
         if start.at.distance_to(agent.position) > OFF_THE_GROUND {
             return None;
         }
-        // Planes lie over each other: whoever stands there says which one it is
+        // Planes lie over each other: whoever stands there says which one it is, but not if the player only goes to that point
         let mut others = self.units.near(to, 0.0).map(|(_, unit)| &unit.agent);
-        let there = others.find(|other| other.position == to);
+        let is_just_a_point = index == 0 && matches!(self.units[0].doing, Doing::Walk(_));
+        let there = others.find(|other| !is_just_a_point && other.position == to);
         // Where nobody stands, a hero wants to be beside the player, and a minion or somebody who goes along beside whom it follows
         let leader = match (&self.units[index].role, &self.units[index].minion) {
             (Role::Hero { .. }, _) => self.units.first(),

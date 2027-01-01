@@ -957,21 +957,53 @@ fn the_player_walks_around_walls_if_there_is_a_way() {
     assert!(is_blocked());
 }
 
-/// A point below a bridge can be near and still take a way across half of the map.
+/// In the recording of Arborstone the player set out on a way of 10,400 to a point only 1,500 away. In Bukdek Byway it stood still for
+/// seven seconds instead of taking one of 15,200 to a foe 2,000 away.
 #[test]
-fn the_player_does_not_walk_far_away_to_get_around_a_wall() {
-    // The gap is 5,000 away, so the way is 10,000
-    let wall = format!("{}#", ".".repeat(25));
-    let open = "#".repeat(26);
-    let ground = Ground::drawn(&[&open, &wall, &open]);
-    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
-    let sim = Scenario::new(map).start();
-    let (end, _) = go(&sim, 100.0, 500.0);
-    assert!(end.distance_to(at(100.0, 200.0)) <= 10.0, "{end:?}");
+fn the_player_walks_far_around_a_wall_but_not_any_way() {
+    // The gap is at the far end of the wall, and the way is twice as long as that
+    let goes_around = |squares: usize| {
+        let wall = format!("{}#", ".".repeat(squares - 1));
+        let open = "#".repeat(squares);
+        let ground = Ground::drawn(&[&open, &wall, &open]);
+        let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+        let sim = Scenario::new(map).start();
+        go(&sim, 100.0, 500.0);
+        play(&sim).sleep(ms(30_000)).unwrap();
+        let end = play(&sim).player().unwrap().position;
+        let stays = end.distance_to(at(100.0, 200.0)) <= 10.0;
+        let arrives = end.distance_to(at(100.0, 500.0)) <= 1.0;
+        assert!(stays || arrives, "{end:?}");
+        arrives
+    };
+    assert!(goes_around(26));
+    assert!(!goes_around(76));
 }
 
-/// The bot Mantids goes 6,620 far to one point like this, around two corners. The way is longer than the 5,000 that the player goes for a
-/// near point, but little longer than the straight line.
+/// The bridge near 8200, 4300 in Arborstone: the player stood on it and was sent further along it, to a point with ground below. It
+/// turned round and went down there.
+#[test]
+fn a_point_below_a_bridge_is_meant_if_a_bridge_lies_over_it() {
+    // The bridge goes up over a street. Beside it a slope leads down to the street
+    let ground = Ground::drawn(&["####", "...#", "####", "...#", "####"])
+        .plane(&["....", "#...", "#...", "#...", "...."])
+        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)))
+        .joined((0, at(100.0, 850.0)), (1, at(100.0, 750.0)));
+    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+    let sim = Scenario::new(map).start();
+    let goes_to = |y, plane| {
+        let (end, on) = go(&sim, 100.0, y);
+        assert!(end.distance_to(at(100.0, y)) <= 1.0, "{end:?}");
+        assert_eq!(on, plane, "{y}");
+    };
+    // Nothing lies below its ends
+    goes_to(300.0, 1);
+    goes_to(500.0, 0);
+    goes_to(700.0, 1);
+    goes_to(900.0, 0);
+}
+
+/// The bot Mantids goes 6,620 far to one point like this, around two corners.
 #[test]
 fn the_player_goes_a_long_way_around_walls_to_a_point_that_is_far_away() {
     // The gap is 700 beside the player, and the point 4,200 above it. The way that it finds is 5,400 long
