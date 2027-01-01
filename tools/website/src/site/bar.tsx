@@ -29,6 +29,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "nicholas-the-traveler": "gift",
   leaderboard: "podium",
   tournament: "swords",
+  puzzles: "puzzle",
   cinema: "play",
   routes: "flag",
   teams: "star",

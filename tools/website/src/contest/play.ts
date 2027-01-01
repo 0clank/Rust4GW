@@ -43,7 +43,7 @@ export async function playContest(
   game: Game,
   contest: Setting & Pick<Contest, "outcomeOf">,
   team: Team,
-  hear: { played: (run: Played) => void; line?: (line: Line) => void },
+  hear: { played: (run: Played, whole: Run) => void; line?: (line: Line) => void },
   signal: AbortSignal,
 ): Promise<Entering> {
   const { id, seeds } = contest;
@@ -53,7 +53,7 @@ export async function playContest(
   const run = (it: Run) => {
     const played = { seed: it.seed, ...contest.outcomeOf(it) };
     runs.push(played);
-    hear.played(played);
+    hear.played(played, it);
   };
   const version = await playSeeds(contest, party, seeds, { run, ...(hear.line ? { line: hear.line } : {}) }, signal);
   return { contest: id, version, team: own, party, runs };

@@ -46,6 +46,7 @@ const ALL = [
       { key: "nicholas-the-traveler", name: "Nicholas the Traveler", what: "What he wants this week, where to farm it, and the way to him" },
       { key: "leaderboard", name: "Leaderboard", what: "The best teams overall, on each map and in each mission" },
       { key: "tournament", name: "Weekly tournament", what: "Enter your best team, and watch the best eight in the finals" },
+      { key: "puzzles", name: "Puzzle fights", what: "One boss, one odd rule: who beats it fastest?" },
       { key: "cinema", name: "Cinema", what: "Watch simulated fights in 3D, of the best teams or of yours" },
       { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },
       { key: "teams", name: "Teams", what: "Whole teams of other players, and whether they work in the game" },

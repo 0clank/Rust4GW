@@ -4,10 +4,11 @@ import type { Game } from "../src/build-editor/numbers.ts";
 import type { Contest } from "../src/contest/contest.ts";
 import { checkEntry, checksOf, type Kind, type PlayIn } from "./contests.ts";
 import { thaw, type Source } from "./frozen.ts";
+import { PUZZLE_FIGHTS } from "./puzzles.ts";
 import type { Store } from "./store/open.ts";
 import { TOURNAMENTS } from "./tournament.ts";
 
-export const KINDS: readonly Kind[] = [TOURNAMENTS];
+export const KINDS: readonly Kind[] = [TOURNAMENTS, PUZZLE_FIGHTS];
 
 /** The contest with this id. */
 export async function contestWith(store: Store, id: string): Promise<Contest | null> {

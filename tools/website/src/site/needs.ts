@@ -24,6 +24,7 @@ export const STEPS = {
   trips: "Our farms and those of players",
   today: "Quests of the day",
   tours: "What is known of each mission",
+  puzzles: "Bosses and their rules",
   nick: "What Nicholas wants in each week",
 };
 export type Step = keyof typeof STEPS;
@@ -44,6 +45,7 @@ export const NEEDS = {
   "nicholas-the-traveler": ["nick"],
   leaderboard: ["maps", "facts"],
   tournament: ["maps", "facts"],
+  puzzles: ["puzzles", "facts", "teams"],
   cinema: ["facts"],
   routes: ["maps"],
   teams: ["maps"],
