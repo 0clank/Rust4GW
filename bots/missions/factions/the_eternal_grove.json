@@ -4,7 +4,35 @@
 	"name": "The Eternal Grove",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 9},
-	"description": "For the Kurzicks: protect the tree singers from the Luxons and the 12 groups of afflicted. The more of the 12 singers live, the better the reward.",
+	"description": "For the Kurzicks: protect the 12 Tree Singers from the Luxons and then from five waves of Afflicted. The master's reward needs all 12 alive, and the time does not matter. Heroes 1, 4, 5 and 6 guard the northern gate: put a minion master, a healer, a Ritualist with Soul Twisting and somebody who stops spells there. The others fight beside you at the southern gate and go with you to the Siege Turtles. During the Afflicted heroes 6 and 7 stay in the middle.",
 	"start": "THE_ETERNAL_GROVE",
-	"planned": true
+	"duration": 18,
+	"actions": [
+		{"do": "enter_mission", "map": "THE_ETERNAL_GROVE"},
+		{
+			"do": "defend",
+			"here": "THE_ETERNAL_GROVE",
+			"note": "Both gates against the Luxons, and out to the Siege Turtles on the hills",
+			"who": [{"model": 3429}],
+			"at": [7200, 6600],
+			"radius": 1800,
+			"guards": [{"at": [7250, 9050], "heroes": [1, 4, 5, 6]}],
+			"hunt": [{"model": 3619}],
+			"until": [
+				{"model": 3884}, {"model": 3905}, {"model": 3869}, {"model": 3877}, {"model": 3912},
+				{"model": 3898}, {"model": 3891}, {"model": 3858}, {"model": 3853}, {"model": 3860}
+			],
+			"seconds": 1500
+		},
+		{
+			"do": "defend",
+			"note": "All together in the middle against the Afflicted, who come through both gates",
+			"who": [{"model": 3429}],
+			"at": [7100, 7600],
+			"radius": 1800,
+			"guards": [{"at": [7500, 7900], "heroes": [6, 7]}],
+			"seconds": 1500
+		},
+		{"do": "wait_map", "map": "VASBURG_ARMORY"}
+	]
 }

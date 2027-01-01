@@ -1,0 +1,848 @@
+{
+	"map": 222,
+	"name": "The Eternal Grove",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Eternal_Grove: the goals, that the mission is only lost when all Tree Singers are dead, that the reward goes by how many of the 12 live (12 for the master's, 6 for the expert's) and not by the time, the order of the six Siege Turtles (west, south, north, south, north, west), that the last ones in the west begin the cutscene and bring the Afflicted, that Luxons who are left on the hills then help, that Mhenlo and Danika may die, and that Juggernauts follow or stay when the player talks to them and live again at their tree while one of its Tree Singers does",
+		"https://wiki.guildwars.com/wiki/Aura_of_the_Grove, https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove), https://wiki.guildwars.com/wiki/Luxon_Soldier and https://wiki.guildwars.com/wiki/Tree_Singer: everybody is 25% faster in the grove, what the Siege Turtles do and that only every third interruption stops them, that the Luxon Soldiers have a pet, and that the Tree Singers only use Death Nova",
+		"Recording of 2027-01-01, 13:26, in hard mode, won after 16:36 with 8 Tree Singers alive: where everybody is, when each group comes, who is in it, which way it goes and how fast, and the cutscene. `passed` is the time of the recording and 4.6 s, because the recording began that long after the map had loaded",
+		"The same recording: the Afflicted came 35, 77, 195, 293 and 394 s after the cutscene, the second time before the first ones were dead. So they are taken to come by the clock. They were first seen about 5,000 from the party and may have come from further away",
+		"The same recording: the Rangers of the Luxons had no pet and only used Heal as One, and the Siege Turtles began to shoot as soon as a Tree Singer was 2,920 away. Two of their 12 shots were for a spirit, although the wiki says that they do not attack spirits",
+		"Here the recording and the wiki differ, and the wiki counts: in the recording Leiber and Berta both lived again at the northern tree",
+		"The same recording: the health of the Tree Singers, of Danika and of the Juggernauts. That of Mhenlo is the one of Tahnnakai Temple. His ranks are those of Factions, and Danika has the same as a guess. The Kurzick soldiers have the skills that they used",
+		"Guesses, because neither tells it: nobody saw the second northern Siege Turtle on its way, so it comes the same way as the first one and is on its hill at the recorded time. The three Luxons that came in from the south at 4:25 and killed three Tree Singers are taken to have come at 4:10 from the place of the other southern groups. Normal mode has the same groups at the same times"
+	],
+	"start": [10343, 7645],
+	"leads_to": 130,
+	"lives": {"who": ["a Tree Singer of the western tree", "a Tree Singer of the southern tree", "a Tree Singer of the northern tree"], "master": 12, "expert": 6},
+	"bot": "bots/missions/factions/the_eternal_grove.json",
+	"only_teams": true,
+	"teams_have_rivals": true,
+	"foes": [
+		{"name": "the first western Siege Turtle", "keeps_to_its_way": true},
+		{"name": "the first northern Siege Turtle", "keeps_to_its_way": true},
+		{"name": "the first southern Siege Turtle", "keeps_to_its_way": true},
+		{"name": "the second southern Siege Turtle", "keeps_to_its_way": true},
+		{"name": "the second northern Siege Turtle", "keeps_to_its_way": true},
+		{"name": "the second western Siege Turtle", "keeps_to_its_way": true},
+		{"name": "Luxon Ranger", "without_pet": true}
+	],
+	"allies": [
+		{"name": "a Tree Singer of the western tree", "model": 3429, "at": [6900, 7710], "within": 500, "health_in_hard_mode": 720},
+		{"name": "a Tree Singer of the southern tree", "model": 3429, "at": [8860, 6030], "within": 500, "health_in_hard_mode": 720},
+		{"name": "a Tree Singer of the northern tree", "model": 3429, "at": [8990, 9710], "within": 500, "health_in_hard_mode": 720},
+		{
+			"name": "Elite Juggernaut Klaus",
+			"minds_player": true,
+			"health_in_hard_mode": 1280,
+			"returns": {"after": 5, "while_lives": "a Tree Singer of the southern tree"},
+			"fights": {"model": 3419, "level": 28, "profession": "warrior", "at": [8865, 6415, 2], "skills": ["Aura of the Juggernaut", "Juggernaut Toss", "Stun Immunity"]}
+		},
+		{
+			"name": "Elite Juggernaut Leiber",
+			"minds_player": true,
+			"health_in_hard_mode": 1280,
+			"returns": {"after": 5, "while_lives": "a Tree Singer of the western tree"},
+			"fights": {"model": 3419, "level": 28, "profession": "warrior", "at": [7282, 7671, 1], "skills": ["Aura of the Juggernaut", "Juggernaut Toss", "Stun Immunity"]}
+		},
+		{
+			"name": "Elite Juggernaut Berta",
+			"minds_player": true,
+			"health_in_hard_mode": 1280,
+			"returns": {"after": 5, "while_lives": "a Tree Singer of the northern tree"},
+			"fights": {"model": 3419, "level": 28, "profession": "warrior", "at": [8996, 9316, 3], "skills": ["Aura of the Juggernaut", "Juggernaut Toss", "Stun Immunity"]}
+		},
+		{
+			"name": "Danika",
+			"follows_hurt": 288,
+			"health_in_hard_mode": 720,
+			"fights": {
+				"model": 3466,
+				"level": 20,
+				"profession": "monk",
+				"at": [8899, 7802],
+				"ranks": {"Divine Favor": 15, "Healing Prayers": 15},
+				"ranks_in_hard_mode": {"Healing Prayers": 20},
+				"skills": ["Orison of Healing", "Word of Healing", "Healing Breeze", "Healing Touch", "Purge Signet"]
+			}
+		},
+		{
+			"name": "Brother Mhenlo",
+			"follows_hurt": 250,
+			"health_in_hard_mode": 840,
+			"fights": {
+				"model": 3267,
+				"level": 20,
+				"profession": "monk",
+				"at": [9946, 6772],
+				"ranks": {"Divine Favor": 15, "Healing Prayers": 15},
+				"ranks_in_hard_mode": {"Healing Prayers": 20},
+				"skills": ["Orison of Healing", "Heal Other", "Healing Breeze", "Word of Healing"]
+			}
+		},
+		{"name": "Baron Mirek Vasburg", "never_fights": true, "fights": {"model": 3467, "level": 20, "profession": "monk", "at": [8898, 7542], "skills": []}},
+		{"name": "the Kurzick Mesmer", "fights": {"model": 3428, "level": 20, "profession": "mesmer", "at": [6568, 7946], "skills": ["Mind Wrack", "Feedback"]}},
+		{
+			"name": "the Kurzick Necromancer",
+			"fights": {"model": 3429, "level": 20, "profession": "necromancer", "at": [6394, 7915], "skills": ["Reckless Haste", "Defile Enchantments"]}
+		}
+	],
+	"people": [
+		{"name": "Redemptor Klaus", "model": 3044, "at": [9176, 7334], "speed": 288},
+		{"name": "Redemptor Leiber", "model": 3044, "at": [9165, 7606], "speed": 288},
+		{"name": "Redemptor Berta", "model": 3045, "at": [9178, 7911], "speed": 288}
+	],
+	"teams": [
+		{"name": "Luxon Warriors for the south gate", "foes": [{"model": 3625, "level": 26, "at": [2421, 7430]}, {"model": 3625, "level": 26, "at": [2408, 7564]}]},
+		{
+			"name": "Luxon Warriors for the north gate",
+			"foes": [{"model": 3625, "level": 26, "at": [2417, 7414]}, {"model": 3625, "level": 26, "at": [2340, 7355]}, {"model": 3625, "level": 26, "at": [2344, 7436]}]
+		},
+		{"name": "the first western Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [1343, 6125], "name": "the first western Siege Turtle"}]},
+		{
+			"name": "the Rangers of the first western Siege Turtle",
+			"foes": [
+				{"model": 3626, "level": 26, "at": [1255, 6122]},
+				{"model": 3626, "level": 26, "at": [1140, 6191]},
+				{"model": 3626, "level": 26, "at": [1115, 5795]},
+				{"model": 3626, "level": 26, "at": [1137, 6062]}
+			]
+		},
+		{"name": "Luxon Warriors from the north", "foes": [{"model": 3625, "level": 26, "at": [886, 11507]}, {"model": 3625, "level": 26, "at": [792, 11360]}]},
+		{"name": "Luxon Rangers from the north", "foes": [{"model": 3626, "level": 26, "at": [1103, 11052]}, {"model": 3626, "level": 26, "at": [1162, 11273]}]},
+		{"name": "the first northern Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [1343, 11300], "name": "the first northern Siege Turtle"}]},
+		{
+			"name": "the Rangers of the first northern Siege Turtle",
+			"foes": [{"model": 3626, "level": 26, "at": [1189, 11310]}, {"model": 3626, "level": 26, "at": [1446, 11599]}, {"model": 3626, "level": 26, "at": [1259, 11456]}]
+		},
+		{"name": "a Luxon Warrior around the west", "foes": [{"model": 3625, "level": 26, "at": [5442, 5378]}]},
+		{"name": "Luxon Rangers for the south gate", "foes": [{"model": 3626, "level": 26, "at": [5982, 4561]}, {"model": 3626, "level": 26, "at": [5947, 4577]}]},
+		{"name": "the first southern Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [7849, 2155], "name": "the first southern Siege Turtle"}]},
+		{
+			"name": "the Rangers of the first southern Siege Turtle",
+			"foes": [{"model": 3626, "level": 26, "at": [7648, 2660]}, {"model": 3626, "level": 26, "at": [7731, 2529]}, {"model": 3626, "level": 26, "at": [7626, 2461]}]
+		},
+		{"name": "Luxon Elementalists from the north", "foes": [{"model": 3623, "level": 26, "at": [1767, 11744]}, {"model": 3623, "level": 26, "at": [2284, 12285]}]},
+		{"name": "a Luxon Ranger from the north", "foes": [{"model": 3626, "level": 26, "at": [1932, 12013]}]},
+		{
+			"name": "Luxon Elementalists from the south",
+			"foes": [{"model": 3623, "level": 26, "at": [7650, 2530]}, {"model": 3623, "level": 26, "at": [7731, 2400]}, {"model": 3625, "level": 26, "at": [7600, 2660]}]
+		},
+		{"name": "Luxon Rangers around the west", "foes": [{"model": 3626, "level": 26, "at": [5467, 4543]}, {"model": 3626, "level": 26, "at": [5412, 4506]}]},
+		{"name": "Luxon Warriors from the west", "foes": [{"model": 3625, "level": 26, "at": [3475, 7974]}, {"model": 3625, "level": 26, "at": [3523, 8134]}]},
+		{"name": "Luxon Rangers from the west", "foes": [{"model": 3626, "level": 26, "at": [2658, 7622]}, {"model": 3626, "level": 26, "at": [2642, 7519]}]},
+		{"name": "the second southern Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [7690, 2830], "name": "the second southern Siege Turtle"}]},
+		{
+			"name": "the Rangers of the second southern Siege Turtle",
+			"foes": [{"model": 3626, "level": 26, "at": [7818, 3100]}, {"model": 3626, "level": 26, "at": [7766, 3000]}, {"model": 3626, "level": 26, "at": [7799, 2950]}]
+		},
+		{"name": "the second northern Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [1343, 11300], "name": "the second northern Siege Turtle"}]},
+		{
+			"name": "the Rangers of the second northern Siege Turtle",
+			"foes": [{"model": 3626, "level": 26, "at": [1189, 11310]}, {"model": 3626, "level": 26, "at": [1446, 11599]}, {"model": 3626, "level": 26, "at": [1259, 11456]}]
+		},
+		{
+			"name": "the last Luxons of the south",
+			"foes": [{"model": 3625, "level": 26, "at": [6422, 4675]}, {"model": 3626, "level": 26, "at": [6525, 3837]}, {"model": 3623, "level": 26, "at": [6541, 3827]}]
+		},
+		{"name": "the second western Siege Turtle", "foes": [{"model": 3619, "level": 26, "at": [2306, 7442], "name": "the second western Siege Turtle"}]},
+		{
+			"name": "the Rangers of the second western Siege Turtle",
+			"foes": [{"model": 3626, "level": 26, "at": [2280, 7321]}, {"model": 3626, "level": 26, "at": [2275, 7391]}]
+		},
+		{
+			"name": "Afflicted 1: north",
+			"foes": [
+				{"model": 3877, "level": 26, "at": [2672, 7835]},
+				{"model": 3905, "level": 26, "at": [2693, 7843]},
+				{"model": 3869, "level": 26, "at": [2785, 8218]},
+				{"model": 3905, "level": 26, "at": [2608, 7731]}
+			]
+		},
+		{"name": "Afflicted 1: north, the last ones", "foes": [{"model": 3905, "level": 26, "at": [2545, 7689]}, {"model": 3905, "level": 26, "at": [2591, 7570]}]},
+		{
+			"name": "Afflicted 1: south",
+			"foes": [{"model": 3884, "level": 26, "at": [2607, 7479]}, {"model": 3905, "level": 26, "at": [2597, 7481]}, {"model": 3905, "level": 26, "at": [2600, 7480]}]
+		},
+		{
+			"name": "Afflicted 1: south, the last ones",
+			"foes": [
+				{"model": 3869, "level": 26, "at": [2569, 7296]},
+				{"model": 3869, "level": 26, "at": [2544, 7313]},
+				{"model": 3869, "level": 26, "at": [2565, 7356]},
+				{"model": 3884, "level": 26, "at": [2585, 7404]},
+				{"model": 3912, "level": 26, "at": [2695, 7459]}
+			]
+		},
+		{
+			"name": "Afflicted 2: north",
+			"foes": [
+				{"model": 3905, "level": 26, "at": [2865, 7492]},
+				{"model": 3905, "level": 26, "at": [2837, 7679]},
+				{"model": 3905, "level": 26, "at": [2857, 7577]},
+				{"model": 3898, "level": 26, "at": [2805, 7770]}
+			]
+		},
+		{
+			"name": "Afflicted 2: south",
+			"foes": [{"model": 3898, "level": 26, "at": [2907, 7265]}, {"model": 3877, "level": 26, "at": [2902, 7327]}, {"model": 3891, "level": 26, "at": [2868, 7397]}]
+		},
+		{
+			"name": "Afflicted 2: south, the last ones",
+			"foes": [{"model": 3877, "level": 26, "at": [2685, 7296]}, {"model": 3912, "level": 26, "at": [2699, 7319]}, {"model": 3912, "level": 26, "at": [2641, 7366]}]
+		},
+		{
+			"name": "Afflicted 2: from the south",
+			"foes": [
+				{"model": 3898, "level": 26, "at": [6456, 3790]},
+				{"model": 3877, "level": 26, "at": [6239, 3824]},
+				{"model": 3891, "level": 26, "at": [6315, 3814]},
+				{"model": 3858, "level": 30, "at": [6520, 3545]}
+			]
+		},
+		{"name": "Afflicted 3: south", "foes": [{"model": 3905, "level": 26, "at": [2850, 7354]}, {"model": 3905, "level": 26, "at": [2800, 7466]}]},
+		{"name": "Afflicted 3: north", "foes": [{"model": 3905, "level": 26, "at": [2841, 7560]}, {"model": 3905, "level": 26, "at": [2835, 7646]}]},
+		{
+			"name": "Afflicted 3: south, the last ones",
+			"foes": [
+				{"model": 3912, "level": 26, "at": [2879, 7278]},
+				{"model": 3912, "level": 26, "at": [2879, 7326]},
+				{"model": 3912, "level": 26, "at": [2891, 7400]},
+				{"model": 3891, "level": 26, "at": [2886, 7472]}
+			]
+		},
+		{
+			"name": "Afflicted 3: from the south",
+			"foes": [
+				{"model": 3877, "level": 26, "at": [7314, 2152]},
+				{"model": 3912, "level": 26, "at": [7196, 2170]},
+				{"model": 3912, "level": 26, "at": [7174, 2132]},
+				{"model": 3912, "level": 26, "at": [7100, 2200]}
+			]
+		},
+		{
+			"name": "Afflicted 3: north, the last ones",
+			"foes": [
+				{"model": 3912, "level": 26, "at": [2885, 7577]},
+				{"model": 3912, "level": 26, "at": [2885, 7700]},
+				{"model": 3912, "level": 26, "at": [2871, 7517]},
+				{"model": 3891, "level": 26, "at": [2924, 7783]}
+			]
+		},
+		{
+			"name": "Afflicted 3: from the north",
+			"foes": [
+				{"model": 3912, "level": 26, "at": [6272, 11819]},
+				{"model": 3912, "level": 26, "at": [6267, 11801]},
+				{"model": 3877, "level": 26, "at": [6200, 11700]},
+				{"model": 3912, "level": 26, "at": [6158, 11700]}
+			]
+		},
+		{
+			"name": "Afflicted 4: south",
+			"foes": [{"model": 3898, "level": 26, "at": [2813, 7284]}, {"model": 3877, "level": 26, "at": [2834, 7324]}, {"model": 3877, "level": 26, "at": [2829, 7407]}]
+		},
+		{
+			"name": "Afflicted 4: north",
+			"foes": [
+				{"model": 3905, "level": 26, "at": [2798, 7545]},
+				{"model": 3905, "level": 26, "at": [2815, 7569]},
+				{"model": 3912, "level": 26, "at": [2803, 7575]},
+				{"model": 3877, "level": 26, "at": [2789, 7524]},
+				{"model": 3912, "level": 26, "at": [2769, 7624]}
+			]
+		},
+		{"name": "Afflicted 4: from the north", "foes": [{"model": 3891, "level": 26, "at": [6157, 11521]}, {"model": 3891, "level": 26, "at": [6143, 11523]}]},
+		{"name": "Afflicted 5: north", "foes": [{"model": 3891, "level": 26, "at": [2655, 7570]}, {"model": 3891, "level": 26, "at": [2697, 7656]}]},
+		{
+			"name": "Afflicted 5: north, the last ones",
+			"foes": [{"model": 3898, "level": 26, "at": [2745, 7435]}, {"model": 3853, "level": 30, "at": [2754, 7527]}, {"model": 3860, "level": 30, "at": [2733, 7531]}]
+		},
+		{"name": "Afflicted 5: from the south", "foes": [{"model": 3905, "level": 26, "at": [7213, 2317]}, {"model": 3905, "level": 26, "at": [7150, 2250]}]},
+		{"name": "the Juggernaut Klaus", "allies": ["Elite Juggernaut Klaus"]},
+		{"name": "the Juggernaut Leiber", "allies": ["Elite Juggernaut Leiber"]},
+		{"name": "the Juggernaut Berta", "allies": ["Elite Juggernaut Berta"]},
+		{"name": "those who come to help", "allies": ["Brother Mhenlo", "the Kurzick Mesmer", "the Kurzick Necromancer", "Luxon Soldier"]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [{"add_goal": "Protect the Forever Trees by keeping the Tree Singers alive."}]},
+		{"name": "Klaus goes to the tree", "needs": [{"passed": 51.9}], "does": [{"walk": {"who": "Redemptor Klaus", "way": [[8865, 6415]]}}]},
+		{"name": "Klaus becomes a Juggernaut", "needs": [{"passed": 54.6}], "does": [{"leave": "Redemptor Klaus"}, {"come": "the Juggernaut Klaus"}]},
+		{"name": "Leiber goes to the tree", "needs": [{"passed": 76.4}], "does": [{"walk": {"who": "Redemptor Leiber", "way": [[7282, 7671]]}}]},
+		{"name": "Leiber becomes a Juggernaut", "needs": [{"passed": 81.6}], "does": [{"leave": "Redemptor Leiber"}, {"come": "the Juggernaut Leiber"}]},
+		{"name": "Berta goes to the tree", "needs": [{"passed": 84.7}], "does": [{"walk": {"who": "Redemptor Berta", "way": [[8996, 9316]]}}]},
+		{"name": "Berta becomes a Juggernaut", "needs": [{"passed": 88.6}], "does": [{"leave": "Redemptor Berta"}, {"come": "the Juggernaut Berta"}]},
+		{
+			"name": "Luxon Warriors for the south gate",
+			"needs": [{"passed": 47.6}],
+			"does": [
+				{"come": "Luxon Warriors for the south gate"},
+				{
+					"walk": {
+						"who": "Luxon Warriors for the south gate",
+						"way": [[3624, 7044], [4450, 6218], [5592, 5677], [6850, 5727], [7278, 5966], [8750, 6350]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Luxon Warriors for the north gate",
+			"needs": [{"passed": 47.6}],
+			"does": [
+				{"come": "Luxon Warriors for the north gate"},
+				{
+					"walk": {
+						"who": "Luxon Warriors for the north gate",
+						"way": [[3627, 8033], [4377, 8967], [5511, 10196], [6223, 10284], [6862, 9661], [7200, 9000], [7150, 7800]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "the first western Siege Turtle",
+			"needs": [{"passed": 51.1}],
+			"does": [
+				{"come": "the first western Siege Turtle"},
+				{"walk": {"who": "the first western Siege Turtle", "way": [[1584, 6993], [2367, 7362], [3214, 7494], [4546, 7275]], "speed": 128}}
+			]
+		},
+		{
+			"name": "the Rangers of the first western Siege Turtle",
+			"needs": [{"passed": 51.1}],
+			"does": [
+				{"come": "the Rangers of the first western Siege Turtle"},
+				{"walk": {"who": "the Rangers of the first western Siege Turtle", "way": [[1584, 6993], [2367, 7362], [3214, 7494], [4483, 7797]], "speed": 128}}
+			]
+		},
+		{
+			"name": "Luxon Warriors from the north",
+			"needs": [{"passed": 107.5}],
+			"does": [
+				{"come": "Luxon Warriors from the north"},
+				{
+					"walk": {
+						"who": "Luxon Warriors from the north",
+						"way": [
+							[2660, 12467],
+							[4596, 13179],
+							[5868, 13344],
+							[7199, 13065],
+							[6842, 11900],
+							[6641, 11910],
+							[6475, 11484],
+							[6300, 10400],
+							[6862, 9661],
+							[7200, 9000],
+							[7150, 7800]
+						],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Luxon Rangers from the north",
+			"needs": [{"passed": 110.5}],
+			"does": [
+				{"come": "Luxon Rangers from the north"},
+				{
+					"walk": {
+						"who": "Luxon Rangers from the north",
+						"way": [
+							[2660, 12467],
+							[4596, 13179],
+							[5868, 13344],
+							[7199, 13065],
+							[6842, 11900],
+							[6987, 12300],
+							[6475, 11484],
+							[6300, 10400],
+							[6862, 9661],
+							[7200, 9000]
+						],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "the first northern Siege Turtle",
+			"needs": [{"passed": 122.6}],
+			"does": [
+				{"come": "the first northern Siege Turtle"},
+				{"walk": {"who": "the first northern Siege Turtle", "way": [[2660, 12467], [4596, 13179], [5868, 13344], [7199, 13065], [7747, 11876]], "speed": 128}}
+			]
+		},
+		{
+			"name": "the Rangers of the first northern Siege Turtle",
+			"needs": [{"passed": 121.6}],
+			"does": [
+				{"come": "the Rangers of the first northern Siege Turtle"},
+				{
+					"walk": {
+						"who": "the Rangers of the first northern Siege Turtle",
+						"way": [[2660, 12467], [4596, 13179], [5868, 13344], [7199, 13065], [8100, 11920]],
+						"speed": 128
+					}
+				}
+			]
+		},
+		{
+			"name": "a Luxon Warrior around the west",
+			"needs": [{"passed": 149.6}],
+			"does": [
+				{"come": "a Luxon Warrior around the west"},
+				{
+					"walk": {
+						"who": "a Luxon Warrior around the west",
+						"way": [[4315, 6271], [4086, 7645], [5009, 9029], [5790, 10358], [6613, 10073], [7200, 9000], [7150, 7800]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Luxon Rangers for the south gate",
+			"needs": [{"passed": 152.6}],
+			"does": [
+				{"come": "Luxon Rangers for the south gate"},
+				{"walk": {"who": "Luxon Rangers for the south gate", "way": [[6302, 5102], [6850, 5727], [7386, 5958]], "speed": 380}}
+			]
+		},
+		{
+			"name": "the first southern Siege Turtle",
+			"needs": [{"passed": 158.6}],
+			"does": [{"come": "the first southern Siege Turtle"}, {"walk": {"who": "the first southern Siege Turtle", "way": [[7816, 3389]], "speed": 128}}]
+		},
+		{
+			"name": "the Rangers of the first southern Siege Turtle",
+			"needs": [{"passed": 158.6}],
+			"does": [
+				{"come": "the Rangers of the first southern Siege Turtle"},
+				{"walk": {"who": "the Rangers of the first southern Siege Turtle", "way": [[7600, 3380]], "speed": 128}}
+			]
+		},
+		{
+			"name": "Luxon Elementalists from the north",
+			"needs": [{"passed": 227.1}],
+			"does": [
+				{"come": "Luxon Elementalists from the north"},
+				{
+					"walk": {
+						"who": "Luxon Elementalists from the north",
+						"way": [
+							[2660, 12467],
+							[4596, 13179],
+							[5868, 13344],
+							[7199, 13065],
+							[6842, 11900],
+							[6475, 11484],
+							[6300, 10400],
+							[6862, 9661],
+							[7200, 9000],
+							[8850, 9400]
+						],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "a Luxon Ranger from the north",
+			"needs": [{"passed": 246.6}],
+			"does": [
+				{"come": "a Luxon Ranger from the north"},
+				{
+					"walk": {
+						"who": "a Luxon Ranger from the north",
+						"way": [[2660, 12467], [4596, 13179], [5868, 13344], [7199, 13065], [6842, 11900], [6475, 11484], [6300, 10400], [6862, 9661], [7200, 9000]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Luxon Elementalists from the south",
+			"needs": [{"passed": 254.6}],
+			"does": [
+				{"come": "Luxon Elementalists from the south"},
+				{
+					"walk": {
+						"who": "Luxon Elementalists from the south",
+						"way": [[6500, 3600], [5900, 4800], [6302, 5102], [6850, 5727], [7278, 5966], [7800, 5950], [8750, 6350]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Luxon Rangers around the west",
+			"needs": [{"passed": 273.6}],
+			"does": [
+				{"come": "Luxon Rangers around the west"},
+				{
+					"walk": {"who": "Luxon Rangers around the west", "way": [[4500, 5871], [3850, 7200], [4700, 8700], [5600, 10074], [6500, 9754], [7131, 9044]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Luxon Warriors from the west",
+			"needs": [{"passed": 362.5}],
+			"does": [
+				{"come": "Luxon Warriors from the west"},
+				{
+					"walk": {"who": "Luxon Warriors from the west", "way": [[4355, 8933], [5486, 10166], [6221, 10284], [6883, 9700], [7200, 9000], [7150, 7800]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Luxon Rangers from the west",
+			"needs": [{"passed": 379.3}],
+			"does": [
+				{"come": "Luxon Rangers from the west"},
+				{
+					"walk": {"who": "Luxon Rangers from the west", "way": [[3811, 7161], [4964, 5940], [5948, 4895], [6320, 5353], [6968, 6100], [7018, 6409]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "the second southern Siege Turtle",
+			"needs": [{"passed": 399.6}],
+			"does": [{"come": "the second southern Siege Turtle"}, {"walk": {"who": "the second southern Siege Turtle", "way": [[7627, 3461]], "speed": 128}}]
+		},
+		{
+			"name": "the Rangers of the second southern Siege Turtle",
+			"needs": [{"passed": 399.6}],
+			"does": [
+				{"come": "the Rangers of the second southern Siege Turtle"},
+				{"walk": {"who": "the Rangers of the second southern Siege Turtle", "way": [[7780, 3250]], "speed": 128}}
+			]
+		},
+		{
+			"name": "the second northern Siege Turtle",
+			"needs": [{"passed": 379.6}],
+			"does": [
+				{"come": "the second northern Siege Turtle"},
+				{"walk": {"who": "the second northern Siege Turtle", "way": [[2660, 12467], [4596, 13179], [5868, 13344], [7199, 13065], [7900, 11890]], "speed": 128}}
+			]
+		},
+		{
+			"name": "the Rangers of the second northern Siege Turtle",
+			"needs": [{"passed": 379.6}],
+			"does": [
+				{"come": "the Rangers of the second northern Siege Turtle"},
+				{
+					"walk": {
+						"who": "the Rangers of the second northern Siege Turtle",
+						"way": [[2660, 12467], [4596, 13179], [5868, 13344], [7199, 13065], [7830, 11890]],
+						"speed": 128
+					}
+				}
+			]
+		},
+		{
+			"name": "the last Luxons of the south",
+			"needs": [{"passed": 485.6}],
+			"does": [
+				{"come": "the last Luxons of the south"},
+				{"walk": {"who": "the last Luxons of the south", "way": [[5900, 4800], [6302, 5102], [6850, 5727], [7278, 5966], [8750, 6350]], "speed": 380}}
+			]
+		},
+		{
+			"name": "the second western Siege Turtle",
+			"needs": [{"passed": 494.6}],
+			"does": [{"come": "the second western Siege Turtle"}, {"walk": {"who": "the second western Siege Turtle", "way": [[3214, 7494], [4546, 7600]], "speed": 128}}]
+		},
+		{
+			"name": "the Rangers of the second western Siege Turtle",
+			"needs": [{"passed": 494.6}],
+			"does": [
+				{"come": "the Rangers of the second western Siege Turtle"},
+				{"walk": {"who": "the Rangers of the second western Siege Turtle", "way": [[3400, 7500], [4469, 7673]], "speed": 128}}
+			]
+		},
+		{
+			"name": "the Luxons give up",
+			"needs": [
+				{"dead": "the first western Siege Turtle"},
+				{"dead": "the Rangers of the first western Siege Turtle"},
+				{"dead": "the second western Siege Turtle"},
+				{"dead": "the Rangers of the second western Siege Turtle"}
+			],
+			"does": [
+				{"cinematic": 2.4},
+				{"bring_ahead": [7892, 7630]},
+				{"come": "those who come to help"},
+				{"befriend": "the second southern Siege Turtle"},
+				{"befriend": "the Rangers of the second southern Siege Turtle"},
+				{"befriend": "the second northern Siege Turtle"},
+				{"befriend": "the Rangers of the second northern Siege Turtle"}
+			]
+		},
+		{
+			"name": "the Afflicted come",
+			"needs": [{"step": "the Luxons give up"}],
+			"later": 2.4,
+			"does": [
+				{"reach_goal": "Protect the Forever Trees by keeping the Tree Singers alive."},
+				{"add_goal": "Defeat the Afflicted forces."},
+				{"walk": {"who": "Brother Mhenlo", "way": [[9202, 7256], [8680, 7877], [8078, 8430], [7530, 8934]]}},
+				{"walk": {"who": "the Kurzick Mesmer", "way": [[8211, 5980]]}},
+				{"walk": {"who": "the Kurzick Necromancer", "way": [[8237, 9328]]}}
+			]
+		},
+		{
+			"name": "Afflicted 1: north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 38,
+			"does": [
+				{"come": "Afflicted 1: north"},
+				{"walk": {"who": "Afflicted 1: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [8850, 9400]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 1: north, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 48,
+			"does": [
+				{"come": "Afflicted 1: north, the last ones"},
+				{
+					"walk": {
+						"who": "Afflicted 1: north, the last ones",
+						"way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 1: south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 35,
+			"does": [
+				{"come": "Afflicted 1: south"},
+				{
+					"walk": {"who": "Afflicted 1: south", "way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200], [8750, 6350]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 1: south, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 43,
+			"does": [
+				{"come": "Afflicted 1: south, the last ones"},
+				{
+					"walk": {
+						"who": "Afflicted 1: south, the last ones",
+						"way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200], [8750, 6350]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 2: north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 77,
+			"does": [
+				{"come": "Afflicted 2: north"},
+				{"walk": {"who": "Afflicted 2: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 2: south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 81,
+			"does": [
+				{"come": "Afflicted 2: south"},
+				{
+					"walk": {"who": "Afflicted 2: south", "way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200], [8750, 6350]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 2: south, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 93,
+			"does": [
+				{"come": "Afflicted 2: south, the last ones"},
+				{
+					"walk": {
+						"who": "Afflicted 2: south, the last ones",
+						"way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200], [8750, 6350]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 2: from the south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 95,
+			"does": [
+				{"come": "Afflicted 2: from the south"},
+				{
+					"walk": {"who": "Afflicted 2: from the south", "way": [[6490, 3600], [6000, 4850], [6800, 5700], [7050, 6000], [7400, 6200], [8750, 6350]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 3: south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 195,
+			"does": [
+				{"come": "Afflicted 3: south"},
+				{
+					"walk": {"who": "Afflicted 3: south", "way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200], [8750, 6350]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 3: north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 203,
+			"does": [
+				{"come": "Afflicted 3: north"},
+				{"walk": {"who": "Afflicted 3: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 3: south, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 208,
+			"does": [
+				{"come": "Afflicted 3: south, the last ones"},
+				{
+					"walk": {
+						"who": "Afflicted 3: south, the last ones",
+						"way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 3: from the south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 212,
+			"does": [
+				{"come": "Afflicted 3: from the south"},
+				{"walk": {"who": "Afflicted 3: from the south", "way": [[6490, 3600], [6000, 4850], [6800, 5700], [7050, 6000], [7400, 6200]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 3: north, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 217,
+			"does": [
+				{"come": "Afflicted 3: north, the last ones"},
+				{"walk": {"who": "Afflicted 3: north, the last ones", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 3: from the north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 220,
+			"does": [
+				{"come": "Afflicted 3: from the north"},
+				{"walk": {"who": "Afflicted 3: from the north", "way": [[6050, 10800], [6300, 10200], [6850, 9600], [7350, 8950]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 4: south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 293,
+			"does": [
+				{"come": "Afflicted 4: south"},
+				{"walk": {"who": "Afflicted 4: south", "way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 4: north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 297,
+			"does": [
+				{"come": "Afflicted 4: north"},
+				{"walk": {"who": "Afflicted 4: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 4: from the north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 309,
+			"does": [
+				{"come": "Afflicted 4: from the north"},
+				{"walk": {"who": "Afflicted 4: from the north", "way": [[6050, 10800], [6300, 10200], [6850, 9600], [7350, 8950], [8850, 9400]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 5: north",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 394,
+			"does": [
+				{"come": "Afflicted 5: north"},
+				{"walk": {"who": "Afflicted 5: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [8850, 9400]], "speed": 380}}
+			]
+		},
+		{
+			"name": "Afflicted 5: north, the last ones",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 399,
+			"does": [
+				{"come": "Afflicted 5: north, the last ones"},
+				{
+					"walk": {
+						"who": "Afflicted 5: north, the last ones",
+						"way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]],
+						"speed": 380
+					}
+				}
+			]
+		},
+		{
+			"name": "Afflicted 5: from the south",
+			"needs": [{"step": "the Afflicted come"}],
+			"later": 401,
+			"does": [
+				{"come": "Afflicted 5: from the south"},
+				{
+					"walk": {"who": "Afflicted 5: from the south", "way": [[6490, 3600], [6000, 4850], [6800, 5700], [7050, 6000], [7400, 6200], [8750, 6350]], "speed": 380}
+				}
+			]
+		},
+		{
+			"name": "all the Afflicted are dead",
+			"needs": [
+				{"dead": "Afflicted 1: north"},
+				{"dead": "Afflicted 1: north, the last ones"},
+				{"dead": "Afflicted 1: south"},
+				{"dead": "Afflicted 1: south, the last ones"},
+				{"dead": "Afflicted 2: north"},
+				{"dead": "Afflicted 2: south"},
+				{"dead": "Afflicted 2: south, the last ones"},
+				{"dead": "Afflicted 2: from the south"},
+				{"dead": "Afflicted 3: south"},
+				{"dead": "Afflicted 3: north"},
+				{"dead": "Afflicted 3: south, the last ones"},
+				{"dead": "Afflicted 3: from the south"},
+				{"dead": "Afflicted 3: north, the last ones"},
+				{"dead": "Afflicted 3: from the north"},
+				{"dead": "Afflicted 4: south"},
+				{"dead": "Afflicted 4: north"},
+				{"dead": "Afflicted 4: from the north"},
+				{"dead": "Afflicted 5: north"},
+				{"dead": "Afflicted 5: north, the last ones"},
+				{"dead": "Afflicted 5: from the south"}
+			],
+			"later": 2,
+			"does": [{"reach_goal": "Defeat the Afflicted forces."}, "win"]
+		},
+		{
+			"name": "no Tree Singer is left",
+			"needs": [{"gone": "a Tree Singer of the western tree"}, {"gone": "a Tree Singer of the southern tree"}, {"gone": "a Tree Singer of the northern tree"}],
+			"does": ["fail"]
+		}
+	]
+}
