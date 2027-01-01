@@ -4,9 +4,8 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Game } from "../src/build-editor/numbers.ts";
 import type { Mode, Team } from "../src/build-editor/team.ts";
-import type { Setting } from "../src/contest/contest.ts";
 import { loadMeasured, loadMissions, loadOverview, type MeasuredTeam } from "../src/measured/measured.ts";
-import { contestOf, firstPairs, frozenOf, idOfWeek, RUNS, winnerOf, type Champion, type Duel, type Finalist, type Tournament, type TournamentPage, type Week } from "../src/tournament/tournament.ts";
+import { contestOf, firstPairs, frozenOf, idOfWeek, RUNS, scoreOf, winnerOf, type Champion, type Duel, type Finalist, type Finals, type Race, type Tournament, type TournamentPage, type Week, type WhichRace } from "../src/tournament/tournament.ts";
 import { FINALISTS, isWeek, ROUNDS, timesOf, weekAfter, weekOf, type Round } from "../src/tournament/week.ts";
 import type { Who } from "./auth.ts";
 import { mineIn, ranking, type Kind, type PlayIn } from "./contests.ts";
@@ -217,19 +216,9 @@ export async function pageOf(store: Store, week: string, me: Who | null, now = D
   return { shown, champions };
 }
 
-/** All that a browser needs to play one game of a duel again. */
-export interface RaceOf {
-  setting: Setting;
-  seed: number;
-  round: Round;
-  /** As the build editor reads them, with their names, and what the simulation is told. */
-  one: { team: unknown; party: unknown; by: string };
-  other: { team: unknown; party: unknown; by: string };
-}
-
 /** `null` if it was not played, or if it is not to be seen yet. */
-export async function raceOf(store: Store, { week, round, number, game }: { week: string; round: number; number: number; game: number }, now = Date.now()): Promise<RaceOf | null> {
-  const row = await read(store, week);
+export async function raceOf(store: Store, { week, round, duel: number, game }: WhichRace, now = Date.now()): Promise<Race | null> {
+  const row = isWeek(week) ? await read(store, week) : undefined;
   const all = row ? await duelsOf(store, week) : [];
   const it = all.find((it) => it.round === round && it.number === number);
   const played = it?.games[game];
@@ -239,11 +228,23 @@ export async function raceOf(store: Store, { week, round, number, game }: { week
   const sideOf = (id: string | null) => {
     const own = rows.find((row) => row.id === id);
     const known = who.get(id ?? "");
-    return own && known ? { team: { ...(own.team as Team), name: known.name || `Team of ${known.by}` }, party: own.party, by: known.by } : null;
+    return own && known ? { team: { ...(own.team as Team), name: known.name || `Team of ${known.by}` }, party: own.party as object, by: known.by } : null;
   };
   const [one, other] = [sideOf(it.one), sideOf(it.other)];
   const { id, map, farm, mode, seeds, bot, options, frozen } = contestOf(rowOf(row));
-  return one && other ? { setting: { id, map, farm, mode, seeds, bot, options, frozen }, seed: played.seed, round: round as Round, one, other } : null;
+  if (!one || !other) return null;
+  return { setting: { id, map, farm, mode, seeds, bot, options, frozen }, seed: played.seed, before: scoreOf(it.games.slice(0, game)), isLast: game === it.games.length - 1, one, other };
+}
+
+/** The newest finals of which one can watch something, for the front page of the cinema. */
+export async function lastFinals(store: Store, now = Date.now()): Promise<Finals | null> {
+  for (const row of await store.select().from(tournament).orderBy(desc(tournament.week)).limit(2)) {
+    const week = rowOf(row);
+    const all = await duelsOf(store, week.week);
+    const duels = shownDuels(week.week, all, await finalists(store, week, all), now).filter((it) => it.games.length > 0 && it.one && it.other);
+    if (duels.length > 0 && (await playableVersion(store, frozenOf(week.week), week.map)) !== null) return { ...week, duels };
+  }
+  return null;
 }
 
 /** What a team of the finals is made of. Until then nobody else knows it. */

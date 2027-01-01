@@ -11,6 +11,7 @@ export const FINALISTS = 8;
 /** A round of the finals, by how many teams are still in it. */
 export const ROUNDS = [8, 4, 2] as const;
 export type Round = (typeof ROUNDS)[number];
+export const isRound = (it: number): it is Round => ROUNDS.some((round) => round === it);
 export const NAME_OF: Record<Round, string> = { 8: "Quarter-finals", 4: "Semi-finals", 2: "Final" };
 
 export interface Times {

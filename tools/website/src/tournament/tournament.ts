@@ -1,12 +1,12 @@
 // What the pages and the server both know of the weekly tournament: who wins, and who plays against whom.
 
-import type { Contest, Mine, Ranked } from "../contest/contest";
+import type { Contest, Mine, Ranked, Setting } from "../contest/contest";
 import { wrongWith, type Rule } from "../contest/rules";
 import type { Game as Played } from "../contest/stored";
 import type { Mode } from "../build-editor/team";
 import { outcomeOf, type Outcome } from "../leaderboard/leaderboard";
 import { costOfOutcome, mean } from "../measured/results";
-import { FINALISTS, timesOf, type Round } from "./week";
+import { FINALISTS, isRound, isWeek, timesOf, type Round } from "./week";
 
 /** Each team plays so many runs to enter. */
 export const RUNS = 10;
@@ -123,4 +123,52 @@ export interface TournamentPage {
   shown: Tournament | null;
   /** Those that are over, the newest first. */
   champions: Champion[];
+}
+
+/** What can be watched of the last week. */
+export interface Finals extends Week {
+  /** Only those that are over, the first round first. */
+  duels: Duel[];
+}
+
+/** One game of a duel. Both of these count from 0. */
+export interface WhichRace {
+  week: string;
+  round: Round;
+  duel: number;
+  game: number;
+}
+
+/** One of the two who play against each other. */
+export interface Runner {
+  /** As the build editor reads it, with its name. */
+  team: unknown;
+  /** What the simulation is told about it. */
+  party: object;
+  /** Who has entered it. */
+  by: string;
+}
+
+/** All that a browser needs to play one game of a duel again. */
+export interface Race {
+  setting: Setting;
+  seed: number;
+  /** How many games each of them had won before. */
+  before: [one: number, other: number];
+  /** No other game comes after it. */
+  isLast: boolean;
+  one: Runner;
+  other: Runner;
+}
+
+/** In the cinema, both teams beside each other. */
+export const linkToRace = ({ week, round, duel, game }: WhichRace) => `/cinema#tournament=${week}&round=${round}&duel=${duel}&game=${game}`;
+
+/** `null` if this is no link to one. */
+export function readRaceLink(hash: string): WhichRace | null {
+  const parts = new URLSearchParams(hash.replace(/^#/, ""));
+  const week = parts.get("tournament");
+  const numbers = ["round", "duel", "game"].map((it) => (/^\d$/.test(parts.get(it) ?? "") ? Number(parts.get(it)) : NaN));
+  const [round, duel, game] = numbers as [number, number, number];
+  return week !== null && isWeek(week) && isRound(round) && !Number.isNaN(duel + game) ? { week, round, duel, game } : null;
 }

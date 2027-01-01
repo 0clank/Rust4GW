@@ -6,11 +6,11 @@ import { frozenFileOf, type Source } from "../server/frozen";
 import { beginContests, contestWith, playForContests } from "../server/kinds";
 import { openOwn, type Store } from "../server/store/open";
 import { duel, entry, frozen, frozenFile, tournament, user } from "../server/store/tables";
-import { mapsFor, pageOf, raceOf, teamOfFinalist } from "../server/tournament";
+import { lastFinals, mapsFor, pageOf, raceOf, teamOfFinalist } from "../server/tournament";
 import type { Team } from "../src/build-editor/team";
 import type { Outcome } from "../src/leaderboard/leaderboard";
 import { mostOn } from "../src/measured/known";
-import { contestOf, firstPairs, scoreOf, timeOf, winnerOf } from "../src/tournament/tournament";
+import { contestOf, firstPairs, linkToRace, readRaceLink, scoreOf, timeOf, winnerOf } from "../src/tournament/tournament";
 import { isWeek, timesOf, weekAfter, weekOf } from "../src/tournament/week";
 import { food, game, member, player, run, team } from "./facts";
 
@@ -140,8 +140,11 @@ test("the best eight play the finals, and each round is shown when its time has 
   expect(await pairs(at("09T20:00"))).toEqual([...over(first), ...open(semi)]);
   expect(await pairs(at("10T16:00"))).toEqual([...over(first), ...over(semi), [2, "Team 1", "Team 2", null]]);
   expect((await pageOf(store, WEEK, null, at("10T18:59"))).champions).toEqual([]);
-  // Nobody can find out before that how the final ends
-  const final = { week: WEEK, round: 2, number: 0, game: 0 };
+  // Nobody can find out before that how the final ends, and the cinema only offers what is shown
+  expect(await lastFinals(store, SATURDAY + 1)).toBeNull();
+  expect((await lastFinals(store, at("10T18:59")))!.duels.map((it) => it.round)).toEqual([8, 8, 8, 8, 4, 4]);
+  expect((await lastFinals(store, at("10T19:00")))!.duels.at(-1)).toMatchObject({ round: 2, one: { name: "Team 1" } });
+  const final = { week: WEEK, round: 2, duel: 0, game: 0 } as const;
   expect((await shown(at("10T18:59"))).duels.at(-1)!.games).toEqual([]);
   expect(await raceOf(store, final, at("10T18:59"))).toBeNull();
   const { shown: page, champions } = await pageOf(store, WEEK, null, at("10T19:00"));
@@ -149,7 +152,10 @@ test("the best eight play the finals, and each round is shown when its time has 
   expect(page!.duels.at(-1)).toMatchObject({ winner: 1, one: { rank: 1 }, other: { rank: 2 }, games: [{ one: won(610), other: won(620) }, {}] });
   const race = (await raceOf(store, final, at("10T19:00")))!;
   expect(race).toMatchObject({ seed: page!.duels.at(-1)!.games[0]!.seed, setting: { frozen: `tournament-${WEEK}`, mode: "hard" }, one: { team: { name: "Team 1" }, by: "player-1" }, other: { team: { name: "Team 2" } } });
-  expect([numberOf(race.one.party as object), numberOf(race.other.party as object)]).toEqual([1, 2]);
+  expect([numberOf(race.one.party), numberOf(race.other.party)]).toEqual([1, 2]);
+  expect([race.before, race.isLast]).toEqual([[0, 0], false]);
+  expect(await raceOf(store, { ...final, game: 1 }, at("10T19:00"))).toMatchObject({ before: [1, 0], isLast: true });
+  expect(await raceOf(store, { ...final, game: 2 }, at("10T19:00"))).toBeNull();
   // Only the finalists have to show what they have played
   const ids = new Map(page!.teams.map((it) => [it.name, it.id]));
   expect(await teamOfFinalist(store, WEEK, ids.get("Team 8")!)).toMatchObject({ name: "Team 8" });
@@ -202,4 +208,12 @@ test("the rules are the same for the page and for the server", () => {
   const contest = contestOf({ week: WEEK, map: 239, mode: "hard", seeds: [1, 2] });
   expect(contest).toMatchObject({ id: `tournament/${WEEK}`, opensAt: MONDAY, closesAt: SATURDAY, checked: 8, isOneOfEach: true });
   expect(contest.better([won(600)], [won(560, 1)])).toBeLessThan(0);
+});
+
+test("a link to a game of the finals can be read again, and nothing else", () => {
+  const which = { week: WEEK, round: 4, duel: 1, game: 2 } as const;
+  const link = linkToRace(which);
+  expect(link).toMatch(/^\/cinema#/);
+  expect(readRaceLink(link.slice(link.indexOf("#")))).toEqual(which);
+  for (const other of ["", "#team=abc&chance=1", "#tournament=2027-01-05&round=2&duel=0&game=0", "#tournament=2027-01-04&round=3&duel=0&game=0", "#tournament=2027-01-04&round=2"]) expect(readRaceLink(other)).toBeNull();
 });

@@ -5,10 +5,10 @@ import type { Who } from "./auth.ts";
 import { allOf } from "./kept.ts";
 import { recordingsOf } from "./recordings.ts";
 import type { Store } from "./store/open.ts";
-import { collection, collectionReport, collectionSaved, collectionTeam, comment, commentReport, rating, report, shared } from "./store/tables.ts";
+import { collection, collectionReport, collectionSaved, collectionTeam, comment, commentReport, entry, rating, report, shared } from "./store/tables.ts";
 
 export async function everythingOf(store: Store, me: Who) {
-  const [kept, sharing, stars, reports, comments, commentReports, recordings, collections, lines, savedCollections, collectionReports] = await Promise.all([
+  const [kept, sharing, stars, reports, comments, commentReports, recordings, collections, lines, savedCollections, collectionReports, contests] = await Promise.all([
     allOf(store, me.id),
     store
       .select({ id: shared.id, kind: shared.kind, name: shared.name, note: shared.note, content: shared.content, map: shared.map, mode: shared.mode, copies: shared.copies, isHidden: shared.isHidden, createdAt: shared.createdAt, changedAt: shared.changedAt })
@@ -35,6 +35,7 @@ export async function everythingOf(store: Store, me: Who) {
       .orderBy(asc(collectionTeam.place)),
     store.select({ id: collectionSaved.collectionId }).from(collectionSaved).where(eq(collectionSaved.userId, me.id)),
     store.select({ of: collectionReport.collectionId, why: collectionReport.why, at: collectionReport.createdAt }).from(collectionReport).where(eq(collectionReport.userId, me.id)),
+    store.select({ contest: entry.contest, name: entry.name, team: entry.team, runs: entry.runs, isRefused: entry.isRefused, enteredAt: entry.enteredAt }).from(entry).where(eq(entry.userId, me.id)),
   ]);
-  return { account: me, kept, shared: sharing, stars, reports, comments, commentReports, recordings, collections: collections.map((it) => ({ ...it, teams: lines.filter((line) => line.of === it.id).map(({ of: _, ...line }) => line) })), savedCollections, collectionReports };
+  return { account: me, kept, shared: sharing, stars, reports, comments, commentReports, recordings, collections: collections.map((it) => ({ ...it, teams: lines.filter((line) => line.of === it.id).map(({ of: _, ...line }) => line) })), savedCollections, collectionReports, contests };
 }
