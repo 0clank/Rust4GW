@@ -51,7 +51,7 @@ impl World {
         let now = bundle.and_then(|it| match it.tool? {
             Tool::Urn => Some(LEVELS[level(it.charge)]),
             Tool::Spear => spear::shown(it.charge),
-            Tool::Torch | Tool::FlameStaff => None,
+            Tool::Torch | Tool::FlameStaff | Tool::SmokeCanister => None,
         });
         for index in 0..self.party_size() {
             let effects = &mut self.units[index].effects;

@@ -87,6 +87,9 @@ impl World {
             self.say("", &[(id, &text)]);
             return;
         }
+        if self.hands_over(npc) {
+            return;
+        }
         let Role::Npc {
             answers,
             texts,

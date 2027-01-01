@@ -12,6 +12,7 @@ use crate::fight::Dice;
 use crate::mission::{Do, If, Joining, Member, Mission, Step};
 use crate::ms;
 use crate::scenario::{Foe, MapAlly};
+use crate::stuff::Stuff;
 use crate::unit::{Doing, Role, Stays, Unit};
 
 /// How often a mission looks whether something is true by now. In a recording of Unwaking Waters it took less than 0.1 s from the last
@@ -61,6 +62,8 @@ pub(super) struct Goals {
     /// What the player can pick up by now, and what it has had in the hands.
     free: Vec<String>,
     taken: Vec<Arc<str>>,
+    /// How many of its [`Mission::gives`] each has handed out, in their order.
+    given: Vec<u32>,
     /// Allies who go along only while the player carries a thing.
     followers: Vec<(String, String)>,
     /// Foes that somebody becomes after death, and when.
@@ -191,6 +194,7 @@ impl World {
         let Some(mission) = self.goals.mission.clone() else {
             return;
         };
+        self.goals.given = vec![0; mission.gifts.len()];
         for what in mission.steps.iter().flat_map(|step| &step.does) {
             if let Do::BeginGround(skill) = what {
                 self.goals.ended_ground.push(*skill);
@@ -241,6 +245,7 @@ impl World {
         }
         self.refill();
         self.use_skills();
+        self.shoot_at_smoke();
         self.fly();
         self.follow_holder();
         self.walk_ahead();
@@ -455,6 +460,7 @@ impl World {
                 plane,
                 keeps_minions,
             } => self.bring_party(*to, *plane, *keeps_minions),
+            Do::Put { who, at, plane } => self.put_all(who, *at, *plane),
             Do::RaiseParty => self.raise_party(),
             Do::Cinematic(time) => self.play_cinematic(*time),
             Do::Win => {
@@ -541,6 +547,29 @@ impl World {
             && self.goals.joined.len() < joining.most
             && !self.goals.joined.contains(name);
         may_join.then_some((joining, name.as_str()))
+    }
+
+    /// What an ally still has for the player, and its place in the list of the mission.
+    // https://wiki.guildwars.com/wiki/Petras
+    pub(super) fn gift_of(&self, index: usize) -> Option<(usize, Stuff)> {
+        let mission = self.goals.mission.as_ref()?;
+        let unit = self.units.get(index).filter(|it| it.is_up())?;
+        let mut gifts = mission.gifts.iter().zip(&self.goals.given).enumerate();
+        let gift =
+            gifts.find(|(_, (gift, given))| unit.is_called(&gift.who) && **given < gift.most);
+        gift.map(|(number, (gift, _))| (number, gift.stuff.clone()))
+    }
+
+    /// An ally hands that to the player, unless the player carries something already. False if it has nothing.
+    pub(super) fn hands_over(&mut self, index: usize) -> bool {
+        let Some((number, stuff)) = self.gift_of(index) else {
+            return false;
+        };
+        if self.units[0].bundle.is_none() {
+            self.goals.given[number] += 1;
+            self.take_in_hands(stuff);
+        }
+        true
     }
 
     /// The player has given this answer to an ally.
@@ -913,6 +942,21 @@ impl World {
                 *stays = place;
             }
         }
+    }
+
+    fn put_all(&mut self, who: &str, at: Position, plane: u32) {
+        self.goals.walks.retain(|it| *it.who != *who);
+        self.goals.flights.retain(|it| *it.who != *who);
+        for index in 0..self.units.len() {
+            let unit = &mut self.units[index];
+            if unit.is_up() && unit.is_called(who) {
+                unit.stop();
+                unit.way = None;
+                unit.doing = Doing::Nothing;
+                (unit.agent.position, unit.agent.plane) = (at, plane);
+            }
+        }
+        self.stay(who, Stays::At(at));
     }
 
     /// Nobody of them comes back with less than all health and energy, as at a shrine.

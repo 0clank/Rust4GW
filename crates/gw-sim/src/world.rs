@@ -26,6 +26,7 @@ mod ranks;
 mod read;
 mod renew;
 mod shots;
+mod smoke;
 mod spear;
 mod straight;
 mod summoned;

@@ -43,6 +43,7 @@ pub(crate) enum Tool {
     FlameStaff,
     Urn,
     Spear,
+    SmokeCanister,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -224,6 +225,13 @@ impl Stuff {
     // https://wiki.guildwars.com/wiki/Spear_of_Archemorus
     pub fn spear(mut self) -> Self {
         self.tool = Some(Tool::Spear);
+        self.bundle()
+    }
+
+    /// A bundle that shows some allies where to shoot while it lies on the ground, see [`SimSkill::at_smoke`](crate::SimSkill::at_smoke).
+    // https://wiki.guildwars.com/wiki/Smoke_Canister
+    pub fn smoke_canister(mut self) -> Self {
+        self.tool = Some(Tool::SmokeCanister);
         self.bundle()
     }
 

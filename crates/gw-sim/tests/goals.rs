@@ -1809,3 +1809,100 @@ fn a_siege_turtle_shoots_from_its_way_and_never_leaves_it() {
     assert!(uses() >= before + 3);
     assert!(place().distance_to(end) < 100.0, "{:?}", place());
 }
+
+/// In a recording of Gyala Hatchery everybody of the caravan stood behind the gate after the cutscene, each at an own place, and stayed there
+#[test]
+fn a_cutscene_puts_an_ally_on_its_way_somewhere_else_for_good() {
+    let sent = Step::new("sent").does(Do::Walk {
+        who: text("Togo"),
+        way: vec![at(5_000.0)],
+        speed: 288.0,
+        wanders: false,
+    });
+    let put = Step::new("put").needs(If::Passed(ms(3_000))).does(Do::Put {
+        who: text("Togo"),
+        at: at(-1_000.0),
+        plane: 0,
+    });
+    let mission = Mission::new().step(sent).step(put);
+    let sim = start(field(mission).ally(togo(500.0)));
+    wait(&sim, 2.5);
+    assert!(called(&sim, "Togo")[0].position.x > 700.0);
+    wait(&sim, 1.0);
+    assert_eq!(called(&sim, "Togo")[0].position, at(-1_000.0));
+    wait(&sim, 5.0);
+    assert_eq!(called(&sim, "Togo")[0].position, at(-1_000.0));
+}
+
+/// https://wiki.guildwars.com/wiki/Petras: "I've only got three of them, so be sure to reuse the ones you take"
+#[test]
+fn an_ally_hands_over_as_many_bundles_as_it_has() {
+    let bundle = Stuff::new(ModelId(1)).named("canister");
+    let mission = Mission::new().gives("Togo", bundle, 2);
+    let sim = start(field(mission).ally(togo(200.0).stays()));
+    talk(&sim, "Togo", &[]);
+    assert!(holds(&sim));
+    // Not a second one into full hands
+    talk(&sim, "Togo", &[]);
+    drop_it(&sim);
+    wait(&sim, 0.5);
+    talk(&sim, "Togo", &[]);
+    assert!(holds(&sim));
+    drop_it(&sim);
+    wait(&sim, 0.5);
+    talk(&sim, "Togo", &[]);
+    assert!(!holds(&sim));
+    // But the ones on the ground can be used again
+    pick_up(&sim);
+    assert!(holds(&sim));
+}
+
+/// https://wiki.guildwars.com/wiki/Smoke_Canister: Siege Turtles shoot at the place where one lies, only foes are hurt, and it can be used
+/// again. The numbers are those of https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(Gyala_Hatchery)
+#[test]
+fn a_siege_turtle_shoots_only_at_the_canister_and_again_where_it_lies_next() {
+    let around = To::FoesAround {
+        range: 300.0,
+        with_target: true,
+        most: None,
+    };
+    let blast = Deed::new(Does::Damage(250, None), around);
+    let attack = SimSkill::new(1, Effect::Nothing).does(SkillKind::Other, Aim::Foe, [blast]);
+    let attack = attack
+        .range(2_900.0)
+        .activation(ms(3_000))
+        .recharge(ms(15_000))
+        .at_smoke();
+    let turtle = Summoned::new(fighter(0).energy(50), 980, range::exact::TOUCH);
+    let turtle = MapAlly::new(turtle, at(2_500.0)).named("turtle").stays();
+    let canister = Stuff::new(ModelId(1)).smoke_canister().named("canister");
+    let mission = Mission::new().gives("Togo", canister, 1);
+    let map = field(mission)
+        .ally(togo(200.0).stays())
+        .ally(turtle.shoots_at_smoke(attack))
+        .foe(foe(150.0).health(1_000).named("here"))
+        .foe(foe(1_500.0).health(1_000).named("there"));
+    let sim = start(map);
+    // Nothing happens without a canister, also while the player only carries it
+    wait(&sim, 20.0);
+    talk(&sim, "Togo", &[]);
+    assert!(holds(&sim));
+    wait(&sim, 20.0);
+    assert_eq!(points(&sim, "here"), 1_000.0);
+    drop_it(&sim);
+    // 3 s, and 2 s for the way
+    wait(&sim, 4.0);
+    assert_eq!(points(&sim, "here"), 1_000.0);
+    wait(&sim, 2.0);
+    assert_eq!(points(&sim, "here"), 750.0);
+    let health = |name: &str| called(&sim, name)[0].health;
+    assert!(health("Togo") > 0.99 && sim.world(|world| world.player()).unwrap().health > 0.99);
+    assert_eq!(points(&sim, "there"), 1_000.0);
+
+    pick_up(&sim);
+    walk(&sim, 1_400.0, 6.0);
+    drop_it(&sim);
+    wait(&sim, 20.0);
+    assert_eq!(points(&sim, "here"), 750.0);
+    assert!(points(&sim, "there") < 1_000.0);
+}

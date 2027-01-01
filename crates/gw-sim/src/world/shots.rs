@@ -270,7 +270,7 @@ impl Unit {
         is_shot && self.fighter.is_some()
     }
 
-    fn shot_speed(&self, skill: Option<&SimSkill>) -> f32 {
+    pub(super) fn shot_speed(&self, skill: Option<&SimSkill>) -> f32 {
         let own = self.fighter.as_ref().and_then(|it| it.shot_speed);
         let own = own.unwrap_or(USUAL_SPEED);
         let (own, is_attack) = match skill {

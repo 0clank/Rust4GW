@@ -140,6 +140,12 @@ pub enum Do {
         plane: u32,
         keeps_minions: bool,
     },
+    /// They are somewhere else at once, as after a cutscene, and stay there.
+    Put {
+        who: String,
+        at: Position,
+        plane: u32,
+    },
     /// The dead of the party stand up where they are, also if all of them are dead.
     RaiseParty,
     Cinematic(Duration),
@@ -207,6 +213,15 @@ pub struct Joining {
     pub declines: (DialogId, String),
 }
 
+/// An ally who hands a bundle to the player each time the player talks to it and carries nothing, until it has no more.
+// https://wiki.guildwars.com/wiki/Petras
+#[derive(Clone, Debug)]
+pub(crate) struct Gift {
+    pub who: String,
+    pub stuff: Stuff,
+    pub most: u32,
+}
+
 #[derive(Clone)]
 pub(crate) enum Member {
     Foe(Box<Foe>),
@@ -229,6 +244,7 @@ pub struct Mission {
     pub(crate) things: Vec<(Position, u32, Stuff)>,
     /// Of whom it counts how many live.
     pub(crate) counted: Vec<String>,
+    pub(crate) gifts: Vec<Gift>,
 }
 
 impl Mission {
@@ -256,6 +272,16 @@ impl Mission {
     /// How many of them live is known at any time, see [`crate::Happened::StillAlive`]: the reward of some missions goes by it.
     pub fn counts(mut self, who: impl IntoIterator<Item = String>) -> Self {
         self.counted.extend(who);
+        self
+    }
+
+    /// This ally has so many of a bundle, and hands one to the player who talks to it and carries nothing.
+    pub fn gives(mut self, who: &str, stuff: Stuff, most: u32) -> Self {
+        self.gifts.push(Gift {
+            who: who.to_owned(),
+            stuff: stuff.bundle(),
+            most,
+        });
         self
     }
 

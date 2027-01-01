@@ -521,6 +521,12 @@ impl MapAlly {
         self
     }
 
+    /// It fights nobody, but shoots at smoke canisters with this skill, which has to be one [for them](SimSkill::at_smoke).
+    pub fn shoots_at_smoke(mut self, skill: SimSkill) -> Self {
+        self.is.skills.push(skill);
+        self.does_not_fight()
+    }
+
     /// It uses this skill on nobody else, although others could.
     pub fn only_for_itself(mut self, skill: SkillId) -> Self {
         let mut skills = self.is.skills.iter_mut();
@@ -1095,6 +1101,8 @@ pub struct SimSkill {
     pub(crate) worn_faster: u32,
     /// It is for the place of its target, and goes on there if that dies.
     pub(crate) is_for_place: bool,
+    /// It is only used at a smoke canister.
+    pub(crate) at_smoke: bool,
     pub(crate) keeps_recharge: bool,
     /// Its user waits while it has another part of its health than these.
     pub(crate) at_health: Range<f32>,
@@ -1184,6 +1192,7 @@ impl SimSkill {
             faster_while: None,
             worn_faster: 0,
             is_for_place: false,
+            at_smoke: false,
             keeps_recharge: false,
             at_health: 0.0..f32::INFINITY,
             not_during: Vec::new(),
@@ -1377,6 +1386,14 @@ impl SimSkill {
     pub fn for_place(mut self) -> Self {
         self.is_for_place = true;
         self
+    }
+
+    /// Its user aims it at a [smoke canister](Stuff::smoke_canister) that lies in its range, as soon as it can, and at nothing else. It
+    /// flies there, and what it does happens around that place.
+    // https://wiki.guildwars.com/wiki/Smoke_Canister
+    pub fn at_smoke(mut self) -> Self {
+        self.at_smoke = true;
+        self.for_place()
     }
 
     /// Nothing makes it recharge faster or slower than it does by itself, or disables it.

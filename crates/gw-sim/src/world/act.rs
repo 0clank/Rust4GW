@@ -2729,6 +2729,10 @@ impl World {
             let id = self.new_id();
             self.units.push(Unit::spirit(id, at));
         }
+        if used.at_smoke {
+            self.shoot_to(index, cast.at, &used);
+            return;
+        }
         let target = self.find(cast.target);
         if used.is_for_place && !target.is_some_and(|it| self.units[it].is_up()) {
             self.perform_at(index, cast.at, &used);

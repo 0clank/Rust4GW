@@ -111,7 +111,8 @@ impl World {
                 let npc = self.find(id).ok_or("there is no such agent")?;
                 let is_npc = matches!(self.units[npc].role, Role::Npc { .. });
                 let listens = self.units[npc].is_up() && self.units[npc].minds_player;
-                if !is_npc && !listens && self.asks_to_join(npc).is_none() {
+                let has_something = self.asks_to_join(npc).is_some() || self.gift_of(npc).is_some();
+                if !is_npc && !listens && !has_something {
                     return Err("it is not an NPC");
                 }
                 self.living_player()?.doing = Doing::TalkTo(id);
