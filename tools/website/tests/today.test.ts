@@ -92,15 +92,17 @@ test("each bounty says where to go, and only for one of them we know no foe", ()
 });
 
 test("a quest has the best team of its map, and the best one overall where nobody has recorded any foes", async () => {
-  // Jaya Bluffs, Boreas Seabed and Rotscale
-  const [there, today] = await Promise.all([todayOf(knows, "2027-07-21"), todayOf(knows, "2026-12-31")]);
+  // Jaya Bluffs, Rotscale, and a mission that nobody has recorded
+  let day = "2027-01-01";
+  while (questsOf(day).mission !== "Dasha Vestibule") day = dayAfter(day);
+  const [there, today, unknown] = await Promise.all([todayOf(knows, "2027-07-21"), todayOf(knows, "2026-12-31"), todayOf(knows, day)]);
   const vanquish = there.quests[2]!;
   const [best] = (await loadMeasured("jaya-bluffs"))!.teams;
   expect(vanquish).toMatchObject({ name: "Jaya Bluffs", map: { slug: "jaya-bluffs" }, isPlayable: true, team: { isFromHere: true, mode: "hard", result: { cleared: best!.cleared, runs: best!.runs } } });
   expect(vanquish.team!.members).toHaveLength(best!.classes.length);
   expect(vanquish.foes.length).toBeGreaterThan(100);
-  const [mission, bounty] = today.quests;
-  expect(mission).toMatchObject({ name: "Boreas Seabed", map: { slug: "boreas-seabed-mission" }, page: "/campaign/boreas-seabed", isPlayable: false, team: { isFromHere: false } });
+  expect(unknown.quests[0]).toMatchObject({ name: "Dasha Vestibule", page: "/campaign/dasha-vestibule", isPlayable: false, team: { isFromHere: false } });
+  const bounty = today.quests[1];
   expect(bounty).toMatchObject({ name: "Rotscale", where: "Majesty's Rest", isAboutRight: true, targets: [{ slug: "rotscale", profession: "necromancer" }] });
   expect(bounty!.marks).toHaveLength(1);
 });
