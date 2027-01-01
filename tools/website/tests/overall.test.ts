@@ -143,8 +143,9 @@ test("a team that is good on many maps is asked for on the others", async () => 
   const there = await missingOn(game, known, all, places[0]!, async (id) => (await testedTeam(store, id)) as Team | null);
   expect(there).toEqual([]);
   // Nobody can clear a map that is only recorded in part, so it is on no list
-  const part = game.facts.maps.find((it) => it.onlyPart)!;
-  expect(await missingOn(game, known, all, { map: part.id, mode: "hard" }, async () => null)).toEqual([]);
+  const maps = game.facts.maps.map((it) => (it.id === last!.map ? { ...it, onlyPart: "the east" } : it));
+  const part: typeof game = Object.assign(Object.create(game), { facts: { ...game.facts, maps } });
+  expect(await missingOn(part, known, all, last!, async (id) => (await testedTeam(store, id)) as Team | null)).toEqual([]);
 });
 
 const MISSIONS = game.facts.maps.filter((it) => fieldOf(it) === "missions");
@@ -160,7 +161,7 @@ test("missions have lists of their own, and do not count among the maps", async 
 
 test("the leaderboard of a mission begins with our own runs, and those of visitors take their place", async () => {
   const oursAt = await oursIn(known);
-  const place: Place = { map: MISSIONS.find((it) => sizeOfPlace(it) === 8)!.id, farm: null, mode: "hard" };
+  const place: Place = { map: MISSIONS.find((it) => it.name === "Imperial Sanctum")!.id, farm: null, mode: "hard" };
   const board = () => boardOf(store, "v1", place, new Map(), oursAt(place));
   const { placed: before } = await board();
   expect(before.length).toBeGreaterThan(5);

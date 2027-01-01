@@ -44,7 +44,8 @@ test("every route of our bots for the campaign is at one of its quests or missio
   expect(lost.map((it) => it.id)).toEqual([]);
   // One quest, and two steps of the bot: on foot to Sifhalla, and then what happens there
   expect(playedBy("tracking-the-nornbear").map((it) => it.route.id)).toEqual(["travel-to-sifhalla", "tracking-the-nornbear"]);
-  expect(playedBy("arborstone")).toEqual([]);
+  expect(there.has("boreas-seabed")).toBe(true);
+  expect(playedBy("boreas-seabed")).toEqual([]);
   // A mission has the way of its own bot, and a quest that of the step, also where the step has another name
   expect(playedBy("chahbek-village").map((it) => [it.route.file, it.route.before])).toEqual([["campaign/0030_Nightfall_All_Never Fight Alone", "chahbek-village"], ["missions/nightfall/chahbek_village", undefined]]);
   expect(playedBy("journey-to-the-master").map((it) => it.route.name)).toEqual(["The Road Less Traveled"]);
