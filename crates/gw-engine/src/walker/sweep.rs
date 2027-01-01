@@ -42,13 +42,14 @@ pub struct Sweep {
 }
 
 impl Sweep {
-    /// The original counts ground as seen from 2000, as AutoVanquish.au3: AUTO_VANQUISH_COVER_RANGE. Foes are on the compass
-    /// from further away, and those that were seen are not forgotten.
+    /// The original counts ground as seen from 2000, as AutoVanquish.au3: AUTO_VANQUISH_COVER_RANGE. But the compass shows foes up to
+    /// 5,000 away, and those that were seen are not forgotten. The rest is for squares that are seen only in part, and for the player,
+    /// who does not stand exactly where the plan has it.
     pub const HUNT: Self = Self {
         hunt: true,
         whole: false,
         closer: Some(NEAR_ENOUGH),
-        cover: 3_000.0,
+        cover: 4_500.0,
         waits: false,
         timeout: LONGEST,
     };
@@ -70,8 +71,9 @@ impl Sweep {
         waits: false,
         timeout: LONGEST,
     };
-    /// For [`Walker::mission`].
+    /// For [`Walker::mission`]. Whoever it is about does not always come to the player, so this looks around more closely.
     pub const MISSION: Self = Self {
+        cover: 3_000.0,
         waits: true,
         timeout: LONGEST_MISSION,
         ..Self::HUNT

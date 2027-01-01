@@ -134,9 +134,9 @@ fn normal_mode_ends_only_when_everything_was_seen() {
     assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
     assert_eq!(living_foes(&sim), 0);
     assert!(play.has_message("In normal mode foes are not counted"));
-    // The far end of the last room is at 12400, and it is seen from 3000 away or a little more
+    // The far end of the last room is at 12400, and it is seen from 4500 away or a little more
     let furthest = furthest.load(Relaxed);
-    assert!(furthest > 9_200, "{furthest}");
+    assert!(furthest > 7_700, "{furthest}");
 }
 
 #[test]
@@ -591,8 +591,8 @@ fn a_door_that_the_ground_does_not_know_is_closed_is_given_up() {
 #[test]
 fn foes_that_were_seen_come_before_ground_where_probably_none_are() {
     // The ground that was not seen yet is on the other side of the player, and nearer than the foe that it sees
-    let street = vec!["#".repeat(60); 3];
-    let (seen, unseen) = (at(3_000.0, 300.0), at(300.0, 300.0));
+    let street = vec!["#".repeat(80); 3];
+    let (seen, unseen) = (at(4_500.0, 300.0), at(300.0, 300.0));
     let cases = [
         ("no other foe is left", vec![seen], vec![], false),
         ("one is left somewhere", vec![seen, unseen], vec![], true),
@@ -604,7 +604,7 @@ fn foes_that_were_seen_come_before_ground_where_probably_none_are() {
         ),
     ];
     for (why, foes, known, searches_first) in cases {
-        let map = Map::explorable(FIELD, at(7_500.0, 300.0)).ground(ground(&street));
+        let map = Map::explorable(FIELD, at(8_500.0, 300.0)).ground(ground(&street));
         let map = foes.iter().fold(map, |map, at| map.foe(foe(*at)));
         let scenario = scenario(map).player(fighter()).hard_mode();
         let furthest = Arc::new(AtomicU32::new(0));
@@ -616,7 +616,7 @@ fn foes_that_were_seen_come_before_ground_where_probably_none_are() {
         );
         assert_eq!(living_foes(&sim), 0);
         let furthest = furthest.load(Relaxed);
-        assert_eq!(furthest > 8_000, searches_first, "{why}: {furthest}");
+        assert_eq!(furthest > 9_000, searches_first, "{why}: {furthest}");
     }
 }
 
