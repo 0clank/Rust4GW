@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use gw_api::world_map;
 use gw_core::{Anchor, Completion, MAP_COUNT, MapId, Square};
-use gw_data::{maps, outposts};
+use gw_data::{connections, maps, outposts};
 use gw_engine::pathing::WalkMap;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -332,6 +332,18 @@ pub mod world {
             }
             Ok(apart.into_iter().map(Position).collect())
         })
+    }
+
+    /// The exits to go through one after the other to walk from one map to another, each with its map, its place, the map behind it, and
+    /// the exit there that leads back. It is the way that `gw.travel.walk_to` takes. Empty on the same map, and None if no way is known.
+    #[pyfunction]
+    fn way(start: Map, to: Map) -> Option<Vec<(u32, Position, u32, Position)>> {
+        let exits = connections::way(start.0, None, to.0, &[])?.into_iter();
+        let exits = exits.map(|exit| {
+            let (at, arrive) = (Position(exit.at), Position(exit.arrive));
+            (exit.from.0, at, exit.to.0, arrive)
+        });
+        Some(exits.collect())
     }
 
     /// A point of the current map as (x, y) on the world map. None if the map has no place there.

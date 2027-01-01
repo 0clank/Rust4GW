@@ -339,3 +339,20 @@ fn a_script_opens_an_npc_and_hears_its_name_dialog_and_prices() {
     let commands = sim.commands();
     assert_eq!(commands.iter().filter(|(_, one)| asked(one)).count(), 2);
 }
+
+#[test]
+fn a_script_knows_the_way_on_foot_between_maps() {
+    // connections.txt of gw-data: from Aspenwood Gate to Mount Qinkai, and on to the one of the other side
+    let run = play_lines(&[
+        "rounded = lambda way: [(a, tuple(map(round, at)), b, tuple(map(round, to))) for a, at, b, to in way]",
+        "print('>', rounded(gw.world.way('ASPENWOOD_GATE_LUXON', 'MOUNT_QINKAI')))",
+        "print('>', [step[2] for step in gw.world.way(278, 389)])",
+        "print('>', gw.world.way(389, 389), gw.world.way(389, 'GREAT_TEMPLE_OF_BALTHAZAR'))",
+    ]);
+    let expected = [
+        "[(389, (-5478, 13710), 200, (-8550, -10866))]",
+        "[200, 389]",
+        "[] None",
+    ];
+    assert_eq!(printed(&run), expected);
+}

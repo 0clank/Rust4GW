@@ -55,7 +55,8 @@ def run(gw):
   with a scroll, and what both need for quests and for staying alive. `bots/farms/spirit_boss.py` has what Brightclaw and Wingstorm share: the
   way with a hero who makes faster, and finding a boss and his loot. `bots/runs/support.py` has what chest runs share: looking for lockpicks, heroes who heal
   from the entrance, and getting free. `bots/titles/title_tour.py` goes from map to map by itself: it reads what is left to do,
-  learns where exits lead, and keeps that in notes.
+  learns where exits lead, and keeps that in notes. `bots/farms/nicholas_farms.py` finds the best farm for an item in `world/world.db`, and
+  `nicholas_weeks.py` has what Nicholas the Traveler wants in each week.
 - **`STAY_IN = "URGOZS_WARREN"`** at the top of a script is for an outpost to which nobody can travel, so that the script has to
   get there from `start`, for example with a scroll. If the player is in that outpost already, or in the area behind it with the same ID,
   the run begins there instead of at `start`, and party, mode and build are set up there. It begins at `start` all the same when
@@ -202,6 +203,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `squares_from_here()` | The squares that can be uncovered from the current map, also those that are already |
 | `place_to_uncover(skip=())` | The nearest place on the current map from which something is left to uncover, and its square. `None` if there is none, or no way to it |
 | `exits()` | Where the exits of the current map are. The game does not say where they lead |
+| `way(start, to)` | The exits to go through one after the other to walk from one map to another, as `gw.travel.walk_to` does: for each the ID of its map, its place, the ID of the map behind it, and the exit there that leads back. Empty on the same map, `None` if no way is known |
 | `on_world_map(at)` | A point of the current map as `(x, y)` on the world map. `None` if the map has no place there |
 
 An `Outpost` has `id`, `id_today` (another one while the town is decorated for a festival), `name`, `kind` (`"town"`, `"outpost"`, or

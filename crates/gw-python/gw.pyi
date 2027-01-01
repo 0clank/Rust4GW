@@ -717,6 +717,12 @@ class _World:
         """Where the exits of the current map are. Where they lead is not known before one is taken."""
 
     @staticmethod
+    def way(start: _MapName, to: _MapName) -> list[tuple[int, Position, int, Position]] | None:
+        """The exits to go through one after the other to walk from one map to another, as `gw.travel.walk_to` does: for each the
+        ID of its map, its place, the ID of the map behind it, and the exit there that leads back, near which the party comes in.
+        Empty on the same map, and None if no way is known."""
+
+    @staticmethod
     def on_world_map(at: _Point) -> tuple[float, float] | None:
         """A point of the current map as (x, y) on the world map, in the units of `Area.rectangle`. None if the map has no
         place there."""
