@@ -168,6 +168,9 @@ Several files can be named. `--all` takes all that are not in yet, and `--again`
 reads recordings better: what is from the wiki stays, and nothing is changed if a recording is gone. Without any of them, `world`
 shows what is known and what is missing for each foe. The game does not have to run.
 
+If the bot was stopped and started again on the same visit of a map, name all of these recordings together, or use `--all`. They are
+read as one visit then, so that no foe counts twice, and the places of the first foes are known.
+
 `--spots` only finds out where the party of the named recordings fought and died and where loot lay, for the heatmaps of the website, and changes nothing
 else in the database. New recordings bring it by themselves, so it is only for old ones.
 

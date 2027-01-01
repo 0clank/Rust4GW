@@ -217,6 +217,75 @@ fn the_same_recording_counts_only_once() {
     assert_eq!((home.map().groups, home.foes()), before);
 }
 
+/// On 2027-01-01 the bot was started twice on the same visit of Unwaking Waters, and the foes that it met first already fought when the
+/// second recording began.
+#[test]
+fn recordings_that_go_on_with_the_same_stay_are_one_visit() {
+    let home = Home::new("goes-on");
+    let came = |since: u64| ARRIVED.replace("500", &since.to_string());
+    let first = came(500)
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":3000,"y":0"#)
+        + &counter(100, 0, 3);
+    // A minute later one of them fights somewhere else, one is where it was, and another one comes into sight
+    let second = came(60_500)
+        + &foe(0, 7, 5, r#""x":500,"y":300,"f":true,"v":288"#).replace(r#""hp":100"#, r#""hp":40"#)
+        + &foe(0, 8, 5, r#""x":3000,"y":0"#)
+        + &counter(100, 0, 3)
+        + &foe(9_000, 9, 5, r#""x":6000,"y":0"#)
+        + &counter(40_000, 3, 0);
+    // The same map again, but the player came there anew
+    let third = came(500) + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let files = [
+        home.write(1_000_000, &first),
+        home.write(1_060_000, &second),
+        home.write(1_200_000, &third),
+    ];
+    let now = || {
+        let foes = home.map().groups;
+        let foes = foes.iter().flat_map(|group| &group.foes);
+        let places: Vec<_> = foes.map(|it| it.x).collect();
+        let runs = home.sql("SELECT seconds, dead_before, killed, still_left FROM seen_run");
+        (home.map().visits.len(), places, runs)
+    };
+
+    let added = world::add(&home.0, &files[..2], true).unwrap();
+    assert_eq!((added.visits, added.runs), (1, 1), "{added}");
+    let (visits, places, runs) = now();
+    assert_eq!((visits, places), (1, vec![1_000, 3_000, 6_000]));
+    assert!(runs.ends_with("\n100\t0\t3\t0"), "{runs}");
+
+    let added = world::add(&home.0, &files, true).unwrap();
+    assert_eq!((added.visits, added.runs), (1, 0), "{added}");
+    let all = now();
+    assert_eq!((all.0, &all.1), (2, &vec![1_000, 3_000, 6_000]));
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(now(), all);
+}
+
+/// The second one could be in from a time when the first one was still missing.
+#[test]
+fn a_stay_of_which_the_later_part_is_known_is_not_counted_twice() {
+    let home = Home::new("later-part");
+    let came = |since: u64| ARRIVED.replace("500", &since.to_string());
+    let stands = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let files = [
+        home.write(1_000_000, &(came(500) + &stands)),
+        home.write(
+            1_060_000,
+            &(came(60_500) + &stands + &counter(20_000, 0, 1)),
+        ),
+    ];
+    assert_eq!(world::add(&home.0, &files[1..], true).unwrap().visits, 1);
+    let added = world::add(&home.0, &files, true).unwrap();
+    assert_eq!((added.visits, added.left_out.len()), (0, 1), "{added}");
+    assert_eq!(home.foes()[0].stats[0].seen, 1);
+    // Reading all again puts them together
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(home.map().visits.len(), 1);
+    assert_eq!(world::add(&home.0, &files, true).unwrap(), Added::default());
+}
+
 #[test]
 fn a_group_whose_foes_walk_about_and_change_stays_one_group() {
     let home = Home::new("again");

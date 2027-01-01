@@ -333,6 +333,8 @@ struct Stay {
     map: u32,
     name: Option<String>,
     visit: Visit,
+    /// The names that the recordings would have that went on with it, if they were alone.
+    also: Vec<String>,
     /// Where the player went.
     way: Vec<Point>,
     is_hard: Option<bool>,
@@ -496,8 +498,8 @@ fn spirits_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
 pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
     let mut world = World::open(home)?;
     let mut added = Added::default();
-    for recording in recordings {
-        let (stays, met) = match stays(recording) {
+    for (_, read) in joined_stays(recordings) {
+        let (stays, met) = match read {
             Ok(found) => found,
             // One bad recording does not keep the others out
             Err(error) => {
@@ -520,8 +522,8 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
 pub fn add_spots(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
     let world = World::open(home)?;
     let mut added = Added::default();
-    for recording in recordings {
-        match stays(recording) {
+    for (_, read) in joined_stays(recordings) {
+        match read {
             Ok((_, met)) => {
                 for mut met in met {
                     world.add_spots(&mut met, &mut added)?;
@@ -538,14 +540,17 @@ pub fn add_spots(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Adde
 pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     let mut world = World::open(home)?;
     let (mut all, mut all_met) = (Vec::new(), Vec::new());
-    for recording in recordings(home)? {
+    for (_, read) in joined_stays(&recordings(home)?) {
         // Some have only the first line, or none
-        let (stays, met) = stays(&recording).unwrap_or_default();
+        let (stays, met) = read.unwrap_or_default();
         all.extend(stays);
         all_met.extend(met);
     }
     for file in npcs::read(&world.db, "true", []).said()? {
-        let is_there = |id: &String| all_met.iter().any(|met: &Met| met.visit == *id);
+        let is_there = |id: &String| {
+            let mut all = all_met.iter();
+            all.any(|met: &Met| met.visit == *id || met.also.contains(id))
+        };
         let lost = file.visits.iter().filter(|id| !is_there(id)).count();
         refuse_to_lose(lost, &file.name)?;
     }
@@ -553,7 +558,11 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
         let lost = map
             .visits
             .iter()
-            .filter(|visit| all.iter().all(|stay| stay.visit.id != visit.id))
+            .filter(|visit| {
+                let is_of =
+                    |stay: &Stay| stay.visit.id == visit.id || stay.also.contains(&visit.id);
+                !all.iter().any(is_of)
+            })
             .count();
         refuse_to_lose(lost, &map.name)?;
         map.groups.clear();
@@ -570,7 +579,9 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     for stay in &all {
         for table in ["seen_run", "seen_stay"] {
             let sql = format!("DELETE FROM {table} WHERE recording = ?");
-            world.db.execute(&sql, [&stay.visit.id]).said()?;
+            for id in stay.also.iter().chain([&stay.visit.id]) {
+                world.db.execute(&sql, [id]).said()?;
+            }
         }
     }
     let mut added = Added::default();
@@ -813,7 +824,7 @@ pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
 
 /// The party of a recording, with the player first, on the map where it fought longest. The recording does not have to be in the database.
 pub fn team(home: &Path, recording: &Path) -> Answer<Vec<SeenBuild>> {
-    let (_, met) = read_stays(recording, party::Party::team_hears)?;
+    let (_, met) = read_stays(&[recording.to_owned()], party::Party::team_hears)?;
     let basics = basics(home)?;
     let teams = met.into_iter().map(|met| met.party.team(&basics));
     let longest = teams.max_by(|(a, _), (b, _)| a.total_cmp(b));
@@ -1138,7 +1149,29 @@ impl World {
         Ok(())
     }
 
+    /// Whether the database has only a later part of a stay that several recordings have, from a time when the first one was missing.
+    /// The whole would count that part twice.
+    fn has_only_part(&self, id: &str, also: &[String]) -> Answer<bool> {
+        let is_known = |id: &str| -> Answer<bool> {
+            let sql = "SELECT EXISTS (SELECT 1 FROM visit WHERE recording = ?1) OR EXISTS (SELECT 1 FROM npc_visit WHERE recording = ?1)
+                OR EXISTS (SELECT 1 FROM party_visit WHERE recording = ?1) OR EXISTS (SELECT 1 FROM seen_stay WHERE recording = ?1)";
+            self.db.query_row(sql, [id], |row| row.get(0)).said()
+        };
+        if also.is_empty() || is_known(id)? {
+            return Ok(false);
+        }
+        also.iter()
+            .try_fold(false, |so_far, id| Ok(so_far || is_known(id)?))
+    }
+
     fn add(&mut self, mut stay: Stay, added: &mut Added) -> Answer<()> {
+        if self.has_only_part(&stay.visit.id, &stay.also)? {
+            let name = stay.name.as_deref().unwrap_or("?");
+            added.left_out.push(format!(
+                "a stay on {name} of which a later part is in already: it only comes in whole if all is read again"
+            ));
+            return Ok(());
+        }
         self.leave_out_npcs(&mut stay)?;
         self.take_ground(stay.map, stay.name.as_deref(), stay.ground.as_ref())?;
         let name = stay.name.as_deref();
@@ -1211,6 +1244,9 @@ impl World {
     }
 
     fn add_met(&mut self, mut met: Met, added: &mut Added) -> Answer<()> {
+        if self.has_only_part(&met.visit, &met.also)? {
+            return Ok(());
+        }
         self.take_ground(met.map, met.name.as_deref(), None)?;
         added.new_doors += maps::add_doors(&self.db, &met).said()?;
         added.parties += usize::from(
@@ -1236,6 +1272,9 @@ impl World {
     }
 
     fn add_spots(&self, met: &mut Met, added: &mut Added) -> Answer<()> {
+        if self.has_only_part(&met.visit, &met.also)? {
+            return Ok(());
+        }
         let spots = std::mem::take(&mut met.spots);
         let is_new = spots.add(&self.db, met.map, met.name.as_deref(), &met.visit);
         added.stays += usize::from(is_new.said()?);
@@ -1531,22 +1570,109 @@ fn hash(text: &str) -> String {
     format!("{hash:016x}")
 }
 
-/// The stays in explorable areas of which the mode is known, and the NPCs of all stays. Lines that cannot be read are left out: the last one can be cut off.
-fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
-    read_stays(recording, |_| true)
+/// What one recording has, or several of one stay.
+type Read = (Vec<Stay>, Vec<Met>);
+
+/// The stays of each recording. Somebody can start the bot again on the map where it stopped, and then the next recording goes on with
+/// the same stay: it comes together with the one before, as if it were one. They have to be in the order in which they were made.
+fn joined_stays(recordings: &[PathBuf]) -> Vec<(&PathBuf, Answer<Read>)> {
+    let mut all = Vec::new();
+    let mut left = recordings;
+    while let Some(first) = left.first() {
+        let goes_on = |two: &[PathBuf]| {
+            let last = last_map(&two[0]);
+            last.zip(first_map(&two[1]))
+                .is_some_and(|((before, ended), next)| next.goes_on_from(&before, ended))
+        };
+        let count = 1 + left.windows(2).take_while(|two| goes_on(two)).count();
+        let (these, others) = left.split_at(count);
+        all.push((first, read_stays(these, |_| true)));
+        left = others;
+    }
+    all
 }
 
-/// Only with the kinds of lines for which `counts` says yes, because it takes long to understand them all.
-fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, Vec<Met>)> {
-    let file = File::open(recording).map_err(|error| at(recording, error))?;
-    let mut lines = BufReader::new(file).lines();
-    let first = lines.next().and_then(Result::ok).unwrap_or_default();
-    let Ok(What::Start {
-        version: 1, clock, ..
-    }) = serde_json::from_str::<Entry>(&first).map(|entry| entry.what)
-    else {
-        return Err(at(recording, "it is no recording of this version"));
-    };
+/// A map in a recording. Times are in milliseconds since 1970.
+struct Came {
+    map: u32,
+    explorable: bool,
+    /// When the player came there.
+    at: u64,
+    /// When the recording says so.
+    seen: u64,
+}
+
+impl Came {
+    /// Nothing of older recordings, which do not say how long the player had been there.
+    fn of(clock: u64, line: &str) -> Option<Self> {
+        if kind_of(line) != Some("map") {
+            return None;
+        }
+        let Entry { t, what } = serde_json::from_str(line).ok()?;
+        let What::Map {
+            id,
+            explorable,
+            since,
+            ..
+        } = what
+        else {
+            return None;
+        };
+        let seen = clock + t;
+        Some(Self {
+            map: id,
+            explorable,
+            at: seen.saturating_sub(since?),
+            seen,
+        })
+    }
+
+    /// Two clients that play together are on one map at the same time, and their recordings are not one after the other.
+    fn goes_on_from(&self, before: &Self, ended: u64) -> bool {
+        self.explorable
+            && self.map == before.map
+            && self.at.abs_diff(before.at) <= SAME_CLOCK
+            && self.seen > ended + SAME_CLOCK
+    }
+}
+
+fn first_map(recording: &Path) -> Option<Came> {
+    let (clock, mut lines) = lines_of(recording)?;
+    lines.find_map(|line| Came::of(clock, &line))
+}
+
+/// With when the recording ended.
+fn last_map(recording: &Path) -> Option<(Came, u64)> {
+    let (clock, lines) = lines_of(recording)?;
+    let (mut last, mut ended) = (None, clock);
+    for line in lines {
+        last = Came::of(clock, &line).or(last);
+        ended = time_of(&line).map_or(ended, |t| clock + t);
+    }
+    Some((last?, ended))
+}
+
+/// The lines after the first one, and when the recording began.
+fn lines_of(recording: &Path) -> Option<(u64, impl Iterator<Item = String>)> {
+    let mut lines = BufReader::new(File::open(recording).ok()?).lines();
+    let clock = clock_of(&lines.next()?.ok()?)?;
+    Some((clock, lines.map_while(Result::ok)))
+}
+
+/// When a recording began, by its first line. `None` if it is no recording of this version.
+fn clock_of(first: &str) -> Option<u64> {
+    match serde_json::from_str::<Entry>(first).ok()?.what {
+        What::Start {
+            version: 1, clock, ..
+        } => Some(clock),
+        _ => None,
+    }
+}
+
+/// The stays in explorable areas of which the mode is known, and the NPCs of all stays, from one recording or from several of one stay.
+/// Lines that cannot be read are left out: the last one can be cut off. Only with the kinds of lines for which `counts` says yes, because
+/// it takes long to understand them all.
+fn read_stays(recordings: &[PathBuf], counts: fn(&str) -> bool) -> Answer<Read> {
     let mut done = Vec::new();
     let mut open: Option<Stay> = None;
     let mut met: Vec<Met> = Vec::new();
@@ -1555,77 +1681,115 @@ fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, 
     // When a cutscene brought the party elsewhere, and what came after it. It only counts once the party hurts
     // somebody there: what the scene at the end of a mission shows does not belong to the map
     let mut brought: Option<(u64, Vec<(u64, What)>)> = None;
-    for line in lines {
-        let line = line.map_err(|error| at(recording, error))?;
-        if kind_of(&line).is_some_and(|kind| !counts(kind)) {
-            continue;
-        }
-        let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
-            continue;
-        };
-        if let What::Map {
-            id,
-            name,
-            explorable,
-            since,
-        } = what
-        {
-            let is_same_clock = is_loading(clock_of_map, t, since);
-            if explorable && is_same_clock && open.as_ref().is_some_and(|stay| stay.map == id) {
-                brought = Some((t, Vec::new()));
+    let mut began = None;
+    for recording in recordings {
+        let file = File::open(recording).map_err(|error| at(recording, error))?;
+        let mut lines = BufReader::new(file).lines();
+        let first = lines.next().and_then(Result::ok).unwrap_or_default();
+        let clock =
+            clock_of(&first).ok_or_else(|| at(recording, "it is no recording of this version"))?;
+        // The times of all of them count from the beginning of the first one
+        let later = clock.saturating_sub(*began.get_or_insert(clock));
+        let mut goes_on = open.is_some();
+        for line in lines {
+            let line = line.map_err(|error| at(recording, error))?;
+            if kind_of(&line).is_some_and(|kind| !counts(kind)) {
                 continue;
             }
-            brought = None;
-            if open.is_some()
-                && let Some(met) = met.last_mut()
+            let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
+                continue;
+            };
+            let t = t + later;
+            if let What::Map {
+                id,
+                name,
+                explorable,
+                since,
+            } = what
             {
-                met.ends(t);
+                if std::mem::take(&mut goes_on)
+                    && let Some(stay) = &mut open
+                {
+                    // Everybody is told of anew, under the same numbers
+                    brought = None;
+                    stay.is_brought(t);
+                    let visit = visit_of(clock, t - later);
+                    stay.also.push(visit.clone());
+                    if let Some(met) = met.last_mut() {
+                        met.also.push(visit);
+                    }
+                    clock_of_map = since.map(|since| (t, since));
+                    continue;
+                }
+                let is_same_clock = is_loading(clock_of_map, t, since);
+                if explorable && is_same_clock && open.as_ref().is_some_and(|stay| stay.map == id) {
+                    brought = Some((t, Vec::new()));
+                    continue;
+                }
+                brought = None;
+                if open.is_some()
+                    && let Some(met) = met.last_mut()
+                {
+                    met.ends(t);
+                }
+                done.extend(open.take());
+                is_between = is_same_clock;
+                clock_of_map = since.map(|since| (t, since));
+                if is_between {
+                    continue;
+                }
+                let name =
+                    name.or_else(|| gw_data::maps::display_name(MapId(id)).map(str::to_owned));
+                // Older recordings do not say it
+                let since = since.unwrap_or_default();
+                let visit = visit_of(clock, t - later);
+                met.push(Met::new(id, name.clone(), visit.clone(), t));
+                open = explorable.then(|| Stay::new(id, name, visit, t, since));
+                continue;
             }
-            done.extend(open.take());
-            is_between = is_same_clock;
-            clock_of_map = since.map(|since| (t, since));
             if is_between {
                 continue;
             }
-            let name = name.or_else(|| gw_data::maps::display_name(MapId(id)).map(str::to_owned));
-            // Older recordings do not say it
-            let since = since.unwrap_or_default();
-            let visit = hash(&format!("{clock} {t}"));
-            met.push(Met::new(id, name.clone(), visit.clone(), t));
-            open = explorable.then(|| Stay::new(id, name, visit, t, since));
-            continue;
-        }
-        if is_between {
-            continue;
-        }
-        let mut heard = vec![(t, what)];
-        if let Some((at, before)) = &mut brought {
-            let party = open.as_ref().map(|stay| &stay.party);
-            let fights = matches!(heard.last(), Some((_, What::Hit { by, part, .. }))
-                if *part < 0.0 && party.is_some_and(|party| party.contains(by)));
-            before.append(&mut heard);
-            if !fights {
-                continue;
+            let mut heard = vec![(t, what)];
+            if let Some((at, before)) = &mut brought {
+                let party = open.as_ref().map(|stay| &stay.party);
+                let fights = matches!(heard.last(), Some((_, What::Hit { by, part, .. }))
+                    if *part < 0.0 && party.is_some_and(|party| party.contains(by)));
+                before.append(&mut heard);
+                if !fights {
+                    continue;
+                }
+                if let Some(stay) = &mut open {
+                    stay.is_brought(*at);
+                }
+                heard = std::mem::take(before);
+                brought = None;
             }
-            if let Some(stay) = &mut open {
-                stay.is_brought(*at);
-            }
-            heard = std::mem::take(before);
-            brought = None;
-        }
-        for (t, what) in heard {
-            if let Some(met) = met.last_mut() {
-                met.hears(t, &what);
-            }
-            if let Some(stay) = &mut open {
-                stay.ended = t;
-                stay.hears(t, what);
+            for (t, what) in heard {
+                if let Some(met) = met.last_mut() {
+                    met.hears(t, &what);
+                }
+                if let Some(stay) = &mut open {
+                    stay.ended = t;
+                    stay.hears(t, what);
+                }
             }
         }
     }
     done.extend(open);
     done.retain_mut(Stay::close);
     Ok((done, met))
+}
+
+/// The name of a visit in the database, by the recording and the time in it.
+fn visit_of(clock: u64, t: u64) -> String {
+    hash(&format!("{clock} {t}"))
+}
+
+/// When a line was written, in milliseconds since the recording began, if it begins as the recorder writes it.
+fn time_of(line: &str) -> Option<u64> {
+    let after = line.strip_prefix("{\"t\":")?;
+    after.split(',').next()?.parse().ok()
 }
 
 /// What a line is, if it begins as the recorder writes it: with the time and then this.
@@ -1651,6 +1815,7 @@ impl Stay {
             map,
             name,
             visit: Visit { id, hard: false },
+            also: Vec::new(),
             way: Vec::new(),
             is_hard: None,
             began,

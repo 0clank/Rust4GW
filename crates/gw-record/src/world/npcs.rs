@@ -111,6 +111,8 @@ pub(super) struct Met {
     pub map: u32,
     pub name: Option<String>,
     pub visit: String,
+    /// As in [`super::Stay`].
+    pub also: Vec<String>,
     /// When the player got here.
     began: u64,
     /// All levels of the ground that were closed at some time.
@@ -252,6 +254,7 @@ impl Met {
             map,
             name,
             visit,
+            also: Vec::new(),
             began,
             doors: BTreeSet::new(),
             animals: Animals::default(),
