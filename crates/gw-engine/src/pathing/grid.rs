@@ -199,6 +199,7 @@ impl WalkMap {
             }
         }
         map.bridge_gaps();
+        map.open_shortcuts();
         map.all_links.clone_from(&map.links);
         map.find_corners();
         map.set_costs();

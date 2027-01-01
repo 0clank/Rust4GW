@@ -191,6 +191,33 @@ fn a_passage_narrower_than_a_square_is_found() {
     assert_eq!(way.last(), Some(&point(430.0, 900.0, 0)));
 }
 
+/// On the way to the Phoenix of Nahpui Quarter is a bridge 150 wide, and the way around it is 30,000 long.
+#[test]
+fn a_narrow_passage_is_used_if_the_way_around_it_is_long() {
+    let between_rooms = |corridor: usize| {
+        let wide = "#".repeat(3 + corridor);
+        let room = format!("###{}#", ".".repeat(corridor - 1));
+        let wall = format!("...{}#", ".".repeat(corridor - 1));
+        let lines = [&wide, &room, &wall, &wall, &room, &wide].map(String::as_str);
+        // The centers of its squares are at x = 500
+        let edge = |y| Edge {
+            y,
+            left: 410.0,
+            right: 450.0,
+        };
+        let passage = Trapezoid {
+            plane: 0,
+            top: edge(800.0),
+            bottom: edge(400.0),
+        };
+        let map = map(&Ground::drawn(&lines).trapezoid(passage));
+        length(&map, at(500.0, 300.0), at(500.0, 900.0)).unwrap()
+    };
+    assert!(between_rooms(14) < 1_000.0);
+    // 5 squares to the right, 5 up and 5 back. For so little it is not worth a cell at a wall
+    assert!(between_rooms(5) > 2_000.0);
+}
+
 #[test]
 fn squares_that_touch_only_at_their_corners_are_joined_if_the_ground_is() {
     // Goes up by one square for each square to the right

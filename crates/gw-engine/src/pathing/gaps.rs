@@ -1,7 +1,12 @@
 //! Passages so narrow that they miss the centers of all their squares.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::grid::{CellId, Links, WalkMap};
 use super::pieces::Piece;
+
+/// So many squares one goes around rather than through a narrow passage.
+const LONG_WAY: usize = 25;
 
 /// A square on the way through a piece that has no cell for it.
 struct Candidate {
@@ -37,6 +42,91 @@ impl Parts {
     fn join(&mut self, a: usize, b: usize) {
         let (a, b) = (self.root(a), self.root(b));
         self.0[a] = b;
+    }
+}
+
+/// Candidates that are joined with each other.
+struct Passage {
+    candidates: Vec<usize>,
+    /// For each of them those beside it, by their places in the list.
+    beside: Vec<Vec<usize>>,
+    /// The cells to which it leads, each with the place of the candidate beside it.
+    ends: Vec<(usize, CellId)>,
+}
+
+impl Passage {
+    /// The shortest row of candidates from an end that is near to one that is not, and that one.
+    fn way_out(&self, near: &Near) -> Option<(Vec<usize>, CellId)> {
+        let mut before: Vec<Option<usize>> = vec![None; self.candidates.len()];
+        let mut open = Vec::new();
+        for &(place, end) in &self.ends {
+            if near.has(end) && before[place].is_none() {
+                before[place] = Some(place);
+                open.push(place);
+            }
+        }
+        let mut at = 0;
+        while let Some(&place) = open.get(at) {
+            at += 1;
+            let mut ends = self.ends.iter().filter(|(of, _)| *of == place);
+            if let Some(&(_, end)) = ends.find(|(_, end)| !near.has(*end)) {
+                let back = |&place: &usize| before[place].filter(|before| *before != place);
+                let way = std::iter::successors(Some(place), back);
+                return Some((way.map(|place| self.candidates[place]).collect(), end));
+            }
+            for &beside in &self.beside[place] {
+                if before[beside].is_none() {
+                    before[beside] = Some(place);
+                    open.push(beside);
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The cells to which a short way leads from some others.
+struct Near {
+    is_near: Vec<bool>,
+    all: Vec<CellId>,
+}
+
+impl Near {
+    fn new(count: usize) -> Self {
+        Self {
+            is_near: vec![false; count],
+            all: Vec::new(),
+        }
+    }
+
+    fn has(&self, cell: CellId) -> bool {
+        self.is_near[cell.index()]
+    }
+
+    fn forget(&mut self) {
+        for cell in self.all.drain(..) {
+            self.is_near[cell.index()] = false;
+        }
+    }
+
+    /// Adds those around a cell. Stops as soon as it has all that are asked for.
+    fn add(&mut self, map: &WalkMap, from: CellId, asked: impl Iterator<Item = CellId> + Clone) {
+        let mut edge = vec![from];
+        let mut met = BTreeSet::from([from]);
+        for _ in 0..LONG_WAY {
+            let mut next = Vec::new();
+            for cell in edge {
+                if !std::mem::replace(&mut self.is_near[cell.index()], true) {
+                    self.all.push(cell);
+                }
+                let links = map.links(cell).iter();
+                next.extend(links.filter(|link| met.insert(**link)));
+            }
+            if next.is_empty() || asked.clone().all(|cell| self.has(cell)) {
+                return;
+            }
+            edge = next;
+        }
     }
 }
 
@@ -130,6 +220,42 @@ impl WalkMap {
             }
         }
 
+        self.add_kept(&candidates);
+    }
+
+    /// The same for passages between places that are joined already, but only by a long way around. Of the two ways to the Phoenix of
+    /// Nahpui Quarter the shorter one goes over a bridge 150 wide, and the other one is 30,000 long.
+    pub(super) fn open_shortcuts(&mut self) {
+        let (mut candidates, first) = self.candidates();
+        let mut is_met = vec![false; candidates.len()];
+        let mut near = Near::new(self.cell_count());
+        for start in 0..candidates.len() {
+            if is_met[start] {
+                continue;
+            }
+            let passage = self.passage(&candidates, &first, start, &mut is_met);
+            let Some(&(_, end)) = passage.ends.first() else {
+                continue;
+            };
+            near.forget();
+            let mut from = end;
+            loop {
+                let ends = passage.ends.iter().map(|(_, end)| *end);
+                near.add(self, from, ends);
+                let Some((way, to)) = passage.way_out(&near) else {
+                    break;
+                };
+                for index in way {
+                    candidates[index].keep = true;
+                }
+                from = to;
+            }
+        }
+        self.add_kept(&candidates);
+    }
+
+    /// Makes cells of the candidates that are kept, and links them.
+    fn add_kept(&mut self, candidates: &[Candidate]) {
         let kept = candidates.iter().filter(|candidate| candidate.keep);
         let added: Vec<CellId> = kept
             .map(|candidate| self.add_inexact(candidate.square, candidate.plane, candidate.piece))
@@ -150,6 +276,57 @@ impl WalkMap {
         for &cell in &added {
             self.link_corners(cell, &[-1, 1]);
         }
+    }
+
+    /// All candidates that are joined with this one.
+    fn passage(
+        &self,
+        candidates: &[Candidate],
+        first: &[Option<usize>],
+        start: usize,
+        is_met: &mut [bool],
+    ) -> Passage {
+        let mut passage = Passage {
+            candidates: vec![start],
+            beside: Vec::new(),
+            ends: Vec::new(),
+        };
+        let mut places = BTreeMap::from([(start, 0)]);
+        is_met[start] = true;
+        let mut at = 0;
+        while let Some(&index) = passage.candidates.get(at) {
+            let Candidate { square, piece, .. } = candidates[index];
+            let mut joined = Vec::new();
+            for around in SQUARES_AROUND {
+                let Some(beside) = self.beside(square, around) else {
+                    continue;
+                };
+                for cell in self.cells_of(beside) {
+                    let to = (beside, self.cell(cell).piece);
+                    if !self.is_wall(cell) && self.is_joined((square, piece), to) {
+                        passage.ends.push((at, cell));
+                    }
+                }
+                let mut next = first[beside];
+                while let Some(other) = next {
+                    next = candidates[other].next;
+                    if other == index
+                        || !self.is_joined((square, piece), (beside, candidates[other].piece))
+                    {
+                        continue;
+                    }
+                    if !is_met[other] {
+                        is_met[other] = true;
+                        places.insert(other, passage.candidates.len());
+                        passage.candidates.push(other);
+                    }
+                    joined.extend(places.get(&other));
+                }
+            }
+            passage.beside.push(joined);
+            at += 1;
+        }
+        passage
     }
 
     /// For each cell the part of the grid it is in, and how many parts there are.
