@@ -309,6 +309,7 @@ fn heroes_come_in_and_are_revived_on_the_bridge_with_the_player() {
 }
 
 /// On the bridge near 9300, -12000 in Gyala Hatchery the player was sent to a point 5 beside the lower ground, turned round and went there.
+/// On the one near -3660, 6140 in The Eternal Grove it was 33 beside it.
 #[test]
 fn the_player_goes_below_a_bridge_for_a_point_close_to_the_lower_ground() {
     let street = "####################";
@@ -327,8 +328,35 @@ fn the_player_goes_below_a_bridge_for_a_point_close_to_the_lower_ground() {
     // The upper street begins at y = 400
     let far = goes_to(at(2_900.0, 340.0));
     assert!(far.plane == 1 && far.position.x == 2_900.0, "{far:?}");
-    let close = goes_to(at(2_900.0, 395.0));
-    assert!(close.plane == 0 && close.position.x < 2_500.0, "{close:?}");
+    for y in [367.0, 395.0] {
+        let close = goes_to(at(2_900.0, y));
+        assert!(close.plane == 0 && close.position.x < 2_500.0, "{close:?}");
+    }
+}
+
+/// In The Eternal Grove the player was told to go to a point of a bridge 1,050 to 1,350 away, from beside the place where that begins near
+/// 5500, -2270. It went straight ahead and stood at the wall. To points that were not so far it went around walls.
+#[test]
+fn the_player_finds_its_way_around_a_wall_to_a_near_bridge_but_not_to_a_far_one() {
+    let goes_to = |x: f32| {
+        let ground = Ground::drawn(&["##", "##", "##", "##"])
+            .plane(&["..##########", "", "", ""])
+            .joined((0, at(350.0, 700.0)), (1, at(450.0, 700.0)));
+        let map = Map::explorable(MapId(1), at(300.0, 100.0)).ground(ground);
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.send(Command::Move(at(x, 700.0))).unwrap();
+        session.sleep(ms(8_000)).unwrap();
+        session.player().unwrap()
+    };
+    let near = goes_to(700.0);
+    assert!(
+        near.plane == 1 && near.position.distance_to(at(700.0, 700.0)) <= 1.0,
+        "{near:?}"
+    );
+    // Straight ahead is the wall at x = 400
+    let far = goes_to(1_500.0);
+    assert!(far.plane == 0 && far.position.y < 200.0, "{far:?}");
 }
 
 /// In Nahpui Quarter a way past a corner of the bridge near -8140, 6390 led one unit beside its edge. From there the player fell down to

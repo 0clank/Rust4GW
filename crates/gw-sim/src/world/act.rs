@@ -105,8 +105,14 @@ const LONGER_THAN_STRAIGHT: f32 = 1.5;
 /// below.
 const ON_THE_EDGE: f32 = 10.0;
 /// The game also takes the ground below a bridge for a point of the bridge that is so close beside that ground. In the recording of Gyala
-/// Hatchery it was 5 away. The wiki names no distance, and from where on the game stays on the bridge is not known.
-const BESIDE_THE_LOWER: f32 = 10.0;
+/// Hatchery it was 5 away, and in that of The Eternal Grove 33. The wiki names no distance, and from where on the game stays on the
+/// bridge is not known.
+const BESIDE_THE_LOWER: f32 = 35.0;
+/// A command to walk does not name the plane, and the game only finds a way around walls to a bridge that is not further away. To a further
+/// one the player goes straight ahead, until it stands at a wall. In the recording of The Eternal Grove (2027-01-01) it did so six times
+/// beside the bridge near 5500, -2270, from 1,050 to 1,350 away from the point. In the others it went around walls to points that were up to
+/// 750 away, about forty times. The wiki does not know it, so the limit is assumed to be between them.
+const FINDS_A_BRIDGE: f32 = 1_000.0;
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -2862,7 +2868,8 @@ impl World {
             Ok(None)
         };
         if footing.is_err()
-            && let Some((along, found, part)) = self.along_the_wall(from, (step * cos, step * sin))
+            && let Some((along, found, part)) =
+                self.along_the_wall(from, to, (step * cos, step * sin))
         {
             (next, footing) = (along, Ok(Some(found)));
             velocity = (velocity.0 * part, velocity.1 * part);
@@ -2926,6 +2933,20 @@ impl World {
         if let Some(way) = self.way_below(to) {
             self.units[0].way = Some(way);
         }
+    }
+
+    /// Whether a point is on a bridge, without ground below, on which the player does not stand yet, and too far away for the game to find
+    /// it, see [`FINDS_A_BRIDGE`].
+    fn is_on_a_far_bridge(&self, to: Position) -> bool {
+        let player = &self.units[0].agent;
+        let Some(ground) = self.here().and_then(|map| map.ground.as_ref()) else {
+            return false;
+        };
+        player.position.distance_to(to) > FINDS_A_BRIDGE
+            && ground.find(to, |_| true).is_some()
+            && ground
+                .find(to, |piece| [0, player.plane].contains(&piece.plane))
+                .is_none()
     }
 
     /// The way of the player to the ground below a bridge, if it does not get there in a straight line.
@@ -3099,6 +3120,9 @@ impl World {
         // Planes lie over each other: whoever stands there says which one it is, but not if the player only goes to that point
         let mut others = self.units.near(to, 0.0).map(|(_, unit)| &unit.agent);
         let is_just_a_point = index == 0 && matches!(self.units[0].doing, Doing::Walk(_));
+        if is_just_a_point && self.is_on_a_far_bridge(to) {
+            return None;
+        }
         let there = others.find(|other| !is_just_a_point && other.position == to);
         // Where nobody stands, a hero wants to be beside the player, and a minion or somebody who goes along beside whom it follows
         let leader = match (&self.units[index].role, &self.units[index].minion) {
@@ -3138,9 +3162,15 @@ impl World {
     fn along_the_wall(
         &self,
         from: Position,
+        to: Position,
         (x, y): (f32, f32),
     ) -> Option<(Position, (usize, u32), f32)> {
-        SLIDES.iter().find_map(|degrees| {
+        let most = match self.is_on_a_far_bridge(to) {
+            true => MOST_TOWARDS_A_BRIDGE,
+            false => f32::INFINITY,
+        };
+        let mut slides = SLIDES.iter().filter(|degrees| degrees.abs() <= most);
+        slides.find_map(|degrees| {
             let (sin, cos) = math::sin_cos(degrees.to_radians());
             let (left, up) = (x * cos - y * sin, x * sin + y * cos);
             let next = Position::new(from.x + left * cos, from.y + up * cos);
@@ -3345,6 +3375,9 @@ struct AtWall;
 const SLIDES: [f32; 10] = [
     15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0, 75.0, -75.0,
 ];
+/// On the way to a far bridge. In the recording of The Eternal Grove the player stood still at walls that were 53 to 96 degrees beside its
+/// direction.
+const MOST_TOWARDS_A_BRIDGE: f32 = 45.0;
 
 /// Whether a skill can be used on the target. One that hurts all around needs no foe.
 pub(super) fn works_on(skill: &SimSkill, target: &Unit) -> bool {
