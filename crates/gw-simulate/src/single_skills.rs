@@ -462,7 +462,7 @@ impl Reader<'_> {
                     points: URN,
                     lasts: FOR_GOOD,
                 };
-                self.does_now(shield, To::Party(AREA));
+                self.does_now(shield, To::Allies(AREA));
             }
             "Scepter of Orr's Aura" => {
                 let stay = Stay::new(FOR_GOOD).gives(Gives::Energy(points as i32));
