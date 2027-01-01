@@ -1,0 +1,153 @@
+{
+	"map": 218,
+	"name": "Arborstone",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Arborstone and https://guildwars.fandom.com/wiki/Arborstone_(mission): the goals, that Danika opens the doors, that the five groups around the urn have to die before it can be taken, that taking it begins a cutscene and shuts Mhenlo out, that Danika then only follows whoever carries the urn, that it can be put down without losing the mission, that the stones only wake up after that, that the death of the Stone Judge makes Danika run to the last door and that this wakes the Stone Crushers, that the mission is won when she has opened that door, with or without the urn, and the times for the rewards",
+		"https://wiki.guildwars.com/wiki/Urn_of_Saint_Viktor and https://wiki.guildwars.com/wiki/Shield_of_Saint_Viktor: what the urn does for whoever carries it, and the shield for those around whoever puts it down",
+		"Recording of 2027-01-01, 10:50, in hard mode, won after 12:36: where everybody is, which foes guard the urn, that it cannot be taken while two of the groups live, the place of the party after the cutscene, the doors that close and open 3.8 s after it, when Danika goes to the doors, that she casts Blood of zu Heltzer there for 10 s, and that the door opens 1.9 s after it, and the last one 1.5 s after it",
+		"The same recording: Danika sets out when the player is 350 away and stops at 300, runs with a speed of 288, and has 720 health. Mhenlo walks with 250. His health of 840 is that of Tahnnakai Temple, because nobody lost enough of it here to measure it",
+		"The same recording: the Stone Judge came when the player was 2,690 away from it and the Stone Soul beside it 1.6 s later, and the Stone Crushers 7.5 s and 10 s after the death of the Judge. The other stones came as foes do that hide. The two closest to the urn were there 3 and 6 s after it was taken",
+		"https://wiki.guildwars.com/wiki/Mhenlo and https://wiki.guildwars.com/wiki/Danika: their skills. The ranks of Mhenlo are those of Factions, and Danika has the same as a guess",
+		"Guesses, because neither tells it: that Danika sets out for the first door 8 s after she has come within 1,950 of it. The wiki only says that she opens it once she is in range. In the recording she stopped 1,930 away from it, and 8 s later went straight there, past the player"
+	],
+	"start": [-7620, 6775],
+	"leads_to": 272,
+	"master_below": 1800,
+	"expert_below": 2100,
+	"bot": "bots/missions/factions/arborstone.json",
+	"allies_follow": [350, 300],
+	"groups": [
+		{"name": "the guardians in the west", "at": [-5040, -1740], "within": 200},
+		{"name": "the guardians in the south-west", "at": [-4780, -3690], "within": 300},
+		{"name": "the guardians in the north", "at": [-3350, -740], "within": 320},
+		{"name": "the guardians in the south", "at": [-2730, -2960], "within": 500},
+		{"name": "the guardians in the east", "at": [-1930, -860], "within": 350}
+	],
+	"come_later": [
+		{"at": [11922, -17580], "within": 300, "model": 3090},
+		{"at": [11766, -17436], "within": 300, "model": 3777},
+		{"at": [10535, -18698], "within": 500, "model": 3778}
+	],
+	"foes": [
+		{"name": "a stone at the urn", "model": 3775, "at": [-3949, -589], "within": 50},
+		{"name": "a stone at the urn", "model": 3776, "at": [-3398, -1092], "within": 50},
+		{"name": "a stone at the urn", "model": 3776, "at": [-4388, -2047], "within": 50},
+		{"name": "a stone at the urn", "model": 3775, "at": [-3856, 94], "within": 50},
+		{"name": "a stone at the urn", "model": 3775, "at": [-4916, -1521], "within": 50},
+		{"name": "a stone at the urn", "model": 3775, "at": [-5551, -1699], "within": 50},
+		{"name": "a stone on the way out", "model": 3776, "at": [-982, -5199], "within": 50},
+		{"name": "a stone on the way out", "model": 3776, "at": [-345, -4573], "within": 50},
+		{"name": "a stone on the way out", "model": 3775, "at": [4520, -8174], "within": 50},
+		{"name": "a stone on the way out", "model": 3775, "at": [4033, -7542], "within": 50},
+		{"name": "a stone at the last door", "model": 3775, "at": [11181, -15823], "within": 50},
+		{"name": "a stone at the last door", "model": 3776, "at": [10760, -17608], "within": 50},
+		{"name": "a stone at the last door", "model": 3775, "at": [11048, -18174], "within": 50},
+		{"name": "a stone at the last door", "model": 3776, "at": [11888, -16478], "within": 50},
+		{"name": "a stone at the last door", "model": 3775, "at": [10047, -16915], "within": 50},
+		{"name": "a stone at the last door", "model": 3775, "at": [12605, -16660], "within": 50}
+	],
+	"things": [{"name": "the urn", "model": 6104, "at": [-3704, -1905], "is": "urn"}],
+	"allies": [
+		{"name": "Brother Mhenlo", "goes_along": true, "speed": 250, "health_in_hard_mode": 840, "fights": {
+			"model": 3172, "level": 20, "profession": "monk", "at": [-7539, 6378],
+			"ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "ranks_in_hard_mode": {"Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Heal Other", "Word of Healing"], "must_live": true
+		}},
+		{"name": "Danika", "goes_along": true, "speed": 288, "health_in_hard_mode": 720, "for_steps": ["Blood of zu Heltzer"], "fights": {
+			"model": 3091, "level": 20, "profession": "monk", "at": [-7730, 6386],
+			"ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "ranks_in_hard_mode": {"Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Word of Healing", "Healing Breeze", "Healing Touch", "Purge Signet"], "must_live": true
+		}}
+	],
+	"teams": [
+		{"name": "the stones", "recorded": ["a stone at the urn", "a stone on the way out", "a stone at the last door"]},
+		{"name": "the Stone Judge", "foes": [{"model": 3090, "level": 30, "at": [11922, -17580]}]},
+		{"name": "the Stone Soul", "foes": [{"model": 3777, "level": 26, "at": [11766, -17436]}]},
+		{"name": "the first Stone Crusher", "foes": [{"model": 3778, "level": 26, "at": [10828, -18698]}]},
+		{"name": "the second Stone Crusher", "foes": [{"model": 3778, "level": 26, "at": [10242, -18699]}]}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Escort Danika to the cathedral door, so that she can open it"},
+			{"add_goal": "Danika must survive"},
+			{"add_goal": "Mhenlo must survive"}
+		]},
+		{"name": "Danika sees the first door", "needs": [{"there": {"who": "Danika", "at": [-6868, 1068], "within": 1950}}], "later": 8, "does": [{"walk": {
+			"who": "Danika",
+			"way": [[-6868, 1068]]
+		}}]},
+		{
+			"name": "Danika is at the first door",
+			"needs": [{"step": "Danika sees the first door"}, {"there": {"who": "Danika", "at": [-6868, 1068], "within": 50}}],
+			"later": 5.7,
+			"does": [{"use": {"who": "Danika", "skill": "Blood of zu Heltzer"}}]
+		},
+		{
+			"name": "the first door opens",
+			"needs": [{"step": "Danika is at the first door"}, {"has_used": {"who": "Danika", "skill": "Blood of zu Heltzer"}}],
+			"later": 1.9,
+			"does": [
+				{"open": 19},
+				{"go_along": "Danika"},
+				{"reach_goal": "Escort Danika to the cathedral door, so that she can open it"},
+				{"add_goal": "Kill the five groups of guardians around the Urn of Saint Viktor"}
+			]
+		},
+		{
+			"name": "nobody guards the urn",
+			"needs": [
+				{"dead": "the guardians in the west"},
+				{"dead": "the guardians in the south-west"},
+				{"dead": "the guardians in the north"},
+				{"dead": "the guardians in the south"},
+				{"dead": "the guardians in the east"}
+			],
+			"does": [
+				{"free": "the urn"},
+				{"reach_goal": "Kill the five groups of guardians around the Urn of Saint Viktor"},
+				{"add_goal": "Take the Urn of Saint Viktor"}
+			]
+		},
+		{"name": "the urn is taken", "needs": [{"taken": "the urn"}], "does": [
+			{"cinematic": 2},
+			{"leave": "Brother Mhenlo"},
+			{"bring": [-6156, 580]},
+			{"go_along_with": {"who": "Danika", "thing": "the urn"}},
+			{"reach_goal": "Take the Urn of Saint Viktor"},
+			{"add_goal": "Escape from the cathedral"}
+		]},
+		{"name": "the stones wake up", "needs": [{"step": "the urn is taken"}], "later": 3, "does": [{"come": "the stones"}]},
+		{"name": "the ways out open", "needs": [{"step": "the urn is taken"}], "later": 3.8, "does": [
+			{"close": 19}, {"open": 20}, {"open": 32}, {"open": 36}
+		]},
+		{
+			"name": "the Stone Judge wakes up",
+			"needs": [{"step": "the urn is taken"}, {"near": {"at": [11922, -17580], "within": 2700}}],
+			"does": [{"come": "the Stone Judge"}]
+		},
+		{"name": "the Stone Soul wakes up", "needs": [{"step": "the Stone Judge wakes up"}], "later": 1.6, "does": [{"come": "the Stone Soul"}]},
+		{"name": "Danika runs to the last door", "needs": [{"dead": "the Stone Judge"}], "does": [{"walk": {
+			"who": "Danika",
+			"way": [[10338, -16145], [10401, -16973], [10840, -17457], [10556, -18671]]
+		}}]},
+		{"name": "the first Stone Crusher wakes up", "needs": [{"step": "Danika runs to the last door"}], "later": 7.5, "does": [{"come": "the first Stone Crusher"}]},
+		{"name": "the second Stone Crusher wakes up", "needs": [{"step": "Danika runs to the last door"}], "later": 10.2, "does": [{"come": "the second Stone Crusher"}]},
+		{
+			"name": "Danika is at the last door",
+			"needs": [{"step": "Danika runs to the last door"}, {"there": {"who": "Danika", "at": [10556, -18671], "within": 50}}],
+			"does": [{"use": {"who": "Danika", "skill": "Blood of zu Heltzer"}}]
+		},
+		{
+			"name": "the last door opens",
+			"needs": [{"step": "Danika is at the last door"}, {"has_used": {"who": "Danika", "skill": "Blood of zu Heltzer"}}],
+			"later": 1.5,
+			"does": [
+				{"open": 14},
+				{"reach_goal": "Escape from the cathedral"},
+				{"reach_goal": "Danika must survive"},
+				{"reach_goal": "Mhenlo must survive"},
+				"win"
+			]
+		}
+	]
+}
