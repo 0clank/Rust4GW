@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Quests of a Second Headmaster",
+	"note": "Master Togo lets a character choose only a profession whose headmaster it has worked for",
+	"as_second_class": 30
+}

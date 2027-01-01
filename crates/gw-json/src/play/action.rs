@@ -139,6 +139,10 @@ impl Stage<'_> {
                 let limit = self.at_most(*timeout);
                 return self.go_on_with_quest(*quest, *until, *radius, limit, &action.fight);
             }
+            ActionKind::SecondProfession { at, quest, answers } => {
+                return self.choose_second_profession(action, *at, *quest, answers);
+            }
+            ActionKind::Learn { at } => self.learn(*at)?,
             ActionKind::Drop => {
                 drop_bundle(session)?;
                 session.sleep_about(Duration::from_secs(1))?;

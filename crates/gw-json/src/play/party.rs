@@ -1,5 +1,7 @@
 //! Who plays: the character, its build, its heroes and its title, before a run begins.
 
+use std::sync::Arc;
+
 use gw_api::builds::{fits, load_build};
 use gw_api::henchmen::hire;
 use gw_api::orders::{change_weapon_set, show_title};
@@ -10,6 +12,7 @@ use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Sessi
 use gw_engine::gather;
 
 use super::{READ_LIMIT, read};
+use crate::classes::Classes;
 use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
 use crate::teams::Teams;
 
@@ -36,6 +39,8 @@ pub(crate) struct PartyPlan {
     followers: Vec<String>,
     /// Henchmen fill up the team of the user.
     henchmen: bool,
+    /// For a character that grows up in a campaign.
+    classes: Option<Arc<Classes>>,
 }
 
 /// Where the heroes really are that a bot names by their place in its file.
@@ -80,6 +85,7 @@ impl PartyPlan {
             teams,
             followers: Vec::new(),
             henchmen: false,
+            classes: None,
         }
     }
 
@@ -98,6 +104,14 @@ impl PartyPlan {
 
     pub fn with_henchmen(self, henchmen: bool) -> Self {
         Self { henchmen, ..self }
+    }
+
+    pub fn with_classes(self, classes: Option<Arc<Classes>>) -> Self {
+        Self { classes, ..self }
+    }
+
+    pub fn classes(&self) -> Option<Arc<Classes>> {
+        self.classes.clone()
     }
 
     /// Fails if the bot is not for the profession of the character.
@@ -142,7 +156,8 @@ impl PartyPlan {
             Team::Bot => self.bring_own_heroes(session)?,
             Team::User => {
                 let has_build = character.is_some_and(|player| player.build.is_some());
-                self.bring_team_of_user(session, !has_build)?;
+                let makes_build = self.makes_build().is_some();
+                self.bring_team_of_user(session, !has_build && !makes_build)?;
                 Places::default()
             }
         };
@@ -158,11 +173,60 @@ impl PartyPlan {
         if let Some(size) = self.party.size {
             check_party_size(session, usize::from(size))?;
         }
-        if let Some(build) = character.and_then(|player| player.build.as_ref()) {
-            load_build(session, Member::Player, &(&build.template).into())?;
+        match character.and_then(|player| player.build.as_ref()) {
+            Some(build) => load_build(session, Member::Player, &(&build.template).into())?,
+            None => self.load_own_build(session)?,
         }
         self.dress(session, character)?;
         Ok(places)
+    }
+
+    fn makes_build(&self) -> Option<&Classes> {
+        self.classes.as_deref().filter(|it| it.makes_builds)
+    }
+
+    /// For a character that grows up in a campaign: the build of the user's team, if it has learned all its skills, or else what is
+    /// planned for its profession. Does nothing for others.
+    pub fn load_own_build(&self, session: &Session) -> Result<()> {
+        match self.grown_build(session)? {
+            Some(build) => load_if_possible(session, &build),
+            None => Ok(()),
+        }
+    }
+
+    fn grown_build(&self, session: &Session) -> Result<Option<Build>> {
+        let Some(classes) = self.makes_build() else {
+            return Ok(None);
+        };
+        let player = read(session, "reading the level", READ_LIMIT, || {
+            session.player()
+        })?;
+        let current = read(session, "reading the build", READ_LIMIT, || {
+            session.build(Member::Player)
+        })?;
+        let book = match read(session, "reading the learned skills", READ_LIMIT, || {
+            session.skill_book()
+        }) {
+            Ok(book) => book,
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            Err(error) => {
+                session.warn(format!("The build stays as it is: {error}"));
+                return Ok(None);
+            }
+        };
+        let limit = party_limit(session)? as usize;
+        let of_user = self.teams.for_party(limit);
+        let of_user = of_user.and_then(|team| team.player().ok().flatten());
+        let can_play = |build: &Build| {
+            build.primary == current.primary
+                && build
+                    .skills
+                    .iter()
+                    .flatten()
+                    .all(|skill| book.knows(*skill))
+        };
+        let planned = || classes.build(current.primary, current.secondary, player.level, &book);
+        Ok(of_user.filter(can_play).or_else(planned))
     }
 
     /// Weapons and title, which can be changed anywhere.

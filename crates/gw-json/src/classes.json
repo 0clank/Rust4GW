@@ -1,0 +1,149 @@
+{
+	"Warrior": {
+		"second": "Ritualist",
+		"attributes": {"Swordsmanship": 12, "Channeling Magic": 9, "Strength": 8, "Tactics": 4},
+		"skills": [
+			["SPLINTER_WEAPON", 2, "Channeling Magic"],
+			["FOR_GREAT_JUSTICE", 2],
+			["SEVER_ARTERY", 1, "Swordsmanship"],
+			["GASH", 1, "Swordsmanship"],
+			["SUN_AND_MOON_SLASH", 2, "Swordsmanship"],
+			["FINAL_THRUST", 1, "Swordsmanship"],
+			["SAVAGE_SLASH", 3, "Swordsmanship"],
+			["SEEKING_BLADE", 4, "Swordsmanship"],
+			["POWER_ATTACK", 4, "Strength"],
+			["WATCH_YOURSELF", 5, "Tactics"],
+			["HEALING_SIGNET", 1, "Tactics"],
+			["RESURRECTION_SIGNET", 1]
+		]
+	},
+	"Ranger": {
+		"second": "Ritualist",
+		"attributes": {"Marksmanship": 12, "Expertise": 8, "Channeling Magic": 8, "Wilderness Survival": 6},
+		"skills": [
+			["READ_THE_WIND", 2, "Marksmanship"],
+			["SPLINTER_WEAPON", 2, "Channeling Magic"],
+			["SUNDERING_ATTACK", 1, "Marksmanship"],
+			["HUNTERS_SHOT", 2, "Marksmanship"],
+			["POWER_SHOT", 3, "Marksmanship"],
+			["SAVAGE_SHOT", 3, "Marksmanship"],
+			["DUAL_SHOT", 3],
+			["DISTRACTING_SHOT", 4, "Expertise"],
+			["PIN_DOWN", 5, "Marksmanship"],
+			["TROLL_UNGUENT", 1, "Wilderness Survival"],
+			["RESURRECTION_SIGNET", 1]
+		]
+	},
+	"Monk": {
+		"second": "Elementalist",
+		"attributes": {"Healing Prayers": 12, "Divine Favor": 8, "Protection Prayers": 8, "Smiting Prayers": 2},
+		"skills": [
+			["GLYPH_OF_LESSER_ENERGY", 2, "Energy Storage"],
+			["PROTECTIVE_SPIRIT", 1, "Protection Prayers"],
+			["REVERSAL_OF_FORTUNE", 1, "Protection Prayers"],
+			["GUARDIAN", 3, "Protection Prayers"],
+			["GIFT_OF_HEALTH", 2, "Healing Prayers"],
+			["ETHEREAL_LIGHT", 2, "Healing Prayers"],
+			["ORISON_OF_HEALING", 1, "Healing Prayers"],
+			["HEAL_PARTY", 2, "Healing Prayers"],
+			["HEALING_BREEZE", 3, "Healing Prayers"],
+			["MEND_AILMENT", 4, "Protection Prayers"],
+			["REMOVE_HEX", 4],
+			["BANISH", 5, "Smiting Prayers"],
+			["RESURRECTION_SIGNET", 1],
+			["RESURRECT", 5]
+		]
+	},
+	"Necromancer": {
+		"second": "Ritualist",
+		"attributes": {"Death Magic": 12, "Soul Reaping": 10, "Restoration Magic": 4},
+		"skills": [
+			["ANIMATE_BONE_FIEND", 1, "Death Magic"],
+			["ANIMATE_VAMPIRIC_HORROR", 2, "Death Magic"],
+			["ANIMATE_BONE_MINIONS", 2, "Death Magic"],
+			["ANIMATE_BONE_HORROR", 3, "Death Magic"],
+			["BLOOD_OF_THE_MASTER", 2, "Death Magic"],
+			["DEATHLY_SWARM", 1, "Death Magic"],
+			["PUTRID_EXPLOSION", 3, "Death Magic"],
+			["SOUL_FEAST", 3, "Death Magic"],
+			["VILE_TOUCH", 4, "Death Magic"],
+			["RESURRECTION_SIGNET", 1],
+			["FLESH_OF_MY_FLESH", 4, "Restoration Magic"]
+		]
+	},
+	"Mesmer": {
+		"second": "Elementalist",
+		"attributes": {"Domination Magic": 12, "Fast Casting": 8, "Inspiration Magic": 8, "Illusion Magic": 4},
+		"skills": [
+			["GLYPH_OF_LESSER_ENERGY", 2, "Energy Storage"],
+			["EMPATHY", 1, "Domination Magic"],
+			["BACKFIRE", 1, "Domination Magic"],
+			["ENERGY_BURN", 1, "Domination Magic"],
+			["OVERLOAD", 2, "Domination Magic"],
+			["CRY_OF_FRUSTRATION", 2, "Domination Magic"],
+			["POWER_SPIKE", 3, "Domination Magic"],
+			["SHATTER_ENCHANTMENT", 3, "Domination Magic"],
+			["SHATTER_HEX", 4, "Domination Magic"],
+			["CONJURE_PHANTASM", 4, "Illusion Magic"],
+			["ENERGY_TAP", 4, "Inspiration Magic"],
+			["ETHER_FEAST", 2, "Inspiration Magic"],
+			["RESURRECTION_SIGNET", 1]
+		]
+	},
+	"Elementalist": {
+		"second": "Ritualist",
+		"attributes": {"Fire Magic": 12, "Energy Storage": 10, "Restoration Magic": 4},
+		"skills": [
+			["FIRE_ATTUNEMENT", 1, "Fire Magic"],
+			["AURA_OF_RESTORATION", 2, "Energy Storage"],
+			["GLYPH_OF_LESSER_ENERGY", 2, "Energy Storage"],
+			["METEOR", 2, "Fire Magic"],
+			["FIREBALL", 1, "Fire Magic"],
+			["LAVA_ARROWS", 1, "Fire Magic"],
+			["IMMOLATE", 1, "Fire Magic"],
+			["FIRE_STORM", 3, "Fire Magic"],
+			["FLARE", 4, "Fire Magic"],
+			["RESURRECTION_SIGNET", 1],
+			["FLESH_OF_MY_FLESH", 5, "Restoration Magic"]
+		]
+	},
+	"Assassin": {
+		"second": "Ritualist",
+		"attributes": {"Dagger Mastery": 12, "Critical Strikes": 8, "Channeling Magic": 8, "Shadow Arts": 5},
+		"skills": [
+			["CRITICAL_EYE", 2, "Critical Strikes"],
+			["SHARPEN_DAGGERS", 4, "Critical Strikes"],
+			["SPLINTER_WEAPON", 2, "Channeling Magic"],
+			["JAGGED_STRIKE", 1, "Dagger Mastery"],
+			["UNSUSPECTING_STRIKE", 4, "Critical Strikes"],
+			["DESPERATE_STRIKE", 5, "Dagger Mastery"],
+			["FOX_FANGS", 1, "Dagger Mastery"],
+			["WILD_STRIKE", 4, "Dagger Mastery"],
+			["JUNGLE_STRIKE", 5, "Dagger Mastery"],
+			["DEATH_BLOSSOM", 1, "Dagger Mastery"],
+			["HORNS_OF_THE_OX", 4, "Dagger Mastery"],
+			["SHADOW_REFUGE", 2, "Shadow Arts"],
+			["VIPERS_DEFENSE", 4, "Shadow Arts"],
+			["RESURRECTION_SIGNET", 1]
+		]
+	},
+	"Ritualist": {
+		"second": "Mesmer",
+		"attributes": {"Channeling Magic": 12, "Communing": 9, "Spawning Power": 6, "Restoration Magic": 5},
+		"skills": [
+			["BLOODSONG", 1, "Channeling Magic"],
+			["PAIN", 1, "Communing"],
+			["SHADOWSONG", 2, "Communing"],
+			["SPIRIT_RIFT", 2, "Channeling Magic"],
+			["CHANNELED_STRIKE", 1, "Channeling Magic"],
+			["ANCESTORS_RAGE", 3, "Channeling Magic"],
+			["SPIRIT_SIPHON", 2, "Channeling Magic"],
+			["ESSENCE_STRIKE", 3, "Channeling Magic"],
+			["SPIRIT_BOON_STRIKE", 4, "Channeling Magic"],
+			["MEND_BODY_AND_SOUL", 2, "Restoration Magic"],
+			["SPIRIT_LIGHT", 3, "Restoration Magic"],
+			["RESURRECTION_SIGNET", 1],
+			["FLESH_OF_MY_FLESH", 4, "Restoration Magic"]
+		]
+	}
+}

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
-use gw_core::{Answer, DialogId, Gold, ModelId, Position, SkillId, range};
+use gw_core::{Answer, DialogId, Gold, ModelId, Position, Profession, SkillId, range};
 use gw_engine::{Defend, Guard, ItemFilter, MissionFoe, MissionGoal, MissionOpener, MoveOptions};
 use serde_json::Value;
 
@@ -39,6 +39,8 @@ const COMMON: [&str; 22] = [
     "golem_bomb",
     "keg_boss",
 ];
+/// About a character that grows up in a campaign.
+const ONLY_IN_STEPS: [&str; 2] = ["second_profession", "learn"];
 const ONLY_IN_BOTS: [&str; 20] = [
     "clear",
     "defend",
@@ -101,12 +103,14 @@ impl Reader<'_> {
         let here = self.maybe(&mut fields, "here", Self::map);
         // Without a known name, nobody knows which of the other fields are right
         let name = name?;
-        let is_for_bots = ONLY_IN_BOTS.contains(&&*name);
-        if !COMMON.contains(&&*name) && !(is_bot && is_for_bots) {
-            let reason = if is_for_bots {
+        let (also, others) = match is_bot {
+            true => (&ONLY_IN_BOTS[..], &ONLY_IN_STEPS[..]),
+            false => (&ONLY_IN_STEPS[..], &ONLY_IN_BOTS[..]),
+        };
+        if !COMMON.contains(&&*name) && !also.contains(&&*name) {
+            let reason = if others.contains(&&*name) {
                 format!("the action {name:?} is not for this kind of file")
             } else {
-                let also = if is_bot { &ONLY_IN_BOTS[..] } else { &[] };
                 let known = [&COMMON, also].concat().join(", ");
                 format!("there is no action {name:?}. Known: {known}")
             };
@@ -423,6 +427,19 @@ impl Reader<'_> {
                     timeout,
                 }
             }
+            "second_profession" => {
+                let at = self.need(fields, "at", Self::point);
+                let quest = self.need(fields, "quest", Self::quest);
+                let answers = self.need(fields, "answers", Self::answers_by_profession);
+                ActionKind::SecondProfession {
+                    at: at?,
+                    quest: quest?,
+                    answers: answers?,
+                }
+            }
+            "learn" => ActionKind::Learn {
+                at: self.need(fields, "at", Self::point)?,
+            },
             // CampaignStoryFollow, and CampaignStoryFindNPC for `at`
             "follow" => {
                 let model = self.need(fields, "model", Self::model);
@@ -764,6 +781,24 @@ impl Reader<'_> {
                 .whole(node, 1, u32::MAX)
                 .map(|id| Answer::Id(DialogId(id))),
         }
+    }
+
+    /// `{"assassin": "0x813D08"}`
+    fn answers_by_profession(&mut self, node: Node) -> Option<Vec<(Profession, DialogId)>> {
+        let mut fields = self.object(node)?;
+        let mut answers = Vec::new();
+        for profession in Profession::ALL {
+            let id = self.maybe(&mut fields, profession.name(), |r, node| {
+                let id = node.value.as_str().and_then(Answer::read);
+                match id {
+                    Some(Answer::Id(id)) => Some(id),
+                    _ => r.must_be(&node, "the ID of an answer such as \"0x84\""),
+                }
+            });
+            answers.extend(id.map(|id| (profession, id)));
+        }
+        self.finish(fields);
+        Some(answers)
     }
 
     fn answer_about_quest(&mut self, node: Node) -> Option<Answer> {

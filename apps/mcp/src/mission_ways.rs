@@ -82,6 +82,8 @@ fn places(action: &Action) -> Vec<Position> {
         ActionKind::Use { at, .. }
         | ActionKind::Hold { at, .. }
         | ActionKind::Flag { at, .. }
+        | ActionKind::SecondProfession { at, .. }
+        | ActionKind::Learn { at }
         | ActionKind::Follow { until: at, .. } => vec![*at],
         ActionKind::Defend(defend) => {
             let guards = defend.guards.iter().map(|it| it.at);
@@ -216,7 +218,7 @@ fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
     match read_file(path, UNIX_EPOCH).unwrap().content {
         Content::Step(step) => match step.play {
             StepPlay::Written(step) => Some((step.start, step.actions)),
-            StepPlay::Bot(_) | StepPlay::ByHand(_) => None,
+            StepPlay::Bot(_) | StepPlay::ByHand(_) | StepPlay::AsSecondClass(_) => None,
         },
         Content::Bot(bot) => match bot.play {
             Play::Actions(actions) => Some((bot.start?, actions)),

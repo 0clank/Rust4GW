@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Learn Skills in Shing Jea Monastery",
+	"note": "Zhao Di teaches what the build of the character needs, for a skill point and its own gold",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "learn", "note": "Learn skills from Zhao Di", "at": [-8790, 10366], "optional": true}
+	]
+}

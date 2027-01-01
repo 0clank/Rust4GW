@@ -1,6 +1,6 @@
 //! Skill trainers, and which skills the player has learned.
 
-use gw_core::{DialogId, Error, Result, SkillBook, SkillId};
+use gw_core::{DialogId, Error, Profession, Result, SkillBook, SkillId};
 
 use super::{TALK_RANGE, World};
 use crate::unit::Role;
@@ -58,6 +58,12 @@ impl World {
         if let Some(book) = &mut self.skill_book {
             book.add(skill);
         }
+    }
+
+    /// The player gets its second profession, as for the quest about it.
+    pub fn choose_second_profession(&mut self, second: Profession) {
+        self.character.secondary = Some(second);
+        self.units[0].agent.secondary = Some(second);
     }
 
     pub(crate) fn read_skill_book(&self) -> Result<SkillBook> {

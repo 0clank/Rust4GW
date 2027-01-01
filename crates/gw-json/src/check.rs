@@ -125,10 +125,15 @@ fn content(r: &mut Reader, root: Node) -> Option<Content> {
 fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     let name = r.maybe(&mut fields, "name", Reader::text);
     let note = r.maybe(&mut fields, "note", Reader::text);
-    let play = match (fields.take("bot"), fields.take("by_hand")) {
-        (Some(node), _) => r.bot_file(node).map(StepPlay::Bot),
-        (None, Some(node)) => r.some(node, Reader::text).map(StepPlay::ByHand),
-        (None, None) => written(r, &mut fields).map(StepPlay::Written),
+    let play = if let Some(node) = fields.take("bot") {
+        r.bot_file(node).map(StepPlay::Bot)
+    } else if let Some(node) = fields.take("by_hand") {
+        r.some(node, Reader::text).map(StepPlay::ByHand)
+    } else if let Some(node) = fields.take("as_second_class") {
+        let index = r.whole(node, 1, u32::MAX);
+        index.map(StepPlay::AsSecondClass)
+    } else {
+        written(r, &mut fields).map(StepPlay::Written)
     };
     r.finish(fields);
     Some(Step {

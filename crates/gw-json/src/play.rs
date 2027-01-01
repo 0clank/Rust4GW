@@ -5,6 +5,7 @@
 
 mod action;
 mod farm;
+mod growing;
 mod marker;
 pub(crate) mod party;
 pub(crate) mod stage;
@@ -119,7 +120,7 @@ impl gw_core::Bot for JsonBot {
     }
 }
 
-const READ_LIMIT: Duration = Duration::from_secs(10);
+pub(crate) const READ_LIMIT: Duration = Duration::from_secs(10);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// Longest time to be revived by a hero or at a shrine.
 // AutoSweep.au3: AUTO_SWEEP_DEAD_TIMEOUT_MS
@@ -459,7 +460,7 @@ impl<'a> Run<'a> {
 }
 
 /// Reads something, again and again if it fails for a moment.
-fn read<T>(
+pub(crate) fn read<T>(
     session: &Session,
     what: &str,
     limit: Duration,

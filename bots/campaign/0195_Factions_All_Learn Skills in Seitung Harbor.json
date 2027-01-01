@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Learn Skills in Seitung Harbor",
+	"note": "Masaharu teaches what the build of the character needs, for a skill point and its own gold",
+	"start": "SEITUNG_HARBOR",
+	"actions": [
+		{"do": "learn", "note": "Learn skills from Masaharu", "at": [18525, 11462], "optional": true}
+	]
+}

@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gw_core::{
-    Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
+    Answer, DialogId, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot,
+    range,
 };
 use gw_data::{Hero, TitleId, ZaishenKind};
 use gw_engine::{Defend, ItemFilter, MissionGoal};
@@ -72,6 +73,8 @@ pub enum StepPlay {
     Bot(PathBuf),
     /// Quests and missions that no bot plays yet: the user does them. Never empty.
     ByHand(Vec<String>),
+    /// What a character of the second profession plays at this index of the campaign, for a character that has none yet.
+    AsSecondClass(u32),
 }
 
 /// What a step does itself.
@@ -431,6 +434,17 @@ pub enum ActionKind {
         radius: f32,
         timeout: Duration,
     },
+    /// Choose the second profession, if there is none. Only in campaign steps, as the next one.
+    SecondProfession {
+        /// Who is asked for it.
+        at: Position,
+        /// It has its reward after the choice.
+        quest: QuestId,
+        /// The answer for each one.
+        answers: Vec<(Profession, DialogId)>,
+    },
+    /// Learn skills for the build of the character from a trainer.
+    Learn { at: Position },
     /// Follow an NPC until near a point.
     Follow {
         model: ModelId,
@@ -589,6 +603,8 @@ impl ActionKind {
             Self::Unflag { .. } => "unflag",
             Self::Kneel => "kneel",
             Self::Quest { .. } => "quest",
+            Self::SecondProfession { .. } => "second_profession",
+            Self::Learn { .. } => "learn",
             Self::Follow { .. } => "follow",
             Self::Skill { .. } => "skill",
             Self::Bear { .. } => "bear",

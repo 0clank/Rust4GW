@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use gw_api::consumables::Need;
 use gw_api::orders::call_all_back;
-use gw_core::{Command, Difficulty, Error, Instance, Profession, Result, Session};
+use gw_core::{Command, Difficulty, Error, Instance, Member, Profession, Result, Session};
 use gw_engine::Looter;
 use gw_engine::cinematics::wait_loaded;
 
@@ -17,10 +17,10 @@ use crate::check::read_file;
 use crate::clearing::Cleaner;
 use crate::format::{Content, Faction, StepPlay, Written};
 use crate::mistake::Mistake;
-use crate::play::JsonBot;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
 use crate::play::step::{ATTEMPTS, Played, StepPlayer};
+use crate::play::{JsonBot, READ_LIMIT, read};
 use crate::progress::{self, Progress, ProgressFile};
 use crate::setup::Choices;
 
@@ -194,6 +194,8 @@ enum LoadedPlay {
     Written(Written),
     Bot(Box<JsonBot>),
     ByHand(Vec<String>),
+    /// One for each profession that has such a step.
+    AsSecondClass(Vec<(Profession, Written)>),
 }
 
 /// Plays a campaign from the step to go on with to its end.
@@ -223,7 +225,7 @@ impl CampaignBot {
                 contents.push(None);
                 continue;
             }
-            match load(&step.path, &choices.user, now) {
+            match load(&campaign, step, &choices.user, now) {
                 Ok(content) => contents.push(Some(content)),
                 Err(found) => mistakes.extend(found),
             }
@@ -233,7 +235,8 @@ impl CampaignBot {
         }
         let party = PartyPlan::of_user(choices.user.teams.clone())
             .with_followers(choices.user.followers.clone())
-            .with_henchmen(true);
+            .with_henchmen(true)
+            .with_classes(choices.user.classes.clone());
         Ok(Self {
             campaign,
             contents,
@@ -276,22 +279,62 @@ impl CampaignBot {
     }
 }
 
+fn mistake(path: &Path, place: &str, reason: String) -> Vec<Mistake> {
+    vec![Mistake {
+        file: path.to_owned(),
+        line: None,
+        place: place.into(),
+        reason,
+    }]
+}
+
+/// What the steps at this index are for each profession.
+fn load_classes(
+    campaign: &Campaign,
+    index: u32,
+    now: SystemTime,
+) -> std::result::Result<Vec<(Profession, Written)>, Vec<Mistake>> {
+    let mut all = Vec::new();
+    for step in campaign.steps.iter().filter(|step| step.index == index) {
+        let content = read_file(&step.path, now)?.content;
+        if let (Some(profession), Content::Step(step)) = (step.profession, content)
+            && let StepPlay::Written(written) = step.play
+        {
+            // Nobody gives the quests to who has done them by hand
+            let optional = true;
+            all.push((
+                profession,
+                Written {
+                    optional,
+                    ..written
+                },
+            ));
+        }
+    }
+    Ok(all)
+}
+
 fn load(
-    path: &Path,
+    campaign: &Campaign,
+    step: &StepFile,
     choices: &Choices,
     now: SystemTime,
 ) -> std::result::Result<Loaded, Vec<Mistake>> {
+    let path = &step.path;
     let Content::Step(step) = read_file(path, now)?.content else {
-        return Err(vec![Mistake {
-            file: path.to_owned(),
-            line: None,
-            place: "format".into(),
-            reason: "is not a campaign step".into(),
-        }]);
+        return Err(mistake(path, "format", "is not a campaign step".into()));
     };
     let play = match step.play {
         StepPlay::Written(written) => LoadedPlay::Written(written),
         StepPlay::ByHand(quests) => LoadedPlay::ByHand(quests),
+        StepPlay::AsSecondClass(index) => {
+            let classes = load_classes(campaign, index, now)?;
+            if classes.is_empty() {
+                let reason = format!("there is no step {index} for a profession");
+                return Err(mistake(path, "as_second_class", reason));
+            }
+            LoadedPlay::AsSecondClass(classes)
+        }
         StepPlay::Bot(name) => {
             let folder = path.parent().unwrap_or(Path::new(""));
             let file = read_file(&folder.join(name), now)?;
@@ -381,6 +424,35 @@ impl CampaignBot {
         player.play(written, from, &save)
     }
 
+    /// The quests of the headmaster whose profession comes second.
+    fn play_as_second_class(
+        &self,
+        player: &mut StepPlayer,
+        step: &StepFile,
+        classes: &[(Profession, Written)],
+        profession: Profession,
+    ) -> Result<Played> {
+        let session = player.session();
+        let build = read(session, "reading the professions", READ_LIMIT, || {
+            session.build(Member::Player)
+        })?;
+        if let Some(second) = build.secondary {
+            let why = format!("the character has the second profession {}", second.name());
+            return Ok(Played::LeftOut(why));
+        }
+        let plans = self.choices.user.classes.clone().unwrap_or_default();
+        let second = plans.second_for(profession);
+        match classes.iter().find(|(class, _)| Some(*class) == second) {
+            Some((class, written)) => {
+                session.info(format!("These are the ones for {}", class.name()));
+                self.play_written(player, step, written)
+            }
+            None => Ok(Played::LeftOut(
+                "there are none for the second profession".into(),
+            )),
+        }
+    }
+
     /// What the user is told when the story comes to something that no bot plays.
     fn your_turn(&self, profession: Profession, step: &StepFile, quests: &[String]) -> Error {
         let then = match self.next_for(profession, step.index) {
@@ -439,6 +511,9 @@ impl gw_core::Bot for CampaignBot {
                 LoadedPlay::Bot(bot) => {
                     let result = play_bot(&mut player, bot);
                     result.map(|()| Played::Done)
+                }
+                LoadedPlay::AsSecondClass(classes) => {
+                    self.play_as_second_class(&mut player, step, classes, profession)
                 }
                 LoadedPlay::ByHand(quests) => {
                     let next = self.next_index(step.index).to_string();

@@ -2,6 +2,25 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Choose Your Secondary Profession",
-	"note": "No bot plays this yet",
-	"by_hand": ["The quests of a second headmaster, whose profession you want", "Choose Your Secondary Profession"]
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-3480, 9460], "map": "LINNOK_COURTYARD"},
+		{
+			"do": "second_profession",
+			"note": "Master Togo: the second profession",
+			"at": [-92, 9217],
+			"quest": "CHOOSE_YOUR_SECONDARY_PROFESSION_FACTIONS",
+			"answers": {
+				"assassin": "0x813D08",
+				"elementalist": "0x813D09",
+				"ritualist": "0x813D0A",
+				"warrior": "0x813D0B",
+				"necromancer": "0x813D0C",
+				"monk": "0x813D0D",
+				"mesmer": "0x813D0E",
+				"ranger": "0x813D0F"
+			},
+			"here": "LINNOK_COURTYARD"
+		}
+	]
 }

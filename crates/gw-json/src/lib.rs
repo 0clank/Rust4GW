@@ -7,6 +7,7 @@
 mod built;
 pub mod campaign;
 mod check;
+pub mod classes;
 pub mod clearing;
 pub mod equipment;
 pub mod format;

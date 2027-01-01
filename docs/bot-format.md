@@ -195,7 +195,8 @@ as if the user had started it, such as its team and its `max_duration`.
 
 Already used by the campaign steps, and kept: `route`, `run`, `exit`, `wait_map`, `travel`, `talk`, `use`, `loot`, `drop`,
 `wait`, `hold`, `flag`, `unflag`, `follow`, `kneel`, `quest`, and the special ones of Eye of the North (`skill`, `bear`, `blast`, `golem_bomb`,
-`keg_boss`). Bots have them too, for its missions. New special cases are written in Python.
+`keg_boss`). Bots have them too, for its missions. New special cases are written in Python. Only for campaign steps are `second_profession` and
+`learn`.
 
 `quest` follows the green marker of a quest, and `route`, `exit`, `talk`, `hold` and `loot` can do so with the key `marker`, see
 [the campaign steps](../bots/campaign/README.md).

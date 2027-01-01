@@ -16,6 +16,7 @@ use gw_engine::tactics::{self, RuleBook};
 use gw_engine::{InventoryRules, LootRules, Looter};
 use serde::{Deserialize, Serialize};
 
+use crate::classes::Classes;
 use crate::clearing::{Cleaner, ItemChoices};
 use crate::format::{self, Bot, Mode, Permission};
 use crate::general::GeneralOptions;
@@ -45,6 +46,8 @@ pub struct Choices {
     pub followers: Vec<String>,
     /// Henchmen take the places that the user's own team leaves open. Campaigns always have it on.
     pub henchmen: bool,
+    /// What becomes of a new character. Only campaigns have it.
+    pub classes: Option<Arc<Classes>>,
     /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
     pub loot_file: String,
     /// Which items are picked up.
@@ -118,6 +121,7 @@ impl Choices {
             own_team: false,
             followers: Vec::new(),
             henchmen: false,
+            classes: None,
             loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
             items: ItemChoices::default(),
@@ -218,7 +222,8 @@ impl Setup {
             party: PartyPlan::new(bot, choices.teams)
                 .with_team_of_user(choices.own_team && OwnTeam::of(bot) == OwnTeam::Possible)
                 .with_followers(choices.followers)
-                .with_henchmen(choices.henchmen),
+                .with_henchmen(choices.henchmen)
+                .with_classes(choices.classes),
         }
     }
 

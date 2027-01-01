@@ -96,7 +96,7 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             panic!("{} is a bot", path.display());
         };
         match step.play {
-            StepPlay::Written(_) => {}
+            StepPlay::Written(_) | StepPlay::AsSecondClass(_) => {}
             StepPlay::Bot(bot) => by_bot.push((campaign, bot)),
             StepPlay::ByHand(names) => by_hand.extend(names),
         }
@@ -124,6 +124,45 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             assert!(!by_hand.contains(&bot.name), "{} is by hand", bot.name);
         }
     }
+}
+
+/// Each profession of Cantha can be the second one: its headmaster has quests, and there is an answer for it.
+#[test]
+fn a_character_of_factions_can_choose_any_second_profession() {
+    let steps = std::fs::read_dir(folder().join("campaign")).unwrap();
+    let mut steps: Vec<_> = steps
+        .filter_map(|entry| StepFile::parse(&entry.unwrap().path()))
+        .filter(|(campaign, _)| campaign == "Factions")
+        .map(|(_, step)| {
+            let Content::Step(content) = read(&step.path).unwrap().content else {
+                panic!("{} is a bot", step.path.display());
+            };
+            (step, content.play)
+        })
+        .collect();
+    steps.sort_by_key(|(step, _)| step.index);
+    let plays = steps.iter().map(|(_, play)| play);
+    let first = plays.clone().find_map(|play| match play {
+        StepPlay::AsSecondClass(index) => Some(*index),
+        _ => None,
+    });
+    let of_headmasters = steps
+        .iter()
+        .filter(|(step, _)| Some(step.index) == first && step.profession.is_some());
+    let answers = plays.clone().find_map(|play| {
+        let StepPlay::Written(written) = play else {
+            return None;
+        };
+        written
+            .actions
+            .iter()
+            .find_map(|action| match &action.kind {
+                ActionKind::SecondProfession { answers, .. } => Some(answers),
+                _ => None,
+            })
+    });
+    // https://wiki.guildwars.com/wiki/Choose_Your_Secondary_Profession_(Factions_quest)
+    assert_eq!((of_headmasters.count(), answers.unwrap().len()), (8, 8));
 }
 
 /// Counted in the tables `$foes` of the AutoIt files, not taken from the converter.

@@ -14,6 +14,7 @@ use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Control, Error, Event, Level, Login, MapId,
     Position, Result, Session, SkillId,
 };
+use gw_json::classes::Classes;
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
 use gw_json::teams::Teams;
@@ -529,6 +530,10 @@ fn play(
             choices,
         }),
         (None, Some(played), _) => {
+            // The plans are for skills that a character can learn in Cantha
+            if played.campaign.name == "Factions" {
+                choices.classes = Some(Arc::new(Classes::default()));
+            }
             let choices = CampaignChoices {
                 user: choices,
                 character: played.character.clone(),

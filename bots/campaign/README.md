@@ -29,7 +29,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 | EotN | 19 | 11 | nothing |
 | Nightfall | 69 | 17 | the choice of the second profession |
 | Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
-| Factions | 42, on the roads of the Kurzicks and the Luxons | 13, all that there are | the second profession, and the 10,000 faction points for "Befriending the Kurzicks" or "Befriending the Luxons" |
+| Factions | 49, on the roads of the Kurzicks and the Luxons | 13, all that there are | the 10,000 faction points for "Befriending the Kurzicks" or "Befriending the Luxons" |
 
 - The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
   `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.
@@ -100,6 +100,19 @@ A mission has a bot of its own in `bots/missions`. The step only names it, and i
 That is so in all four campaigns, and a test checks that each mission with a bot is played by it. What is changed in the bot is changed in the
 campaign too. Two missions of Eye of the North begin with the quest that leads to them: Blood Washes Blood and Against the Charr.
 
+## A character that grows up
+
+In Factions, a new character becomes stronger by itself:
+
+- **Second profession:** the one that goes best with the first. `"as_second_class": 30` in a step plays what a character of that profession
+  plays at step 30, which are the quests of its headmaster. Only after them Master Togo lets it choose the profession.
+- **Skills:** the action `learn` buys what the build needs and the trainer has. Each skill costs a skill point, and more gold each time. Only the
+  gold that the character carries is spent.
+- **Build:** in each outpost the character gets the eight most important skills that it has learned, and its attribute points go to the
+  attributes of these skills. If your own team has a build for the character and it has learned all skills of it, it plays that one.
+
+Which skills are wanted is in `crates/gw-json/src/classes.json`, in their order on the bar. The number is how important each one is, 1 the most.
+
 ## Steps for the player
 
 Where no bot plays the story yet, a step says so. The campaign stops there, names the quests, and goes on with the next step when the
@@ -133,6 +146,8 @@ step is complete, under the name of the step. Move it here to play the recording
 | `wait` | Wait, fighting back | `seconds` |
 | `hold` | Stay around a point and kill the foes near it | `at`, `radius`, `seconds`; `quiet`: done after this many seconds without foes |
 | `quest` | Follow the green marker of a quest until its reward can be had: talk to whoever stands there about the quest, take the exit, or kill the foes around. Goes on from wherever the quest is, also through several maps | `quest`; `until`: a map in which the action ends, if the quest is not done before; `radius`: foes this close to the marker are killed; `seconds`: 900 if left out |
+| `second_profession` | Choose the second profession, if the character has none. Only in steps | `at`: who is asked for it; `quest`: what is done with it; `answers`: the answer for each profession, such as `{"monk": "0x813D0D"}` |
+| `learn` | Buy skills for the build of the character from a trainer, see below. Only in steps | `at` |
 | `flag`, `unflag` | Flag heroes, all or some | `at`, `heroes` |
 | `kneel` | Kneel where the player stands, for quests that wait for it | |
 | `follow` | Follow an NPC until near a point | `model`, `until`, `radius`, `range`, `seconds` |

@@ -6,10 +6,12 @@
 mod common;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
+use gw_json::classes::Classes;
 use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
 use gw_sim::*;
 
@@ -972,4 +974,134 @@ fn kneels_where_a_quest_waits_for_it() {
     let sim = scenario(field()).start();
     assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
     assert_eq!(count(&sim, |c| *c == Command::Kneel), 1);
+}
+
+// GWA2_ID_Quests.au3: 317 is Choose Your Secondary Profession of Factions
+const CHOICE: QuestId = QuestId(317);
+const CHOOSE: &str = r#"{"do": "second_profession", "at": [1500, 500], "quest": 317,
+    "answers": {"assassin": "0x813D08", "ritualist": "0x813D0A"}}"#;
+// GWA2_ID_Skills.au3: ID_SEVER_ARTERY, ID_GASH, ID_FINAL_THRUST, ID_SPLINTER_WEAPON, ID_HEALING_SIGNET
+const SEVER_ARTERY: SkillId = SkillId(382);
+const GASH: SkillId = SkillId(384);
+const FINAL_THRUST: SkillId = SkillId(385);
+const SPLINTER_WEAPON: SkillId = SkillId(792);
+const HEALING_SIGNET: SkillId = SkillId(1);
+
+fn warrior(level: u8, points: u32) -> Character {
+    Character::new()
+        .professions(Profession::Warrior, None)
+        .level(level)
+        .points(points)
+}
+
+/// Gives the quest to who chooses Ritualist, and ends it.
+fn togo() -> Npc {
+    Npc::at(1_500.0, 500.0)
+        .answer(DialogId(0x813D0A), |world| {
+            world.take_quest(CHOICE);
+            world.choose_second_profession(Profession::Ritualist);
+        })
+        .answer(DialogId(0x813D07), |world| world.end_quest(CHOICE))
+}
+
+#[test]
+fn the_second_profession_is_chosen_once_and_after_the_quests_of_its_headmaster() {
+    let way = |x| format!(r#"{{"do": "route", "points": [[{x}, 500]]}}"#);
+    let (own, second) = (way(700), way(900));
+    let folder = Folder::new(
+        "second-profession",
+        &[
+            ("0030_Factions_Warrior_Headmaster Zhan", &[&own]),
+            ("0030_Factions_Assassin_Headmaster Lee", &[EXIT]),
+            (
+                "0030_Factions_Ritualist_Headmaster Quin",
+                &[&second, &way(700)],
+            ),
+            ("0040_Factions_All_Choose", &[CHOOSE]),
+        ],
+    )
+    .and("0038_Factions_All_Second", r#""as_second_class": 30"#);
+    let sim = Scenario::new(gate().npc(togo()))
+        .map(town())
+        .map(field())
+        .player(warrior(3, 10))
+        .start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    // One action of the first headmaster, two of the other, and the choice
+    assert_eq!(played.numbers(), [1, 1, 2, 1]);
+    let build = play_session(&sim).build(Member::Player).unwrap();
+    assert_eq!(build.secondary, Some(Profession::Ritualist));
+    assert_eq!(sim.world(|world| world.quests()), []);
+
+    // Started again, it has nothing to do there
+    folder.progress().clear(WHO, "Factions").unwrap();
+    let answers = |sim: &Sim| count(sim, |command| matches!(command, Command::Dialog(_)));
+    let before = answers(&sim);
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(
+        (played.result.clone(), played.numbers()),
+        (Ok(()), vec![1, 1])
+    );
+    assert_eq!(answers(&sim), before);
+}
+
+fn play_session(sim: &Sim) -> Session<'_> {
+    Session::new(sim, Control::new(), 1, |_| {})
+}
+
+#[test]
+fn a_trainer_sells_what_the_build_needs_and_the_character_plays_it() {
+    let learn = r#"{"do": "learn", "at": [1500, 500]}"#;
+    let folder = Folder::new("learn", &[("0001_Factions_All_Learn", &[learn])]);
+    let trainer = Npc::at(1_500.0, 500.0).teaches([FINAL_THRUST, GASH, SPLINTER_WEAPON]);
+    // Two skills more cost 50 and 60, https://wiki.guildwars.com/wiki/Skill_trainer
+    let start = |carried, points| {
+        Scenario::new(gate().npc(trainer.clone()))
+            .player(warrior(10, 45))
+            .skill_book([SEVER_ARTERY, HEALING_SIGNET], points, points)
+            .gold(Gold {
+                carried,
+                stored: 1_000,
+            })
+            .start()
+    };
+    let bot = |classes: Classes| {
+        let mut choices = folder.choices();
+        choices.user.classes = Some(Arc::new(classes));
+        folder.bot_with(choices)
+    };
+    for (gold, points, learned, left) in [(500, 5, 2, 390), (100, 5, 1, 50), (500, 1, 1, 450)] {
+        let sim = start(gold, points);
+        assert_eq!(play(&bot(Classes::default()), &sim).result, Ok(()));
+        let session = play_session(&sim);
+        let build = session.build(Member::Player).unwrap();
+        // Splinter Weapon is not for a warrior without a second profession
+        let bar = [SEVER_ARTERY, GASH, FINAL_THRUST, HEALING_SIGNET];
+        let bar: Vec<_> = bar
+            .into_iter()
+            .filter(|skill| learned == 2 || *skill != FINAL_THRUST)
+            .collect();
+        let has: Vec<_> = build.skills.into_iter().flatten().collect();
+        assert_eq!(has, bar);
+        // Swordsmanship, GWA2_ID.au3: ID_SWORDSMANSHIP
+        assert!(build.rank(AttributeId(20)) >= 7, "{build:?}");
+        // What is in the storage chest is not for skills
+        assert_eq!(
+            session.gold().unwrap(),
+            Gold {
+                carried: left,
+                stored: 1_000
+            }
+        );
+    }
+    // The user does it
+    let sim = start(500, 5);
+    let mut classes = Classes::default();
+    (classes.buys_skills, classes.makes_builds) = (false, false);
+    assert_eq!(play(&bot(classes), &sim).result, Ok(()));
+    let session = play_session(&sim);
+    assert_eq!(session.gold().unwrap().carried, 500);
+    let build = session.build(Member::Player).unwrap();
+    assert_eq!(build.skills, [None; 8]);
 }
