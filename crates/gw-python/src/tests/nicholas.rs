@@ -559,6 +559,9 @@ fn the_places_of_all_weeks_are_in_the_database() {
         # One of these counts as an outpost in the list of the program
         unknown = {week.map for week in WEEKS} | {map for known in KNOWN.values() for map in known}
         assert unknown - set(maps) <= {237, 349}, unknown - set(maps)
+        # Each of these names stands for two or three maps. These are the numbers of the explorable areas in gw-data
+        for map, name in {72: "The Underworld", 128: "The Eternal Grove", 144: "Gyala Hatchery", 246: "Zen Daijun"}.items():
+            assert maps.get(map) == name, name
         for week in WEEKS:
             assert week.map not in maps or maps[week.map] == week.map_name, week
             assert world.model(week.item) in (week.model, None), week

@@ -46,6 +46,7 @@ OTHER_NAMES = {
     "Plains of Jarin": 430,
     "Tahnnakai Temple": 269,
     "The Floodplain of Mahnkelon": 384,
+    "The Underworld": 72,
 }
 
 
@@ -120,7 +121,9 @@ class Database:
 
     def maps(self, areas):
         """The names of areas in the wiki, by the number of the map. `areas` are the names in the program by the same."""
-        numbers = {key(name): map for map, name in areas.items()}
+        # A mission and an explorable area can have the same name, such as The Eternal Grove. The explorable one is the farm
+        by_kind = sorted(areas.items(), key=lambda area: area[1].lower().endswith("explorable"))
+        numbers = {key(name): map for map, name in by_kind}
         names = self.rows(
             "SELECT DISTINCT l.name FROM area a JOIN location l ON l.id = a.location WHERE a.type = 'Explorable area'"
         )
