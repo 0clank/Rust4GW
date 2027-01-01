@@ -9,7 +9,7 @@ use std::time::Duration;
 use gw_core::{Agent, Command, SkillId, WeaponSet, range};
 use serde::Deserialize;
 
-use super::decide::{CRIPPLED, Choice, Place, Scene, decide};
+use super::decide::{CRIPPLED, Choice, Place, Scene, decide_among};
 use super::rules::Kind;
 use crate::combat::Fighter;
 use crate::watch;
@@ -81,23 +81,25 @@ impl Hands {
         let now = scene.me.max_energy as f32;
         // The energy changes with the set by as much as the maximum does
         let with = |set: WeaponSet| Some(has + self.energy_with(set)? as f32 - now);
-        let choose = |energy: f32| {
+        let choose = |energy: f32, has_weapon: bool| {
             let me = with_energy(scene.me, energy);
-            decide(places, &scene.seen_by(&me)).choice
+            let is_usable = |place: &Place| has_weapon || !place.rule.kind.is_attack();
+            decide_among(places, &scene.seen_by(&me), is_usable).choice
         };
         let is_fighting = scene.foe.id != scene.me.id;
         let usual = with(WeaponSet::FIRST).unwrap_or(has);
-        let choice = choose(usual);
+        let choice = choose(usual, true);
 
         if let Some(rich) = set_for(Use::LowEnergy) {
-            // It has to be tried once to know how much it gives, and one that gives nothing by itself brings it with attacks
-            let (energy, is_of_use) = match with(rich) {
-                Some(energy) if energy > usual => (energy, true),
-                Some(_) => (ENOUGH, is_fighting),
-                None => (ENOUGH, true),
+            // It has to be tried once to know how much it gives, and one that gives nothing by itself brings it with attacks.
+            // One that gives more is a staff or the like, and attack skills need the first one
+            let (energy, is_of_use, has_weapon) = match with(rich) {
+                Some(energy) if energy > usual => (energy, true, false),
+                Some(_) => (ENOUGH, is_fighting, true),
+                None => (ENOUGH, true, true),
             };
             let priority = |choice: &Option<Choice>| choice.as_ref().map(|it| it.priority);
-            if is_of_use && priority(&choose(energy)) > priority(&choice) {
+            if is_of_use && priority(&choose(energy, has_weapon)) > priority(&choice) {
                 return rich;
             }
         }

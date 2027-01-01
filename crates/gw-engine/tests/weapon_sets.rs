@@ -147,6 +147,23 @@ fn a_set_with_more_energy_is_only_for_when_there_is_none() {
     assert_eq!(with_reserve[..2], [1, 2], "{with_reserve:?}");
 }
 
+/// A staff pays for it, but only the first set has the weapon for it.
+#[test]
+fn a_set_with_more_energy_is_not_for_attack_skills() {
+    let with = |energy| {
+        let strike = skill("Jagged Strike", 20, 1);
+        Character::new().energy(energy).skill(strike)
+    };
+    let sim = start(with(30), [with(60)], dummy(100.0));
+    fight(&sim, vec![swap(2, &[Use::LowEnergy], &[])], 20);
+    // 4 energy come in 3 s: 10 are left at first, and 20 are there again after 7.5 s
+    let used = used(&sim);
+    assert!(
+        used.len() >= 2 && used.iter().all(|it| it.1 == 1),
+        "{used:?}"
+    );
+}
+
 /// Such as a zealous one: it has no more energy, but may bring some.
 #[test]
 fn a_set_without_more_energy_stays_until_the_skill_can_be_paid() {
