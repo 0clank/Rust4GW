@@ -1,0 +1,73 @@
+{
+	"map": 219,
+	"name": "Boreas Seabed",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Boreas_Seabed: the goals, the order of the three clans, that the next one comes once the last one is dead, that a party that dies together with the last clan stands again after the cutscene, and the times for the rewards",
+		"Recording of 2027-01-01, 12:26, in hard mode, by hand, won after 6:40: where everybody is, which gate is whose, when the gates open, that each clan walks in about 1.4 s after its gate has opened, where the party is after the cutscene, 2.7 s after the last of the third clan, and that the way to the east opens 2.9 s after that",
+		"The same recording: the gate of the second clan opened 6.5 s after the last of the first clan, and that of the third 21.6 s after the last of the second. Nobody knows why the two times differ",
+		"The same recording: the Spear could not be taken 8.2 s after the party was brought to the middle, and could be 11.4 s after it. That it is 10 s is a guess",
+		"https://guildwiki.gamepedia.com/Zhu_Hanuku: he only comes once a certain group of Kraken Spawn around his place is dead. In the recording that was 20 ms after the last of five had died, the party was at another place 0.7 s after that death, and he was there 2.6 s after it",
+		"https://wiki.guildwars.com/wiki/Spear_of_Archemorus and https://wiki.guildwars.com/wiki/Archemorus'_Strike: what the Spear does. Nobody has to have it to win"
+	],
+	"start": [-14509, 7226],
+	"leads_to": 273,
+	"master_below": 1200,
+	"expert_below": 1500,
+	"bot": "bots/missions/factions/boreas_seabed.json",
+	"groups": [
+		{"name": "the Crab clan", "at": [-15209, 1288], "within": 400},
+		{"name": "the Serpent clan", "at": [-20621, 1157], "within": 200},
+		{"name": "the Turtle clan", "at": [-20238, 6259], "within": 200}
+	],
+	"foes": [
+		{"name": "Zhu Hanuku", "model": 3148, "at": [5617, -3070], "within": 50, "stands": true},
+		{"name": "the Kraken Spawn around him", "model": 4080, "at": [5300, -3000], "within": 1000}
+	],
+	"teams": [{"name": "the great kraken", "recorded": ["Zhu Hanuku"]}],
+	"things": [{"name": "the Spear", "model": 6102, "at": [-17585, 4448, 56], "is": "spear", "strikes_party": true}],
+	"allies": [
+		{"name": "Alpheus", "only_talks": true},
+		{"name": "Cyril", "only_talks": true},
+		{"name": "Elder Casta", "only_talks": true},
+		{"name": "Elder Cleo", "only_talks": true},
+		{"name": "Fern", "only_talks": true},
+		{"name": "Kaj", "only_talks": true},
+		{"name": "Linus", "only_talks": true},
+		{"name": "Remick", "only_talks": true}
+	],
+	"steps": [
+		{"name": "arrived", "does": [{"add_goal": "Defeat the three champions and their seaguard"}]},
+		{"name": "the entrance opens", "needs": [{"passed": 38.9}], "does": [{"open": 53}]},
+		{"name": "the gate of the Crab clan opens", "needs": [{"step": "the entrance opens"}], "later": 6.6, "does": [{"open": 54}]},
+		{"name": "the Crab clan comes", "needs": [{"step": "the gate of the Crab clan opens"}], "later": 1.4, "does": [
+			{"walk": {"who": "the Crab clan", "way": [[-15720, 2420], [-16500, 3000], [-17048, 4380]], "speed": 383}}
+		]},
+		{"name": "the gate of the Serpent clan opens", "needs": [{"step": "the Crab clan comes"}, {"dead": "the Crab clan"}], "later": 6.5, "does": [{"open": 51}]},
+		{"name": "the Serpent clan comes", "needs": [{"step": "the gate of the Serpent clan opens"}], "later": 1.4, "does": [
+			{"walk": {"who": "the Serpent clan", "way": [[-19016, 2104], [-18400, 2730], [-17970, 2989], [-17048, 4380]], "speed": 383}}
+		]},
+		{"name": "the gate of the Turtle clan opens", "needs": [{"step": "the Serpent clan comes"}, {"dead": "the Serpent clan"}], "later": 21.6, "does": [{"open": 52}]},
+		{"name": "the Turtle clan comes", "needs": [{"step": "the gate of the Turtle clan opens"}], "later": 1.4, "does": [
+			{"walk": {"who": "the Turtle clan", "way": [[-19648, 6481], [-18328, 6134], [-17048, 4380]], "speed": 383}}
+		]},
+		{"name": "the clans are defeated", "needs": [{"step": "the Turtle clan comes"}, {"dead": "the Turtle clan"}], "does": [
+			{"reach_goal": "Defeat the three champions and their seaguard"}
+		]},
+		{"name": "the party is in the middle", "needs": [{"step": "the clans are defeated"}], "later": 2.7, "does": [
+			{"cinematic": 1.9},
+			{"bring_ahead": [-17048, 4380]},
+			"raise_party",
+			{"add_goal": "Retrieve the Spear of Archemorus"},
+			{"add_goal": "Defeat Zhu Hanuku with it"}
+		]},
+		{"name": "the way to the east opens", "needs": [{"step": "the party is in the middle"}], "later": 2.9, "does": [{"open": 36}]},
+		{"name": "the Spear is free", "needs": [{"step": "the party is in the middle"}], "later": 10, "does": [{"free": "the Spear"}]},
+		{"name": "the Spear is taken", "needs": [{"taken": "the Spear"}], "does": [{"reach_goal": "Retrieve the Spear of Archemorus"}]},
+		{"name": "Zhu Hanuku stirs", "needs": [{"dead": "the Kraken Spawn around him"}], "later": 0.7, "does": [
+			{"cinematic": 1.9},
+			{"bring_ahead": [3204, -2504]}
+		]},
+		{"name": "Zhu Hanuku rises", "needs": [{"step": "Zhu Hanuku stirs"}], "later": 1.9, "does": [{"come": "the great kraken"}]},
+		{"name": "Zhu Hanuku is dead", "needs": [{"step": "Zhu Hanuku rises"}, {"dead": "Zhu Hanuku"}], "does": [{"reach_goal": "Defeat Zhu Hanuku with it"}, "win"]}
+	]
+}

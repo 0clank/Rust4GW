@@ -6,5 +6,66 @@
 	"story": {"campaign": "Factions", "place": 7},
 	"description": "Defeat the three champions and their seaguard, take the Spear of Archemorus, and defeat Zhu Hanuku with it. The faster, the better the reward.",
 	"start": "BOREAS_SEABED",
-	"planned": true
+	"duration": 7,
+	"actions": [
+		{"do": "enter_mission", "map": "BOREAS_SEABED"},
+		{
+			"do": "mission",
+			"here": "BOREAS_SEABED",
+			"map": "ZOS_SHIVROS_CHANNEL",
+			"goals": [
+				{
+					"name": "Defeat the Crab clan",
+					"way": [[-16400, 3900]],
+					"dead": [{"model": 3616}, {"model": 3618}, {"model": 3622}]
+				},
+				{
+					"name": "Defeat the Serpent clan",
+					"way": [[-17600, 3600]],
+					"dead": [{"model": 3615}, {"model": 3617}, {"model": 3621}]
+				},
+				{
+					"name": "Defeat the Turtle clan",
+					"way": [[-17600, 5400]],
+					"dead": [{"model": 3612}, {"model": 3614}, {"model": 3620}],
+					"first": [{"model": 3614}, {"model": 3612}]
+				},
+				{
+					"name": "Take the Spear of Archemorus, as soon as it lets itself be taken",
+					"way": [[-17400, 4440]],
+					"reach": [-17400, 4440],
+					"carry": {"model": 6102, "waits": 30}
+				},
+				{
+					"name": "To the first bend",
+					"way": [[-14958, 4207], [-13462, 4058], [-10732, 4540], [-9928, 4946]],
+					"reach": [-9928, 4946],
+					"carry": {"model": 6102, "waits": 0},
+					"pass_others": true
+				},
+				{
+					"name": "To the south",
+					"way": [[-9198, 4169], [-9291, 2655], [-9096, 1174], [-9340, 869]],
+					"reach": [-9340, 869],
+					"carry": {"model": 6102, "waits": 0},
+					"pass_others": true
+				},
+				{
+					"name": "To the middle",
+					"way": [[-7791, -1104], [-4866, -1167], [-1916, -2402], [102, -2529]],
+					"reach": [102, -2529],
+					"carry": {"model": 6102, "waits": 0},
+					"pass_others": true
+				},
+				{
+					"name": "Kill the Kraken Spawn around the place of Zhu Hanuku, and then him",
+					"way": [[1555, -2019], [3067, -2043], [4374, -2882], [5257, -2685]],
+					"dead": [{"model": 3148}],
+					"carry": {"model": 6102, "waits": 0, "put_down_beside": {"model": 3148}},
+					"pass_others": true,
+					"first": [{"model": 3148}]
+				}
+			]
+		}
+	]
 }
