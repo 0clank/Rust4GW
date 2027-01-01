@@ -97,6 +97,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `primes` | It makes the next skill better, such as a glyph, so it waits for one that is worth it: see below | |
 | `close` | It does something only to foes next to the player: see "Casters that go close" | `false` |
 | `free_with` | Costs no energy while these effects are on the player | |
+| `cheaper` | Other skills cost less while its effect is on the player: see "What a skill costs" | |
 | `note` | For you | |
 
 ## Conditions
@@ -166,6 +167,30 @@ the energy for the skill that is being used is left. The rules decide about them
 
 When a foe is within 2500 and no fight has begun yet, the player uses the skills with `before_fight`, but only as long as 60% of all energy
 is left for the fight. What is missing then is used in the fight as usual.
+
+## What a skill costs
+
+The game tells only the usual cost of a skill. The bot takes Expertise and Mysticism off by itself, 4% for each rank: Expertise for
+attacks, rituals, touch skills and all skills of a Ranger, Mysticism for enchantments of a Dervish. What an effect takes off is said by
+the skill that it comes from:
+
+```json
+"Glyph of Energy": {
+	"type": "glyph", "priority": 81,
+	"cheaper": {"of": "spell", "energy": [10, 25], "attribute": "Energy Storage"}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `of` | The types of skills that cost less. `spell` stands for all types of spells, and `attack` for all attacks |
+| `profession` | Only skills of this one |
+| `energy` | So many points less at rank 0 and at rank 15 of the attribute |
+| `percent` | So many percent less at rank 0 and at rank 15 |
+| `attribute` | Left out if both numbers are the same |
+| `at_least` | It costs so much in any case |
+
+A glyph with `primes` is also used if the next spell can only be paid with it.
 
 ## Skills for the next skill
 

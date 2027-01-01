@@ -49,7 +49,7 @@
 		"Barbed Arrows": {"type": "preparation", "priority": 74},
 		"Choking Gas": {"type": "preparation", "priority": 74},
 		"Disrupting Accuracy": {"type": "preparation", "priority": 72},
-		"Expert Focus": {"type": "preparation", "priority": 77},
+		"Expert Focus": {"type": "preparation", "priority": 77, "cheaper": {"of": "attack", "energy": [1, 2], "attribute": "Expertise"}},
 		"Glass Arrows": {"type": "preparation", "priority": 78},
 		"Ignite Arrows": {"type": "preparation", "priority": 74},
 		"Kindle Arrows": {"type": "preparation", "priority": 74},

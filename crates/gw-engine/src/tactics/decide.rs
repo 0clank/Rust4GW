@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
+    Agent, AgentId, AgentKind, Allegiance, AttributeId, Profession, Skill, SkillId, SkillSlot,
+    range,
 };
 
 use super::losses::Losses;
 use super::rules::{
-    Aim, Allies, Combo, Conditions, Kind, OwnSpirits, Primes, RuleBook, SkillRule, State,
+    Aim, Allies, Cheaper, Combo, Conditions, Kind, OwnSpirits, Primes, RuleBook, SkillRule, State,
 };
 use super::spirits::Made;
 
@@ -54,6 +55,8 @@ pub(super) struct Place<'a> {
     pub name: &'a str,
     pub rule: &'a SkillRule,
     pub skill: &'a Skill,
+    /// Points of energy that it costs the player at the moment.
+    pub costs: f32,
     /// How long it takes to use it, as it was the last times.
     pub takes: Duration,
     pub recharged: bool,
@@ -75,6 +78,61 @@ pub(super) fn is_instant(rule: &SkillRule, skill: &Skill) -> bool {
     matches!(rule.kind, Kind::Shout | Kind::Stance | Kind::PetAttack)
         && skill.activation.is_zero()
         && skill.aftercast.is_zero()
+}
+
+/// What a skill costs the player with these ranks and effects.
+pub(super) fn cost_of(
+    rule: &SkillRule,
+    skill: &Skill,
+    ranks: &[(AttributeId, u32)],
+    effects: &[(SkillId, Option<Duration>)],
+    book: &RuleBook,
+) -> f32 {
+    let has = |id: &SkillId| effects.iter().any(|(effect, _)| effect == id);
+    if rule.free_with.iter().any(has) {
+        return 0.0;
+    }
+    let rank = |id| rank_of(ranks, id);
+    let is_touch = || {
+        rule.range
+            .is_some_and(|range| range <= range::exact::ADJACENT)
+    };
+    // https://wiki.guildwars.com/wiki/Expertise and https://wiki.guildwars.com/wiki/Mysticism: 4% less for each rank
+    let by_expertise = skill.profession == Some(Profession::Ranger)
+        || rule.kind.is_attack()
+        || rule.kind == Kind::Spirit
+        || is_touch();
+    let by_mysticism =
+        skill.profession == Some(Profession::Dervish) && rule.kind == Kind::Enchantment;
+    let expertise = if by_expertise {
+        rank(Profession::Ranger.primary_attribute())
+    } else {
+        0
+    };
+    let mysticism = if by_mysticism {
+        rank(Profession::Dervish.primary_attribute())
+    } else {
+        0
+    };
+    let part = 1.0 - 0.04 * expertise.max(mysticism).min(25) as f32;
+    let usual = (skill.energy as f32 * part).round();
+    let cheaper = effects
+        .iter()
+        .filter_map(|(id, _)| book.rule(*id, None)?.cheaper.as_ref());
+    cheaper.fold(usual, |cost, it| it.cost(rule.kind, skill, cost, rank))
+}
+
+fn rank_of(ranks: &[(AttributeId, u32)], id: AttributeId) -> u32 {
+    let rank = ranks.iter().find(|(attribute, _)| *attribute == id);
+    rank.map_or(0, |(_, rank)| *rank)
+}
+
+impl Cheaper {
+    /// What a skill costs as soon as this one is on the player too.
+    fn cost_of(&self, place: &Place, ranks: &[(AttributeId, u32)]) -> f32 {
+        let rank = |id| rank_of(ranks, id);
+        self.cost(place.rule.kind, place.skill, place.costs, rank)
+    }
 }
 
 impl Place<'_> {
@@ -101,6 +159,8 @@ pub(super) struct Scene<'a> {
     /// Tells what sort of skill others use.
     pub book: &'a RuleBook,
     pub losses: &'a Losses,
+    /// Those of the player, with runes.
+    pub ranks: &'a [(AttributeId, u32)],
     /// The bar of the player has attack skills, so it fights with its weapon, whatever its profession.
     pub has_attacks: bool,
     /// The player is still on its way to the foe, and may spend so many points of energy to get ready.
@@ -151,6 +211,7 @@ impl Scene<'_> {
             made: self.made,
             book: self.book,
             losses: self.losses,
+            ranks: self.ranks,
             has_attacks: self.has_attacks,
             before_fight: self.before_fight,
         }
@@ -569,10 +630,7 @@ impl Scene<'_> {
 
     /// Points of energy that are missing for a skill.
     fn missing_energy(&self, place: &Place) -> f32 {
-        if place.rule.free_with.iter().any(|id| self.has(*id)) {
-            return 0.0;
-        }
-        (place.skill.energy as f32 - self.me.energy_points()).max(0.0)
+        (place.costs - self.me.energy_points()).max(0.0)
     }
 
     /// Why it cannot be used at the moment, whatever the target.
@@ -588,7 +646,7 @@ impl Scene<'_> {
             Some(_) if !rule.is_for_before_fights() => {
                 return Some("only used in a fight".into());
             }
-            Some(most) if place.skill.energy as f32 > most => {
+            Some(most) if place.costs > most => {
                 return Some("the energy is for the fight".into());
             }
             _ => {}
@@ -637,9 +695,12 @@ impl Scene<'_> {
             }
         }
         if let Some(primes) = &rule.primes {
-            let spent = place.skill.energy as f32;
             let mut others = places.iter();
-            if !others.any(|other| self.is_ready_for(primes, other, spent, Duration::ZERO)) {
+            let costs = |other: &Place| match &rule.cheaper {
+                Some(cheaper) => place.costs + cheaper.cost_of(other, self.ranks),
+                None => place.costs + other.costs,
+            };
+            if !others.any(|other| self.is_ready_for(primes, other, costs(other), Duration::ZERO)) {
                 return Some("nothing to use it for".into());
             }
         }
@@ -651,7 +712,7 @@ impl Scene<'_> {
             // One that matters more does not wait for it, such as the hex that has to be on a foe before it dies
             let better = others.find(|other| {
                 other.rule.priority >= rule.priority
-                    && self.is_ready_for(primes, other, 0.0, PRIMED_WAITS)
+                    && self.is_ready_for(primes, other, other.costs, PRIMED_WAITS)
             });
             if let Some(better) = better {
                 return Some(format!("keeps {by} for {}", better.name));
@@ -669,13 +730,12 @@ impl Scene<'_> {
         })
     }
 
-    /// The skill is worth it, and can be used within this time after so much energy is spent.
-    fn is_ready_for(&self, primes: &Primes, place: &Place, spent: f32, within: Duration) -> bool {
+    /// The skill is worth it, and can be used within this time if it takes so much energy.
+    fn is_ready_for(&self, primes: &Primes, place: &Place, energy: f32, within: Duration) -> bool {
         let recharge = match place.recharged {
             true => Some(Duration::ZERO),
             false => place.ready_in,
         };
-        let energy = place.skill.energy as f32 + spent;
         let has_energy = energy <= self.me.energy_points() || !within.is_zero();
         let is_its_time = self.before_fight.is_some() || !place.rule.is_only_for_before_fights();
         primes.is_worth_it(place.rule, place.skill)

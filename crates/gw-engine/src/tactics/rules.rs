@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gw_core::{Skill, SkillId, Skillbar, Strike, range};
+use gw_core::{AttributeId, Profession, Skill, SkillId, Skillbar, Strike, range};
 use gw_data::skills;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -275,6 +275,22 @@ fn skill_names<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<SkillId>, D::Er
     Ok(ids)
 }
 
+fn profession<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Profession>, D::Error> {
+    let name = String::deserialize(from)?;
+    let found = Profession::ALL
+        .into_iter()
+        .find(|it| it.name().eq_ignore_ascii_case(&name));
+    let missing = || D::Error::custom(format!("there is no profession named \"{name}\""));
+    found.ok_or_else(missing).map(Some)
+}
+
+fn attribute<'de, D: Deserializer<'de>>(from: D) -> Result<Option<AttributeId>, D::Error> {
+    let name = String::deserialize(from)?;
+    let missing = || D::Error::custom(format!("there is no attribute named \"{name}\""));
+    let found = skills::attribute(&name).ok_or_else(missing)?;
+    Ok(Some(AttributeId(found.0)))
+}
+
 /// A number, or a name such as `"earshot"`. `"half"` is that of half range spells.
 fn distance<'de, D: Deserializer<'de>>(from: D) -> Result<Option<f32>, D::Error> {
     #[derive(Deserialize)]
@@ -369,6 +385,55 @@ impl Primes {
             && skill.energy >= self.energy
             && skill.recharge.as_secs_f32() >= self.recharge
             && skill.activation.as_secs_f32() >= self.activation
+    }
+}
+
+/// What other skills cost less while the effect of this one is on the player.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cheaper {
+    /// Only skills of one of these sorts. `spell` stands for all spells, and `attack` for all attacks.
+    #[serde(deserialize_with = "one_or_many")]
+    pub of: Vec<Kind>,
+    /// Only skills of this profession.
+    #[serde(default, deserialize_with = "profession")]
+    pub profession: Option<Profession>,
+    /// So many points of energy less, with rank 0 and with rank 15 in the attribute.
+    #[serde(default)]
+    pub energy: [f32; 2],
+    /// The same as percent of what they cost.
+    #[serde(default)]
+    pub percent: [f32; 2],
+    /// Left out: the ranks make no difference, and the first number counts.
+    #[serde(default, deserialize_with = "attribute")]
+    pub attribute: Option<AttributeId>,
+    /// It is never less than that.
+    #[serde(default)]
+    pub at_least: u32,
+}
+
+impl Cheaper {
+    /// What a skill costs then.
+    pub(super) fn cost(
+        &self,
+        kind: Kind,
+        skill: &Skill,
+        usual: f32,
+        rank: impl Fn(AttributeId) -> u32,
+    ) -> f32 {
+        let is_of = |of: &Kind| match of {
+            Kind::Spell => kind.is_spell(),
+            Kind::Attack => kind.is_attack(),
+            of => *of == kind,
+        };
+        let is_its = self.profession.is_none() || self.profession == skill.profession;
+        if !is_its || !self.of.iter().any(is_of) {
+            return usual;
+        }
+        let part = self.attribute.map_or(0.0, |id| rank(id) as f32 / 15.0);
+        let now = |[from, to]: [f32; 2]| (from + (to - from) * part).floor();
+        let less = now(self.energy) + (usual * now(self.percent) / 100.0).floor();
+        (usual - less).max(usual.min(self.at_least as f32))
     }
 }
 
@@ -542,6 +607,9 @@ pub struct SkillRule {
     /// Costs no energy while an effect of these skills is on the player.
     #[serde(default, deserialize_with = "skill_names")]
     pub free_with: Vec<SkillId>,
+    /// While its effect is on the player, other skills cost less.
+    #[serde(default)]
+    pub cheaper: Option<Cheaper>,
     /// For whoever reads the file.
     #[serde(default)]
     pub note: Option<String>,
@@ -588,6 +656,7 @@ impl SkillRule {
             primes: None,
             is_close: false,
             free_with: Vec::new(),
+            cheaper: None,
             note: None,
         }
     }

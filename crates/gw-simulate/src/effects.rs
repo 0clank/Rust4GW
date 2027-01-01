@@ -1283,6 +1283,12 @@ mod tests {
         assert!(!deeds(122, 12).contains("Summon("));
     }
 
+    /// https://wiki.guildwars.com/wiki/Keystone_Signet: it recharges "all your other signets", so it is not ready again itself.
+    #[test]
+    fn keystone_signet_recharges_only_the_others() {
+        assert_has(63, 12, &["Recharge(OthersOf(Signet), 100)"]);
+    }
+
     /// Summon Spirits gave 87 health in all recordings. Shielding Hands also helps against stolen health.
     #[test]
     fn spirits_and_stolen_health_go_by_the_wiki() {

@@ -61,8 +61,8 @@ use std::time::{Duration, SystemTime};
 
 use gw_api::travel::Districts;
 use gw_core::{
-    AgentId, Bot as _, Control, Difficulty, Edge, Event, HeroId, MapId, ModelId, Position,
-    Profession, Session, SkillId, TitleId, Trapezoid, Walkable, range,
+    AgentId, AttributeId, Bot as _, Control, Difficulty, Edge, Event, HeroId, MapId, ModelId,
+    Position, Profession, Session, SkillId, TitleId, Trapezoid, Walkable, range,
 };
 use gw_data::connections::{self, Connection};
 use gw_engine::tactics::RuleBook;
@@ -2123,9 +2123,13 @@ impl<'a> Loader<'a> {
             None => fighter,
         };
         let reach = held.map_or(range::exact::SPELL, |it| it.reach);
+        let mut ranks = Vec::new();
         for attribute in words::ATTRIBUTES {
             if bonuses::can_have(profession, secondary, attribute) {
                 fighter = fighter.rank(attribute, rank(attribute));
+                // The bot reads them
+                let id = gw_data::skills::attribute(attribute);
+                ranks.extend(id.map(|id| (AttributeId(id.0), rank(attribute))));
             }
         }
         for fixed in FIXED_RANKS {
@@ -2174,6 +2178,9 @@ impl<'a> Loader<'a> {
             .fighter(fighter);
         if let Some(profession) = profession {
             character = character.professions(profession, secondary);
+        }
+        for (attribute, rank) in ranks.into_iter().filter(|(_, rank)| *rank > 0) {
+            character = character.attribute(attribute, rank);
         }
         for id in build.skills.iter().filter(|id| **id != 0) {
             let Some(skill) = self.skill(*id, reach, &gear, &rank) else {

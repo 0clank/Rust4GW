@@ -114,7 +114,7 @@
 		"Air of Enchantment": {"type": "enchantment", "target": "other_ally", "priority": 61, "requires": {"target_health_below": 0.9}, "again_after": 12},
 		"Divine Boon": {"type": "enchantment", "use": false, "note": "Costs energy with each spell"},
 		"Blessed Aura": {"type": "enchantment", "use": false, "note": "Costs energy for as long as it lasts"},
-		"Divine Spirit": {"type": "enchantment", "priority": 81, "requires": {"allies": {"count": 1, "health_below": 0.8}}},
+		"Divine Spirit": {"type": "enchantment", "priority": 81, "requires": {"allies": {"count": 1, "health_below": 0.8}}, "cheaper": {"of": "spell", "profession": "Monk", "energy": [5, 5], "at_least": 1}},
 		"Selfless Spirit": {"type": "enchantment", "priority": 74},
 		"Blessed Signet": {"type": "signet", "target": "self", "priority": 72, "requires": {"self_energy_below": 15, "self": "enchanted"}, "note": "Gives energy for the enchantments that the player keeps up"},
 		"Scribe's Insight": {"type": "enchantment", "priority": 78},

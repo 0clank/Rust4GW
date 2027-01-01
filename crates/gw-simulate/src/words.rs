@@ -322,6 +322,8 @@ pub fn which(text: &str) -> Option<Which> {
         _ if has("inside the ward") => Which::All,
         _ if has("trap") => Which::Kind(SkillKind::Trap),
         _ if has("Binding Ritual") => Which::Kind(SkillKind::Ritual),
+        // https://wiki.guildwars.com/wiki/Keystone_Signet: it has to recharge itself
+        _ if has("other signets") => Which::OthersOf(SkillKind::Signet),
         _ if has("signet") => Which::Kind(SkillKind::Signet),
         _ if has("preparations") => Which::Kind(SkillKind::Preparation),
         _ if has("stances") => Which::Kind(SkillKind::Stance),

@@ -1903,6 +1903,9 @@ impl World {
         let now = self.now;
         let used_up = |it: &mut Staying| it.until <= now && it.times == Some(0);
         let gone: Vec<_> = self.units[index].staying.extract_if(.., used_up).collect();
+        if !gone.is_empty() {
+            self.units[index].show_staying();
+        }
         for staying in gone {
             self.end_of(index, &staying, true);
         }
@@ -4348,6 +4351,10 @@ impl World {
         }
         if is_party && stay.condition.is_none() {
             self.affect(target, skill, stay.lasts);
+            let shown = &mut self.units[target].shown_staying;
+            if !shown.contains(&skill) {
+                shown.push(skill);
+            }
         }
     }
 
@@ -6241,15 +6248,21 @@ impl Unit {
         recharge_in_part(skill.data.recharge, part) + longer.sum::<Duration>()
     }
 
-    /// Sets the bits that others see.
+    /// Sets the bits that others see, and takes away the effects that have ended before their time.
     pub fn show_staying(&mut self) {
         let bits = self.staying.iter().fold(0, |all, it| all | shown_of(it));
         self.agent.effects = self.effects_shown(bits);
+        let staying = &self.staying;
+        let has_ended = |skill: &mut gw_core::SkillId| !staying.iter().any(|it| it.skill == *skill);
+        for skill in self.shown_staying.extract_if(.., has_ended) {
+            self.effects.retain(|it| it.skill != skill);
+        }
     }
 
     fn shows_staying(&self) -> bool {
         let bits = self.staying.iter().fold(0, |all, it| all | shown_of(it));
-        self.agent.effects == self.effects_shown(bits)
+        let stays = |skill: &gw_core::SkillId| self.staying.iter().any(|it| it.skill == *skill);
+        self.agent.effects == self.effects_shown(bits) && self.shown_staying.iter().all(stays)
     }
 
     pub fn is_busy(&self, now: Duration) -> bool {

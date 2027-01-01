@@ -143,7 +143,10 @@ impl World {
                     .flat_map(|unit| unit.skills.iter().map(|slot| &*slot.skill)),
             )
             .find(|skill| skill.data.id == id && id.0 != 0)
-            .map(|skill| skill.data.clone())
+            .map(|skill| Skill {
+                energy: skill.listed_energy.unwrap_or(skill.data.energy),
+                ..skill.data.clone()
+            })
             .ok_or_else(|| Error::Unreadable(format!("skill {id}")))
     }
 

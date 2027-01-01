@@ -4002,3 +4002,28 @@ fn a_part_of_a_point_of_overcast_counts_too() {
     });
     assert_eq!(healed.collect::<Vec<_>>(), [23.0]);
 }
+
+/// https://wiki.guildwars.com/wiki/Glyph: it ends with the last spell that it is for, and then the game does not show it any more.
+#[test]
+fn an_effect_that_is_used_up_is_not_shown_any_more() {
+    let glyph = Stay::new(LONG)
+        .gives(Gives::Cheaper(Which::Spells, 5))
+        .counted(2, When::Uses(Which::Spells));
+    let skills = [
+        for_self(1, Does::Leaves(glyph)),
+        at_foe(2, damage(1)).recharge(ms(0)),
+    ];
+    let sim = start([idle(800.0)], skills);
+    let shown = || {
+        let effects = sim.effects(Member::Player).unwrap();
+        effects.iter().map(|it| it.skill.0).collect::<Vec<_>>()
+    };
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    assert_eq!(shown(), [1]);
+    for left in [vec![1], vec![]] {
+        use_skill(&sim, 2);
+        wait(&sim, 2_500);
+        assert_eq!(shown(), left);
+    }
+}

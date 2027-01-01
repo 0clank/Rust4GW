@@ -74,7 +74,7 @@
 		"Lyric of Zeal": {"type": "chant", "priority": 62},
 		"Song of Power": {"type": "chant", "priority": 66},
 		"Song of Concentration": {"type": "chant", "priority": 60},
-		"Energizing Chorus": {"type": "chant", "priority": 68},
+		"Energizing Chorus": {"type": "chant", "priority": 68, "cheaper": {"of": ["shout", "chant"], "energy": [3, 7], "attribute": "Motivation"}},
 		"Aggressive Refrain": {"type": "echo", "priority": 78},
 		"Bladeturn Refrain": {"type": "echo", "priority": 70},
 		"Burning Refrain": {"type": "echo", "priority": 72},

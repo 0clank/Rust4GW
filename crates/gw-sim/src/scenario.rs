@@ -1099,6 +1099,7 @@ pub struct SimSkill {
     /// It takes so many percent less time while something is so with its user.
     pub(crate) faster_while: Option<(While, u32)>,
     pub(crate) worn_faster: u32,
+    pub(crate) listed_energy: Option<u32>,
     /// It is for the place of its target, and goes on there if that dies.
     pub(crate) is_for_place: bool,
     /// It is only used at a smoke canister.
@@ -1191,6 +1192,7 @@ impl SimSkill {
             exposed: 0,
             faster_while: None,
             worn_faster: 0,
+            listed_energy: None,
             is_for_place: false,
             at_smoke: false,
             keeps_recharge: false,
@@ -1261,6 +1263,12 @@ impl SimSkill {
 
     pub fn energy(mut self, points: u32) -> Self {
         self.data.energy = points;
+        self
+    }
+
+    /// What the game says that it costs, if an attribute makes it cheaper for whoever has it. A bot only reads this one.
+    pub fn listed_energy(mut self, points: u32) -> Self {
+        self.listed_energy = Some(points);
         self
     }
 

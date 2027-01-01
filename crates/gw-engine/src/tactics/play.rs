@@ -4,14 +4,15 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Member, Result, Session, Skill, SkillId, SkillSlot, Skillbar, range,
+    Agent, AgentId, AttributeId, Command, Member, Result, Session, Skill, SkillId, SkillSlot,
+    Skillbar, range,
 };
 use gw_data::skills;
 
-use super::decide::{Choice, Decision, Place, Scene, decide, decide_among, is_instant};
+use super::decide::{Choice, Decision, Place, Scene, cost_of, decide, decide_among, is_instant};
 use super::losses::Losses;
 use super::rules::{Aim, Combo, Kind, RuleBook, SkillRule};
-use super::spirits::Spirits;
+use super::spirits::{Spirits, has_new_spirit};
 use super::swaps::{Hands, is_away, waits_for_foe};
 use crate::combat::{Fighter, cast_time, is_living_foe};
 use crate::movement::approach;
@@ -95,6 +96,8 @@ pub(crate) struct Memory {
 pub(super) struct Skills<'a> {
     pub(super) list: Vec<(SkillSlot, SkillId, &'static str, Skill, Rule<'a>)>,
     book: &'a RuleBook,
+    /// Those of the player, with runes.
+    ranks: Vec<(AttributeId, u32)>,
     /// The player is still on its way to a fight, and may spend so many points of energy to get ready for it.
     pub(super) before_fight: Option<f32>,
 }
@@ -135,6 +138,8 @@ impl<'a> Skills<'a> {
         Ok(Self {
             list,
             book,
+            // Without them skills only seem to cost more
+            ranks: session.full_ranks(Member::Player).unwrap_or_default(),
             before_fight: None,
         })
     }
@@ -341,6 +346,7 @@ impl Fighter<'_> {
                 name,
                 rule: rule.get(),
                 skill,
+                costs: cost_of(rule.get(), skill, &skills.ranks, effects, skills.book),
                 takes: match self.memory.casts.get(id) {
                     // The longer one, because a glyph may have helped once
                     Some([last, before]) if !skill.activation.is_zero() => *last.max(before),
@@ -377,6 +383,7 @@ impl Fighter<'_> {
             made: self.memory.spirits.made(),
             book: skills.book,
             losses: &self.memory.losses,
+            ranks: &skills.ranks,
             has_attacks: skills.have_attacks(),
             before_fight: skills.before_fight,
         }
@@ -449,7 +456,7 @@ impl Fighter<'_> {
             let scene = self.scene(skills, &me, &view.agents, Some(foe), effects.clone());
             let energy = me.energy_points() - keeps;
             let decision = decide_among(&places, &scene, |place| {
-                place.is_instant() && place.skill.energy as f32 <= energy
+                place.is_instant() && place.costs <= energy
             });
             let Some(choice) = decision.choice else {
                 return Ok(count);
@@ -472,7 +479,7 @@ impl Fighter<'_> {
                 target: target.id,
                 at: now,
             });
-            let costs = place.skill.energy as f32 / (me.max_energy as f32).max(1.0);
+            let costs = place.costs / (me.max_energy as f32).max(1.0);
             me.energy = (me.energy - costs).max(0.0);
         }
         Ok(most)
@@ -517,7 +524,7 @@ impl Fighter<'_> {
         let target = target.unwrap_or(&view.me);
         let keeps = match place.is_instant() {
             true => 0.0,
-            false => place.skill.energy as f32,
+            false => place.costs,
         };
         if !place.is_instant() {
             self.tell_choice(place, choice, &scene, target);
@@ -533,7 +540,7 @@ impl Fighter<'_> {
         }
 
         let is_calling = place.rule.makes_spirits();
-        let used = self.use_place(place, target, skills, foe)?;
+        let used = self.use_place(place, target, skills, foe, &view.agents)?;
         let now = watch.session.now();
         if is_calling && used == Used::Done {
             let reach = place.rule.spirit_reach.unwrap_or(range::exact::SPELL);
@@ -572,6 +579,7 @@ impl Fighter<'_> {
         target: &Agent,
         skills: &Skills,
         foe: Option<&Agent>,
+        before: &[Agent],
     ) -> watch::Result<Used> {
         let watch = self.watch;
         let session = watch.session;
@@ -638,8 +646,14 @@ impl Fighter<'_> {
                     return Ok(Used::Done);
                 }
             }
-            // Some skills have no recharge
-            let is_over = is_recharging || place.skill.recharge.is_zero();
+            // Some skills have no recharge. With Soul Twisting a ritual is ready again as soon as it is cast, and only its spirit shows
+            // that it worked
+            let is_over = is_recharging
+                || place.skill.recharge.is_zero()
+                || has_begun
+                    && !me.is_casting()
+                    && place.rule.makes_spirits()
+                    && has_new_spirit(before, &watch.look()?.agents, &me);
             if has_begun && is_over && !me.is_casting() {
                 return Ok(Used::Done);
             }

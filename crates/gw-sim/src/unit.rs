@@ -174,6 +174,8 @@ pub(crate) struct Unit {
     /// When its health reached 0. The game calls it dead a moment later.
     pub fell_at: Option<Duration>,
     pub effects: Vec<ActiveEffect>,
+    /// Which of the effects are only shown as long as what the skill left stays.
+    pub shown_staying: Vec<SkillId>,
     /// Which of the effects are of something it ate.
     pub ends_with_death: Vec<SkillId>,
     /// Enchantments it keeps up, on whomever.
@@ -626,6 +628,7 @@ impl Unit {
             reaped: Vec::new(),
             fell_at: None,
             effects: Vec::new(),
+            shown_staying: Vec::new(),
             ends_with_death: Vec::new(),
             maintained: Vec::new(),
             toll: Toll::default(),

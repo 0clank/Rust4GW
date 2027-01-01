@@ -7,6 +7,7 @@ mod common;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use common::*;
 use gw_core::*;
@@ -31,6 +32,10 @@ const URSAN_STRIKE: u32 = 2375;
 const TOTEM_OF_MAN: u32 = 2389;
 const STONE_DAGGERS: u32 = 172;
 const BLIND: SkillId = SkillId(479);
+// GWA2_ID.au3: region Attributes
+const ENERGY_STORAGE: u32 = 12;
+const EXPERTISE: u32 = 23;
+const MYSTICISM: u32 = 44;
 
 fn rule(rule: Value) -> SkillRule {
     let rule: SkillRule = serde_json::from_value(rule).unwrap();
@@ -879,6 +884,25 @@ fn a_spirit_is_only_made_again_when_it_is_dead_or_nearly() {
     assert_eq!(after_death, [BLOODSONG, BLOODSONG]);
 }
 
+/// https://wiki.guildwars.com/wiki/Soul_Twisting: a ritual is ready again at once, so that it never shows that it recharges.
+#[test]
+fn a_ritual_that_is_ready_again_at_once_has_worked_if_its_spirit_is_there() {
+    use gw_sim::fight::{Aim, Deed, Does, Fighter, SkillKind, To, Which};
+    let ready = Deed::new(Does::Recharge(Which::This, 100), To::Own);
+    let ritual = SimSkill::new(BLOODSONG, Effect::Nothing)
+        .does(SkillKind::Ritual, Aim::Own, [ready])
+        .summons()
+        .recharge(ms(30_000));
+    let player = Character::new().energy(1_000).fighter(Fighter::new(20));
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(player.skill(ritual))
+        .start();
+    let rules = json!({"Bloodsong": {"type": "spirit", "priority": 70}});
+    let play = fight_for(&sim, &by(rules), 12);
+    assert!(!play.has_message("did not work"));
+    assert_eq!(used(&sim), [BLOODSONG]);
+}
+
 #[test]
 fn spirits_left_behind_are_called_and_not_made_again() {
     let used = fight_with_spirit(|world, spirit| world.put(spirit, at(-2_000.0, 0.0)));
@@ -1518,6 +1542,76 @@ fn a_glyph_is_for_a_spell_that_is_worth_it() {
 #[test]
 fn a_spell_that_matters_more_does_not_wait_for_a_glyph() {
     assert_eq!(with_glyph(110, true), [FLARE, GLYPH, INVOCATION]);
+}
+
+/// When somebody with these ranks uses a skill that the game lists with so much energy, but that costs less, with 7 points at the start.
+/// 4 come in 3 s.
+fn first_time(id: u32, skill: SimSkill, rule: Value, ranks: &[(u32, u32)]) -> Duration {
+    let player = Character::new().professions(Profession::Ranger, None);
+    let player = player.energy(30).damage(0);
+    let player = ranks.iter().fold(player, |player, (id, rank)| {
+        player.attribute(AttributeId(*id), *rank)
+    });
+    let sim = scenario(field().foe(dummy(100.0)))
+        .player(player.skill(skill))
+        .start();
+    sim.world(|world| world.set_energy(7.0));
+    let name = gw_data::skills::info(SkillId(id)).unwrap().name;
+    fight_for(&sim, &by(json!({name: rule})), 8);
+    first_use(&sim, id).unwrap()
+}
+
+#[test]
+fn expertise_makes_attacks_cheaper_than_the_game_says() {
+    // https://wiki.guildwars.com/wiki/Expertise: with 10 ranks 60% of 10
+    let attack = || lead(JAGGED_STRIKE, 60).energy(6).listed_energy(10);
+    let rule = || json!({"type": "lead"});
+    assert!(first_time(JAGGED_STRIKE, attack(), rule(), &[(EXPERTISE, 10)]) < ms(2_000));
+    assert!(first_time(JAGGED_STRIKE, attack(), rule(), &[(MYSTICISM, 10)]) > ms(2_250));
+    // Not those of others that are no attacks
+    let spell = SimSkill::damage(FLARE, 1).energy(6).listed_energy(10);
+    let rule = json!({"type": "spell"});
+    assert!(first_time(FLARE, spell, rule, &[(EXPERTISE, 10)]) > ms(2_250));
+}
+
+/// What somebody with 20 points of energy uses first if a spell for 25 is there, one for 5 and something that makes spells cheaper.
+fn with_cheaper(cheaper: Value, storage: u32) -> Vec<u32> {
+    let slow = |skill: SimSkill| skill.activation(ms(500)).recharge(ms(60_000));
+    let glyph = slow(SimSkill::new(GLYPH, Effect::Nothing)).lasts(ms(15_000));
+    let costly = slow(SimSkill::damage(INVOCATION, 1));
+    let player = Character::new()
+        .professions(Profession::Elementalist, None)
+        .attribute(AttributeId(ENERGY_STORAGE), storage)
+        .energy(30)
+        .damage(0)
+        .skill(slow(SimSkill::damage(FLARE, 1)).energy(5))
+        .skill(costly.energy(0).listed_energy(25))
+        .skill(glyph.energy(5));
+    let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+    sim.world(|world| world.set_energy(20.0));
+    let rules = json!({
+        "Glyph of Lesser Energy": {
+            "type": "glyph", "priority": 80, "primes": {"next": "spell", "energy": 10}, "cheaper": cheaper,
+        },
+        "Flare": {"type": "spell", "priority": 50},
+        "Rodgort's Invocation": {"type": "spell", "priority": 60},
+    });
+    fight_for(&sim, &by(rules), 4);
+    used(&sim)
+}
+
+#[test]
+fn a_glyph_is_used_if_it_makes_the_costly_spell_cheap_enough() {
+    // 15 are left after the glyph, and the spell costs 25 - 10 at rank 0 and 25 - 18 at rank 15
+    let by_rank = json!({"of": "spell", "energy": [9, 18], "attribute": "Energy Storage"});
+    assert_eq!(with_cheaper(by_rank.clone(), 15)[..2], [GLYPH, INVOCATION]);
+    assert_eq!(with_cheaper(by_rank, 0)[0], FLARE);
+    let half = json!({"of": ["hex", "spell"], "percent": [50, 50]});
+    assert_eq!(with_cheaper(half, 0)[..2], [GLYPH, INVOCATION]);
+    let not_below = json!({"of": "spell", "energy": [25, 25], "at_least": 20});
+    assert_eq!(with_cheaper(not_below, 0)[0], FLARE);
+    let of_others = json!({"of": "signet", "energy": [25, 25]});
+    assert_eq!(with_cheaper(of_others, 0)[0], FLARE);
 }
 
 /// Walks to where a foe is near, but too far away for a fight. An enchantment costs 10 of 100 points of energy, and so many are left

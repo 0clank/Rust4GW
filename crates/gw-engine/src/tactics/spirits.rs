@@ -35,6 +35,15 @@ fn is_spirit(agent: &Agent) -> bool {
     agent.allegiance == Allegiance::Spirit && !agent.is_dead()
 }
 
+/// One has appeared where the player stands.
+pub(super) fn has_new_spirit(before: &[Agent], now: &[Agent], me: &Agent) -> bool {
+    now.iter().any(|agent| {
+        is_spirit(agent)
+            && agent.distance_to(me) <= range::exact::NEARBY
+            && !before.iter().any(|old| old.id == agent.id)
+    })
+}
+
 impl Spirits {
     pub fn made(&self) -> &HashMap<SkillId, Made> {
         &self.made

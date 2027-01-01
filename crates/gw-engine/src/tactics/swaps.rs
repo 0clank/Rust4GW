@@ -120,7 +120,7 @@ impl Hands {
             .map(|swap| swap.set)
             .or_else(|| set_for(Use::Enchantments).filter(|_| kind == Kind::Enchantment))
             .or_else(|| set_for(Use::Spells).filter(|_| kind.is_spell()));
-        let costs = place.skill.energy as f32;
+        let costs = place.costs;
         let can_pay = |set: &WeaponSet| with(*set).is_none_or(|energy| energy >= costs);
         match for_skill.filter(can_pay) {
             Some(set) => set,

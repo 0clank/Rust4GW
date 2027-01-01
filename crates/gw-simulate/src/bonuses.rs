@@ -100,8 +100,9 @@ pub fn of_skill(id: u32, skill: SimSkill, known: &Skill, rank: impl Fn(&str) -> 
         _ => cheaper,
     };
     let cost = skills::numbers(SkillId(id)).map_or(0, |it| it.energy);
+    let skill = skill.listed_energy(cost).takes(faster, sooner);
     let cost = cost as f32 * (1.0 - 0.04 * cheaper as f32).max(0.0);
-    let skill = skill.energy(cost.round() as u32).takes(faster, sooner);
+    let skill = skill.energy(cost.round() as u32);
 
     let leads = rank(LEADERSHIP) / 2;
     if leads > 0 && (is("shout") || is("chant")) {
