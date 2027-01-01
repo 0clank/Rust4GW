@@ -2821,6 +2821,10 @@ mod tests {
         assert!(fight(209, "Mantis Hunter", "Stone Scale Kirin"));
         assert!(fight(209, "Mantis Hunter", "Warden of Earth"));
         assert!(!fight(209, "Warden of Earth", "Stone Scale Kirin"));
+        // Recorded in Mount Qinkai, also for the bosses of the Yetis
+        assert!(fight(200, "Yeti", "Rot Wallow"));
+        assert!(fight(200, "Tomton Spiriteater", "Rot Wallow"));
+        assert!(!fight(200, "Yeti", "Tomton Spiriteater"));
         // Recorded in Sunjiang District and Maishang Hills
         assert!(!fight(256, "Warrior's Construct", "Afflicted Monk"));
         assert!(fight(199, "Naga Warrior", "Rot Wallow"));
