@@ -37,7 +37,7 @@ mod usage;
 mod whom;
 pub(crate) mod world_map;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use gw_core::{
@@ -484,6 +484,8 @@ pub struct World {
     /// When the current map had loaded.
     arrived_at: Duration,
     trodden: Vec<places::Trodden>,
+    /// When the effects of the ground come again that come now and then, by their place in the map.
+    falls_next: HashMap<usize, Duration>,
 
     ping: Duration,
     ping_varies: Duration,
@@ -1018,6 +1020,7 @@ impl World {
             in_front_of: None,
             arrived_at: Duration::ZERO,
             trodden: Vec::new(),
+            falls_next: HashMap::new(),
             ping: scenario.ping,
             ping_varies: scenario.ping_varies,
             ping_now: 0.5,
@@ -1214,6 +1217,7 @@ impl World {
         self.map.loaded = true;
         self.arrived_at = self.now;
         self.trodden.clear();
+        self.falls_next.clear();
         self.is_blocked = false;
         self.defeated = false;
         self.killed = 0;

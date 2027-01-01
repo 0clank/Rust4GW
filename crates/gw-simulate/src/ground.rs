@@ -12,6 +12,7 @@ use super::{Answer, Loader};
 /// What ends on the way out is given again before this is over.
 const WHILE_THERE: Duration = ms(1_000);
 const STEPPING: &str = "stepping on it";
+const EACH_TIME: &str = "each time";
 
 impl Loader<'_> {
     pub(super) fn ground_effects(&mut self, map: MapId) -> Answer<Vec<GroundEffect>> {
@@ -51,6 +52,7 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
     let mut effect = GroundEffect::new(SkillId(known.effect), is_for);
     let mut missing = Vec::new();
     let mut has_any = false;
+    let mut blows = Vec::new();
     for does in &known.does {
         if let Some(condition) = condition(does) {
             let lasts = Duration::from_secs_f32(does.amount);
@@ -58,6 +60,11 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
             if does.starts_on.as_deref() == Some(STEPPING) {
                 effect = effect.on_stepping();
             }
+        } else if let Some(deed) = blow(does) {
+            if does.starts_on.as_deref() == Some(STEPPING) {
+                effect = effect.on_stepping();
+            }
+            blows.push(deed);
         } else if let Some(deed) = at_first(does) {
             effect = effect.at_first(deed);
         } else if does.what == "dies" {
@@ -74,12 +81,22 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
     if has_any {
         effect = effect.leaves(stay);
     }
+    match known.after.map(Duration::from_secs_f32) {
+        Some(after) if !blows.is_empty() => {
+            effect = effect.at_first(Deed::new(Does::Later(after, blows), To::Target));
+        }
+        _ => effect = blows.into_iter().fold(effect, GroundEffect::at_first),
+    }
     if known.lasts.is_none() {
         effect = effect.ends_outside();
     }
-    if let Some(every) = every {
-        effect = effect.every(every);
-    }
+    let at_most = known.every_at_most.map(Duration::from_secs_f32);
+    effect = match (every, at_most) {
+        (Some(least), Some(most)) => effect.now_and_then(least, most),
+        (Some(every), None) => effect.every(every),
+        (None, _) => effect,
+    };
+    effect = effect.hits(known.percent);
     if let Some((works, rests)) = known.rests {
         let [works, rests] = [works, rests].map(Duration::from_secs_f32);
         effect = effect.rests(works, rests);
@@ -112,6 +129,19 @@ fn condition(does: &GroundDoes) -> Option<Condition> {
         "poison" => Some(Condition::Poison),
         _ => None,
     }
+}
+
+/// What hits whoever comes there, or all who are there each time. Armor does not help.
+fn blow(does: &GroundDoes) -> Option<Deed> {
+    if !matches!(does.starts_on.as_deref()?, STEPPING | EACH_TIME) {
+        return None;
+    }
+    let what = match does.what.as_str() {
+        "damage" => Does::Damage(does.amount as u32, None),
+        "interrupt" => Does::Interrupt { only_spells: false },
+        _ => return None,
+    };
+    Some(Deed::new(what, To::Target))
 }
 
 /// What happens at once to whoever comes there.
@@ -175,7 +205,7 @@ mod tests {
     fn all_effects_of_the_ground_with_a_place_are_simulated() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut names = Vec::new();
-        for map in [46, 196, 213, 220, 225, 237] {
+        for map in [46, 196, 213, 218, 220, 225, 237] {
             for effect in world::ground_effects(&home, map).unwrap() {
                 let (_, missing) = read(&effect);
                 assert!(missing.is_empty(), "{}: {missing:?}", effect.name);
@@ -186,6 +216,9 @@ mod tests {
             "Fount Of Maguuma",
             "Icy Ground",
             "Miasma",
+            "Cathedral Collapse",
+            "Cathedral Collapse",
+            "Blessed Water",
             // The traps of Sunjiang District only show the condition that they give
             "Bleeding",
             "Burning",

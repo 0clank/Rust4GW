@@ -14,6 +14,12 @@ pub struct GroundEffect {
     pub lasts: Option<f32>,
     /// It is only given each time so many seconds have passed. `None`: all the time.
     pub every: Option<f32>,
+    /// Then the time until it is given again is anything between these two.
+    pub every_at_most: Option<f32>,
+    /// What it does happens so many seconds after it was given, wherever that one is then. `None`: at once.
+    pub after: Option<f32>,
+    /// So many of those who are there get it each time.
+    pub percent: u32,
     /// Seconds for which it works, and for which it then does nothing. `None`: it never rests.
     pub rests: Option<(f32, f32)>,
     /// Not to somebody who moves at that moment.
@@ -51,7 +57,8 @@ pub enum GroundPlace {
 }
 
 pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
-    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom, works, rests, spares_foes \
+    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom, works, rests, spares_foes, every_at_most, \
+               after, percent \
                FROM ground_effect JOIN game_skill ON game_skill.id = game_skill \
                WHERE game_skill IN (SELECT game_skill FROM ground_effect_place WHERE map = ?) ORDER BY game_skill";
     let mut found = all(db, sql, [map], |row| {
@@ -60,6 +67,9 @@ pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
             name: row.get(1)?,
             lasts: row.get(2)?,
             every: row.get(3)?,
+            every_at_most: row.get(9)?,
+            after: row.get(10)?,
+            percent: row.get(11)?,
             rests: row
                 .get::<_, Option<f32>>(6)?
                 .zip(row.get::<_, Option<f32>>(7)?),

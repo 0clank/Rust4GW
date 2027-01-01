@@ -25,6 +25,10 @@ pub struct GroundEffect {
     /// It ends when one leaves the place.
     ends_outside: bool,
     every: Option<Duration>,
+    /// Then it comes again after any time between the two.
+    every_at_most: Option<Duration>,
+    /// So many of those who are there get it each time.
+    percent: u32,
     /// It works for the first time, and then rests for the second one.
     rests: Option<(Duration, Duration)>,
     /// Happens to whoever comes there while it works, and to all who are there when it begins to work.
@@ -80,6 +84,8 @@ impl GroundEffect {
             stays: Vec::new(),
             ends_outside: false,
             every: None,
+            every_at_most: None,
+            percent: 100,
             rests: None,
             at_first: Vec::new(),
             only_standing: false,
@@ -110,6 +116,18 @@ impl GroundEffect {
     /// It comes only each time that so much time has passed.
     pub fn every(mut self, time: Duration) -> Self {
         self.every = Some(time);
+        self
+    }
+
+    /// It comes at once, and again each time that any time between these two has passed, such as rocks that fall.
+    pub fn now_and_then(mut self, least: Duration, most: Duration) -> Self {
+        (self.every, self.every_at_most) = (Some(least), Some(most));
+        self
+    }
+
+    /// Only so many percent of those who are there get it each time, by chance.
+    pub fn hits(mut self, percent: u32) -> Self {
+        self.percent = percent;
         self
     }
 
@@ -227,6 +245,7 @@ impl World {
         if !self.now.as_millis().is_multiple_of(THINK.as_millis()) {
             return;
         }
+        let fallen = self.ground_that_falls();
         let Some(map) = self.here().filter(|map| !map.ground_effects.is_empty()) else {
             return;
         };
@@ -241,9 +260,12 @@ impl World {
             if effect.on_stepping {
                 continue;
             }
-            let is_time = effect
-                .every
-                .is_none_or(|every| since.is_multiple_of(every.as_millis().max(1)));
+            let is_time = match (effect.every, effect.every_at_most) {
+                (Some(_), Some(_)) => fallen.contains(&place),
+                (every, _) => {
+                    every.is_none_or(|every| since.is_multiple_of(every.as_millis().max(1)))
+                }
+            };
             let has_ended = self.has_ended_ground(effect.skill);
             let works = effect.works_at(on_map);
             for (index, unit) in self.units.iter().enumerate() {
@@ -274,10 +296,33 @@ impl World {
         }
         for (index, place) in given {
             let effect = self.here().and_then(|map| map.ground_effects.get(place));
-            if let Some(effect) = effect.cloned() {
+            if let Some(effect) = effect.cloned()
+                && (effect.percent >= 100 || self.dice.roll() * 100.0 < effect.percent as f32)
+            {
                 self.give_ground_effect(index, &effect);
             }
         }
+    }
+
+    /// Which effects that come now and then do so now. Each begins as soon as the mission has it.
+    fn ground_that_falls(&mut self) -> Vec<usize> {
+        let Some(map) = self.here() else {
+            return Vec::new();
+        };
+        let effects = map.ground_effects.iter().enumerate();
+        let times = effects.filter_map(|(place, it)| Some((place, it.every?, it.every_at_most?)));
+        let times: Vec<_> = times
+            .filter(|(place, ..)| !self.has_ended_ground(map.ground_effects[*place].skill))
+            .collect();
+        let mut fallen = Vec::new();
+        for (place, least, most) in times {
+            if self.falls_next.get(&place).is_none_or(|at| *at <= self.now) {
+                let waits = least + most.saturating_sub(least).mul_f32(self.dice.roll());
+                self.falls_next.insert(place, self.now + waits);
+                fallen.push(place);
+            }
+        }
+        fallen
     }
 
     /// Who gets which effect now from ground that only works on stepping on it, and who is on it.

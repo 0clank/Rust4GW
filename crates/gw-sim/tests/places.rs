@@ -409,3 +409,67 @@ fn poisoned_water_comes_again_for_those_who_stay() {
     wait(&sim, 5_000);
     assert!(!is_poisoned());
 }
+
+/// Cathedral Collapse in Arborstone: 35 damage to whoever came to one of its places 2 s before, and also to those who have left it.
+fn rocks() -> GroundEffect {
+    let blow = vec![Deed::new(Does::Damage(35, None), To::Target)];
+    GroundEffect::new(SkillId(1103), GroundFor::NoFoes)
+        .at_first(Deed::new(Does::Later(ms(2_000), blow), To::Target))
+}
+
+#[test]
+fn rocks_hit_later_whoever_was_there_when_they_began_to_fall() {
+    let falls = rocks()
+        .on_stepping()
+        .every(ms(6_000))
+        .circle(at(1_000.0), 500.0);
+    let sim = Scenario::new(field(falls)).player(player()).start();
+    // Which tenths of a second a blow came in
+    let blows_within = |tenths: u32| {
+        let blows = (1..=tenths).filter(|_| {
+            let before = health(&sim);
+            wait(&sim, 100);
+            health(&sim) <= before - 30.0
+        });
+        blows.collect::<Vec<_>>()
+    };
+    walk(&sim, at(1_000.0));
+    // At 288 a second it is there after 1.7 s, the rocks land 2 s later, and then 6 s later again
+    let blows = blows_within(100);
+    assert!(matches!(blows[..], [36..=40, 96..=100]), "{blows:?}");
+    // The third ones have begun to fall when it leaves, and there are no fourth ones
+    wait(&sim, 4_000);
+    walk(&sim, at(3_000.0));
+    assert_eq!(blows_within(150).len(), 1);
+}
+
+#[test]
+fn rocks_that_fall_now_and_then_miss_some() {
+    let hit_by = |percent: u32| {
+        let blow = Deed::new(Does::Damage(1, None), To::Target);
+        let falls = GroundEffect::new(SkillId(1174), GroundFor::NoFoes)
+            .at_first(blow)
+            .now_and_then(ms(10_000), ms(30_000))
+            .hits(percent)
+            .circle(START, 5_000.0);
+        let sim = Scenario::new(field(falls)).player(player()).start();
+        let mut hits = Vec::new();
+        for second in 0..2_000 {
+            let before = health(&sim);
+            wait(&sim, 1_000);
+            if health(&sim) < before {
+                hits.push(second);
+            }
+        }
+        hits
+    };
+    let all = hit_by(100);
+    assert!(all[0] <= 1);
+    // One each 20 s in the middle
+    assert!((80..=125).contains(&all.len()), "{}", all.len());
+    let waits: Vec<_> = all.windows(2).map(|it| it[1] - it[0]).collect();
+    assert!(waits.iter().all(|it| (9..=31).contains(it)), "{waits:?}");
+    assert!(waits.iter().any(|it| *it < 15) && waits.iter().any(|it| *it > 25));
+    let some = hit_by(50).len() as f32 / all.len() as f32;
+    assert!((0.3..=0.7).contains(&some), "{some}");
+}

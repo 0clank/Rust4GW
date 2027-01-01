@@ -117,6 +117,7 @@
 			{"add_goal": "Escape from the cathedral"}
 		]},
 		{"name": "the stones wake up", "needs": [{"step": "the urn is taken"}], "later": 3, "does": [{"come": "the stones"}]},
+		{"name": "the rocks begin to fall", "needs": [{"step": "the urn is taken"}], "later": 5, "does": [{"begin_ground": 1103}, {"begin_ground": 1174}]},
 		{"name": "the ways out open", "needs": [{"step": "the urn is taken"}], "later": 3.8, "does": [
 			{"close": 19}, {"open": 20}, {"open": 32}, {"open": 36}
 		]},
