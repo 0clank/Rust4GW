@@ -7,6 +7,8 @@ import { OUTPOSTS } from "../src/map-viewer/outposts";
 import { KNOWN } from "../src/nick/known";
 import { farmedFor } from "../src/nick/made";
 import { isSolo, keyOfPlace, type FarmOfNick, type NickRow, type NickWeek } from "../src/nick/nick";
+import { PLACES } from "../src/nick/places";
+import { away } from "../src/nick/spots";
 import { SOLOS } from "../src/nick/solo";
 import { dayOfWeek, startOf, weekFrom, WISHES, wishAt } from "../src/nick/weeks";
 import { slugOf, type Foes, type Items, type MapOf, type Npcs } from "../src/site/data";
@@ -94,6 +96,17 @@ test("the way leads from outposts through exits that are really there", () => {
   // https://wiki.guildwars.com/wiki/Gruesome_Ribcage also goes through Flame Temple Corridor
   expect([way.from, ...way.legs.map((it) => it.name)]).toEqual(["Grendich Courthouse", "Diessa Lowlands", "Flame Temple Corridor", "Dragon's Gullet"]);
   expect(way.legs.map((it) => it.line.length > 1)).toEqual([true, true, false]);
+});
+
+test("where his place is known, one can walk there from the outpost that is nearest to it", () => {
+  const maps = weeks.map((it) => it.way.legs.at(-1)!.map);
+  expect(Object.keys(PLACES).filter((it) => !maps.includes(Number(it)))).toEqual([]);
+  // A place from a picture can be a little beside the ground, but nobody may stand behind a wall or on another map
+  const ends = weeks.flatMap(({ item, place, way }) => (place ? [{ item, away: away(place, way.legs.at(-1)!.line.at(-1) ?? [Infinity, 0]) }] : []));
+  expect(ends).toHaveLength(Object.keys(PLACES).length);
+  expect(ends.filter((it) => it.away > 300)).toEqual([]);
+  // The dots on https://wiki.guildwars.com/wiki/File:Nicholas_the_Traveler_Maishang_Hills_map.jpg begin there, and not at Gyala Hatchery
+  expect(weeks.find((it) => it.item === "Guardian Moss")!.way.from).toBe("Eredon Terrace");
 });
 
 test("solo farms come first, and the list says where the first one is", () => {

@@ -10,6 +10,7 @@ import { TOLD } from "../src/flight/told.ts";
 import { KNOWN } from "../src/nick/known.ts";
 import solos from "../src/nick/solo.json";
 import type { Solo } from "../src/nick/solo.ts";
+import { PLACES } from "../src/nick/places.ts";
 import { WISHES } from "../src/nick/weeks.ts";
 import { asPacked, type Packed } from "./browser.ts";
 import { continentLand } from "./continent-land.ts";
@@ -21,13 +22,13 @@ import { rowOf, toursOf } from "./tours.ts";
 const FOLDER = "tools/website/prepared";
 const SOURCES = ["world/world.db", "world/ground.db"];
 /** Higher after each change of what is in the files. */
-const VERSION = 26;
+const VERSION = 27;
 /** The pictures of the ground also have where our bots walk. */
 const WAYS = createHash("sha256").update(JSON.stringify([...WALKED])).digest("hex");
 /** The tours have the steps of our bots, and what somebody has written about a mission. */
 const TOURS = createHash("sha256").update(JSON.stringify([OURS.routes.filter((it) => it.kind === "campaign"), TOLD])).digest("hex");
 /** The weeks of Nicholas have our farms, those of the wikis and those of the simulation. */
-const NICK = createHash("sha256").update(JSON.stringify([OURS.routes.filter((it) => it.kind === "farm"), KNOWN, solos, WISHES])).digest("hex");
+const NICK = createHash("sha256").update(JSON.stringify([OURS.routes.filter((it) => it.kind === "farm"), KNOWN, solos, WISHES, PLACES])).digest("hex");
 /** Says which databases the files are from. */
 const FROM = "from.txt";
 

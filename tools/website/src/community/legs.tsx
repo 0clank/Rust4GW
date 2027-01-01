@@ -152,10 +152,20 @@ interface OfPicture extends OnFoot {
   crowds?: readonly Crowd[];
   /** Shows the whole map, and not only what is around the way. */
   isWhole?: boolean;
+  /** Whom the way leads to, and where they stand. */
+  goal?: Goal | undefined;
 }
 
+export interface Goal {
+  name: string;
+  at: Point;
+}
+
+/** Around 0 0, with tips 10 away. */
+const STAR = "M0 -10L2.9 -4L9.5 -3.1L4.7 1.5L5.9 8.1L0 5L-5.9 8.1L-4.7 1.5L-9.5 -3.1L-2.9 -4Z";
+
 /** The ground with the way on it, and a pin for each place where more is done than to walk. */
-export function Picture({ map, hasGround, steps, walk, from, to, label, crowds = NOBODY, isWhole = false }: OfPicture) {
+export function Picture({ map, hasGround, steps, walk, from, to, label, crowds = NOBODY, isWhole = false, goal }: OfPicture) {
   const box = useRef<HTMLDivElement>(null);
   const isSeen = useSeen(box);
   const under = groundOf({ map, ...(walk ? { walk } : {}) }, hasGround);
@@ -165,7 +175,7 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
   const along = useAlong(under !== null && ground && lines[0] && !walk?.outpost ? { map, lines, stops: stopsOf(steps, lines[0][0]!) } : null);
   const line = lines.flat();
   const parts = steps.flatMap((it) => it.parts);
-  const own = [...line, ...parts.flatMap((it) => it.points)];
+  const own = [...line, ...parts.flatMap((it) => it.points), ...(goal ? [goal.at] : [])];
   const all = isWhole && ground ? [...own, [ground.west, ground.south] as Point, [ground.east, ground.north] as Point] : own;
   const { west, north, width, height } = frameOf(all);
   const unit = Math.max(width, height) / 100;
@@ -190,7 +200,12 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
           </circle>
         ))}
         {begin && <rect className="begin" x={begin[0] - unit} y={begin[1] - unit} width={2 * unit} height={2 * unit} />}
-        {end && line.length > 1 && <circle className="end" cx={end[0]} cy={end[1]} r={unit} />}
+        {end && line.length > 1 && !goal && <circle className="end" cx={end[0]} cy={end[1]} r={unit} />}
+        {goal && (
+          <path className="goal" d={STAR} transform={`translate(${goal.at.join(" ")}) scale(${unit * 0.28} ${-unit * 0.28})`}>
+            <title>{goal.name}</title>
+          </path>
+        )}
       </g>
     </svg>
   );
@@ -207,7 +222,8 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
         <circle key={index} className={`pin is-${it.do}`} transform={at(it.at, place)} r={isMany ? 4 : 6} />
       ))}
       {begin && <rect className="begin" transform={at(begin, place)} x={-6} y={-6} width={12} height={12} />}
-      {end && line.length > 1 && <circle className="end" transform={at(end, place)} r={6} />}
+      {end && line.length > 1 && !goal && <circle className="end" transform={at(end, place)} r={6} />}
+      {goal && <path className="goal" d={STAR} transform={`${at(goal.at, place)} scale(1.4)`} />}
     </>
   );
   return (
@@ -222,16 +238,18 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
       >
         {still}
       </Turnable>
-      {begin && (line.length > 1 || isWhole) && (
+      {(goal || (begin && (line.length > 1 || isWhole))) && (
         <p className="leg-ends">
-          <span>
-            <Mark of="begin" />
-            {walk?.in ? `You come in ${from ? `from ${from}` : "here"}` : "First place"}
-          </span>
-          {line.length > 1 && (
+          {begin && (
             <span>
-              <Mark of="end" />
-              {to ? `On to ${to}` : "Last place"}
+              <Mark of="begin" />
+              {walk?.in ? `You come in ${from ? `from ${from}` : "here"}` : "First place"}
+            </span>
+          )}
+          {(line.length > 1 || goal) && (
+            <span>
+              <Mark of={goal ? "goal" : "end"} />
+              {goal?.name ?? (to ? `On to ${to}` : "Last place")}
             </span>
           )}
         </p>
@@ -243,8 +261,10 @@ export function Picture({ map, hasGround, steps, walk, from, to, label, crowds =
 const textOf = (line: readonly Point[]) => line.map((it) => it.join(" ")).join(" ");
 
 /** The same as on the picture beside it. */
-const Mark = ({ of }: { of: "begin" | "end" }) => (
+const Mark = ({ of }: { of: "begin" | "end" | "goal" }) => (
   <svg viewBox="0 0 12 12" aria-hidden="true">
-    {of === "begin" ? <rect className="begin" x={1} y={1} width={10} height={10} /> : <circle className="end" cx={6} cy={6} r={4.5} />}
+    {of === "begin" && <rect className="begin" x={1} y={1} width={10} height={10} />}
+    {of === "end" && <circle className="end" cx={6} cy={6} r={4.5} />}
+    {of === "goal" && <path className="goal" d={STAR} transform="translate(6 6) scale(0.58)" />}
   </svg>
 );

@@ -1,7 +1,7 @@
 // The way from an outpost to a map, and to Nicholas.
 
 import { useMemo, useState } from "react";
-import { Picture } from "../community/legs";
+import { Picture, type Goal } from "../community/legs";
 import type { RouteStep } from "../community/routes";
 import type { Crowd } from "../site/board";
 import { linkTo } from "../site/now";
@@ -23,20 +23,22 @@ interface Props {
   crowds?: readonly Crowd[];
   /** What is done on the last map. */
   steps?: readonly RouteStep[];
+  /** Whom one goes to there. */
+  goal?: Goal | undefined;
 }
 
 /** Each map on the way with its way on the ground. Of the last one the whole map. */
-export const WayOn = ({ way, crowds, steps }: Props) => (
+export const WayOn = ({ way, crowds, steps, goal }: Props) => (
   <ol className="legs">
     {way.legs.map((leg, at) => (
-      <Leg key={at} leg={leg} number={at + 1} from={at === 0 ? way.from : way.legs[at - 1]!.name} to={way.legs[at + 1]?.name} {...(at === way.legs.length - 1 ? { crowds, steps } : {})} />
+      <Leg key={at} leg={leg} number={at + 1} from={at === 0 ? way.from : way.legs[at - 1]!.name} to={way.legs[at + 1]?.name} {...(at === way.legs.length - 1 ? { crowds, steps, goal } : {})} />
     ))}
   </ol>
 );
 
 const NOTHING: readonly RouteStep[] = [];
 
-function Leg({ leg, number, from, to, crowds, steps }: { leg: LegThere; number: number; from: string | null; to: string | undefined; crowds?: readonly Crowd[] | undefined; steps?: readonly RouteStep[] | undefined }) {
+function Leg({ leg, number, from, to, crowds, steps, goal }: { leg: LegThere; number: number; from: string | null; to: string | undefined; crowds?: readonly Crowd[] | undefined; steps?: readonly RouteStep[] | undefined; goal?: Goal | undefined }) {
   const { map, slug, name, hasGround, line } = leg;
   const own = useMemo((): RouteStep[] => {
     if (steps) return [...steps];
@@ -50,7 +52,7 @@ function Leg({ leg, number, from, to, crowds, steps }: { leg: LegThere; number: 
         {slug ? <a href={linkTo("map-viewer", null, { map: slug })}>{name}</a> : name}
       </h2>
       {hasGround ? (
-        <Picture map={map} hasGround steps={own} walk={walk} from={from ?? undefined} to={to} label={`The way on ${name}`} isWhole={to === undefined} {...(crowds ? { crowds } : {})} />
+        <Picture map={map} hasGround steps={own} walk={walk} from={from ?? undefined} to={to} label={`The way on ${name}`} isWhole={to === undefined} goal={goal} {...(crowds ? { crowds } : {})} />
       ) : (
         <p className="quiet leg-bare">Nobody has recorded the ground of this map yet.</p>
       )}
@@ -58,8 +60,12 @@ function Leg({ leg, number, from, to, crowds, steps }: { leg: LegThere; number: 
   );
 }
 
-/** Where Nicholas stands. Nobody has measured it, so it is the picture of the wiki. */
-export function PlaceOfNick({ week: { way, map, pictures } }: { week: NickWeek }) {
+const NAME = "Nicholas the Traveler";
+
+/** With a star where he stands. Where we do not know that yet, it is the picture of the wiki. */
+export function PlaceOfNick({ week: { way, map, place, pictures } }: { week: NickWeek }) {
+  const goal = place ? { name: NAME, at: place } : undefined;
+  const steps = place ? [{ name: NAME, parts: [{ do: "talk" as const, points: [place] }] }] : undefined;
   return (
     <section className="pane to-nick" aria-label="The way to Nicholas">
       <div className="head">
@@ -70,8 +76,8 @@ export function PlaceOfNick({ week: { way, map, pictures } }: { week: NickWeek }
         </a>
       </div>
       <p>{beginOf(way)}</p>
-      <WikiMap key={map} names={pictures} map={map} />
-      <WayOn way={way} />
+      {!place && <WikiMap key={map} names={pictures} map={map} />}
+      <WayOn way={way} {...(steps ? { steps } : {})} goal={goal} />
     </section>
   );
 }

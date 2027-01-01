@@ -7,6 +7,7 @@
 .leg-picture .pin.is-stay { fill: #8a7fa1; }
 .leg-picture .begin { fill: var(--accent); stroke: var(--deep); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .leg-picture .end { fill: var(--deep); stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.leg-picture .goal { fill: var(--gold); stroke: var(--deep); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .leg-ends { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 7px 12px 0; color: var(--soft); font-size: 13px; }
 .leg-ends span { display: inline-flex; align-items: center; gap: 7px; }
 .leg-ends svg { flex: none; width: 12px; height: 12px; }

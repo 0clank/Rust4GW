@@ -12,6 +12,7 @@ import { farmedFor } from "../src/nick/made.ts";
 import { isSolo, keyOfPlace, type Dropper, type FarmOfNick, type KnownFarm, type LegThere, type NickRow, type NickWeek, type OurFarm, type SimulatedFarm, type Trader, type WayThere } from "../src/nick/nick.ts";
 import type { Solo } from "../src/nick/solo.ts";
 import { away, nearestTo, placesIn, roundOf, walksOn } from "../src/nick/spots.ts";
+import { PLACES } from "../src/nick/places.ts";
 import { shownItem, WISHES, type Wish } from "../src/nick/weeks.ts";
 import { gridOf } from "../src/route-planner/path.ts";
 import type { Point } from "../src/route-planner/way.ts";
@@ -28,6 +29,8 @@ const LEAST_DROPPERS = 1 / 4;
 /** Areas that are shown if nobody has written down a farm. */
 const MOST_AREAS = 2;
 const MOST_TRADERS = 3;
+/** Another map on the way is as bad as walking so far: one waits until it is loaded, about 17 seconds. */
+const ANOTHER_MAP = 5_000;
 
 /** Farms of ours for things that no foe of theirs was recorded with, or that lie on the ground. */
 const GIVES: Readonly<Record<string, readonly string[]>> = {
@@ -90,8 +93,18 @@ class Ways {
     return { map, slug: own?.slug ?? null, name: own ? wikiNameOf(own) : this.nameOf(map), hasGround: own?.hasGround ?? false, line: line.map(round) };
   }
 
-  /** From the nearest outpost, or from the one with this name if there is a way. */
-  to(map: number, from?: string): WayThere {
+  /** To a place on a map, from the outpost with the shortest way there. Without a way to it only to the map. */
+  toPlace(map: number, place: Point): WayThere {
+    const walk = this.on(map);
+    const way = this.to(map, undefined, (enter) => walk?.(enter, place)?.length ?? null);
+    const last = way.legs.at(-1)!;
+    const [enter] = last.line;
+    const walked = enter && walk?.(enter, place);
+    return walked ? { ...way, legs: [...way.legs.slice(0, -1), { ...last, line: [enter, ...walked.way.map(round)] }] } : way;
+  }
+
+  /** From the nearest outpost, or from the one with this name if there is a way. `inside` is how far it still is from an entrance of the map. */
+  to(map: number, from?: string, inside?: Inside): WayThere {
     const own = this.maps.get(map);
     if (own?.what === "mission") return { from: this.nameOf(map), isMission: true, legs: [this.leg(map, [])] };
     const before = BEHIND[map];
@@ -102,7 +115,7 @@ class Ways {
     }
     const wanted = from === undefined ? undefined : slugOf(from);
     const isStart = (it: number) => isOutpost(it) && (wanted === undefined || slugOf(this.nameOf(it)) === wanted);
-    const ways = shortest(map, isStart) ?? (wanted === undefined ? null : shortest(map, isOutpost));
+    const ways = shortest(map, isStart, inside) ?? (wanted === undefined ? null : shortest(map, isOutpost, inside));
     if (!ways) return { from: null, isMission: false, legs: [this.leg(map, [])] };
     const legs = ways.slice(1).flatMap((way, at): LegThere[] => {
       const enter = ways[at]!.there;
@@ -118,9 +131,12 @@ class Ways {
 const isOutpost = (map: number) => OUTPOSTS.has(map);
 
 /** All exits on the way to a map, beginning with that of the outpost. In a straight line, because looking for the real way on each map takes long. */
-function shortest(to: number, isStart: (map: number) => boolean): Way[] | null {
+function shortest(to: number, isStart: (map: number) => boolean, inside: Inside = () => 0): Way[] | null {
   const into = [...WAYS.values()].flat().filter((it) => it.to === to && it.from !== to);
-  const open = into.map((way) => ({ way, length: 0, next: null as Node | null }));
+  const lengths = into.map((way) => ({ way, length: inside(way.there), next: null as Node | null }));
+  const reached = lengths.filter((it): it is Node => it.length !== null);
+  // If nobody can walk on from any entrance, each of them is as good as the others
+  const open = reached.length > 0 ? reached : lengths.map((it): Node => ({ ...it, length: 0 }));
   const done = new Set<Way>();
   for (;;) {
     open.sort((a, b) => a.length - b.length);
@@ -136,10 +152,13 @@ function shortest(to: number, isStart: (map: number) => boolean): Way[] | null {
     for (const back of WAYS.get(best.way.from) ?? []) {
       // The same exit, the other way around
       const way = WAYS.get(back.to)?.find((it) => it.to === best.way.from && it.x === back.there[0] && it.y === back.there[1]);
-      if (way && back.to !== to && !done.has(way)) open.push({ way, length: best.length + 1 + away(way.there, [best.way.x, best.way.y]), next: best });
+      if (way && back.to !== to && !done.has(way)) open.push({ way, length: best.length + ANOTHER_MAP + away(way.there, [best.way.x, best.way.y]), next: best });
     }
   }
 }
+
+/** How far it is from where one comes in, and `null` if there is no way. */
+type Inside = (enter: Point) => number | null;
 
 interface Node {
   way: Way;
@@ -274,6 +293,7 @@ export function nickOf({ maps: { maps }, foes, npcs, items, floors, trips, route
     const map = mapCalled(place)!;
     const hasMission = maps.some((it) => it.what === "mission" && slugOf(it.name) === slugOf(place));
     const [best] = farms;
+    const stands = PLACES[map.id] ?? null;
     return {
       at,
       item: shownItem(own?.name ?? item),
@@ -294,7 +314,8 @@ export function nickOf({ maps: { maps }, foes, npcs, items, floors, trips, route
         .slice(0, MOST_DROPPERS)
         .map(({ slug, name, profession, picture }): Dropper => ({ slug, name, profession, picture })),
       farms,
-      way: ways.to(map.id),
+      way: stands ? ways.toPlace(map.id, stands) : ways.to(map.id),
+      place: stands,
       source: own?.source ?? `${WIKI}${item.replaceAll(" ", "_")}`,
       pictures: [place, `${place} (explorable area)`].toSorted((a, b) => (hasMission ? b.length - a.length : a.length - b.length)).map((it) => `Nicholas the Traveler ${it} map.jpg`),
     };

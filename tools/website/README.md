@@ -210,8 +210,8 @@ way from the nearest outpost to the farm and to him. Below are all 137 weeks wit
     about two hours. `npm run nick -- "Vermin Hide"` plays only that one. Play them again after changes of the simulation.
   - Those that players have written down in the wikis: `src/nick/known.ts`, in our own words and with a link.
   - If there is none of these, the areas where most of them live.
-- **The ways**: `server/nick.ts` goes from exit to exit and looks for the way on the ground of each map. Nobody has measured where Nicholas stands, so the
-  last map shows where one comes in, and beside it is the picture from the wiki.
+- **The ways**: `server/nick.ts` goes from exit to exit and looks for the way on the ground of each map. `src/nick/places.ts` has where Nicholas stands, with a star on
+  our map and the way to it from the outpost that is nearest to him. Maps that are not in there yet still show the picture of the wiki.
 
 ## Leaderboards
 

@@ -70,6 +70,9 @@
   .week-of-nick { grid-template-columns: minmax(0, 1fr); }
   .droppers a { min-height: 42px; }
   .farms-of-nick .choices { grid-template-columns: minmax(0, 1fr); }
+  /* The buttons lie above the map and not on it, and in 3D all of them have room */
+  .nick .leg-picture .turnable > svg { padding-top: 54px; max-height: 384px; }
+  .nick .leg-picture .turnable.is-deep { min-height: 336px; }
 
   /* Each week is a small list */
   .all-weeks thead { display: none; }

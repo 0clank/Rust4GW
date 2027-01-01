@@ -111,9 +111,12 @@ export interface NickWeek extends NickRow {
   isTraded: boolean;
   droppers: Dropper[];
   farms: FarmOfNick[];
+  /** To him, if his place is known. */
   way: WayThere;
+  /** Where he stands on the last map of the way. */
+  place: Point | null;
   source: string;
-  /** Names that the picture of his place can have in the wiki. */
+  /** Names that the picture of his place can have in the wiki. Only as long as we do not know his place. */
   pictures: string[];
 }
 
