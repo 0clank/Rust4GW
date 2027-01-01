@@ -22,7 +22,7 @@ use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
 use crate::unit::{
-    ATTACK_TIME, Cast, Doing, Follows, GOAL_MOVED, Opening, Role, ToldOf, Unit, Way,
+    ATTACK_TIME, Cast, Doing, Follows, GOAL_MOVED, Opening, Role, Stays, ToldOf, Unit, Way,
 };
 
 /// From no health to the dead bit. In recordings the bit came 0.34 s after the last hit in the middle of 2,344 deaths, and 0.27 s in the
@@ -2997,9 +2997,16 @@ impl World {
         // Planes lie over each other: whoever stands there says which one it is
         let mut others = self.units.near(to, 0.0).map(|(_, unit)| &unit.agent);
         let there = others.find(|other| other.position == to);
-        // Where nobody stands, a hero wants to be beside the player, and a minion beside its master
+        // Where nobody stands, a hero wants to be beside the player, and a minion or somebody who goes along beside whom it follows
         let leader = match (&self.units[index].role, &self.units[index].minion) {
             (Role::Hero { .. }, _) => self.units.first(),
+            (
+                Role::Summoned {
+                    stays: Stays::With(leader, ..),
+                    ..
+                },
+                _,
+            ) => self.find(*leader).map(|it| &self.units[it]),
             (_, Some(minion)) => self.find(minion.master).map(|it| &self.units[it]),
             _ => None,
         };

@@ -4,6 +4,7 @@
 
 use gw_core::*;
 use gw_sim::fight::{Aim, Deed, Does, Fighter, SkillKind, Spirit, To};
+use gw_sim::mission::Mission;
 use gw_sim::*;
 
 /// The middles of two bodies cannot be closer than this. A bit is left for rounding.
@@ -212,6 +213,34 @@ fn heroes_do_not_walk_around_a_wall_to_stand_beside_the_player() {
     let place = session.agent(hero).unwrap().unwrap().position;
     let away = sim.world(player).distance_to(place);
     assert!(away < 30.0, "{away}");
+}
+
+/// As in Arborstone at -8809, 3594, where Danika went below the bridge to the foes while the player walked on it.
+#[test]
+fn whoever_goes_along_follows_the_player_onto_a_bridge_and_not_below_it() {
+    let ground = Ground::drawn(&["####################", "#", "####################"])
+        .plane(&[".............###", ".............###", ""])
+        .joined((0, at(2_900.0, 200.0)), (1, at(2_900.0, 200.0)));
+    let follower = Summoned::new(Fighter::new(20), 480, 1_200.0);
+    let follower = MapAlly::new(follower, at(2_900.0, 100.0)).goes_along();
+    let map = Map::explorable(MapId(1), at(2_900.0, 50.0)).ground(ground);
+    let map = map
+        .ally(follower)
+        .mission(Mission::new().allies_follow(200.0, 100.0));
+    let sim = Scenario::new(map).player(Character::new()).start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let follower = |agents: Vec<Agent>| agents.into_iter().find(|it| it.id != AgentId(1)).unwrap();
+    for turn in 0..20 {
+        let y = if turn % 2 == 0 { 590.0 } else { 300.0 };
+        nearest(&sim, at(2_900.0, y), 900, Some(at(0.0, 0.0)));
+        let follower = follower(session.agents().unwrap());
+        let is_under = follower.position.y > 400.0 && follower.plane == 0;
+        assert!(
+            !is_under && follower.position.x > 2_500.0,
+            "{:?}",
+            follower.position
+        );
+    }
 }
 
 /// The street under the bridge is reached only at the left end. As in Wajjun Bazaar at 15436, 5074, where the heroes went down there
