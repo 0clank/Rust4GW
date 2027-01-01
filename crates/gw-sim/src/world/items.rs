@@ -101,6 +101,28 @@ impl World {
         self.put_away(stuff, false)
     }
 
+    /// Takes pieces of a model out of the bags of the character, as an NPC does who wants them. False if there are too few: then it
+    /// takes none.
+    pub fn take_pieces(&mut self, model: ModelId, mut pieces: u32) -> bool {
+        if self.carried(model) < pieces {
+            return false;
+        }
+        let carried = self.bags.iter_mut();
+        let carried = carried.filter(|(index, _)| index.number() <= 5);
+        for slot in carried.flat_map(|(_, slots)| slots) {
+            let Some(stuff) = slot.as_mut().filter(|stuff| stuff.item.model == model) else {
+                continue;
+            };
+            let taken = stuff.item.quantity.min(pieces);
+            stuff.item.quantity -= taken;
+            pieces -= taken;
+            if stuff.item.quantity == 0 {
+                *slot = None;
+            }
+        }
+        true
+    }
+
     /// Puts something on the ground. With an owner, nobody else can pick it up. Nothing happens while a map loads.
     pub fn drop_stuff(&mut self, at: Position, stuff: Stuff, owner: Option<AgentId>) {
         if self.map.loaded {

@@ -376,6 +376,8 @@ pub(crate) enum Role {
     },
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
+        /// Those of them that are only offered after another one.
+        later: Vec<gw_core::DialogId>,
         texts: Vec<(gw_core::DialogId, String)>,
         name: Option<String>,
         says: Option<String>,
@@ -816,6 +818,7 @@ impl Unit {
         let takes = npc.takes;
         let role = Role::Npc {
             answers,
+            later: npc.later.clone(),
             texts,
             name: npc.name.clone(),
             says: npc.says.clone(),

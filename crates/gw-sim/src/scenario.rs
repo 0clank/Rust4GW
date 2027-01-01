@@ -2053,6 +2053,8 @@ pub struct Npc {
     pub(crate) position: Position,
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
+    /// Those of them that the first window does not offer.
+    pub(crate) later: Vec<DialogId>,
     pub(crate) texts: Vec<(DialogId, String)>,
     pub(crate) name: Option<String>,
     pub(crate) says: Option<String>,
@@ -2083,6 +2085,7 @@ impl Npc {
             position: Position::new(x, y),
             model: ModelId(0),
             answers: Vec::new(),
+            later: Vec::new(),
             texts: Vec::new(),
             name: None,
             says: None,
@@ -2180,5 +2183,15 @@ impl Npc {
     ) -> Self {
         self.answers.push((dialog, Arc::new(changes)));
         self
+    }
+
+    /// The same for an answer that is only offered after another one, by [`World::say`].
+    pub fn answer_later(
+        mut self,
+        dialog: DialogId,
+        changes: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Self {
+        self.later.push(dialog);
+        self.answer(dialog, changes)
     }
 }

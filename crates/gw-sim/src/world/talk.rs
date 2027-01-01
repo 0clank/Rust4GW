@@ -92,6 +92,7 @@ impl World {
         }
         let Role::Npc {
             answers,
+            later,
             texts,
             gives,
             says,
@@ -127,7 +128,8 @@ impl World {
         };
         self.talk.npc = Some(self.units[npc].id());
         self.talk.text = says.clone();
-        self.talk.offers = answers.iter().map(|(id, _)| offer(id)).collect();
+        let first = answers.iter().filter(|(id, _)| !later.contains(id));
+        self.talk.offers = first.map(|(id, _)| offer(id)).collect();
         self.talk.messages += 1 + self.talk.offers.len() as u32;
         if let Some(gift) = gift.filter(|_| self.units[0].bundle.is_none()) {
             self.take_in_hands(gift);
