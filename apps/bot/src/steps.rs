@@ -147,7 +147,8 @@ impl Plan {
                 let text = std::fs::read_to_string(folder.join(script));
                 Self::in_script(&text.unwrap_or_default())
             }
-            Play::Planned => Self::default(),
+            // The bots that it plays say their steps themselves
+            Play::Zaishen(_) | Play::Planned => Self::default(),
         }
     }
 

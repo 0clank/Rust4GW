@@ -24,6 +24,7 @@ pub mod teams;
 pub mod template;
 #[cfg(test)]
 mod tests;
+mod zaishen;
 
 pub use campaign::{Campaign, CampaignBot, CampaignChoices, StepFile};
 pub use check::{File, read_file, read_text};
@@ -36,3 +37,12 @@ pub use play::party::Places;
 pub use play::{JsonBot, step_name};
 pub use progress::{Progress, ProgressFile};
 pub use setup::{Allowed, Choices, Setup};
+pub use zaishen::ZaishenBot;
+
+/// What plays the bot in a file, or everything in it that this version cannot play.
+pub fn bot_of(file: &File, choices: Choices) -> Result<Box<dyn gw_core::Bot>, Vec<Mistake>> {
+    match file.bot(choices.variant.as_deref())?.play {
+        format::Play::Zaishen(_) => Ok(Box::new(ZaishenBot::new(file, choices)?)),
+        _ => Ok(Box::new(JsonBot::new(file, choices)?)),
+    }
+}

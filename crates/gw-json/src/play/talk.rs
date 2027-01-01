@@ -284,39 +284,51 @@ fn is_done(session: &Session, answers: &[Answer]) -> Result<bool> {
     Ok(true)
 }
 
-/// The nearest NPC in sight whose name has this in it. The game tells names only a moment after it was asked for them.
-fn find_named(
+/// The nearest NPC in sight whose name has this in it, as soon as there is one.
+pub(crate) fn find_named(
     session: &Session,
     name: &str,
     near: Option<Position>,
     limit: Duration,
 ) -> Result<NpcFilter> {
     session.send(Command::WatchDialogs)?;
-    let wanted = name.to_lowercase();
     let mut found = None;
     let what = format!("somebody called {name}");
     session.wait_until(&what, limit, NAME_INTERVAL, || {
-        let near = match near {
-            Some(near) => near,
-            None => session.player()?.position,
-        };
-        let mut people = session.agents()?;
-        people.retain(|agent| agent.is_npc() && agent.kind == AgentKind::Living);
-        people.sort_by(|a, b| {
-            let distance = |agent: &Agent| agent.position.distance_to(near);
-            distance(a).total_cmp(&distance(b))
-        });
-        // Asks for all of them at once, or each would cost a moment
-        for agent in people {
-            let name = session.name(Named::Agent(agent.id))?;
-            if found.is_none() && name.is_some_and(|name| name.to_lowercase().contains(&wanted)) {
-                found = Some(NpcFilter {
-                    at: Some(agent.position),
-                    model: Some(agent.model),
-                });
-            }
-        }
+        found = named_in_sight(session, name, near)?;
         Ok(found.is_some())
     })?;
     found.ok_or_else(|| Error::Failed(format!("{what} is not here")))
+}
+
+/// The same, if its name is known already. The game tells names only a moment after it was asked for them, and only if somebody
+/// watches the dialogs.
+pub(crate) fn named_in_sight(
+    session: &Session,
+    name: &str,
+    near: Option<Position>,
+) -> Result<Option<NpcFilter>> {
+    let wanted = name.to_lowercase();
+    let near = match near {
+        Some(near) => near,
+        None => session.player()?.position,
+    };
+    let mut people = session.agents()?;
+    people.retain(|agent| agent.is_npc() && agent.kind == AgentKind::Living);
+    people.sort_by(|a, b| {
+        let distance = |agent: &Agent| agent.position.distance_to(near);
+        distance(a).total_cmp(&distance(b))
+    });
+    let mut found = None;
+    // Asks for all of them at once, or each would cost a moment
+    for agent in people {
+        let name = session.name(Named::Agent(agent.id))?;
+        if found.is_none() && name.is_some_and(|name| name.to_lowercase().contains(&wanted)) {
+            found = Some(NpcFilter {
+                at: Some(agent.position),
+                model: Some(agent.model),
+            });
+        }
+    }
+    Ok(found)
 }

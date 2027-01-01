@@ -8,7 +8,7 @@ mod farm;
 pub(crate) mod party;
 pub(crate) mod stage;
 pub(crate) mod step;
-mod talk;
+pub(crate) mod talk;
 
 use std::time::Duration;
 
@@ -36,16 +36,27 @@ impl JsonBot {
     pub fn new(file: &File, choices: Choices) -> std::result::Result<Self, Vec<Mistake>> {
         let bot = file.bot(choices.variant.as_deref())?;
         let missing = file.not_built_yet();
-        match &bot.play {
-            Play::Actions(actions) if missing.is_empty() => Ok(Self {
-                setup: Setup::new(bot, choices),
-                max_duration: bot.max_duration,
-                ends_with_death: bot.ends_with_death,
-                is_story: bot.story.is_some(),
-                actions: actions.clone(),
-            }),
-            _ => Err(missing),
+        if !missing.is_empty() {
+            return Err(missing);
         }
+        Self::of(bot, choices).ok_or_else(|| {
+            let reason = "plays other bots, and has no actions of its own";
+            vec![file.mistake("zaishen", reason)]
+        })
+    }
+
+    /// `None` if the bot has no actions.
+    pub(crate) fn of(bot: &Bot, choices: Choices) -> Option<Self> {
+        let Play::Actions(actions) = &bot.play else {
+            return None;
+        };
+        Some(Self {
+            setup: Setup::new(bot, choices),
+            max_duration: bot.max_duration,
+            ends_with_death: bot.ends_with_death,
+            is_story: bot.story.is_some(),
+            actions: actions.clone(),
+        })
     }
 
     /// The same for a party that is on the map of the bot already, with what it has: for simulated fights. Nothing is done that
@@ -483,6 +494,6 @@ pub fn step_name(action: &Action) -> String {
     }
 }
 
-fn map_name(id: MapId) -> String {
+pub(crate) fn map_name(id: MapId) -> String {
     gw_data::maps::display_name(id).map_or_else(|| format!("map {id}"), str::to_owned)
 }

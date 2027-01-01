@@ -4,14 +4,14 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use gw_core::{MapId, ModelId, Profession, SkillSlot};
-use gw_data::{Hero, ITEMS, TITLES, TitleId, heroes};
+use gw_data::{Hero, ITEMS, TITLES, TitleId, ZaishenKind, heroes};
 use serde_json::{Map, Value};
 
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
     Action, ActionKind, Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission,
-    Play, Player, Story, StoryCampaign, Team, Variant,
+    Play, Player, Story, StoryCampaign, Team, Variant, Zaishen,
 };
 use crate::mistake::field;
 use crate::template;
@@ -122,6 +122,7 @@ impl Reader<'_> {
                 ("faction", faction.is_some()),
                 ("gold", gold.is_some()),
                 ("party.team", team != Team::Keep),
+                ("zaishen", matches!(play, Some(Play::Zaishen(_)))),
             ];
             for (name, _) in needs.into_iter().filter(|(_, is_there)| *is_there) {
                 let place = field(&f.place, name);
@@ -185,7 +186,8 @@ impl Reader<'_> {
         let actions = fields.take("actions");
         let script = fields.take("script");
         let planned = fields.take("planned");
-        let found = [&actions, &script, &planned];
+        let zaishen = fields.take("zaishen");
+        let found = [&actions, &script, &planned, &zaishen];
         let found = found.iter().filter(|one| one.is_some()).count();
         if found != 1 {
             let reason = "a bot needs either `actions` or a `script`";
@@ -205,11 +207,54 @@ impl Reader<'_> {
             _ => self.must_be(&node, "true"),
         });
         let script = script.and_then(|node| self.script(node));
+        let zaishen = zaishen.and_then(|node| self.zaishen(node));
         let actions = actions.and_then(|node| self.some(node, |r, node| r.bot_action(node, fight)));
         actions
             .map(Play::Actions)
             .or_else(|| script.map(Play::Script))
+            .or_else(|| zaishen.map(Play::Zaishen))
             .or(planned)
+    }
+
+    fn zaishen(&mut self, node: Node) -> Option<Zaishen> {
+        let mut fields = self.object(node)?;
+        let kinds = ZaishenKind::ALL.map(|kind| (kind.name(), kind));
+        let quests = self.maybe(&mut fields, "quests", |r, node| {
+            r.some(node, |r, node| r.one_of(node, &kinds))
+        });
+        let other_town = self.maybe(&mut fields, "other_town", Self::map);
+        let missions = self.need(&mut fields, "missions", Self::bot_folder);
+        let vanquish = self.need(&mut fields, "vanquish", Self::bot_file);
+        self.finish(fields);
+        // Each once, and the mission first: it is the shorter one
+        let quests = quests.unwrap_or(ZaishenKind::ALL.to_vec());
+        let all = ZaishenKind::ALL.into_iter();
+        Some(Zaishen {
+            quests: all.filter(|kind| quests.contains(kind)).collect(),
+            other_town,
+            missions: missions?,
+            vanquish: vanquish?,
+        })
+    }
+
+    /// A folder, seen from that of this file.
+    fn bot_folder(&mut self, node: Node) -> Option<PathBuf> {
+        let place = node.place.clone();
+        let name = self.text(node)?;
+        if name.starts_with('/') || name.contains(['\\', ':']) {
+            let reason =
+                "must be the way to a folder from that of this file, such as \"../missions\"";
+            self.report(&place, reason);
+            return None;
+        }
+        if self
+            .folder
+            .is_some_and(|folder| !folder.join(&name).is_dir())
+        {
+            self.report(&place, format!("there is no folder {name:?}"));
+            return None;
+        }
+        Some(name.into())
     }
 
     /// Another file, seen from the folder of this one.

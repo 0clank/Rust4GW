@@ -18,6 +18,8 @@ use reader::{Fields, Node, Reader};
 pub struct File {
     pub path: PathBuf,
     pub content: Content,
+    /// The time for which it was read.
+    pub(crate) read_at: SystemTime,
     pub(crate) lines: Lines,
 }
 
@@ -75,6 +77,7 @@ fn read(
         Some(content) if reader.mistakes.is_empty() => Ok(File {
             path: path.into(),
             content,
+            read_at: now,
             lines,
         }),
         _ => {

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gw_core::Bot;
-use gw_json::{Choices, File, JsonBot, Mistake};
+use gw_json::{Choices, File, Mistake};
 use gw_python::Program;
 
 /// Turns a bot file into something that can be played, or says what in it cannot be played.
@@ -30,7 +30,7 @@ pub fn with_python() -> Player {
 /// Plays JSON bots.
 pub fn json() -> Player {
     Player {
-        make: Arc::new(|file, choices| Ok(Box::new(JsonBot::new(file, choices)?))),
+        make: Arc::new(gw_json::bot_of),
         python: None,
     }
 }

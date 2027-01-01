@@ -6,7 +6,8 @@ there. Now they are changed by hand.
 In `missions`, the folders `prophecies`, `factions`, `nightfall`, `eye_of_the_north`, `challenge` and `elite` have every mission, also those
 that no bot plays yet: they say `"planned": true`, see `docs/bot-format.md`.
 
-The ones in `auto` are written by hand: they search any map, and begin where the player stands.
+The ones in `auto` are written by hand: they search any map, and begin where the player stands. Only `zaishen.json` is different: it takes today's
+Zaishen mission and Zaishen vanquish, lets the other bots play them, and hands them in.
 
 The one in `dev` is for filling `world/world.db`: it records the NPCs of all towns and outposts.
 

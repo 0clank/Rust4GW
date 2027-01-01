@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Zaishen Bot",
+	"category": "Auto",
+	"description": "Plays today's Zaishen mission and Zaishen vanquish. The bot takes the quests from the two signs in Embark Beach, or in the Great Temple of Balthazar if you cannot travel to Embark Beach yet, plays them with the bots that are there already, and hands them in to Zehnchu. New quests come every day at 16:00 UTC.\n\nThe mission is played by its bot from the category Missions, in the mode that you have set. For the vanquish, the bot goes to an outpost that you have unlocked, walks to the area in hard mode and clears it like Auto Vanquish. Your teams for 4, 6 and 8 are used.\n\nIf no bot can play a quest of the day, the log says so, and the quest is not taken. That is so for missions without a bot, for outposts that you have not unlocked, and for the few areas to which the bot knows no way. If you take the quest for such an area and go there yourself in hard mode, you can start this bot there, and it does the rest.\n\nOnly today's quests are handed in, so finished ones of other days stay in your log. Zaishen bounties are not played.",
+	"duration": 90,
+	"start": "EMBARK_BEACH",
+	"record": true,
+	"zaishen": {
+		"quests": ["mission", "vanquish"],
+		"other_town": "GREAT_TEMPLE_OF_BALTHAZAR",
+		"missions": "../missions",
+		"vanquish": "auto_vanquish.json"
+	},
+	"variants": [
+		{"name": "Only the mission", "duration": 30, "zaishen": {"quests": ["mission"]}},
+		{"name": "Only the vanquish", "duration": 60, "zaishen": {"quests": ["vanquish"]}}
+	]
+}

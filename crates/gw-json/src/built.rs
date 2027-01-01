@@ -13,26 +13,25 @@ impl File {
         };
         found
             .into_iter()
-            .map(|(place, what)| Mistake {
-                file: self.path.clone(),
-                line: Some(self.lines.line(place)),
-                place: place.into(),
-                reason: format!("not built yet: {what}"),
-            })
+            .map(|(place, what)| self.mistake(place, format!("not built yet: {what}")))
             .collect()
+    }
+
+    /// Something in the file that only shows when it is about to be played.
+    pub(crate) fn mistake(&self, place: &str, reason: impl Into<String>) -> Mistake {
+        Mistake {
+            file: self.path.clone(),
+            line: Some(self.lines.line(place)),
+            place: place.into(),
+            reason: reason.into(),
+        }
     }
 
     /// The bot in the file, or the variant of it with this name.
     pub fn bot(&self, variant: Option<&str>) -> Result<&Bot, Vec<Mistake>> {
-        let mistake = |place: &str, reason: String| Mistake {
-            file: self.path.clone(),
-            line: Some(self.lines.line(place)),
-            place: place.into(),
-            reason,
-        };
         let bot = match &self.content {
             Content::Bot(bot) => bot,
-            Content::Step(_) => return Err(vec![mistake("format", "is not a bot".into())]),
+            Content::Step(_) => return Err(vec![self.mistake("format", "is not a bot")]),
         };
         let Some(name) = variant else {
             return Ok(bot);
@@ -40,7 +39,7 @@ impl File {
         let found = bot.variants.iter().find(|variant| variant.name == name);
         found.map(|variant| &variant.bot).ok_or_else(|| {
             let reason = format!("there is no variant \"{name}\" any more, choose another one");
-            vec![mistake("variants", reason)]
+            vec![self.mistake("variants", reason)]
         })
     }
 }
@@ -53,10 +52,10 @@ fn bot_parts(bot: &Bot) -> Vec<Part> {
     match &bot.play {
         Play::Script(_) => vec![("script", "Python scripts")],
         Play::Planned => vec![("planned", "nothing plays this mission")],
-        Play::Actions(_) if bot.consumables.morale.is_some() => vec![(
+        Play::Actions(_) | Play::Zaishen(_) if bot.consumables.morale.is_some() => vec![(
             "use.morale",
             "only scripts use items against the death penalty",
         )],
-        Play::Actions(_) => Vec::new(),
+        Play::Actions(_) | Play::Zaishen(_) => Vec::new(),
     }
 }

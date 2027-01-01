@@ -171,13 +171,25 @@ cannot be changed. The window remembers the choice for each bot.
 
 ### `actions` or `script`
 
-Exactly one of them. `script` names a Python file next to the JSON file.
+Exactly one of them, apart from the two exceptions below. `script` names a Python file next to the JSON file.
 
 Missions are in the list even if no bot plays them yet. They have this instead, and cannot be started:
 
 | Field | Meaning |
 |---|---|
 | `"planned": true` | No bot plays the mission yet. Whoever writes one replaces this by `actions` or `script`, and adds the `duration` |
+
+`bots/auto/zaishen.json` has `zaishen` instead. It plays other bots, for the quests that the Zaishen have on a day:
+
+| Field of `zaishen` | Needed | Meaning |
+|---|---|---|
+| `quests` | no | Which are played: `"mission"`, `"vanquish"` or both. Default: both. The mission always comes first |
+| `missions` | yes | Folder with the bots of the missions, seen from that of the file. They are found by their `name`, which has to be that of the quest |
+| `vanquish` | yes | The bot that clears an area. It has to start `"here"` and to have `actions`. It gets the way from an outpost, hard mode and the team of the user |
+| `other_town` | no | A second town with the signs and with Zehnchu, if the character cannot travel to `start` or if they are not found there |
+
+`start` is the town with the signs. Which quest there is on which day is in `crates/gw-data/src/zaishen.txt`. Of each bot, everything else counts
+as if the user had started it, such as its team and its `max_duration`.
 
 ## Actions
 

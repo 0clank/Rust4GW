@@ -7,7 +7,7 @@ use std::time::Duration;
 use gw_core::{
     Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
-use gw_data::{Hero, TitleId};
+use gw_data::{Hero, TitleId, ZaishenKind};
 use gw_engine::{Defend, ItemFilter, MissionGoal};
 
 use crate::equipment::Equipment;
@@ -95,8 +95,23 @@ pub enum Play {
     Actions(Vec<Action>),
     /// Name of a Python file next to the JSON file.
     Script(String),
+    /// By the bots for the quests that the Zaishen have on a day.
+    Zaishen(Zaishen),
     /// Nothing yet: the file only says that the mission exists.
     Planned,
+}
+
+/// Which quests of the Zaishen are played, and by which bots. The paths begin in the folder of the file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Zaishen {
+    /// Never empty.
+    pub quests: Vec<ZaishenKind>,
+    /// Where the quests are too, for a character who cannot travel to the `start` of the bot.
+    pub other_town: Option<MapId>,
+    /// A folder with the bots of the missions, or with folders that have them. They are found by their names.
+    pub missions: PathBuf,
+    /// The bot that clears the area in which the player is.
+    pub vanquish: PathBuf,
 }
 
 /// Missions are listed in this order.

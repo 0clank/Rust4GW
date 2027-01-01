@@ -216,7 +216,7 @@ fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
         },
         Content::Bot(bot) => match bot.play {
             Play::Actions(actions) => Some((bot.start?, actions)),
-            Play::Script(_) | Play::Planned => None,
+            Play::Script(_) | Play::Zaishen(_) | Play::Planned => None,
         },
     }
 }

@@ -308,14 +308,24 @@ fn load(
     })
 }
 
-/// Plays a bot with as many tries as a written step.
 fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     let session = player.session();
-    let mut attempt = 1;
-    loop {
+    play_with_tries(session, bot, || {
         let there = bot.start().map_or(Ok(()), |start| player.unlock(start));
         player.forget_map();
-        let error = match there.and_then(|()| bot.play_through(session)) {
+        there
+    })
+}
+
+/// Plays a bot with as many tries as a written step, and leaves the player where it ends. `before` comes before each try.
+pub(crate) fn play_with_tries(
+    session: &Session,
+    bot: &JsonBot,
+    mut before: impl FnMut() -> Result<()>,
+) -> Result<()> {
+    let mut attempt = 1;
+    loop {
+        let error = match before().and_then(|()| bot.play_through(session)) {
             Ok(()) => return Ok(()),
             Err(error @ (Error::Stopped | Error::GameClosed | Error::Refused(_))) => {
                 return Err(error);
@@ -468,7 +478,7 @@ impl gw_core::Bot for CampaignBot {
 
 /// Without it dialogs are still sent, but a wrong one cannot be replaced.
 // CampaignStory.au3: CampaignStoryPlayFile
-fn watch_dialogs(session: &Session) -> Result<()> {
+pub(crate) fn watch_dialogs(session: &Session) -> Result<()> {
     match session.send(Command::WatchDialogs) {
         Err(error @ (Error::Stopped | Error::GameClosed)) => Err(error),
         Err(error) => {

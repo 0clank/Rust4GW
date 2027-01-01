@@ -50,6 +50,7 @@ impl Bots {
                         let kind = match bot.play {
                             Play::Script(_) => ", Python",
                             Play::Actions(_) => "",
+                            Play::Zaishen(_) => ", plays other bots",
                             Play::Planned => ", not built yet",
                         };
                         writeln!(out, "{name}: {} ({}{kind})", bot.name, bot.category)
