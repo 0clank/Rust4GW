@@ -39,6 +39,17 @@ const EARLY: [(MapId, EarlyExit); 2] = [
     ),
 ];
 
+/// Where a party comes in, for exits that recordings show to be unusual: map, exit and place. At most others it is about 700 before the
+/// exit. The list is by hand.
+const COMES_IN: [(MapId, Position, Position); 1] = [
+    // Harvest Temple to Unwaking Waters, on 2027-01-01: on the first bend of the way down, 498 from the exit
+    (
+        MapId(227),
+        Position::new(3_255.0, 2_369.0),
+        Position::new(3_464.0, 1_917.0),
+    ),
+];
+
 /// Exits that the game has no portal for, so the client does not know of them: whoever walks there is on the next map. All of them
 /// are where the ground of an outpost begins, most at a door that is closed on the side of the outpost, so nobody gets back that way.
 /// The list is by hand. The places are the middle of those doors in `world.db`, and the last number is where the player comes in.
@@ -88,6 +99,13 @@ pub struct EarlyExit {
 pub fn early_exits(map: MapId) -> impl Iterator<Item = EarlyExit> {
     let of_map = EARLY.iter().filter(move |(id, _)| *id == map);
     of_map.map(|(_, exit)| *exit)
+}
+
+/// Where a party comes in through an exit of a map, if a recording has shown that and it is unusual.
+pub fn recorded_way_in(map: MapId, exit: Position) -> Option<Position> {
+    let mut all = COMES_IN.iter();
+    let found = all.find(|(id, at, _)| *id == map && *at == exit);
+    found.map(|(.., place)| *place)
 }
 
 /// An exit and what is behind it. A town behind it is the one without a festival, also during one.
@@ -287,6 +305,14 @@ mod tests {
         let begins = |to| exits(MapId(240)).find(|exit| exit.to == MapId(to));
         assert_eq!(begins(303).unwrap().begins(), at(-13837., -11274.));
         assert_eq!(begins(194).unwrap().begins(), at(-6677., 20382.));
+    }
+
+    #[test]
+    fn a_recorded_way_in_belongs_to_an_exit_of_its_map() {
+        for (map, exit, place) in &COMES_IN {
+            assert!(exits(*map).any(|it| it.at == *exit), "{map:?}");
+            assert_eq!(recorded_way_in(*map, *exit), Some(*place));
+        }
     }
 
     #[test]

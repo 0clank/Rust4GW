@@ -314,6 +314,56 @@ fn exits_are_kept_away_from_until_one_is_opened() {
     assert_eq!(map.closed_exits(), [west]);
 }
 
+/// An exit in the middle of a ring, as on the way down to Unwaking Waters. The ring is 600 from it, and 848 at its corners. South of it is
+/// a field of 60 squares. `spokes` is the row through the exit, and `sides` are those beside it.
+fn around_an_exit(spokes: &str, sides: &str) -> WalkMap {
+    let ring = "....#######";
+    let field = "####################";
+    let lines = [
+        ring, sides, sides, spokes, sides, sides, ring, ".......#", field, field, field,
+    ];
+    with_exits(&Ground::drawn(&lines), &[at(1_500.0, 1_500.0)])
+}
+
+/// In the ring, north of the exit.
+const CAME_IN: Position = Position::new(1_500.0, 2_100.0);
+
+#[test]
+fn whoever_comes_in_close_to_an_exit_gets_a_way_out_that_is_no_closer_to_it() {
+    let sides = "....#..#..#";
+    let mut map = around_an_exit(sides, sides);
+    let field = cell(&map, 1_500.0, 300.0, 0);
+    let gets_out = |map: &WalkMap| {
+        let start = map.nearest_walkable(CAME_IN, Some(0), 6).unwrap();
+        map.search_from(start).is_reached(field)
+    };
+    // Only the corners of the ring are far enough from the exit
+    assert!(!gets_out(&map));
+    assert!(map.open_way_out(CAME_IN, Some(0), 6));
+    assert!(gets_out(&map));
+    // The way straight through the exit is shorter
+    for y in [1_100.0, 1_300.0, 1_500.0, 1_700.0, 1_900.0] {
+        assert!(!map.is_walkable(cell(&map, 1_500.0, y, 0)), "{y}");
+    }
+    // Once is enough
+    assert!(!map.open_way_out(CAME_IN, Some(0), 6));
+}
+
+#[test]
+fn no_way_out_leads_past_the_exit_or_is_opened_where_there_is_one() {
+    // Without the sides of the ring, all ways go through the exit
+    let mut map = around_an_exit(".......#", ".......#");
+    assert!(!map.open_way_out(CAME_IN, Some(0), 6));
+    assert!(!map.is_walkable(cell(&map, CAME_IN.x, CAME_IN.y, 0)));
+
+    // On an open field the nearest place that is far enough from the exit will do
+    let exit = at(100.0, 500.0);
+    let mut map = with_exits(&Ground::drawn(&["####################"; 5]), &[exit]);
+    let came_in = at(700.0, 500.0);
+    assert!(!map.open_way_out(came_in, Some(0), 6));
+    assert!(!map.is_walkable(cell(&map, came_in.x, came_in.y, 0)));
+}
+
 #[test]
 fn ways_go_around_blocked_cells() {
     // The wall has a gap near and one far from the start

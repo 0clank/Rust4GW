@@ -384,7 +384,7 @@ impl Walker {
             let me = watch.me()?;
             self.last_seen = me.position;
             self.look_at_doors(session)?;
-            let search = self.search_from(&me);
+            let search = self.search_out_from(&me);
             if options.fight && self.fight(watch, search.as_ref())? {
                 at_door = None;
                 continue;
@@ -479,7 +479,7 @@ impl Walker {
     ) -> watch::Result<Walked> {
         let me = watch.me()?;
         self.look_at_doors(watch.session)?;
-        match self.search_from(&me) {
+        match self.search_out_from(&me) {
             Some(search) => self.walk(watch, &search, to, &GoOptions::default(), false),
             None => {
                 step_off(watch, me.position, around, STEP_OFF_LIMIT)?;
@@ -502,6 +502,12 @@ impl Walker {
             .ground
             .nearest_walkable(me.position, Some(me.plane), NEAR)?;
         Some(self.ground.search_from(from))
+    }
+
+    /// The same for whoever sets out. A player who came in so close to an exit that no way leads from there gets one.
+    fn search_out_from(&mut self, me: &Agent) -> Option<Search> {
+        self.ground.open_way_out(me.position, Some(me.plane), NEAR);
+        self.search_from(me)
     }
 
     /// One walk from the start of the search to a point. Ends at a chest if `for_chests` is set.

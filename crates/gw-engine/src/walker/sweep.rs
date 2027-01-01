@@ -454,7 +454,7 @@ impl Walker {
             self.swept.marked_at = None;
             self.mark_seen(&me);
             self.look_at_doors(session)?;
-            let search = self.search_from(&me);
+            let search = self.search_out_from(&me);
             if self.strike_with_carried(watch, search.as_ref())? {
                 self.note_progress(watch)?;
                 continue;

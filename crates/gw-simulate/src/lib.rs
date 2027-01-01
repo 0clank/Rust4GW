@@ -62,7 +62,7 @@ use gw_core::{
     AgentId, Bot as _, Control, Difficulty, Edge, Event, HeroId, MapId, ModelId, Position,
     Profession, Session, SkillId, TitleId, Trapezoid, Walkable, range,
 };
-use gw_data::connections;
+use gw_data::connections::{self, Connection};
 use gw_engine::tactics::RuleBook;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
@@ -1317,7 +1317,11 @@ impl<'a> Loader<'a> {
         let known = world::shrines(self.home, id.0, self.is_mission)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
         let ways_in = connections::exits(id);
-        let ways_in = ways_in.map(|it| (it.at, portals::comes_in(it.begins(), &walkable)));
+        let comes_in = |exit: &Connection| {
+            let recorded = connections::recorded_way_in(id, exit.at);
+            recorded.unwrap_or_else(|| portals::comes_in(exit.begins(), &walkable))
+        };
+        let ways_in = ways_in.map(|it| (it.at, comes_in(it)));
         let ways_in: Vec<_> = ways_in.collect();
         let entrances: Vec<_> = ways_in.iter().map(|(_, place)| *place).collect();
         // Of the 18 doors that 8 vanquishes met, none was ever open, although the client only knows of one while it is near
@@ -1335,7 +1339,7 @@ impl<'a> Loader<'a> {
         let arrive = arrive.or(mission.as_ref().map(|it| it.start().0));
         let from = |map: MapId| connections::exits(id).find(|exit| exit.to == map);
         let from = self.comes_from.and_then(from);
-        let arrive = arrive.or(from.map(|exit| portals::comes_in(exit.begins(), &walkable)));
+        let arrive = arrive.or(from.map(comes_in));
         let arrive =
             arrive.or_else(|| portals::best_way_in(&entrances, &foes, &walkable, &portals, &doors));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;

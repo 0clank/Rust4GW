@@ -70,9 +70,10 @@ pub fn best_way_in(
     walkable.exits = Some(exits.collect());
     let mut map = WalkMap::new(&walkable);
     map.set_closed_planes(closed);
-    let gets_to = |way: &Position| {
+    let mut gets_to = |way: &Position| {
         // Who comes in begins too close to the exit, and walks away from it first
         let around = (COMES_IN / map.square_size()) as u32;
+        map.open_way_out(*way, None, around);
         let Some(start) = map.nearest_walkable(*way, None, around) else {
             return 0;
         };

@@ -547,6 +547,24 @@ fn exits_are_not_walked_to() {
 }
 
 /// The run through the outposts of Factions on 2026-12-26 lost the player in five of them like this, such as Gyala Hatchery.
+/// On 2027-01-01 the party came into Unwaking Waters 498 from the portal to Harvest Temple, on the way down that winds around it. The bot
+/// said that it had searched the whole map, and the user had to walk down by hand.
+#[test]
+fn a_party_that_comes_in_close_to_an_exit_gets_away_from_it() {
+    let (ring, side) = ("....#######", "....#.....#");
+    let field = "####################";
+    let lines = [
+        ring, side, side, side, side, side, ring, ".......#", field, field, field,
+    ];
+    let map = Map::explorable(FIELD, at(1_500.0, 2_100.0))
+        .ground(Ground::drawn(&lines))
+        .exit(at(1_500.0, 1_500.0), ELSEWHERE, at(0.0, 0.0))
+        .foe(foe(at(3_700.0, 300.0)));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    assert_eq!(sweep(&Play::new(), &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+}
+
 #[test]
 fn ground_behind_an_exit_is_given_up_before_the_game_leads_the_player_out() {
     // Two rooms, each 3000 wide and 3000 high. The only door between them is at the top, and it is an exit. So the search knows

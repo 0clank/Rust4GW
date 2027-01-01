@@ -21,6 +21,8 @@ const MAX_LINKS: usize = 16;
 /// The exits closer than this to a cell keep the player away from it, so that it stays on the map.
 // Utils-Pathing.au3: PATHING_EXIT_RADIUS
 pub(crate) const EXIT_RADIUS: f64 = 800.0;
+/// Less open ground than this is only a corner that the ground around an exit cuts off: that is 50 squares itself.
+const CORNER: usize = 50;
 /// Exits closer than this to each other are one exit.
 // Utils-Pathing.au3: PATHING_SAME_EXIT
 const SAME_EXIT: f64 = 600.0;
@@ -134,6 +136,8 @@ pub struct WalkMap {
     exits: Vec<Position>,
     /// Those of them that take the player before it is there.
     early: Vec<EarlyExit>,
+    /// How close to an exit the player has been without being taken, for those that it came close to.
+    been_near: Vec<(Position, f32)>,
     /// How often something was closed or opened since the ground was read.
     changes: u32,
     /// What all searches go over, until something is closed or opened.
@@ -182,6 +186,7 @@ impl WalkMap {
             corners: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
             early: Vec::new(),
+            been_near: Vec::new(),
             changes: 0,
             open: OnceLock::new(),
             pieces,
@@ -448,6 +453,116 @@ impl WalkMap {
             }
         }
         self.close_exits();
+    }
+
+    /// The player can come in so close to an exit that the ground around it cuts the player off from the map, as on the way down to
+    /// Unwaking Waters. Then this opens the shortest way out of there, over ground that is not closer to the exit than the player
+    /// has been, whom it has not taken. `plane` and `radius` are as for [`WalkMap::nearest_walkable`]. Returns whether it did.
+    pub fn open_way_out(&mut self, at: Position, plane: Option<u32>, radius: u32) -> bool {
+        self.note_exits_near(at);
+        let Some(own) = self.standing_on(at, plane) else {
+            return false;
+        };
+        if self.is_walkable(own) && !self.is_in_corner(own) {
+            return false;
+        }
+        let is_open = |state| state == State::Open;
+        let mut before = vec![None; self.cells.len()];
+        before[own.index()] = Some(own);
+        let mut met = vec![own];
+        let mut known = CellSet::default();
+        // The largest open ground that is joined to the player like this, and where one gets on it
+        let mut best: Option<(usize, CellId)> = None;
+        let mut next = 0;
+        while let Some(&cell) = met.get(next) {
+            next += 1;
+            if self.is_walkable(cell) && !known.contains(&cell) {
+                let around = self.joined_cells(cell, is_open);
+                if around.len() >= best.map_or(CORNER, |(most, _)| most + 1) {
+                    best = Some((around.len(), cell));
+                }
+                known.extend(around);
+            }
+            for &link in self.links(cell) {
+                let leads_on = match self.cell(link).state {
+                    State::Open => true,
+                    State::NearExit => self.is_as_far_as_before(link),
+                    State::Wall | State::Blocked => false,
+                };
+                if leads_on && before[link.index()].is_none() {
+                    before[link.index()] = Some(cell);
+                    met.push(link);
+                }
+            }
+        }
+        let Some((_, out)) = best else {
+            return false;
+        };
+        // All ways begin at the nearest open place, and that one is as good
+        let usual = self.nearest_walkable(at, plane, radius);
+        if usual.is_some_and(|cell| self.joined_cells(cell, is_open).contains(&out)) {
+            return false;
+        }
+        let mut cell = out;
+        while let Some(from) = before[cell.index()].filter(|from| *from != cell) {
+            cell = from;
+            self.cells[cell.index()].state = State::Open;
+        }
+        self.has_changed();
+        true
+    }
+
+    /// Whether only few cells can be walked to from this one.
+    fn is_in_corner(&self, cell: CellId) -> bool {
+        let mut met = vec![cell];
+        let mut next = 0;
+        while let Some(&cell) = met.get(next).filter(|_| met.len() < CORNER) {
+            next += 1;
+            for &link in self.links(cell) {
+                if self.is_walkable(link) && !met.contains(&link) {
+                    met.push(link);
+                }
+            }
+        }
+        met.len() < CORNER
+    }
+
+    /// Remembers how close to each exit the player has been.
+    fn note_exits_near(&mut self, at: Position) {
+        let exits = self
+            .closed_places()
+            .map(|exit| (exit, exit.distance_to(at)));
+        let near: Vec<_> = exits
+            .filter(|(_, away)| *away <= EXIT_RADIUS as f32)
+            .collect();
+        for (exit, away) in near {
+            match self.been_near.iter_mut().find(|(it, _)| *it == exit) {
+                Some((_, least)) => *least = least.min(away),
+                None => self.been_near.push((exit, away)),
+            }
+        }
+    }
+
+    /// Whether a cell is not closer to any exit than the player has been, give or take half a square.
+    fn is_as_far_as_before(&self, cell: CellId) -> bool {
+        let center = self.center(cell);
+        self.closed_places().all(|exit| {
+            let been = self.been_near.iter().find(|(it, _)| *it == exit);
+            let least = been.map_or(EXIT_RADIUS as f32, |(_, least)| {
+                least - self.square_size() / 2.0
+            });
+            center.distance_to(exit) >= least
+        })
+    }
+
+    /// The cell under a player, also one near an exit. One beside it if the middle of its square is in a wall.
+    fn standing_on(&self, at: Position, plane: Option<u32>) -> Option<CellId> {
+        let distance = |cell: &CellId| self.center(*cell).distance_to(at);
+        self.squares_around(at, 1)
+            .flat_map(|square| self.cells_of(square))
+            .filter(|&cell| !self.is_wall(cell))
+            .filter(|&cell| plane.is_none_or(|plane| self.plane(cell) == plane))
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)))
     }
 
     /// Closes the doors on these planes, and opens all others. The cells stay the same. Returns whether anything has changed.
