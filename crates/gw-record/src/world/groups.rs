@@ -10,6 +10,9 @@ use crate::visits::FoeLog;
 const NEIGHBOURS: f32 = 600.0;
 /// The middle of a group, or its patrol, is this close to the middle of another visit. Seen with the same mantids: 200 to 550.
 const SAME_GROUP: f32 = 800.0;
+/// So many times the most foes that a group ever had are rather another group near it. In a recording of The Eternal Grove 52 foes stood near
+/// the way of 5 others, and 510 from where 51 had been before.
+const TOO_MANY: usize = 2;
 /// The ways of a patrol in two visits come this close to each other. A guess.
 const SAME_WAY: f32 = 300.0;
 /// A group this close to the way of the player was in sight.
@@ -262,8 +265,15 @@ impl MapSeen {
                 pairs.extend(away.map(|away| (away, new, old)));
             }
         }
-        pairs.sort_by(|one, other| one.0.total_cmp(&other.0));
-        // The nearest first, and each group only once
+        let too_many = |&(_, new, old): &(f32, usize, usize)| {
+            let count = met[new].as_ref().map_or(0, Vec::len);
+            count > TOO_MANY * self.groups[old].most()
+        };
+        // The nearest first, and each group only once. Those that had far fewer foes come last
+        pairs.sort_by(|one, other| {
+            let is_later = too_many(one).cmp(&too_many(other));
+            is_later.then(one.0.total_cmp(&other.0))
+        });
         let mut found: BTreeMap<usize, Vec<FoeLog>> = BTreeMap::new();
         for &(_, new, old) in &pairs {
             if !found.contains_key(&old)

@@ -407,6 +407,28 @@ fn a_part_that_stands_far_from_the_middle_of_its_group_is_no_new_group() {
     assert_eq!(map.groups[0].sizes, BTreeMap::from([(5, 2)]));
 }
 
+/// In two recordings of The Eternal Grove about 50 foes came out of the same gate. In the second one they were nearer to a group of 5.
+#[test]
+fn many_foes_are_not_taken_for_a_few_that_were_nearer() {
+    let home = Home::new("many");
+    let stand = |places: &[i32]| {
+        let line =
+            |(agent, x): (usize, &i32)| foe(0, 10 + agent as u32, 5, &format!(r#""x":{x},"y":0"#));
+        ARRIVED.to_owned() + &places.iter().enumerate().map(line).collect::<String>()
+    };
+    // The middles are at 1,050 and 2,250, and then that of the six at 1,550
+    home.add(
+        1,
+        &stand(&[1_000, 1_100, 2_000, 2_100, 2_200, 2_300, 2_400, 2_500]),
+    );
+    let added = home.add(2, &stand(&[1_300, 1_400, 1_500, 1_600, 1_700, 1_800]));
+    assert_eq!(added.new_groups, 0);
+    let map = home.map();
+    let size = |group: &Group| (group.seen, group.foes.len());
+    let sizes: Vec<_> = map.groups.iter().map(size).collect();
+    assert_eq!(sizes, [(1, 2), (2, 6)]);
+}
+
 /// In three visits of Jaya Bluffs groups of Sensali were elsewhere each time, whole or in parts, and the same number was killed.
 #[test]
 fn a_group_that_has_walked_on_is_not_added_again() {
