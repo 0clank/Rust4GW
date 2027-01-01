@@ -41,6 +41,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Nahpui Quarter | normal | won in 60 of 60 runs, after about 10:01 | not yet |
 | Sunjiang District | hard | won in 184 of 200 runs, after about 8:32 | 9:57, by hand and in another order |
 | Sunjiang District | normal | won in 60 of 60 runs, after about 6:42 | not yet |
+| Arborstone | hard | won in 59 of 60 runs, after about 11:36 | 12:36, by hand |
+| Arborstone | normal | won in 60 of 60 runs, after about 10:09 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -62,7 +64,7 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `allies_follow` | `[600, 300]`: those who go along set out when the player is farther away than the first number, and stop when it is as close as the second. Once the player is 200 farther away than that, they leave a fight. Without it they set out at 1,000 |
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
-| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
+| `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `for_steps` are skills that it only uses when a step says so. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
 | `things` | What lies there to be carried in both hands, with `name`, `model`, `at` and `is`: `urn` for the Urn of Saint Viktor, or `spear` for the Spear of Archemorus. Nobody can take it before a step does `{"free": "its name"}` |
 | `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul. With `"alone": true` each foe of it is a group of its own, which brings nobody into its fights and is brought into none. With `"returns": {"after": 180, "within": 5000}` each foe stands at its place again so many seconds after each of its deaths, as soon as somebody of the party is this close to that place, and then gives no experience and no items |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
@@ -93,7 +95,8 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"gone": "WHO"}` | none of them is alive, whether or not they have ever come |
 | `{"clear": {"at": [x, y], "within": 1400}}` | no foe is alive this close to that place |
 | `{"talked_to": "WHO"}` | the player has talked to one of the `people` |
-| `{"has_used": {"who": "WHO", "skill": "NAME"}}` | one of the `people` has used this skill to the end. If somebody stopped it, it does not count |
+| `{"taken": "THING"}` | the player has picked up one of the `things` |
+| `{"has_used": {"who": "WHO", "skill": "NAME"}}` | one of the `people`, or an ally with this skill in `for_steps`, has used it to the end. If somebody stopped it, it begins again and does not count |
 | `{"any": [...]}` | at least one of these is true |
 
 | In `does` | What it does |
@@ -103,13 +106,15 @@ With `"unless": "NAME"` it does not happen any more once the step with that name
 | `{"come": "TEAM"}` | The team is there now |
 | `{"refill": {"team": "TEAM", "every": 120, "most": 7}}`, `{"end_refill": "TEAM"}` | As many of the dead ones come again each time, until that ends |
 | `{"come_again": {"team": "TEAM", "every": 20, "way": [...], "speed": 383}}` | The whole team comes now and every so often again, however many of it are alive, until `end_refill`. With a `way`, they run it as soon as they are there, and fight whom they meet |
-| `{"end_ground": 1105}` | The ground does not do this any more, by the number of its effect |
+| `{"end_ground": 1105}`, `{"begin_ground": 1103}` | The ground does not do this any more, or only does it from now on, by the number of its effect |
+| `{"free": "THING"}` | The player can pick up one of the `things` from now on |
 | `{"walk": {"who": "WHO", "way": [...], "speed": 383}}` | They go this way once, and fight whom they meet. Allies and `people` have their own speed, and `people` fight nobody. With `"wanders": true`, foes wander about at the end of it |
 | `{"run": {"who": "WHO", "way": [...]}}` | Allies do the same, but fight nobody on the way |
 | `{"wake": "WHO"}` | Foes who have heeded nobody notice others from now on |
-| `{"use": {"who": "WHO", "skill": "NAME"}}` | One of the `people` uses one of its `skills`, with the time that it takes in the game. What it does is up to a step with `has_used` |
+| `{"use": {"who": "WHO", "skill": "NAME"}}` | One of the `people` uses one of its `skills`, or an ally one of `for_steps`, with the time that it takes in the game. What it does is up to a step with `has_used` |
 | `{"fly": {"who": "WHO", "way": [...], "speed": 532}}` | The same in the air, over everything |
 | `{"go_along": "WHO"}`, `{"leave": "WHO"}` | An ally follows the party from now on. Somebody is gone |
+| `{"go_along_with": {"who": "WHO", "thing": "THING"}}` | An ally follows the player from now on, but only while the player carries this thing |
 | `{"kill": "WHO"}`, `{"turn": "WHO"}` | They die where they are. Some of the `infected` become hostile while they still live |
 | `{"bring": [x, y, plane]}` | The whole party is there now, and its spirits and minions are gone |
 | `{"bring_ahead": [x, y, plane]}` | The whole party is there now. Its spirits and minions stay where they are, and the minions come after it |
@@ -155,7 +160,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
    `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
-## How the nine play out
+## How the ten play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -202,6 +207,13 @@ The wiki does not say what happens to skills that were recharging. Here they are
   (`lead_out`). 10 of the 16 lost runs ended there. The Spear of Archemorus and the Urn of Saint Viktor lie at the start. The wiki calls them "boosts only", and the
   bot leaves them there: all they do comes when they are put down, and the action `mission` does not do that
   in a fight.
+- **Arborstone**: Danika opens the door of the cathedral with a spell of 10 s, Blood of zu Heltzer, which foes can interrupt. Five groups of guardians
+  stand around the Urn of Saint Viktor, and nobody can take it while one of them lives. Once it is taken a cutscene shuts Mhenlo out, the door closes, three
+  ways out open, the stones in the cathedral wake up, and rocks fall on some stairs and bridges, and now and then anywhere. From then on Danika only follows
+  whoever carries the urn. The Stone Judge stands before the last door. Its death makes her run there, even without the urn, and brings two Stone Crushers.
+  The mission is won when she has opened that door with the same spell. Danika must live, and Mhenlo until he is shut out. So the urn has to be taken, but
+  nobody has to have it in the end. The bot carries it all the way, because Danika would else stay where it was put down, and run 22,000 alone after the
+  death of the Judge, which takes more than a minute. It takes the middle way out, as the recording did, and kills the Judge last.
 
 ## What is still missing
 
@@ -214,6 +226,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
 - In Sunjiang District, that the cutscene needs the Shiro'ken of all four rifts dead, where four of the eight Constructs stand, and how far the poisoned
   water goes around the hill in the north, are guesses. Its `sources` and `ground_effect_place` name them. Of the Spear of Archemorus nobody has written
   down how many deaths each level needs, here one, how long after it was put down it strikes, here 1 s, and for how long it knocks down, here 2 s.
+- In Arborstone, most foes and falling rocks on the ways out in the north and the south. Nobody has recorded these ways. With the foes that are known they
+  are about 30 s faster in the simulation, and the wiki calls the one in the middle the most straightforward. When Danika sets out for the first door is a guess.
+  Where Defiled Water and Stone Spores are, if the mission has them at all, is not known.
 - In 1 of 400 simulated runs of Raisu Palace the fight with a monk in a doorway never ended: nobody hit it from where they stood, it
   healed itself, and the bot did not go nearer, because it was within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.
