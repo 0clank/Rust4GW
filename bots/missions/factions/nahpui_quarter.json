@@ -4,7 +4,71 @@
 	"name": "Nahpui Quarter",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 4},
-	"description": "Defeat the four celestial creatures: kirin, turtle dragon, phoenix and dragon. The faster, the better the reward.",
+	"description": "Kill the four Celestials: kirin, turtle dragon, dragon and phoenix, in this order. After the death of each its Essences stand all over the map. The faster, the better the reward.",
 	"start": "NAHPUI_QUARTER",
-	"planned": true
+	"duration": 12,
+	"actions": [
+		{"do": "enter_mission", "map": "NAHPUI_QUARTER"},
+		{
+			"do": "mission",
+			"here": "NAHPUI_QUARTER",
+			"map": "SENJIS_CORNER",
+			"goals": [
+				{
+					"name": "Through the left portal to the Kirin",
+					"way": [[-14540, 2938], [-14150, 3150]],
+					"reach": [-9286, 3915],
+					"pass_others": true
+				},
+				{
+					"name": "To the Kirin",
+					"way": [[-8015, 4945], [-8300, 6330], [-8500, 7930]],
+					"reach": [-8500, 7930],
+					"pass_others": true
+				},
+				{
+					"name": "Kill Kaijun Don, the Kirin",
+					"way": [[-8047, 9081]],
+					"dead": [{"model": 4199}],
+					"pass_others": true
+				},
+				{
+					"name": "Through the north to the Turtle",
+					"way": [[-5610, 8190], [-3930, 7160], [-1785, 8260], [1500, 9960]],
+					"reach": [1500, 9960],
+					"pass_others": true
+				},
+				{
+					"name": "Kill Kuonghsang, the Turtle",
+					"way": [[2900, 7700], [1100, 5800]],
+					"dead": [{"model": 4200}],
+					"pass_others": true
+				},
+				{
+					"name": "To the Dragon",
+					"way": [[1000, 2250], [0, 1250], [-900, -370], [-1180, -1850], [-1790, -3650], [-3100, -5040], [-4270, -6650]],
+					"reach": [-4270, -6650],
+					"pass_others": true
+				},
+				{
+					"name": "Kill Tahmu, the Dragon",
+					"way": [[-6240, -7350]],
+					"dead": [{"model": 4197}],
+					"pass_others": true
+				},
+				{
+					"name": "Through the north and over the narrow bridge to the Phoenix, with half as many foes as on the way through the south",
+					"way": [[-7250, -2500], [-12000, -2350], [-12650, -5750], [-13640, -6740], [-14150, -8000]],
+					"reach": [-14150, -8000],
+					"pass_others": true
+				},
+				{
+					"name": "Kill Hai Jii, the Phoenix",
+					"way": [[-15500, -8700]],
+					"dead": [{"model": 4198}],
+					"pass_others": true
+				}
+			]
+		}
+	]
 }

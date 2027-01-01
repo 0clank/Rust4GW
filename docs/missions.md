@@ -37,6 +37,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Raisu Palace | normal | won in 59 of 60 runs, after about 10:52 | not yet |
 | Tahnnakai Temple | hard | won in 82 of 100 runs, after about 14:48 | 12:14, by hand |
 | Tahnnakai Temple | normal | won in 60 of 60 runs, after about 11:49 | not yet |
+| Nahpui Quarter | hard | won in 60 of 60 runs, after about 11:52 | 13:44, by hand and on a longer way |
+| Nahpui Quarter | normal | won in 60 of 60 runs, after about 10:01 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -59,7 +61,7 @@ The two recordings in normal mode are runs of the bot in the real game.
 | `clock_starts` | The step with which the time for the reward begins. Without it, it begins at once |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place, `heeds_nobody` fights nobody, not even whoever hurts it, until a step has `wake` for it, `hears_nobody` is not brought into the fights of other groups and only begins one when it or its own group notices somebody, and `patrol` are the places where all with this name stop, one after the other and again from the first one. With `apart` all with this name stand where they are and are a group of their own, not with those the recording has them with. With `model` and `at` a foe of the database gets another name, if it stands within 300 of that place, or `within` another distance |
 | `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`, `health_in_hard_mode` if it has more there than its level gives, `only_for_itself` are skills that it uses on nobody else, and `never_uses` those that the wiki has for it but that it never used in recordings. `fights` describes one whom the database does not know, with `ranks_in_hard_mode` for those that differ there, and `must_live` if its death ends the mission. With `model` those of the database with this number get another name |
-| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul |
+| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode. `or` has other line-ups that were recorded for the same group: one of all comes, by chance, and each time the group comes again it is the same one. A foe has its `model`, or its name in the wiki as `kind` if nobody has recorded it. With `rises_as` it has the plague, see `infected`. `allies` and `recorded` name allies and foes of the database who only come with this team, and `people` are those whom nobody fights, such as a freed soul. With `"alone": true` each foe of it is a group of its own, which brings nobody into its fights and is brought into none. With `"returns": {"after": 180, "within": 5000}` each foe stands at its place again so many seconds after each of its deaths, as soon as somebody of the party is this close to that place, and then gives no experience and no items |
 | `never_the_same` | Lists of teams that have the same line-ups in the same order. No two of a list get the same one, like the bosses of Vizunah Square |
 | `infected` | People with the plague: `{"name": "NAME", "model": 3866, "level": 20, "at": [x, y], "rises_as": {"model": 3906, "level": 26}}`. They do not fight, foes attack them, and 2 s after their death they are that foe at the same place. Several can have the same `name`. In `rises_as` a `name` is for the steps, and with `only_flees` it never fights |
 | `people` | Those whom nobody fights, such as somebody to talk to: `{"name": "NAME", "model": 3292, "at": [x, y]}`. Those who walk have a `speed`, and `skills` are those that a step lets them use. In a team they come with it |
@@ -150,7 +152,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
    `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
-## How the seven play out
+## How the eight play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -181,6 +183,12 @@ The wiki does not say what happens to skills that were recharging. Here they are
   the island in the middle have to die, and Vizu is free. Master Togo and Mhenlo must live. The bot runs up to where the first foes notice it and
   back, so that they come a few at a time, and only then goes for the boss. When Master Togo or Mhenlo burns beside it, it leads them out of the fire
   (`lead_out`). 10 of the 18 lost runs ended in the last room.
+- **Nahpui Quarter**: four Celestials, each with its own place, have to die, in any order. The party begins on an island with four portals, and the bot
+  takes the left one, which brings everybody close to the Kirin. 0.9 s after the death of a Celestial its Essences stand all over the map, 57 or 58 of them.
+  Each fights by itself, and comes again 3 minutes after its death if the party is back there. The bot kills the Kirin, the Turtle, the Dragon and then the
+  Phoenix, which is the shortest way through all four. From the Dragon to the Phoenix it goes through the north and over a bridge that is only 150 wide. The
+  wiki counts 29 foes there and 50 in the south, where the recording went, and the south takes about 1:45 longer in the simulation too. The mission is won 1 s
+  after the last of the four has died.
 
 ## What is still missing
 
@@ -188,6 +196,8 @@ The wiki does not say what happens to skills that were recharging. Here they are
   guesses. Only Talon and Danika were recorded that far. Its `sources` name them all.
 - In Tahnnakai Temple, from how far away a soul sees the party and speaks, when Master Togo and Mhenlo come along, and why four rangers on the rim of the
   last room run to the middle, are guesses. Its `sources` name them.
+- In Nahpui Quarter, where the other three portals of the first island lead to. One of them may be a faster beginning. The places of the Essences of the Phoenix, and how
+  close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
 - In 1 of 400 simulated runs of Raisu Palace the fight with a monk in a doorway never ended: nobody hit it from where they stood, it
   healed itself, and the bot did not go nearer, because it was within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.

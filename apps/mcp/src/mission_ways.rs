@@ -16,9 +16,11 @@ use gw_json::{Action, ActionKind, Content, read_file};
 use gw_record::world;
 
 /// Where the game puts the party without a way on foot: the first place after it.
-const BROUGHT_TO: [(&str, Position); 1] = [
+const BROUGHT_TO: [(&str, Position); 2] = [
     // https://wiki.guildwars.com/wiki/Aurora_Glade: to the Henge of Denravi, once all crystals are attuned
     ("aurora_glade", Position::new(6_785.0, -12_243.0)),
+    // https://wiki.guildwars.com/wiki/Nahpui_Quarter: portals lead away from the first island. Recorded on 2027-01-01
+    ("nahpui_quarter", Position::new(-9_286.0, 3_915.0)),
 ];
 
 /// So many squares around a point of a goal the walker looks for the place to go to.
