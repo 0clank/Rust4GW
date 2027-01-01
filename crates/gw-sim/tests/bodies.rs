@@ -359,6 +359,34 @@ fn the_player_finds_its_way_around_a_wall_to_a_near_bridge_but_not_to_a_far_one(
     assert!(far.plane == 0 && far.position.y < 200.0, "{far:?}");
 }
 
+/// The bot for The Eternal Grove waited at 7136, 7510 up on the roots of a tree, where two pieces of the ground meet, and the player ran
+/// through that point and back for minutes. In Minister Cho's Estate it stopped within a piece of raised ground, at 4524, -5660.
+#[test]
+fn the_player_runs_past_a_point_where_two_pieces_of_raised_ground_meet() {
+    // Each line of the drawing is a piece, 200 high
+    let ground = Ground::drawn(&["", "", "", "", "####"])
+        .plane(&["####", "####", "####", "####", ""])
+        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)));
+    let walks = |to: Position| {
+        let map = Map::explorable(MapId(1), at(100.0, 100.0)).ground(ground.clone());
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.send(Command::Move(to)).unwrap();
+        let far = (0..200).map(|_| {
+            session.sleep(ms(50)).unwrap();
+            session.player().unwrap().position.distance_to(to)
+        });
+        far.collect::<Vec<_>>()
+    };
+    let (within, between) = (walks(at(100.0, 500.0)), walks(at(100.0, 600.0)));
+    let gets_there = |far: &[f32]| far.iter().position(|far| *far < 10.0).unwrap();
+    assert!(within[gets_there(&within)..].iter().all(|far| *far < 10.0));
+    let after = &between[gets_there(&between)..];
+    assert!(after.iter().any(|far| *far > 50.0), "{after:?}");
+    let back = after.iter().rposition(|far| *far < 10.0).unwrap();
+    assert!(after[..back].iter().any(|far| *far > 50.0), "{after:?}");
+}
+
 /// In Nahpui Quarter a way past a corner of the bridge near -8140, 6390 led one unit beside its edge. From there the player fell down to
 /// the ground below, and fought there without its party.
 #[test]

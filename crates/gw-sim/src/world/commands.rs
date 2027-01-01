@@ -44,6 +44,7 @@ impl World {
                 player.breaks_off_attack();
                 player.doing = Doing::Walk(to);
                 self.is_blocked = false;
+                self.past = None;
                 self.attacked = None;
                 self.player_goes_to_the_lowest_ground(to);
             }

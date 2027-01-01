@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 use std::ops::Range;
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, math, range};
+use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, Trapezoid, math, range};
 
 use super::bodies::{LOOKS, TOUCHING};
 use super::choose::{
@@ -113,6 +113,11 @@ const BESIDE_THE_LOWER: f32 = 35.0;
 /// beside the bridge near 5500, -2270, from 1,050 to 1,350 away from the point. In the others it went around walls to points that were up to
 /// 750 away, about forty times. The wiki does not know it, so the limit is assumed to be between them.
 const FINDS_A_BRIDGE: f32 = 1_000.0;
+/// How far the player ran past a point at which two pieces of raised ground meet, see [`World::runs_past`], in the recording of The Eternal
+/// Grove from 2027-01-01 20:53. The short ones ended at a wall or with the next command.
+const RUNS_PAST: [f32; 12] = [
+    56.0, 80.0, 115.0, 268.0, 289.0, 330.0, 335.0, 340.0, 1_197.0, 1_870.0, 1_980.0, 2_140.0,
+];
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -2190,7 +2195,8 @@ impl World {
             Doing::Nothing => {}
             Doing::Walk(to) => {
                 if self.walk(index, to, 1.0) || self.is_at_the_end(index) {
-                    self.units[index].doing = Doing::Nothing;
+                    let on = if index == 0 { self.runs_past(to) } else { None };
+                    self.units[index].doing = on.map_or(Doing::Nothing, Doing::Walk);
                 }
             }
             Doing::Attack(id) => {
@@ -2933,6 +2939,34 @@ impl World {
         if let Some(way) = self.way_below(to) {
             self.units[0].way = Some(way);
         }
+    }
+
+    /// Where the player goes on to from a point that it has reached. `None` if it stops there, as nearly always.
+    ///
+    /// The bot for The Eternal Grove waited at 7136, 7510 up on the roots of a tree, exactly where two pieces of the ground meet. In the
+    /// recording from 2027-01-01 20:53 the player ran through that point ten times out of ten, past it and back again, for minutes. It did
+    /// stop at points within a piece of raised ground, as at 4524, -5660 in Minister Cho's Estate. The wiki does not know it.
+    fn runs_past(&mut self, to: Position) -> Option<Position> {
+        if let Some((point, end)) = self.past.take()
+            && end == to
+        {
+            return Some(point);
+        }
+        let (plane, (cos, sin)) = (self.units[0].agent.plane, self.units[0].agent.rotation);
+        let meets = |ground: &Ground, edge: fn(&Trapezoid) -> f32| {
+            ground.find(to, |it| it.plane == plane && edge(it) == to.y)
+        };
+        let ground = self.here()?.ground.as_ref().filter(|_| plane != 0)?;
+        let piece = meets(ground, |it| it.top.y)?;
+        meets(ground, |it| it.bottom.y)?;
+
+        let far = (self.dice.roll() * RUNS_PAST.len() as f32) as usize;
+        let far = RUNS_PAST.get(far)?;
+        let beyond = Position::new(to.x + far * cos, to.y + far * sin);
+        let ground = self.here()?.ground.as_ref()?;
+        let end = ground.straight_towards(Place { at: to, piece }, beyond).at;
+        self.past = Some((to, end));
+        Some(end)
     }
 
     /// Whether a point is on a bridge, without ground below, on which the player does not stand yet, and too far away for the game to find

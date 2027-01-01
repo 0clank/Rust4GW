@@ -435,6 +435,8 @@ pub struct World {
     /// Made by [`World::block_player`], and gone once the player is away from the place.
     block: Option<(Obstacle, Position)>,
     is_blocked: bool,
+    /// A point that the player has run past instead of stopping there, and where it turns round.
+    past: Option<(Position, Position)>,
     /// The flag of all heroes, for those without one of their own.
     party_flag: Option<Position>,
     /// Since when a cinematic plays, and until when.
@@ -970,6 +972,7 @@ impl World {
             next_outbreak: 1,
             block: None,
             is_blocked: false,
+            past: None,
             party_flag: None,
             cinematic: None,
             footing: None,
