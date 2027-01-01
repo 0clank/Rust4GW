@@ -27,7 +27,10 @@ pub struct MissionGoal {
     /// Whom the player attacks before nearer foes, such as those whose spells hurt everybody.
     pub first: Vec<ModelId>,
     /// Somebody who has to live and goes along with the party. The player waits for it, and goes to the foes who fight it.
+    /// Several can be of this kind, such as the young turtles of Gyala Hatchery.
     pub guarded: Option<ModelId>,
+    /// It leads the way: the player goes where it goes and waits beside it while it stands, and not the other way round.
+    pub is_led: bool,
     /// Who opens the door on the way. The player stays close to it until then.
     pub opener: Option<MissionOpener>,
     /// Something that the player carries in both hands, such as an urn. It takes it, also again after it was dropped, and `reach` only

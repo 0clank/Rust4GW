@@ -109,6 +109,9 @@ const GOES_BACK: u32 = 2;
 const SAME_PLACE: f32 = 100.0;
 /// If the mission does nothing for so long, the player goes to somebody who stayed behind, and the next time back to where it was.
 const NOTHING_HAPPENS: Duration = Duration::from_secs(60);
+/// If whoever leads the way stands for so long and no foe comes, the player looks for what is missing. In Gyala Hatchery the next foes come
+/// up to 15 s after the last ones died, and the caravan goes on after 9 s.
+const STANDS_LONG: Duration = Duration::from_secs(20);
 /// So many walks to get close to it. Each can end early because of something on the way.
 const GOES_CLOSE: u32 = 20;
 /// While the player waits for the mission, that one is not further away. The party can heal it from there, and fights whoever comes for it.
@@ -196,6 +199,10 @@ pub(super) struct Swept {
     passes_others: bool,
     /// Somebody who has to live, see [`Walker::is_after_guarded`] and [`Walker::wait_for_guarded`].
     guarded: Option<ModelId>,
+    /// That one leads the way, see [`Walker::goes_along`].
+    is_led: bool,
+    /// Where that one stands, and since when nothing has happened there.
+    stands: Option<(Position, Duration)>,
     /// Who opens the door on the way.
     opener: Option<MissionOpener>,
     /// What the player carries, and until when it does not try to take it again.
@@ -325,6 +332,7 @@ impl Walker {
                 wanted: std::mem::take(&mut self.swept.wanted),
                 passes_others: self.swept.passes_others,
                 guarded: self.swept.guarded,
+                is_led: self.swept.is_led,
                 opener: self.swept.opener,
                 carries: self.swept.carries,
                 carries_to: self.swept.carries_to,
@@ -452,6 +460,7 @@ impl Walker {
                 continue;
             }
             if self.fight(watch, search.as_ref())? {
+                self.swept.stands = None;
                 self.note_progress(watch)?;
                 continue;
             }
@@ -471,7 +480,7 @@ impl Walker {
             };
             off_ground = 0;
 
-            if self.wait_for_guarded(watch, &search)? {
+            if self.goes_along(watch)? || self.wait_for_guarded(watch, &search)? {
                 continue;
             }
             if self.takes_carried(watch, &search)? {
@@ -576,6 +585,8 @@ impl Walker {
             self.swept.seen_at = None;
         }
         self.swept.guarded = goal.guarded;
+        self.swept.is_led = goal.is_led;
+        self.swept.stands = None;
         self.swept.apart = None;
         self.swept.opener = goal.opener;
         self.swept.carries = goal.carries;
@@ -746,16 +757,22 @@ impl Walker {
             && foe.distance_to(me) > range::MOB_AGGRO
     }
 
+    /// Everybody who has to live, if they are of one kind.
+    fn all_guarded<'a>(&self, view: &'a View) -> impl Iterator<Item = &'a Agent> {
+        let model = self.swept.guarded;
+        let lives = |agent: &&Agent| !agent.is_dead() && !agent.has_no_health();
+        let those = view.agents.iter().filter(lives);
+        those.filter(move |agent| Some(agent.model) == model)
+    }
+
+    /// The one that the player waits for and goes to.
     fn guarded<'a>(&self, view: &'a View) -> Option<&'a Agent> {
-        let model = self.swept.guarded?;
-        let mut those = view.agents.iter();
-        those.find(|agent| agent.model == model && !agent.is_dead() && !agent.has_no_health())
+        self.all_guarded(view).next()
     }
 
     /// Whether this foe fights so close to whoever has to live that it is probably after it.
     fn is_after_guarded(&self, view: &View, foe: &Agent) -> bool {
-        let guarded = self.guarded(view);
-        foe.is_fighting() && guarded.is_some_and(|it| it.distance_to(foe) <= MEET)
+        foe.is_fighting() && (self.all_guarded(view)).any(|it| it.distance_to(foe) <= MEET)
     }
 
     /// The foe nearest to somebody who has to live and fights where the player does not reach anybody, while no foe that fights is in
@@ -778,6 +795,38 @@ impl Walker {
         let guarded = self.guarded(view);
         guarded.is_some_and(|it| it.distance_to(&view.me) > TOO_FAR_BEHIND && !self.stays(it))
             && !self.prey(view).any(|foe| self.is_after_guarded(view, foe))
+    }
+
+    /// Stays with whoever has to live and leads the way: goes where that one goes, and waits beside it while it stands. False if nobody
+    /// does, if foes come for it, or if nothing has happened for a while. Then the player looks for what is missing.
+    ///
+    /// In Gyala Hatchery the caravan goes on by itself once the foes of a place are dead, and the next ones come as soon as it is there.
+    fn goes_along(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let view = watch.look()?;
+        let Some(at) = self.guarded(&view).map(|it| it.position) else {
+            return Ok(false);
+        };
+        if !self.swept.is_led
+            || self
+                .prey(&view)
+                .any(|foe| self.is_after_guarded(&view, foe))
+        {
+            self.swept.stands = None;
+            return Ok(false);
+        }
+        let now = watch.session.now();
+        let stands = self.swept.stands;
+        let stands = stands.filter(|(before, _)| before.distance_to(at) <= SAME_PLACE);
+        let (_, since) = *self.swept.stands.insert(stands.unwrap_or((at, now)));
+        if now.saturating_sub(since) >= STANDS_LONG {
+            return Ok(false);
+        }
+        self.swept.seen_at = Some(at);
+        if !self.goes_to_guarded(watch)? {
+            watch.session.sleep(WAIT_FOR_MISSION)?;
+        }
+        self.note_progress(watch)?;
+        Ok(true)
     }
 
     /// Whether going back to it has not helped.

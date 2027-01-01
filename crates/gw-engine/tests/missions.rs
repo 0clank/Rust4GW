@@ -285,6 +285,15 @@ fn foes_who_fight_somebody_who_has_to_live_are_fought_wherever_they_are() {
     assert_eq!(others_left(fight(), guards_togo()), 0);
 }
 
+/// https://wiki.guildwars.com/wiki/Gyala_Hatchery: five young turtles have to live, and not only the first of them
+#[test]
+fn foes_who_fight_any_of_several_who_have_to_live_are_fought() {
+    let foe = Foe::at(2_500.0, 3_200.0).damage(1);
+    let map = wide().foe(foe).ally(togo(at(5_500.0, 2_000.0)).stays());
+    let map = map.ally(togo(at(2_500.0, 3_000.0)).stays());
+    assert_eq!(others_left(map, guards_togo()), 0);
+}
+
 /// In Arborstone the player stood on a bridge and walked to and fro towards a foe below it, while Danika died in another fight.
 #[test]
 fn somebody_who_has_to_live_does_not_fight_alone_while_the_player_gets_nowhere() {
@@ -334,6 +343,49 @@ fn the_party_waits_for_somebody_who_has_to_live() {
     assert!(furthest(kill_the_boss()) > 4_000.0);
     let waits = furthest(guards_togo());
     assert!(waits < 3_000.0, "{waits}");
+}
+
+/// In Gyala Hatchery the caravan stands until the foes of a place are dead and then goes on by itself. The next foes come as soon as it is
+/// there, and the party has to be there too.
+#[test]
+fn the_party_stays_with_somebody_who_leads_the_way() {
+    let furthest = |is_led: bool| {
+        let sets_out = Step::new("sets out")
+            .needs(If::Passed(ms(15_000)))
+            .does(Do::Walk {
+                who: "Togo".to_owned(),
+                way: vec![at(6_500.0, 500.0)],
+                speed: 288.0,
+                wanders: false,
+            });
+        let plan = Mission::new().step(sets_out);
+        let plan = plan.step(wins(If::Dead("boss".to_owned())));
+        let map = wide_ground().mission(plan).foe(boss(7_000.0));
+        let sim = scenario(map.ally(togo(at(1_000.0, 500.0)).stays()));
+        let sim = sim.player(fighter()).start();
+        let play = Play::new();
+        let furthest = Rc::new(Cell::new(0.0_f32));
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let goal = MissionGoal {
+            is_led,
+            ..guards_togo()
+        };
+        let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || {
+            let agents = session.agents()?;
+            let me = session.player()?;
+            let mut those = agents.iter().filter(|it| it.model == TOGO);
+            let away = those.next().map_or(0.0, |it| it.distance_to(&me));
+            furthest.set(furthest.get().max(away));
+            Ok(())
+        });
+        assert_eq!(ended, Ok(Ended::Done));
+        furthest.get()
+    };
+    let ahead = furthest(false);
+    assert!(ahead > 2_000.0, "{ahead}");
+    let beside = furthest(true);
+    assert!(beside < 1_200.0, "{beside}");
 }
 
 /// https://wiki.guildwars.com/wiki/Minister_Cho%27s_Estate: "At least one player must participate in the demonstration of how to use the
@@ -420,21 +472,25 @@ fn the_party_waits_for_a_gate_beside_somebody_who_has_to_live() {
     let plan = Mission::new()
         .step(opens)
         .step(wins(If::Dead("boss".to_owned())));
-    let map = area(plan).ally(togo(at(1_000.0, 500.0)).stays());
-    let sim = scenario(map.foe(boss(7_500.0))).player(fighter()).start();
-    let play = Play::new();
-    let goals = [
-        MissionGoal {
-            // Up to the gate, which is 2,800 away from him
-            way: vec![at(2_800.0, 500.0), at(6_000.0, 500.0)],
-            reach: Some(at(6_000.0, 500.0)),
-            guarded: Some(TOGO),
-            ..goal("Wait until the gate opens", 6_000.0)
-        },
-        goal("Kill the boss", 7_500.0),
-    ];
-    assert_eq!(mission(&play, &sim, &goals, 400_000), Ok(Ended::MapChanged));
-    assert_eq!(sim.map().unwrap().id, WON);
+    // Also if he leads the way everywhere else
+    for is_led in [false, true] {
+        let map = area(plan.clone()).ally(togo(at(1_000.0, 500.0)).stays());
+        let sim = scenario(map.foe(boss(7_500.0))).player(fighter()).start();
+        let play = Play::new();
+        let goals = [
+            MissionGoal {
+                // Up to the gate, which is 2,800 away from him
+                way: vec![at(2_800.0, 500.0), at(6_000.0, 500.0)],
+                reach: Some(at(6_000.0, 500.0)),
+                guarded: Some(TOGO),
+                is_led,
+                ..goal("Wait until the gate opens", 6_000.0)
+            },
+            goal("Kill the boss", 7_500.0),
+        ];
+        assert_eq!(mission(&play, &sim, &goals, 400_000), Ok(Ended::MapChanged));
+        assert_eq!(sim.map().unwrap().id, WON);
+    }
 }
 
 const SOUL: ModelId = ModelId(3258);

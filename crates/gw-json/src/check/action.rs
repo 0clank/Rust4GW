@@ -596,8 +596,9 @@ impl Reader<'_> {
         let guarded = self.maybe(fields, "guard", |r, node| {
             let mut fields = r.object(node)?;
             let model = r.need(&mut fields, "model", Self::model);
+            let leads = r.maybe(&mut fields, "leads", Self::flag);
             r.finish(fields);
-            model
+            Some((model?, leads.unwrap_or(false)))
         });
         let opener = self.maybe(fields, "opener", |r, node| {
             let (model, at) = r.model_at(node)?;
@@ -625,7 +626,8 @@ impl Reader<'_> {
             reach,
             passes_others: passes_others.unwrap_or(false),
             first: first.unwrap_or_default(),
-            guarded,
+            guarded: guarded.map(|(model, _)| model),
+            is_led: guarded.is_some_and(|(_, leads)| leads),
             opener,
             carries: carries.map(|(model, ..)| model),
             waits: carries.and_then(|(.., waits)| waits),
