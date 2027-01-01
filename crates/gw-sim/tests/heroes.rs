@@ -1999,6 +1999,33 @@ fn dies(sim: &Sim, id: AgentId) -> Duration {
     sim.now()
 }
 
+/// https://wiki.guildwars.com/wiki/Hero: heroes guard the area near a flag. https://wiki.guildwars.com/wiki/Eternal_Grove advises to let three
+/// of them guard a gate while the player is at the other one.
+#[test]
+fn heroes_at_a_flag_far_from_the_player_fight_whoever_comes_there() {
+    let fights = |foe_at: f32| {
+        let fighter = Fighter::new(20).weapon((10, 10), DamageKind::Physical, ms(1_750));
+        let member = || Character::new().health(100_000).fighter(fighter.clone());
+        let foe = Foe::at(foe_at, 0.0).health(1_000).fighter(fighter.clone());
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe);
+        let sim = Scenario::new(map).player(member());
+        let sim = sim.hero(HeroId(1), member().reach(1_200.0)).start();
+        let hero = sim.world(|world| world.heroes()[0].id);
+        let at = Some(Position::new(3_000.0, 0.0));
+        sim.send(&Command::FlagHero {
+            hero: HeroIndex::new(1).unwrap(),
+            at,
+        })
+        .unwrap();
+        sim.world(|world| world.put(hero, Position::new(3_000.0, 0.0)));
+        wait(&sim, 20_000);
+        let attacks = |what: &Happened| matches!(what, Happened::Attacks { by, .. } if *by == hero);
+        sim.log().iter().filter(|it| attacks(&it.what)).count()
+    };
+    assert!(fights(3_900.0) > 5);
+    assert_eq!(fights(5_500.0), 0);
+}
+
 /// A hero that a flag led 600 away from the player, with a foe further out that both reach. The flag is gone again.
 fn beside_a_foe(hero: Character, seed: u64) -> Sim {
     let sim = party([foe(1_500.0, 0.0)], member([]), [hero], seed);

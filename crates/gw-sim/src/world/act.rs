@@ -1929,7 +1929,7 @@ impl World {
             flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= reach)
         };
         let is_free = hero.all_given().any(|it| it == Gives::OnOwnInitiative);
-        let center = if player.is_up() && !is_free {
+        let center = if player.is_up() && !is_free && !self.guards_flag(index) {
             player
         } else {
             hero
@@ -1974,19 +1974,36 @@ impl World {
         all.into_iter().flatten()
     }
 
-    /// While the player has no living foe, heroes choose one of those that fight, and keep it until the player has a new one.
+    /// <https://wiki.guildwars.com/wiki/Hero>: heroes guard the area near a flag or the player. Whoever has its flag far away from the player
+    /// fights there on its own, as <https://wiki.guildwars.com/wiki/Eternal_Grove> advises for the gates.
+    fn guards_flag(&self, index: usize) -> bool {
+        let Role::Hero { flag } = self.units[index].role else {
+            return false;
+        };
+        let player = self.units[0].agent.position;
+        let flag = flag.or(self.party_flag);
+        flag.is_some_and(|flag| flag.distance_to(player) > GUARDED)
+    }
+
+    /// While the player has no living foe, heroes choose one of those that fight, and keep it until the player has a new one. Whoever guards
+    /// a flag far away only follows the player if it has that foe near itself.
     fn chooses_own_foe(&mut self, index: usize) {
-        let player = &self.units[0];
-        let is_up = |id: AgentId| self.find(id).is_some_and(|it| self.units[it].is_up());
-        if self.foes_of_player().any(is_up) {
+        let hero = &self.units[index];
+        let guards_flag = self.guards_flag(index);
+        let follows = |id: AgentId| {
+            let foe = self.find(id).map(|it| &self.units[it]);
+            foe.is_some_and(|it| it.is_up() && !(guards_flag && it.distance_to(hero) > GUARDED))
+        };
+        if self.foes_of_player().any(follows) {
             self.units.quietly(index).own_foe = None;
             return;
         }
-        let hero = &self.units[index];
+        let player = if guards_flag { hero } else { &self.units[0] };
         let can_be = |foe: &Unit| {
+            let comes_near = guards_flag && foe.distance_to(hero) <= range::EARSHOT;
             foe.is_foe()
                 && foe.is_up()
-                && foe.has_joined_fight()
+                && (foe.has_joined_fight() || comes_near)
                 && foe.distance_to(player) <= HERO_RANGE
                 && foe.distance_to(hero) <= GUARDED
         };
