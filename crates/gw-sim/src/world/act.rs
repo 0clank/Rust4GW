@@ -3189,7 +3189,7 @@ impl World {
             let at = unit.agent.position;
             let unit_is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
             // SoO.au3: PickUpTorch "again in case of death"
-            let bundle = self.put_down(index);
+            self.lay_down(index);
             // Revived ones give nothing any more
             if unit_is_boss && is_first_death {
                 self.rejoice();
@@ -3207,9 +3207,6 @@ impl World {
             let is_earned = self.is_earned(index);
             for stuff in drops.into_iter().filter(|_| is_earned) {
                 self.drop_stuff(at, stuff, Some(me));
-            }
-            if let Some(bundle) = bundle {
-                self.drop_stuff(at, bundle, None);
             }
         }
         self.units

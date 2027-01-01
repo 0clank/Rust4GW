@@ -1435,6 +1435,9 @@ impl World {
         if way.is_damage() {
             unit.gain_from_wounds(without_help, now);
         }
+        if way.is_damage() {
+            self.charge_urn(target, points);
+        }
         let message = match way {
             Way::Damage(Some(_)) => FightMessage::DAMAGE,
             _ => FightMessage::ARMOR_IGNORING,
@@ -3714,6 +3717,7 @@ impl World {
     // bundle is dropped before, not after, the step"
     fn leaves_by_step(&mut self, index: usize) {
         self.drop_item(index);
+        self.lay_down(index);
         if let Some(cast) = self.units[index].cast {
             self.fail(index, cast);
         }

@@ -320,10 +320,11 @@ impl World {
             }
             Command::DonateFaction(faction) => self.take_donation(faction),
             Command::DropBundle => {
-                let at = self.living_player()?.agent.position;
-                let bundle = self.put_down(0).ok_or("the player carries nothing")?;
-                self.drop_stuff(at, bundle, None);
-                Ok(())
+                self.living_player()?;
+                match self.lay_down(0) {
+                    true => Ok(()),
+                    false => Err("the player carries nothing"),
+                }
             }
             _ => Err("it is not about items"),
         }
@@ -483,8 +484,11 @@ impl World {
         let result = match &self.units[index].role {
             Role::Item { stuff } => {
                 let owner = self.units[index].agent.owner;
+                let name = stuff.name.as_deref();
                 if owner.is_some_and(|owner| owner != me) {
                     Err("the item belongs to someone else")
+                } else if name.is_some_and(|it| self.goals.keeps(it)) {
+                    Err("the mission does not let the player have it yet")
                 } else {
                     Ok(stuff.clone())
                 }

@@ -49,6 +49,13 @@ pub(super) struct Goals {
     talked_to: Vec<Arc<str>>,
     /// Which skills have been used to the end, by those with a name.
     used: Vec<(Arc<str>, SkillId)>,
+    /// Which ones somebody still has to use.
+    uses: Vec<(Arc<str>, SkillId)>,
+    /// What the player can pick up by now, and what it has had in the hands.
+    free: Vec<String>,
+    taken: Vec<Arc<str>>,
+    /// Allies who go along only while the player carries a thing.
+    followers: Vec<(String, String)>,
     /// Foes that somebody becomes after death, and when.
     rising: Vec<(Duration, Foe)>,
     /// Dead foes that come again, from when on, and how close somebody of the party has to be.
@@ -81,6 +88,19 @@ struct Walk {
 }
 
 impl Goals {
+    /// Whether this is something of the mission that the player cannot pick up yet.
+    pub fn keeps(&self, thing: &str) -> bool {
+        let things = self.mission.iter().flat_map(|it| &it.things);
+        let mut names = things.filter_map(|(_, stuff)| stuff.name.as_deref());
+        names.any(|it| it == thing) && !self.free.iter().any(|it| it == thing)
+    }
+
+    pub fn takes(&mut self, thing: Arc<str>) {
+        if !self.taken.contains(&thing) {
+            self.taken.push(thing);
+        }
+    }
+
     pub fn talks_to(&mut self, person: &Unit) {
         self.talked_to
             .extend(person.names.iter().flatten().cloned());
@@ -157,6 +177,17 @@ impl World {
             happened: vec![false; count],
             ..Goals::default()
         };
+        let Some(mission) = self.goals.mission.clone() else {
+            return;
+        };
+        for what in mission.steps.iter().flat_map(|step| &step.does) {
+            if let Do::BeginGround(skill) = what {
+                self.goals.ended_ground.push(*skill);
+            }
+        }
+        for (at, stuff) in &mission.things {
+            self.drop_stuff(*at, stuff.clone(), None);
+        }
     }
 
     pub(super) fn follow_goals(&mut self) {
@@ -196,7 +227,9 @@ impl World {
             }
         }
         self.refill();
+        self.use_skills();
         self.fly();
+        self.follow_holder();
         self.walk_ahead();
     }
 
@@ -262,6 +295,7 @@ impl World {
                 let mut used = self.goals.used.iter();
                 used.any(|(who, it)| **who == **name && it == skill)
             }
+            If::Taken(thing) => self.goals.taken.iter().any(|it| **it == **thing),
             If::Any(all) => all.iter().any(|it| self.is_true(mission, it)),
         }
     }
@@ -298,6 +332,8 @@ impl World {
                 next: self.now,
             }),
             Do::EndGround(skill) => self.goals.ended_ground.push(*skill),
+            Do::BeginGround(skill) => self.goals.ended_ground.retain(|it| it != skill),
+            Do::Free(thing) => self.goals.free.push(thing.clone()),
             Do::Refill { team, every, most } => {
                 let next = self.now + *every;
                 self.goals.refills.push(Refill {
@@ -348,23 +384,23 @@ impl World {
                 }
             }
             Do::Use { who, skill } => {
-                for index in 0..self.units.len() {
-                    let unit = &self.units[index];
-                    let mut slots = unit.skills.iter();
-                    let slot = slots.position(|slot| slot.skill.data.id == *skill);
-                    if let Some(slot) = slot.filter(|_| unit.is_up() && unit.is_called(who)) {
-                        let id = unit.id();
-                        self.units[index].stop();
-                        self.begin_cast(index, slot, id);
-                    }
-                }
+                let is_it = |(name, used): &(Arc<str>, SkillId)| **name == **who && used == skill;
+                self.goals.used.retain(|it| !is_it(it));
+                self.goals.uses.retain(|it| !is_it(it));
+                self.goals.uses.push((who.as_str().into(), *skill));
             }
             Do::GoAlong(who) => {
                 self.goals.walks.retain(|it| *it.who != **who);
+                self.goals.followers.retain(|(it, _)| it != who);
                 let Some(player) = self.units.first().map(Unit::id) else {
                     return;
                 };
                 self.stay(who, self.goes_along_with(player));
+            }
+            Do::GoAlongWith { who, thing } => {
+                self.goals.walks.retain(|it| *it.who != **who);
+                self.goals.followers.retain(|(it, _)| it != who);
+                self.goals.followers.push((who.clone(), thing.clone()));
             }
             Do::Leave(who) => self.units.retain(|it| !it.is_called(who)),
             Do::Kill(who) => {
@@ -419,6 +455,11 @@ impl World {
         for member in members.iter().take(most) {
             let count = self.units.len();
             match member {
+                Member::Foe(foe) if foe.hides => {
+                    let mut foe = (**foe).clone();
+                    foe.team = Some(name.clone());
+                    self.hide(foe);
+                }
                 Member::Foe(foe) => self.add_foe((**foe).clone()),
                 Member::Ally(ally) => {
                     let mut ally = (**ally).clone();
@@ -591,6 +632,7 @@ impl World {
     }
 
     fn set_out(&mut self, who: &str, way: &[Position], is_run: bool) {
+        self.goals.followers.retain(|(it, _)| it != who);
         self.goals.walks.retain(|it| *it.who != *who);
         self.goals.walks.push(Walk {
             who: who.into(),
@@ -608,6 +650,63 @@ impl World {
             let used = (name.clone(), skill);
             if !self.goals.used.contains(&used) {
                 self.goals.used.push(used);
+            }
+        }
+    }
+
+    /// Whoever has to use a skill does so as soon as it can, and again if it was interrupted.
+    // https://wiki.guildwars.com/wiki/Arborstone: Danika opens the last door once she can finish her spell without an interruption
+    fn use_skills(&mut self) {
+        for (who, skill) in self.goals.uses.clone() {
+            if self.goals.used.contains(&(who.clone(), skill)) {
+                self.goals.uses.retain(|it| *it != (who.clone(), skill));
+                continue;
+            }
+            for index in 0..self.units.len() {
+                let unit = &self.units[index];
+                let is_free = unit.is_up()
+                    && unit.cast.is_none()
+                    && unit.free_at <= self.now
+                    && unit.down_until <= self.now;
+                if !is_free || !unit.is_called(&who) {
+                    continue;
+                }
+                let mut slots = unit.skills.iter();
+                if let Some(slot) = slots.position(|slot| slot.skill.data.id == skill) {
+                    let id = unit.id();
+                    self.units[index].stop();
+                    self.begin_cast(index, slot, id);
+                }
+            }
+        }
+    }
+
+    // https://wiki.guildwars.com/wiki/Danika: "Danika will not follow you unless you are carrying the Urn"
+    fn follow_holder(&mut self) {
+        let Some(player) = self.units.first() else {
+            return;
+        };
+        let carried = player.bundle.as_ref().and_then(|it| it.name.clone());
+        let along = self.goes_along_with(player.id());
+        for (who, thing) in self.goals.followers.clone() {
+            let is_carried = carried.as_deref() == Some(&*thing);
+            for index in 0..self.units.len() {
+                if !self.units[index].is_called(&who) {
+                    continue;
+                }
+                let at = self.units[index].agent.position;
+                if let Role::Summoned { stays, .. } = &self.units[index].role {
+                    let is_along = matches!(stays, Stays::With(..));
+                    let new = match is_carried {
+                        true => along,
+                        false => Stays::At(at),
+                    };
+                    if is_along != is_carried
+                        && let Role::Summoned { stays, .. } = &mut self.units[index].role
+                    {
+                        *stays = new;
+                    }
+                }
             }
         }
     }

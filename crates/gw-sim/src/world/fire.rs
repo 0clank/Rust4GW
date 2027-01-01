@@ -37,20 +37,31 @@ impl World {
                 began,
             });
         }
+        if let Some(name) = &bundle.name {
+            self.goals.takes(name.clone());
+        }
         player.bundle = Some(bundle);
+        self.show_urn();
     }
 
-    /// Somebody has nothing in its hands any more. A torch burns on for a while: "The effect persists on your character when the
-    /// torch is dropped."
-    pub(super) fn put_down(&mut self, index: usize) -> Option<Stuff> {
+    /// Somebody has nothing in its hands any more, and it lies there. Returns whether it had anything. A torch burns on for a while: "The
+    /// effect persists on your character when the torch is dropped."
+    pub(super) fn lay_down(&mut self, index: usize) -> bool {
         let unit = &mut self.units[index];
-        let bundle = unit.bundle.take()?;
+        let at = unit.agent.position;
+        let Some(mut bundle) = unit.bundle.take() else {
+            return false;
+        };
         unit.agent.weapon_type = 1;
         unit.effects.retain(|it| it.skill != FLAME_STAFF);
-        Some(bundle)
+        if bundle.tool == Some(Tool::Urn) {
+            self.shield_from_urn(index, std::mem::take(&mut bundle.charge));
+        }
+        self.drop_stuff(at, bundle, None);
+        true
     }
 
-    fn has_in_hands(&self, tool: Tool) -> bool {
+    pub(super) fn has_in_hands(&self, tool: Tool) -> bool {
         let player = self.units.first();
         let bundle = player.and_then(|it| it.bundle.as_ref());
         bundle.is_some_and(|it| it.tool == Some(tool))

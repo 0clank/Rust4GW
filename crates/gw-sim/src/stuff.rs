@@ -27,6 +27,10 @@ pub struct Stuff {
     pub(crate) tool: Option<Tool>,
     /// What it becomes when it has captured a skeleton.
     pub(crate) captures: Option<Box<Stuff>>,
+    /// What a mission calls it.
+    pub(crate) name: Option<Arc<str>>,
+    /// For an urn: how much damage whoever carries it has taken since then.
+    pub(crate) charge: f32,
 }
 
 /// What a bundle is good for.
@@ -34,6 +38,7 @@ pub struct Stuff {
 pub(crate) enum Tool {
     Torch,
     FlameStaff,
+    Urn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +68,8 @@ impl Stuff {
             summons: None,
             tool: None,
             captures: None,
+            name: None,
+            charge: 0.0,
         }
     }
 
@@ -198,6 +205,19 @@ impl Stuff {
     pub fn flame_staff(mut self) -> Self {
         self.tool = Some(Tool::FlameStaff);
         self.bundle()
+    }
+
+    /// A bundle that damage to whoever carries it makes stronger. Once it is put down, it shields those who are near, and there is a new one.
+    // https://wiki.guildwars.com/wiki/Urn_of_Saint_Viktor
+    pub fn urn(mut self) -> Self {
+        self.tool = Some(Tool::Urn);
+        self.bundle()
+    }
+
+    /// What the steps of a [`crate::mission::Mission`] call it.
+    pub fn named(mut self, name: &str) -> Self {
+        self.name = Some(name.into());
+        self
     }
 
     /// Captures a nearly dead or dead skeleton near the player, and becomes this then.

@@ -490,6 +490,12 @@ impl MapAlly {
         self
     }
 
+    /// It only uses this one when a step of the mission tells it to, see [`crate::mission::Do::Use`].
+    pub fn has_for_steps(mut self, skill: SimSkill) -> Self {
+        self.is.skills.push(skill);
+        self
+    }
+
     /// It uses this skill on nobody else, although others could.
     pub fn only_for_itself(mut self, skill: SkillId) -> Self {
         let mut skills = self.is.skills.iter_mut();

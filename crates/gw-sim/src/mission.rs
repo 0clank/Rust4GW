@@ -9,6 +9,7 @@ use std::time::Duration;
 use gw_core::{DialogId, MapId, Position, SkillId};
 
 use crate::scenario::{Foe, MapAlly, Npc};
+use crate::stuff::Stuff;
 
 /// What a step waits for. Somebody is called by the own name, or by that of the team it came with.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,8 +36,10 @@ pub enum If {
     Clear(Position, f32),
     /// The player has talked to this person.
     TalkedTo(String),
-    /// One of them has used this skill, and nothing has stopped it.
+    /// One of them has used this skill since a step last told it to, and nothing has stopped it.
     HasUsed(String, SkillId),
+    /// The player has had this thing in the hands, see [`Mission::thing`].
+    Taken(String),
     /// At least one of these is true.
     Any(Vec<If>),
 }
@@ -81,6 +84,10 @@ pub enum Do {
     EndRefill(String),
     /// From now on the ground does not do this any more.
     EndGround(SkillId),
+    /// It only does this from now on, and not from the beginning.
+    BeginGround(SkillId),
+    /// The player can pick up this thing from now on, see [`Mission::thing`]. Before that nothing happens when it tries to.
+    Free(String),
     /// It flies straight from place to place with this speed, over walls and gates, and does nothing else meanwhile. Then it is on this
     /// plane.
     Fly {
@@ -105,13 +112,19 @@ pub enum Do {
     },
     /// Foes with [`Foe::heeds_nobody`] notice others from now on.
     Wake(String),
-    /// Somebody uses one of the own skills on itself, such as a person who opens a door: see [`Npc::skill`] and [`If::HasUsed`].
+    /// Somebody uses one of the own skills on itself, such as a person who opens a door: see [`Npc::skill`] and [`If::HasUsed`]. An ally
+    /// who is interrupted does it again.
     Use {
         who: String,
         skill: SkillId,
     },
     /// An ally goes along with the party from now on.
     GoAlong(String),
+    /// From now on an ally goes along with the player only while this one carries the thing. Otherwise it stays where it is.
+    GoAlongWith {
+        who: String,
+        thing: String,
+    },
     /// They are gone, without having died.
     Leave(String),
     /// They die where they are.
@@ -208,6 +221,8 @@ pub struct Mission {
     pub(crate) joining: Option<Joining>,
     pub(crate) allies_follow: Option<(f32, f32)>,
     pub(crate) leads_to: Option<MapId>,
+    /// What lies there from the beginning.
+    pub(crate) things: Vec<(Position, Stuff)>,
 }
 
 impl Mission {
@@ -223,6 +238,12 @@ impl Mission {
 
     pub fn step(mut self, step: Step) -> Self {
         self.steps.push(step);
+        self
+    }
+
+    /// Something with a name lies there, and the player cannot pick it up before a step [frees](Do::Free) it.
+    pub fn thing(mut self, at: Position, stuff: Stuff) -> Self {
+        self.things.push((at, stuff));
         self
     }
 

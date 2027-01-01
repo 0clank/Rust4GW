@@ -71,7 +71,7 @@ impl World {
         }
         // https://wiki.guildwars.com/wiki/Bundle: another set takes the place of what is carried
         self.drop_item(0);
-        self.put_down(0);
+        self.lay_down(0);
         self.units[0].take_arms(wanted, now);
         self.change_most(0);
         if let Some(set) = WeaponSet::new(wanted as u8 + 1) {

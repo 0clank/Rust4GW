@@ -1265,3 +1265,214 @@ fn a_foe_that_came_again_gives_no_experience_and_no_items() {
     assert_eq!(living(&sim, "essences"), 0);
     assert_eq!(given(), first);
 }
+
+const URN: &str = "the urn";
+
+fn urn_at(x: f32) -> (Position, Stuff) {
+    (at(x), Stuff::new(ModelId(6104)).urn().named(URN))
+}
+
+fn pick_up(sim: &Sim) {
+    let agents = sim.agents().unwrap();
+    let urn = agents.iter().find(|it| it.kind == AgentKind::Item).unwrap();
+    session(sim).send(Command::PickUp(urn.id)).unwrap();
+    wait(sim, 3.0);
+}
+
+fn holds(sim: &Sim) -> bool {
+    sim.world(|world| world.player().unwrap().weapon_type == 0)
+}
+
+fn has(sim: &Sim, skill: u32) -> bool {
+    let effects = sim.effects(Member::Player).unwrap();
+    effects.iter().any(|it| it.skill == SkillId(skill))
+}
+
+/// https://wiki.guildwars.com/wiki/Arborstone: "the five groups of Wardens must first be defeated", and
+/// https://wiki.guildwars.com/wiki/Danika: "Danika will not follow you unless you are carrying the Urn"
+#[test]
+fn an_ally_follows_whoever_carries_the_urn_and_nobody_has_it_too_early() {
+    let (place, urn) = urn_at(100.0);
+    let (thing, who) = (text(URN), text("Togo"));
+    let mission = Mission::new()
+        .thing(place, urn)
+        .step(
+            Step::new("free")
+                .needs(If::Dead(text("Wardens")))
+                .does(Do::Free(thing.clone())),
+        )
+        .step(
+            Step::new("taken")
+                .needs(If::Taken(thing.clone()))
+                .does(Do::GoAlongWith { who, thing }),
+        );
+    let sim = start(
+        field(mission)
+            .foe(foe(9_000.0).of_team("Wardens"))
+            .ally(togo(300.0)),
+    );
+    let is_at = |x: f32| {
+        let togo = called(&sim, "Togo")[0].position;
+        assert!(togo.distance_to(at(x)) <= 300.0, "{togo:?}");
+    };
+    pick_up(&sim);
+    assert!(!holds(&sim));
+    kill_all(&sim, "Wardens");
+    wait(&sim, 1.0);
+    walk(&sim, 2_000.0, 8.0);
+    is_at(300.0);
+    walk(&sim, 100.0, 8.0);
+    pick_up(&sim);
+    assert!(holds(&sim));
+    assert!(when(&sim, &Happened::Step(text("taken"))).is_some());
+    walk(&sim, 2_000.0, 10.0);
+    is_at(2_000.0);
+    session(&sim).send(Command::DropBundle).unwrap();
+    wait(&sim, 1.0);
+    walk(&sim, 4_000.0, 10.0);
+    is_at(2_000.0);
+    // Another one lies where it was put down
+    walk(&sim, 2_000.0, 10.0);
+    pick_up(&sim);
+    walk(&sim, 4_000.0, 10.0);
+    is_at(4_000.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Shield_of_Saint_Viktor: 160 points at the second level, and heroes have no part of it. So the player
+/// and the ally beside it have 80 each. A recording shows a new level after each 100 points of damage.
+#[test]
+fn damage_makes_the_shield_of_the_urn_stronger() {
+    let hurt = Deed::new(Does::Damage(100, None), To::Own);
+    let hurts = SimSkill::new(1, Effect::Nothing)
+        .activation(ms(250))
+        .recharge(ms(0))
+        .energy(0)
+        .does(SkillKind::Other, Aim::Own, [hurt]);
+    let (place, urn) = urn_at(100.0);
+    let player = Character::new()
+        .health(1_000)
+        .fighter(fighter(0))
+        .skill(hurts);
+    let map = Map::explorable(HERE, at(0.0)).mission(Mission::new().leads_to(AFTER));
+    let map = map.item(place, urn).ally(togo(200.0));
+    let hero = Character::new().health(1_000).fighter(fighter(0));
+    let sim = Scenario::new(map)
+        .player(player)
+        .hero(HeroId(1), hero)
+        .start();
+    let hurt = || {
+        let slot = SkillSlot::new(1).unwrap();
+        session(&sim)
+            .send(Command::UseSkill { slot, target: None })
+            .unwrap();
+        wait(&sim, 1.0);
+    };
+    let health = || {
+        sim.world(|world| world.player().unwrap().health * 1_000.0)
+            .round()
+    };
+    pick_up(&sim);
+    assert!(has(&sim, 1107));
+    hurt();
+    assert_eq!(health(), 900.0);
+    assert!(has(&sim, 1108) && !has(&sim, 1107));
+    session(&sim).send(Command::DropBundle).unwrap();
+    wait(&sim, 0.5);
+    assert!(!has(&sim, 1108));
+    hurt();
+    assert_eq!(health(), 880.0);
+    // The new one begins at the first level
+    pick_up(&sim);
+    assert!(has(&sim, 1107));
+}
+
+/// https://wiki.guildwars.com/wiki/Arborstone: "If I'm interrupted, the spell won't work"
+#[test]
+fn an_ally_opens_a_door_again_and_begins_anew_if_it_is_interrupted() {
+    let who = || text("Togo");
+    const BLOOD: SkillId = SkillId(1175);
+    let opens = SimSkill::real(BLOOD, 0, Effect::Nothing).unwrap();
+    let uses = |name: &str, after| {
+        Step::new(name).needs(If::Passed(ms(after))).does(Do::Use {
+            who: who(),
+            skill: BLOOD,
+        })
+    };
+    let opened = |name: &str, begun: &str| {
+        Step::new(name)
+            .needs(If::Happened(text(begun)))
+            .needs(If::HasUsed(who(), BLOOD))
+    };
+    let mission = Mission::new()
+        .step(uses("the first", 5_000))
+        .step(opened("the first is open", "the first"))
+        .step(uses("the second", 30_000))
+        .step(opened("the second is open", "the second"));
+    // From 33 to 36 s it stops everybody who uses a skill there
+    let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Holder);
+    let rubble = SkillId(1103);
+    let falls = GroundEffect::new(rubble, GroundFor::All)
+        .leaves(Stay::new(ms(1_500)).on(When::EachSecond, stops))
+        .ends_outside()
+        .circle(at(0.0), 1_000.0);
+    let mission = mission
+        .step(
+            Step::new("it falls")
+                .needs(If::Passed(ms(33_000)))
+                .does(Do::BeginGround(rubble)),
+        )
+        .step(
+            Step::new("it ends")
+                .needs(If::Passed(ms(36_000)))
+                .does(Do::EndGround(rubble)),
+        );
+    let map = field(mission).ally(togo(300.0).has_for_steps(opens));
+    let sim = start(map.ground_effect(falls));
+    let step = |name: &str| when(&sim, &Happened::Step(text(name)));
+    // Nothing tells it to before
+    wait(&sim, 4.0);
+    assert_eq!(called(&sim, "Togo")[0].skill, None);
+    wait(&sim, 12.0);
+    let took = step("the first is open").unwrap() - step("the first").unwrap();
+    assert!((10.0..=10.2).contains(&took), "{took}");
+    wait(&sim, 28.0);
+    assert_eq!(step("the second is open"), None);
+    wait(&sim, 5.0);
+    assert!(step("the second is open").is_some());
+}
+
+/// In a recording of Arborstone statues woke up where the party had passed before without meeting any
+#[test]
+fn a_team_that_comes_can_hide_until_the_party_is_near() {
+    let comes = Step::new("they come")
+        .needs(If::Passed(ms(5_000)))
+        .does(Do::Come(text("statues")));
+    let mission = Mission::new()
+        .step(comes)
+        .foe("statues", foe(2_500.0).hides());
+    let sim = start(field(mission));
+    wait(&sim, 10.0);
+    assert!(called(&sim, "statues").is_empty());
+    walk(&sim, 1_700.0, 12.0);
+    assert_eq!(living(&sim, "statues"), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Cathedral_Collapse: it only begins once the urn is picked up
+#[test]
+fn a_mission_can_begin_what_the_ground_does() {
+    let rubble = SkillId(1103);
+    let loses = Deed::new(Does::LoseHealth(15), To::Holder);
+    let stay = Stay::new(ms(2_000)).on(When::EachSecond, loses);
+    let falls = GroundEffect::new(rubble, GroundFor::All)
+        .leaves(stay)
+        .circle(at(0.0), 500.0);
+    let begins = Step::new("on")
+        .needs(If::Passed(ms(5_000)))
+        .does(Do::BeginGround(rubble));
+    let sim = start(field(Mission::new().step(begins)).ground_effect(falls));
+    let health = || sim.world(|world| world.player().unwrap().health);
+    wait(&sim, 4.5);
+    assert_eq!(health(), 1.0);
+    wait(&sim, 4.0);
+    assert!(health() < 1.0);
+}
