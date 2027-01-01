@@ -20,6 +20,7 @@ mod farms;
 mod few_effects;
 pub mod fight;
 mod film;
+mod fingerprint;
 mod gear;
 mod ground;
 mod journey;
@@ -82,6 +83,7 @@ use gw_sim::{
 
 use builds::Skills;
 use camps::Camp;
+use fingerprint::Fingerprint;
 use gear::{Gear, Wearer};
 use journey::Journey;
 use team::Team;
@@ -320,6 +322,8 @@ pub struct Options {
     harmless: bool,
     /// The bot does not know where recordings show foes, as on a map that nobody has recorded.
     is_new: bool,
+    /// Tells one number for everything that happens in each run, see [`fingerprint`].
+    fingerprint: bool,
 }
 
 impl Options {
@@ -340,6 +344,7 @@ impl Options {
             normal: false,
             harmless: false,
             is_new: false,
+            fingerprint: false,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -380,6 +385,10 @@ impl Options {
             }
             if argument == "--new-map" {
                 options.is_new = true;
+                continue;
+            }
+            if argument == "--fingerprint" {
+                options.fingerprint = true;
                 continue;
             }
             if argument == "--with" {
@@ -542,11 +551,15 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         });
         let filmed = options.film.then(|| film::watch(&sim, journey.clone()));
         let stuck = Cell::new(0);
+        let fingerprint = options.fingerprint.then(|| Fingerprint::watch(&sim));
         let session = Session::new(&sim, Control::new(), 1, |event| {
             if let Event::Message { text, .. } = &event
                 && text.starts_with("Stuck at")
             {
                 stuck.set(stuck.get() + 1);
+            }
+            if let (Event::Message { text, .. }, Some(fingerprint)) = (&event, &fingerprint) {
+                fingerprint.says(text);
             }
             match (&event, &watched, &seen) {
                 (Event::Step { number, .. }, Some((sums, _)), _) => {
@@ -575,6 +588,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         let count = sim.world(|world| journey.count(world));
         (run.left, run.hidden) = (count.left as u32, count.hidden as u32);
+        run.fingerprint = fingerprint.as_ref().map(|it| it.read(&sim));
         let error = ended.err().map(|error| error.to_string());
         if let Some((sums, all)) = &watched {
             let effects = maps.iter().flat_map(|map| &map.effects);
@@ -605,6 +619,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         if let Some(error) = error {
             let _ = writeln!(out, "  It ended with: {error}");
+        }
+        if let Some(fingerprint) = run.fingerprint {
+            let _ = writeln!(out, "  Fingerprint: {fingerprint:016x}");
         }
         runs.push(run);
     }
@@ -735,6 +752,8 @@ struct Run {
     dealt: BTreeMap<u32, f32>,
     /// By the party, by foes or by allies.
     skills: BTreeMap<(&'static str, SkillId), u32>,
+    /// See [`fingerprint`].
+    fingerprint: Option<u64>,
 }
 
 impl Run {
@@ -858,6 +877,7 @@ impl Run {
             lost: None,
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
+            fingerprint: None,
         }
     }
 }

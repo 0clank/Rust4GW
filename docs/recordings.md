@@ -299,6 +299,8 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 `--normal` plays in normal mode, see `missions.md`.
+`--fingerprint` tells a number for each run that is only the same if everything that happened is: every hit, skill and place of everybody, and
+what the bot says. After a change that only makes the simulation faster, it has to be as before for all maps.
 
 To compare how two versions of the bot walk, `--harmless` lets foes die at the first hit and hurt nobody, so that luck in fights does not
 count. The summary has the time, the length of the way, and how often the player got stuck. `--new-map` does not tell the bot where

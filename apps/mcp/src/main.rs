@@ -44,7 +44,7 @@ mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--with NAME]
              [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--normal]
-             [--harmless] [--new-map] [--json] [--film]
+             [--harmless] [--new-map] [--json] [--film] [--fingerprint]
 mcp playable
 mcp simulated [N]
 
@@ -94,7 +94,8 @@ mcp simulated [N]
                skills, as sweeps of Python bots do. --stone gives the player summoning stones of a kind, such as
                LEGIONNAIRE_SUMMONING_CRYSTAL. --party takes a party with everything it wears and has eaten from a JSON file,
                as the build editor in tools/website writes them. --json prints statistics of each run, one line each, for
-               a program, and with --film also where everybody was all the time, to show the run in 3D. MAP as for way
+               a program, and with --film also where everybody was all the time, to show the run in 3D.
+               --fingerprint tells a number for each run that is only the same if everything that happened is. MAP as for way
   playable     shows which maps, missions and farms can be simulated, with their foes in both modes: one line of JSON each, for a program
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
