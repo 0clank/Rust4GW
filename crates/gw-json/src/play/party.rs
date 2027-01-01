@@ -1,14 +1,29 @@
 //! Who plays: the character, its build, its heroes and its title, before a run begins.
 
 use gw_api::builds::{fits, load_build};
+use gw_api::henchmen::hire;
 use gw_api::orders::{change_weapon_set, show_title};
-use gw_api::teams::{HeroPlan, Place, add_hero, check_party_size, party_limit, set_up_heroes};
+use gw_api::teams::{
+    HeroPlan, Place, add_hero, check_party_size, party_limit, set_up_heroes, set_up_party,
+};
 use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Session, WeaponSet};
 use gw_engine::gather;
 
 use super::{READ_LIMIT, read};
 use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
 use crate::teams::Teams;
+
+/// Which henchmen are wanted, the most important first. In a small party a healer and damage from afar help the most.
+// https://wiki.guildwars.com/wiki/Henchman tells only who there is
+const HENCHMEN: [Profession; 7] = [
+    Profession::Monk,
+    Profession::Ritualist,
+    Profession::Elementalist,
+    Profession::Monk,
+    Profession::Necromancer,
+    Profession::Mesmer,
+    Profession::Warrior,
+];
 
 /// What a bot file and the user say about the party.
 #[derive(Clone, Debug, Default)]
@@ -19,6 +34,8 @@ pub(crate) struct PartyPlan {
     teams: Teams,
     /// Characters on other clients. If there are any, they are the party.
     followers: Vec<String>,
+    /// Henchmen fill up the team of the user.
+    henchmen: bool,
 }
 
 /// Where the heroes really are that a bot names by their place in its file.
@@ -62,6 +79,7 @@ impl PartyPlan {
             title: bot.title,
             teams,
             followers: Vec::new(),
+            henchmen: false,
         }
     }
 
@@ -76,6 +94,10 @@ impl PartyPlan {
 
     pub fn with_followers(self, followers: Vec<String>) -> Self {
         Self { followers, ..self }
+    }
+
+    pub fn with_henchmen(self, henchmen: bool) -> Self {
+        Self { henchmen, ..self }
     }
 
     /// Fails if the bot is not for the profession of the character.
@@ -291,6 +313,9 @@ impl PartyPlan {
             limit = limit.min(usize::from(size));
         }
         let Some(team) = self.teams.for_party(limit) else {
+            if self.henchmen {
+                return hire(session, limit, &HENCHMEN).map(|_| ());
+            }
             session.warn("You have no team of your own yet: the party stays as it is");
             return Ok(());
         };
@@ -303,7 +328,10 @@ impl PartyPlan {
         }
         self.make_room_for_needed(&mut plans, limit.saturating_sub(1));
         // What is missing was said already
-        set_up_heroes(session, &plans).map(|_| ())
+        match self.henchmen {
+            true => set_up_party(session, &plans, limit, &HENCHMEN).map(|_| ()),
+            false => set_up_heroes(session, &plans).map(|_| ()),
+        }
     }
 }
 

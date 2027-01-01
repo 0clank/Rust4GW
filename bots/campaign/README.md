@@ -38,6 +38,11 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
   Champion's Dawn and A Land of Heroes, which are up to the player.
 - The choices are those of one way through the story: in Nightfall that of the Master of Whispers, where there are two.
 
+## The party
+
+The heroes of your own team for the size of the outpost come first. Where they leave places, henchmen of the outpost fill the party, first a
+Monk, a Ritualist and an Elementalist. That is so for the missions too. Without a team the party stays as it is, and henchmen join it.
+
 ## Written steps
 
 A step can also be written by hand: the file says what to do and the bot finds the way, fighting the foes it meets.

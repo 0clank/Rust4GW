@@ -232,7 +232,8 @@ impl CampaignBot {
             return Err(mistakes);
         }
         let party = PartyPlan::of_user(choices.user.teams.clone())
-            .with_followers(choices.user.followers.clone());
+            .with_followers(choices.user.followers.clone())
+            .with_henchmen(true);
         Ok(Self {
             campaign,
             contents,
@@ -297,6 +298,7 @@ fn load(
             let choices = Choices {
                 mode: Difficulty::Normal,
                 variant: None,
+                henchmen: true,
                 ..choices.clone()
             };
             LoadedPlay::Bot(Box::new(JsonBot::new(&file, choices)?))

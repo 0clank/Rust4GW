@@ -209,8 +209,8 @@ impl Stage<'_> {
         };
         self.places = step.team.set_up(session)?;
         let party = self.read("reading the party", || session.party())?;
-        if party.heroes.is_empty() {
-            session.warn("There are no heroes in the party: make a team, or add them yourself");
+        if party.size() == 1 {
+            session.warn("The player is alone: make a team, or add heroes yourself");
         }
         Ok(())
     }

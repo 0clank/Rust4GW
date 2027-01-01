@@ -689,6 +689,37 @@ fn a_hero_that_a_quest_asks_for_comes_along() {
 }
 
 #[test]
+fn henchmen_take_the_places_that_heroes_leave_open() {
+    let one = |profession| Character::new().professions(profession, None);
+    let steps = Folder::new("henchmen", &[("0001_EotN_All_First", &[EXIT])]);
+    let mission = Folder::new("henchmen-bot", &[])
+        .and("0001_EotN_All_First", BY_BOT)
+        .and_mission(&[EXIT]);
+    for folder in [steps, mission] {
+        let gate = gate()
+            .party_limit(4)
+            .henchman("Lukas", one(Profession::Warrior))
+            .henchman("Mhenlo", one(Profession::Monk))
+            .henchman("Cynn", one(Profession::Elementalist));
+        let norgu = HeroId(1);
+        let sim = Scenario::new(gate)
+            .map(town())
+            .map(field())
+            .player(one(Profession::Mesmer))
+            .hero(norgu, one(Profession::Mesmer))
+            .start();
+        assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+        let party = sim.party().unwrap();
+        // The hero that was there already stays
+        assert_eq!(party.heroes.len(), 1);
+        // Nobody is a Ritualist here, who would come before the Elementalist
+        let is_there = |one| party.henchmen.iter().any(|it| it.profession == Some(one));
+        assert_eq!(party.henchmen.len(), 2);
+        assert!(is_there(Profession::Monk) && is_there(Profession::Elementalist));
+    }
+}
+
+#[test]
 fn stop_ends_the_campaign_and_keeps_the_place() {
     let folder = Folder::new(
         "stop",

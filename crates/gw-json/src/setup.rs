@@ -43,6 +43,8 @@ pub struct Choices {
     pub own_team: bool,
     /// Characters on other clients of the user, which follow this one. If there are any, they are invited instead of heroes.
     pub followers: Vec<String>,
+    /// Henchmen take the places that the user's own team leaves open. Campaigns always have it on.
+    pub henchmen: bool,
     /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
     pub loot_file: String,
     /// Which items are picked up.
@@ -115,6 +117,7 @@ impl Choices {
             teams: Teams::default(),
             own_team: false,
             followers: Vec::new(),
+            henchmen: false,
             loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
             items: ItemChoices::default(),
@@ -214,7 +217,8 @@ impl Setup {
             known_foes: choices.known_foes,
             party: PartyPlan::new(bot, choices.teams)
                 .with_team_of_user(choices.own_team && OwnTeam::of(bot) == OwnTeam::Possible)
-                .with_followers(choices.followers),
+                .with_followers(choices.followers)
+                .with_henchmen(choices.henchmen),
         }
     }
 
