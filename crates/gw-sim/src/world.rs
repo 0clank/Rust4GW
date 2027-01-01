@@ -45,8 +45,8 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
-    Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, Result, SkillId,
-    Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
+    Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, QuestId, Result,
+    SkillId, Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
 use crate::fight::{Condition, Dice, Laid, Pending, SecondStrike};
@@ -467,6 +467,8 @@ pub struct World {
     talking_to: Option<AgentId>,
     talk: talk::Talk,
     quests: Vec<Quest>,
+    active_quest: Option<QuestId>,
+    quest_markers: Vec<(QuestId, MapId, Position)>,
 
     hard_mode: bool,
     /// Death penalty and morale of the party on the way to the next map.
@@ -995,6 +997,8 @@ impl World {
             talking_to: None,
             talk: talk::Talk::default(),
             quests: Vec::new(),
+            active_quest: None,
+            quest_markers: Vec::new(),
             hard_mode: scenario.hard_mode,
             tolls: Vec::new(),
             spear_waits: false,
@@ -1243,6 +1247,7 @@ impl World {
         self.defeated = false;
         self.killed = 0;
         self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
+        self.show_marker();
         if self.map.instance == Instance::Outpost {
             self.outpost = Some(self.place);
             self.change_henchmen();

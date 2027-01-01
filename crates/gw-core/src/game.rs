@@ -125,6 +125,9 @@ pub trait Game: Send {
         Ok(self.quest_log()?.iter().map(|quest| quest.id).collect())
     }
 
+    /// The one whose marker is shown on the map.
+    fn active_quest(&self) -> Result<Option<QuestId>>;
+
     /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
     fn dialog(&self) -> Result<Option<DialogWindow>>;
 

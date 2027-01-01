@@ -69,6 +69,7 @@ reads! {
     cinematic() -> Result<bool>;
     quest_log() -> Result<Vec<crate::Quest>>;
     quests() -> Result<Vec<crate::QuestId>>;
+    active_quest() -> Result<Option<crate::QuestId>>;
     dialog() -> Result<Option<crate::DialogWindow>>;
     bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;
     item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;

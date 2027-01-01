@@ -5,6 +5,7 @@
 
 mod action;
 mod farm;
+mod marker;
 pub(crate) mod party;
 pub(crate) mod stage;
 pub(crate) mod step;

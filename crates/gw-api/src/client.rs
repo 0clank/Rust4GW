@@ -8,8 +8,8 @@ use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
     Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
-    Member, ModelId, Named, Party, Position, Quest, Quote, Result, ShopEvent, ShopKind, ShopNews,
-    Skill, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
+    Member, ModelId, Named, Party, Position, Quest, QuestId, Quote, Result, ShopEvent, ShopKind,
+    ShopNews, Skill, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
@@ -511,6 +511,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn quest_log(&self) -> Result<Vec<Quest>> {
         self.read_quests()
+    }
+
+    fn active_quest(&self) -> Result<Option<QuestId>> {
+        self.read_active_quest()
     }
 
     fn dialog(&self) -> Result<Option<DialogWindow>> {

@@ -9,12 +9,13 @@ use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
-    Action, ActionKind, Behaviour, Expect, Faction, Fight, Heal, HeroTarget, Heroes, SkillTarget,
+    Action, ActionKind, Behaviour, Expect, Faction, Fight, Heal, HeroTarget, Heroes, Marker,
+    SkillTarget,
 };
 
 /// In both kinds of file.
-// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES. `walk_to` and `kneel` are new
-const COMMON: [&str; 21] = [
+// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES. `walk_to`, `kneel` and `quest` are new
+const COMMON: [&str; 22] = [
     "route",
     "run",
     "exit",
@@ -31,6 +32,7 @@ const COMMON: [&str; 21] = [
     "follow",
     "walk_to",
     "kneel",
+    "quest",
     "skill",
     "bear",
     "blast",
@@ -59,6 +61,8 @@ const ONLY_IN_BOTS: [&str; 20] = [
     "buy",
     "resign",
 ];
+/// Those whose place can be where the game points to for a quest.
+const WITH_MARKER: [&str; 3] = ["route", "talk", "hold"];
 
 pub const FACTIONS: [(&str, Faction); 2] =
     [("luxon", Faction::Luxon), ("kurzick", Faction::Kurzick)];
@@ -114,8 +118,18 @@ impl Reader<'_> {
             let place = format!("{}.optional", fields.place);
             self.report(&place, "is not possible for an action that spends gold");
         }
+        let marker = match WITH_MARKER.contains(&&*name) {
+            true => self.maybe(&mut fields, "marker", Self::quest),
+            false => None,
+        };
+        let marker = marker.map(|quest| Marker {
+            quest,
+            is_only_place: ["at", "points"]
+                .iter()
+                .all(|key| !fields.left.contains_key(*key)),
+        });
         // First the fields of the action itself: some of them have the name of a field for fighting
-        let kind = self.kind(&name, &mut fields, is_bot);
+        let kind = self.kind(&name, &mut fields, is_bot, marker.is_some());
         let fight = fight(self, &mut fields);
         self.finish(fields);
         Some(Action {
@@ -123,6 +137,7 @@ impl Reader<'_> {
             optional: optional.unwrap_or(false),
             here,
             fight,
+            marker,
             kind: kind?,
         })
     }
@@ -158,7 +173,13 @@ impl Reader<'_> {
 
     /// Reads all fields before looking at any, so that all mistakes are found.
     // CampaignStory.au3: CampaignStoryActionProblem has the fields that are needed, and the function of each action the defaults
-    fn kind(&mut self, name: &str, fields: &mut Fields, is_bot: bool) -> Option<ActionKind> {
+    fn kind(
+        &mut self,
+        name: &str,
+        fields: &mut Fields,
+        is_bot: bool,
+        has_marker: bool,
+    ) -> Option<ActionKind> {
         let timeout = |r: &mut Self, fields: &mut Fields, default| {
             r.maybe(fields, "seconds", Self::seconds)
                 .unwrap_or(Duration::from_secs(default))
@@ -170,7 +191,12 @@ impl Reader<'_> {
         Some(match name {
             // CampaignStoryRoute
             "route" => {
-                let points = self.need(fields, "points", Self::points);
+                let points = match has_marker {
+                    true => self
+                        .maybe(fields, "points", Self::points)
+                        .or(Some(Vec::new())),
+                    false => self.need(fields, "points", Self::points),
+                };
                 let clear = self.maybe(fields, "clear", Self::distance);
                 // The model of an item, or like in any action whether to pick up items
                 let is_model = fields
@@ -228,11 +254,9 @@ impl Reader<'_> {
             },
             // CampaignStoryTalk
             "talk" => {
-                if !["at", "model", "name"]
-                    .iter()
-                    .any(|key| fields.left.contains_key(*key))
-                {
-                    self.report(&fields.place, "needs `at`, `model` or `name`");
+                let who = ["at", "model", "name"];
+                if !has_marker && !who.iter().any(|key| fields.left.contains_key(*key)) {
+                    self.report(&fields.place, "needs `at`, `model`, `name` or `marker`");
                 }
                 let dialogs = self.maybe(fields, "dialogs", |r, node| r.list(node, Self::answer));
                 let skip_if_done = only_in_bots(self, fields, "skip_if_done");
@@ -307,7 +331,12 @@ impl Reader<'_> {
             },
             // CampaignStoryAction
             "hold" => {
-                let at = self.need(fields, "at", Self::point);
+                let at = match has_marker {
+                    true => self
+                        .maybe(fields, "at", Self::point)
+                        .or(Some(Position::default())),
+                    false => self.need(fields, "at", Self::point),
+                };
                 let radius = self.maybe(fields, "radius", Self::distance);
                 let timeout = timeout(self, fields, 600);
                 // 0 is the default in the original
@@ -376,6 +405,16 @@ impl Reader<'_> {
                     .unwrap_or(Heroes::All),
             },
             "kneel" => ActionKind::Kneel,
+            "quest" => {
+                let quest = self.need(fields, "quest", Self::quest);
+                let radius = self.maybe(fields, "radius", Self::distance);
+                let timeout = timeout(self, fields, 900);
+                ActionKind::Quest {
+                    quest: quest?,
+                    radius: radius.unwrap_or(range::SPIRIT),
+                    timeout,
+                }
+            }
             // CampaignStoryFollow, and CampaignStoryFindNPC for `at`
             "follow" => {
                 let model = self.need(fields, "model", Self::model);

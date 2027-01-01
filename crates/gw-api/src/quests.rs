@@ -1,13 +1,16 @@
 //! The quest log, and what the NPC offers that the player talks to.
 
+use std::time::Duration;
+
 use gw_core::{
-    AgentId, Command, DialogAnswers, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId,
-    Result, Session,
+    AgentId, Command, DialogAnswers, DialogId, DialogOffer, DialogWindow, Error, Position, Quest,
+    QuestId, Result, Session,
 };
 use gw_memory::Memory;
 use gw_memory::inject::{DialogPart, DialogText};
 
 use crate::GameClient;
+use crate::builds::comes_true;
 use crate::client::{MemoryResult, unreadable};
 use crate::inventory::send_until;
 use crate::wait::read_patiently;
@@ -15,6 +18,7 @@ use crate::wait::read_patiently;
 // GWA2_Assembly.au3: $QUEST_STRUCT_TEMPLATE, GWA2.au3: GetQuestByID
 const QUEST_SIZE: u32 = 0x34;
 const QUEST_STATE: u32 = 0x4;
+const QUEST_MARKER: u32 = 0x18;
 /// More than the game has quests, so a longer log is none.
 const MOST_QUESTS: u32 = 2_000;
 
@@ -34,14 +38,30 @@ impl<M: Memory> GameClient<M> {
             let list = self.read_chain(&[0, 0x18, 0x2C, 0x52C])?;
             let quests = (0..count).map(|index| {
                 let quest = list + QUEST_SIZE * index;
+                let place = |offset| {
+                    let bits = self.memory.read_u32(quest + QUEST_MARKER + offset)?;
+                    Ok::<_, gw_memory::MemoryError>(f32::from_bits(bits))
+                };
+                let marker = Position::new(place(0)?, place(4)?);
                 Ok(Quest {
                     id: QuestId(self.memory.read_u32(quest)?),
                     state: self.memory.read_u32(quest + QUEST_STATE)?,
+                    // Infinity stands for none
+                    marker: Some(marker).filter(|at| at.x.is_finite() && at.y.is_finite()),
                 })
             });
             quests.collect()
         };
         read().map_err(failed)
+    }
+
+    // Not in the original. Right before the log, as in the public headers of GWCA that Py4GW_Reforged_Native has:
+    // include/GW/context/world.h, active_quest_id
+    pub(crate) fn read_active_quest(&self) -> Result<Option<QuestId>> {
+        self.check_loaded()?;
+        let quest = self.read_chain(&[0, 0x18, 0x2C, 0x528]);
+        let quest = quest.map_err(unreadable("the active quest"))?;
+        Ok(Some(QuestId(quest)).filter(|quest| quest.0 != 0))
     }
 
     /// `None` as with [`Self::read_dialog`].
@@ -201,6 +221,29 @@ pub fn find_quest(session: &Session, quest: QuestId) -> Result<Option<Quest>> {
     Ok(log.into_iter().find(|one| one.id == quest))
 }
 
+/// The game sends the marker a moment after the quest was made the active one.
+const MARKER_LIMIT: Duration = Duration::from_secs(3);
+
+/// Where the game points to on this map, to go on with a quest: to whoever or whatever it is about, or to the exit that leads there.
+/// `None` if it points nowhere, or if the quest is not in the log. Makes it the active quest, because the game does not send the markers
+/// of others.
+pub fn quest_marker(session: &Session, quest: QuestId) -> Result<Option<Position>> {
+    if find_quest(session, quest)?.is_none() {
+        return Ok(None);
+    }
+    let is_active = || Ok(session.active_quest()? == Some(quest));
+    let marker = || Ok(find_quest(session, quest)?.and_then(|quest| quest.marker));
+    if !read_patiently(session, is_active)? {
+        let before = marker()?;
+        let command = Command::SetActiveQuest(quest);
+        send_until(session, "choosing the active quest", &command, is_active)?;
+        // The one of another map may still be there
+        comes_true(session, MARKER_LIMIT, || Ok(marker()? != before))?;
+    }
+    comes_true(session, MARKER_LIMIT, || Ok(marker()?.is_some()))?;
+    marker()
+}
+
 fn is_in_log(session: &Session, quest: QuestId) -> Result<bool> {
     Ok(session.quests()?.contains(&quest))
 }
@@ -287,6 +330,56 @@ mod tests {
 
         game.set(FakeGame::WORLD + 0x534, u32::MAX);
         assert!(game.client().quests().unwrap_err().is_passing());
+    }
+
+    #[test]
+    fn the_log_has_the_active_quest_and_where_to_go() {
+        let game = FakeGame::new();
+        assert_eq!(game.client().active_quest(), Ok(None));
+        let words = |words: &[u32]| -> Vec<u8> {
+            words.iter().flat_map(|word| word.to_le_bytes()).collect()
+        };
+        let mut log = vec![0; 2 * 0x34];
+        log[0..4].copy_from_slice(&0x33Eu32.to_le_bytes());
+        let place = [(-1_500.0f32).to_bits(), 2_250.5f32.to_bits()];
+        log[0x18..0x20].copy_from_slice(&words(&place));
+        log[0x34..0x38].copy_from_slice(&0x2A7u32.to_le_bytes());
+        log[0x4C..0x54].copy_from_slice(&words(&[f32::INFINITY.to_bits(); 2]));
+        game.add(0x9_0000, &log);
+        game.set(FakeGame::WORLD + 0x528, 0x2A7);
+        game.set(FakeGame::WORLD + 0x52C, 0x9_0000);
+        game.set(FakeGame::WORLD + 0x534, 2);
+        assert_eq!(game.client().active_quest(), Ok(Some(QuestId(0x2A7))));
+        let log = game.client().quest_log().unwrap();
+        let markers: Vec<_> = log.iter().map(|quest| quest.marker).collect();
+        assert_eq!(markers, [Some(Position::new(-1_500.0, 2_250.5)), None]);
+    }
+
+    #[test]
+    fn the_marker_of_a_quest_that_is_not_active_is_asked_for() {
+        let (here, there) = (Position::new(700.0, 0.0), Position::new(0.0, 900.0));
+        for lost in [0, 1] {
+            let sim = with_npc();
+            let session = play(&sim);
+            assert_eq!(quest_marker(&session, QUEST), Ok(None));
+            sim.world(|world| {
+                world.take_quest(QUEST);
+                world.mark_quest(QUEST, MapId(1), here);
+            });
+            // Whatever was taken last is the active one
+            assert_eq!(quest_marker(&session, QUEST), Ok(Some(here)));
+            assert_eq!(asked(&sim, Command::SetActiveQuest(QUEST)), 0);
+            sim.world(|world| {
+                world.take_quest(QuestId(5));
+                world.mark_quest(QUEST, MapId(1), there);
+                world.lose_next(lost);
+            });
+            assert_eq!(quest_marker(&session, QUEST), Ok(Some(there)));
+            let sent = asked(&sim, Command::SetActiveQuest(QUEST));
+            assert_eq!(sent, 1 + lost as usize);
+            // On another map
+            assert_eq!(quest_marker(&session, QuestId(5)), Ok(None));
+        }
     }
 
     #[test]

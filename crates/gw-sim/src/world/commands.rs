@@ -159,6 +159,12 @@ impl World {
                 }
                 self.end_quest(quest);
             }
+            Command::SetActiveQuest(quest) => {
+                if !self.quests().contains(&quest) {
+                    return Err("the quest is not in the log");
+                }
+                self.make_active(quest);
+            }
             Command::FlagHero { hero, at } => {
                 if !explorable {
                     return Err("only possible in explorable areas");

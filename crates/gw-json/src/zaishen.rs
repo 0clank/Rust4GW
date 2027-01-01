@@ -610,6 +610,7 @@ fn vanquish_in(clears: &Bot, area: MapId, outpost: MapId) -> Bot {
         optional: false,
         here: None,
         fight: clears.fight,
+        marker: None,
         kind: ActionKind::WalkTo { map: area },
     };
     let mut actions = actions.clone();

@@ -123,6 +123,73 @@ fn an_abandoned_quest_is_gone_and_one_that_is_not_there_is_no_mistake() {
     assert_eq!(count(&sim, is_abandon), 1);
 }
 
+/// The game points to these places, one after the other: each time that foes come near, it goes on to the next one.
+#[test]
+fn a_quest_is_followed_from_marker_to_marker_until_it_is_done() {
+    let (first, second) = (at(1_500.0, 0.0), at(1_500.0, 2_500.0));
+    let foe = |at: Position| Foe::at(at.x + 600.0, at.y).health(200);
+    let field = field().foe(foe(first)).foe(foe(second));
+    let npc = Npc::at(1_500.0, 2_600.0).answer(REWARD, |world| world.end_quest(QUEST));
+    let sim = Scenario::new(gate())
+        .map(field.npc(npc))
+        .player(Character::new().damage(200))
+        .start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, GATE, at(500.0, 0.0));
+        world.mark_quest(QUEST, FIELD, first);
+        // Another quest was taken after it
+        world.take_quest(QuestId(5));
+        world.after(ms(60_000), move |world| {
+            world.mark_quest(QUEST, FIELD, second)
+        });
+        world.after(ms(120_000), move |world| world.finish_quest(QUEST));
+    });
+    let actions = [
+        EXIT,
+        r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 300}"#,
+        r#"{"do": "talk", "marker": "LOST_TREASURE_OF_KING_HUNDAR", "dialogs": [{"reward": "LOST_TREASURE_OF_KING_HUNDAR"}]}"#,
+    ];
+    assert_eq!(play(&bot(&actions), &sim).result, Ok(()));
+    assert!(sim.now() > ms(120_000));
+    assert_eq!(sim.world(|world| world.foes().len()), 0);
+    assert_eq!(sim.world(|world| world.quests()), [QuestId(5)]);
+}
+
+#[test]
+fn a_quest_that_does_not_go_on_or_is_not_there_is_an_error() {
+    let quest = r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 120}"#;
+    for is_there in [false, true] {
+        let sim = Scenario::new(gate()).map(field()).start();
+        if is_there {
+            sim.world(|world| world.take_quest(QUEST));
+        }
+        let played = play(&bot(&[EXIT, quest]), &sim);
+        let why = match is_there {
+            true => "is not done after 2 minutes",
+            false => "is not in the quest log",
+        };
+        assert!(played.error().contains(why), "{}", played.error());
+    }
+}
+
+#[test]
+fn without_a_marker_the_place_in_the_file_counts() {
+    let talk = |place: &str| {
+        format!(
+            r#"{{"do": "talk", {place} "marker": "LOST_TREASURE_OF_KING_HUNDAR", "dialogs": ["0x838201"]}}"#
+        )
+    };
+    let sim = || {
+        let npc = |x| Npc::at(x, 300.0).answer(TAKE, |world| world.take_quest(QUEST));
+        Scenario::new(gate().npc(npc(300.0))).start()
+    };
+    let with_place = talk(r#""at": [300, 300],"#);
+    assert_eq!(play(&bot(&[&with_place]), &sim()).result, Ok(()));
+    let played = play(&bot(&[&talk("")]), &sim());
+    assert!(played.error().contains("points to no place"));
+}
+
 #[test]
 fn the_chest_at_the_end_gives_what_the_user_wants() {
     const OTHER: ModelId = ModelId(1);

@@ -6,6 +6,7 @@ use super::code::Handlers;
 
 // GWA2_Headers.au3
 const QUEST_ABANDON: u32 = 0x11;
+const QUEST_SET_ACTIVE: u32 = 0x14;
 const HERO_BEHAVIOR: u32 = 0x15;
 const HERO_SKILL_TOGGLE: u32 = 0x19;
 const HERO_FLAG_SINGLE: u32 = 0x1A;
@@ -172,6 +173,8 @@ impl Entry {
             Command::Dialog(answer) => packet(0x8, DIALOG_SEND, &[answer.0]),
             // GWA2.au3: AbandonQuest
             Command::AbandonQuest(quest) => packet(0x8, QUEST_ABANDON, &[quest.0]),
+            // GWA2_Headers.au3: HEADER_QUEST_SET_ACTIVE
+            Command::SetActiveQuest(quest) => packet(0x8, QUEST_SET_ACTIVE, &[quest.0]),
             // GWA2.au3: CommandHero and CancelHero
             Command::FlagHero { hero: index, at } => {
                 let agent = hero(index)?;

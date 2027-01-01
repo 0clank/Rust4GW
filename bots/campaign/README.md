@@ -130,6 +130,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `drop` | Drop what is carried | |
 | `wait` | Wait, fighting back | `seconds` |
 | `hold` | Stay around a point and kill the foes near it | `at`, `radius`, `seconds`; `quiet`: done after this many seconds without foes |
+| `quest` | Go where the green marker of a quest points to and kill the foes there, again and again, until the quest has its reward. Exits that it points to are taken, so the next action can be in the next map | `quest`; `radius`: foes this close to the marker are killed; `seconds`: 900 if left out |
 | `flag`, `unflag` | Flag heroes, all or some | `at`, `heroes` |
 | `kneel` | Kneel where the player stands, for quests that wait for it | |
 | `follow` | Follow an NPC until near a point | `model`, `until`, `radius`, `range`, `seconds` |
@@ -137,3 +138,7 @@ step is complete, under the name of the step. Move it here to play the recording
 
 Keys for every action: `note` (shown in the console), `optional` (true: the step goes on when it fails), and `here` (a map ID:
 when the character is in that map as the step starts, it starts with this action).
+
+`route`, `talk` and `hold` can have `marker` too: the name of a quest. Their place is then where the game points to for this quest, at the
+moment the action begins. It is for places that nobody has recorded, and for people who do not always stand in the same place. Without
+`at` or `points` the action fails if there is no marker, with them that place is the one to go to then.

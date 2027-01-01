@@ -318,7 +318,17 @@ pub struct Action {
     pub here: Option<MapId>,
     /// The defaults of the file with the changes of this action.
     pub fight: Fight,
+    /// The place of a route, a talk or a hold is where the game points to for a quest.
+    pub marker: Option<Marker>,
     pub kind: ActionKind,
+}
+
+/// Where the game points to, to go on with a quest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Marker {
+    pub quest: QuestId,
+    /// The file has no other place for the action. Otherwise that one counts if the game points nowhere.
+    pub is_only_place: bool,
 }
 
 /// What to do. Fights in it go by [`Action::fight`].
@@ -412,6 +422,13 @@ pub enum ActionKind {
     Unflag { heroes: Heroes },
     /// Kneel where the player stands. Some quests wait for it.
     Kneel,
+    /// Go where the game points to for a quest and kill the foes there, again and again, until its reward can be had.
+    Quest {
+        quest: QuestId,
+        /// Foes this close to the marker are killed.
+        radius: f32,
+        timeout: Duration,
+    },
     /// Follow an NPC until near a point.
     Follow {
         model: ModelId,
@@ -569,6 +586,7 @@ impl ActionKind {
             Self::Flag { .. } => "flag",
             Self::Unflag { .. } => "unflag",
             Self::Kneel => "kneel",
+            Self::Quest { .. } => "quest",
             Self::Follow { .. } => "follow",
             Self::Skill { .. } => "skill",
             Self::Bear { .. } => "bear",

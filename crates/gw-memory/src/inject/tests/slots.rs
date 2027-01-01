@@ -46,6 +46,7 @@ fn packets() {
     check_packet(&Command::DropBuff(BuffId(0x1234)), 0x8, 0x29, &[0x1234]);
     // QUEST_MISSING_DAUGHTER is 457
     check_packet(&Command::AbandonQuest(QuestId(457)), 0x8, 0x11, &[0x1C9]);
+    check_packet(&Command::SetActiveQuest(QuestId(457)), 0x8, 0x14, &[0x1C9]);
     check_packet(&Command::ReturnToOutpost, 0x4, 0xA7, &[]);
     check_packet(&Command::SkipCinematic, 0x4, 0x63, &[]);
     let mode = Command::SetDifficulty;

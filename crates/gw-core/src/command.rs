@@ -31,6 +31,8 @@ pub enum Command {
     Dialog(DialogId),
     /// Take a quest out of the log, wherever the player is.
     AbandonQuest(QuestId),
+    /// Make a quest of the log the active one, whose marker the game shows.
+    SetActiveQuest(QuestId),
     /// Send a hero to a point, or call it back with `None`.
     FlagHero {
         hero: HeroIndex,

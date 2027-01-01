@@ -46,6 +46,8 @@ impl MapAhead {
 impl Stage<'_> {
     pub fn act(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
+        let at_marker = self.at_marker(action)?;
+        let action = at_marker.as_ref().unwrap_or(action);
         self.set_looting(&action.fight);
         match &action.kind {
             ActionKind::Route {
@@ -128,6 +130,14 @@ impl Stage<'_> {
                 return walker.pick_up_item(session, item, limit, &options);
             }
             ActionKind::LootAll { rounds } => return self.loot_all(*rounds),
+            ActionKind::Quest {
+                quest,
+                radius,
+                timeout,
+            } => {
+                let limit = self.at_most(*timeout);
+                return self.go_on_with_quest(*quest, *radius, limit, &action.fight);
+            }
             ActionKind::Drop => {
                 drop_bundle(session)?;
                 session.sleep_about(Duration::from_secs(1))?;

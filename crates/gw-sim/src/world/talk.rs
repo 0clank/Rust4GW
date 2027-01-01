@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use gw_core::{
-    AgentId, DialogAnswers, DialogId, DialogOffer, DialogWindow, ItemId, Named, Quest, QuestId,
-    Result, ShopEvent, ShopKind, ShopNews,
+    AgentId, DialogAnswers, DialogId, DialogOffer, DialogWindow, ItemId, MapId, Named, Position,
+    Quest, QuestId, Result, ShopEvent, ShopKind, ShopNews,
 };
 
 use super::{Value, World};
@@ -27,12 +27,41 @@ pub(super) struct Talk {
 
 /// For the scenario and for tests.
 impl World {
-    /// The player gets a quest.
+    /// The player gets a quest, which is the active one then.
     pub fn take_quest(&mut self, quest: QuestId) {
         if !self.quests().contains(&quest) {
-            let state = Quest::ACTIVE;
-            self.quests.push(Quest { id: quest, state });
+            self.quests.push(Quest {
+                id: quest,
+                state: Quest::ACTIVE,
+                marker: None,
+            });
+            self.make_active(quest);
         }
+    }
+
+    /// From now on the marker of the quest is here on this map, whether the quest is in the log or not.
+    pub fn mark_quest(&mut self, quest: QuestId, map: MapId, at: Position) {
+        self.quest_markers
+            .retain(|(other, on, _)| (*other, *on) != (quest, map));
+        self.quest_markers.push((quest, map, at));
+        self.show_marker();
+    }
+
+    /// The game only keeps the marker of the active quest right.
+    pub(super) fn show_marker(&mut self) {
+        let here = self.maps[self.place].id;
+        for quest in &mut self.quests {
+            if Some(quest.id) == self.active_quest {
+                let mut markers = self.quest_markers.iter();
+                let marker = markers.find(|(of, map, _)| (*of, *map) == (quest.id, here));
+                quest.marker = marker.map(|(_, _, at)| *at);
+            }
+        }
+    }
+
+    pub(super) fn make_active(&mut self, quest: QuestId) {
+        self.active_quest = Some(quest);
+        self.show_marker();
     }
 
     /// Everything for the quest is done, and its reward can be had.
@@ -45,6 +74,7 @@ impl World {
     /// The quest leaves the log, as after its reward.
     pub fn end_quest(&mut self, quest: QuestId) {
         self.quests.retain(|one| one.id != quest);
+        self.active_quest = self.active_quest.filter(|active| *active != quest);
     }
 
     pub fn quests(&self) -> Vec<QuestId> {
@@ -177,6 +207,12 @@ impl World {
         self.check(Value::Quests)?;
         self.check_loaded(None)?;
         Ok(self.quests.clone())
+    }
+
+    pub(crate) fn read_active_quest(&self) -> Result<Option<QuestId>> {
+        self.check(Value::Quests)?;
+        self.check_loaded(None)?;
+        Ok(self.active_quest)
     }
 
     pub(crate) fn read_dialog(&self) -> Result<Option<DialogWindow>> {
