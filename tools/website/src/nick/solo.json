@@ -1,4 +1,9 @@
 {
+ "Amber Chunk": [
+  {"map":236,"outpost":251,"profession":"elementalist","name":"Ride the Lightning Dagger Spammer","page":"Build:E/A Dagger Spammer","steps":[[[11507,15602]],[[8494,15889]],[[7787,15842],[7075,14880]],[[5102,15299]]],"runs":20,"lived":20,"foes":19.7,"seconds":102},
+  {"map":236,"outpost":251,"profession":"ranger","name":"Anniversary Beastmaster Tactics Pet Hybrid","page":"Build:R/W Anniversary Beastmaster","steps":[[[11507,15602]],[[8494,15889]],[[7787,15842],[7075,14880]],[[5102,15299]]],"runs":20,"lived":20,"foes":20.2,"seconds":115},
+  {"map":236,"outpost":251,"profession":"mesmer","name":"Energy Surge","page":"Build:Me/any PvE Energy Surge","steps":[[[11507,15602]],[[8494,15889]],[[7787,15842],[7075,14880]]],"runs":20,"lived":20,"foes":17.5,"seconds":101}
+ ],
  "Azure Crest": [
   {"map":202,"outpost":234,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[15574,-237],[16294,603],[16414,1803],[16114,2583],[16011,2744]]],"runs":20,"lived":17,"foes":3,"seconds":79},
   {"map":203,"outpost":297,"profession":"warrior","name":"Seven Weapons Stance Daggers","page":"Build:W/A Seven Weapons Stance Daggers","steps":[[[-6771,-14153],[-4551,-13553],[-4652,-9266]]],"runs":20,"lived":17,"foes":2,"seconds":48},
@@ -8,6 +13,21 @@
   {"map":237,"outpost":213,"profession":"ranger","name":"Beast Master","page":"Build:R/any PvE Beast Master","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]],[[3071,-15990],[2771,-16470],[1451,-17490],[1031,-17370],[-227,-16059]]],"runs":20,"lived":19,"foes":19,"seconds":171},
   {"map":237,"outpost":213,"profession":"elementalist","name":"Searing Flames","page":"Build:E/any Searing Flames","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]],[[3071,-15990],[2771,-16470],[1451,-17490],[1031,-17370],[-227,-16059]]],"runs":20,"lived":20,"foes":19,"seconds":192},
   {"map":237,"outpost":213,"profession":"necromancer","name":"Order of Undeath","page":"Build:N/any Order of Undeath","steps":[[[16871,-21570],[16751,-20790],[15671,-19590],[12791,-18150],[10751,-16770],[10270,-16902]],[[8591,-15630],[8644,-14827]],[[7871,-16590],[7140,-16890]],[[6431,-16590],[2568,-16701]],[[3131,-15930],[3016,-14058]]],"runs":20,"lived":16,"foes":16,"seconds":163}
+ ],
+ "Bone Charm (trophy)": [
+  {"map":202,"outpost":234,"profession":"ritualist","name":"Spirit Spammer","page":"Build:Rt/any Spirit Spammer","steps":[[[13594,-1557],[10954,-1197],[10049,-800]]],"runs":20,"lived":19,"foes":4,"seconds":53},
+  {"map":202,"outpost":234,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[13594,-1557],[10954,-1197],[10049,-800]]],"runs":20,"lived":19,"foes":4,"seconds":72},
+  {"map":202,"outpost":234,"profession":"mesmer","name":"Ineptitude","page":"Build:Me/E Ineptitude","steps":[[[13594,-1557],[10954,-1197],[10049,-800]]],"runs":20,"lived":19,"foes":4,"seconds":111}
+ ],
+ "Copper Crimson Skull Coin": [
+  {"map":238,"outpost":214,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[6791,14670],[7091,13590],[7271,11790],[7211,9330],[4271,9570],[3611,10050],[371,10230],[-2598,9170]],[[-4671,9783]],[[-3889,9390],[-3709,8670],[-3478,6658]],[[-3589,5670],[-3930,5081]]],"runs":20,"lived":20,"foes":15,"seconds":124},
+  {"map":238,"outpost":214,"profession":"elementalist","name":"Elemental Attunement Fire Magic","page":"Build:E/any Elemental Attunement Fire Magic","steps":[[[6791,14670],[7091,13590],[7271,11790],[7211,9330],[4271,9570],[3611,10050],[371,10230],[-2598,9170]],[[-4671,9783]],[[-3889,9390],[-3709,8670],[-3478,6658]],[[-3589,5670],[-3930,5081]]],"runs":20,"lived":20,"foes":15,"seconds":131},
+  {"map":238,"outpost":214,"profession":"mesmer","name":"Enchanter's Conundrum","page":"Build:Me/E Enchanter's Conundrum","steps":[[[6791,14670],[7091,13590],[7271,11790],[7211,9330],[4271,9570],[3611,10050],[371,10230],[-2598,9170]],[[-4671,9783]],[[-3889,9390],[-3709,8670],[-3478,6658]]],"runs":20,"lived":20,"foes":13.4,"seconds":127}
+ ],
+ "Dragon Root": [
+  {"map":211,"outpost":348,"profession":"monk","name":"Assassin's Promise Support","page":"Build:Mo/A Assassin's Promise Support","steps":[[[-16590,-8855],[-16030,-8877]],[[-13290,-7355],[-13523,-6977]]],"runs":20,"lived":17,"foes":4,"seconds":73},
+  {"map":211,"outpost":348,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[-16590,-8855],[-16030,-8877]],[[-13290,-7355],[-13523,-6977]]],"runs":20,"lived":20,"foes":3.9,"seconds":74},
+  {"map":211,"outpost":348,"profession":"ritualist","name":"Spirit Spammer","page":"Build:Rt/any Spirit Spammer","steps":[[[-18210,-7895],[-17970,-6635],[-18330,-5975],[-18639,-6015]],[[-14070,-6455],[-13523,-6977]]],"runs":20,"lived":18,"foes":4.1,"seconds":103}
  ],
  "Dredge Incisor": [
   {"map":210,"outpost":388,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[15558,21558],[14598,21678],[14118,21858],[13218,21738],[12558,21258],[12318,20898],[10544,17308]]],"runs":20,"lived":17,"foes":4,"seconds":63},
@@ -19,17 +39,67 @@
   {"map":238,"outpost":249,"profession":"elementalist","name":"Ride the Lightning Dagger Spammer","page":"Build:E/A Dagger Spammer","steps":[[[-5209,-7590],[-6889,-3390],[-6589,-2670],[-6949,-330],[-7369,-30],[-8281,348]],[[-9428,-653]],[[-9889,-810],[-10369,-570],[-11329,-330],[-12289,-450],[-13060,-1310]],[[-14149,-390],[-14888,-312]],[[-10609,-450],[-10129,-690],[-9589,-810],[-8329,450],[-8209,1650],[-7369,2010],[-6289,2190],[-5629,2370],[-781,2487]],[[611,2670],[2190,2177]]],"runs":20,"lived":20,"foes":8.5,"seconds":171},
   {"map":238,"outpost":249,"profession":"assassin","name":"Shadow Theft Dagger Spammer","page":"Build:A/any Dagger Spammer","steps":[[[-5209,-7590],[-6889,-3390],[-6589,-2670],[-6949,-330],[-7369,-30],[-8281,348]],[[-9428,-653]],[[-9889,-810],[-10369,-570],[-11329,-330],[-12289,-450],[-13060,-1310]],[[-14149,-390],[-14888,-312]],[[-10609,-450],[-10129,-690],[-9589,-810],[-8329,450],[-8209,1650],[-7369,2010],[-6289,2190],[-5629,2370],[-781,2487]],[[611,2670],[2190,2177]]],"runs":20,"lived":20,"foes":8.8,"seconds":179}
  ],
+ "Forgotten Trinket Box": [
+  {"map":245,"outpost":251,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[-16797,-2003],[-16197,-2483],[-15357,-2663],[-13797,-2363],[-13737,-2063],[-13737,-683],[-12957,-443]],[[-13137,-323],[-13137,1117],[-13030,1241]],[[-12297,1297],[-11637,1897],[-11397,2197],[-11757,2677],[-12237,3097],[-12782,3168]]],"runs":20,"lived":20,"foes":10.9,"seconds":118},
+  {"map":245,"outpost":251,"profession":"elementalist","name":"Searing Flames SQ (BiP)","page":"Build:E/any Searing Flames","steps":[[[-16797,-2003],[-16197,-2483],[-15357,-2663],[-13797,-2363],[-13737,-2063],[-13737,-683],[-12957,-443]],[[-13137,-323],[-13137,1117],[-13030,1241]]],"runs":20,"lived":19,"foes":7.4,"seconds":77},
+  {"map":245,"outpost":251,"profession":"mesmer","name":"Enchanter's Conundrum","page":"Build:Me/E Enchanter's Conundrum","steps":[[[-16797,-2003],[-16197,-2483],[-15357,-2663],[-13797,-2363],[-13737,-2063],[-13737,-683],[-12957,-443]],[[-13137,-323],[-13137,1117],[-13030,1241]],[[-12297,1297],[-11637,1897],[-11397,2197],[-11757,2677],[-12237,3097],[-12782,3168]],[[-13917,4057],[-14457,4897],[-15297,4837],[-15297,4297],[-14517,3577],[-14517,2857],[-14937,2437],[-16376,2381]]],"runs":20,"lived":19,"foes":15,"seconds":189}
+ ],
+ "Gold Crimson Skull Coin": [
+  {"map":238,"outpost":214,"profession":"elementalist","name":"Elemental Attunement Fire Magic","page":"Build:E/any Elemental Attunement Fire Magic","steps":[[[6791,14670],[7091,13590],[7271,11790],[7211,9330],[4271,9570],[3611,10050],[371,10230],[-4671,9783]],[[-3889,9390],[-3709,8670],[-3478,6658]]],"runs":20,"lived":20,"foes":2.8,"seconds":118},
+  {"map":236,"outpost":251,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[12227,15362],[11687,13862],[11387,5042],[11927,4082],[13067,2642],[13127,2282],[15227,602],[15527,-418],[15005,-2016]],[[13480,-5095]],[[11867,-4198],[10307,-5338],[9767,-5458],[8567,-6658],[8687,-7018],[9947,-7978],[10247,-8698],[10067,-11758],[11387,-12478],[11627,-12658],[11586,-12728]],[[11507,-12418],[10187,-11878],[9008,-10980]],[[8567,-11278],[6527,-11218],[5613,-11636]],[[4667,-13618],[4623,-14707]]],"runs":20,"lived":20,"foes":7,"seconds":326},
+  {"map":238,"outpost":214,"profession":"mesmer","name":"Energy Surge","page":"Build:Me/any PvE Energy Surge","steps":[[[6791,14670],[7091,13590],[7271,11790],[7211,9330],[4271,9570],[3611,10050],[371,10230],[-4671,9783]],[[-3889,9390],[-3709,8670],[-3478,6658]]],"runs":20,"lived":20,"foes":2.9,"seconds":126}
+ ],
  "Guardian Moss": [
   {"map":211,"outpost":219,"profession":"mesmer","name":"Psychic Instability Orders","page":"Build:Me/N Lyssa's Aura Orders","steps":[[[22230,1825],[21683,4260]]],"runs":20,"lived":20,"foes":1,"seconds":54},
   {"map":211,"outpost":219,"profession":"elementalist","name":"EA Air Magic","page":"Build:E/any EA Air Magic","steps":[[[22230,1825],[21683,4260]]],"runs":20,"lived":19,"foes":1,"seconds":65}
+ ],
+ "Jade Bracelet": [
+  {"map":239,"outpost":303,"profession":"ranger","name":"Together as One Daggers","page":"Build:R/A Together as One Daggers","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":20,"foes":4.6,"seconds":30},
+  {"map":239,"outpost":303,"profession":"necromancer","name":"Self-KD necromancer","page":"Build:Any/W Self-KD","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":20,"foes":4.7,"seconds":34},
+  {"map":239,"outpost":303,"profession":"mesmer","name":"Ineptitude","page":"Build:Me/E Ineptitude","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":17,"foes":4,"seconds":36}
+ ],
+ "Jadeite Shard": [
+  {"map":239,"outpost":303,"profession":"ranger","name":"Together as One Daggers","page":"Build:R/A Together as One Daggers","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":20,"foes":4.6,"seconds":30},
+  {"map":239,"outpost":303,"profession":"necromancer","name":"Self-KD necromancer","page":"Build:Any/W Self-KD","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":20,"foes":4.7,"seconds":34},
+  {"map":239,"outpost":303,"profession":"mesmer","name":"Ineptitude","page":"Build:Me/E Ineptitude","steps":[[[10175,14313],[8555,14133],[7818,14529]]],"runs":20,"lived":17,"foes":4,"seconds":36}
+ ],
+ "Keen Oni Talon": [
+  {"map":196,"outpost":250,"profession":"ranger","name":"Together as One Daggers","page":"Build:R/A Together as One Daggers","steps":[[[8658,-12280],[8178,-10960],[7878,-10600],[7098,-10780],[5252,-13027]]],"runs":20,"lived":19,"foes":0.9,"seconds":28},
+  {"map":196,"outpost":250,"profession":"elementalist","name":"Star Burst Dagger Spammer","page":"Build:E/A Dagger Spammer","steps":[[[8658,-12280],[8178,-10960],[7878,-10600],[7098,-10780],[5252,-13027]]],"runs":20,"lived":19,"foes":0.9,"seconds":29},
+  {"map":196,"outpost":250,"profession":"warrior","name":"Cleave","page":"Build:W/any Cleave","steps":[[[8658,-12280],[8178,-10960],[7878,-10600],[7098,-10780],[5252,-13027]]],"runs":20,"lived":19,"foes":0.8,"seconds":31}
  ],
  "Mantid Pincer": [
   {"map":313,"outpost":250,"profession":"elementalist","name":"EA Air Magic","page":"Build:E/any EA Air Magic","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]]],"runs":20,"lived":20,"foes":21.3,"seconds":96},
   {"map":313,"outpost":250,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]],[[8624,11784]],[[8476,12342],[7923,13322]]],"runs":20,"lived":20,"foes":26.5,"seconds":133},
   {"map":313,"outpost":250,"profession":"necromancer","name":"Order of Undeath","page":"Build:N/any Order of Undeath","steps":[[[13306,12812]],[[12136,12042],[11656,11901]],[[9683,10800]],[[8039,9763]]],"runs":20,"lived":20,"foes":20.9,"seconds":110}
  ],
+ "Moon Shell": [
+  {"map":202,"outpost":234,"profession":"ranger","name":"Anniversary Beastmaster","page":"Build:R/W Anniversary Beastmaster","steps":[[[15574,-237],[16294,603],[16414,1803],[16114,2583],[15940,2734]]],"runs":20,"lived":17,"foes":1,"seconds":79}
+ ],
+ "Naga Hide": [
+  {"map":238,"outpost":249,"profession":"elementalist","name":"Ride the Lightning Dagger Spammer","page":"Build:E/A Dagger Spammer","steps":[[[-4677,-8819]],[[-4240,-6755]],[[-7549,-4890],[-7671,-5024]],[[-9109,-4650],[-10394,-4927]],[[-12829,-5670],[-12899,-5746]]],"runs":20,"lived":20,"foes":13.9,"seconds":80},
+  {"map":238,"outpost":249,"profession":"dervish","name":"Ebon Dust Aura","page":"Build:D/A Ebon Dust Aura","steps":[[[-4677,-8819]],[[-4240,-6755]],[[-7549,-4890],[-7671,-5024]],[[-9109,-4650],[-10394,-4927]],[[-12829,-5670],[-12899,-5746]]],"runs":20,"lived":20,"foes":13.5,"seconds":77},
+  {"map":238,"outpost":249,"profession":"warrior","name":"Warrior's Endurance Hammer","page":"Build:W/any Warrior's Endurance Hammer","steps":[[[-4677,-8819]],[[-4240,-6755]],[[-7549,-4890],[-7671,-5024]],[[-9109,-4650],[-10394,-4927]],[[-12829,-5670],[-12899,-5746]]],"runs":20,"lived":20,"foes":13.6,"seconds":86}
+ ],
+ "Naga Skin": [
+  {"map":198,"outpost":391,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[-6644,-7779],[-5444,-7539],[-3988,-6105]]],"runs":20,"lived":16,"foes":0.8,"seconds":81}
+ ],
  "Plague Idol": [
   {"map":239,"outpost":303,"profession":"monk","name":"Zealous Benediction","page":"Build:Mo/any PvE Boon Prot","steps":[[[10535,13953],[10655,13353],[11255,12393],[11915,11613],[11915,11073],[12095,10953],[13295,11133],[13355,11193],[13355,11313],[13475,11433],[14255,11373],[14915,10053],[14675,8793],[14560,8548]],[[14892,6770]]],"runs":20,"lived":18,"foes":6.8,"seconds":878}
+ ],
+ "Putrid Cyst": [
+  {"map":211,"outpost":220,"profession":"mesmer","name":"Assassin's Promise","page":"Build:Me/A Assassin's Promise","steps":[[[15930,15865],[15090,14785],[13890,14065],[13170,13825],[13110,13825],[13050,13885],[12482,14464]]],"runs":20,"lived":16,"foes":5.9,"seconds":72},
+  {"map":211,"outpost":220,"profession":"necromancer","name":"Assassin's Promise Death Magic","page":"Build:N/A Assassin's Promise Death Magic","steps":[[[15930,15865],[15090,14785],[13890,14065],[13170,13825],[13110,13825],[13050,13885],[12482,14464]]],"runs":20,"lived":20,"foes":6,"seconds":71},
+  {"map":211,"outpost":220,"profession":"elementalist","name":"Assassin's Promise","page":"Build:E/A Assassin's Promise","steps":[[[15930,15865],[15090,14785],[13890,14065],[13170,13825],[13110,13825],[13050,13885],[12482,14464]]],"runs":20,"lived":19,"foes":6,"seconds":71}
+ ],
+ "Rot Wallow Tusk": [
+  {"map":211,"outpost":219,"profession":"mesmer","name":"Psychic Instability Orders","page":"Build:Me/N Lyssa's Aura Orders","steps":[[[21302,4139]]],"runs":20,"lived":19,"foes":2,"seconds":55},
+  {"map":211,"outpost":219,"profession":"ritualist","name":"Spirit Spammer","page":"Build:Rt/any Spirit Spammer","steps":[[[21302,4139]]],"runs":20,"lived":19,"foes":2,"seconds":52}
+ ],
+ "Spiritwood Plank": [
+  {"map":211,"outpost":348,"profession":"monk","name":"Assassin's Promise Support","page":"Build:Mo/A Assassin's Promise Support","steps":[[[-16590,-8855],[-16030,-8877]],[[-13290,-7355],[-13523,-6977]]],"runs":20,"lived":17,"foes":4,"seconds":73},
+  {"map":211,"outpost":348,"profession":"ranger","name":"Together as One Bow Spam","page":"Build:R/any Together as One Bow Spam","steps":[[[-16590,-8855],[-16030,-8877]],[[-13290,-7355],[-13523,-6977]]],"runs":20,"lived":20,"foes":3.9,"seconds":74},
+  {"map":211,"outpost":348,"profession":"ritualist","name":"Spirit Spammer","page":"Build:Rt/any Spirit Spammer","steps":[[[-18210,-7895],[-17970,-6635],[-18330,-5975],[-18639,-6015]],[[-14070,-6455],[-13523,-6977]]],"runs":20,"lived":18,"foes":4.1,"seconds":103}
  ],
  "Stolen Supplies": [
   {"map":196,"outpost":250,"profession":"dervish","name":"Earth Prayers Teardown Scythe","page":"Build:D/any General Teardown Scythe","steps":[[[8838,-12340],[8298,-11200],[8418,-8320],[8587,-7275]],[[7765,-4714]]],"runs":20,"lived":17,"foes":7,"seconds":77},
