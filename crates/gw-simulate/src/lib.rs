@@ -1376,10 +1376,11 @@ impl<'a> Loader<'a> {
         let from = |map: MapId| connections::exits(id).find(|exit| exit.to == map);
         let from = self.comes_from.and_then(from);
         let arrive = arrive.or(from.map(comes_in));
-        let arrive =
-            arrive.or_else(|| portals::best_way_in(&entrances, &foes, &walkable, &portals, &doors));
+        let mut reach = portals::Reach::new(&walkable, &portals, &doors);
+        let arrive = arrive.or_else(|| portals::best_way_in(&entrances, &foes, &mut reach));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
-        let shrines = shrines::of_map(known.collect(), &entrances, start, &walkable, &doors);
+        let known: Vec<_> = known.collect();
+        let shrines = shrines::of_map(&known, &entrances, start, &walkable, &mut reach);
         let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
         if let Some(it) = world::heights(self.home, id.0, self.is_mission)? {

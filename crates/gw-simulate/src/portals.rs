@@ -56,31 +56,53 @@ pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {
     portals
 }
 
-/// The way in from which the bot gets to most of the foes, and the first of those that are equally good. Behind some there is only a
-/// small part of the map: the ground can go on behind an exit, up to one of the map next to it, and the bot stays away from exits.
-pub fn best_way_in(
-    ways: &[Position],
-    foes: &[Position],
-    ground: &Walkable,
-    portals: &[Portal],
-    closed: &[u32],
-) -> Option<Position> {
-    let mut walkable = ground.clone();
-    let exits = portals.iter().flat_map(|it| [it.at, it.begins]);
-    walkable.exits = Some(exits.collect());
-    let mut map = WalkMap::new(&walkable);
-    map.set_closed_planes(closed);
-    let mut gets_to = |way: &Position| {
-        // Who comes in begins too close to the exit, and walks away from it first
+/// What the bot gets to on a map: nothing behind an exit or a closed door. The ground can go on behind an exit, up to one of the
+/// map next to it, and the bot stays away from exits.
+pub struct Reach {
+    map: WalkMap,
+    /// So many squares around a place that is beside an exit the ground is looked for that is open.
+    around: u32,
+}
+
+impl Reach {
+    pub fn new(ground: &Walkable, portals: &[Portal], closed: &[u32]) -> Self {
+        let mut walkable = ground.clone();
+        let exits = portals.iter().flat_map(|it| [it.at, it.begins]);
+        walkable.exits = Some(exits.collect());
+        let mut map = WalkMap::new(&walkable);
+        map.set_closed_planes(closed);
         let around = (COMES_IN / map.square_size()) as u32;
-        map.open_way_out(*way, None, around);
-        let Some(start) = map.nearest_walkable(*way, None, around) else {
-            return 0;
-        };
-        let search = map.search_from(start);
-        let foes = foes.iter();
-        let cells = foes.filter_map(|at| map.nearest_walkable(*at, None, BESIDE_FOE));
-        cells.filter(|cell| search.is_reached(*cell)).count()
+        Self { map, around }
+    }
+
+    /// Whether the bot gets from a place to those that are at most so many squares from the ground. Nowhere if the place is not
+    /// on the ground.
+    fn gets_from(&mut self, place: Position, beside: u32) -> impl Fn(Position) -> bool + '_ {
+        // Who comes in begins too close to the exit, and walks away from it first
+        self.map.open_way_out(place, None, self.around);
+        let map = &self.map;
+        let start = map.nearest_walkable(place, None, self.around);
+        let search = start.map(|start| map.search_from(start));
+        move |to| {
+            let cell = map.nearest_walkable(to, None, beside);
+            let search = search.as_ref();
+            cell.is_some_and(|cell| search.is_some_and(|it| it.is_reached(cell)))
+        }
+    }
+
+    /// Those of some places beside the ground or an exit that the bot gets to.
+    pub fn of(&mut self, places: &[Position], start: Position) -> Vec<Position> {
+        let gets_to = self.gets_from(start, self.around);
+        places.iter().copied().filter(|to| gets_to(*to)).collect()
+    }
+}
+
+/// The way in from which the bot gets to most of the foes, and the first of those that are equally good. Behind some there is only a
+/// small part of the map.
+pub fn best_way_in(ways: &[Position], foes: &[Position], reach: &mut Reach) -> Option<Position> {
+    let mut gets_to = |way: &Position| {
+        let gets_to = reach.gets_from(*way, BESIDE_FOE);
+        foes.iter().filter(|foe| gets_to(**foe)).count()
     };
     let ways = ways.iter().rev().map(|way| (gets_to(way), *way));
     ways.max_by_key(|(foes, _)| *foes).map(|(_, way)| way)
@@ -117,7 +139,7 @@ pub fn behind(portals: &[Portal], simulated: &[MapId], scenario: Scenario) -> Sc
 /// Where a party stands that comes in through this exit: in the middle of the ground around it, on the side of the map. The exit
 /// itself if no ground is there.
 pub fn comes_in(exit: Position, ground: &Walkable) -> Position {
-    let pieces = reached(ground, &[], exit);
+    let pieces = reached(ground, exit);
     let pieces: Vec<_> = pieces.iter().map(|it| &ground.trapezoids[*it]).collect();
     let around: Vec<_> = (0..DIRECTIONS)
         .map(|number| {
@@ -223,7 +245,10 @@ mod tests {
         let portals = of_map(MapId(0), &exits);
         let [behind, west, east] = [1_200.0, 4_700.0, 8_800.0].map(|x| Position::new(x, 0.0));
         let foes = [1_800.0, 6_000.0, 7_000.0].map(|x| Position::new(x, 0.0));
-        let best = |ways: &[Position]| best_way_in(ways, &foes, &ground, &portals, &[]);
+        let best = |ways: &[Position]| {
+            let mut reach = Reach::new(&ground, &portals, &[]);
+            best_way_in(ways, &foes, &mut reach)
+        };
         assert_eq!(best(&[behind, east, west]), Some(east));
         assert_eq!(best(&[behind, west, east]), Some(west));
         assert_eq!(best(&[]), None);
@@ -234,7 +259,10 @@ mod tests {
         let right = field(8_000.0, 10_000.0).trapezoids.remove(0);
         ground.trapezoids.extend([door, right]);
         ground.links = vec![(0, 1), (1, 2)];
-        let best = |closed: &[u32]| best_way_in(&[east, west], &foes, &ground, &portals, closed);
+        let best = |closed: &[u32]| {
+            let mut reach = Reach::new(&ground, &portals, closed);
+            best_way_in(&[east, west], &foes, &mut reach)
+        };
         assert_eq!([best(&[]), best(&[3])], [Some(east), Some(west)]);
     }
 
