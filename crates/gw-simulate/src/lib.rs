@@ -2814,6 +2814,9 @@ mod tests {
         // https://wiki.guildwars.com/wiki/Rhea's_Crater
         assert!(fight(202, "Lorelle Jade Cutter", "Oni"));
         assert!(!fight(202, "Lorelle Jade Cutter", "Outcast Assassin"));
+        // Recorded in Gyala Hatchery, where the wiki has fish and Leviathans as rivals too
+        assert!(fight(144, "Creeping Carp", "Outcast Assassin"));
+        assert!(!fight(144, "Creeping Carp", "Leviathan Claw"));
         // Recorded in Sunjiang District and Maishang Hills
         assert!(!fight(256, "Warrior's Construct", "Afflicted Monk"));
         assert!(fight(199, "Naga Warrior", "Rot Wallow"));
