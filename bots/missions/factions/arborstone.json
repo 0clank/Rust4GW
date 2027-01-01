@@ -18,13 +18,15 @@
 					"name": "Bring Danika to the door of the cathedral",
 					"way": [[-7222, 1497]],
 					"reach": [-7222, 1497],
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				},
 				{
 					"name": "Danika opens the door with a spell",
 					"way": [[-7222, 1497], [-6251, 589]],
 					"reach": [-5600, 0],
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				},
 				{
 					"name": "Kill the guardians in the west",
@@ -61,26 +63,30 @@
 					"way": [[-2253, -3464], [-1004, -4597], [1997, -4857], [5791, -6714], [6518, -7337]],
 					"reach": [6518, -7337],
 					"carry": {"model": 6104},
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				},
 				{
 					"name": "To the last door",
 					"way": [[7503, -9622], [6047, -8417], [4970, -7643], [3370, -8794], [5854, -11475], [8469, -14133], [9615, -15276]],
 					"reach": [9615, -15276],
 					"carry": {"model": 6104},
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				},
 				{
 					"name": "Kill the Stone Judge last, because its death makes Danika run to the door",
 					"way": [[10414, -16039], [11002, -17128]],
 					"dead": [{"model": 3090}],
 					"carry": {"model": 6104},
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				},
 				{
 					"name": "Danika opens the last door",
 					"way": [[10569, -18222]],
-					"guard": {"model": 3091}
+					"guard": {"model": 3091},
+					"pass_others": true
 				}
 			]
 		}
