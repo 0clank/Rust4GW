@@ -34,6 +34,8 @@ pub(super) struct Known {
     steps: Steps,
     /// From each place, once somebody has asked.
     ways: Vec<Option<Box<Ways>>>,
+    /// The memory of forgotten ones, for the next ones.
+    spare: Vec<Ways>,
     /// The places from which there are some.
     with_ways: Vec<usize>,
     /// The places that the player walks over from one to another.
@@ -92,6 +94,7 @@ impl Known {
             around: HashMap::new(),
             steps: Steps { begins, all },
             ways: cells.iter().map(|_| None).collect(),
+            spare: Vec::new(),
             with_ways: Vec::new(),
             cells,
             places,
@@ -149,7 +152,10 @@ impl Known {
     pub fn uses_ways(&mut self, from: usize) {
         if self.ways[from].is_none() {
             self.work += WORK_OF_WAYS * self.cells.len();
-            self.ways[from] = Some(Box::new(Ways::new(from, self.cells.len())));
+            let spare = self.spare.pop();
+            let mut ways = spare.unwrap_or_else(|| Ways::new(self.cells.len()));
+            ways.begin_at(from);
+            self.ways[from] = Some(Box::new(ways));
             self.with_ways.push(from);
         }
     }
@@ -217,7 +223,8 @@ impl Known {
             self.with_ways.retain(|place| {
                 let stays = but.contains(place);
                 if !stays {
-                    self.ways[*place] = None;
+                    self.spare
+                        .extend(self.ways[*place].take().map(|ways| *ways));
                 }
                 stays
             });
@@ -230,19 +237,28 @@ impl Ways {
     /// Length to a place to which no way leads.
     const FAR: i64 = 1 << 40;
 
-    fn new(start: usize, count: usize) -> Self {
-        let mut ways = Self {
+    fn new(count: usize) -> Self {
+        Self {
             lengths: vec![u16::MAX; count],
             before: vec![Self::NOWHERE; count],
             costs: vec![u32::MAX; count],
             queues: vec![Vec::new(); QUEUES],
-            waiting: 1,
+            waiting: 0,
             cost: 0,
-        };
-        ways.costs[start] = 0;
-        ways.lengths[start] = 0;
-        ways.queues[0].push(start as u32);
-        ways
+        }
+    }
+
+    /// Forgets all ways, and begins with those from here.
+    fn begin_at(&mut self, start: usize) {
+        self.lengths.fill(u16::MAX);
+        self.before.fill(Self::NOWHERE);
+        self.costs.fill(u32::MAX);
+        self.queues.iter_mut().for_each(Vec::clear);
+        self.costs[start] = 0;
+        self.lengths[start] = 0;
+        self.queues[0].push(start as u32);
+        self.waiting = 1;
+        self.cost = 0;
     }
 
     /// Finds the same way as [`WalkMap::search_from`], also among those of the same cost, only faster.
