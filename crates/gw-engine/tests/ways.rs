@@ -107,6 +107,38 @@ fn never_walks_to_a_point_of_a_bridge_that_lies_over_other_ground() {
     );
 }
 
+/// On the bridge near 8200, 4400 in Arborstone the player went to the ground below instead, and the bot only noticed it after 16 s and
+/// 4,000 away. There it looked for what was in the way, and sent the player back to the bridge again and again, for seven minutes.
+#[test]
+fn leaves_a_bridge_on_which_the_game_leads_elsewhere() {
+    // The bridge bends over the street, and there is no straight line past that
+    let (all, end) = ("#".repeat(41), format!("{}#", ".".repeat(40)));
+    let ground = [&all, &end, &all, &all, &all, &end, &all].map(String::as_str);
+    let bridge = ["", "....#", "....#", "#####", "#....", "#....", ""];
+    let ground = Ground::drawn(&ground)
+        .plane(&bridge)
+        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)))
+        .joined((0, at(900.0, 1_250.0)), (1, at(900.0, 1_150.0)));
+    let sim = scenario(Map::explorable(FIELD, at(100.0, 100.0)).ground(ground)).start();
+    let to = at(1_500.0, 1_300.0);
+    let ended = go(&Play::new(), &sim, to, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+}
+
+#[test]
+fn a_portal_that_takes_the_player_away_is_nothing_in_its_way() {
+    let ground = Ground::drawn(&["#".repeat(51).as_str(); 5]);
+    let map = Map::explorable(FIELD, at(5_100.0, 500.0)).ground(ground);
+    let sim = scenario(map)
+        .at(ms(4_000), |world| world.put_player(at(7_500.0, 500.0)))
+        .start();
+    let (play, to) = (Play::new(), at(3_500.0, 500.0));
+    assert_eq!(go(&play, &sim, to, &GoOptions::default()), Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+    assert!(!play.has_message("looking for another way"));
+}
+
 #[test]
 fn fights_on_the_way_and_goes_on() {
     let map = on(&WALL).group(2, Foe::at(1_500.0, 1_500.0));

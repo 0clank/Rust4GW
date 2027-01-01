@@ -2,7 +2,7 @@
 
 use std::cell::{OnceCell, Ref, RefCell};
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, VecDeque};
 use std::sync::Arc;
 
 use gw_core::Position;
@@ -355,7 +355,8 @@ impl WalkMap {
 
     /// The way from the start of a search to a reached cell, without the start. Empty if it was not reached.
     ///
-    /// Each leg stays on one plane, except those from one plane to another, and is not longer than [`MAX_LEG`].
+    /// Each leg stays on one plane, except those from one plane to another, and is not longer than [`MAX_LEG`] if there is a clear
+    /// point to cut it: where a bridge lies over other ground, the game would go to the lower one.
     // Utils-Pathing.au3: PathingPathTo
     pub fn way_to(&self, search: &Search, to: CellId) -> Vec<Waypoint> {
         if !search.is_reached(to) {
@@ -376,11 +377,9 @@ impl WalkMap {
             }
         }
 
-        let mut way = Vec::new();
-        self.straighten(&chain, &on_chain, |from, to| {
-            way.extend(legs(waypoint(from), waypoint(to)));
-        });
-        self.without_doubtful(chain[0], way)
+        let mut corners = VecDeque::new();
+        self.straighten(&chain, &on_chain, |_, to| corners.push_back(waypoint(to)));
+        self.legs(waypoint(chain[0]), corners)
     }
 
     /// Makes straight lines out of a row of linked cells, and tells the ends of each. `on_chain` says for all cells of the map which
@@ -402,26 +401,92 @@ impl WalkMap {
         }
     }
 
-    /// Leaves out waypoints with ground of another plane at the same point: the game would go to the lower one. They stay where
-    /// the straight line past them leaves the plane or is longer than [`MAX_LEG`], and at the end of the way.
-    fn without_doubtful(&self, from: CellId, way: Vec<Waypoint>) -> Vec<Waypoint> {
-        let mut last = Waypoint {
-            position: self.point(from),
-            plane: self.plane(from),
-        };
-        let mut clear = Vec::new();
-        for (index, waypoint) in way.iter().enumerate() {
-            if self.is_doubtful(waypoint.position, waypoint.plane)
-                && let Some(next) = way.get(index + 1)
-                && last.position.distance_to(next.position) <= MAX_LEG
-                && self.is_straight(last, *next, waypoint.plane)
+    /// The legs of a way around these corners.
+    ///
+    /// Corners with ground of another plane at the same point are left out, because the game would go to the lower one. They stay
+    /// where no straight line past them keeps to the plane, and at the end of the way.
+    fn legs(&self, start: Waypoint, mut corners: VecDeque<Waypoint>) -> Vec<Waypoint> {
+        let mut way = Vec::new();
+        let mut last = start;
+        let mut left_out = None;
+        while let Some(corner) = corners.pop_front() {
+            if self.is_doubtful(corner.position, corner.plane)
+                && let Some(&next) = corners.front()
+                && let Some((before, after)) = self.past(last, corner, next)
             {
+                if before != last {
+                    self.cut(last, before, corner.plane, &mut way);
+                    last = before;
+                }
+                if after != next {
+                    corners.push_front(after);
+                }
+                left_out = Some(corner.plane);
                 continue;
             }
-            last = *waypoint;
-            clear.push(*waypoint);
+            let plane = left_out.take().unwrap_or(corner.plane);
+            self.cut(last, corner, plane, &mut way);
+            last = corner;
         }
-        clear
+        way
+    }
+
+    /// A straight line past a doubtful corner: from the point before it to the one after it, or between the clear points on the way
+    /// that are nearest to it.
+    fn past(
+        &self,
+        last: Waypoint,
+        corner: Waypoint,
+        next: Waypoint,
+    ) -> Option<(Waypoint, Waypoint)> {
+        let clear_towards = |end: Waypoint| {
+            let mut points = points_between(corner.position, end.position);
+            let clear = points.find(|&at| !self.is_doubtful(at, corner.plane));
+            clear.map(|position| Waypoint { position, ..corner })
+        };
+        let befores = [Some(last), clear_towards(last)];
+        let afters = [Some(next), clear_towards(next)];
+        let befores = befores.into_iter().flatten();
+        let mut lines =
+            befores.flat_map(|one| afters.into_iter().flatten().map(move |it| (one, it)));
+        lines.find(|(before, after)| self.is_straight(*before, *after, corner.plane))
+    }
+
+    /// A straight line over a plane, cut into legs that are not longer than [`MAX_LEG`]. They are equally long, unless another ground
+    /// lies below one of the cuts.
+    fn cut(&self, from: Waypoint, to: Waypoint, over: u32, way: &mut Vec<Waypoint>) {
+        let is_on = |at: Position| {
+            self.pieces
+                .has_plane(f64::from(at.x), f64::from(at.y), over)
+        };
+        let is_clear = |at: Position| !is_on(at) || !self.is_doubtful(at, over);
+        let (start, end) = (from.position, to.position);
+        let count = (start.distance_to(end) / MAX_LEG).ceil().max(1.0) as u16;
+        let part = |leg| f32::from(leg) / f32::from(count);
+        let mut cuts: Vec<Position> = (1..count)
+            .map(|leg| between(start, end, part(leg)))
+            .collect();
+        if !cuts.iter().all(|&at| is_clear(at)) {
+            cuts.clear();
+            let clear = points_between(start, end).filter(|&at| is_clear(at));
+            let mut clear = clear.peekable();
+            let mut last = start;
+            while last.distance_to(end) > MAX_LEG
+                && let Some(mut next) = clear.next()
+            {
+                // The furthest one that is near enough, or the next one if none is
+                while let Some(further) = clear.next_if(|at| last.distance_to(*at) <= MAX_LEG) {
+                    next = further;
+                }
+                cuts.push(next);
+                last = next;
+            }
+        }
+        way.extend(cuts.into_iter().map(|position| Waypoint {
+            position,
+            plane: if is_on(position) { over } else { to.plane },
+        }));
+        way.push(to);
     }
 
     /// Whether a straight line goes over a plane without leaving it. If it begins or ends on another one, it crosses that ground
@@ -514,20 +579,16 @@ impl WalkMap {
     }
 }
 
-/// A straight line, cut into equal legs that are not longer than [`MAX_LEG`]. Without the start.
-fn legs(from: Waypoint, to: Waypoint) -> impl Iterator<Item = Waypoint> {
-    let (start, end) = (from.position, to.position);
-    let count = (start.distance_to(end) / MAX_LEG).ceil().max(1.0) as u16;
-    (1..=count).map(move |leg| {
-        if leg == count {
-            return to;
-        }
-        let part = f32::from(leg) / f32::from(count);
-        let x = start.x + (end.x - start.x) * part;
-        let y = start.y + (end.y - start.y) * part;
-        Waypoint {
-            position: Position::new(x, y),
-            plane: to.plane,
-        }
-    })
+/// Points on a straight line, without its ends.
+fn points_between(from: Position, to: Position) -> impl Iterator<Item = Position> {
+    let steps = (from.distance_to(to) / LINE_STEP).ceil().max(1.0);
+    (1..steps as u32).map(move |step| between(from, to, step as f32 / steps))
+}
+
+/// The point after this part of a straight line.
+fn between(from: Position, to: Position, part: f32) -> Position {
+    Position::new(
+        from.x + (to.x - from.x) * part,
+        from.y + (to.y - from.y) * part,
+    )
 }

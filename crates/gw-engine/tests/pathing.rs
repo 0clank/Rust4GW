@@ -351,6 +351,35 @@ fn legs_are_not_longer_than_the_limit() {
     assert_eq!(way, legs);
 }
 
+/// The bridge near 8200, 4400 in Arborstone is 2,700 long, and the half of it lies over other ground. The player was sent there, turned
+/// round and went to the lower one, for seven minutes.
+#[test]
+fn a_long_bridge_is_not_cut_where_other_ground_lies_below() {
+    // The street is from y = 1000 to 2000, and the bridge from 200 to 3000
+    let rows = |has: fn(u32) -> bool| {
+        (0..16)
+            .rev()
+            .map(move |row| if has(row) { "#" } else { "." })
+    };
+    let ground: Vec<&str> = rows(|row| matches!(row, 0 | 5..=9 | 15)).collect();
+    let bridge: Vec<&str> = rows(|row| matches!(row, 1..=14)).collect();
+    let ground = Ground::drawn(&ground)
+        .plane(&bridge)
+        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)))
+        .joined((0, at(100.0, 3_050.0)), (1, at(100.0, 2_950.0)));
+    let map = map(&ground);
+    let search = map.search_from(cell(&map, 100.0, 100.0, 0));
+    let way = map.way_to(&search, cell(&map, 100.0, 3_100.0, 0));
+    let mut last = 100.0;
+    for it in &way {
+        let y = it.position.y;
+        assert!(!(1_000.0..=2_000.0).contains(&y), "{way:?}");
+        assert!(y > last && y - last <= MAX_LEG, "{way:?}");
+        last = y;
+    }
+    assert_eq!(last, 3_100.0);
+}
+
 #[test]
 fn what_is_around_a_place_ends_at_walls() {
     let map = map(&Ground::drawn(&["####", "....", "####"]));

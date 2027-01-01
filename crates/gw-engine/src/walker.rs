@@ -196,6 +196,10 @@ const ITEM_REACH: f32 = 400.0;
 const MOST_OVERTIMES: u32 = 3;
 const MOST_WIPES: u32 = 5;
 const REVIVE_LIMIT: Duration = Duration::from_secs(120);
+/// The legs of a known way are open ground, so the player only gets nearer to their ends. If it is this much further away than at the
+/// start, the game goes around to another place, such as the ground below a bridge. Nobody walks that far between two looks: then a
+/// portal has taken the player there, or the user.
+const LED_AWAY: f32 = 1_000.0;
 /// Without getting on for this long, the player steps aside, and after so many times it is stuck.
 const NO_MOVE_LIMIT: Duration = Duration::from_millis(1_500);
 const SIDESTEPS: u32 = 4;
@@ -605,6 +609,7 @@ impl Walker {
         let session = watch.session;
         let to = waypoint.position;
         let mut me = watch.me()?;
+        let mut from = me.position;
         let mut start = session.now();
         // The original has no limit without fights
         let looks = stops.foes || stops.hunted.is_some();
@@ -624,7 +629,11 @@ impl Walker {
                 return Ok(Walked::Interrupted);
             }
             session.sleep(WALK_PAUSE)?;
+            let before = me.position;
             me = watch.me()?;
+            if me.position.distance_to(before) > LED_AWAY {
+                from = me.position;
+            }
             self.last_seen = me.position;
             self.mark_seen(&me);
             let now = session.now();
@@ -661,6 +670,12 @@ impl Walker {
             let exit = self.way_to_exit(me.position).zip(closest);
             if exit.is_some_and(|(way, closest)| way < closest) {
                 watch.send(Command::Move(me.position))?;
+                return Ok(Walked::Stuck);
+            }
+            let is_led_away = me.position.distance_to(to) > from.distance_to(to) + LED_AWAY;
+            if is_led_away && !stops.exits {
+                // What is in the way is where it set out, and not where the game has led it
+                self.stuck_at = Some((from, waypoint));
                 return Ok(Walked::Stuck);
             }
             let is_late = limit.is_some_and(|limit| now.saturating_sub(start) > limit);
