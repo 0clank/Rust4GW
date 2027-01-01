@@ -35,7 +35,7 @@ OUT = HOME / "tools/website/src/community/bots.json"
 WAYS = OUT.with_name("ways.json")
 FOLDERS = {"farms", "runs", "vanquishes", "missions", "campaign", "titles"}
 # They have no way of their own: they go wherever something is left to do
-WITHOUT_WAY = {"titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"}
+WITHOUT_WAY = {"farms/nicholas_the_traveler", "titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"}
 MOST_CALLS = 60_000
 
 

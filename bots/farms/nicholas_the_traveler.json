@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Nicholas the Traveler",
+	"category": "Farms",
+	"description": "Collects the five Gifts of the Traveler of this week: farms what Nicholas the Traveler wants, goes to him and trades it. The week changes on Monday at 15:00 UTC.\n\nThe bot knows the item, the amount and the map of each week. First it takes what you have of the item out of the storage chest. For the rest it looks in world/world.db for the foes that drop it, and goes to the best farm that it can get to from your outposts. With each trip it measures how much a farm gives, and changes to another one if that is better. This is remembered in conf/notes/nicholas_farms.json.\n\nIt can take some hours. Everyone in the party has the same chance to get an item, and you only get yours: with 8 in the party, about 2 of 100 foes give you one, and with 4 about 4 of 100. You can press Stop at any time, the next run goes on with what you have.\n\nSome things no foe drops, such as Dwarven Ale: the log says who has them. Bring them yourself, and the bot goes to Nicholas with them. It buys nothing.\n\nYou need a team that clears normal mode. Nicholas gives five gifts for each account and week. After that the bot does not start again until the next week. For another account on this computer, choose the variant.",
+	"duration": 240,
+	"max_duration": 1440,
+	"free_slots": 0,
+	"start": "here",
+	"party": {"team": "keep"},
+	"use": {"conset": "allowed", "summoning_stone": "allowed", "morale": "allowed"},
+	"fight": {"timeout": 180, "chase": true},
+	"variants": [
+		{"name": "Another account"}
+	],
+	"script": "nicholas_the_traveler.py"
+}

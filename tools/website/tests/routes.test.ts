@@ -29,7 +29,7 @@ const textOf = (file: string) => readFileSync(join(BOTS, file), "utf8").replaceA
 
 test("every bot that goes somewhere is among the routes, as it is now", () => {
   // They go wherever something is left to do
-  const without = ["titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"];
+  const without = ["farms/nicholas_the_traveler", "titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"];
   const files = ["farms", "runs", "vanquishes", "missions", "campaign", "titles"].flatMap((folder) =>
     readdirSync(join(BOTS, folder), { recursive: true, encoding: "utf8" })
       .filter((it) => it.endsWith(".json"))

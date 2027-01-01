@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { beforeAll, expect, test } from "vitest";
@@ -41,6 +42,19 @@ test("a new set comes on Monday at 15:00 UTC, and all of them begin again after 
   expect(at("2024-07-08T15:00:00Z").at).toBe(0);
   // Before the first known week as well
   expect(at("2024-07-08T14:59:59Z")).toBe(WISHES.at(-1));
+});
+
+test("the bot for Nicholas has the same weeks, places and known farms", () => {
+  const text = readFileSync(resolve(import.meta.dirname, "../../../bots/farms/nicholas_weeks.py"), "utf8");
+  const all = (pattern: RegExp) => [...text.matchAll(pattern)].map(([, ...parts]) => parts);
+  const mapCalled = (name: string) => areaCalled(maps, name).map?.id;
+  const ofBot = all(/^ {4}Week\("(.+?)", \d+, (\d+), (\d+), "(.+?)"\),$/gm);
+  expect(ofBot).toEqual(WISHES.map(({ item, amount, map }) => [item, String(amount), String(mapCalled(map)), map]));
+  const places = all(/^ {4}(\d+): \((-?\d+), (-?\d+)\),/gm).map(([map, x, y]) => [map, [Number(x), Number(y)]]);
+  expect(Object.fromEntries(places)).toEqual(PLACES);
+  // The bot does not play missions
+  const known = Object.entries(KNOWN).map(([item, farms]) => [item, [...new Set(farms.flatMap((it) => mapCalled(it.map) ?? []))].join(", ")]);
+  expect(Object.fromEntries(all(/^ {4}"(.+?)": \[(.+?)\],/gm))).toEqual(Object.fromEntries(known.filter(([, farms]) => farms !== "")));
 });
 
 test("the address of a week has its Monday, and any other day leads there too", () => {

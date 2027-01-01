@@ -428,6 +428,15 @@ The bot Mantids as a JSON bot (decision 942), so far only tried with the simulat
 - Whether a whole run goes as before: the way out and back in, the shouts of the hero, the three groups, Shadow Form without a gap, the kill, loot and chests.
 - Whether the next run begins at once after the player has died.
 
+The bot for Nicholas the Traveler, so far only tried with the simulated game:
+
+- Whether he is known by his name, and the first answer of his dialog is the one that says yes. In other languages than English his name may begin
+  with other letters than `Nichol`.
+- What he says once the account has its five gifts. The wiki does not have the words. The bot goes by the gifts in the bags.
+- Whether the exits of Zos Shivros Channel, Zin Ku Corridor, Imperial Sanctum, Dasha Vestibule, Lair of the Forgotten, Central Transfer
+  Chamber and The Black Curtain lead to where `BEHIND` in its script says.
+- How long the farms take, and how much they give: `conf/notes/nicholas_farms.json` has it after a few trips.
+
 ## Open questions
 
 See the end of `plan.md`.

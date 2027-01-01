@@ -31,6 +31,7 @@ mod last_farms;
 mod last_missions;
 mod ldoa;
 mod missions;
+mod nicholas;
 mod options;
 mod own_farms_1;
 mod own_farms_2;
