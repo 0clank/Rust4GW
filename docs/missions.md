@@ -47,8 +47,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
 | Gyala Hatchery | hard | won in 100 of 100 runs, 95 with the Master's reward, after about 21:04 | 21:48, by hand, with the Master's reward |
 | Gyala Hatchery | normal | won in 60 of 60 runs, all with the Master's reward, after about 20:15 | not yet |
-| The Eternal Grove | hard | won in 199 of 200 runs, 178 with the Master's reward, after about 16:33 | 16:36, by hand, with the Expert's reward |
-| The Eternal Grove | normal | won in 100 of 100 runs, 97 with the Master's reward, after about 16:33 | not yet |
+| The Eternal Grove | hard | won in 191 of 200 runs, 190 with the Master's reward, after about 17:02 | 17:47 by the bot before 1250, and 16:36 by hand, both with the Expert's reward |
+| The Eternal Grove | normal | won in 100 of 100 runs, 96 with the Master's reward, after about 16:59 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -88,6 +88,7 @@ Places are `[x, y]`, or `[x, y, plane]` if the plane is not 0. An ally whose dea
 ### Steps
 
 A step happens once: when everything in `needs` has been true, and `later` seconds after that. A step without `needs` counts from the beginning.
+`"later": [98, 121]` is some time from 98 to 121 s, another one in every run, for what came at different times in the recordings.
 With `"unless": "NAME"` it does not happen any more once the step with that name has.
 
 | In `needs` | True when |
@@ -247,11 +248,11 @@ The wiki does not say what happens to skills that were recharging. Here they are
   all Tree Singers are dead. Time does not count: the reward is the Master's with all 12 alive, the Expert's with 6 to 11 and the Standard one with fewer.
   So the bot has an action of its own, `defend`: heroes 1, 4, 5 and 6 stay at the northern gate while the player fights at the southern one with the others
   and goes to each Siege Turtle as soon as it comes. When one is in the north, the two change sides until it is dead, as the wiki advises. Against the
-  Afflicted everybody is between the trees. With everybody together from the beginning none of 16 runs got the Master's reward. The bot leaves the
-  Juggernauts at their trees: following the player, as the wiki suggests, 16 of 32 runs got the Master's reward, and without it 24. Most Tree Singers who
-  still die do so to the Rangers and Elementalists of the third group of Afflicted. When the
-  player dies at a far Siege Turtle, where it sometimes meets two groups of Luxons at once, the heroes at the gate leave it to revive the player. The one lost
-  run ended against the Afflicted.
+  Afflicted everybody is between the trees, heroes 4 and 7 a bit further north. In its first run in the game the bot got the Expert's reward with 10 Tree
+  Singers: it waited on the roots of a tree, where the player did not stop but ran back and forth, see 1198 and 1250 in the decisions. With everybody together from the beginning none of 16 runs got the Master's reward. The bot leaves the
+  Juggernauts at their trees: following the player, as the wiki suggests, 16 of 32 runs got the Master's reward, and without it 24. When the player dies
+  at a far Siege Turtle, where it sometimes meets two groups of Luxons at once, the heroes at the gate leave it to revive the player. Of the 9 lost runs in hard
+  mode the whole party died in 3 against the Luxons and in 6 against the first two groups of Afflicted.
 
 ## What is still missing
 
@@ -274,9 +275,10 @@ The wiki does not say what happens to skills that were recharging. Here they are
   How far the knock down of the Siege Turtles reaches, here 312, and how long it takes, here 2 s, are not known either.
 - Of the Spear of Archemorus nobody has written down how long after it was put down it strikes, here 1 s, for how long it knocks down, here 2 s, how often
   it strikes a party that does not take it, here every 30 s, and what its levels 2 to 4 do to Zhu Hanuku. No recording has shown it being put down.
-- In The Eternal Grove, that the five groups of Afflicted come by the clock after the cutscene, where they come from, which way the second northern Siege
-  Turtle goes, and that normal mode has the same groups, are guesses. Its `sources` name them. The Kurzick soldiers have only the skills that they used in the
-  one recording. Nobody has recorded heroes at flags far from the player, and the bot needs them.
+- In The Eternal Grove, why the third and the fourth group of Afflicted came 15 and 23 s later in the second recording, and that they can come at any time
+  between, that the groups come with one of the recorded line-ups, and that normal mode has the same groups, are guesses. Its `sources` name them. The
+  Kurzick soldiers have only the skills that they used in the two recordings. In both, the Luxon Soldiers at the northern gate died sooner than in the
+  simulation, where they often hold it until the last group.
 - In Arborstone, most foes and falling rocks on the ways out in the north and the south. Nobody has recorded these ways. With the foes that are known they
   are about 30 s faster in the simulation, and the wiki calls the one in the middle the most straightforward. When Danika sets out for the first door is a guess.
   Where Defiled Water and Stone Spores are, if the mission has them at all, is not known.

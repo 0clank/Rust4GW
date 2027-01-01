@@ -5,7 +5,7 @@
 		"https://wiki.guildwars.com/wiki/Eternal_Grove: the goals, that the mission is only lost when all Tree Singers are dead, that the reward goes by how many of the 12 live (12 for the master's, 6 for the expert's) and not by the time, the order of the six Siege Turtles (west, south, north, south, north, west), that the last ones in the west begin the cutscene and bring the Afflicted, that Luxons who are left on the hills then help, that Mhenlo and Danika may die, and that Juggernauts follow or stay when the player talks to them and live again at their tree while one of its Tree Singers does",
 		"https://wiki.guildwars.com/wiki/Aura_of_the_Grove, https://wiki.guildwars.com/wiki/Siege_Turtle_Attack_(The_Eternal_Grove), https://wiki.guildwars.com/wiki/Luxon_Soldier and https://wiki.guildwars.com/wiki/Tree_Singer: everybody is 25% faster in the grove, what the Siege Turtles do and that only every third interruption stops them, that the Luxon Soldiers have a pet, and that the Tree Singers only use Death Nova",
 		"Recording of 2027-01-01, 13:26, in hard mode, won after 16:36 with 8 Tree Singers alive: where everybody is, when each group comes, who is in it, which way it goes and how fast, and the cutscene. `passed` is the time of the recording and 4.6 s, because the recording began that long after the map had loaded",
-		"The same recording: the Afflicted came 35, 77, 195, 293 and 394 s after the cutscene, the second time before the first ones were dead. So they are taken to come by the clock. They were first seen about 5,000 from the party and may have come from further away",
+		"The same recording and that of 2027-01-01, 20:53, the first run of the bot, in hard mode, won after 17:47 with 10 Tree Singers alive: the Afflicted came 35, 77, 195, 293 and 394 s after the cutscene in the one, and 35, 77, 210, 331 and 432 s in the other. The wiki does not say what decides it, and neither do the deaths of those before them, so the third and the fourth group take as long as in one of them or something between. Some casters were others, which is in `or`. They were first seen about 5,000 from the party and may have come from further away",
 		"The same recording: the Rangers of the Luxons had no pet and only used Heal as One, and the Siege Turtles began to shoot as soon as a Tree Singer was 2,920 away. Two of their 12 shots were for a spirit, although the wiki says that they do not attack spirits",
 		"Here the recording and the wiki differ, and the wiki counts: in the recording Leiber and Berta both lived again at the northern tree",
 		"The same recording: the health of the Tree Singers, of Danika and of the Juggernauts. That of Mhenlo is the one of Tahnnakai Temple. His ranks are those of Factions, and Danika has the same as a guess. The Kurzick soldiers have the skills that they used",
@@ -197,7 +197,7 @@
 				{"model": 3877, "level": 26, "at": [6239, 3824]},
 				{"model": 3891, "level": 26, "at": [6315, 3814]},
 				{"model": 3858, "level": 30, "at": [6520, 3545]}
-			]
+			], "or": [[{"model": 3877, "level": 26, "at": [6383, 3679]}, {"model": 3877, "level": 26, "at": [6296, 3726]}, {"model": 3858, "level": 30, "at": [6405, 3677]}]]
 		},
 		{"name": "Afflicted 3: south", "foes": [{"model": 3905, "level": 26, "at": [2850, 7354]}, {"model": 3905, "level": 26, "at": [2800, 7466]}]},
 		{"name": "Afflicted 3: north", "foes": [{"model": 3905, "level": 26, "at": [2841, 7560]}, {"model": 3905, "level": 26, "at": [2835, 7646]}]},
@@ -208,7 +208,7 @@
 				{"model": 3912, "level": 26, "at": [2879, 7326]},
 				{"model": 3912, "level": 26, "at": [2891, 7400]},
 				{"model": 3891, "level": 26, "at": [2886, 7472]}
-			]
+			], "or": [[{"model": 3912, "level": 26, "at": [2879, 7278]}, {"model": 3912, "level": 26, "at": [2879, 7326]}, {"model": 3912, "level": 26, "at": [2891, 7400]}, {"model": 3877, "level": 26, "at": [2886, 7472]}]]
 		},
 		{
 			"name": "Afflicted 3: from the south",
@@ -239,7 +239,7 @@
 		},
 		{
 			"name": "Afflicted 4: south",
-			"foes": [{"model": 3898, "level": 26, "at": [2813, 7284]}, {"model": 3877, "level": 26, "at": [2834, 7324]}, {"model": 3877, "level": 26, "at": [2829, 7407]}]
+			"foes": [{"model": 3898, "level": 26, "at": [2813, 7284]}, {"model": 3877, "level": 26, "at": [2834, 7324]}, {"model": 3877, "level": 26, "at": [2829, 7407]}], "or": [[{"model": 3877, "level": 26, "at": [2834, 7324]}, {"model": 3877, "level": 26, "at": [2829, 7407]}]]
 		},
 		{
 			"name": "Afflicted 4: north",
@@ -251,7 +251,7 @@
 				{"model": 3912, "level": 26, "at": [2769, 7624]}
 			]
 		},
-		{"name": "Afflicted 4: from the north", "foes": [{"model": 3891, "level": 26, "at": [6157, 11521]}, {"model": 3891, "level": 26, "at": [6143, 11523]}]},
+		{"name": "Afflicted 4: from the north", "foes": [{"model": 3891, "level": 26, "at": [6157, 11521]}, {"model": 3891, "level": 26, "at": [6143, 11523]}], "or": [[{"model": 3898, "level": 26, "at": [6157, 11521]}, {"model": 3877, "level": 26, "at": [6143, 11523]}, {"model": 3891, "level": 26, "at": [6150, 11600]}]]},
 		{"name": "Afflicted 5: north", "foes": [{"model": 3891, "level": 26, "at": [2655, 7570]}, {"model": 3891, "level": 26, "at": [2697, 7656]}]},
 		{
 			"name": "Afflicted 5: north, the last ones",
@@ -688,10 +688,12 @@
 				}
 			]
 		},
+		{"name": "the third group of Afflicted sets out", "needs": [{"step": "the Afflicted come"}], "later": [195, 210], "does": []},
+		{"name": "the fourth group of Afflicted sets out", "needs": [{"step": "the third group of Afflicted sets out"}], "later": [98, 121], "does": []},
+		{"name": "the fifth group of Afflicted sets out", "needs": [{"step": "the fourth group of Afflicted sets out"}], "later": 101, "does": []},
 		{
 			"name": "Afflicted 3: south",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 195,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
 			"does": [
 				{"come": "Afflicted 3: south"},
 				{
@@ -701,8 +703,8 @@
 		},
 		{
 			"name": "Afflicted 3: north",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 203,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
+			"later": 8,
 			"does": [
 				{"come": "Afflicted 3: north"},
 				{"walk": {"who": "Afflicted 3: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]], "speed": 380}}
@@ -710,8 +712,8 @@
 		},
 		{
 			"name": "Afflicted 3: south, the last ones",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 208,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
+			"later": 13,
 			"does": [
 				{"come": "Afflicted 3: south, the last ones"},
 				{
@@ -725,8 +727,8 @@
 		},
 		{
 			"name": "Afflicted 3: from the south",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 212,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
+			"later": 17,
 			"does": [
 				{"come": "Afflicted 3: from the south"},
 				{"walk": {"who": "Afflicted 3: from the south", "way": [[6490, 3600], [6000, 4850], [6800, 5700], [7050, 6000], [7400, 6200]], "speed": 380}}
@@ -734,8 +736,8 @@
 		},
 		{
 			"name": "Afflicted 3: north, the last ones",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 217,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
+			"later": 22,
 			"does": [
 				{"come": "Afflicted 3: north, the last ones"},
 				{"walk": {"who": "Afflicted 3: north, the last ones", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950]], "speed": 380}}
@@ -743,8 +745,8 @@
 		},
 		{
 			"name": "Afflicted 3: from the north",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 220,
+			"needs": [{"step": "the third group of Afflicted sets out"}],
+			"later": 25,
 			"does": [
 				{"come": "Afflicted 3: from the north"},
 				{"walk": {"who": "Afflicted 3: from the north", "way": [[6050, 10800], [6300, 10200], [6850, 9600], [7350, 8950]], "speed": 380}}
@@ -752,8 +754,7 @@
 		},
 		{
 			"name": "Afflicted 4: south",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 293,
+			"needs": [{"step": "the fourth group of Afflicted sets out"}],
 			"does": [
 				{"come": "Afflicted 4: south"},
 				{"walk": {"who": "Afflicted 4: south", "way": [[4150, 6500], [5350, 5300], [6200, 5100], [6700, 5650], [7050, 6000], [7400, 6200]], "speed": 380}}
@@ -761,8 +762,8 @@
 		},
 		{
 			"name": "Afflicted 4: north",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 297,
+			"needs": [{"step": "the fourth group of Afflicted sets out"}],
+			"later": 4,
 			"does": [
 				{"come": "Afflicted 4: north"},
 				{"walk": {"who": "Afflicted 4: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [7150, 7800]], "speed": 380}}
@@ -770,8 +771,8 @@
 		},
 		{
 			"name": "Afflicted 4: from the north",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 309,
+			"needs": [{"step": "the fourth group of Afflicted sets out"}],
+			"later": 16,
 			"does": [
 				{"come": "Afflicted 4: from the north"},
 				{"walk": {"who": "Afflicted 4: from the north", "way": [[6050, 10800], [6300, 10200], [6850, 9600], [7350, 8950], [8850, 9400]], "speed": 380}}
@@ -779,17 +780,16 @@
 		},
 		{
 			"name": "Afflicted 5: north",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 394,
+			"needs": [{"step": "the fifth group of Afflicted sets out"}],
 			"does": [
 				{"come": "Afflicted 5: north"},
-				{"walk": {"who": "Afflicted 5: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7350, 8950], [8850, 9400]], "speed": 380}}
+				{"walk": {"who": "Afflicted 5: north", "way": [[4000, 8450], [5050, 9700], [6200, 10400], [6850, 9700], [7200, 8920], [7150, 7800]], "speed": 380}}
 			]
 		},
 		{
 			"name": "Afflicted 5: north, the last ones",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 399,
+			"needs": [{"step": "the fifth group of Afflicted sets out"}],
+			"later": 5,
 			"does": [
 				{"come": "Afflicted 5: north, the last ones"},
 				{
@@ -803,8 +803,8 @@
 		},
 		{
 			"name": "Afflicted 5: from the south",
-			"needs": [{"step": "the Afflicted come"}],
-			"later": 401,
+			"needs": [{"step": "the fifth group of Afflicted sets out"}],
+			"later": 7,
 			"does": [
 				{"come": "Afflicted 5: from the south"},
 				{
