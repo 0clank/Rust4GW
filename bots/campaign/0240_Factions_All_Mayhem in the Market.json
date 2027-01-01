@@ -2,6 +2,41 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Mayhem in the Market",
-	"note": "No bot plays this yet",
-	"by_hand": ["Mayhem in the Market"]
+	"note": "Five people of the market have seen something, and Master Togo waits in the sewers",
+	"start": "THE_MARKETPLACE",
+	"actions": [
+		{"do": "exit", "at": [10343, 20329], "map": "KAINENG_DOCKS"},
+		{"do": "talk", "note": "Headmaster Greico: the quest", "at": [9950, 20033], "dialogs": [{"take": "MAYHEM_IN_THE_MARKET"}]},
+		{"do": "travel", "map": "THE_MARKETPLACE"},
+		{"do": "exit", "at": [11430, 15200], "map": "WAJJUN_BAZAAR"},
+		{
+			"do": "quest",
+			"note": "Ask Kisai, Mai, Aeson, Yuun and Lukas",
+			"quest": "MAYHEM_IN_THE_MARKET",
+			"until": "THE_UNDERCITY",
+			"here": "WAJJUN_BAZAAR",
+			"seconds": 2700
+		},
+		{
+			"do": "quest",
+			"note": "Jinzo and Master Togo, then Guardsman Pei",
+			"quest": "MAYHEM_IN_THE_MARKET",
+			"here": "THE_UNDERCITY",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Guardsman Pei, to Vizunah Square",
+			"at": [18081, 15275],
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "VIZUNAH_SQUARE_LOCAL_QUARTER"},
+		{
+			"do": "talk",
+			"note": "Guardsman Pei: reward",
+			"at": [-7798, -16630],
+			"model": 3279,
+			"dialogs": [{"reward": "MAYHEM_IN_THE_MARKET"}]
+		}
+	]
 }

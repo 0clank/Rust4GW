@@ -1,0 +1,40 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Defenders of the Forest",
+	"note": "Klaus, Leiber and Ex-Redemptor Berta all have to live",
+	"start": "HOUSE_ZU_HELTZER",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Count zu Heltzer: reward and the next quest",
+			"at": [3615, 651],
+			"model": 3468,
+			"dialogs": [{"reward": "BEFRIENDING_THE_KURZICKS"}, {"take": "THE_DEFENDERS_OF_THE_FOREST"}]
+		},
+		{"do": "walk_to", "map": "SAINT_ANJEKAS_SHRINE"},
+		{"do": "exit", "at": [-11287, -22989], "map": "DRAZACH_THICKET"},
+		{
+			"do": "quest",
+			"note": "Find Klaus, Leiber and Ex-Redemptor Berta, and bring them to Sergeant Geinrich",
+			"quest": "THE_DEFENDERS_OF_THE_FOREST",
+			"here": "DRAZACH_THICKET",
+			"seconds": 2700
+		},
+		{
+			"do": "talk",
+			"note": "Sergeant Geinrich, to the Eternal Grove",
+			"at": [-3644, -16231],
+			"model": 3436,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "THE_ETERNAL_GROVE"},
+		{
+			"do": "talk",
+			"note": "Baron Mirek Vasburg: reward",
+			"at": [-4241, 13035],
+			"model": 3467,
+			"dialogs": [{"reward": "THE_DEFENDERS_OF_THE_FOREST"}]
+		}
+	]
+}

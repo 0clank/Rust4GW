@@ -2,6 +2,59 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "City Under Attack, Battle in the Sewers",
-	"note": "No bot plays this yet",
-	"by_hand": ["City Under Attack", "Battle in the Sewers"]
+	"note": "At least one of the Royal Guards has to get to Commander Jafai alive. Sometimes they are not there, then the step starts over",
+	"start": "ZOS_SHIVROS_CHANNEL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Imperial Herald: the quest",
+			"at": [3316, 5495],
+			"model": 3294,
+			"dialogs": [{"take": "CITY_UNDER_ATTACK"}]
+		},
+		{"do": "travel", "map": "MAATU_KEEP"},
+		{
+			"do": "quest",
+			"note": "Master Togo in Pongmei Valley, Commander Jafai in the Shenzun Tunnels, and the emperor in Raisu Pavilion",
+			"quest": "CITY_UNDER_ATTACK",
+			"seconds": 3600
+		},
+		{
+			"do": "talk",
+			"note": "Emperor Kisu: reward",
+			"marker": "CITY_UNDER_ATTACK",
+			"name": "Kisu",
+			"dialogs": [{"reward": "CITY_UNDER_ATTACK"}]
+		},
+		{
+			"do": "talk",
+			"note": "The Emperor's Hand: the next quest",
+			"name": "Emperor's Hand",
+			"dialogs": [{"take": "BATTLE_IN_THE_SEWERS"}]
+		},
+		{"do": "travel", "map": "MAATU_KEEP"},
+		{"do": "exit", "at": [-17583, 16596], "map": "SHENZUN_TUNNELS"},
+		{
+			"do": "quest",
+			"note": "With the Royal Guards to Commander Jafai",
+			"quest": "BATTLE_IN_THE_SEWERS",
+			"here": "SHENZUN_TUNNELS",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Commander Jafai, to the Sunjiang District",
+			"at": [16333, -6740],
+			"model": 3282,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "SUNJIANG_DISTRICT"},
+		{
+			"do": "talk",
+			"note": "Royal Guard Kazuya: reward",
+			"at": [-7349, -3594],
+			"model": 3283,
+			"dialogs": [{"reward": "BATTLE_IN_THE_SEWERS"}]
+		}
+	]
 }

@@ -291,8 +291,9 @@ impl<'a> Run<'a> {
             if error.is_some() && self.is_lost()? {
                 return Err(lost_at(&place));
             }
-            // It goes through several maps, so the one where it failed counts
-            if error.is_some() && matches!(action.kind, ActionKind::WalkTo { .. }) {
+            // The map where it failed counts. Nobody knows before where a quest leads to
+            let is_quest = matches!(action.kind, ActionKind::Quest { .. });
+            if action.kind.goes_through_maps() && (error.is_some() || is_quest) {
                 before = self.stage.loaded_map()?;
             }
             let mut is_revived = false;

@@ -1,0 +1,37 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Stolen Eggs",
+	"note": "Sergeant Rodrik and his Outcasts attack at the chest. The chest is carried to Hatchery Keeper Gratian",
+	"start": "CAVALON",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Elder Rhea: reward and the next quest",
+			"at": [5896, 1332],
+			"model": 3702,
+			"dialogs": [{"reward": "BEFRIENDING_THE_LUXONS"}, {"take": "STOLEN_EGGS"}]
+		},
+		{"do": "walk_to", "map": "MAISHANG_HILLS"},
+		{
+			"do": "hold",
+			"note": "Sergeant Rodrik and the Outcasts",
+			"marker": "STOLEN_EGGS",
+			"radius": 2500,
+			"quiet": 20,
+			"seconds": 600,
+			"here": "MAISHANG_HILLS"
+		},
+		{"do": "loot", "note": "The chest of turtle eggs", "marker": "STOLEN_EGGS", "seconds": 60},
+		{"do": "route", "note": "To the hatchery", "points": [[13565, -10960]], "marker": "STOLEN_EGGS"},
+		{
+			"do": "talk",
+			"note": "Hatchery Keeper Gratian, to Gyala Hatchery",
+			"at": [13565, -10960],
+			"model": 3651,
+			"dialogs": [{"go_on": "STOLEN_EGGS"}, "0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "GYALA_HATCHERY"},
+		{"do": "talk", "note": "Endre: reward", "at": [213, 21371], "model": 3646, "dialogs": [{"reward": "STOLEN_EGGS"}]}
+	]
+}

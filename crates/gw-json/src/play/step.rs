@@ -166,10 +166,12 @@ impl<'a> StepPlayer<'a> {
             };
             let now = self.stage.loaded_map()?;
             // It goes through several maps, so what stopped it says more than where the player is
-            let has_failed_on_the_way =
-                result.is_err() && matches!(action.kind, ActionKind::WalkTo { .. });
+            let has_failed_on_the_way = result.is_err() && action.kind.goes_through_maps();
             let has_left = now != before && !has_failed_on_the_way;
-            if has_left && action.kind.leads_to() != Some(now.id) {
+            // Nobody knows before where a quest leads to
+            let is_expected = action.kind.leads_to() == Some(now.id)
+                || matches!(action.kind, ActionKind::Quest { .. });
+            if has_left && !is_expected {
                 // Missions lead to the same town when they are done and when they are lost
                 if self.stage.was_wiped() {
                     let name = map_name(now.id);

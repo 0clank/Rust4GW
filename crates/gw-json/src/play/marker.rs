@@ -1,11 +1,15 @@
 //! Goes where the game points to for a quest.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
-use gw_api::quests::{find_quest, quest_marker};
-use gw_core::{Error, Position, QuestId, Result};
+use gw_api::npc::{NpcFilter, find_npcs};
+use gw_api::quests::{QuestStep, find_quest, quest_marker};
+use gw_core::{AgentId, Answer, Error, MapId, Position, QuestId, Result};
+use gw_data::maps::without_festival;
 use gw_data::quests::display_name;
-use gw_engine::{Ended, GoOptions, Hold};
+use gw_engine::cinematics::wait_loaded;
+use gw_engine::{Ended, GoOptions, Hold, Talk, Talked};
 
 use super::stage::Stage;
 use crate::format::{Action, ActionKind, Fight};
@@ -16,6 +20,12 @@ const THERE: f32 = 400.0;
 const QUIET: Duration = Duration::from_secs(8);
 /// As long as it stays in one place at a time before it looks at the marker again.
 const STAY: Duration = Duration::from_secs(60);
+/// The quest is given up when the party is wiped once more.
+const WIPES_ALLOWED: u32 = 3;
+/// Whoever is this close to the marker is the one that it stands for.
+const BESIDE: f32 = 500.0;
+/// The same person is asked again only after this time: some want to be defended first.
+const ASK_AGAIN: Duration = Duration::from_secs(30);
 
 fn name_of(quest: QuestId) -> String {
     display_name(gw_data::QuestId(quest.0)).map_or_else(
@@ -47,31 +57,37 @@ impl Stage<'_> {
         match &mut action.kind {
             ActionKind::Route { points, .. } => *points = vec![at],
             ActionKind::Talk { at: place, .. } => *place = Some(at),
-            ActionKind::Hold { at: place, .. } => *place = at,
+            ActionKind::Hold { at: place, .. } | ActionKind::Exit { at: place, .. } => *place = at,
+            ActionKind::Loot { item, .. } => item.at = Some(at),
             _ => {}
         }
         Ok(Some(action))
     }
 
-    /// Goes to the marker of a quest and kills the foes there, until its reward can be had. An exit that the game points to leads to the
-    /// next map, which ends it.
+    /// Goes from marker to marker of a quest until its reward can be had: talks to whoever stands there, takes the exit, or kills the
+    /// foes around. It begins anywhere, so a step that is played again goes on where it stopped.
     pub fn go_on_with_quest(
         &mut self,
         quest: QuestId,
+        until: Option<MapId>,
         radius: f32,
         limit: Duration,
         fight: &Fight,
     ) -> Result<Ended> {
         let session = self.session;
         let start = session.now();
+        let mut wipes = 0;
         // Where no way led to
         let mut closed: Option<Position> = None;
+        // Who was asked, and when
+        let mut asked: HashMap<AgentId, Duration> = HashMap::new();
         loop {
             let name = name_of(quest);
             let Some(now) = find_quest(session, quest)? else {
                 return Err(Error::Failed(format!("{name} is not in the quest log")));
             };
-            if now.has_reward() {
+            let here = without_festival(self.loaded_map()?.id);
+            if now.has_reward() || until.map(without_festival) == Some(here) {
                 return Ok(Ended::Done);
             }
             let left = limit.saturating_sub(session.now().saturating_sub(start));
@@ -83,38 +99,108 @@ impl Stage<'_> {
             }
             let marker = quest_marker(session, quest)?;
             let me = self.read("the player", || Ok(session.player()?.position))?;
-            let goes = marker.filter(|at| at.distance_to(me) > THERE && closed != Some(*at));
-            let walker = self.walker_for(fight)?;
-            let ended = match goes {
-                Some(at) => {
+            let ended = match marker {
+                Some(at) if at.distance_to(me) > THERE && closed != Some(at) => {
                     let options = GoOptions {
                         timeout: left,
                         ..GoOptions::default()
                     };
-                    match walker.go_to(session, at, &options) {
-                        Ok(Ended::Done) => Ended::Done,
-                        Ok(Ended::TimeLimit) | Err(Error::Failed(_)) => {
+                    match self.walker_for(fight)?.go_to(session, at, &options) {
+                        // As near as the ground permits
+                        Ok(Ended::Done | Ended::TimeLimit) | Err(Error::Failed(_)) => {
                             closed = Some(at);
                             Ended::Done
                         }
                         result => result?,
                     }
                 }
-                None => {
+                _ => {
                     closed = None;
-                    let hold = Hold {
-                        at: marker.unwrap_or(me),
-                        radius,
-                        quiet: Some(QUIET),
-                        until: None,
-                        limit: left.min(STAY),
-                    };
-                    walker.hold(session, &hold)?
+                    self.act_at_marker(quest, marker, radius, left.min(STAY), &mut asked, fight)?
                 }
             };
-            if !matches!(ended, Ended::Done | Ended::TimeLimit) {
-                return Ok(ended);
+            let is_wiped = ended == Ended::PartyWiped || self.was_wiped();
+            if is_wiped {
+                wipes += 1;
+                if wipes > WIPES_ALLOWED {
+                    return Ok(Ended::PartyWiped);
+                }
+                session.warn(format!(
+                    "The party was wiped. The marker of {name} leads back"
+                ));
+            }
+            if is_wiped || ended == Ended::MapChanged {
+                wait_loaded(session)?;
+                self.forget_map();
+                self.remember_outpost()?;
+                (closed, asked) = (None, HashMap::new());
+                // Until the player is revived, at a shrine or in the last town
+                let _ = self.walker()?.wait(session, Duration::ZERO)?;
             }
         }
+    }
+
+    /// The player is at the marker, or there is none.
+    fn act_at_marker(
+        &mut self,
+        quest: QuestId,
+        marker: Option<Position>,
+        radius: f32,
+        limit: Duration,
+        asked: &mut HashMap<AgentId, Duration>,
+        fight: &Fight,
+    ) -> Result<Ended> {
+        let session = self.session;
+        if let Some(at) = marker {
+            let now = session.now();
+            let was_just_asked = |id| {
+                let last = asked.get(&id).copied();
+                last.is_some_and(|last| now.saturating_sub(last) < ASK_AGAIN)
+            };
+            let filter = NpcFilter {
+                at: Some(at),
+                model: None,
+            };
+            let mut people = self.read("who is here", || find_npcs(session, &filter))?;
+            people.retain(|one| one.position.distance_to(at) < BESIDE);
+            if let Some(person) = people.iter().find(|one| !was_just_asked(one.id)) {
+                asked.insert(person.id, now);
+                let talk = Talk {
+                    npc: NpcFilter {
+                        at: Some(person.position),
+                        model: Some(person.model),
+                    },
+                    answers: &[Answer::Id(QuestStep::GoOn.answer(quest))],
+                    expect: None,
+                    find_limit: Duration::ZERO,
+                };
+                match self.walker_for(fight)?.talk(session, &talk) {
+                    Ok(Talked::MapChanged) => return Ok(Ended::MapChanged),
+                    Ok(Talked::Done | Talked::InVain) | Err(Error::Failed(_)) => {}
+                    Err(error) => return Err(error),
+                }
+            } else {
+                let walker = self.walker_for(fight)?;
+                if walker.has_exit_at(at) {
+                    match walker.exit_anywhere(session, at) {
+                        Ok(Ended::Done) => return Ok(Ended::MapChanged),
+                        // Somebody has to open it first
+                        Err(Error::Failed(why)) => session.warn(why),
+                        result => return result,
+                    }
+                }
+            }
+        }
+        let hold = Hold {
+            at: match marker {
+                Some(at) => at,
+                None => self.read("the player", || Ok(session.player()?.position))?,
+            },
+            radius,
+            quiet: Some(QUIET),
+            until: None,
+            limit,
+        };
+        self.walker_for(fight)?.hold(session, &hold)
     }
 }

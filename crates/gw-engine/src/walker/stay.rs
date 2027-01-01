@@ -50,6 +50,8 @@ const EXIT_FAR: f32 = 1_500.0;
 /// The exit as the game has it can be this far from the point given for it.
 // CampaignStory.au3: CAMPAIGN_STORY_EXIT_RANGE
 const EXIT_RANGE: f32 = 2_500.0;
+/// A place this close to an exit means the exit.
+const AT_EXIT: f32 = 600.0;
 // TitleTour.au3: TitleTourWalkOut
 const PUSHES: u32 = 4;
 // TitleTour.au3: TITLE_TOUR_MAX_STUCK
@@ -215,6 +217,12 @@ impl Walker {
             let map = wait_loaded(session)?;
             wait_for_map(session, map.id, LOADING_LIMIT)
         })
+    }
+
+    /// Whether an exit out of this map is right there. The ground tells it.
+    pub fn has_exit_at(&self, at: Position) -> bool {
+        let exits = self.ground.closed_exits();
+        exits.iter().any(|exit| exit.distance_to(at) < AT_EXIT)
     }
 
     /// `arrive` waits for the next map. It gets the place of the exit.

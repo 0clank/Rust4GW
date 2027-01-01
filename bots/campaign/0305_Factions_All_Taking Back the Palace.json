@@ -2,6 +2,38 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Taking Back the Palace",
-	"note": "No bot plays this yet",
-	"by_hand": ["Taking Back the Palace"]
+	"start": "HARVEST_TEMPLE",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Kuunavang: the quest",
+			"at": [3580, 3310],
+			"model": 4015,
+			"dialogs": [{"take": "TAKING_BACK_THE_PALACE"}]
+		},
+		{"do": "travel", "map": "KAINENG_CENTER_DEFAULT"},
+		{"do": "exit", "at": [7769, -1559], "map": "RAISU_PAVILLION"},
+		{
+			"do": "quest",
+			"note": "To Palace Guard Tsungkim",
+			"quest": "TAKING_BACK_THE_PALACE",
+			"here": "RAISU_PAVILLION",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Palace Guard Tsungkim, into the palace",
+			"marker": "TAKING_BACK_THE_PALACE",
+			"name": "Tsungkim",
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "RAISU_PALACE"},
+		{
+			"do": "talk",
+			"note": "Captain Sei: reward",
+			"at": [-16650, -4710],
+			"model": 3282,
+			"dialogs": [{"reward": "TAKING_BACK_THE_PALACE"}]
+		}
+	]
 }

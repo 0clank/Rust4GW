@@ -1,0 +1,31 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Journey to House zu Heltzer",
+	"start": "MAATU_KEEP",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Jamei: the quest",
+			"at": [-14095, 11614],
+			"model": 3270,
+			"dialogs": [{"take": "JOURNEY_TO_HOUSE_ZU_HELTZER"}]
+		},
+		{"do": "travel", "map": "ALTRUMM_RUINS"},
+		{
+			"do": "talk",
+			"note": "Guardsman Oldrich",
+			"at": [5737, 6076],
+			"model": 3418,
+			"dialogs": [{"go_on": "JOURNEY_TO_HOUSE_ZU_HELTZER"}]
+		},
+		{"do": "exit", "at": [6147, 5931], "map": "HOUSE_ZU_HELTZER"},
+		{
+			"do": "talk",
+			"note": "Count zu Heltzer: reward and the next quest",
+			"at": [3615, 651],
+			"model": 3468,
+			"dialogs": [{"reward": "JOURNEY_TO_HOUSE_ZU_HELTZER"}, {"take": "BEFRIENDING_THE_KURZICKS"}]
+		}
+	]
+}

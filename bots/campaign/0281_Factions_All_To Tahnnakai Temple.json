@@ -2,6 +2,38 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "To Tahnnakai Temple",
-	"note": "No bot plays this yet",
-	"by_hand": ["To Tahnnakai Temple"]
+	"note": "The Afflicted attack Nika's guild in the Shenzun Tunnels from three sides",
+	"start": "SENJIS_CORNER",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Adept Kai: the quest",
+			"at": [5640, -13742],
+			"model": 3319,
+			"dialogs": [{"take": "TO_TAHNNAKAI_TEMPLE"}]
+		},
+		{"do": "walk_to", "map": "SHENZUN_TUNNELS"},
+		{
+			"do": "quest",
+			"note": "Temple Guard Bai, then help Master Togo and Nika, and bring Master Togo to the temple",
+			"quest": "TO_TAHNNAKAI_TEMPLE",
+			"here": "SHENZUN_TUNNELS",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Temple Guard Bai, into the temple",
+			"at": [15972, 18588],
+			"model": 3279,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "TAHNAKAI_TEMPLE"},
+		{
+			"do": "talk",
+			"note": "Brother Khai Jhong: reward",
+			"at": [-7504, -10363],
+			"model": 3318,
+			"dialogs": [{"reward": "TO_TAHNNAKAI_TEMPLE"}]
+		}
+	]
 }

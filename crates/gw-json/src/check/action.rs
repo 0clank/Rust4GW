@@ -62,7 +62,7 @@ const ONLY_IN_BOTS: [&str; 20] = [
     "resign",
 ];
 /// Those whose place can be where the game points to for a quest.
-const WITH_MARKER: [&str; 3] = ["route", "talk", "hold"];
+const WITH_MARKER: [&str; 5] = ["route", "exit", "talk", "hold", "loot"];
 
 pub const FACTIONS: [(&str, Faction); 2] =
     [("luxon", Faction::Luxon), ("kurzick", Faction::Kurzick)];
@@ -225,7 +225,12 @@ impl Reader<'_> {
             }
             // CampaignStoryExit
             "exit" => {
-                let at = self.need(fields, "at", Self::point);
+                let at = match has_marker {
+                    true => self
+                        .maybe(fields, "at", Self::point)
+                        .or(Some(Position::default())),
+                    false => self.need(fields, "at", Self::point),
+                };
                 let map = self.need(fields, "map", Self::map);
                 let part = only_in_bots(self, fields, "part");
                 ActionKind::Exit {
@@ -294,6 +299,7 @@ impl Reader<'_> {
             // CampaignStoryAction
             "loot"
                 if is_bot
+                    && !has_marker
                     && !fields.left.contains_key("model")
                     && !fields.left.contains_key("at") =>
             {
@@ -315,9 +321,9 @@ impl Reader<'_> {
                 } else {
                     None
                 };
-                let model = match at {
-                    Some(_) => self.maybe(fields, "model", Self::model),
-                    None => Some(self.need(fields, "model", Self::model)?),
+                let model = match at.is_some() || has_marker {
+                    true => self.maybe(fields, "model", Self::model),
+                    false => Some(self.need(fields, "model", Self::model)?),
                 };
                 let timeout = timeout(self, fields, 10);
                 ActionKind::Loot {
@@ -408,9 +414,11 @@ impl Reader<'_> {
             "quest" => {
                 let quest = self.need(fields, "quest", Self::quest);
                 let radius = self.maybe(fields, "radius", Self::distance);
+                let until = self.maybe(fields, "until", Self::map);
                 let timeout = timeout(self, fields, 900);
                 ActionKind::Quest {
                     quest: quest?,
+                    until,
                     radius: radius.unwrap_or(range::SPIRIT),
                     timeout,
                 }

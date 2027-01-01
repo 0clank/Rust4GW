@@ -6,6 +6,7 @@
 mod common;
 
 use std::path::Path;
+use std::time::Duration;
 
 use common::*;
 use gw_api::travel::Districts;
@@ -123,13 +124,18 @@ fn an_abandoned_quest_is_gone_and_one_that_is_not_there_is_no_mistake() {
     assert_eq!(count(&sim, is_abandon), 1);
 }
 
-/// The game points to these places, one after the other: each time that foes come near, it goes on to the next one.
+/// The game points to the exit, to foes, to somebody who wants to be defended after a first talk, and to who gives the reward.
 #[test]
 fn a_quest_is_followed_from_marker_to_marker_until_it_is_done() {
     let (first, second) = (at(1_500.0, 0.0), at(1_500.0, 2_500.0));
     let foe = |at: Position| Foe::at(at.x + 600.0, at.y).health(200);
     let field = field().foe(foe(first)).foe(foe(second));
-    let npc = Npc::at(1_500.0, 2_600.0).answer(REWARD, |world| world.end_quest(QUEST));
+    let go_on = DialogId(0x838204);
+    let npc = Npc::at(1_500.0, 2_600.0)
+        .answer(go_on, |world| {
+            world.after(ms(40_000), |world| world.finish_quest(QUEST))
+        })
+        .answer(REWARD, |world| world.end_quest(QUEST));
     let sim = Scenario::new(gate())
         .map(field.npc(npc))
         .player(Character::new().damage(200))
@@ -143,17 +149,51 @@ fn a_quest_is_followed_from_marker_to_marker_until_it_is_done() {
         world.after(ms(60_000), move |world| {
             world.mark_quest(QUEST, FIELD, second)
         });
-        world.after(ms(120_000), move |world| world.finish_quest(QUEST));
     });
     let actions = [
-        EXIT,
         r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 300}"#,
         r#"{"do": "talk", "marker": "LOST_TREASURE_OF_KING_HUNDAR", "dialogs": [{"reward": "LOST_TREASURE_OF_KING_HUNDAR"}]}"#,
     ];
     assert_eq!(play(&bot(&actions), &sim).result, Ok(()));
-    assert!(sim.now() > ms(120_000));
+    assert!(sim.now() > ms(100_000));
     assert_eq!(sim.world(|world| world.foes().len()), 0);
     assert_eq!(sim.world(|world| world.quests()), [QuestId(5)]);
+}
+
+#[test]
+fn a_party_that_was_wiped_and_sent_to_town_goes_back_to_the_marker() {
+    let sim = Scenario::new(gate()).map(field()).start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, GATE, at(500.0, 0.0));
+        world.mark_quest(QUEST, FIELD, at(3_000.0, 0.0));
+        world.after(ms(60_000), |world| {
+            world.kill_party();
+            world.after(ms(4_000), |world| world.change_map(GATE));
+        });
+        world.after(ms(200_000), |world| world.finish_quest(QUEST));
+    });
+    let quest = r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 900}"#;
+    let played = play(&bot(&[quest]), &sim);
+    assert_eq!(played.warnings_with("leads back"), 1);
+    assert_eq!(played.result, Ok(()));
+    let goes_there = |(when, command): &(Duration, Command)| {
+        let to = at(3_000.0, 0.0);
+        *when > ms(64_000) && matches!(command, Command::Move(at) if at.distance_to(to) < 200.0)
+    };
+    assert!(sim.commands().iter().any(goes_there));
+}
+
+/// Nobody has recorded which of the exits leads to the map of the quest.
+#[test]
+fn an_exit_can_be_the_one_that_the_game_points_to() {
+    let sim = Scenario::new(gate()).map(field()).start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, GATE, at(500.0, 0.0));
+    });
+    let exit = r#"{"do": "exit", "marker": "LOST_TREASURE_OF_KING_HUNDAR", "map": "MOUNT_QINKAI"}"#;
+    assert_eq!(play(&bot(&[exit]), &sim).result, Ok(()));
 }
 
 #[test]

@@ -132,11 +132,12 @@ impl Stage<'_> {
             ActionKind::LootAll { rounds } => return self.loot_all(*rounds),
             ActionKind::Quest {
                 quest,
+                until,
                 radius,
                 timeout,
             } => {
                 let limit = self.at_most(*timeout);
-                return self.go_on_with_quest(*quest, *radius, limit, &action.fight);
+                return self.go_on_with_quest(*quest, *until, *radius, limit, &action.fight);
             }
             ActionKind::Drop => {
                 drop_bundle(session)?;

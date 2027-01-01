@@ -422,9 +422,11 @@ pub enum ActionKind {
     Unflag { heroes: Heroes },
     /// Kneel where the player stands. Some quests wait for it.
     Kneel,
-    /// Go where the game points to for a quest and kill the foes there, again and again, until its reward can be had.
+    /// Go on with a quest as the game points the way, until its reward can be had.
     Quest {
         quest: QuestId,
+        /// Or until the player is in this map.
+        until: Option<MapId>,
         /// Foes this close to the marker are killed.
         radius: f32,
         timeout: Duration,
@@ -615,6 +617,11 @@ impl ActionKind {
         }
     }
 
+    /// Whether it goes through several maps by itself. Where it failed or ended says more than where it began.
+    pub fn goes_through_maps(&self) -> bool {
+        matches!(self, Self::WalkTo { .. } | Self::Quest { .. })
+    }
+
     /// The map in which the player is after it, if it leads to another one.
     pub fn leads_to(&self) -> Option<MapId> {
         match self {
@@ -624,7 +631,7 @@ impl ActionKind {
             | Self::EnterMission { map, .. }
             | Self::LeaveOutpost { map, .. }
             | Self::Travel { map } => Some(*map),
-            Self::Mission { map, .. } => *map,
+            Self::Mission { map, .. } | Self::Quest { until: map, .. } => *map,
             _ => None,
         }
     }

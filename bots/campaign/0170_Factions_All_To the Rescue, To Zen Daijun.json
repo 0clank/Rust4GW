@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "To the Rescue, To Zen Daijun",
+	"note": "The Afflicted come from both sides of Linkei Township. Su has to live, or nobody gives the reward",
+	"start": "SEITUNG_HARBOR",
+	"actions": [
+		{"do": "walk_to", "map": "HAIJU_LAGOON"},
+		{"do": "quest", "note": "Defend Linkei Township", "quest": "TO_THE_RESCUE_FACTIONS", "here": "HAIJU_LAGOON", "seconds": 1800},
+		{
+			"do": "talk",
+			"note": "Su: reward and the next quest",
+			"marker": "TO_THE_RESCUE_FACTIONS",
+			"name": "Su",
+			"dialogs": [{"reward": "TO_THE_RESCUE_FACTIONS"}, {"take": "TO_ZEN_DAIJUN"}]
+		},
+		{"do": "quest", "note": "With Su and the others to Master Togo at the gates", "quest": "TO_ZEN_DAIJUN", "seconds": 1800},
+		{"do": "talk", "note": "Brother Hanjui, into Zen Daijun", "at": [16489, -22213], "model": 3318, "dialogs": ["0x80000B"]},
+		{"do": "wait_map", "map": "ZEN_DAIJUN"},
+		{
+			"do": "talk",
+			"note": "Brother Hanjui: reward",
+			"at": [17430, 12978],
+			"model": 3318,
+			"dialogs": [{"reward": "TO_ZEN_DAIJUN"}]
+		}
+	]
+}

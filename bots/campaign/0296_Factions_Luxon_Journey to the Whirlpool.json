@@ -2,6 +2,38 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Journey to the Whirlpool",
-	"note": "No bot plays this yet",
-	"by_hand": ["Journey to the Whirlpool"]
+	"note": "Master Togo comes along",
+	"start": "LEVIATHAN_PITS",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Petras: the quest",
+			"at": [11165, -21448],
+			"model": 3659,
+			"dialogs": [{"take": "JOURNEY_TO_THE_WHIRLPOOL"}]
+		},
+		{"do": "exit", "at": [8940, -26230], "map": "SILENT_SURF"},
+		{
+			"do": "quest",
+			"note": "With Master Togo to Attis",
+			"quest": "JOURNEY_TO_THE_WHIRLPOOL",
+			"here": "SILENT_SURF",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Attis, to the Unwaking Waters",
+			"at": [-10648, -13893],
+			"model": 3651,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "UNWAKING_WATERS_LUXON_MISSION"},
+		{
+			"do": "talk",
+			"note": "Elder Oxis: reward",
+			"at": [14066, 7717],
+			"model": 3658,
+			"dialogs": [{"reward": "JOURNEY_TO_THE_WHIRLPOOL"}]
+		}
+	]
 }

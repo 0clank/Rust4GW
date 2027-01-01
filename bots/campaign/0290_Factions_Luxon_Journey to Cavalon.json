@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Journey to Cavalon",
+	"start": "MAATU_KEEP",
+	"actions": [
+		{"do": "talk", "note": "Jamei: the quest", "at": [-14095, 11614], "model": 3270, "dialogs": [{"take": "JOURNEY_TO_CAVALON"}]},
+		{"do": "travel", "map": "ZOS_SHIVROS_CHANNEL"},
+		{"do": "talk", "note": "Watchman Bencis", "at": [3684, 4102], "model": 3651, "dialogs": [{"go_on": "JOURNEY_TO_CAVALON"}]},
+		{"do": "exit", "at": [5031, 2672], "map": "CAVALON"},
+		{
+			"do": "talk",
+			"note": "Elder Rhea: reward and the next quest",
+			"at": [5896, 1332],
+			"model": 3702,
+			"dialogs": [{"reward": "JOURNEY_TO_CAVALON"}, {"take": "BEFRIENDING_THE_LUXONS"}]
+		}
+	]
+}

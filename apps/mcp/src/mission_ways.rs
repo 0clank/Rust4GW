@@ -71,6 +71,10 @@ fn missions() -> BTreeMap<String, (MapId, Vec<Action>)> {
 
 /// Where the party goes in an action, one place after the other.
 fn places(action: &Action) -> Vec<Position> {
+    if action.marker.is_some_and(|marker| marker.is_only_place) {
+        // Only the game knows it
+        return Vec::new();
+    }
     match &action.kind {
         ActionKind::Route { points, .. } | ActionKind::Run { points, .. } => points.clone(),
         ActionKind::Talk { at, .. } => at.iter().copied().collect(),

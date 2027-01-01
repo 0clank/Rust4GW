@@ -2,6 +2,38 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "Into the Whirlpool",
-	"note": "No bot plays this yet",
-	"by_hand": ["Into the Whirlpool"]
+	"note": "Mhenlo comes along",
+	"start": "VASBURG_ARMORY",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Count Durheim: the quest",
+			"at": [21090, 9266],
+			"model": 3447,
+			"dialogs": [{"take": "INTO_THE_WHIRLPOOL"}]
+		},
+		{"do": "exit", "at": [23579, 7073], "map": "MOROSTAV_TRAIL"},
+		{
+			"do": "quest",
+			"note": "With Mhenlo to Acolyte Jorg",
+			"quest": "INTO_THE_WHIRLPOOL",
+			"here": "MOROSTAV_TRAIL",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Acolyte Jorg, to the Unwaking Waters",
+			"at": [22856, 13607],
+			"model": 3451,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "UNWAKING_WATERS_KURZICK_MISSION"},
+		{
+			"do": "talk",
+			"note": "Redemptor Iszar: reward",
+			"at": [-9344, -3152],
+			"model": 3447,
+			"dialogs": [{"reward": "INTO_THE_WHIRLPOOL"}]
+		}
+	]
 }

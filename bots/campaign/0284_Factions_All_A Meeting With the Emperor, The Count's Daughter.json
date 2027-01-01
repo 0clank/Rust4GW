@@ -2,6 +2,61 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "A Meeting With the Emperor, The Count's Daughter",
-	"note": "No bot plays this yet",
-	"by_hand": ["A Meeting With the Emperor", "The Count's Daughter"]
+	"note": "The emperor is in Tahnnakai Temple, behind Zin Ku Corridor. To Maatu Keep it goes on foot, nobody can travel there yet",
+	"start": "ZIN_KU_CORRIDOR",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "The Emperor's Voice: the quest",
+			"at": [7095, -17382],
+			"model": 3282,
+			"dialogs": [{"take": "A_MEETING_WITH_THE_EMPEROR"}]
+		},
+		{"do": "quest", "note": "Speak with the emperor in Tahnnakai Temple", "quest": "A_MEETING_WITH_THE_EMPEROR", "seconds": 1800},
+		{"do": "travel", "map": "ZIN_KU_CORRIDOR"},
+		{
+			"do": "talk",
+			"note": "The Emperor's Voice: reward and the next quest",
+			"at": [7095, -17382],
+			"model": 3282,
+			"dialogs": [{"reward": "A_MEETING_WITH_THE_EMPEROR"}, {"take": "THE_COUNT_S_DAUGHTER"}]
+		},
+		{
+			"do": "quest",
+			"note": "With Mhenlo through the Sunjiang District to Danika, and on to Maatu Keep",
+			"quest": "THE_COUNT_S_DAUGHTER",
+			"until": "MAATU_KEEP",
+			"seconds": 2700
+		},
+		{
+			"do": "quest",
+			"note": "Danika in Pongmei Valley, then through Tanglewood Copse",
+			"quest": "THE_COUNT_S_DAUGHTER",
+			"until": "ARBORSTONE_EXPLORABLE",
+			"here": "PONGMEI_VALLEY",
+			"seconds": 1800
+		},
+		{
+			"do": "quest",
+			"note": "Redemptor Karl and Lift Operator Shulz",
+			"quest": "THE_COUNT_S_DAUGHTER",
+			"here": "ARBORSTONE_EXPLORABLE",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Lift Operator Shulz, to the lifts",
+			"at": [2853, 15175],
+			"model": 3435,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "ARBORSTONE"},
+		{
+			"do": "talk",
+			"note": "Acolyte Hanz: reward",
+			"at": [-3235, 9111],
+			"model": 3451,
+			"dialogs": [{"reward": "THE_COUNT_S_DAUGHTER"}]
+		}
+	]
 }

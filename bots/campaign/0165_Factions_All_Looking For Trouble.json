@@ -1,0 +1,31 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Looking For Trouble",
+	"note": "Four instructors wait in the north of Jaya Bluffs, in front of Sizhou Hall",
+	"start": "SEITUNG_HARBOR",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Brother Pe Wan: the quest",
+			"at": [16368, 12011],
+			"model": 3368,
+			"dialogs": [{"take": "LOOKING_FOR_TROUBLE"}]
+		},
+		{"do": "walk_to", "map": "JAYA_BLUFFS"},
+		{
+			"do": "quest",
+			"note": "Meet Zho, Talon Silverwing, Panaku and Lo Sha, and clear Sizhou Hall",
+			"quest": "LOOKING_FOR_TROUBLE",
+			"here": "JAYA_BLUFFS",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Zho: reward and the next quest",
+			"marker": "LOOKING_FOR_TROUBLE",
+			"name": "Zho",
+			"dialogs": [{"reward": "LOOKING_FOR_TROUBLE"}, {"take": "TO_THE_RESCUE_FACTIONS"}]
+		}
+	]
+}

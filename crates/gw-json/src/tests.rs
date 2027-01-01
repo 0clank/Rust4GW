@@ -521,7 +521,7 @@ fn a_missing_field_is_a_mistake() {
     assert_mistake(
         &step_with_action(r#"{"do": "talk"}"#),
         "actions[0]",
-        "`at`, `model` or `name`",
+        "`at`, `model`, `name` or `marker`",
     );
     assert_mistake(
         &bot_with(r#""party": {"team": "bot"}"#),

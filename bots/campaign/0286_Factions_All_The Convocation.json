@@ -2,6 +2,32 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "The Convocation",
-	"note": "No bot plays this yet",
-	"by_hand": ["The Convocation"]
+	"note": "Master Togo only comes to the crossroads in Pongmei Valley when The Count's Daughter is done",
+	"start": "ALTRUMM_RUINS",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Headmaster Amara: the quest",
+			"at": [5181, 6111],
+			"model": 3388,
+			"dialogs": [{"take": "THE_CONVOCATION"}]
+		},
+		{"do": "walk_to", "map": "PONGMEI_VALLEY"},
+		{
+			"do": "quest",
+			"note": "Meet Master Togo at the crossroads, and go to Seaguard Lykaios",
+			"quest": "THE_CONVOCATION",
+			"here": "PONGMEI_VALLEY",
+			"seconds": 1800
+		},
+		{
+			"do": "talk",
+			"note": "Seaguard Lykaios, to Boreas Seabed",
+			"at": [23143, -158],
+			"model": 3649,
+			"dialogs": ["0x800008", "0x800009", "0x80000B"]
+		},
+		{"do": "wait_map", "map": "BOREAS_SEABED"},
+		{"do": "talk", "note": "Elder Rhea: reward", "at": [-21974, 5393], "model": 3702, "dialogs": [{"reward": "THE_CONVOCATION"}]}
+	]
 }
