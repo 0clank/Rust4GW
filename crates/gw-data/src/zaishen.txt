@@ -1,0 +1,215 @@
+# The Zaishen missions and Zaishen vanquishes in the order in which they come, one each day, and then from the beginning again:
+# https://wiki.guildwars.com/wiki/Zaishen_Mission/cycles and https://wiki.guildwars.com/wiki/Zaishen_Vanquish/cycles
+# zaishen.rs has the day of the first one. tools/website/src/today/rotation.ts has the same order, and the bounties.
+# Between tabs: mission or vanquish, the number of the quest in the game, the map that has to be vanquished, and the name in the wiki.
+# - is for what is not known, or for the map of a mission, which its bot knows.
+# The numbers of the quests were found by their names in generated/quests.rs, and those of the maps in generated/maps.rs. Tangle Root
+# is written TALUS_ROOT there: the numbers of all vanquishes follow each other in this order, and 1302 is its place.
+# Talmark Wilderness is there twice, 17 and 837. Characters who have finished Prophecies or the Eye of the North come to 837, the
+# one of the War in Kryta: https://wiki.guildwars.com/wiki/Talmark_Wilderness. It is 837 here, because connections.txt has no exit to
+# 17. Hard mode is unlocked for the whole account, so a character who has finished neither can still come to 17.
+mission	953	-	Augury Rock
+mission	989	-	Grand Court of Sebelkeh
+mission	955	-	Ice Caves of Sorrow
+mission	971	-	Raisu Palace
+mission	992	-	Gate of Desolation
+mission	951	-	Thirsty River
+mission	980	-	Blacktide Den
+mission	1003	-	Against the Charr
+mission	959	-	Abaddon's Mouth
+mission	991	-	Nundu Bay
+mission	944	-	Divinity Coast
+mission	961	-	Zen Daijun
+mission	-	-	Pogahn Passage
+mission	964	-	Tahnnakai Temple
+mission	936	-	The Great Northern Wall
+mission	988	-	Dasha Vestibule
+mission	945	-	The Wilds
+mission	969	-	Unwaking Waters
+mission	978	-	Chahbek Village
+mission	947	-	Aurora Glade
+mission	1010	-	A Time for Heroes
+mission	981	-	Consulate Docks
+mission	958	-	Ring of Fire
+mission	963	-	Nahpui Quarter
+mission	954	-	The Dragon's Lair
+mission	987	-	Dzagonur Bastion
+mission	943	-	D'Alessio Seaboard
+mission	1005	-	Assault on the Stronghold
+mission	968	-	The Eternal Grove
+mission	949	-	Sanctum Cay
+mission	984	-	Rilohn Refuge
+mission	1004	-	Warband of Brothers
+mission	940	-	Borlis Pass
+mission	972	-	Imperial Sanctum
+mission	985	-	Moddok Crevice
+mission	939	-	Nolani Academy
+mission	1009	-	Destruction's Depths
+mission	982	-	Venta Cemetery
+mission	937	-	Fort Ranik
+mission	1008	-	A Gate Too Far
+mission	1119	-	Minister Cho's Estate
+mission	957	-	Thunderhead Keep
+mission	986	-	Tihark Orchard
+mission	1000	-	Finding the Bloodstone
+mission	950	-	Dunes of Despair
+mission	962	-	Vizunah Square
+mission	979	-	Jokanur Diggings
+mission	956	-	Iron Mines of Moladune
+mission	983	-	Kodonur Crossroads
+mission	1002	-	G.O.L.E.M.
+mission	965	-	Arborstone
+mission	942	-	Gates of Kryta
+mission	995	-	Gate of Madness
+mission	1001	-	The Elusive Golemancer
+mission	948	-	Riverside Province
+mission	966	-	Boreas Seabed
+mission	993	-	Ruins of Morah
+mission	960	-	Hell's Precipice
+mission	938	-	Ruins of Surmia
+mission	1006	-	Curse of the Nornbear
+mission	967	-	Sunjiang District
+mission	952	-	Elona Reach
+mission	994	-	Gate of Pain
+mission	1007	-	Blood Washes Blood
+mission	946	-	Bloodstone Fen
+mission	990	-	Jennur's Horde
+mission	970	-	Gyala Hatchery
+mission	996	-	Abaddon's Gate
+mission	941	-	The Frost Gate
+vanquish	1232	196	Jaya Bluffs
+vanquish	1233	395	Holdings of Chokhin
+vanquish	1234	499	Ice Cliff Chasms
+vanquish	1235	27	Griffon's Mouth
+vanquish	1236	236	Kinya Province
+vanquish	1237	486	Issnur Isles
+vanquish	1238	546	Jaga Moraine
+vanquish	1239	94	Ice Floe
+vanquish	1240	199	Maishang Hills
+vanquish	1241	369	Jahai Bluffs
+vanquish	1242	501	Riven Earth
+vanquish	1243	87	Icedome
+vanquish	1244	245	Minister Cho's Estate
+vanquish	1245	488	Mehtani Keys
+vanquish	1246	651	Sacnoth Valley
+vanquish	1247	88	Iron Horse Mine
+vanquish	1248	205	Morostav Trail
+vanquish	1249	430	Plains of Jarin
+vanquish	1250	558	Sparkfly Swamp
+vanquish	1251	64	Kessex Peak
+vanquish	1252	209	Mourning Veil Falls
+vanquish	1253	446	The Alkali Pan
+vanquish	1254	553	Varajar Fells
+vanquish	1255	90	Lornar's Pass
+vanquish	1256	211	Pongmei Valley
+vanquish	1257	384	The Floodplain of Mahnkelon
+vanquish	1258	566	Verdant Cascades
+vanquish	1259	60	Majesty's Rest
+vanquish	1260	233	Raisu Palace
+vanquish	1261	413	The Hidden City of Ahdashim
+vanquish	1262	202	Rhea's Crater
+vanquish	1263	42	Mamnoon Lagoon
+vanquish	1264	232	Shadow's Passage
+vanquish	1265	419	The Mirror of Lyss
+vanquish	1266	313	Saoshang Trail
+vanquish	1267	59	Nebo Terrace
+vanquish	1268	197	Shenzun Tunnels
+vanquish	1269	439	The Ruptured Heart
+vanquish	1270	114	Salt Flats
+vanquish	1271	58	North Kryta Province
+vanquish	1272	203	Silent Surf
+vanquish	1273	441	The Shattered Ravines
+vanquish	1274	54	Scoundrel's Rise
+vanquish	1275	33	Old Ascalon
+vanquish	1276	256	Sunjiang District
+vanquish	1277	444	The Sulfurous Wastes
+vanquish	1278	569	Magus Stones
+vanquish	1279	121	Perdition Rock
+vanquish	1280	238	Sunqua Vale
+vanquish	1281	386	Turai's Procession
+vanquish	1282	548	Norrhart Domains
+vanquish	1283	104	Pockmark Flats
+vanquish	1284	269	Tahnnakai Temple
+vanquish	1285	397	Vehjin Mines
+vanquish	1286	443	Poisoned Outcrops
+vanquish	1287	113	Prophet's Path
+vanquish	1288	128	The Eternal Grove
+vanquish	1289	92	Tasca's Demise
+vanquish	1290	402	Resplendent Makuun
+vanquish	1291	45	Reed Bog
+vanquish	1292	227	Unwaking Waters
+vanquish	1293	63	Stingray Strand
+vanquish	1294	373	Sunward Marches
+vanquish	1295	101	Regent Valley
+vanquish	1296	239	Wajjun Bazaar
+vanquish	1297	392	Yatendi Canyons
+vanquish	1298	61	Twin Serpent Lakes
+vanquish	1299	41	Sage Lands
+vanquish	1300	31	Xaquang Skyway
+vanquish	1301	483	Zehlon Reach
+vanquish	1302	48	Tangle Root
+vanquish	1303	43	Silverwood
+vanquish	1304	246	Zen Daijun
+vanquish	1305	112	The Arid Sea
+vanquish	1306	265	Nahpui Quarter
+vanquish	1307	115	Skyward Reach
+vanquish	1308	108	The Scar
+vanquish	1309	18	The Black Curtain
+vanquish	1310	235	Panjiang Peninsula
+vanquish	1311	91	Snake Dance
+vanquish	1312	99	Traveler's Vale
+vanquish	1313	102	The Breach
+vanquish	1314	484	Lahtenda Bog
+vanquish	1315	93	Spearhead Peak
+vanquish	1316	200	Mount Qinkai
+vanquish	1317	371	Marga Coast
+vanquish	1318	201	Melandru's Hope
+vanquish	1319	46	The Falls
+vanquish	1320	437	Joko's Domain
+vanquish	1321	111	Vulture Drifts
+vanquish	1322	404	Wilderness of Bahdza
+vanquish	1323	837	Talmark Wilderness
+vanquish	1324	406	Vehtendi Valley
+vanquish	1325	26	Talus Chute
+vanquish	1326	96	Mineral Springs
+vanquish	1191	89	Anvil Rock
+vanquish	1192	244	Arborstone
+vanquish	1193	95	Witman's Folly
+vanquish	1194	380	Arkjok Ward
+vanquish	1195	103	Ascalon Foothills
+vanquish	1196	377	Bahdok Caverns
+vanquish	1197	56	Cursed Lands
+vanquish	1198	572	Alcazia Tangle
+vanquish	1199	198	Archipelagos
+vanquish	1200	107	Eastern Frontier
+vanquish	1201	379	Dejarin Estate
+vanquish	1202	62	Watchtower Coast
+vanquish	1203	485	Arbor Bay
+vanquish	1204	375	Barbarous Shore
+vanquish	1205	100	Deldrimor Bowl
+vanquish	1206	247	Boreas Seabed
+vanquish	1207	432	Cliffs of Dohjok
+vanquish	1208	13	Diessa Lowlands
+vanquish	1209	240	Bukdek Byway
+vanquish	1210	482	Bjora Marches
+vanquish	1211	448	Crystal Overlook
+vanquish	1212	110	Diviner's Ascent
+vanquish	1213	647	Dalada Uplands
+vanquish	1214	195	Drazach Thicket
+vanquish	1215	481	Fahranur, the First City
+vanquish	1216	105	Dragon's Gullet
+vanquish	1217	210	Ferndale
+vanquish	1218	399	Forum Highlands
+vanquish	1219	97	Dreadnought's Drift
+vanquish	1220	513	Drakkar Lake
+vanquish	1221	47	Dry Top
+vanquish	1222	53	Tears of the Fallen
+vanquish	1223	144	Gyala Hatchery
+vanquish	1224	44	Ettin's Back
+vanquish	1225	382	Gandara, the Moon Fortress
+vanquish	1226	649	Grothmar Wardowns
+vanquish	1227	106	Flame Temple Corridor
+vanquish	1228	237	Haiju Lagoon
+vanquish	1229	98	Frozen Forest
+vanquish	1230	394	Garden of Seborhin
+vanquish	1231	191	Grenth's Footprint

@@ -14,6 +14,7 @@ pub mod quests;
 pub mod skills;
 mod table;
 pub mod upgrades;
+pub mod zaishen;
 
 pub use generated::attributes::ATTRIBUTES;
 pub use generated::chests::CHESTS;
@@ -27,6 +28,7 @@ pub use generated::skills::SKILLS;
 pub use generated::titles::TITLES;
 pub use heroes::Hero;
 pub use table::Table;
+pub use zaishen::{ZaishenKind, ZaishenQuest};
 
 macro_rules! ids {
     ($($(#[$doc:meta])* $name:ident($inner:ty);)*) => {$(

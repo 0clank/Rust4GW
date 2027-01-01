@@ -79,6 +79,28 @@ pub fn largest_party(map: MapId) -> Option<usize> {
     None
 }
 
+/// The outposts from which a party can walk to a map, the nearest first, and through how many exits it has to go. Empty if no way
+/// there is known. Not every way is open to every character.
+pub fn around(map: MapId) -> Vec<(usize, &'static Outpost)> {
+    let map = maps::without_festival(map);
+    let mut seen = vec![(0, map)];
+    let mut next = 0;
+    while let Some(&(exits, at)) = seen.get(next) {
+        next += 1;
+        // Every exit leads back as well
+        for exit in connections::exits(at) {
+            if !seen.iter().any(|(_, it)| *it == exit.to) {
+                seen.push((exits + 1, exit.to));
+            }
+        }
+    }
+    let outpost = |(exits, map)| {
+        let found = all().iter().find(|it| it.id == map)?;
+        Some((exits, found))
+    };
+    seen.into_iter().filter_map(outpost).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +136,22 @@ mod tests {
         assert_eq!(most(56), Some(8));
         // The outpost itself, and somewhere without any way there
         assert_eq!([most(250), most(1)], [Some(6), None]);
+    }
+    #[test]
+    fn the_outposts_around_an_area_come_with_their_way() {
+        let first = |map: u32, count| -> Vec<_> {
+            let found = around(MapId(map)).into_iter().take(count);
+            found
+                .map(|(exits, outpost)| (exits, outpost.name))
+                .collect()
+        };
+        // https://wiki.guildwars.com/wiki/Cursed_Lands: exits only to The Black Curtain and Nebo Terrace, and the Temple of the
+        // Ages is next to the first
+        assert_eq!(first(56, 1), [(2, "Temple of the Ages")]);
+        // https://wiki.guildwars.com/wiki/Panjiang_Peninsula
+        assert_eq!(first(235, 1), [(1, "Tsumei Village")]);
+        // The outpost itself, and somewhere without any way there
+        assert_eq!(first(250, 1), [(0, "Seitung Harbor")]);
+        assert_eq!(first(1, 1), []);
     }
 }
