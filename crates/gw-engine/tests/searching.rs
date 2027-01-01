@@ -57,6 +57,18 @@ fn sweep(play: &Play, sim: &Sim, how: Sweep) -> Result<Ended> {
     sweep_with(play, sim, how, &[])
 }
 
+/// Remembers how far the player gets to the right, looked at every half second.
+fn track_to_the_right(mut scenario: Scenario, furthest: &Arc<AtomicU32>) -> Scenario {
+    for step in 0..1_000 {
+        let furthest = furthest.clone();
+        scenario = scenario.at(ms(step * 500), move |world| {
+            let x = world.player().map_or(0.0, |player| player.position.x);
+            furthest.fetch_max(x as u32, Relaxed);
+        });
+    }
+    scenario
+}
+
 /// With recordings that show foes at these places.
 fn sweep_with(play: &Play, sim: &Sim, how: Sweep, known: &[Position]) -> Result<Ended> {
     let session = play.session(sim);
@@ -115,16 +127,8 @@ fn the_whole_map_is_walked_through_from_near_before_no_foe_left_is_believed() {
 fn normal_mode_ends_only_when_everything_was_seen() {
     // The game counts no foes there, so that nobody seems to be left from the beginning
     let map = area().foe(foe(at(3_000.0, 1_500.0))).foe(foe(SECOND));
-    // How far the player got to the right, looked at every half second
     let furthest = Arc::new(AtomicU32::new(0));
-    let mut scenario = scenario(map).player(fighter());
-    for step in 0..1_000 {
-        let furthest = furthest.clone();
-        scenario = scenario.at(ms(step * 500), move |world| {
-            let x = world.player().map_or(0.0, |player| player.position.x);
-            furthest.fetch_max(x as u32, Relaxed);
-        });
-    }
+    let scenario = track_to_the_right(scenario(map).player(fighter()), &furthest);
     let sim = scenario.start();
     let play = Play::new();
     assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
@@ -416,6 +420,65 @@ fn a_foe_that_walks_away_is_followed_and_not_given_up_at_once() {
     assert!(!play.has_message("Giving up foe"));
 }
 
+/// This foe comes once the player is past it, and walks away from the player. It sees nobody until it is attacked.
+fn walk_off_behind(world: &mut World) {
+    let me = world.player();
+    if me.is_some_and(|me| me.position.x > 7_000.0) {
+        let back_and_forth = vec![at(300.0, 300.0), at(3_500.0, 300.0)];
+        let foe = foe(at(3_500.0, 300.0)).notices(0.0);
+        world.add_foe(foe.patrols(200.0, back_and_forth));
+    } else {
+        world.after(ms(100), walk_off_behind);
+    }
+}
+
+/// In simulated vanquishes the way led near to a foe on patrol, which went on a little before a fight began. The bot gave it up at once
+/// and searched the whole map for it at the end.
+#[test]
+fn a_foe_that_the_way_only_led_near_to_is_gone_up_to() {
+    let street = vec!["#".repeat(60); 3];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .foe(foe(at(11_500.0, 300.0)));
+    let scenario = scenario(map).player(fighter()).hard_mode();
+    let sim = scenario.at(ms(0), walk_off_behind).start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT_ALL), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(!play.has_message("Giving up foe"));
+}
+
+/// On Unwaking Waters a foe walks around beside the exit to the outpost, where the bot never goes. In the simulation it searched the map
+/// three times and failed.
+#[test]
+fn a_foe_beside_an_exit_is_lured_away_from_it() {
+    let street = vec!["#".repeat(30); 3];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .closed_exit(at(5_700.0, 300.0))
+        .foe(foe(at(5_700.0, 300.0)));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(!play.has_message("Searching the map again"));
+}
+
+#[test]
+fn a_foe_beside_an_exit_that_does_not_come_is_given_up() {
+    let street = vec!["#".repeat(30); 3];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .closed_exit(at(5_700.0, 300.0))
+        .foe(foe(at(5_700.0, 300.0)).notices(0.0))
+        .foe(foe(at(2_500.0, 300.0)));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    assert!(sweep(&play, &sim, Sweep::HUNT).is_err());
+    assert_eq!(living_foes(&sim), 1);
+    assert!(play.has_message("it does not come"));
+}
+
 /// Two halls beside each other with a wall in between, joined at the far right.
 fn halls() -> Vec<String> {
     let mut lines = vec!["#".repeat(20); 3];
@@ -522,6 +585,62 @@ fn a_door_that_the_ground_does_not_know_is_closed_is_given_up() {
     assert!(play.has_message("looking for another way"));
     assert_eq!(play.messages_with("Trying the places again").len(), 2);
     assert!(player(&sim).position.x < 4_100.0);
+}
+
+/// In Kinya Province three foes were left and the bot had seen all three. It searched the rest of the map first, for five minutes.
+#[test]
+fn foes_that_were_seen_come_before_ground_where_probably_none_are() {
+    // The ground that was not seen yet is on the other side of the player, and nearer than the foe that it sees
+    let street = vec!["#".repeat(60); 3];
+    let (seen, unseen) = (at(3_000.0, 300.0), at(300.0, 300.0));
+    let cases = [
+        ("no other foe is left", vec![seen], vec![], false),
+        ("one is left somewhere", vec![seen, unseen], vec![], true),
+        (
+            "others are only known there",
+            vec![seen, unseen],
+            vec![seen; 2],
+            false,
+        ),
+    ];
+    for (why, foes, known, searches_first) in cases {
+        let map = Map::explorable(FIELD, at(7_500.0, 300.0)).ground(ground(&street));
+        let map = foes.iter().fold(map, |map, at| map.foe(foe(*at)));
+        let scenario = scenario(map).player(fighter()).hard_mode();
+        let furthest = Arc::new(AtomicU32::new(0));
+        let sim = track_to_the_right(scenario, &furthest).start();
+        let play = Play::new();
+        assert_eq!(
+            sweep_with(&play, &sim, Sweep::HUNT, &known),
+            Ok(Ended::Done)
+        );
+        assert_eq!(living_foes(&sim), 0);
+        let furthest = furthest.load(Relaxed);
+        assert_eq!(furthest > 8_000, searches_first, "{why}: {furthest}");
+    }
+}
+
+/// In Raisu Palace and Tahnnakai Temple the bot went back to places where it had got stuck after the last foe was dead, and got stuck there
+/// again. That took one and two minutes.
+#[test]
+fn after_the_last_foe_nobody_goes_back_to_where_the_way_was_blocked() {
+    for (is_hard, goes_back) in [(true, false), (false, true)] {
+        // Something stands in the only door to the second room
+        let map = area().obstacle(at(4_100.0, 2_800.0), 450.0);
+        let map = map.foe(foe(at(3_000.0, 1_500.0)));
+        let mut scenario = scenario(map).player(fighter());
+        if is_hard {
+            scenario = scenario.hard_mode();
+        }
+        let play = Play::new();
+        assert_eq!(
+            sweep(&play, &scenario.start(), Sweep::HUNT_ALL),
+            Ok(Ended::Done)
+        );
+        assert!(play.has_message("looking for another way"));
+        // In normal mode nobody knows whether a foe is left there
+        assert_eq!(play.has_message("Trying the places again"), goes_back);
+    }
 }
 
 #[test]

@@ -996,6 +996,13 @@ impl WalkMap {
         self.square_at(column as i64 + columns as i64, row as i64 + rows as i64)
     }
 
+    /// The walkable cells of all planes in the squares up to `radius` around a point.
+    pub(crate) fn walkable_near(&self, at: Position, radius: u32) -> impl Iterator<Item = CellId> {
+        let squares = self.squares_around(at, radius.into());
+        let cells = squares.flat_map(|square| self.cells_of(square));
+        cells.filter(|&cell| self.is_walkable(cell))
+    }
+
     /// The squares up to `radius` around a point, row by row.
     fn squares_around(&self, at: Position, radius: i64) -> impl Iterator<Item = usize> + use<> {
         let (column, row) = self.place(at);

@@ -123,13 +123,20 @@ const SIGHT: f32 = range::exact::PARTY;
 const SURELY_SEEN: f32 = 4_000.0;
 /// A foe this close to a place where recordings show one is probably that one. Some of them walk around.
 const MET: f32 = 1_500.0;
-/// The player goes to a foe at once if the way to it is not longer than this. All others are met on the way through the map.
+/// The player goes to a foe at once if the way to it is not longer than this. All others are met on the way through the map. If that way
+/// leads near to all ground anyway, no foe is worth leaving it.
 const HUNT_WALK: f32 = 2_000.0;
-/// The way leads so near to foes. That is well within the range of a fight, because they walk around a little.
+/// The way leads so near to foes. That is well within the range of a fight, because they walk around a little. With 1,500 the party died
+/// more often in simulated vanquishes.
 const MEET: f32 = 1_250.0;
 /// Ground counts as seen from a little further away than planned, because the player never stands exactly in the middle of a
 /// square. Without this it walks back later for what is missing at the edges.
 const LEEWAY: f32 = 100.0;
+/// A foe this close to the player sees it and comes.
+const LURE: f32 = range::exact::EARSHOT;
+/// It has so much time for that.
+const LURE_LIMIT: Duration = Duration::from_secs(5);
+const LURE_PAUSE: Duration = Duration::from_millis(250);
 /// Ground without a way to it is left if it has fewer cells than this, or is further away in a straight line.
 const SMALLEST_PIECE: usize = 10;
 const FURTHEST_PIECE: f32 = 3_000.0;
@@ -241,11 +248,14 @@ pub(super) struct Swept {
     marked_at: Option<Position>,
     /// Foes that were seen alive and not given up, and where they were last.
     sighted: HashMap<AgentId, Position>,
+    /// Those of them that the way led near to without a fight. The player goes up to them now.
+    due: HashSet<AgentId>,
     /// Those that the plan was made with.
     planned: HashSet<AgentId>,
-    /// Where recordings show foes, without the places that the player has looked at since. As long as there are any, only they
-    /// and the foes that were seen are gone to, and not the rest of the ground.
+    /// Where recordings show foes, without the places that the player has looked at since.
     expected: BTreeMap<usize, Position>,
+    /// Only they and the foes that were seen are gone to, and not the rest of the ground, until none of them is left.
+    only_known: bool,
     /// Where recordings show foes, and no foe was met yet. If some are left at the end, they are probably there: some come only
     /// after the player has looked at their place.
     not_met: Vec<Position>,
@@ -260,16 +270,13 @@ pub(super) struct Swept {
 impl Swept {
     /// Whether the player has to go and see it now.
     fn is_open(&self, cell: CellId) -> bool {
-        self.expected.is_empty() && !self.seen.contains(&cell) && !self.skipped.contains(&cell)
+        !self.only_known && !self.seen.contains(&cell) && !self.skipped.contains(&cell)
     }
 
-    /// Leaves out the other places where foes are expected. After the last one the rest of the map comes, with a new plan.
-    fn keep_expected(&mut self, is_left: impl Fn(usize, Position) -> bool) {
-        if self.expected.is_empty() {
-            return;
-        }
-        self.expected.retain(|number, at| is_left(*number, *at));
-        if self.expected.is_empty() {
+    /// Goes only to known foes from now on, or to the rest of the ground too. Either needs a new plan.
+    fn go_only_to_known(&mut self, only_known: bool) {
+        if self.only_known != only_known {
+            self.only_known = only_known;
             self.tour.forget();
         }
     }
@@ -284,8 +291,10 @@ impl Swept {
         self.failed.clear();
         self.marked_at = None;
         self.sighted.clear();
+        self.due.clear();
         self.planned.clear();
         self.expected.clear();
+        self.only_known = false;
         self.trail.clear();
     }
 }
@@ -388,6 +397,7 @@ impl Walker {
         }
         session.info("Going to the places first where recordings show foes");
         self.swept.expected = self.known_foes.iter().copied().enumerate().collect();
+        self.swept.go_only_to_known(true);
         Ok(())
     }
 
@@ -509,8 +519,8 @@ impl Walker {
                 continue;
             }
 
-            // Everything was seen, except for what could not be reached
-            if retries < RETRIES {
+            // Everything was seen, except for what could not be reached. After the last foe that is not worth the way back
+            if retries < RETRIES && !self.is_vanquished(watch)? {
                 let was_blocked = self.unblock_all() > 0;
                 self.look_again_for_given_up();
                 let left = self.ground.walkable_cells();
@@ -1039,8 +1049,9 @@ impl Walker {
     fn expect_those_not_met(&mut self) -> bool {
         let places = std::mem::take(&mut self.swept.not_met);
         self.swept.expected = places.into_iter().enumerate().collect();
-        self.swept.tour.forget();
-        !self.swept.expected.is_empty()
+        let is_any = !self.swept.expected.is_empty();
+        self.swept.go_only_to_known(is_any);
+        is_any
     }
 
     /// From now on only what was seen from near counts as seen. False if it is so already, or not wanted.
@@ -1178,8 +1189,8 @@ impl Walker {
         let is_met = |at: &Position| foes.iter().any(|foe| foe.distance_to(*at) <= MET);
         self.swept.not_met.retain(|at| !is_met(at));
         let me = view.me.position;
-        self.swept
-            .keep_expected(|_, at| at.distance_to(me) > SURELY_SEEN);
+        let expected = &mut self.swept.expected;
+        expected.retain(|_, at| at.distance_to(me) > SURELY_SEEN);
     }
 
     /// The known foes to which the way through the ground that was not seen does not lead anyway.
@@ -1191,15 +1202,26 @@ impl Walker {
         let expected = self.swept.expected.iter();
         let expected = expected.map(|(number, at)| (Prey::Expected(*number), at));
         let to_meet = sighted.chain(expected).filter_map(|(foe, &at)| {
-            let cell = self.ground.nearest_walkable(at, None, NEAR)?;
+            let cell = self.ground.nearest_walkable(at, None, NEAR);
+            let cell = cell.filter(|&cell| search.is_reached(cell));
+            let cell = cell.or_else(|| self.cell_to_lure(search, at))?;
             let is_on_the_way = self.sight() <= MEET && self.swept.is_open(cell);
             let goal = Goal {
                 at: cell,
                 reach: MEET,
             };
-            (search.is_reached(cell) && !is_on_the_way).then_some((foe, goal))
+            (!is_on_the_way).then_some((foe, goal))
         });
         to_meet.unzip()
+    }
+
+    /// Whether no foe is left but those that the player has seen. Then there is nothing to search for any more.
+    fn are_all_known(&self, watch: &Watch) -> watch::Result<bool> {
+        if !self.swept.is_counted || self.swept.sweep.is_some_and(|sweep| sweep.whole) {
+            return Ok(false);
+        }
+        let left = watch.read(|| watch.session.vanquish())?.left;
+        Ok(self.swept.sighted.len() >= left as usize)
     }
 
     /// The plan is for the ground as it was.
@@ -1268,13 +1290,44 @@ impl Walker {
         if !self.is_hunting() {
             return None;
         }
+        let goes_everywhere = self.swept.sweep.is_some_and(|sweep| sweep.whole);
         let near = self.prey(view).filter_map(|foe| {
-            let cell = self.cell_near(search, foe)?;
-            let is_near = self.way_length(search, cell) <= HUNT_WALK;
-            let is_due = is_near || self.wants(foe) || self.is_after_guarded(view, foe);
+            let cell = self.cell_near(search, foe);
+            let cell = cell.or_else(|| self.cell_to_lure(search, foe.position))?;
+            let is_near = !goes_everywhere && self.way_length(search, cell) <= HUNT_WALK;
+            let is_passed = self.swept.due.contains(&foe.id);
+            let is_due =
+                is_near || is_passed || self.wants(foe) || self.is_after_guarded(view, foe);
             is_due.then_some((foe, cell))
         });
         near.min_by_key(|(foe, cell)| (!self.is_after_guarded(view, foe), search.cost_to(*cell)))
+    }
+
+    /// Where a foe sees the player that stands on ground to which the player does not go, such as beside an exit.
+    fn cell_to_lure(&self, search: &Search, foe: Position) -> Option<CellId> {
+        let squares = (LURE / self.ground.square_size()) as u32;
+        let around = self.ground.walkable_near(foe, squares);
+        let far = around
+            .filter(|&cell| search.is_reached(cell))
+            .map(|cell| (self.ground.point(cell).distance_to(foe), cell))
+            .filter(|(far, _)| *far <= LURE);
+        far.min_by(|one, other| one.0.total_cmp(&other.0))
+            .map(|(_, cell)| cell)
+    }
+
+    /// Waits for a foe to come to ground where the player can fight it. False if it does not.
+    fn lures(&self, watch: &Watch, search: &Search, foe: AgentId) -> watch::Result<bool> {
+        let session = watch.session;
+        let since = session.now();
+        while session.now().saturating_sub(since) < LURE_LIMIT {
+            let view = watch.look()?;
+            let is_there = self.prey(&view).any(|other| other.id == foe);
+            if !is_there || self.has_foes(&view, Some(search)) {
+                return Ok(true);
+            }
+            session.sleep(LURE_PAUSE)?;
+        }
+        Ok(false)
     }
 
     fn way_length(&self, search: &Search, to: CellId) -> f32 {
@@ -1301,9 +1354,16 @@ impl Walker {
             hunted: Some(foe.id),
             ..Stops::default()
         };
+        let is_out_of_reach = self.cell_near(search, foe).is_none();
         let why = match self.walk_way(watch, search, cell, stops)? {
             Walked::Interrupted => return Ok(true),
             Walked::Stuck => "could not reach it",
+            Walked::Arrived if is_out_of_reach => {
+                if self.lures(watch, search, foe.id)? {
+                    return Ok(true);
+                }
+                "no way leads to it and it does not come"
+            }
             Walked::Arrived => "it is not where it was",
         };
         self.count_failure(session, foe.id, foe.position, why);
@@ -1320,6 +1380,7 @@ impl Walker {
             session.info(format!("Giving up foe {foe} at {x:.0}, {y:.0}: {why}"));
             self.given_up.insert(foe, at);
             self.swept.sighted.remove(&foe);
+            self.swept.due.remove(&foe);
         }
     }
 
@@ -1333,7 +1394,23 @@ impl Walker {
                 }
                 // The search of the rest of the map goes there again
                 Prey::Expected(number) => {
-                    self.swept.keep_expected(|other, _| other != *number);
+                    self.swept.expected.remove(number);
+                }
+            }
+        }
+    }
+
+    /// The player is as near to these as the plan leads, and there was no fight. A foe on patrol has gone on a little in the meantime.
+    fn go_up_to(&mut self, foes: &[Prey]) {
+        for foe in foes {
+            match foe {
+                Prey::Seen(id) if self.swept.sighted.contains_key(id) => {
+                    self.swept.due.insert(*id);
+                }
+                Prey::Seen(_) => {}
+                // The search of the rest of the map goes there again
+                Prey::Expected(number) => {
+                    self.swept.expected.remove(number);
                 }
             }
         }
@@ -1419,9 +1496,19 @@ impl Walker {
     // AutoSweep.au3: AutoSweepTargetFailed
     fn go_to_unseen(&mut self, watch: &Watch, search_here: &Search) -> watch::Result<bool> {
         let cover = self.swept.sweep.map_or(0.0, |sweep| sweep.cover);
+        let (foes, goals) = self.foes_to_meet(search_here);
+        if goals.is_empty() {
+            if self.swept.only_known {
+                let so_far = self.seen_so_far(watch)?;
+                let session = watch.session;
+                session.info(format!("{so_far}. The rest of the map is searched now"));
+            }
+            self.swept.go_only_to_known(false);
+        } else if self.are_all_known(watch)? {
+            self.swept.go_only_to_known(true);
+        }
         let mut tour = std::mem::take(&mut self.swept.tour);
         let is_open = |cell| self.swept.is_open(cell);
-        let (foes, goals) = self.foes_to_meet(search_here);
         let next = tour.next(&self.ground, search_here, is_open, cover, &goals);
         self.swept.tour = tour;
         self.swept.planned = self.swept.sighted.keys().copied().collect();
@@ -1429,9 +1516,8 @@ impl Walker {
         self.swept.to_meet.clear();
         let Some(stop) = next else {
             // No way leads to those that are left
-            let had_expected = !self.swept.expected.is_empty();
-            self.swept.keep_expected(|_, _| false);
-            return Ok(had_expected);
+            self.swept.expected.clear();
+            return Ok(false);
         };
         let target = stop.at;
         self.swept.goal = stop.sees;
@@ -1483,7 +1569,7 @@ impl Walker {
             Walked::Arrived => {
                 let goal = std::mem::take(&mut self.swept.goal);
                 self.swept.seen.extend(goal);
-                self.count_failures(session, &on_the_way, "it is not where it was");
+                self.go_up_to(&on_the_way);
             }
             Walked::Stuck => {
                 self.count_failures(session, &on_the_way, "could not reach it");
