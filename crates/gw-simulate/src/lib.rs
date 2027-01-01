@@ -2097,7 +2097,9 @@ impl<'a> Loader<'a> {
         let fighter = bonuses::of_fighter(fighter, rank);
         let held = weapons::of_character(build, &self.weapons);
         let mut fighter = match &held {
-            Some(held) => held.of_fighter(fighter, rank),
+            Some(held) => held
+                .of_fighter(fighter, rank)
+                .holds(weapons::number_in_skills(held.name)),
             None => fighter,
         };
         let reach = held.map_or(range::exact::SPELL, |it| it.reach);

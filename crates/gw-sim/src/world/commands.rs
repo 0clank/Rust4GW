@@ -81,6 +81,9 @@ impl World {
                 if used.adrenaline < skill.data.adrenaline {
                     return Err("there is not enough adrenaline");
                 }
+                if player.holds_another(&skill) {
+                    return Err("the skill is for another kind of weapon");
+                }
                 if !player.is_ready(slot.index(), now) {
                     return Err("there is not enough energy");
                 }

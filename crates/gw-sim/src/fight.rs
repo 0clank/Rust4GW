@@ -20,6 +20,9 @@ pub struct Fighter {
     pub(crate) weapon: (u32, u32),
     pub(crate) weapon_harder: Option<(u32, u32)>,
     pub(crate) criticals_vary: bool,
+    /// The kind of weapon that it holds, by the numbers that skills have for the one they need. 0 for one that no attack skill needs, and
+    /// `None` if it may use all of them.
+    pub(crate) holds: Option<u32>,
     pub(crate) weapon_kind: DamageKind,
     pub(crate) attack_time: Duration,
     pub(crate) speed: f32,
@@ -280,6 +283,7 @@ impl Fighter {
             weapon: (11, 22),
             weapon_harder: None,
             criticals_vary: false,
+            holds: None,
             weapon_kind: DamageKind::Physical,
             attack_time: ms(1_750),
             speed: 288.0,
@@ -370,6 +374,14 @@ impl Fighter {
     // https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
     pub fn weapon_harder(mut self, least: u32, most: u32) -> Self {
         self.weapon_harder = Some((least, most));
+        self
+    }
+
+    /// It can only use the attack skills for this kind of weapon.
+    // https://wiki.guildwars.com/wiki/Attack_skill: they "require the attacker to be wielding a specific kind of weapon". "Many monsters can
+    // ignore the weapon restrictions"
+    pub fn holds(mut self, weapon: u32) -> Self {
+        self.holds = Some(weapon);
         self
     }
 

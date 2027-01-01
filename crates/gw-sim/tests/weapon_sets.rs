@@ -206,3 +206,46 @@ fn a_set_that_nobody_has_said_anything_about_changes_nothing() {
     take(&sim, 4);
     assert_eq!((worn(&sim), player(&sim).max_health), (Some(1), 500));
 }
+
+/// A blow that only a sword can do, as Silverwing Slash, for a player with a staff and a sword.
+fn start_with_a_staff() -> Sim {
+    let blow = |fighter: Fighter, energy| {
+        let blow = SimSkill::new(1, Effect::Nothing).weapon(128).energy(0);
+        let harder = [Deed::new(Does::StrikeHarder(40), To::Target)];
+        let blow = blow.does(SkillKind::Attack, Aim::Foe, harder);
+        with(fighter, (500, energy), blow)
+    };
+    let player = blow(sword().holds(0), 30).weapon_set(blow(sword().holds(128), 10));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(100.0));
+    Scenario::new(map).player(player).start()
+}
+
+/// https://wiki.guildwars.com/wiki/Attack_skill: with the wrong kind of weapon there is only a message.
+#[test]
+fn an_attack_skill_needs_its_kind_of_weapon() {
+    let sim = start_with_a_staff();
+    use_skill(&sim);
+    wait(&sim, 3_000);
+    assert_eq!(hurt(&sim), []);
+    let refused = sim.log().into_iter().find_map(|entry| match entry.what {
+        Happened::Refused { reason, .. } => Some(reason),
+        _ => None,
+    });
+    assert_eq!(refused, Some("the skill is for another kind of weapon"));
+    take(&sim, 2);
+    use_skill(&sim);
+    wait(&sim, 1_500);
+    assert_eq!(hurt(&sim)[0], 50.0);
+}
+
+/// Energy can be below 0 after changing to a set with less, https://wiki.guildwars.com/wiki/Energy.
+#[test]
+fn a_skill_that_takes_no_energy_can_be_used_with_less_than_none() {
+    let sim = start_with_a_staff();
+    sim.world(|world| world.set_energy(5.0));
+    take(&sim, 2);
+    assert!(player(&sim).energy_points() <= 0.0);
+    use_skill(&sim);
+    wait(&sim, 1_500);
+    assert_eq!(hurt(&sim)[0], 50.0);
+}

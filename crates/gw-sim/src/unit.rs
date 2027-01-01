@@ -1147,8 +1147,11 @@ impl Unit {
     /// Whether it has the energy and the adrenaline for the skill.
     pub fn can_pay(&self, place: usize) -> bool {
         self.skills.get(place).is_some_and(|slot| {
+            // Energy can be below 0 after changing weapons. The wiki does not say whether a skill that takes none can be used then, and
+            // here it can
+            let cost = self.cost_of(place);
             slot.adrenaline >= slot.skill.data.adrenaline
-                && self.energy >= self.cost_of(place) as f32
+                && (cost == 0 || self.energy >= cost as f32)
         })
     }
 

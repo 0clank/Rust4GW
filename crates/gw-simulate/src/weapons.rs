@@ -476,6 +476,21 @@ pub fn of_foe(
     Some(weapon)
 }
 
+/// The number that attack skills have for the kind of weapon they need, and 0 for a wand or a staff, which none needs.
+// GWA2_ID_Skills.au3: ID_SKILL_AXE and the ones after it
+pub fn number_in_skills(name: &str) -> u32 {
+    match name {
+        "axe" => 1,
+        "flatbow" | "hornbow" | "longbow" | "recurve bow" | "shortbow" => 2,
+        "daggers" => 8,
+        "hammer" => 16,
+        "scythe" => 32,
+        "spear" => 64,
+        "sword" => 128,
+        _ => 0,
+    }
+}
+
 /// What a character holds in its first weapon set. `None` if it is not recorded.
 pub fn of_character(build: &SeenBuild, all: &Weapons) -> Option<Weapon> {
     let worn = &build.worn;

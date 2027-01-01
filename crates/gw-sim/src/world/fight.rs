@@ -5773,7 +5773,14 @@ impl Unit {
             Gives::Cannot(which) => is_one_of(which, skill, gw_core::SkillId(0)),
             Gives::NoAttacks => skill.kind == SkillKind::Attack,
             _ => false,
-        }) || skill.kind == SkillKind::Attack && self.cannot_attack()
+        }) || skill.kind == SkillKind::Attack && (self.cannot_attack() || self.holds_another(skill))
+    }
+
+    /// The attack skill is for another kind of weapon than the one in its hands.
+    pub(super) fn holds_another(&self, skill: &SimSkill) -> bool {
+        let holds = self.fighter.as_ref().and_then(|it| it.holds);
+        let needs = skill.data.weapon;
+        holds.is_some_and(|it| needs != 0 && needs & it == 0)
     }
 
     /// The part of the usual adrenaline that it gets.
