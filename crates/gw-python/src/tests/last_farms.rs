@@ -295,9 +295,6 @@ fn wingstorm() -> Foe {
     wingstorm.health(400).damage(2).drops(Stuff::gold(100))
 }
 
-/// When the two groups are dead. Heroes here do not fight that far away from the player.
-const CLEARED: std::time::Duration = std::time::Duration::from_secs(120);
-
 fn moves(sim: &Sim) -> Vec<Position> {
     let commands = sim.commands().into_iter();
     let moves = commands.filter_map(|(_, command)| match command {
@@ -307,7 +304,7 @@ fn moves(sim: &Sim) -> Vec<Position> {
     moves.collect()
 }
 
-/// Two groups beside the place where the heroes are sent.
+/// Two groups beside the place where the heroes are sent, who kill them there or cannot do it.
 fn thicket(boss: Option<Foe>, clears: bool) -> Scenario {
     let arrive = at(-3_800., -16_300.);
     let town = Map::outpost(ETERNAL_GROVE, at(-4_000., 13_300.)).exit(
@@ -315,7 +312,8 @@ fn thicket(boss: Option<Foe>, clears: bool) -> Scenario {
         DRAZACH_THICKET,
         arrive,
     );
-    let group = |x, y| Foe::at(x, y).damage(1);
+    let health = if clears { 480 } else { 1_000_000 };
+    let group = |x, y| Foe::at(x, y).damage(1).health(health);
     let thicket = Map::explorable(DRAZACH_THICKET, arrive)
         .group(3, group(-4_600., -10_600.))
         .group(3, group(-5_300., -11_300.));
@@ -336,17 +334,7 @@ fn thicket(boss: Option<Foe>, clears: bool) -> Scenario {
         let hero = Character::new().professions(profession, None);
         scenario = scenario.available(id, hero);
     }
-    let clear = |world: &mut World| {
-        for foe in world.foes() {
-            if foe.model != ModelId(3714) {
-                world.kill(foe.id);
-            }
-        }
-    };
-    match clears {
-        true => scenario.at(CLEARED, clear),
-        false => scenario,
-    }
+    scenario
 }
 
 #[test]
@@ -356,10 +344,12 @@ fn wingstorm_is_killed_from_behind_the_spirits_after_the_heroes_have_cleared_the
     let state = sim.world(|world| (world.gold().carried, world.weapon_set()));
     assert_eq!((is_dead(&sim), state), (7, (100, WeaponSet::new(3))));
 
+    let died = |it: Entry| matches!(it.what, Happened::Died(_)).then_some(it.at);
+    let cleared = sim.log().into_iter().filter_map(died).nth(5).unwrap();
     let commands = sim.commands().into_iter();
     let flags: Vec<_> = commands
         .filter_map(|(time, command)| match command {
-            Command::FlagParty(Some(at)) => Some((at, time > CLEARED)),
+            Command::FlagParty(Some(at)) => Some((at, time > cleared)),
             _ => None,
         })
         .collect();
