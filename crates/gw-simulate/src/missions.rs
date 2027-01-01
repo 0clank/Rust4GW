@@ -553,10 +553,34 @@ struct FileStep {
     /// It does not happen any more once this step has.
     #[serde(default)]
     unless: Option<String>,
-    /// Seconds.
     #[serde(default)]
-    later: f32,
+    later: Later,
     does: Vec<Deed>,
+}
+
+/// Seconds, or from the first to the second number of them with other luck in every run.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum Later {
+    Always(f32),
+    Between(f32, f32),
+}
+
+impl Default for Later {
+    fn default() -> Self {
+        Self::Always(0.0)
+    }
+}
+
+impl Later {
+    /// The shortest time, and how much longer it can take.
+    fn least_and_more(self) -> (Duration, Duration) {
+        let seconds = |it: f32| Duration::from_secs_f32(it.max(0.0));
+        match self {
+            Self::Always(time) => (seconds(time), Duration::ZERO),
+            Self::Between(least, most) => (seconds(least), seconds(most - least)),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1329,7 +1353,8 @@ impl Loader<'_> {
             mission = mission.unlike(teams.iter().cloned());
         }
         for step in &file.steps {
-            let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
+            let (least, more) = step.later.least_and_more();
+            let new = Step::new(&step.name).later(least).up_to_more(more);
             let needs = step.needs.iter().map(|it| it.read(&skills));
             let new = needs.fold(new, Step::needs);
             let new = step.unless.iter().fold(new, |new, it| new.unless(it));
@@ -1694,6 +1719,19 @@ mod tests {
             let error = read(wrong).unwrap_err();
             assert!(error.contains(missing), "{error}");
         }
+    }
+
+    #[test]
+    fn a_step_says_when_it_happens_at_the_earliest_and_at_the_latest() {
+        let read = |later: &str| {
+            let text = format!(r#"{{"name": "wave", {later} "does": []}}"#);
+            let step: FileStep = serde_json::from_str(&text).unwrap();
+            let (least, more) = step.later.least_and_more();
+            (least.as_secs_f32(), more.as_secs_f32())
+        };
+        assert_eq!(read(""), (0.0, 0.0));
+        assert_eq!(read(r#""later": 38,"#), (38.0, 0.0));
+        assert_eq!(read(r#""later": [98, 121],"#), (98.0, 23.0));
     }
 
     /// Nobody could ever get the reward for somebody who is not there

@@ -233,7 +233,11 @@ impl World {
                 continue;
             }
             if self.goals.due[number].is_none() && self.are_true(&mission, step) {
-                self.goals.due[number] = Some(self.now + step.later);
+                let more = match step.up_to.is_zero() {
+                    true => step.up_to,
+                    false => step.up_to.mul_f32(self.dice.roll()),
+                };
+                self.goals.due[number] = Some(self.now + step.later + more);
             }
             if self.goals.due[number].is_some_and(|at| at <= self.now) {
                 self.goals.happened[number] = true;

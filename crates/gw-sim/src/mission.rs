@@ -160,6 +160,7 @@ pub struct Step {
     pub(crate) needs: Vec<If>,
     pub(crate) unless: Option<String>,
     pub(crate) later: Duration,
+    pub(crate) up_to: Duration,
     pub(crate) does: Vec<Do>,
 }
 
@@ -171,6 +172,7 @@ impl Step {
             needs: Vec::new(),
             unless: None,
             later: Duration::ZERO,
+            up_to: Duration::ZERO,
             does: Vec::new(),
         }
     }
@@ -189,6 +191,12 @@ impl Step {
     /// It happens so long after everything was true for the first time.
     pub fn later(mut self, time: Duration) -> Self {
         self.later = time;
+        self
+    }
+
+    /// Up to so much later still, with other luck in every run.
+    pub fn up_to_more(mut self, time: Duration) -> Self {
+        self.up_to = time;
         self
     }
 

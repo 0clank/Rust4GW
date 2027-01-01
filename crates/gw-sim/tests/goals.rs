@@ -941,6 +941,23 @@ fn a_step_is_left_out_once_another_one_has_happened() {
     assert!(!happens(3_000));
 }
 
+/// In two recordings of The Eternal Grove the third wave of Afflicted came 118 s and about 133 s after the second one.
+#[test]
+fn a_step_can_come_at_another_time_in_every_run() {
+    let comes_at = |seed: u64| {
+        let wave = Step::new("wave").later(ms(5_000)).up_to_more(ms(4_000));
+        let player = Character::new().health(5_000).fighter(fighter(0));
+        let scenario = Scenario::new(field(Mission::new().step(wave))).player(player);
+        let sim = scenario.seed(seed).start();
+        wait(&sim, 12.0);
+        when(&sim, &Happened::Step(text("wave"))).unwrap()
+    };
+    let times: Vec<_> = (0..20).map(comes_at).collect();
+    assert!(times.iter().all(|it| (5.0..=9.1).contains(it)), "{times:?}");
+    assert!(times.iter().any(|it| *it < 6.5), "{times:?}");
+    assert!(times.iter().any(|it| *it > 7.5), "{times:?}");
+}
+
 /// https://wiki.guildwars.com/wiki/Zoning: "Both zones are recreated (which re-populates foes)".
 #[test]
 fn each_map_that_the_party_leaves_is_remembered_and_begins_anew_when_it_comes_back() {
