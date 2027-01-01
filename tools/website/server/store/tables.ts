@@ -1,6 +1,7 @@
 // What the website stores. After a change, `npm run migration` writes the step from the last state into the folder `migrations`.
 
-import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { Checkable, Game } from "../../src/contest/stored.ts";
 import type { Visit } from "../../src/recordings/recordings.ts";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -366,6 +367,100 @@ export const filmPart = pgTable(
     bytes: bytes("bytes").notNull(),
   },
   (it) => [primaryKey({ columns: [it.filmId, it.number] })],
+);
+
+/** The simulation as it was when a contest began, so that everybody in it plays the same: server/frozen.ts */
+export const frozen = pgTable("frozen", {
+  /** Such as `2027-01`. Several contests can have the same one. */
+  name: text("name").primaryKey(),
+  /** server/version.ts */
+  version: text("version").notNull(),
+  madeAt: time("made_at").defaultNow().notNull(),
+});
+
+/** What a browser loads of it. They belong to the version, so that two names for the same one do not need the files twice. */
+export const frozenFile = pgTable(
+  "frozen_file",
+  {
+    version: text("version").notNull(),
+    /** Such as `world.db` or `239/ground.db`: server/browser.ts */
+    name: text("name").notNull(),
+    kind: text("kind").notNull(),
+    tag: text("tag").notNull(),
+  },
+  (it) => [primaryKey({ columns: [it.version, it.name] })],
+);
+
+/** A piece of such a file, packed with gzip. These two tables are not in the daily copy either: backup/backup.sh */
+export const frozenPart = pgTable(
+  "frozen_part",
+  {
+    version: text("version").notNull(),
+    name: text("name").notNull(),
+    number: integer("number").notNull(),
+    bytes: bytes("bytes").notNull(),
+  },
+  (it) => [
+    primaryKey({ columns: [it.version, it.name, it.number] }),
+    foreignKey({ columns: [it.version, it.name], foreignColumns: [frozenFile.version, frozenFile.name] }).onDelete("cascade"),
+  ],
+);
+
+/** The team with which somebody takes part in a contest, and what it did there: server/contests.ts */
+export const entry = pgTable(
+  "contest_entry",
+  {
+    id: text("id").primaryKey(),
+    /** Such as `tournament/2027-01-04`. */
+    contest: text("contest").notNull(),
+    userId: ofUser(),
+    /** Of the team. Empty if an admin did not like it. */
+    name: text("name").notNull(),
+    /** As the build editor reads it. */
+    team: jsonb("team").notNull(),
+    /** What the simulation is told about it. It stays as it is, whatever changes on the website. */
+    party: jsonb("party").notNull(),
+    /** The same for two teams with the same skills: `skillsOfTeam` of server/contests.ts */
+    skills: text("skills").notNull(),
+    runs: jsonb("runs").$type<Checkable[]>().notNull(),
+    /** Of the simulation that has played them. */
+    version: text("version").notNull(),
+    /** One of its runs ended differently on the server. */
+    isRefused: boolean("is_refused").default(false).notNull(),
+    enteredAt: time("entered_at").defaultNow().notNull(),
+  },
+  (it) => [uniqueIndex("contest_entry_once").on(it.contest, it.userId), index("contest_entry_of_user").on(it.userId)],
+);
+
+/** One week of the tournament: server/tournament.ts */
+export const tournament = pgTable("tournament", {
+  /** The Monday on which it begins. */
+  week: text("week").primaryKey(),
+  map: integer("map").notNull(),
+  mode: text("mode").notNull(),
+  seeds: jsonb("seeds").$type<number[]>().notNull(),
+  /** Nobody has entered, or all of its duels are over. */
+  isOver: boolean("is_over").default(false).notNull(),
+});
+
+/** Two teams of the finals that play against each other. */
+export const duel = pgTable(
+  "duel",
+  {
+    week: text("week")
+      .notNull()
+      .references(() => tournament.week, { onDelete: "cascade" }),
+    /** So many teams are still in it: 8, 4 or 2. */
+    round: smallint("round").notNull(),
+    number: smallint("number").notNull(),
+    /** `null` if nobody is there, or if they have deleted their account. */
+    one: text("one").references(() => entry.id, { onDelete: "set null" }),
+    other: text("other").references(() => entry.id, { onDelete: "set null" }),
+    games: jsonb("games").$type<Game[]>().notNull(),
+    /** 1 or 2, once it is over. */
+    winner: smallint("winner"),
+  },
+  (it) => [primaryKey({ columns: [it.week, it.round, it.number] }), index("duel_one").on(it.one), index("duel_other").on(it.other)],
 );
 
 /** How often something has happened on a day. */

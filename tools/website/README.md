@@ -295,6 +295,23 @@ in needs an account.
 - **How much**: 40 MB for one file, packed, 100 files and 500 MB for one person, and 5 GB for all. The numbers are at the top of `server/recordings.ts` and in `src/recordings/recordings.ts`.
 - **Into the database of the game**: by hand, see [recordings.md](../../docs/recordings.md#recordings-of-others).
 
+## Contests
+
+What the [weekly tournament](#weekly-tournament) and the puzzles have in common (`src/contest`, `server/contests.ts`): everybody enters one team, and all teams play
+the same runs. An account is needed to enter, and not to try.
+
+- **One simulation until the end**: when a contest begins, the server copies the files of the simulation into the database (`server/frozen.ts`, 8 MB), and everybody
+  plays with those, at `/frozen/<name>/`. So a new version of the website changes nothing for a contest. Several contests can share a name. What is in the party
+  file of an entry stays as it was entered too.
+- **The browser plays, and the server checks**: `src/contest/play.ts` plays all runs in the browser. Then the server plays runs again with the same files: all of
+  the best entries, so many as the contest says, and 2 of each other one. An entry with one that ends differently is out, and whoever made it can enter again. These checks go
+  before those of the leaderboards.
+- **Who sees what**: the name of the team, its classes and its runs. What the team is made of is only for whoever has entered it, or everybody would copy the first one.
+- **The better team of somebody counts.** If two are as good, it is the one who was first.
+- **A new kind of contest** is a `Kind` in `server/kinds.ts`. It says which contests there are, and a `Contest` says what is played, which teams may enter and who is better.
+- **An admin** can take away the name of a team, which is then called by who has entered it. The teams of blocked users are gone.
+- **A film** of such a run has the id of the contest in its link, `&contest=tournament/2027-01-04`, and is played with the simulation of that contest.
+
 ## Fight cinema
 
 With "Record in 3D" beside "Simulate" in the build editor, the next runs can be watched with "Watch in 3D" under their result. `/cinema` also has a run of

@@ -1,6 +1,7 @@
 // What the runs of a team come to, and which team is better.
 
 import { deathsIn, isSuccess, lengthOf, type Run } from "../build-editor/runs";
+import { outcomeOf, type Outcome } from "../leaderboard/leaderboard";
 import type { MeasuredTeam } from "./measured";
 
 export type Result = Pick<MeasuredTeam, "runs" | "cleared" | "deaths" | "seconds" | "left">;
@@ -32,10 +33,8 @@ export const better = (a: Result, b: Result) => chance(b) - chance(a) || a.left 
 const FOR_A_DEATH = 60;
 const FOR_A_FOE = 30;
 const FOR_FAILING = 1_800;
-export const costOf = (run: Run) => {
-  const { cleared, deaths, left } = resultOf(run);
-  return Math.round(lengthOf(run) + deaths * FOR_A_DEATH + (cleared ? 0 : FOR_FAILING + left * FOR_A_FOE));
-};
+export const costOfOutcome = ({ isCleared, seconds, deaths, left }: Outcome) => seconds + deaths * FOR_A_DEATH + (isCleared ? 0 : FOR_FAILING + left * FOR_A_FOE);
+export const costOf = (run: Run) => costOfOutcome(outcomeOf(run));
 
 /** The same for the runs of a team together. Nobody knows how long the failed ones took, so they count as `usual`. */
 export function costOfAll({ runs, cleared, deaths, seconds, left }: Result, usual: number, { death, failing } = { death: FOR_A_DEATH, failing: FOR_FAILING }): number {

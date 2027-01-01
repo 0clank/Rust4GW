@@ -1,17 +1,21 @@
 // The files that a simulation needs, from the server: for the browser, and for the server itself, which plays some runs a second time.
 
+import type { Setting } from "../contest/contest";
 import type { Order } from "./player";
 import type { Equipment } from "./program";
 import type { Team } from "./team";
 
-const FILES = "/simulation/";
+/** The simulation of today, or one that is kept for a contest: server/frozen.ts. Those files never change. */
+const filesOf = (frozen: string | null) => (frozen === null ? "/simulation/" : `/frozen/${frozen}/`);
 /** The server says with each file which version of the simulation it belongs to: server/version.ts */
 export const VERSION = "x-simulation";
 const partyFile = (at: number) => `party-${at}.json`;
 export const BOT_FILE = "bot.json";
 
 /** What was read before, for as long as the server says that it is still the same. */
-const kept = new Map<string, { tag: string; made: Promise<unknown> }>();
+const kept = new Map<string, { tag: string; version: string | null; made: Promise<unknown> }>();
+/** Which simulation they belong to. Only one is kept, because each takes more than 100 MB. */
+let keptOf: string | null = null;
 
 /** The server says why as plain text. What stands before it, such as a proxy, sends a page or nothing. */
 async function whyNot(answer: Response, name: string): Promise<string> {
@@ -22,22 +26,28 @@ async function whyNot(answer: Response, name: string): Promise<string> {
 interface Loading {
   signal: AbortSignal;
   from: string;
+  frozen: string | null;
   /** What the server says about each file. */
   versions: Set<string | null>;
 }
 
-async function load<T>(name: string, make: (answer: Response) => Promise<T>, { signal, from, versions }: Loading): Promise<T> {
-  const answer = await fetch(from + FILES + name, { signal });
-  if (!answer.ok) throw new Error(await whyNot(answer, name));
-  versions.add(answer.headers.get(VERSION));
-  const tag = answer.headers.get("etag") ?? "";
+async function load<T>(name: string, make: (answer: Response) => Promise<T>, { signal, from, frozen, versions }: Loading): Promise<T> {
   const known = kept.get(name);
+  if (known && frozen !== null) {
+    versions.add(known.version);
+    return known.made as Promise<T>;
+  }
+  const answer = await fetch(from + filesOf(frozen) + name, { signal });
+  if (!answer.ok) throw new Error(await whyNot(answer, name));
+  const version = answer.headers.get(VERSION);
+  versions.add(version);
+  const tag = answer.headers.get("etag") ?? "";
   if (tag && known?.tag === tag) {
     await answer.body?.cancel();
     return known.made as Promise<T>;
   }
   const made = make(answer);
-  kept.set(name, { tag, made });
+  if (keptOf === frozen) kept.set(name, { tag, version, made });
   made.catch(() => kept.delete(name));
   return made;
 }
@@ -56,12 +66,16 @@ interface Besides {
   others?: readonly number[];
   /** The address of the server, which a page does not need. */
   from?: string;
+  /** The name of a simulation that is kept for a contest. */
+  frozen?: string | null;
 }
 
-export async function equip(map: number, parties: object[], signal: AbortSignal, { bot, others = [], from = "" }: Besides = {}): Promise<Equipped> {
+export async function equip(map: number, parties: object[], signal: AbortSignal, { bot, others = [], from = "", frozen = null }: Besides = {}): Promise<Equipped> {
   // Always in the same order, so that the server makes the files of the same maps only once
   const maps = [...new Set([map, ...others])].sort((a, b) => a - b).join("-");
-  const loading: Loading = { signal, from, versions: new Set() };
+  const loading: Loading = { signal, from, frozen, versions: new Set() };
+  if (keptOf !== frozen) kept.clear();
+  keptOf = frozen;
   const [program, world, ground, props, texts] = await Promise.all([
     load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), loading),
     load("world.db", bytesOf, loading),
@@ -91,3 +105,10 @@ export const orderFor = (team: Pick<Team, "map" | "farm" | "mode">, party: numbe
   const order = [team.farm ?? String(team.map), "--party", partyFile(party), "--seed", String(seed), "--json"];
   return team.mode === "normal" ? [...order, "--normal"] : order;
 };
+
+/** The same in a contest: src/contest/contest.ts. `equip` has to get its `bot` and the name of its simulation too. */
+export const orderIn = ({ bot, options, ...place }: Pick<Setting, "map" | "farm" | "mode" | "bot" | "options">, party: number, seed: number): Order => [
+  ...orderFor(place, party, seed),
+  ...(bot ? ["--bot", BOT_FILE] : []),
+  ...options,
+];

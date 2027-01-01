@@ -107,7 +107,8 @@ same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards)
 - No pictures and no models from the game. The browser of the visitor loads pictures, costs and descriptions of skills from the
   Guild Wars Wiki. The symbols of the map viewer are drawn by itself.
 - In the database: teams that visitors have simulated, without names, and how their runs ended. How often each page was opened on a day, and by how
-  many visitors, without who it was. Who has an account, and what they keep in it. What players say about teams that they have played.
+  many visitors, without who it was. Who has an account, and what they keep in it. What players say about teams that they have played. With which team
+  somebody takes part in a [contest](../tools/website/README.md#contests), and the simulation that it is played with.
   Admins see names, emails and how much somebody has stored, but not what. "Save" keeps a team in the browser of the visitor, and only goes to the server
   for those who are signed in. `/privacy` says it to visitors, so it has to change with what is stored.
 
@@ -133,6 +134,8 @@ docker exec <backup> pg_restore --clean --if-exists --dbname rust4gw /backups/20
 [Recordings that people send in](recordings.md#recordings-of-others) are not in the copies, because they are large: up to 5 GB, all of them in the volume `database`.
 After a copy is brought back, there are none on the website. The same goes for the first films of the
 [fight cinema](../tools/website/README.md#fight-cinema), which only admins could make. New ones are not on the server at all.
+The simulations that are kept for [contests](../tools/website/README.md#contests) are not in the copies either, 8 MB for each. After a copy is brought back, a contest
+goes on with the simulation of today. Then everybody has to enter again, and the finals from before cannot be watched any more.
 
 Devices that are signed in notice it, and send again what the copy does not have yet.
 

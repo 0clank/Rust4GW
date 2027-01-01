@@ -18,7 +18,7 @@ import { fileOf, mayOpenKept, stageOf, type Film, type Stage } from "./film";
 import { Front } from "./front";
 import type { Land } from "./land";
 import { isSameRun, linkToFilm, readFilmLink } from "./link";
-import { keepFilm, keptFilm, playFilm } from "./play";
+import { keepFilm, keptFilm, playFilm, playFilmOf } from "./play";
 import { Player } from "./player";
 import { loadLands } from "./show";
 
@@ -58,6 +58,7 @@ interface Ready {
   film: Film;
   lands: ReadonlyMap<number, Land>;
   note?: string;
+  contest?: string | null;
 }
 
 async function ask<T>(address: string): Promise<T> {
@@ -75,18 +76,19 @@ async function openKept(id: string): Promise<Ready> {
 
 async function openLink(link: string, hear: (line: Line) => void, signal: AbortSignal): Promise<Ready> {
   const game = new Game(await loadFacts());
-  const before = await keptFilm(link);
-  if (before) return { game, film: before, lands: await landsOf(before) };
   const wanted = await readFilmLink(game, link.slice(link.indexOf("#")));
+  const before = await keptFilm(link);
+  if (before) return { game, film: before, lands: await landsOf(before), contest: wanted && wanted !== "broken" ? wanted.contest : null };
   if (!wanted || wanted === "broken") throw new Error("The link does not hold a run that can be played.");
-  const film = await playFilm(game, wanted.team, wanted.seed, hear, signal);
+  const { team, seed, contest } = wanted;
+  const film = contest === null ? await playFilm(game, team, seed, hear, signal) : await playFilmOf(game, contest, team, seed, hear, signal);
   // Now it is known how long the run takes, and whoever gets the link from here can see whether it is still the same one
-  const own = await linkToFilm(game, film.team, wanted.seed, film.run);
+  const own = await linkToFilm(game, film.team, seed, film.run, contest);
   signal.throwIfAborted();
   history.replaceState(null, "", own);
   void keepFilm(own, film);
   const note = isSameRun(wanted, film.run) ? undefined : "The simulation has changed since this link was made, so this is not the same run any more.";
-  return { game, film, lands: await landsOf(film), ...(note ? { note } : {}) };
+  return { game, film, lands: await landsOf(film), contest, ...(note ? { note } : {}) };
 }
 
 function Screening({ bring }: { bring: (hear: (line: Line) => void, signal: AbortSignal) => Promise<Ready> }) {
@@ -146,12 +148,12 @@ function Playing({ line }: { line: Line | null }) {
 }
 
 /** What one can do when the film is over. */
-function More({ game, film: { team, run } }: Ready) {
+function More({ game, film: { team, run }, contest = null }: Ready) {
   const [failed, setFailed] = useState("");
   const go = (to: Promise<string>) => void to.then((it) => location.assign(it), (error: unknown) => setFailed(whyOf(error)));
   return (
     <>
-      <button type="button" onClick={() => go(linkToFilm(game, team, run.seed + 1))}>
+      <button type="button" onClick={() => go(linkToFilm(game, team, run.seed + 1, undefined, contest))}>
         Play another run
       </button>
       <button type="button" onClick={() => go(linkTo(game, { team, simulation: null }).then((it) => `/build-editor${it}`))}>

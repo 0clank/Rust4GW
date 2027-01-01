@@ -64,6 +64,13 @@
       "when": 1798752313730,
       "tag": "0008_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798843200129,
+      "tag": "0009_contests",
+      "breakpoints": true
     }
   ]
 }

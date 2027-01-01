@@ -2,12 +2,13 @@
 
 import { answers } from "./answers.ts";
 import { wantedNow } from "./boards.ts";
-import { check, checksIn, type PlayAgain } from "./checks.ts";
+import { check, checksIn } from "./checks.ts";
 import { tally, writeCounts } from "./counting.ts";
 import { beginBot, postToday } from "./discord/here.ts";
 import { theGame } from "./game.ts";
+import { beginContests, playForContests } from "./kinds.ts";
 import { tidy } from "./leaderboard.ts";
-import { playerOf } from "./player.ts";
+import { playerOf, type ServerPlayer } from "./player.ts";
 import { theStore, type Store } from "./store/open.ts";
 
 const MINUTE = 60_000;
@@ -32,16 +33,24 @@ async function every(time: number, work: (store: Store) => Promise<number | void
 }
 
 /** Checks one run, and says how long to wait before the next one. */
-function checking(play: PlayAgain): (store: Store) => Promise<number | void> {
+function checking({ again, inContest }: ServerPlayer): (store: Store) => Promise<number | void> {
   /** What could not be played would fail again. */
   const failed = new Set<string>();
+  const failedEntries = new Set<string>();
   return async (store) => {
+    // People wait for contests, and they have few runs
+    const beganContest = performance.now();
+    const played = await playForContests(store, inContest, failedEntries);
+    if (played !== null) {
+      tally(`contest ${played}`);
+      return REST * (performance.now() - beganContest);
+    }
     const [game, version] = await Promise.all([theGame(), answers().version()]);
     const nameOf = ({ sum }: Awaited<ReturnType<typeof checksIn>>[number]) => [version, sum.place, sum.mode, sum.teamId].join(" ");
     const one = (await checksIn(store, version, await wantedNow(store))).find((it) => !failed.has(nameOf(it)));
     if (!one) return;
     const began = performance.now();
-    const result = await check(store, game, version, one, play);
+    const result = await check(store, game, version, one, again);
     if (result === "failed" || result === "nothing") failed.add(nameOf(one));
     tally(`check ${result}`);
     return REST * (performance.now() - began);
@@ -52,6 +61,7 @@ function checking(play: PlayAgain): (store: Store) => Promise<number | void> {
 export function begin({ script, port }: { script: string; port: number }): void {
   const play = playerOf(script, `http://127.0.0.1:${port}`, async (team) => (await theGame()).partyFile(team));
   void every(MINUTE, checking(play));
+  void every(MINUTE, async (store) => beginContests(store, { version: answers().version, file: answers().packed }, await theGame()));
   void every(MINUTE, writeCounts);
   void every(10 * MINUTE, beginBot);
   void every(10 * MINUTE, postToday);

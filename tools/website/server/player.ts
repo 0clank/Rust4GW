@@ -3,16 +3,18 @@
 
 import { fork, type ChildProcess } from "node:child_process";
 import { constants, setPriority } from "node:os";
-import { equip, orderFor } from "../src/build-editor/equipment.ts";
+import { equip, orderIn } from "../src/build-editor/equipment.ts";
 import { run } from "../src/build-editor/program.ts";
 import type { Line, Run } from "../src/build-editor/runs.ts";
 import type { Team } from "../src/build-editor/team.ts";
+import type { Setting } from "../src/contest/contest.ts";
 import type { PlayAgain } from "./checks.ts";
+import type { PlayIn } from "./contests.ts";
 
 interface Asked {
   number: number;
   from: string;
-  team: Pick<Team, "map" | "farm" | "mode">;
+  setting: Pick<Setting, "map" | "farm" | "mode" | "bot" | "options"> & { frozen: string | null };
   party: object;
   seed: number;
 }
@@ -28,11 +30,12 @@ const IDLE = 2 * 60_000;
 /** While a run plays, nothing hears that the server has closed a connection. This gives it the time to, so that `fetch` opens a new one. */
 const LISTEN = 200;
 
-async function playOne({ from, team, party, seed }: Asked): Promise<Run> {
+async function playOne({ from, setting, party, seed }: Asked): Promise<Run> {
   await new Promise((done) => setTimeout(done, LISTEN));
-  const { equipment } = await equip(team.map, [party], AbortSignal.timeout(60_000), { from });
+  const { map, bot, frozen } = setting;
+  const { equipment } = await equip(map, [party], AbortSignal.timeout(60_000), { from, frozen, bot: bot ?? undefined });
   let found: Run | null = null;
-  const error = await run(equipment, orderFor(team, 0, seed), (text) => {
+  const error = await run(equipment, orderIn(setting, 0, seed), (text) => {
     if (text.trim() === "") return;
     const line = JSON.parse(text) as Line;
     if (line.is === "run") found = line;
@@ -56,8 +59,15 @@ export function playForServer(): void {
   process.on("disconnect", () => process.exit(0));
 }
 
+export interface ServerPlayer {
+  /** A run of a visitor, with the simulation of today. */
+  again: PlayAgain;
+  /** A run of a contest, with the simulation that is kept for it. */
+  inContest: PlayIn;
+}
+
 /** Starts it when there is something to play. `script` is the file of this server, and `from` its address. */
-export function playerOf(script: string, from: string, partyOf: (team: Team) => object | Promise<object>): PlayAgain {
+export function playerOf(script: string, from: string, partyOf: (team: Team) => object | Promise<object>): ServerPlayer {
   let child: ChildProcess | null = null;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let number = 0;
@@ -65,10 +75,9 @@ export function playerOf(script: string, from: string, partyOf: (team: Team) => 
     child?.kill("SIGKILL");
     child = null;
   };
-  return async (team, seed) => {
+  const play = async (wanted: Omit<Asked, "number" | "from">): Promise<Run> => {
     clearTimeout(idle);
-    const { map, farm, mode } = team;
-    const asked: Asked = { number: ++number, from, team: { map, farm, mode }, party: await partyOf(team), seed };
+    const asked: Asked = { number: ++number, from, ...wanted };
     const own = (child ??= fork(script, [PLAY], { stdio: ["ignore", "inherit", "inherit", "ipc"] }));
     const { promise, resolve, reject } = Promise.withResolvers<Run>();
     const late = setTimeout(() => reject(new Error("It took too long.")), LONGEST);
@@ -91,5 +100,12 @@ export function playerOf(script: string, from: string, partyOf: (team: Team) => 
       idle = setTimeout(end, IDLE);
       idle.unref();
     }
+  };
+  return {
+    again: async (team, seed) => {
+      const { map, farm, mode } = team;
+      return play({ setting: { map, farm, mode, bot: null, options: [], frozen: null }, party: await partyOf(team), seed });
+    },
+    inContest: async ({ map, farm, mode, bot, options, frozen }, party, seed) => play({ setting: { map, farm, mode, bot, options, frozen }, party, seed }),
   };
 }
