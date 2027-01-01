@@ -32,6 +32,9 @@ const COST_EDGE: u8 = 4;
 const COST_NEAR_EDGE: u8 = 2;
 const COST_OPEN: u8 = 1;
 pub(super) const MAX_COST: u8 = COST_EDGE;
+/// So far a point to walk to is from where one piece of the ground ends and the next one begins. In a recording of The Eternal Grove the
+/// player did not stop at a point right there. It ran past it and back again, for minutes.
+const OFF_NEXT_PIECE: f64 = 5.0;
 
 /// One place on one plane of a [`WalkMap`], and only of this one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -936,7 +939,8 @@ impl WalkMap {
         let mut best: Option<(f64, f64, f64)> = None;
         for step in -4..=4 {
             let near = y + f64::from(step) * self.size / 8.0;
-            let near = near.min(piece.high.y).max(piece.low.y);
+            let off = OFF_NEXT_PIECE.min((piece.high.y - piece.low.y) / 2.0);
+            let near = near.min(piece.high.y - off).max(piece.low.y + off);
             let (left, right) = piece.ends_at(near);
             // A bit off the walls
             let margin = 40f64.min((right - left) / 2.0);

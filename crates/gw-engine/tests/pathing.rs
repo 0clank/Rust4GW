@@ -193,6 +193,62 @@ fn a_passage_narrower_than_a_square_is_found() {
     assert_eq!(way.last(), Some(&point(430.0, 900.0, 0)));
 }
 
+/// The roots of the western tree in The Eternal Grove around 7136, 7510. The bot was to wait at 7100, 7600, where no ground is. It went to a
+/// point exactly between two pieces of the roots, and the player ran through that and back again for minutes.
+#[test]
+fn a_way_does_not_end_where_two_pieces_of_the_ground_meet() {
+    let edge = |y: f32, left: f32, right: f32| Edge { y, left, right };
+    // So that the squares lie as in the game
+    let corner = (
+        edge(7_240.0, 6_440.0, 6_640.0),
+        edge(7_040.0, 6_440.0, 6_640.0),
+    );
+    let roots = [
+        (
+            edge(7_547.0, 6_788.0, 7_092.0),
+            edge(7_539.0, 6_775.0, 7_103.0),
+        ),
+        (
+            edge(7_539.0, 6_775.0, 7_103.0),
+            edge(7_522.0, 6_764.0, 7_127.0),
+        ),
+        (
+            edge(7_522.0, 6_764.0, 7_127.0),
+            edge(7_510.0, 6_757.0, 7_176.0),
+        ),
+        (
+            edge(7_510.0, 6_757.0, 7_333.0),
+            edge(7_494.0, 6_747.0, 7_332.0),
+        ),
+        (
+            edge(7_494.0, 6_747.0, 7_332.0),
+            edge(7_440.0, 6_594.0, 7_331.0),
+        ),
+    ];
+    let pieces = std::iter::once(&corner).chain(&roots);
+    let ground = pieces.fold(Ground::drawn(&[]), |ground, &(top, bottom)| {
+        ground.trapezoid(Trapezoid {
+            plane: 1,
+            top,
+            bottom,
+        })
+    });
+    let map = map(&ground);
+    let start = map
+        .nearest_walkable(at(6_900.0, 7_470.0), Some(1), 1)
+        .unwrap();
+    let end = map.nearest_walkable(at(7_100.0, 7_600.0), None, 1).unwrap();
+    let way = map.way_to(&map.search_from(start), end);
+    let to = way.last().unwrap().position;
+    assert!(to.distance_to(at(7_140.0, 7_540.0)) < 60.0, "{to:?}");
+    for (top, bottom) in &roots {
+        assert!(
+            (to.y - top.y).abs() >= 5.0 && (to.y - bottom.y).abs() >= 5.0,
+            "{to:?}"
+        );
+    }
+}
+
 /// On the way to the Phoenix of Nahpui Quarter is a bridge 150 wide, and the way around it is 30,000 long.
 #[test]
 fn a_narrow_passage_is_used_if_the_way_around_it_is_long() {
