@@ -60,8 +60,9 @@ async function openRace(which: WhichRace, hears: Hears, landsOf: (film: Film) =>
     return film;
   };
   const [one, other] = await Promise.all([filmOf(race.one, 0), filmOf(race.other, 1)]);
-  // Both are on the same maps
-  const lands = new Map([...(await landsOf(one)), ...(await landsOf(other))]);
+  // Both are on the same maps, unless one of them was lost before the next one
+  const first = await landsOf(one);
+  const lands = other.run.maps.every(([, map]) => first.has(map)) ? first : await landsOf(other);
   return { game, race, sides: [{ film: one, by: race.one.by }, { film: other, by: race.other.by }], lands };
 }
 
@@ -186,10 +187,9 @@ function Stage({ at, film, by, game, lands, lead, won, put }: Side & { at: 0 | 1
       made.close();
     };
   }, []);
-  const end = endOfFilm(film);
-  const now = Math.min(lead.now, end);
-  const { killed, of, deaths } = standingAt(film.run, now);
-  const isDone = lead.now >= end;
+  const isDone = lead.now >= endOfFilm(film);
+  // The last foe falls in the moment in which the film ends
+  const { killed, of, deaths } = standingAt(film.run, isDone ? Infinity : lead.now);
   return (
     <section className={`stage is-${at === 0 ? "one" : "other"}${show?.isAway ? " is-away" : ""}`} aria-label={film.team.name}>
       <canvas ref={stage} />
@@ -278,7 +278,7 @@ function End({ race, sides, which, again, close }: { race: Race; sides: Ready["s
   return (
     <div className="card is-end" role="status">
       <p>{race.isLast ? NAME_OF[round] : `Game ${game + 1}`}</p>
-      <h2>{name === null ? "Both are as good" : race.isLast ? `${name} ${round === 2 ? "wins the tournament" : "goes on"}` : `${name} wins`}</h2>
+      <h2>{name === null ? "Both are as good" : race.isLast ? `${name} won the ${round === 2 ? "tournament" : "duel"}` : `${name} won`}</h2>
       <div className="sums">
         <Sum of={sides[0].film} />
         <strong className="number">{score.join(" : ")}</strong>
@@ -407,7 +407,7 @@ function Controls({ lead, shows, sides, box, which, close }: ControlsOf) {
           <Sign of="fit" />
         </button>
         <a className="button" href={close}>
-          To the tournament
+          Tournament
         </a>
       </div>
     </section>

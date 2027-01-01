@@ -304,7 +304,7 @@ the same runs. An account is needed to enter, and not to try.
 
 - **One simulation until the end**: when a contest begins, the server copies the files of the simulation into the database (`server/frozen.ts`, about 12 MB), and everybody
   plays with those, at `/frozen/<name>/`. So a new version of the website changes nothing for a contest. Several contests can share a name. What is in the party
-  file of an entry stays as it was entered too.
+  file of an entry stays as it was entered too. If the party file has something new since then, the older simulation plays without that (`src/contest/older.ts`).
 - **The browser plays, and the server checks**: `src/contest/play.ts` plays all runs in the browser. Then the server plays runs again with the same files: all of
   the best entries, so many as the contest says, and 2 of each other one. An entry with one that ends differently is out, and whoever made it can enter again. These checks go
   before those of the leaderboards.

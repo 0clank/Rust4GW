@@ -33,7 +33,7 @@ export function Finals({ game, shown, now, isTold, tell }: Shown) {
     <section className="pane finals" aria-label="Finals">
       <div className="head">
         <h2>Finals</h2>
-        <small>Whoever wins two games goes on. Both teams of a game have the same new luck.</small>
+        <small>Whoever wins two games goes on. Each game has a new chance, the same for both teams.</small>
       </div>
       <div className="bracket" data-rounds={rounds.length}>
         {rounds.map((round) => (

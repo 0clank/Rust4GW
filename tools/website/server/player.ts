@@ -8,6 +8,7 @@ import { run } from "../src/build-editor/program.ts";
 import type { Line, Run } from "../src/build-editor/runs.ts";
 import type { Team } from "../src/build-editor/team.ts";
 import type { Setting } from "../src/contest/contest.ts";
+import { asItKnows } from "../src/contest/older.ts";
 import type { PlayAgain } from "./checks.ts";
 import type { PlayIn } from "./contests.ts";
 
@@ -50,7 +51,8 @@ export function playForServer(): void {
   process.on("message", (asked: Asked) => {
     const { number } = asked;
     const tell = (told: Told) => process.send!(told);
-    playOne(asked).then(
+    const played = asked.setting.frozen === null ? playOne(asked) : asItKnows(asked.party, (party) => playOne({ ...asked, party }));
+    played.then(
       (run) => tell({ number, run }),
       (error: unknown) => tell({ number, error: error instanceof Error ? error.message : String(error) }),
     );

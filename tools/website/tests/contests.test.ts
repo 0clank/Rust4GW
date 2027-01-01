@@ -7,6 +7,7 @@ import { openOwn, type Store } from "../server/store/open";
 import { entry, frozen, frozenFile, frozenPart, user } from "../server/store/tables";
 import type { Member, Team } from "../src/build-editor/team";
 import type { Contest } from "../src/contest/contest";
+import { asItKnows } from "../src/contest/older";
 import { whyNot } from "../src/contest/may";
 import { outcomeOf, type Outcome } from "../src/leaderboard/leaderboard";
 import { game, member, player, run, skill, team } from "./facts";
@@ -196,4 +197,16 @@ test("the page says why a team cannot take part before it plays", () => {
   expect(whyNot(game, contest(), team([player("monk")]))).toBe("Nobody has a skill");
   expect(whyNot(game, contest(), with_("Two elites", ["Signet of Spirits", "Soul Twisting"]))).toMatch(/elite/);
   expect(whyNot(game, contest({ why: () => "No ritualists" }), with_("Spirits"))).toBe("No ritualists");
+});
+
+test("a simulation from before plays without what it does not know", async () => {
+  const party = { stones: [], banner: 1, members: [{ health: 480, mood: "good" }, { health: 500, mood: "bad" }] };
+  const old = async (it: object) => {
+    for (const field of ["banner", "mood"]) if (JSON.stringify(it).includes(`"${field}"`)) throw new Error(`party.json: unknown field \`${field}\`, expected one of \`stones\`, \`members\``);
+    return it;
+  };
+  expect(await asItKnows(party, old)).toEqual({ stones: [], members: [{ health: 480 }, { health: 500 }] });
+  // That is about something else than the party
+  await expect(asItKnows(party, async () => Promise.reject(new Error("bot.json: unknown field `walk`")))).rejects.toThrow(/walk/);
+  await expect(asItKnows(party, async () => Promise.reject(new Error("The map has no ground")))).rejects.toThrow(/ground/);
 });

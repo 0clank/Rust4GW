@@ -9,6 +9,7 @@ import type { Filmed } from "../cinema/film";
 import type { Played } from "../leaderboard/leaderboard";
 import type { Contest, Entering, Setting } from "./contest";
 import { teamFor } from "./may";
+import { asItKnows } from "./older";
 
 interface Hearing {
   /** Each run as soon as it is over. */
@@ -20,7 +21,10 @@ interface Hearing {
 }
 
 /** Plays this party once with each of the seeds. The answer is the version of the simulation. Throws if a run cannot be played. */
-export async function playSeeds(setting: Setting, party: object, seeds: readonly number[], hear: Hearing, signal: AbortSignal): Promise<string> {
+export const playSeeds = (setting: Setting, party: object, seeds: readonly number[], hear: Hearing, signal: AbortSignal): Promise<string> =>
+  asItKnows(party, (it) => playWith(setting, it, seeds, hear, signal));
+
+async function playWith(setting: Setting, party: object, seeds: readonly number[], hear: Hearing, signal: AbortSignal): Promise<string> {
   hear.line?.({ is: "loading" });
   const { equipment, version } = await equip(setting.map, [party], signal, { bot: setting.bot ?? undefined, frozen: setting.frozen });
   if (version === null) throw new Error("The simulation has changed while it was loaded. Load the page again.");

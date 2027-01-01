@@ -132,7 +132,7 @@
 .race .standing { position: absolute; z-index: 2; top: 40px; left: 10px; width: min(250px, 45%); text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: none; }
 .race .standing .health { height: 7px; margin-bottom: 4px; border-radius: 4px; }
 .race .standing .health::before { border-radius: 4px; background: var(--side); }
-.race .standing p { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+.race .standing p { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; white-space: nowrap; }
 .race .standing .quiet { color: #c9c2d6; }
 .race .bosses { top: 12px; right: 12px; left: auto; width: min(240px, 40%); transform: none; }
 .race .members { position: absolute; z-index: 2; bottom: 10px; left: 50%; display: grid; grid-template-columns: repeat(8, minmax(0, 46px)); gap: 4px; width: calc(100% - 20px); justify-content: center; transform: translateX(-50%); }
@@ -144,7 +144,7 @@
 .race .line { bottom: 72px; max-width: calc(100% - 24px); width: max-content; }
 .race .intro { bottom: 110px; }
 .race .intro h2 { font-size: clamp(20px, 2.4vw, 32px); }
-.race .card { z-index: 5; width: min(680px, 94%); }
+.cinema.race .card.is-end { z-index: 5; width: min(680px, 94%); background: rgb(12 9 18 / 88%); }
 .race .card h2 { font-size: clamp(24px, 3.4vw, 42px); }
 .race .sums { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; margin-top: 16px; }
 .race .sums > div > * { display: block; }
@@ -165,14 +165,14 @@
   .race .stage > header { flex-direction: row; }
   .race .stage > header > div:last-child { margin-top: 0; }
   .race .stage > header h1 { max-width: 60vw; }
-  .race .standing { top: 34px; width: 45%; }
+  .race .standing { top: 34px; width: 52%; }
   .race .bosses { top: 36px; }
   .race .members { bottom: 6px; gap: 3px; }
   .race .members button { padding: 3px 3px 4px; }
   .race .members .class-tile { height: 17px; }
   .race .line { bottom: 52px; }
   .race .intro { bottom: 60px; }
-  .race .row :is(.about-game, .ghost:not(.icon-only)) { display: none; }
+  .race .row :is(.about-game, .ghost:not(.icon-only), label > .quiet) { display: none; }
   .race .sums { gap: 10px; }
   .race .sums b { font-size: 19px; }
 }

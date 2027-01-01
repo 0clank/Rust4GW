@@ -54,7 +54,7 @@
 .tournament td.team button.ghost { min-height: 20px; }
 .tournament td.rank { color: var(--soft); }
 .tournament td.rank.is-1 { color: var(--gold); font-weight: 600; }
-.tournament .checked { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tournament .checked { display: inline-flex; vertical-align: middle; align-items: center; gap: 5px; white-space: nowrap; }
 .tournament tr.is-mine { background: var(--chosen); }
 .tournament tr.is-last-in > td { border-bottom: 2px solid var(--accent); }
 .tournament .more { padding: 10px 12px; }
@@ -68,7 +68,7 @@
 .bracket h3 small { color: var(--soft); font-size: inherit; font-weight: 400; }
 .bracket h3 small.fair { color: var(--gold); }
 .bracket .round > div { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 10px; }
-.duel { position: relative; display: grid; border-radius: 4px; background: var(--deep); }
+.duel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 4px; background: var(--deep); }
 .duel.is-empty { min-height: 78px; border: 1px dashed var(--line); background: none; }
 /* From each pair of duels to the next one */
 .bracket .round:not(:first-child) .duel::before { content: ""; position: absolute; top: 39px; left: -22px; width: 22px; border-top: 1px solid var(--field); }
@@ -93,7 +93,8 @@
 
 /* Beside them */
 
-.where .ground-of-week { display: grid; height: 210px; background: var(--deep); }
+.where .ground-of-week { position: relative; height: 210px; background: var(--deep); }
+.ground-of-week > .turnable { position: absolute; inset: 0; }
 .where > p { padding: 8px 12px 0; }
 .steps li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 32px; }
 .steps li::before { content: ""; position: absolute; top: 13px; left: 13px; width: 9px; height: 9px; border-radius: 50%; background: var(--pane); box-shadow: 0 0 0 1.5px var(--field); }
@@ -124,7 +125,7 @@
   .choose-one label > small:empty { display: none; }
   .choose-one input { width: 20px; height: 20px; }
   .runs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .bracket { grid-auto-flow: row; gap: 18px; }
+  .bracket { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .bracket .duel::before { display: none; }
   .bracket .duel.is-empty { display: none; }
   .bracket[data-rounds="3"] .party { display: inline-flex; }
