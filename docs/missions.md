@@ -232,8 +232,11 @@ The wiki does not say what happens to skills that were recharging. Here they are
   guesses. Only Talon and Danika were recorded that far. Its `sources` name them all.
 - In Tahnnakai Temple, from how far away a soul sees the party and speaks, when Master Togo and Mhenlo come along, and why four rangers on the rim of the
   last room run to the middle, are guesses. Its `sources` name them.
-- In Nahpui Quarter, where the other three portals of the first island lead to. One of them may be a faster beginning. The places of the Essences of the Phoenix, and how
-  close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
+- In Nahpui Quarter, where exactly the other three portals of the first island lead to. The wiki only says near which Celestial. `mcp arrivals` does not tell: it
+  does not have the place of the left one either, and its two other points of the mission lie on ground from which no way leads to the four. By the length of
+  the ways, a beginning at the Turtle or the Dragon is at least 6,000 longer, and only the right portal, to the Phoenix, could be as good: the same way
+  backwards. It can only be faster if it brings the party closer to the Phoenix than the 7,400 that the left one leaves to the Kirin. The places of the
+  Essences of the Phoenix, and how close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
 - In Sunjiang District, that the cutscene needs the Shiro'ken of all four rifts dead, where four of the eight Constructs stand, and how far the poisoned
   water goes around the hill in the north, are guesses. Its `sources` and `ground_effect_place` name them.
 - In Boreas Seabed, why the gate of the Turtle clan opens 15 s later than that of the Serpent clan, and when exactly the spear can be taken, here 10 s after
