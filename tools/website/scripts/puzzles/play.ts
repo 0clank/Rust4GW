@@ -13,6 +13,7 @@ import { wrongWith } from "../../src/contest/rules";
 import { PUZZLES, type Puzzle } from "../../src/puzzles/puzzles";
 import { isSolved, scoreOf } from "../../src/puzzles/season";
 import type { Solved } from "../../src/puzzles/solved";
+import { FIGHTS, fightOf, fightsFile } from "./fights";
 import { playPuzzle, search, type Played } from "./search";
 
 const SOLUTIONS = "scripts/puzzles/solutions.json";
@@ -60,6 +61,8 @@ for (const puzzle of wanted) {
   if (!(await prove(puzzle))) failed++;
 }
 write(RESULTS, solved, 1);
+const teams = PUZZLES.map((it) => [it, readTeam(game.basics, solutions[it.slug])] as const);
+writeFileSync(FIGHTS, fightsFile(teams.flatMap(([puzzle, team]) => (team ? [fightOf(game, puzzle, team)] : []))));
 if (failed > 0) {
   console.error(`${failed} of ${wanted.length} are not solved`);
   process.exitCode = 1;

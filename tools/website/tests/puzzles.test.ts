@@ -18,6 +18,7 @@ import { beatenAfter, packed, PUZZLES, puzzleAt, type Puzzle } from "../src/puzz
 import { byScore, contestOf, contestWithId, isSolved, monthBefore, monthOf, outcomeOf, puzzlesIn, scoreOf, timesOf } from "../src/puzzles/season";
 import { solvedIn } from "../src/puzzles/solved";
 import { exactly } from "../src/puzzles/words";
+import { FIGHTS, fightOf, fightsFile } from "../scripts/puzzles/fights";
 import type { Files } from "../src/site/data";
 import { game, hero, player, skill, team } from "./facts";
 
@@ -182,6 +183,12 @@ test.each(PUZZLES.map((it) => [it.slug, it] as const))("our team for %s keeps al
   expect(own && wrongWith(game, own, puzzle.rules)).toEqual([]);
   expect(warningsOf(game, packed(puzzle, own!)).wrong).toEqual([]);
   expect(solvedIn(slug)?.seconds).toBeGreaterThan(0);
+});
+
+test("cargo test plays the puzzles as they are now, each with our team", () => {
+  const all = PUZZLES.map((it) => fightOf(game, it, readTeam(game.basics, solutions[it.slug])!));
+  // Otherwise: npm run puzzles
+  expect(readFileSync(FIGHTS, "utf8")).toBe(fightsFile(all));
 });
 
 afterEach(() => vi.unstubAllGlobals());

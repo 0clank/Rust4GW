@@ -351,7 +351,10 @@ Each puzzle is a [contest](#contests) of one calendar month, in UTC.
   one can watch for that long.
 - **Each of them can be solved**: `npm run puzzles` plays our team for each one with the program `mcp`, and 40 more runs with other luck. It takes less than a minute, and fails if one is not solved.
   The teams are in `scripts/puzzles/solutions.json`, which the pages do not have, and the times in `src/puzzles/solved.json`, which the pages show as the time to beat.
-  `npm run puzzles -- --search alone 5` looks for a better team for 5 minutes, or for the first one for a new puzzle.
+  `npm run puzzles -- --search alone 5` looks for a better team for 5 minutes, or for the first one for a new puzzle. It prefers one that also wins with other luck.
+- **They stay solvable**: `cargo test -p mcp --test puzzles` plays our teams from `apps/mcp/tests/puzzles.json`, which `npm run puzzles` writes. It is a part of the usual checks, so each change of the
+  bot or of the simulation shows by itself whether one cannot be beaten any more. A team has to win all 5 runs, or 15 of 20 with other luck. If it does not: search for a better team, and commit
+  the three files that changed.
 - **A new puzzle** needs a team that solves it, and `since` with the next month: its map is not in the simulation that is kept for this one. Whoever changes the rules or the boss of one gives it
   another `slug`, because its results are kept under that.
 - **Who sees what**: nobody else ever sees what a team is made of, unless whoever has made it sends the link to a film.

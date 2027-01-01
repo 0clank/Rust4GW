@@ -20,8 +20,9 @@ import { newTeam, type Member, type Team } from "../../src/build-editor/team";
 import { wrongWith } from "../../src/contest/rules";
 import type { Outcome } from "../../src/leaderboard/leaderboard";
 import { candidates, playerBuilds } from "../../src/measured/known";
-import { botOf, SEEDS, type Puzzle } from "../../src/puzzles/puzzles";
+import { SEEDS, type Puzzle } from "../../src/puzzles/puzzles";
 import { isSolved, outcomeOf, scoreOf } from "../../src/puzzles/season";
+import { fightOf } from "./fights";
 
 const MOST_BYTES = 200_000_000;
 
@@ -33,15 +34,20 @@ const worth = (runs: Played) => {
   return (runs.length - won) * 1_000 + seconds + deaths;
 };
 
+/** Runs with other luck. Without them the search would end with a team that was only lucky, and that loses after the next change of the simulation. */
+const OTHERS = { runs: 20, seed: 201 };
+/** Seconds that a team may be slower to lose one of those less. */
+const FOR_A_WIN = 30;
+
 /** Plays so many runs, the first one with this seed. */
 export async function playPuzzle(home: string, game: Game, puzzle: Puzzle, team: Team, runs = SEEDS.length, seed = SEEDS[0]!): Promise<Played> {
   const folder = mkdtempSync(join(tmpdir(), "puzzle-"));
   try {
     const [party, bot] = [join(folder, "party.json"), join(folder, "bot.json")];
-    writeFileSync(party, JSON.stringify(game.partyFile(team)));
-    const own = botOf(puzzle);
-    if (own) writeFileSync(bot, JSON.stringify(own));
-    const orders = ["simulate", String(puzzle.map), "--runs", String(runs), "--seed", String(seed), "--party", party, "--json", ...(own ? ["--bot", bot] : []), ...(puzzle.mode === "normal" ? ["--normal"] : [])];
+    const fight = fightOf(game, puzzle, team);
+    writeFileSync(party, JSON.stringify(fight.party));
+    if (fight.bot) writeFileSync(bot, JSON.stringify(fight.bot));
+    const orders = ["simulate", String(fight.map), "--runs", String(runs), "--seed", String(seed), "--party", party, "--json", ...(fight.bot ? ["--bot", bot] : []), ...(fight.mode === "normal" ? ["--normal"] : [])];
     const { stdout } = await promisify(execFile)(programIn(home), orders, { cwd: home, maxBuffer: MOST_BYTES });
     const lines = stdout.split("\n").filter((it) => it.startsWith('{"')).map((it) => JSON.parse(it) as Line);
     const all = lines.filter((it): it is Run => it.is === "run").sort((a, b) => a.seed - b.seed);
@@ -140,20 +146,31 @@ export async function search(home: string, game: Game, puzzle: Puzzle, before: T
   };
 
   const until = Date.now() + minutes * 60_000;
-  let best = before && isAllowed(before) ? { team: before, played: await playPuzzle(home, game, puzzle, before) } : null;
   let tried = 0;
+  let best: { team: Team; played: Played; worth: number } | null = null;
+  /** Keeps it if it is better. One that is worse already without the other runs is not worth their time. */
+  const attempt = async (team: Team) => {
+    const played = await playPuzzle(home, game, puzzle, team);
+    if (best && worth(played) >= best.worth) return;
+    const others = await playPuzzle(home, game, puzzle, team, OTHERS.runs, OTHERS.seed);
+    const lost = OTHERS.runs - scoreOf(others).won;
+    const all = worth(played) + lost * FOR_A_WIN;
+    if (best && all >= best.worth) return;
+    best = { team, played, worth: all };
+    const { won, seconds, deaths } = scoreOf(played);
+    console.log(
+      `${puzzle.slug}, team ${tried}: ${won} of ${played.length} won, ${seconds.toFixed(1)} s, ${deaths} deaths, and ${lost} of ${OTHERS.runs} others lost: ` +
+        team.members.map((it) => `${it.profession}/${it.secondary}`).join(", "),
+    );
+  };
+  if (before && isAllowed(before)) await attempt(before);
   const worker = async () => {
     while (Date.now() < until) {
       const share = 1 - (until - Date.now()) / (minutes * 60_000);
       const team = !best || (!isSolved(scoreOf(best.played)) && chance(0.5)) || chance(0.25 * (1 - share)) ? begin() : changed(chance(0.3) ? changed(best.team) : best.team);
       if (!isAllowed(team)) continue;
       tried++;
-      const played = await playPuzzle(home, game, puzzle, team);
-      if (!best || worth(played) < worth(best.played)) {
-        best = { team, played };
-        const { won, seconds, deaths } = scoreOf(played);
-        console.log(`${puzzle.slug}, team ${tried}: ${won} of ${played.length} won, ${seconds.toFixed(1)} s, ${deaths} deaths: ${team.members.map((it) => `${it.profession}/${it.secondary}`).join(", ")}`);
-      }
+      await attempt(team);
     }
   };
   // Each program plays its runs at the same time by itself
