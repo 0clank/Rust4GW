@@ -41,13 +41,16 @@ test("a link to a film has the team and the run, and says when the simulation pl
   expect(link).toMatch(/^\/cinema#team=/);
   const wanted = await readFilmLink(game, link.slice(link.indexOf("#")));
   // The run went on until 190 s, but the mission was over before
-  expect(wanted).toEqual({ team: spirits, seed: 1_000_007, took: 163 });
+  expect(wanted).toEqual({ team: spirits, seed: 1_000_007, took: 163, contest: null });
   if (!wanted || wanted === "broken") throw new Error("not read");
   expect(isSameRun(wanted, lost)).toBe(true);
   expect(isSameRun(wanted, { ...lost, mission: { ...lost.mission, lost: { at: 171, why: "Master Togo died" } } })).toBe(false);
   // Of a team that nobody has played yet
   const any = await linkToFilm(game, spirits, 1);
-  expect(await readFilmLink(game, any.slice(any.indexOf("#")))).toEqual({ team: spirits, seed: 1, took: null });
+  expect(await readFilmLink(game, any.slice(any.indexOf("#")))).toEqual({ team: spirits, seed: 1, took: null, contest: null });
+  // A run of a contest is played with the simulation of that contest, and its chance can be any
+  const ofContest = await linkToFilm(game, spirits, 912_345_678, undefined, "tournament/2027-01-04");
+  expect(await readFilmLink(game, ofContest.slice(ofContest.indexOf("#")))).toEqual({ team: spirits, seed: 912_345_678, took: null, contest: "tournament/2027-01-04" });
   expect(isSameRun({ ...wanted, took: null }, lost)).toBe(true);
   expect(await Promise.all(["", "#runs=1", "#team=nonsense&chance=3"].map((it) => readFilmLink(game, it)))).toEqual([null, null, "broken"]);
 });
