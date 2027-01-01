@@ -362,6 +362,7 @@ pub struct Map {
     pub(crate) ground: Option<Ground>,
     pub(crate) ground_effects: Vec<Arc<GroundEffect>>,
     pub(crate) party_limit: u32,
+    pub(crate) henchmen: Vec<(Arc<str>, Character)>,
     pub(crate) challenge: Option<MapId>,
     pub(crate) area: AreaInfo,
     pub(crate) edges: Option<MapEdges>,
@@ -619,6 +620,7 @@ impl Map {
             ground: None,
             ground_effects: Vec::new(),
             party_limit: 8,
+            henchmen: Vec::new(),
             challenge: None,
             area: plain(instance),
             edges: None,
@@ -851,6 +853,14 @@ impl Map {
     /// How many can be in a party, with the player. 8 if not set.
     pub fn party_limit(mut self, limit: u32) -> Self {
         self.party_limit = limit;
+        self
+    }
+
+    /// Somebody who can be hired in this outpost, in the order of the game. Whoever is in the party and is not in the next outpost leaves,
+    /// and the others are then as they are there.
+    // https://wiki.guildwars.com/wiki/Henchman
+    pub fn henchman(mut self, name: &str, is: Character) -> Self {
+        self.henchmen.push((name.into(), is));
         self
     }
 

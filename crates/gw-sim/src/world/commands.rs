@@ -163,7 +163,9 @@ impl World {
                 if !explorable {
                     return Err("only possible in explorable areas");
                 }
-                let unit = self.units.get_mut(usize::from(hero.number()));
+                let index = usize::from(hero.number());
+                let is_hero = index < self.commanded();
+                let unit = self.units.get_mut(index).filter(|_| is_hero);
                 match unit.map(|unit| &mut unit.role) {
                     Some(Role::Hero { flag }) => *flag = at,
                     _ => return Err("there is no such hero"),
@@ -177,7 +179,7 @@ impl World {
             }
             Command::UseHeroSkill { hero, slot, target } => {
                 let index = usize::from(hero.number());
-                if index >= self.party_size() {
+                if index >= self.commanded() {
                     return Err("there is no such hero");
                 }
                 self.use_hero_skill(index, slot.index(), target)?;
@@ -299,6 +301,8 @@ impl World {
             Command::AddHero(_)
             | Command::KickHero(_)
             | Command::KickAllHeroes
+            | Command::AddHenchman(_)
+            | Command::KickHenchman(_)
             | Command::LeaveParty
             | Command::SetHeroBehaviour { .. }
             | Command::ToggleHeroSkill { .. }

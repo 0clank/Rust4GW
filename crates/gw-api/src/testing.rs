@@ -18,7 +18,7 @@ pub(crate) fn put<const N: usize>(bytes: &mut [u8], offset: usize, value: [u8; N
     bytes[offset..offset + N].copy_from_slice(&value);
 }
 
-/// The player with ID 2 at the point (0, 0) of an explorable area, with 1 henchman and no heroes.
+/// The player with ID 2 at the point (0, 0) of an explorable area, with 1 henchman, a Ritualist of level 3, and no heroes.
 pub(crate) struct FakeGame {
     memory: Shared,
 }
@@ -68,6 +68,7 @@ impl FakeGame {
     pub const PARTY_CONTEXT: u32 = 0x6000;
     pub const PARTY: u32 = 0x7000;
     const HEROES: u32 = 0x8000;
+    const HENCHMEN: u32 = 0x8800;
     const SKILLBARS: u32 = 0x9000;
     pub const AGENTS: u32 = 0xA000;
     const SKILLS: u32 = 0x10_0000;
@@ -84,6 +85,7 @@ impl FakeGame {
             (Self::WORLD, 0x900),
             (Self::PARTY_CONTEXT, 0x100),
             (Self::PARTY, 0x100),
+            (Self::HENCHMEN, 0x34),
             (Self::AGENTS, 10 * 4),
         ] {
             memory.memory.add(address, vec![0; size]);
@@ -141,6 +143,10 @@ impl FakeGame {
             (Self::WORLD + 0x7BC, 40000),
             (Self::PARTY + 0xC, 1),
             (Self::PARTY + 0x1C, 1),
+            (Self::PARTY + 0x14, Self::HENCHMEN),
+            (Self::HENCHMEN, 7),
+            (Self::HENCHMEN + 0x2C, 8),
+            (Self::HENCHMEN + 0x30, 3),
         ] {
             game.set(address, value);
         }

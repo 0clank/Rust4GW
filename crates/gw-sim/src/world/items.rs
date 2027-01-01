@@ -736,7 +736,7 @@ impl World {
         let missing = || Error::Unreadable(format!("the effects of member {index}"));
         match late {
             Some(view) => view.effects.get(index).cloned().ok_or_else(missing),
-            None if index < self.party_size() => Ok(self.units[index].effects.clone()),
+            None if index < self.commanded() => Ok(self.units[index].effects.clone()),
             None => Err(missing()),
         }
     }
@@ -748,7 +748,7 @@ impl World {
         let missing = || Error::Unreadable(format!("the enchantments of member {index}"));
         match late {
             Some(view) => view.maintained.get(index).cloned().ok_or_else(missing),
-            None if index < self.party_size() => Ok(self.units[index].maintained.clone()),
+            None if index < self.commanded() => Ok(self.units[index].maintained.clone()),
             None => Err(missing()),
         }
     }
@@ -757,7 +757,7 @@ impl World {
         self.check(Value::Morale)?;
         self.check_loaded(None)?;
         let index = member_place(of);
-        if index >= self.party_size() {
+        if index >= self.commanded() {
             return Err(Error::Unreadable(format!("the morale of member {index}")));
         }
         Ok(self.units[index].toll.morale)

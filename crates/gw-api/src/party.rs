@@ -20,7 +20,7 @@ impl<M: Memory> GameClient<M> {
         let read = || -> MemoryResult<_> {
             let state = self.read_chain(&[0, 0x18, 0x4C, 0x14])?;
             let players = self.read_chain(&[0, 0x18, 0x4C, 0x54, 0xC])?;
-            let henchmen = self.read_chain(&[0, 0x18, 0x4C, 0x54, 0x1C])?;
+            let henchmen = self.party_henchmen()?;
             let heroes = (0..self.hero_count()?)
                 .map(|index| {
                     let agent = self.hero_agent(index)?;
@@ -91,7 +91,7 @@ impl<M: Memory> GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::FakeGame;
-    use gw_core::Game;
+    use gw_core::{Game, PartyHenchman, Profession};
 
     #[test]
     fn heroes_come_in_party_order_and_without_an_agent_if_far_away() {
@@ -106,7 +106,13 @@ mod tests {
         };
         assert_eq!(party.heroes, [hero(4, Some(AgentId(3))), hero(11, None)]);
         // One player and one henchman besides
-        assert_eq!((party.players, party.henchmen, party.size()), (1, 1, 4));
+        let henchman = PartyHenchman {
+            agent: AgentId(7),
+            profession: Some(Profession::Ritualist),
+            level: 3,
+        };
+        assert_eq!(party.henchmen, [henchman]);
+        assert_eq!((party.players, party.size()), (1, 4));
     }
 
     #[test]

@@ -66,6 +66,8 @@
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
 //!   by themselves that are switched off. A skill that nobody had at the start does nothing.
+//! - **Henchmen** can be hired where a map has them, see [`Map::henchman`]. They fight as heroes do, but take no orders other than
+//!   the flag of the whole party, and nobody can read their skills.
 //! - **Ground:** ice, water, gas and the like do something to those who are on it, see [`Map::ground_effect`].
 //! - **Cinematics** stop everyone on the map until they end or are skipped. They cannot be skipped at once.
 //! - **Items** lie on the ground, or in the slots of bags. Picking one up walks to it, and works only if it belongs to nobody
@@ -97,7 +99,7 @@
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
 //!   how long arrows and spells fly, except what spirits shoot, and minions of foes or without a master.
 //! - Knock-downs, weapon ranges by type.
-//! - Pets, henchmen, other players, and what is in a quest. What effects change without a `Fighter`. New levels from experience.
+//! - Pets, other players, and what is in a quest. What effects change without a `Fighter`. New levels from experience.
 //! - What items can be equipped, and which bag takes them.
 //! - Without a [`fight::Fighter`]: what a death penalty and morale do to health and energy. They are counted, and stop shrines.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.

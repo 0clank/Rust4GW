@@ -7,6 +7,7 @@ pub mod clients;
 pub mod consumables;
 pub mod faction;
 pub mod gold;
+pub mod henchmen;
 pub mod inventory;
 pub mod item_stats;
 pub mod items;

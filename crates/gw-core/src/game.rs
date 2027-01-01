@@ -42,6 +42,12 @@ pub trait Game: Send {
 
     fn party(&self) -> Result<Party>;
 
+    /// The henchmen that wait in this outpost for somebody to take them along, also those in the party. In the order of the game, which
+    /// does not say who they are before they have joined.
+    fn henchmen(&self) -> Result<Vec<AgentId>> {
+        Ok(Vec::new())
+    }
+
     /// The same for everyone in a party, and different for each party of an outpost.
     fn party_id(&self) -> Result<u32>;
 

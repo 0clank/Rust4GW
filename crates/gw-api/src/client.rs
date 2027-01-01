@@ -395,6 +395,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_party()
     }
 
+    fn henchmen(&self) -> Result<Vec<AgentId>> {
+        self.read_henchmen()
+    }
+
     fn party_id(&self) -> Result<u32> {
         self.read_party_id()
     }

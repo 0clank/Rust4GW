@@ -36,8 +36,10 @@ const CHANGE_GOLD: u32 = 0x7C;
 const ITEM_USE: u32 = 0x7E;
 const SET_DIFFICULTY: u32 = 0x9B;
 const PARTY_ACCEPT_INVITE: u32 = 0x9C;
+const PARTY_INVITE_NPC: u32 = 0x9F;
 const PARTY_LEAVE: u32 = 0xA2;
 const PARTY_RETURN_TO_OUTPOST: u32 = 0xA7;
+const PARTY_KICK_NPC: u32 = 0xA8;
 const MAP_TRAVEL: u32 = 0xB1;
 
 /// Coordinate of a flag that calls the hero back: infinity as a float.
@@ -246,6 +248,10 @@ impl Entry {
             Command::KickHero(id) => packet(0x8, HERO_KICK, &[id.0]),
             // GWA2.au3: KickAllHeroes
             Command::KickAllHeroes => packet(0x8, HERO_KICK, &[ALL_HEROES]),
+            // GWA2.au3: AddNpc
+            Command::AddHenchman(id) => packet(0x8, PARTY_INVITE_NPC, &[id.0]),
+            // GWA2.au3: KickNpc
+            Command::KickHenchman(id) => packet(0x8, PARTY_KICK_NPC, &[id.0]),
             // GWA2.au3: LeaveParty, without kicking the heroes
             Command::LeaveParty => packet(0x4, PARTY_LEAVE, &[]),
             // Utils.au3: InvitePlayer

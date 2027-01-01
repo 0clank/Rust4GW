@@ -191,6 +191,8 @@ fn packets_for_heroes() {
     check_packet(&Command::AddHero(HeroId(11)), 0x8, 0x1E, &[11]);
     check_packet(&Command::KickHero(HeroId(11)), 0x8, 0x1F, &[11]);
     check_packet(&Command::KickAllHeroes, 0x8, 0x1F, &[0x28]);
+    check_packet(&Command::AddHenchman(AgentId(5)), 0x8, 0x9F, &[5]);
+    check_packet(&Command::KickHenchman(AgentId(5)), 0x8, 0xA8, &[5]);
     check_packet(&Command::LeaveParty, 0x4, 0xA2, &[]);
     check_packet(&Command::AcceptInvite(7), 0x8, 0x9C, &[7]);
     for (behaviour, number) in [

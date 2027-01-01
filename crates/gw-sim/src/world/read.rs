@@ -123,7 +123,7 @@ impl World {
         let missing = || Error::Unreadable(format!("the skill bar of hero {index}"));
         match late {
             Some(view) => view.skillbars.get(index).cloned().ok_or_else(missing),
-            None if index < self.party_size() => Ok(self.shown_skillbar(&self.units[index])),
+            None if index < self.commanded() => Ok(self.shown_skillbar(&self.units[index])),
             None => Err(missing()),
         }
     }
@@ -293,7 +293,7 @@ impl World {
                 })
                 .collect(),
             players: 1 + self.units.iter().filter(|unit| unit.is_companion()).count() as u32,
-            henchmen: 0,
+            henchmen: self.hired().collect(),
             hard_mode: self.hard_mode,
             defeated: self.defeated,
         })
@@ -314,7 +314,7 @@ impl World {
     }
 
     pub(super) fn view(&self) -> View {
-        let party = &self.units[..self.party_size()];
+        let party = &self.units[..self.commanded()];
         View {
             at: self.now,
             map: self.map,

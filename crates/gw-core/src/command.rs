@@ -86,6 +86,10 @@ pub enum Command {
     AddHero(HeroId),
     KickHero(HeroId),
     KickAllHeroes,
+    /// One of [`crate::Game::henchmen`].
+    AddHenchman(AgentId),
+    /// One of [`crate::Party::henchmen`].
+    KickHenchman(AgentId),
     /// Leave the other players and the henchmen.
     LeaveParty,
     /// Ask the player with this name to join the party, with `/invite`. Both have to be in the same outpost and district.
@@ -217,6 +221,8 @@ impl Command {
                 | Self::AddHero(_)
                 | Self::KickHero(_)
                 | Self::KickAllHeroes
+                | Self::AddHenchman(_)
+                | Self::KickHenchman(_)
                 | Self::LeaveParty
                 | Self::Invite(_)
                 | Self::AcceptInvite(_)

@@ -97,7 +97,7 @@ fn can_a_hero_revive(session: &Session, view: &View) -> Result<bool> {
 /// they are charged. The skills of henchmen and other players cannot be read, so they are taken to have one.
 pub(crate) fn can_hero_or_henchman_revive(session: &Session, view: &View) -> Result<bool> {
     let party = session.party()?;
-    if party.henchmen > 0 || is_another_player_alive(session, view)? {
+    if !party.henchmen.is_empty() || is_another_player_alive(session, view)? {
         return Ok(true);
     }
     for (index, hero) in hero_places(&party).zip(&party.heroes) {

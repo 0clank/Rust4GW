@@ -12,6 +12,7 @@ use gw_memory::{Memory, MemoryError};
 use crate::GameClient;
 use crate::builds::{PAUSE, check_outpost, comes_true, load_build, name};
 use crate::client::{MemoryResult, unreadable};
+use crate::henchmen::{hire, kick_henchman};
 use crate::wait::{read_patiently, try_send};
 
 // GWA2_Assembly.au3: $AREA_INFO_STRUCT_TEMPLATE
@@ -120,11 +121,26 @@ pub fn party_limit(session: &Session) -> Result<u32> {
 /// [`Team::problems`], and the caller decides. Heroes for whom the map has no room are left out without a problem.
 // Utils-Party.au3: EnsureTeamForCurrentMap, SetupHeroesOfTeam
 pub fn set_up_heroes(session: &Session, plans: &[HeroPlan]) -> Result<Team> {
+    gather_heroes(session, plans, false)
+}
+
+/// The same, and then henchmen fill the party up to `size`, see [`hire`].
+pub fn set_up_party(
+    session: &Session,
+    plans: &[HeroPlan],
+    size: usize,
+    henchmen: &[Profession],
+) -> Result<Team> {
+    let team = gather_heroes(session, plans, true)?;
+    hire(session, size, henchmen)?;
+    Ok(team)
+}
+
+/// `keeps_henchmen`: those who are there already stay, as long as the heroes have room.
+fn gather_heroes(session: &Session, plans: &[HeroPlan], keeps_henchmen: bool) -> Result<Team> {
     check_outpost(session, "the party")?;
-    // No player has more than 7 heroes, also where 12 can be in a party
-    let room = party_limit(session)?.saturating_sub(1).min(7) as usize;
     let mut team = Team::default();
-    let slots = gather(session, plans, room)?;
+    let slots = gather(session, plans, keeps_henchmen)?;
 
     let party = read_patiently(session, || session.party())?;
     for (number, slot) in slots.into_iter().enumerate() {
@@ -195,17 +211,19 @@ enum Slot {
     Failed,
 }
 
-/// Gets the heroes into the party, for `room` of them.
-fn gather(session: &Session, plans: &[HeroPlan], room: usize) -> Result<Vec<Slot>> {
+/// Gets the heroes into the party, as many as there is room for.
+fn gather(session: &Session, plans: &[HeroPlan], keeps_henchmen: bool) -> Result<Vec<Slot>> {
+    let limit = party_limit(session)? as usize;
     let party = read_patiently(session, || session.party())?;
-    let mut kept = keep(plans, &party);
+    let is_ours = keeps_henchmen || party.henchmen.is_empty();
+    let mut kept = keep(plans, &party).filter(|_| is_ours);
     loop {
         let from_scratch = kept.is_none();
         if from_scratch {
             leave_party(session)?;
         }
         let mut slots = kept.take().unwrap_or_else(|| vec![Slot::Open; plans.len()]);
-        if add_missing(session, plans, room, &mut slots)? {
+        if add_missing(session, plans, limit, &mut slots)? {
             // Utils-Party.au3: SetupHeroesOfTeam. A new hero cannot be changed at once
             session.sleep_about(Duration::from_millis(500))?;
         }
@@ -226,9 +244,9 @@ fn is_in_order(slots: &[Slot], party: &Party) -> bool {
     wanted.eq(party.heroes.iter().map(|hero| hero.hero))
 }
 
-/// The plans with the heroes that are there already. `None` if there is anyone else, or the order is wrong.
+/// The plans with the heroes that are there already. `None` if there is another player or hero, or the order is wrong.
 fn keep(plans: &[HeroPlan], party: &Party) -> Option<Vec<Slot>> {
-    if party.players != 1 || party.henchmen != 0 {
+    if party.players != 1 {
         return None;
     }
     let mut there = party.heroes.iter().peekable();
@@ -260,16 +278,23 @@ fn candidates(plans: &[HeroPlan], number: usize) -> Vec<HeroId> {
 fn add_missing(
     session: &Session,
     plans: &[HeroPlan],
-    room: usize,
+    limit: usize,
     slots: &mut [Slot],
 ) -> Result<bool> {
+    // No player has more than 7 heroes, also where 12 can be in a party
+    let room = limit.saturating_sub(1).min(7);
     let mut added = false;
     for number in 0..slots.len() {
         if slots[number] != Slot::Open {
             continue;
         }
-        if read_patiently(session, || session.party())?.heroes.len() >= room {
+        let party = read_patiently(session, || session.party())?;
+        if party.heroes.len() >= room {
             break;
+        }
+        // A henchman goes for each hero that has no place otherwise
+        if let Some(last) = party.henchmen.last().filter(|_| party.size() >= limit) {
+            kick_henchman(session, last.agent)?;
         }
         slots[number] = Slot::Failed;
         for hero in candidates(plans, number) {
@@ -524,6 +549,44 @@ mod tests {
         let behaviour = |hero| sim.world(|world| world.behaviour(hero));
         assert_eq!(behaviour(KOSS), Some(HeroBehaviour::Guard));
         assert_eq!(behaviour(MORGAHN), Some(HeroBehaviour::Avoid));
+    }
+
+    #[test]
+    fn henchmen_fill_the_party_and_make_room_for_heroes() {
+        use Profession::{Elementalist, Monk, Ritualist};
+        let henchmen = [Elementalist, Monk, Ritualist, Elementalist];
+        let town = henchmen.iter().zip(1..).fold(
+            town().party_limit(4),
+            |town, (profession, number): (_, u32)| {
+                let henchman = Character::new().professions(*profession, None);
+                town.henchman(&format!("Number {number}"), henchman)
+            },
+        );
+        let sim = unlocked(town).start();
+        let session = play(&sim);
+        let wanted = [Monk, Ritualist, Elementalist];
+        let there = |sim: &Sim| {
+            let henchmen = sim.party().unwrap().henchmen;
+            let professions = henchmen.iter().filter_map(|it| it.profession);
+            // They stay in the order in which they joined, which does not matter
+            let mut professions: Vec<_> = professions.collect();
+            professions.sort_by_key(|it| *it as u32);
+            professions
+        };
+        set_up_party(&session, &[], 4, &wanted).unwrap();
+        assert_eq!(there(&sim), [Monk, Elementalist, Ritualist]);
+
+        let team = set_up_party(&session, &plans(&[KOSS]), 4, &wanted).unwrap();
+        assert_eq!((heroes(&sim), team.is_complete()), (vec![KOSS], true));
+        assert_eq!(there(&sim), [Monk, Ritualist]);
+        // Nothing is left to do
+        let sent = sim.commands().len();
+        set_up_party(&session, &plans(&[KOSS]), 4, &wanted).unwrap();
+        assert_eq!(sim.commands().len(), sent);
+
+        // Who wants heroes only gets heroes only
+        set_up_heroes(&session, &plans(&[KOSS])).unwrap();
+        assert_eq!((heroes(&sim), there(&sim)), (vec![KOSS], vec![]));
     }
 
     #[test]

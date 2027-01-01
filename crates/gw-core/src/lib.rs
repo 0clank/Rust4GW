@@ -51,7 +51,7 @@ pub use ids::{
     QuestId, SkillId, SkillSlot, TitleId,
 };
 pub use item::{ActiveEffect, Bag, BagIndex, Gold, HeroItems, Item, Quote};
-pub use party::{Member, Party, PartyHero};
+pub use party::{Member, Party, PartyHenchman, PartyHero};
 pub use position::Position;
 pub use quest::Quest;
 pub use session::Session;

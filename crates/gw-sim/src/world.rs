@@ -40,6 +40,7 @@ mod whom;
 pub(crate) mod world_map;
 
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
@@ -403,6 +404,10 @@ pub struct World {
     place: usize,
     character: Character,
     hero_characters: Vec<(HeroId, Character)>,
+    /// In the party, behind the heroes.
+    henchmen: Vec<(Arc<str>, Character)>,
+    /// The IDs of those who can be hired here, in the order of the map.
+    for_hire: Vec<AgentId>,
     /// Unlocked, but not in the party.
     available_heroes: Vec<(HeroId, Character)>,
     /// Those that somebody had at the start, and those of the scenario. All others do nothing.
@@ -557,7 +562,7 @@ impl World {
         self.units.first().map(|unit| unit.shown(self.now))
     }
 
-    /// The agents of the heroes, in party order.
+    /// The agents of the heroes, in party order, and then those of the henchmen.
     pub fn heroes(&self) -> Vec<Agent> {
         self.shown(|unit| matches!(unit.role, Role::Hero { .. }))
     }
@@ -952,6 +957,8 @@ impl World {
             place: 0,
             character: scenario.player,
             hero_characters: scenario.heroes,
+            henchmen: Vec::new(),
+            for_hire: Vec::new(),
             available_heroes: scenario.available,
             known_skills,
             title: None,
@@ -1238,6 +1245,7 @@ impl World {
         self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
         if self.map.instance == Instance::Outpost {
             self.outpost = Some(self.place);
+            self.change_henchmen();
             self.send_surplus_away();
         }
 
@@ -1253,6 +1261,7 @@ impl World {
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
             self.units.push(hero);
         }
+        self.bring_henchmen(at);
         self.stand_with_player();
         // Death penalty and morale stay from one area to the next, and end in an outpost
         let tolls = std::mem::take(&mut self.tolls);
@@ -1518,8 +1527,16 @@ impl World {
         other.or_else(|| places().next())
     }
 
-    /// The player and the heroes, 0 while a map loads.
+    /// The player, the heroes and the henchmen, 0 while a map loads.
     fn party_size(&self) -> usize {
+        let henchmen = self.henchmen.len();
+        self.units
+            .len()
+            .min(1 + self.hero_characters.len() + henchmen)
+    }
+
+    /// Those whose skills can be read and who take orders: the player and the heroes, 0 while a map loads.
+    fn commanded(&self) -> usize {
         self.units.len().min(1 + self.hero_characters.len())
     }
 }

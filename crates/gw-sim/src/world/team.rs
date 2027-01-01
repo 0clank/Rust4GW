@@ -1,8 +1,10 @@
 //! Teams and builds.
 
+use std::sync::Arc;
+
 use gw_core::{
-    AttributeId, Build, Command, Error, HeroBehaviour, HeroId, Instance, MapId, Member, Profession,
-    SkillId, SkillSlot, TitleId, WeaponSet,
+    AgentId, AttributeId, Build, Command, Error, HeroBehaviour, HeroId, Instance, MapId, Member,
+    PartyHenchman, Position, Profession, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 use super::act::follow_distance;
@@ -66,9 +68,21 @@ impl World {
                 }
                 Ok(())
             }
-            // There are no henchmen
+            Command::AddHenchman(henchman) => {
+                in_outpost()?;
+                self.hire(henchman)
+            }
+            Command::KickHenchman(henchman) => {
+                in_outpost()?;
+                let place = self.hired().position(|it| it.agent == henchman);
+                self.dismiss(place.ok_or("the henchman is not in the party")?);
+                Ok(())
+            }
             Command::LeaveParty => {
                 in_outpost()?;
+                while !self.henchmen.is_empty() {
+                    self.dismiss(0);
+                }
                 self.units.retain(|unit| !unit.is_companion());
                 Ok(())
             }
@@ -210,7 +224,8 @@ impl World {
             .position(|(id, _)| *id == hero)
             .ok_or("the hero is not unlocked")?;
         let (_, character) = self.available_heroes.remove(index);
-        let place = self.party_size();
+        // The henchmen stay behind the heroes
+        let place = self.commanded();
         let at = self.units[0].agent.position;
         let at = at.towards((place - 1) as f32, follow_distance(place));
         let id = self.new_id();
@@ -220,13 +235,90 @@ impl World {
         Ok(())
     }
 
-    /// The last heroes leave if the outpost has no room for them. Only while nobody has arrived yet.
+    /// The last of the party leave if the outpost has no room for them. Only while nobody has arrived yet.
     // TitleTour.au3: VANQUISHER_INFORMATIONS, "heroes kicked by a small outpost"
     pub(super) fn send_surplus_away(&mut self) {
         let limit = self.maps[self.place].party_limit as usize;
         let room = limit.saturating_sub(1).min(self.hero_characters.len());
         let surplus = self.hero_characters.split_off(room);
         self.available_heroes.extend(surplus);
+        let room = limit.saturating_sub(1 + self.hero_characters.len());
+        self.henchmen.truncate(room);
+    }
+
+    fn hire(&mut self, henchman: AgentId) -> Result<(), &'static str> {
+        if self.hired().any(|it| it.agent == henchman) {
+            return Err("the henchman is in the party already");
+        }
+        let place = self.for_hire.iter().position(|id| *id == henchman);
+        let map = self.here();
+        let found = map.zip(place).and_then(|(map, place)| {
+            let offered = map.henchmen.get(place)?;
+            Some((offered.clone(), map.party_limit as usize))
+        });
+        let ((name, character), limit) = found.ok_or("there is no such henchman")?;
+        if self.party_size() >= limit {
+            return Err("the party is full");
+        }
+        let place = self.party_size();
+        let at = self.units[0].agent.position;
+        let at = at.towards((place - 1) as f32, follow_distance(place));
+        let unit = Unit::character(henchman, Role::Hero { flag: None }, at, &character);
+        self.units.insert(place, unit);
+        self.henchmen.push((name, character));
+        Ok(())
+    }
+
+    /// `place` is counted from 0, among the henchmen.
+    fn dismiss(&mut self, place: usize) {
+        self.units.remove(self.commanded() + place);
+        self.henchmen.remove(place);
+    }
+
+    /// Those in the party. None while a map loads.
+    pub(super) fn hired(&self) -> impl Iterator<Item = PartyHenchman> {
+        let units = self.units.iter().skip(1 + self.hero_characters.len());
+        let henchmen = self.henchmen.iter().zip(units);
+        henchmen.map(|((_, character), unit)| PartyHenchman {
+            agent: unit.id(),
+            profession: character.primary,
+            level: character.level.into(),
+        })
+    }
+
+    /// On arrival in an outpost: whoever is not there leaves, and the others are now as they are there.
+    // https://wiki.guildwars.com/wiki/Henchman
+    pub(super) fn change_henchmen(&mut self) {
+        let here = self.maps[self.place].henchmen.clone();
+        let is_there = |(name, _): &(Arc<str>, Character)| {
+            let mut here = here.iter();
+            here.find(|(other, _)| other == name).cloned()
+        };
+        self.henchmen = self.henchmen.iter().filter_map(is_there).collect();
+    }
+
+    /// Those of the party come to a map with the player. In an outpost, the others can be hired.
+    pub(super) fn bring_henchmen(&mut self, at: Position) {
+        let heroes = self.hero_characters.len();
+        for index in 0..self.henchmen.len() {
+            let number = 1 + heroes + index;
+            let id = self.id_of_member(number);
+            let place = at.towards((number - 1) as f32, follow_distance(number));
+            let is = &self.henchmen[index].1;
+            let unit = Unit::character(id, Role::Hero { flag: None }, place, is);
+            self.units.push(unit);
+        }
+        let offered = self.here().map_or(0, |map| map.henchmen.len());
+        self.for_hire = (0..offered).map(|_| self.new_id()).collect();
+        for (place, henchman) in self.henchmen.iter().enumerate() {
+            let here = self.maps[self.place].henchmen.iter();
+            let same = here.zip(&mut self.for_hire);
+            for ((name, _), id) in same {
+                if *name == henchman.0 {
+                    *id = self.units[1 + heroes + place].id();
+                }
+            }
+        }
     }
 
     /// `place` is counted from 0. The hero keeps its build.
@@ -268,8 +360,14 @@ impl World {
         let characters = self.hero_characters.iter().map(|(_, character)| character);
         std::iter::once(&self.character)
             .chain(characters)
-            .take(self.party_size())
+            .take(self.commanded())
             .map(Character::build)
+    }
+
+    pub(crate) fn read_henchmen(&self) -> gw_core::Result<Vec<AgentId>> {
+        self.check(Value::Party)?;
+        self.check_loaded(None)?;
+        Ok(self.for_hire.clone())
     }
 
     pub(crate) fn read_party_limit(&self, map: MapId) -> gw_core::Result<Option<u32>> {

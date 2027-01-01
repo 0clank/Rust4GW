@@ -46,6 +46,7 @@ reads! {
     agents() -> Result<Vec<Agent>>;
     target() -> Result<Option<crate::AgentId>>;
     party() -> Result<crate::Party>;
+    henchmen() -> Result<Vec<crate::AgentId>>;
     party_id() -> Result<u32>;
     district() -> Result<crate::ExactDistrict>;
     skillbar(of: crate::Member) -> Result<crate::Skillbar>;

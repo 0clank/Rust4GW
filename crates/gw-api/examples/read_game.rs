@@ -232,7 +232,7 @@ fn show_party(game: &dyn Game, errors: &mut Errors) -> Result<()> {
         "Party: size {}, players {}, henchmen {}, hard mode {}, defeated {}",
         party.size(),
         party.players,
-        party.henchmen,
+        party.henchmen.len(),
         party.hard_mode,
         party.defeated
     );

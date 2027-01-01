@@ -102,6 +102,10 @@ impl Game for Sim {
         self.lock().read_party()
     }
 
+    fn henchmen(&self) -> Result<Vec<AgentId>> {
+        self.lock().read_henchmen()
+    }
+
     fn party_id(&self) -> Result<u32> {
         self.lock().read_party_id()
     }

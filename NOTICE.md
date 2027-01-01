@@ -54,7 +54,8 @@ and pictures.
 ## Py4GW_Reforged_Native
 
 Where the game keeps its functions for the messages of the server, and what the messages about fights hold
-(`crates/gw-memory/src/inject/fights.rs`, `crates/gw-core/src/fight.rs`), is from the source of
+(`crates/gw-memory/src/inject/fights.rs`, `crates/gw-core/src/fight.rs`), and where it keeps the henchmen
+(`crates/gw-api/src/henchmen.rs`), is from the source of
 [Py4GW_Reforged_Native](https://github.com/apoguita/Py4GW_Reforged_Native), Apache 2.0. No code was taken from it.
 
 ## IBM Plex Sans
