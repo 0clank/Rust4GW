@@ -29,10 +29,10 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Unwaking Waters | hard | won in 58 of 60 runs, after about 2:54 | 2:49 |
 | Unwaking Waters | normal | won in 60 of 60 runs, after about 2:49, and 4:52 to 6:26 if Kuunavang gets away | 5:45, where she got away |
 | Zen Daijun | hard | won in 146 of 150 runs, after about 7:35 | about 23:00, by hand and with every foe |
-| Zen Daijun, with the team that the bot had there | hard | won in 149 of 150 runs, after about 8:06 | 8:45 |
+| Zen Daijun, with the team that the bot had there | hard | won in 59 of 60 runs, after about 7:56 | 8:45 |
 | Zen Daijun | normal | won in 60 of 60 runs, after about 6:12 | not yet |
-| Minister Cho's Estate | hard | won in 55 of 60 runs, after about 12:07 | 12:04 |
-| Vizunah Square | hard | won in 92 of 150 runs, after about 22:29 | 23:15, and before that lost at the third place after 26:15 |
+| Minister Cho's Estate | hard | won in 52 of 60 runs, after about 11:59 | 12:04 |
+| Vizunah Square | hard | won in 49 of 60 runs, after about 22:29 | 23:15, and before that lost at the third place after 26:15 |
 | Raisu Palace | hard | won in 314 of 400 runs, after about 13:25 | 12:04, by hand |
 | Raisu Palace | normal | won in 59 of 60 runs, after about 10:52 | not yet |
 | Tahnnakai Temple | hard | won in 82 of 100 runs, after about 14:48 | 12:14, by hand |
@@ -47,10 +47,13 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Boreas Seabed | normal | won in 60 of 60 runs, after about 5:25 | not yet |
 | Gyala Hatchery | hard | won in 100 of 100 runs, 95 with the Master's reward, after about 21:04 | 21:48, by hand, with the Master's reward |
 | Gyala Hatchery | normal | won in 60 of 60 runs, all with the Master's reward, after about 20:15 | not yet |
-| The Eternal Grove | hard | won in 191 of 200 runs, 190 with the Master's reward, after about 17:02 | 17:47 by the bot before 1250, and 16:36 by hand, both with the Expert's reward |
+| The Eternal Grove | hard | won in 59 of 60 runs, 57 with the Master's reward, after about 17:00 | 17:47 by the bot before 1250, and 16:36 by hand, both with the Expert's reward |
 | The Eternal Grove | normal | won in 100 of 100 runs, 96 with the Master's reward, after about 16:59 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
+
+Zen Daijun with the team of the bot, Minister Cho's Estate, Vizunah Square and The Eternal Grove in hard mode were played again after decision
+1264. The other rows are from before it, and can shift a little.
 
 ## The file of a mission
 
