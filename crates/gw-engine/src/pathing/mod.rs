@@ -1,5 +1,6 @@
 //! Finding ways on the walkable ground of a map.
 
+mod bridge;
 mod cells;
 mod gaps;
 mod grid;

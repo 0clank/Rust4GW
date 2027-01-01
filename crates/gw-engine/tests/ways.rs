@@ -107,6 +107,32 @@ fn never_walks_to_a_point_of_a_bridge_that_lies_over_other_ground() {
     );
 }
 
+/// The bridge that begins near 5500, -2270 in The Eternal Grove: the player was still beside it when it was sent on to the other end. It
+/// went straight ahead into the wall, and the bot was stuck there for 15 s.
+#[test]
+fn goes_onto_a_bridge_before_it_goes_on_over_it() {
+    let ground = ["##", "##.......#", "##", "##", "##", "##"];
+    let edge = |y| Edge {
+        y,
+        left: 400.0,
+        right: 1_800.0,
+    };
+    let bridge = Trapezoid {
+        plane: 1,
+        top: edge(1_000.0),
+        bottom: edge(870.0),
+    };
+    let ground = Ground::drawn(&ground)
+        .trapezoid(bridge)
+        .joined((0, at(350.0, 900.0)), (1, at(450.0, 900.0)))
+        .joined((0, at(1_850.0, 900.0)), (1, at(1_750.0, 900.0)));
+    let sim = scenario(Map::explorable(FIELD, at(300.0, 100.0)).ground(ground)).start();
+    let (play, to) = (Play::new(), at(1_900.0, 900.0));
+    assert_eq!(go(&play, &sim, to, &GoOptions::default()), Ok(Ended::Done));
+    assert!(is_near(&sim, to));
+    assert_eq!(blocked(&sim), 0);
+}
+
 /// On the bridge near 8200, 4400 in Arborstone the player went to the ground below instead, and the bot only noticed it after 16 s and
 /// 4,000 away. There it looked for what was in the way, and sent the player back to the bridge again and again, for seven minutes.
 #[test]

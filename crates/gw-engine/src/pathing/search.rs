@@ -15,7 +15,8 @@ pub const MAX_LEG: f32 = 2_000.0;
 /// So far apart are the points of a line that are looked up.
 const LINE_STEP: f32 = 20.0;
 /// On a bridge the player is only told to go to points that are so far from the ground below it, if there is one. In Gyala Hatchery the
-/// game led it to that ground from a point of the bridge near 9731, -12881, which has nothing below, but is 5 from where that begins.
+/// game led it to that ground from a point of the bridge near 9731, -12881, which has nothing below, but is 5 from where that begins. In
+/// The Eternal Grove it did so from one near -3660, 6140, which is 33 away.
 const ROOM: f64 = 100.0;
 
 /// Length of a step to the square beside, and to one at a corner: 1.4 times as long.
@@ -406,26 +407,48 @@ impl WalkMap {
 
     /// The legs of a way around these corners.
     ///
-    /// Corners with ground of another plane at the same point are left out, because the game would go to the lower one. They stay
-    /// where no straight line past them keeps to the plane, and at the end of the way.
+    /// Corners with ground of another plane at the same point or close to it are left out, because the game would go to the lower one.
+    /// They stay where no way past them keeps to the plane, and at the end of the way.
     fn legs(&self, start: Waypoint, mut corners: VecDeque<Waypoint>) -> Vec<Waypoint> {
         let mut way = Vec::new();
         let mut last = start;
         let mut left_out = None;
+        // Where no way over a bridge was found from, which is not looked for again at its next corner
+        let mut no_way_over = None;
         while let Some(corner) = corners.pop_front() {
-            if self.is_doubtful(corner.position, corner.plane)
-                && let Some(&next) = corners.front()
-                && let Some((before, after)) = self.past(last, corner, next)
+            if let Some(&next) = corners.front()
+                && self.is_misleading(last, corner, next)
             {
-                if before != last {
-                    self.cut(last, before, corner.plane, &mut way);
-                    last = before;
+                let plane = corner.plane;
+                let mut past = self.past(last, corner, next, |at| self.has_room(at, plane));
+                if past.is_none() && no_way_over != Some(plane) {
+                    let is_good =
+                        |it: &Waypoint| it.plane != plane || self.has_room(it.position, plane);
+                    let good = corners.iter().position(is_good);
+                    let points = good.and_then(|good| self.points_over(last, corners[good], plane));
+                    if let Some((good, points)) = good.zip(points) {
+                        corners.drain(..good);
+                        last = points.last().copied().unwrap_or(last);
+                        way.extend(points);
+                        left_out = Some(plane);
+                        continue;
+                    }
+                    no_way_over = Some(plane);
                 }
-                if after != next {
-                    corners.push_front(after);
+                if past.is_none() {
+                    past = self.past(last, corner, next, |at| !self.is_doubtful(at, plane));
                 }
-                left_out = Some(corner.plane);
-                continue;
+                if let Some((before, after)) = past {
+                    if before != last {
+                        self.cut(last, before, plane, &mut way);
+                        last = before;
+                    }
+                    if after != next {
+                        corners.push_front(after);
+                    }
+                    left_out = Some(plane);
+                    continue;
+                }
             }
             let plane = left_out.take().unwrap_or(corner.plane);
             self.cut(last, corner, plane, &mut way);
@@ -434,26 +457,29 @@ impl WalkMap {
         way
     }
 
-    /// A straight line past a doubtful corner: from the point before it to the one after it, or between the clear points on the way
-    /// that are nearest to it, with [`ROOM`] if possible.
+    /// Whether the game could go to the ground below a bridge instead of this corner, from where the way goes on over the bridge. Close to
+    /// other ground is enough for that, but at both ends of a bridge it is the ground that leads on.
+    fn is_misleading(&self, last: Waypoint, corner: Waypoint, next: Waypoint) -> bool {
+        let is_in_the_middle = last.plane == corner.plane && next.plane == corner.plane;
+        self.is_doubtful(corner.position, corner.plane)
+            || (is_in_the_middle && !self.has_room(corner.position, corner.plane))
+    }
+
+    /// A straight line past a misleading corner: from the point before it to the one after it, or between the good points on the way that are
+    /// nearest to it.
     fn past(
         &self,
         last: Waypoint,
         corner: Waypoint,
         next: Waypoint,
+        is_good: impl Fn(Position) -> bool,
     ) -> Option<(Waypoint, Waypoint)> {
-        let clear_towards = |end: Waypoint| {
-            let first = |is_good: &dyn Fn(Position) -> bool| {
-                let mut points = points_between(corner.position, end.position);
-                let good = points.find(|&at| is_good(at));
-                good.map(|position| Waypoint { position, ..corner })
-            };
-            [
-                first(&|at| self.has_room(at, corner.plane)),
-                first(&|at| !self.is_doubtful(at, corner.plane)),
-            ]
+        let good_towards = |end: Waypoint| {
+            let mut points = points_between(corner.position, end.position);
+            let good = points.find(|&at| is_good(at));
+            good.map(|position| Waypoint { position, ..corner })
         };
-        let ends = |end| [Some(end)].into_iter().chain(clear_towards(end)).flatten();
+        let ends = |end| [Some(end), good_towards(end)].into_iter().flatten();
         let afters: Vec<_> = ends(next).collect();
         let mut lines = ends(last).flat_map(|one| afters.iter().map(move |&it| (one, it)));
         lines.find(|(before, after)| self.is_straight(*before, *after, corner.plane))
@@ -502,25 +528,29 @@ impl WalkMap {
     /// Whether a straight line goes over a plane without leaving it. If it begins or ends on another one, it crosses that ground
     /// before or after.
     fn is_straight(&self, from: Waypoint, to: Waypoint, plane: u32) -> bool {
-        let (start, end) = (from.position, to.position);
-        let steps = (start.distance_to(end) / LINE_STEP).ceil().max(1.0);
-        let points = (0..=steps as u32).map(|step| {
-            let part = step as f32 / steps;
-            let x = f64::from(start.x + (end.x - start.x) * part);
-            let y = f64::from(start.y + (end.y - start.y) * part);
-            let is_ground = self.pieces.has_other_plane(x, y, plane);
-            (self.pieces.has_plane(x, y, plane), is_ground)
-        });
-        let points: Vec<(bool, bool)> = points.collect();
-        let first = points.iter().position(|(is_on, _)| *is_on);
-        let last = points.iter().rposition(|(is_on, _)| *is_on);
-        let (Some(first), Some(last)) = (first, last) else {
-            return false;
+        let look = |x, y| {
+            let has_other = move || self.pieces.has_other_plane(x, y, plane);
+            (self.pieces.has_plane(x, y, plane), has_other)
         };
-        (first == 0 || from.plane != plane)
-            && (last + 1 == points.len() || to.plane != plane)
-            && points[first..=last].iter().all(|(is_on, _)| *is_on)
-            && points.iter().all(|(is_on, is_ground)| *is_on || *is_ground)
+        straight(from, to, plane, look)
+    }
+
+    /// Whether the game gets the player from here to a waypoint. It finds ways around walls to the lowest ground, but to a bridge it only
+    /// goes straight ahead. In The Eternal Grove the player stood at the corner of the bridge near 5500, -2270 and was sent to its other
+    /// end. It ran against the wall beside it, six times in 15 s.
+    pub(crate) fn is_open(&self, from: Position, plane: u32, to: Waypoint) -> bool {
+        // Below the bridge, and not on it
+        let is_below = plane != to.plane && self.is_on(from, to.plane);
+        let from = Waypoint {
+            position: from,
+            plane,
+        };
+        to.plane == 0 || (!is_below && self.is_straight(from, to, to.plane))
+    }
+
+    fn is_on(&self, at: Position, plane: u32) -> bool {
+        self.pieces
+            .has_plane(f64::from(at.x), f64::from(at.y), plane)
     }
 
     /// Whether the game would go to another plane, if it is told to walk to this point.
@@ -532,7 +562,7 @@ impl WalkMap {
     }
 
     /// Whether nobody could take this point for one of another plane, because those are [`ROOM`] away.
-    fn has_room(&self, at: Position, plane: u32) -> bool {
+    pub(super) fn has_room(&self, at: Position, plane: u32) -> bool {
         plane == 0
             || !self
                 .pieces
@@ -595,6 +625,35 @@ impl WalkMap {
             place.square == square && place.plane == self.plane(from) && self.is_walkable(cell)
         })
     }
+}
+
+/// Whether a straight line goes over a plane without leaving it. If it begins or ends on another one, it crosses that ground before or
+/// after. `look` tells of a point whether the plane is there, and whether another one is.
+pub(super) fn straight<Other: FnOnce() -> bool>(
+    from: Waypoint,
+    to: Waypoint,
+    plane: u32,
+    look: impl Fn(f64, f64) -> (bool, Other),
+) -> bool {
+    let (start, end) = (from.position, to.position);
+    let steps = (start.distance_to(end) / LINE_STEP).ceil().max(1.0);
+    // Before the plane, on it, and after it
+    let (mut was_on, mut is_left) = (false, false);
+    for step in 0..=steps as u32 {
+        let at = between(start, end, step as f32 / steps);
+        let (is_on, has_other) = look(f64::from(at.x), f64::from(at.y));
+        let is_good = match is_on {
+            true => !is_left,
+            false if was_on => to.plane != plane && has_other(),
+            false => from.plane != plane && has_other(),
+        };
+        if !is_good {
+            return false;
+        }
+        is_left |= was_on && !is_on;
+        was_on |= is_on;
+    }
+    was_on
 }
 
 /// Points on a straight line, without its ends.

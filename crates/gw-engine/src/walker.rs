@@ -185,6 +185,8 @@ const WAYS_TO_FOE: u32 = 3;
 const FIGHTS_ALONE: Duration = Duration::from_secs(1);
 /// This close to a waypoint is there.
 const PRECISION: f32 = 150.0;
+/// Whoever is so close to a point stands on it.
+const EXACT: f32 = 20.0;
 /// Longest way to an item, for each unit in a straight line, and [`CLOSE`] more.
 const ITEM_WALK: f32 = 2.0;
 /// Longest way to a chest, for each unit in a straight line.
@@ -576,8 +578,23 @@ impl Walker {
         way: &[Waypoint],
         stops: Stops,
     ) -> watch::Result<Walked> {
-        for waypoint in way {
-            match self.walk_leg(watch, search, *waypoint, stops)? {
+        // The way begins in the middle of a square, and not where the player stands
+        let me = watch.me()?;
+        let start = way
+            .first()
+            .filter(|first| !self.ground.is_open(me.position, me.plane, **first))
+            .and_then(|_| {
+                self.ground
+                    .nearest_walkable(me.position, Some(me.plane), NEAR)
+            })
+            .map(|cell| Waypoint {
+                position: self.ground.center(cell),
+                plane: self.ground.plane(cell),
+            });
+        let way: Vec<Waypoint> = start.into_iter().chain(way.iter().copied()).collect();
+        for (index, waypoint) in way.iter().enumerate() {
+            let next = way.get(index + 1).copied();
+            match self.walk_leg(watch, search, *waypoint, next, stops)? {
                 Walked::Arrived => {}
                 walked => return Ok(walked),
             }
@@ -608,13 +625,21 @@ impl Walker {
         Ok(())
     }
 
-    /// Walks to a waypoint in a straight line.
+    /// Whether the player is close enough to a waypoint to go on to the next one.
+    fn is_there(&self, me: &Agent, waypoint: Waypoint, next: Option<Waypoint>) -> bool {
+        let far = me.position.distance_to(waypoint.position);
+        let is_open = |next| self.ground.is_open(me.position, me.plane, next);
+        far <= EXACT || (far <= PRECISION && next.is_none_or(is_open))
+    }
+
+    /// Walks to a waypoint in a straight line, and so close to it that the player gets on to the next one.
     // AutoSweep.au3: AutoSweepWalkPath, CampaignStory.au3: CampaignStoryRunPath
     fn walk_leg(
         &mut self,
         watch: &Watch,
         search: &Search,
         waypoint: Waypoint,
+        next: Option<Waypoint>,
         stops: Stops,
     ) -> watch::Result<Walked> {
         let session = watch.session;
@@ -635,7 +660,7 @@ impl Walker {
         let closest = stops.exits.then(|| self.way_to_exit(me.position));
         let closest = closest.flatten().map(|way| way.min(EXIT_RADIUS as f32));
         watch.send(Command::Move(to))?;
-        while me.position.distance_to(to) > PRECISION {
+        while !self.is_there(&me, waypoint, next) {
             if me.is_dead() {
                 return Ok(Walked::Interrupted);
             }
@@ -699,6 +724,11 @@ impl Walker {
                 watch.send(Command::Move(to))?;
                 (start, moved_at) = (session.now(), session.now());
                 continue;
+            } else if now.saturating_sub(moved_at) > NO_MOVE_LIMIT
+                && me.position.distance_to(to) <= PRECISION
+            {
+                // It gets no closer
+                break;
             } else if now.saturating_sub(moved_at) > NO_MOVE_LIMIT {
                 sidesteps += 1;
                 if sidesteps <= SIDESTEPS && !is_late {

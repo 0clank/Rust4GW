@@ -67,6 +67,15 @@ impl Piece {
         )
     }
 
+    /// Whether a point is on it. Never for flat ones.
+    pub fn has(&self, x: f64, y: f64) -> bool {
+        if self.is_flat() || y < self.low.y || y > self.high.y {
+            return false;
+        }
+        let (left, right) = self.ends_at(y);
+        (left..=right).contains(&x)
+    }
+
     pub fn bounds(&self) -> Area {
         Area {
             left: self.low.left.min(self.high.left),
@@ -95,8 +104,14 @@ impl Area {
         }
     }
 
+    /// Whether a part is in both.
+    pub fn meets(self, other: Self) -> bool {
+        let both = self.overlap(other);
+        both.left <= both.right && both.low <= both.high
+    }
+
     /// The part in both, turned inside out if there is none.
-    fn overlap(self, other: Self) -> Self {
+    pub fn overlap(self, other: Self) -> Self {
         Self {
             left: self.left.max(other.left),
             right: self.right.min(other.right),
@@ -165,15 +180,8 @@ impl Pieces {
     }
 
     fn planes_at(&self, x: f64, y: f64) -> impl Iterator<Item = u32> {
-        let has = move |piece: &Piece| {
-            if piece.is_flat() || y < piece.low.y || y > piece.high.y {
-                return false;
-            }
-            let (left, right) = piece.ends_at(y);
-            (left..=right).contains(&x)
-        };
         self.iter()
-            .filter(move |(_, piece)| has(piece))
+            .filter(move |(_, piece)| piece.has(x, y))
             .map(|(_, piece)| piece.plane)
     }
 

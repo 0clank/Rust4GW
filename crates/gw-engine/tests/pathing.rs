@@ -447,6 +447,48 @@ fn a_long_bridge_is_not_cut_close_to_where_other_ground_begins_below() {
     assert!(!way.iter().any(is_close_to_street), "{way:?}");
 }
 
+/// The bridge that begins near -3860, 6940 in The Eternal Grove bends, and the lower ground begins 33 beside the corner of the way over it.
+/// The player was sent to that corner, and went to the lower ground, a way of 8,000.
+#[test]
+fn a_bridge_that_bends_is_not_walked_along_close_to_lower_ground() {
+    let edge = |y| Edge {
+        y,
+        left: 540.0,
+        right: 1_200.0,
+    };
+    let street = Trapezoid {
+        plane: 0,
+        top: edge(880.0),
+        bottom: edge(600.0),
+    };
+    let bends = [
+        "###########",
+        "###########",
+        "###########",
+        "###........",
+        "###........",
+        "###........",
+        "...........",
+    ];
+    let ends = ["", "...........#", "", "", "", "", "###"];
+    let ground = Ground::drawn(&ends)
+        .plane(&bends)
+        .joined((0, at(300.0, 150.0)), (1, at(300.0, 250.0)))
+        .joined((0, at(2_250.0, 1_100.0)), (1, at(2_150.0, 1_100.0)))
+        .trapezoid(street);
+    let map = map(&ground);
+    let search = map.search_from(cell(&map, 300.0, 100.0, 0));
+    let way = map.way_to(&search, cell(&map, 2_300.0, 1_100.0, 0));
+    let is_close = |it: &Waypoint| {
+        let beside = (540.0 - it.position.x).max(it.position.x - 1_200.0);
+        let above = (600.0 - it.position.y).max(it.position.y - 880.0);
+        beside.max(0.0).hypot(above.max(0.0)) < 100.0
+    };
+    let on_bridge: Vec<&Waypoint> = way.iter().filter(|it| it.plane == 1).collect();
+    assert!(!on_bridge.is_empty());
+    assert!(!on_bridge.iter().any(|it| is_close(it)), "{way:?}");
+}
+
 #[test]
 fn what_is_around_a_place_ends_at_walls() {
     let map = map(&Ground::drawn(&["####", "....", "####"]));
