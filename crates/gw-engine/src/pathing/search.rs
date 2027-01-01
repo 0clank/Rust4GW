@@ -14,6 +14,9 @@ use super::grid::{CellId, MAX_COST, WalkMap};
 pub const MAX_LEG: f32 = 2_000.0;
 /// So far apart are the points of a line that are looked up.
 const LINE_STEP: f32 = 20.0;
+/// On a bridge the player is only told to go to points that are so far from the ground below it, if there is one. In Gyala Hatchery the
+/// game led it to that ground from a point of the bridge near 9731, -12881, which has nothing below, but is 5 from where that begins.
+const ROOM: f64 = 100.0;
 
 /// Length of a step to the square beside, and to one at a corner: 1.4 times as long.
 pub(super) const STEP: u32 = 5;
@@ -432,7 +435,7 @@ impl WalkMap {
     }
 
     /// A straight line past a doubtful corner: from the point before it to the one after it, or between the clear points on the way
-    /// that are nearest to it.
+    /// that are nearest to it, with [`ROOM`] if possible.
     fn past(
         &self,
         last: Waypoint,
@@ -440,46 +443,53 @@ impl WalkMap {
         next: Waypoint,
     ) -> Option<(Waypoint, Waypoint)> {
         let clear_towards = |end: Waypoint| {
-            let mut points = points_between(corner.position, end.position);
-            let clear = points.find(|&at| !self.is_doubtful(at, corner.plane));
-            clear.map(|position| Waypoint { position, ..corner })
+            let first = |is_good: &dyn Fn(Position) -> bool| {
+                let mut points = points_between(corner.position, end.position);
+                let good = points.find(|&at| is_good(at));
+                good.map(|position| Waypoint { position, ..corner })
+            };
+            [
+                first(&|at| self.has_room(at, corner.plane)),
+                first(&|at| !self.is_doubtful(at, corner.plane)),
+            ]
         };
-        let befores = [Some(last), clear_towards(last)];
-        let afters = [Some(next), clear_towards(next)];
-        let befores = befores.into_iter().flatten();
-        let mut lines =
-            befores.flat_map(|one| afters.into_iter().flatten().map(move |it| (one, it)));
+        let ends = |end| [Some(end)].into_iter().chain(clear_towards(end)).flatten();
+        let afters: Vec<_> = ends(next).collect();
+        let mut lines = ends(last).flat_map(|one| afters.iter().map(move |&it| (one, it)));
         lines.find(|(before, after)| self.is_straight(*before, *after, corner.plane))
     }
 
     /// A straight line over a plane, cut into legs that are not longer than [`MAX_LEG`]. They are equally long, unless another ground
-    /// lies below one of the cuts.
+    /// lies below one of the cuts or close to it.
     fn cut(&self, from: Waypoint, to: Waypoint, over: u32, way: &mut Vec<Waypoint>) {
         let is_on = |at: Position| {
             self.pieces
                 .has_plane(f64::from(at.x), f64::from(at.y), over)
         };
         let is_clear = |at: Position| !is_on(at) || !self.is_doubtful(at, over);
+        let has_room = |at: Position| !is_on(at) || self.has_room(at, over);
         let (start, end) = (from.position, to.position);
         let count = (start.distance_to(end) / MAX_LEG).ceil().max(1.0) as u16;
         let part = |leg| f32::from(leg) / f32::from(count);
         let mut cuts: Vec<Position> = (1..count)
             .map(|leg| between(start, end, part(leg)))
             .collect();
-        if !cuts.iter().all(|&at| is_clear(at)) {
+        if !cuts.iter().all(|&at| has_room(at)) {
             cuts.clear();
-            let clear = points_between(start, end).filter(|&at| is_clear(at));
-            let mut clear = clear.peekable();
+            let clear: Vec<_> = points_between(start, end)
+                .filter(|&at| is_clear(at))
+                .collect();
+            let mut ahead = &clear[..];
             let mut last = start;
-            while last.distance_to(end) > MAX_LEG
-                && let Some(mut next) = clear.next()
-            {
+            while last.distance_to(end) > MAX_LEG && !ahead.is_empty() {
                 // The furthest one that is near enough, or the next one if none is
-                while let Some(further) = clear.next_if(|at| last.distance_to(*at) <= MAX_LEG) {
-                    next = further;
-                }
-                cuts.push(next);
-                last = next;
+                let is_near = |at: &&Position| last.distance_to(**at) <= MAX_LEG;
+                let near = ahead.iter().take_while(is_near).count();
+                let roomy = ahead[..near].iter().rposition(|&at| has_room(at));
+                let next = roomy.unwrap_or(near.saturating_sub(1));
+                last = ahead[next];
+                cuts.push(last);
+                ahead = &ahead[next + 1..];
             }
         }
         way.extend(cuts.into_iter().map(|position| Waypoint {
@@ -519,6 +529,14 @@ impl WalkMap {
             && self
                 .pieces
                 .has_other_plane(f64::from(at.x), f64::from(at.y), plane)
+    }
+
+    /// Whether nobody could take this point for one of another plane, because those are [`ROOM`] away.
+    fn has_room(&self, at: Position, plane: u32) -> bool {
+        plane == 0
+            || !self
+                .pieces
+                .is_near_other_plane(f64::from(at.x), f64::from(at.y), plane, ROOM)
     }
 
     /// Whether the straight line between two cells stays on linked walkable cells of one plane. Cells at a wall only count if

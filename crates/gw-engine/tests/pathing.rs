@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::ops::RangeInclusive;
+
 use common::*;
 use gw_core::*;
 use gw_engine::pathing::*;
@@ -401,33 +403,48 @@ fn legs_are_not_longer_than_the_limit() {
     assert_eq!(way, legs);
 }
 
+/// Over a bridge straight up from y = 200 to `end`, which lies over a street. The heights of the points that the player is told to go to.
+fn over_a_street(street: RangeInclusive<u32>, end: u32) -> Vec<f32> {
+    let rows = |has: &dyn Fn(u32) -> bool| -> Vec<&str> {
+        let rows = (0..=end).rev();
+        rows.map(|row| if has(row) { "#" } else { "." }).collect()
+    };
+    let far = end as f32 * 200.0;
+    let ground = rows(&|row| row == 0 || row == end || street.contains(&row));
+    let bridge = rows(&|row| (1..end).contains(&row));
+    let ground = Ground::drawn(&ground)
+        .plane(&bridge)
+        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)))
+        .joined((0, at(100.0, far + 50.0)), (1, at(100.0, far - 50.0)));
+    let map = map(&ground);
+    let search = map.search_from(cell(&map, 100.0, 100.0, 0));
+    let way = map.way_to(&search, cell(&map, 100.0, far + 100.0, 0));
+    let heights: Vec<f32> = way.iter().map(|it| it.position.y).collect();
+    let mut last = 100.0;
+    for &y in &heights {
+        assert!(y > last && y - last <= MAX_LEG, "{heights:?}");
+        last = y;
+    }
+    assert_eq!(last, far + 100.0);
+    heights
+}
+
 /// The bridge near 8200, 4400 in Arborstone is 2,700 long, and the half of it lies over other ground. The player was sent there, turned
 /// round and went to the lower one, for seven minutes.
 #[test]
 fn a_long_bridge_is_not_cut_where_other_ground_lies_below() {
-    // The street is from y = 1000 to 2000, and the bridge from 200 to 3000
-    let rows = |has: fn(u32) -> bool| {
-        (0..16)
-            .rev()
-            .map(move |row| if has(row) { "#" } else { "." })
-    };
-    let ground: Vec<&str> = rows(|row| matches!(row, 0 | 5..=9 | 15)).collect();
-    let bridge: Vec<&str> = rows(|row| matches!(row, 1..=14)).collect();
-    let ground = Ground::drawn(&ground)
-        .plane(&bridge)
-        .joined((0, at(100.0, 150.0)), (1, at(100.0, 250.0)))
-        .joined((0, at(100.0, 3_050.0)), (1, at(100.0, 2_950.0)));
-    let map = map(&ground);
-    let search = map.search_from(cell(&map, 100.0, 100.0, 0));
-    let way = map.way_to(&search, cell(&map, 100.0, 3_100.0, 0));
-    let mut last = 100.0;
-    for it in &way {
-        let y = it.position.y;
-        assert!(!(1_000.0..=2_000.0).contains(&y), "{way:?}");
-        assert!(y > last && y - last <= MAX_LEG, "{way:?}");
-        last = y;
-    }
-    assert_eq!(last, 3_100.0);
+    let way = over_a_street(5..=9, 15);
+    let is_over_street = |y: &f32| (1_000.0..=2_000.0).contains(y);
+    assert!(!way.iter().any(is_over_street), "{way:?}");
+}
+
+/// The bridge near 9300, -12000 in Gyala Hatchery: the player was sent to the last point before the lower ground, 5 away from it, turned
+/// round and went to that ground.
+#[test]
+fn a_long_bridge_is_not_cut_close_to_where_other_ground_begins_below() {
+    let way = over_a_street(4..=11, 17);
+    let is_close_to_street = |y: &f32| (700.0..=2_500.0).contains(y);
+    assert!(!way.iter().any(is_close_to_street), "{way:?}");
 }
 
 #[test]

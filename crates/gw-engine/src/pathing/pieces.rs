@@ -152,6 +152,18 @@ impl Pieces {
         self.planes_at(x, y).any(|found| found != plane)
     }
 
+    /// Whether another plane has ground in the square that reaches so far to each side of this point.
+    pub fn is_near_other_plane(&self, x: f64, y: f64, plane: u32, reach: f64) -> bool {
+        self.iter().any(|(_, piece)| {
+            let (low, high) = (piece.low.y.max(y - reach), piece.high.y.min(y + reach));
+            if piece.plane == plane || piece.is_flat() || low > high {
+                return false;
+            }
+            let (from, to) = (piece.ends_at(low), piece.ends_at(high));
+            from.0.min(to.0) <= x + reach && from.1.max(to.1) >= x - reach
+        })
+    }
+
     fn planes_at(&self, x: f64, y: f64) -> impl Iterator<Item = u32> {
         let has = move |piece: &Piece| {
             if piece.is_flat() || y < piece.low.y || y > piece.high.y {
