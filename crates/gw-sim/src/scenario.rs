@@ -1611,6 +1611,8 @@ pub struct Foe {
     /// A spirit, and how hard it hits.
     pub(crate) is_spirit: Option<u32>,
     pub(crate) hides: bool,
+    /// It comes once the party is near this place, and not near its own.
+    pub(crate) comes_for: Option<Position>,
     pub(crate) wave: u32,
     pub(crate) side: Side,
     pub(crate) is_passive: bool,
@@ -1672,6 +1674,7 @@ impl Foe {
             leaves_corpse: true,
             is_spirit: None,
             hides: false,
+            comes_for: None,
             wave: 0,
             side: Side::FOES,
             is_passive: false,
@@ -1910,6 +1913,14 @@ impl Foe {
     pub fn hides(mut self) -> Self {
         self.hides = true;
         self
+    }
+
+    /// The same, but it only comes once somebody of the party is near this place, which can be far from its own. It did not wait below
+    /// the ground, and can walk and fight at once.
+    // https://wiki.guildwars.com/wiki/Song_and_Stone: "two or three groups of Luxons will spawn nearby"
+    pub fn hides_until_near(mut self, place: Position) -> Self {
+        self.comes_for = Some(place);
+        self.hides()
     }
 
     /// Where it stands when the party comes to the map. `None` if it only comes later.

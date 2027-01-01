@@ -88,11 +88,13 @@ impl World {
         let is_there = |it: &mut Hidden| it.at.is_some_and(|at| at <= now);
         let there: Vec<Hidden> = self.hidden.extract_if(.., is_there).collect();
         for Hidden { foe, .. } in there {
-            let fights = foe.wave > 0;
+            let (fights, comes_from_afar) = (foe.wave > 0, foe.comes_for.is_some());
             let id = self.new_id();
             let mut unit = Unit::foe(id, foe);
             let is_demon = is_demon(&unit);
-            let (coming_out, turns_at_once, (least, most)) = if is_demon {
+            let (coming_out, turns_at_once, (least, most)) = if comes_from_afar {
+                (Duration::ZERO, 1.0, (ms(0), ms(0)))
+            } else if is_demon {
                 let share = DEMON_TURNS_AT_ONCE;
                 (DEMON_COMING_OUT, share, DEMON_TURNS_TO_OTHERS_AFTER)
             } else if is_plant(&unit) {
@@ -125,11 +127,12 @@ impl World {
         let first = party.first().copied().unwrap_or_default();
         let spread = party.iter().map(|it| it.distance_to(first));
         let far = spread.fold(0.0, f32::max) + COMES_OUT;
+        let place = |foe: &Foe| foe.comes_for.unwrap_or(foe.position);
         // Some hide around one that everybody sees
         let mut met = Vec::new();
         let hiding = self.hidden.iter().map(|it| &it.foe);
         let hiding = hiding.filter(|it| it.wave == 0);
-        met.extend(hiding.filter(|it| is_met(it.position)).map(|it| it.group));
+        met.extend(hiding.filter(|it| is_met(place(it))).map(|it| it.group));
         let hiding = self.hidden.iter().map(|it| &it.foe);
         let hiding = hiding.filter(|it| it.wave == 0);
         let groups: Vec<_> = hiding.filter_map(|it| it.group).collect();
@@ -143,7 +146,7 @@ impl World {
             }
         }
         let is_due = |foe: &Foe| match foe.wave {
-            0 => is_met(foe.position) || foe.group.is_some() && met.contains(&foe.group),
+            0 => is_met(place(foe)) || foe.group.is_some() && met.contains(&foe.group),
             _ => !self.has_foe_before(foe),
         };
         self.hidden.iter().map(|it| is_due(&it.foe)).collect()

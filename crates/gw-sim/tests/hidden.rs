@@ -160,6 +160,23 @@ fn a_wave_comes_when_all_before_it_are_dead() {
 
 /// A wave comes after the death of those before it, not because they are not there yet.
 #[test]
+fn a_foe_from_afar_comes_when_the_party_is_near_the_place_it_comes_for() {
+    let place = Position::new(3_000.0, 0.0);
+    let sim = start([foe(6_000.0).hides_until_near(place).patrols(300.0, [place])]);
+    let there = || sim.world(|world| world.foes().first().map(|it| it.position.x));
+    // Not when somebody is where it will stand
+    sim.world(|world| world.put_player(Position::new(6_000.0, 0.0)));
+    wait(&sim, 4_000);
+    assert_eq!((left(&sim), there()), (0, None));
+    sim.world(|world| world.put_player(Position::new(2_100.0, 0.0)));
+    wait(&sim, 2_900);
+    assert_eq!(left(&sim), 1);
+    // It did not have to come out of the ground first
+    wait(&sim, 2_000);
+    assert!(there().unwrap() < 5_500.0, "{:?}", there());
+}
+
+#[test]
 fn a_wave_waits_for_hidden_foes_too() {
     let sim = start([foe(3_000.0).hides(), foe(3_000.0).wave(1)]);
     wait(&sim, 5_000);

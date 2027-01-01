@@ -171,6 +171,12 @@ const LEAVE_MINIONS: &str = "Shiro's army";
 const NEVER: Duration = Duration::from_secs(1_000_000);
 /// https://wiki.guildwars.com/wiki/Movement has no number. Recorded of players, heroes and most foes, without what makes them faster.
 const SPEED: f32 = 288.0;
+/// A hidden foe that came while the player was farther away than this did not wait below the ground. Others came out up to 1,601 from the
+/// player, see `COMES_OUT` of the simulated game.
+const COMES_FROM_AFAR: f32 = 1_601.0;
+/// On these maps foes with such a name run to the place that they come for. https://wiki.guildwars.com/wiki/Song_and_Stone: Luxons
+/// "rush towards" the Stone Singers in Arborstone, as most of the recorded ones did. Recorded mantids, Snow Wurms and others stood still.
+const RUSH: [(MapId, &str); 1] = [(MapId(244), "Luxon ")];
 /// That of foes on patrol. Three of four kinds in the database walk as fast.
 const PATROL_SPEED: f32 = 100.0;
 /// Foes that run have at least this speed in hard mode, and those on patrol the other. The slowest known kinds have 266 and 80.
@@ -1389,24 +1395,45 @@ impl<'a> Loader<'a> {
                 let team = known.and_then(|it| it.group_of(at));
                 let foe = team.into_iter().fold(foe, Foe::of_team);
                 let foe = foe.plane(spawn.plane).in_group(group.number);
-                // One that walks came into sight, and did not hide
-                let hides = spawn.appeared && !spawn.walking && spawn.wave == 0;
-                let foe = if hides { foe.hides() } else { foe };
+                // One that walks came into sight, and did not hide, unless others came at the same moment
+                let stood =
+                    |it: &world::Spawn| it.appeared && !it.walking && it.player == spawn.player;
+                let hides = spawn.appeared && spawn.wave == 0 && group.foes.iter().any(stood);
+                let comes_for = spawn.player.filter(|_| hides);
+                let comes_for = comes_for.map(|(x, y)| Position::new(x as f32, y as f32));
+                let comes_for = comes_for.filter(|it| it.distance_to(at) > COMES_FROM_AFAR);
+                let foe = match comes_for {
+                    Some(place) => foe.hides_until_near(place),
+                    None if hides => foe.hides(),
+                    None => foe,
+                };
                 let foe = foe.wave(spawn.wave);
                 let foe = match camps.get(&spawn.model) {
                     Some(camp) => foe.camp(camp.number, camp.fights.iter().copied()),
                     None => foe,
                 };
-                let speed = self.speed_on_patrol(spawn.model, runs_on_patrol(&group.speeds));
-                let foe = foe.waits(patrols::waits(group.number));
+                let rushes = comes_for.filter(|_| {
+                    let name = spawn.name.as_deref().unwrap_or_default();
+                    let mut all = RUSH.iter();
+                    all.any(|(map, army)| *map == id && name.starts_with(army))
+                });
+                let runs = rushes.is_some() || runs_on_patrol(&group.speeds);
+                let speed = self.speed_on_patrol(spawn.model, runs);
+                let foe = match rushes {
+                    Some(_) => foe,
+                    None => foe.waits(patrols::waits(group.number)),
+                };
                 let name = mission.as_ref().and_then(|it| it.name_of(spawn.model, at));
                 let known = mission.as_ref().zip(name.as_deref());
-                let foe = match known.and_then(|(it, name)| it.patrol(name)) {
-                    Some((number, stops)) => {
+                let foe = match (known.and_then(|(it, name)| it.patrol(name)), rushes) {
+                    (Some((number, stops)), _) => {
                         let stops = patrols::beside(&stops, at);
                         foe.in_group(number).patrols(speed, stops)
                     }
-                    None => {
+                    (None, Some(place)) => {
+                        foe.patrols(speed, patrols::places(&group, &[place], at))
+                    }
+                    (None, None) => {
                         let stops = patrols::places(&group, &stops, at);
                         foe.patrols(speed, stops).begins_in_sight()
                     }
@@ -2353,6 +2380,39 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999), None).is_err());
+    }
+
+    /// In the recording of Arborstone three groups of Luxons came at once when the player was at -11784, 2942 near Stone Singer Oswalt. The
+    /// closest stood 2,000 away, and the others 3,000. All ran there.
+    #[test]
+    fn luxons_come_for_a_stone_singer_from_afar() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let place = Loader::new(&home).unwrap().map(MapId(244), None).unwrap();
+        // They cannot kill it, and so they have no reason to go away again
+        let player = Character::new().health(1_000_000);
+        let sim = Scenario::new(place.build()).player(player).seed(1).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let singer = Position::new(-11_784.0, 2_942.0);
+        let come = || -> BTreeMap<u32, f32> {
+            let foes = sim.world(|world| world.foes());
+            let luxons = foes
+                .iter()
+                .filter(|it| (3_620..3_628).contains(&it.model.0));
+            let away = luxons.map(|it| (it.id.0, it.position.distance_to(singer)));
+            away.filter(|(_, away)| *away < 4_000.0).collect()
+        };
+        // Where one of the groups comes from
+        sim.world(|world| world.put_player(Position::new(-9_701.0, 5_658.0)));
+        session.sleep(Duration::from_secs(4)).unwrap();
+        assert!(come().is_empty());
+        sim.world(|world| world.put_player(singer));
+        session.sleep(Duration::from_secs(3)).unwrap();
+        let first = come();
+        assert_eq!(first.len(), 8);
+        session.sleep(Duration::from_secs(3)).unwrap();
+        let later = come();
+        let runs = |(id, away): (&u32, &f32)| later[id] < 1_300.0 || later[id] < away - 500.0;
+        assert!(first.iter().all(runs), "{first:?}, {later:?}");
     }
 
     /// What happens on a map with the party of the database in this time, and twice in a second where everybody is.
