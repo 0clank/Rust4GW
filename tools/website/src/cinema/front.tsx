@@ -12,8 +12,13 @@ import { nameOfTeam, rateOf } from "../leaderboard/words";
 import { Bar } from "../site/bar";
 import { loadFacts } from "../site/load";
 import { LoadingPart } from "../site/loading";
+import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { capital, clock, whyOf } from "../site/words";
+import { askLastFinals } from "../tournament/calls";
+import { linkToRace, type Finals } from "../tournament/tournament";
+import { NAME_OF } from "../tournament/week";
+import { nameOf as nameOfFinalist } from "../tournament/words";
 import { askFilms, dropThisFilm } from "./calls";
 import { mayOpenKept, pageOf, type FilmInList } from "./film";
 import { linkToFilm } from "./link";
@@ -30,10 +35,44 @@ export function Front() {
             <a href="/build-editor">build editor</a>, and press "Watch in 3D" under the result.
           </p>
         </header>
+        <Tournament />
         <Missions />
         {mayOpenKept(me().user) && <Kept />}
       </main>
     </>
+  );
+}
+
+/** The newest games of the weekly tournament. Who has won is not here, so that nobody reads it by accident. */
+function Tournament() {
+  const [finals, setFinals] = useState<Finals | null>(null);
+  useEffect(() => void askLastFinals().then(setFinals, console.error), []);
+  if (!finals) return null;
+  const { week, duels } = finals;
+  const last = duels.at(-1)!.round;
+  return (
+    <section aria-label="Weekly tournament">
+      <h2>{last === 2 ? "The final of the weekly tournament" : `${NAME_OF[last]} of the weekly tournament`}</h2>
+      <ul>
+        {duels
+          .filter((it) => it.round === last)
+          .map(({ round, number, one, other }) => (
+            <li key={number} className="pane">
+              <a href={linkToRace({ week, round, duel: number, game: 0 })}>
+                <Sign of="swords" size={22} />
+                <span>
+                  <b>{nameOfFinalist(one!)}</b>
+                  <span className="quiet">against</span>
+                  <b>{nameOfFinalist(other!)}</b>
+                </span>
+              </a>
+            </li>
+          ))}
+      </ul>
+      <p className="quiet">
+        Both teams play beside each other. <a href={linkTo("tournament", week)}>The whole tournament</a>
+      </p>
+    </section>
   );
 }
 

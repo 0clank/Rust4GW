@@ -9,7 +9,7 @@ import { lastDone, linkTo, readNow } from "../site/now";
 import { GROUPS, type ToolKey } from "../site/pages";
 import { HINT } from "../site/search";
 import { Sign } from "../site/ui";
-import { BeginnerPreview, CinemaPreview, FarmPreview, GuidePreview, ListsPreview, MapPreview, NickPreview, PodiumPreview, ProgressPreview, RankingPreview, RoutePreview, SYMBOLS, ShoppingPreview, StarsPreview, StoryPreview, TeamPreview, TodayPreview, TripsPreview, WalkPreview } from "./previews";
+import { BeginnerPreview, BracketPreview, CinemaPreview, FarmPreview, GuidePreview, ListsPreview, MapPreview, NickPreview, PodiumPreview, ProgressPreview, RankingPreview, RoutePreview, SYMBOLS, ShoppingPreview, StarsPreview, StoryPreview, TeamPreview, TodayPreview, TripsPreview, WalkPreview } from "./previews";
 import { amount } from "../site/words";
 
 type Tool = (typeof GROUPS)[number]["tools"][number];
@@ -56,6 +56,7 @@ const PREVIEWS: Partial<Record<ToolKey, (shown: Shown) => ReactNode>> = {
   today: () => <TodayPreview />,
   "nicholas-the-traveler": () => <NickPreview />,
   leaderboard: () => <PodiumPreview />,
+  tournament: () => <BracketPreview />,
   cinema: () => <CinemaPreview />,
   routes: () => <TripsPreview />,
   teams: () => <StarsPreview />,

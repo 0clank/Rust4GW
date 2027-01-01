@@ -66,6 +66,7 @@ export class Show {
   private isStale = true;
   private sharp: number;
   private slow = 0;
+  private readonly slowly: readonly number[];
   private readonly stop = new AbortController();
   private readonly watcher: ResizeObserver;
 
@@ -79,6 +80,8 @@ export class Show {
     private readonly told: () => void,
     /** Told when the viewer has chosen somebody or moved the camera. */
     private readonly changed: () => void,
+    /** When two are shown beside each other, both follow the time of this one. */
+    private readonly leader: Playback | null = null,
   ) {
     const end = endOfFilm(film);
     this.cast = castOf(film, (id) => game.skillName(id));
@@ -95,12 +98,8 @@ export class Show {
     };
     this.pictures = new Pictures(film, this.cast, this.stays, skills, end);
     this.director = new Director(film, this.cast, this.stays, this.scenes, this.moments, (plane, now) => this.pictures.gateAt(plane, now)?.at ?? null, end);
-    const slow = this.moments.filter((it) => it.is === "boss-died").map((it) => it.t);
-    this.playback = new Playback(end, (now, isHurrying) => {
-      if (slow.some((it) => now > it - SLOW_BEFORE && now < it + SLOW_AFTER)) return SLOW;
-      const isQuiet = !this.scenes.some((it) => now >= it.from && now <= it.to) && !this.director.isAway(now);
-      return isHurrying && isQuiet ? HURRY : 1;
-    });
+    this.slowly = this.moments.filter((it) => it.is === "boss-died").map((it) => it.t);
+    this.playback = new Playback(end, this.paceAt);
     this.theatre = new Theatre(stage);
     this.overlay = new Overlay(names, this.pictures.numbers);
     this.sharp = Math.min(2, devicePixelRatio || 1);
@@ -110,6 +109,13 @@ export class Show {
     this.listen();
     this.frame = requestAnimationFrame(this.step);
   }
+
+  /** How much faster or slower than usual this time should be. */
+  readonly paceAt = (now: number, isHurrying: boolean): number => {
+    if (this.slowly.some((it) => now > it - SLOW_BEFORE && now < it + SLOW_AFTER)) return SLOW;
+    const isQuiet = !this.scenes.some((it) => now >= it.from && now <= it.to) && !this.director.isAway(now);
+    return isHurrying && isQuiet ? HURRY : 1;
+  };
 
   close() {
     cancelAnimationFrame(this.frame);
@@ -144,7 +150,7 @@ export class Show {
     this.frame = requestAnimationFrame(this.step);
     const took = this.before === 0 ? 16 : time - this.before;
     this.before = time;
-    const isMoving = this.playback.step(took);
+    const isMoving = this.leader ? this.follow(this.leader) : this.playback.step(took);
     const isTurning = this.last !== null;
     if (!isMoving && !this.isStale && !isTurning) return;
     this.isStale = false;
@@ -152,6 +158,14 @@ export class Show {
     this.draw(time);
     this.told();
   };
+
+  /** Whoever is done first waits at the end for the other one. */
+  private follow(leader: Playback): boolean {
+    const now = Math.min(this.playback.end, leader.now);
+    if (now === this.playback.now) return false;
+    this.playback.now = now;
+    return true;
+  }
 
   /** Fewer points on a device that cannot keep up. */
   private spare(took: number) {

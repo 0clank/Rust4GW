@@ -14,12 +14,14 @@ import { loadFacts } from "../site/load";
 import { LoadingPart } from "../site/loading";
 import { remember } from "../site/now";
 import { whyOf } from "../site/words";
+import { readRaceLink } from "../tournament/tournament";
 import { fileOf, mayOpenKept, stageOf, type Film, type Stage } from "./film";
 import { Front } from "./front";
 import type { Land } from "./land";
 import { isSameRun, linkToFilm, readFilmLink } from "./link";
 import { keepFilm, keptFilm, playFilm, playFilmOf } from "./play";
 import { Player } from "./player";
+import { RacePage } from "./race";
 import { loadLands } from "./show";
 
 export function CinemaPage({ id }: { id: string | undefined }) {
@@ -31,6 +33,8 @@ export function CinemaPage({ id }: { id: string | undefined }) {
     return () => removeEventListener("hashchange", hear);
   }, []);
   if (id) return mayOpenKept(me().user) ? <Screening key={id} bring={() => openKept(id)} /> : <OnlyAdmins />;
+  const race = readRaceLink(hash);
+  if (race) return <RacePage key={hash} which={race} landsOf={landsOf} />;
   return hash.startsWith("#team=") ? <Screening key={hash} bring={(hear, signal) => openLink(`/cinema${hash}`, hear, signal)} /> : <Front />;
 }
 

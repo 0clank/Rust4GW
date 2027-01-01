@@ -49,6 +49,7 @@ import { Route as RoutesChar123IdChar125RouteImport } from './routes/routes.{-$i
 import { Route as SharedChar123IdChar125RouteImport } from './routes/shared.{-$id}'
 import { Route as SimulationSplatRouteImport } from './routes/simulation/$'
 import { Route as TeamsChar123IdChar125RouteImport } from './routes/teams.{-$id}'
+import { Route as TournamentChar123WeekChar125RouteImport } from './routes/tournament.{-$week}'
 import { Route as ToursChar123MissionChar125RouteImport } from './routes/tours.{-$mission}'
 import { Route as VanquishGuideChar123MapChar125RouteImport } from './routes/vanquish-guide.{-$map}'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -263,6 +264,12 @@ const TeamsChar123IdChar125Route = TeamsChar123IdChar125RouteImport.update({
   path: '/teams/{-$id}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TournamentChar123WeekChar125Route =
+  TournamentChar123WeekChar125RouteImport.update({
+    id: '/tournament/{-$week}',
+    path: '/tournament/{-$week}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToursChar123MissionChar125Route =
   ToursChar123MissionChar125RouteImport.update({
     id: '/tours/{-$mission}',
@@ -346,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/teams/{-$id}': typeof TeamsChar123IdChar125Route
+  '/tournament/{-$week}': typeof TournamentChar123WeekChar125Route
   '/tours/{-$mission}': typeof ToursChar123MissionChar125Route
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
@@ -396,6 +404,7 @@ export interface FileRoutesByTo {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/teams/{-$id}': typeof TeamsChar123IdChar125Route
+  '/tournament/{-$week}': typeof TournamentChar123WeekChar125Route
   '/tours/{-$mission}': typeof ToursChar123MissionChar125Route
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api': typeof ApiIndexRoute
@@ -447,6 +456,7 @@ export interface FileRoutesById {
   '/shared/{-$id}': typeof SharedChar123IdChar125Route
   '/simulation/$': typeof SimulationSplatRoute
   '/teams/{-$id}': typeof TeamsChar123IdChar125Route
+  '/tournament/{-$week}': typeof TournamentChar123WeekChar125Route
   '/tours/{-$mission}': typeof ToursChar123MissionChar125Route
   '/vanquish-guide/{-$map}': typeof VanquishGuideChar123MapChar125Route
   '/api/': typeof ApiIndexRoute
@@ -499,6 +509,7 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/teams/{-$id}'
+    | '/tournament/{-$week}'
     | '/tours/{-$mission}'
     | '/vanquish-guide/{-$map}'
     | '/api/'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/teams/{-$id}'
+    | '/tournament/{-$week}'
     | '/tours/{-$mission}'
     | '/vanquish-guide/{-$map}'
     | '/api'
@@ -599,6 +611,7 @@ export interface FileRouteTypes {
     | '/shared/{-$id}'
     | '/simulation/$'
     | '/teams/{-$id}'
+    | '/tournament/{-$week}'
     | '/tours/{-$mission}'
     | '/vanquish-guide/{-$map}'
     | '/api/'
@@ -650,6 +663,7 @@ export interface RootRouteChildren {
   SharedChar123IdChar125Route: typeof SharedChar123IdChar125Route
   SimulationSplatRoute: typeof SimulationSplatRoute
   TeamsChar123IdChar125Route: typeof TeamsChar123IdChar125Route
+  TournamentChar123WeekChar125Route: typeof TournamentChar123WeekChar125Route
   ToursChar123MissionChar125Route: typeof ToursChar123MissionChar125Route
   VanquishGuideChar123MapChar125Route: typeof VanquishGuideChar123MapChar125Route
   ApiIndexRoute: typeof ApiIndexRoute
@@ -943,6 +957,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsChar123IdChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tournament/{-$week}': {
+      id: '/tournament/{-$week}'
+      path: '/tournament/{-$week}'
+      fullPath: '/tournament/{-$week}'
+      preLoaderRoute: typeof TournamentChar123WeekChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tours/{-$mission}': {
       id: '/tours/{-$mission}'
       path: '/tours/{-$mission}'
@@ -1042,6 +1063,7 @@ const rootRouteChildren: RootRouteChildren = {
   SharedChar123IdChar125Route: SharedChar123IdChar125Route,
   SimulationSplatRoute: SimulationSplatRoute,
   TeamsChar123IdChar125Route: TeamsChar123IdChar125Route,
+  TournamentChar123WeekChar125Route: TournamentChar123WeekChar125Route,
   ToursChar123MissionChar125Route: ToursChar123MissionChar125Route,
   VanquishGuideChar123MapChar125Route: VanquishGuideChar123MapChar125Route,
   ApiIndexRoute: ApiIndexRoute,

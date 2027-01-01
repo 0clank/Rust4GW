@@ -134,7 +134,7 @@ docker exec <backup> pg_restore --clean --if-exists --dbname rust4gw /backups/20
 [Recordings that people send in](recordings.md#recordings-of-others) are not in the copies, because they are large: up to 5 GB, all of them in the volume `database`.
 After a copy is brought back, there are none on the website. The same goes for the first films of the
 [fight cinema](../tools/website/README.md#fight-cinema), which only admins could make. New ones are not on the server at all.
-The simulations that are kept for [contests](../tools/website/README.md#contests) are not in the copies either, 8 MB for each. After a copy is brought back, a contest
+The simulations that are kept for [contests](../tools/website/README.md#contests) are not in the copies either, about 12 MB for each. After a copy is brought back, a contest
 goes on with the simulation of today. Then everybody has to enter again, and the finals from before cannot be watched any more.
 
 Devices that are signed in notice it, and send again what the copy does not have yet.

@@ -300,6 +300,20 @@ export const PodiumPreview = () => (
   </div>
 );
 
+const BEST = ["mesmer", "ritualist", "necromancer", "assassin", "dervish", "elementalist", "ranger", "monk"];
+/** The eight of the finals, and who goes on. */
+export const BracketPreview = () => (
+  <div className="bracket-of">
+    {[BEST, [BEST[0], BEST[2], BEST[5], BEST[7]], [BEST[0], BEST[5]], [BEST[0]]].map((round, at) => (
+      <span key={at}>
+        {round.map((it) => (
+          <i key={it} className={`of-${it}`} />
+        ))}
+      </span>
+    ))}
+  </div>
+);
+
 /** Where somebody stands on the ground, and the color of the class. The last one is a boss. */
 const ON_STAGE: [x: number, y: number, color: string, size?: number][] = [[52, 62, "#a7d36c"], [70, 74, "#6fd6bb"], [44, 82, "#c7a3e8"], [84, 90, "#e9b949"], [176, 66, "#e5685c", 1.9]];
 export const CinemaPreview = () => (

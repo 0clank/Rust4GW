@@ -20,7 +20,7 @@ const READS = 3_600;
 const TITLE = 3_200;
 const [JUMP, PARTS] = [5_000, 240];
 
-const MARKS: Record<Moment["is"], { sign: Glyph; how: string }> = {
+export const MARKS: Record<Moment["is"], { sign: Glyph; how: string }> = {
   boss: { sign: "eye", how: "bad" },
   "boss-died": { sign: "skull", how: "good" },
   "member-died": { sign: "skull", how: "bad" },
@@ -137,7 +137,7 @@ function Heading({ film, show, close }: { film: Film; show: Show; close: () => v
   );
 }
 
-function Bosses({ show }: { show: Show }) {
+export function Bosses({ show }: { show: Show }) {
   const bosses = show.bosses();
   if (bosses.length === 0) return null;
   return (
@@ -208,8 +208,14 @@ function Words({ show, film, more }: { show: Show; film: Film; more: ReactNode }
       </div>
     );
   }
+  return <Told show={show} speed={speed} />;
+}
+
+/** A title for a boss, and a line for everything else. */
+export function Told({ show, speed }: { show: Show; speed: number }) {
+  const { playback, moments } = show;
+  const { now } = playback;
   const reads = READS * Math.max(1, speed);
-  // A title for a boss, and a line for everything else
   const recent = moments.filter((it) => it.t <= now && it.t > now - reads);
   const boss = recent.findLast((it) => it.is === "boss" && it.t > now - Math.max(2_700, reads * 0.75));
   const line = recent.findLast((it) => it.is !== "boss");

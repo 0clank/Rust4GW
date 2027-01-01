@@ -21,6 +21,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/today` | [Today](#today): the Zaishen mission, bounty and vanquish of today. `/today?day=2027-01-02` has those of another day |
 | `/nicholas-the-traveler` | [Nicholas the Traveler](#nicholas-the-traveler): what he wants this week, where to farm it, and the way to him. `/nicholas-the-traveler?week=2027-01-04` is the week of that Monday. `/nick-sets` leads there |
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
+| `/tournament` | [Weekly tournament](#weekly-tournament): enter a team, the ranking, and the finals. `/tournament/2027-01-04` is that of another week |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
@@ -300,7 +301,7 @@ in needs an account.
 What the [weekly tournament](#weekly-tournament) and the puzzles have in common (`src/contest`, `server/contests.ts`): everybody enters one team, and all teams play
 the same runs. An account is needed to enter, and not to try.
 
-- **One simulation until the end**: when a contest begins, the server copies the files of the simulation into the database (`server/frozen.ts`, 8 MB), and everybody
+- **One simulation until the end**: when a contest begins, the server copies the files of the simulation into the database (`server/frozen.ts`, about 12 MB), and everybody
   plays with those, at `/frozen/<name>/`. So a new version of the website changes nothing for a contest. Several contests can share a name. What is in the party
   file of an entry stays as it was entered too.
 - **The browser plays, and the server checks**: `src/contest/play.ts` plays all runs in the browser. Then the server plays runs again with the same files: all of
@@ -311,6 +312,30 @@ the same runs. An account is needed to enter, and not to try.
 - **A new kind of contest** is a `Kind` in `server/kinds.ts`. It says which contests there are, and a `Contest` says what is played, which teams may enter and who is better.
 - **An admin** can take away the name of a team, which is then called by who has entered it. The teams of blocked users are gone.
 - **A film** of such a run has the id of the contest in its link, `&contest=tournament/2027-01-04`, and is played with the simulation of that contest.
+
+## Weekly tournament
+
+`/tournament` (`src/tournament`, `server/tournament.ts`) is a [contest](#contests) of one week. All times are in UTC here, and the page shows them in the time of the visitor.
+
+| When | What |
+|---|---|
+| Monday, 16:00 | It begins, on a map or mission in hard mode that the server draws |
+| Saturday, 16:00 | Nobody can enter any more, and the server plays the finals |
+| Saturday, 20:00 | The quarter-finals are shown |
+| Sunday, 16:00 | The semi-finals |
+| Sunday, 19:00 | The final |
+
+- **The map**: for 8 people, and one that the best team of our measured ones does in at least 80% of its runs and within 30 minutes. `mapsFor` has the list. None of the last ones is drawn
+  again, until half of the others had their turn. A tournament only begins if 2 days are left to enter, so the first one after a Deploy may begin on the next Monday.
+- **The result** is the mean of 10 runs, in seconds: a death costs a minute, and a lost run half an hour and 30 seconds for each foe that is left. It is the same as on the leaderboards.
+  In Nahpui Quarter 10 runs took a browser with 4 cores 21 seconds.
+- **The teams**: no consumables and no summoning stones, and nobody can enter the same skills as somebody else.
+- **The finals** are for the best 8, or as many as there are. Whoever wins 2 games goes on, and a draw after 3 goes to the one who was better before. Both teams of a game have the same seed,
+  which is drawn only when the server plays it. Otherwise somebody could try teams until one is lucky with it. So the finals cost the server between 14 and 42 runs.
+- **Who sees what**: what the teams of the finals are made of is shown from Saturday on. The page does not say how the final ended until the visitor has watched it or asks for it.
+- **Watch a game**: `/cinema#tournament=2027-01-04&round=2&duel=0&game=0` plays both runs in the browser of the visitor and shows them beside each other at the same time
+  (`src/cinema/race.tsx`). What lies ahead is not on the line of the time, because that would say who wins.
+- **Later**: `/tournament/2027-01-04` shows that week. The simulations of the last 4 weeks are kept, and older games cannot be watched any more.
 
 ## Fight cinema
 

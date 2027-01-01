@@ -7,6 +7,7 @@ import { openOwn, type Store } from "../server/store/open";
 import { entry, frozen, frozenFile, frozenPart, user } from "../server/store/tables";
 import type { Member, Team } from "../src/build-editor/team";
 import type { Contest } from "../src/contest/contest";
+import { whyNot } from "../src/contest/may";
 import { outcomeOf, type Outcome } from "../src/leaderboard/leaderboard";
 import { game, member, player, run, skill, team } from "./facts";
 
@@ -188,4 +189,11 @@ test("one can leave while others still come in, and a blocked user is gone", asy
   await store.update(user).set({ banned: true }).where(eq(user.id, "bob"));
   expect(await names()).toEqual([]);
   expect(await store.select().from(entry)).toHaveLength(1);
+});
+
+test("the page says why a team cannot take part before it plays", () => {
+  expect(whyNot(game, contest(), with_("Spirits"))).toBeNull();
+  expect(whyNot(game, contest(), team([player("monk")]))).toBe("Nobody has a skill");
+  expect(whyNot(game, contest(), with_("Two elites", ["Signet of Spirits", "Soul Twisting"]))).toMatch(/elite/);
+  expect(whyNot(game, contest({ why: () => "No ritualists" }), with_("Spirits"))).toBe("No ritualists");
 });

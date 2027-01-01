@@ -1,0 +1,133 @@
+.tournament { display: grid; grid-template-columns: minmax(0, 900px) minmax(0, 320px); justify-content: center; align-items: start; gap: 14px; padding: 18px 14px 40px; }
+.tournament.is-alone { grid-template-columns: minmax(0, 700px); }
+.tournament > header { grid-column: 1 / -1; display: flex; align-items: end; justify-content: space-between; gap: 14px; }
+.tournament h1 { font-size: 22px; }
+.tournament > header p { margin-top: 3px; color: var(--soft); font-size: 15px; }
+.tournament > header p b { color: var(--ink); font-weight: 600; }
+.tournament > header nav { display: flex; gap: 6px; }
+.tournament > :is(.main, aside) { display: grid; gap: 14px; min-width: 0; }
+.tournament .head { min-height: 42px; }
+.tournament h2 { font-size: 15px; }
+.tournament .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px; }
+.tournament .row .button { min-height: 34px; }
+.tournament .says { padding: 0 12px 12px; }
+
+/* Who takes part */
+
+.taking-part { display: flex; align-items: center; gap: 11px; padding: 10px 12px; background: var(--chosen); border-bottom: 1px solid var(--line); }
+.taking-part > svg { color: var(--accent); }
+.taking-part.is-out > svg { color: var(--bad); }
+.taking-part p { flex: 1; }
+.choose-one { max-height: 322px; overflow: auto; }
+.choose-one li { border-bottom: 1px solid var(--thin); }
+.choose-one label { display: grid; grid-template-columns: auto minmax(0, auto) auto minmax(0, 1fr); align-items: center; gap: 4px 11px; min-height: 42px; padding: 6px 12px; cursor: pointer; }
+.choose-one label:hover { background: #2f293c; }
+.choose-one li:has(:checked) { background: var(--chosen); box-shadow: inset 2px 0 var(--accent); }
+.choose-one b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.choose-one small { color: var(--soft); font-size: inherit; text-align: right; }
+.choose-one .is-out label { cursor: default; color: var(--soft); }
+.choose-one .is-out .party { opacity: 0.5; }
+.choose-one input { width: 15px; height: 15px; margin: 0; }
+
+.trial > p { padding: 12px 12px 0; }
+.result-of { display: flex; align-items: center; gap: 14px; }
+.result-of > b { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.result-of > span > * { display: block; }
+.runs { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; padding: 12px 12px 0; }
+.runs li { display: grid; align-content: start; gap: 1px; min-height: 58px; padding: 5px 7px; border-radius: 3px; background: linear-gradient(var(--raised), var(--raised)) 0 / var(--part, 100%) 100% no-repeat var(--deep); transition: background-size 0.3s; }
+.runs small { overflow: hidden; color: var(--soft); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.runs b { font-size: 14px; font-weight: 600; }
+.runs .is-won { background: var(--chosen); }
+.runs .is-lost { background: color-mix(in oklab, var(--bad) 22%, var(--pane)); }
+.runs .is-lost b { color: var(--bad); }
+
+/* All teams */
+
+.tournament th { height: 30px; vertical-align: middle; white-space: nowrap; }
+.tournament td { height: 42px; }
+.tournament td.team { width: 100%; }
+.tournament td.team > * { vertical-align: middle; }
+.tournament td.team > .party { margin-right: 11px; }
+.tournament td.team > span:not(.party) { display: inline-block; }
+.tournament td.team b { font-weight: 500; }
+.tournament td.team small { color: var(--soft); font-size: inherit; }
+.tournament td.team button.ghost { min-height: 20px; }
+.tournament td.rank { color: var(--soft); }
+.tournament td.rank.is-1 { color: var(--gold); font-weight: 600; }
+.tournament .checked { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tournament tr.is-mine { background: var(--chosen); }
+.tournament tr.is-last-in > td { border-bottom: 2px solid var(--accent); }
+.tournament .more { padding: 10px 12px; }
+.tournament .on-phone { display: none; }
+
+/* The finals */
+
+.bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 22px; padding: 12px; }
+.bracket .round { display: flex; flex-direction: column; min-width: 0; }
+.bracket h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding-bottom: 9px; }
+.bracket h3 small { color: var(--soft); font-size: inherit; font-weight: 400; }
+.bracket h3 small.fair { color: var(--gold); }
+.bracket .round > div { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 10px; }
+.duel { position: relative; display: grid; border-radius: 4px; background: var(--deep); }
+.duel.is-empty { min-height: 78px; border: 1px dashed var(--line); background: none; }
+/* From each pair of duels to the next one */
+.bracket .round:not(:first-child) .duel::before { content: ""; position: absolute; top: 39px; left: -22px; width: 22px; border-top: 1px solid var(--field); }
+.duel .side { display: flex; align-items: center; gap: 8px; min-height: 39px; padding: 4px 10px; }
+.duel .side + .side { border-top: 1px solid var(--thin); }
+.duel .side button { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.duel .side button > small { flex: none; width: 13px; color: var(--soft); font-size: 12px; text-align: right; }
+.duel .side button > b { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.duel .side button:hover > b { text-decoration: underline; text-underline-offset: 3px; }
+.duel .side > b { min-width: 12px; font-size: 15px; text-align: right; }
+.duel .is-winner b { font-weight: 600; }
+.duel .is-winner > b { color: var(--accent); }
+.duel .is-loser { color: var(--soft); }
+.duel .is-loser .party { opacity: 0.55; }
+.duel .games { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 10px; border-top: 1px solid var(--thin); }
+.duel .games .button { min-height: 26px; padding: 0 9px; }
+/* Beside each other there is no room for the classes too */
+.bracket[data-rounds="3"] .party { display: none; }
+
+.finals .opened-team { border-top: 1px solid var(--line); background: var(--deep); }
+.about-opened { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+
+/* Beside them */
+
+.where .ground-of-week { display: grid; height: 210px; background: var(--deep); }
+.where > p { padding: 8px 12px 0; }
+.steps li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 32px; }
+.steps li::before { content: ""; position: absolute; top: 13px; left: 13px; width: 9px; height: 9px; border-radius: 50%; background: var(--pane); box-shadow: 0 0 0 1.5px var(--field); }
+.steps li:not(:last-child)::after { content: ""; position: absolute; top: 24px; bottom: -11px; left: 17px; width: 1.5px; background: var(--field); }
+.steps time { color: var(--soft); white-space: nowrap; }
+.steps .is-over { color: var(--soft); }
+.steps .is-over::before { background: var(--field); }
+.steps .is-next { font-weight: 600; }
+.steps .is-next::before { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent); }
+.steps .is-next time { color: var(--ink); }
+.how { display: grid; gap: 9px; padding: 11px 12px 13px; color: var(--soft); }
+
+@media (max-width: 1180px) {
+  .tournament:not(.is-alone) { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+@media (max-width: 900px) {
+  .tournament, .tournament:not(.is-alone) { grid-template-columns: minmax(0, 1fr); padding: 14px 0 30px; }
+  .tournament > header { flex-direction: column; align-items: stretch; margin-inline: 14px; }
+  .tournament > header nav .button { flex: 1; justify-content: center; }
+  .tournament .pane { border-radius: 0; }
+  .tournament .row .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .tournament .on-pc { display: none; }
+  .tournament .on-phone { display: block; }
+  .tournament td.team { padding-block: 9px; }
+  .tournament td.team > .party { display: flex; margin-bottom: 5px; }
+  .choose-one label { grid-template-columns: auto minmax(0, 1fr); padding-block: 10px; }
+  .choose-one label > :is(.party, small) { grid-column: 2; text-align: left; }
+  .choose-one label > small:empty { display: none; }
+  .choose-one input { width: 20px; height: 20px; }
+  .runs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bracket { grid-auto-flow: row; gap: 18px; }
+  .bracket .duel::before { display: none; }
+  .bracket .duel.is-empty { display: none; }
+  .bracket[data-rounds="3"] .party { display: inline-flex; }
+  .duel .side { min-height: 48px; }
+  .duel .games .button { min-height: 40px; min-width: 44px; justify-content: center; }
+}

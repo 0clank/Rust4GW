@@ -8,6 +8,7 @@ import type { Team } from "../build-editor/team";
 import type { Filmed } from "../cinema/film";
 import type { Played } from "../leaderboard/leaderboard";
 import type { Contest, Entering, Setting } from "./contest";
+import { teamFor } from "./may";
 
 interface Hearing {
   /** Each run as soon as it is over. */
@@ -45,8 +46,8 @@ export async function playContest(
   hear: { played: (run: Played) => void; line?: (line: Line) => void },
   signal: AbortSignal,
 ): Promise<Entering> {
-  const { id, map, farm, mode, seeds } = contest;
-  const own: Team = { ...team, map, farm, mode };
+  const { id, seeds } = contest;
+  const own = teamFor(contest, team);
   const party = game.partyFile(own);
   const runs: Played[] = [];
   const run = (it: Run) => {

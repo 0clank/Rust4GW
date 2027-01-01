@@ -8,6 +8,7 @@ import { isSameRun, linkToFilm, readFilmLink } from "../src/cinema/link";
 import { Pictures } from "../src/cinema/picture";
 import { playFilm } from "../src/cinema/play";
 import { Playback } from "../src/cinema/playback";
+import { standingAt } from "../src/cinema/standing";
 import { endOfFilm, momentsOf, scenesOf } from "../src/cinema/story";
 import { game, hero, player, team } from "./facts";
 
@@ -192,4 +193,17 @@ test("a film goes on until its end, and hurries only where nothing happens", () 
   // And then from the beginning
   film.toggle();
   expect([film.now, film.plays]).toEqual([0, true]);
+});
+
+test("two teams that play against each other are compared by foes and deaths at the same moment", () => {
+  const foe = (died: number | null, aside = false) => ({ kind: 0, way: [], died, by: null, ...(aside ? { aside } : {}) });
+  const own = { members: [{}, {}], killed: 2, left: 2, foes: [foe(10_000), foe(20_000), foe(null), foe(null), foe(15_000, true)] };
+  // The member dies twice. Number 3 is a minion
+  const details = { died: [[12_000, 2], [12_000, 3], [30_000, 2]] as [number, number][] };
+  const { run } = filmOf([ann], { run: own, details });
+  expect(standingAt(run, 9_999)).toEqual({ killed: 0, of: 4, deaths: 0 });
+  expect(standingAt(run, 15_000)).toEqual({ killed: 1, of: 4, deaths: 1 });
+  expect(standingAt(run, 60_000)).toEqual({ killed: 2, of: 4, deaths: 2 });
+  // Nobody has to kill all foes of a mission
+  expect(standingAt({ ...run, mission: lost.mission }, 60_000)).toMatchObject({ killed: 2, of: null });
 });

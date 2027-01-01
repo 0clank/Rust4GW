@@ -43,6 +43,7 @@ export const NEEDS = {
   today: ["today"],
   "nicholas-the-traveler": ["nick"],
   leaderboard: ["maps", "facts"],
+  tournament: ["maps", "facts"],
   cinema: ["facts"],
   routes: ["maps"],
   teams: ["maps"],
