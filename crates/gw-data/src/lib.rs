@@ -4,6 +4,7 @@
 
 pub mod cartography;
 pub mod connections;
+pub mod foes_in_fights;
 mod generated;
 pub mod heroes;
 pub mod item_kinds;
