@@ -603,6 +603,12 @@ impl Reader<'_> {
             let (model, at) = r.model_at(node)?;
             Some(MissionOpener { model, at })
         });
+        let carries = self.maybe(fields, "carry", |r, node| {
+            let mut fields = r.object(node)?;
+            let model = r.need(&mut fields, "model", Self::model);
+            r.finish(fields);
+            model
+        });
         self.finish(goal);
         Some(MissionGoal {
             name: name?,
@@ -614,6 +620,7 @@ impl Reader<'_> {
             first: first.unwrap_or_default(),
             guarded,
             opener,
+            carries,
         })
     }
 

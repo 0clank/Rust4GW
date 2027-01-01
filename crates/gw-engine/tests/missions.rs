@@ -8,6 +8,7 @@ mod common;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use common::*;
 use gw_core::*;
@@ -455,6 +456,69 @@ fn the_party_waits_for_a_gate_beside_whoever_opens_it() {
     assert_eq!(ended(Some(with_place)), Ok(Ended::MapChanged));
     let without = ended(None);
     assert!(matches!(without, Err(Error::Timeout { .. })), "{without:?}");
+}
+
+const URN: ModelId = ModelId(6104);
+
+/// A mission with an urn on the ground. It is won once the player is at 3,500 with it in the hands.
+fn with_urn(urn: Position, taken_from: Duration) -> Mission {
+    let goal = at(3_500.0, 500.0);
+    Mission::new()
+        .thing(urn, 0, Stuff::new(URN).bundle().urn().named("urn"))
+        .step(
+            Step::new("free")
+                .needs(If::Passed(taken_from))
+                .does(Do::Free("urn".to_owned())),
+        )
+        .step(
+            Step::new("won")
+                .needs(If::Taken("urn".to_owned()))
+                .needs(If::Near(goal, 300.0))
+                .does(Do::Win),
+        )
+}
+
+fn carry_to(x: f32) -> MissionGoal {
+    MissionGoal {
+        reach: Some(at(x, 500.0)),
+        carries: Some(URN),
+        ..goal("Carry the urn", x)
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Arborstone: the urn cannot be taken before its guardians are dead.
+#[test]
+fn the_player_takes_what_it_has_to_carry_as_soon_as_it_can() {
+    let plan = with_urn(at(2_000.0, 500.0), ms(30_000));
+    let sim = scenario(area(plan)).player(fighter()).start();
+    let goals = [carry_to(3_500.0)];
+    let ended = mission(&Play::new(), &sim, &goals, 200_000);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+    assert_eq!(sim.map().unwrap().id, WON);
+}
+
+/// Who dies drops it: https://wiki.guildwars.com/wiki/Bundle
+#[test]
+fn the_player_takes_it_again_after_it_was_dropped() {
+    let plan = with_urn(at(800.0, 500.0), ms(0));
+    let sim = scenario(area(plan)).player(fighter()).start();
+    let dropped = Cell::new(false);
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let ended = walker.mission(&session, &[carry_to(3_500.0)], ms(200_000), &mut || {
+        let id = sim.player_id().unwrap();
+        let me = sim.agents().unwrap().into_iter().find(|it| it.id == id);
+        let me = me.unwrap();
+        if !dropped.get() && me.weapon_type == 0 && me.position.x > 1_500.0 {
+            dropped.set(true);
+            session.send(Command::DropBundle)?;
+        }
+        Ok(())
+    });
+    assert!(dropped.get());
+    assert_eq!(ended, Ok(Ended::MapChanged));
+    assert_eq!(sim.map().unwrap().id, WON);
 }
 
 /// In a simulated run of Raisu Palace, Master Togo stood where nobody can walk. The bot was as close as it gets, set out for him again and

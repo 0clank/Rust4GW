@@ -8,7 +8,10 @@ use gw_core::{Agent, AgentId, Error, Instance, ModelId, Position, Result, Sessio
 
 use super::course::Course;
 use super::mission::{MissionGoal, MissionOpener};
-use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
+use super::{
+    ITEM_REACH, ItemFilter, NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, ask_for, find_item,
+    step_off,
+};
 use crate::Ended;
 use crate::farm::Unstuck;
 use crate::pathing::{CellId, CellSet, Goal, MAX_LEG, Search, Tour, Waypoint};
@@ -81,6 +84,8 @@ const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
 const LONGEST_MISSION: Duration = Duration::from_secs(60 * 60);
 /// So long, a mission is given time to open a way or to bring foes, before the search looks again.
 const WAIT_FOR_MISSION: Duration = Duration::from_secs(1);
+/// What the player has to carry and could not take is tried again after this time.
+const TAKES_IT_AGAIN: Duration = Duration::from_secs(5);
 /// The player waits for somebody who has to live from this distance until that one. Those who go along with a party walk closely
 /// behind it, so this only happens if they stay to fight, or if the party is faster.
 const TOO_FAR_BEHIND: f32 = 2_500.0;
@@ -181,6 +186,11 @@ pub(super) struct Swept {
     guarded: Option<ModelId>,
     /// Who opens the door on the way.
     opener: Option<MissionOpener>,
+    /// What the player carries, and until when it does not try to take it again.
+    carries: Option<ModelId>,
+    /// Where it belongs. The player may have been there without it.
+    carries_to: Option<Position>,
+    takes_it_again: Duration,
     /// Where that one stood when the player went back to it, and how often it was there.
     went_back: Option<(Position, u32)>,
     /// Where that one was seen last.
@@ -295,6 +305,8 @@ impl Walker {
                 passes_others: self.swept.passes_others,
                 guarded: self.swept.guarded,
                 opener: self.swept.opener,
+                carries: self.swept.carries,
+                carries_to: self.swept.carries_to,
                 ..Swept::default()
             };
             self.forget_foes();
@@ -433,6 +445,10 @@ impl Walker {
             if self.hunt(watch, &search)? {
                 continue;
             }
+            if self.takes_carried(watch, &search)? {
+                self.note_progress(watch)?;
+                continue;
+            }
             if self.go_to_first(watch, &search)? {
                 continue;
             }
@@ -523,7 +539,46 @@ impl Walker {
         self.swept.guarded = goal.guarded;
         self.swept.apart = None;
         self.swept.opener = goal.opener;
+        self.swept.carries = goal.carries;
+        self.swept.carries_to = goal.reach;
+        self.swept.takes_it_again = Duration::ZERO;
         self.fights.first.clone_from(&goal.first);
+    }
+
+    /// Goes to what the player has to carry, and takes it. False if it has it already, nobody sees it, or it cannot be had now: the Urn of
+    /// Saint Viktor only once its guardians are dead.
+    // https://wiki.guildwars.com/wiki/Arborstone
+    fn takes_carried(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
+        let session = watch.session;
+        let Some(model) = self.swept.carries else {
+            return Ok(false);
+        };
+        let me = watch.me()?;
+        if me.weapon_type == 0 || session.now() < self.swept.takes_it_again {
+            return Ok(false);
+        }
+        let Some(item) = find_item(watch, &ItemFilter::of(model))? else {
+            return Ok(false);
+        };
+        let is_far = me.distance_to(&item) > ITEM_REACH;
+        let to = self.ground.cell_to_go_to(search, item.position, NEAR);
+        if let Some(to) = to.filter(|&cell| is_far && search.is_reached(cell)) {
+            let stops = Stops {
+                foes: true,
+                ..Stops::default()
+            };
+            if self.walk_way(watch, search, to, stops)? != Walked::Stuck {
+                return Ok(true);
+            }
+        } else if !is_far && ask_for(watch, item.id)? {
+            session.info("Took what has to be carried");
+            if self.swept.first.is_empty() {
+                self.swept.first.extend(self.swept.carries_to);
+            }
+            return Ok(true);
+        }
+        self.swept.takes_it_again = session.now() + TAKES_IT_AGAIN;
+        Ok(false)
     }
 
     /// Whether one of those is in sight whom the mission is about. If the player gets here, no way leads to it now.

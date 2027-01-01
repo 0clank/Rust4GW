@@ -30,6 +30,9 @@ pub struct MissionGoal {
     pub guarded: Option<ModelId>,
     /// Who opens the door on the way. The player stays close to it until then.
     pub opener: Option<MissionOpener>,
+    /// Something that the player carries in both hands, such as an urn. It takes it, also again after it was dropped, and `reach` only
+    /// counts with it.
+    pub carries: Option<ModelId>,
 }
 
 /// Somebody who opens a door once the party is there, such as a freed soul in Tahnnakai Temple.
@@ -98,10 +101,11 @@ impl MissionGoal {
             let mut those = agents.iter().filter(|agent| agent.model == model);
             those.any(|agent| agent.health <= health)
         });
+        let has_it = |me: &Agent| self.carries.is_none() || me.weapon_type == 0;
         let is_there = self
             .reach
             .zip(me)
-            .is_some_and(|(to, me)| to.distance_to(me.position) <= THERE);
+            .is_some_and(|(to, me)| to.distance_to(me.position) <= THERE && has_it(me));
         progress.is_reached = are_dead || is_weak || is_there;
     }
 

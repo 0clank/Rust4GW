@@ -257,6 +257,24 @@ fn a_goal_of_a_mission_can_tell_who_opens_the_door() {
     assert_eq!(with_place, Some(kitah(Some(Position::new(3.0, 4.0)))));
 }
 
+/// https://wiki.guildwars.com/wiki/Arborstone: Danika only follows whoever carries the Urn of Saint Viktor
+#[test]
+fn a_goal_of_a_mission_can_name_what_the_player_carries() {
+    let carries = |key: &str| {
+        let text =
+            format!(r#"{{"do": "mission", "goals": [{{"name": "Go", "reach": [1, 2]{key}}}]}}"#);
+        match read_action(&bot_with_action(&text)).kind {
+            ActionKind::Mission { goals, .. } => goals[0].carries,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(carries(""), None);
+    assert_eq!(
+        carries(r#", "carry": {"model": 6104}"#),
+        Some(ModelId(6104))
+    );
+}
+
 #[test]
 fn a_step_has_the_defaults_of_the_original() {
     let action = read_action(&step_with_action(r#"{"do": "hold", "at": [1, 2]}"#));
