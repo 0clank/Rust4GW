@@ -1076,8 +1076,7 @@ fn mind(unit: &Unit, is_well: bool) -> Mind {
 /// When it is called dead, or its body goes.
 fn goes_at(unit: &Unit) -> Duration {
     let is_dead = unit.agent.is_dead();
-    // Spirits leave nothing behind, and of minions only flesh golems do
-    if is_dead && (unit.spirit.is_some() || unit.minion.is_some()) && !unit.leaves_corpse {
+    if is_dead && unit.leaves_nothing() {
         return Duration::ZERO;
     }
     let Some(fell_at) = unit.fell_at else {

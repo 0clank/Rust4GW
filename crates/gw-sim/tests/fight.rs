@@ -2668,6 +2668,45 @@ fn some_effects_only_reach_those_who_do_or_are_something() {
     assert_eq!(hits(vec![Against::Summoned]), 0);
 }
 
+/// The Spirit of Portals holds a rift: https://wiki.guildwars.com/wiki/Spirit_of_Portals. Spiritual Pain hurts it more, conditions do nothing to
+/// it, and its own hits took 0 to 5 points in a recording.
+#[test]
+fn a_foe_can_be_a_spirit() {
+    let lost = |is_spirit: bool| {
+        let harm = Deed::new(Does::Damage(50, None), To::Target);
+        let harm = harm.against(vec![Against::Summoned]);
+        let bleeds = Stay::condition(Condition::Bleeding, ms(20_000));
+        let bleeds = Deed::new(Does::Leaves(bleeds), To::Target);
+        let pain = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(250))
+            .recharge(LONG)
+            .does(SkillKind::Spell, Aim::Foe, [harm, bleeds]);
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().armor(60).speed(0.0));
+        let foe = match is_spirit {
+            true => foe.spirit(2),
+            false => foe,
+        };
+        let sim = Scenario::new(field().foe(foe)).player(mage([pain])).start();
+        use_skill(&sim, 1);
+        wait(&sim, 10_000);
+        let hits = hurt(&sim, Who::Party);
+        assert_eq!(hits.contains(&2.0), is_spirit, "{hits:?}");
+        let health = || sim.world(|world| world.foes()[0].health);
+        let lost = 1_000.0 - health() * 1_000.0;
+        // As recorded, its body still lies there for a while
+        sim.world(|world| world.kill(world.foes()[0].id));
+        wait(&sim, 5_000);
+        assert!(sim.world(|world| world.foes()[0].is_dead()));
+        lost
+    };
+    assert_eq!(lost(true), 50.0);
+    // 3 arrows for about 9 s
+    let bled = lost(false);
+    assert!((40.0..65.0).contains(&bled), "{bled}");
+}
+
 /// 24 more armor let through 66 of 100, but only those who stand still have it.
 #[test]
 fn armor_for_standing_still_does_not_help_while_walking() {

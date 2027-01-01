@@ -20,6 +20,8 @@ pub struct GroundEffect {
     pub only_standing: bool,
     /// `all`, `party`, `party and pets` or `no minions`.
     pub for_whom: String,
+    /// Not for foes.
+    pub spares_foes: bool,
     pub does: Vec<GroundDoes>,
     pub places: Vec<GroundPlace>,
 }
@@ -49,7 +51,7 @@ pub enum GroundPlace {
 }
 
 pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
-    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom, works, rests \
+    let sql = "SELECT game_skill, name, lasts, every, only_standing, for_whom, works, rests, spares_foes \
                FROM ground_effect JOIN game_skill ON game_skill.id = game_skill \
                WHERE game_skill IN (SELECT game_skill FROM ground_effect_place WHERE map = ?) ORDER BY game_skill";
     let mut found = all(db, sql, [map], |row| {
@@ -63,6 +65,7 @@ pub(super) fn of_map(db: &Connection, map: u32) -> Sql<Vec<GroundEffect>> {
                 .zip(row.get::<_, Option<f32>>(7)?),
             only_standing: row.get(4)?,
             for_whom: row.get(5)?,
+            spares_foes: row.get(8)?,
             does: Vec::new(),
             places: Vec::new(),
         })
@@ -135,6 +138,41 @@ mod tests {
             panic!("{:?}", ice.places);
         };
         assert!(low < 3_374.0 && 3_374.0 < high);
+    }
+
+    /// None of them has an effect of its own, so they are told apart by the condition that they give.
+    #[test]
+    fn four_kinds_of_ground_wait_before_the_spirits_of_sunjiang_district() {
+        let found = of_map(&world(), 220).unwrap();
+        let does = |it: &GroundEffect| {
+            let all = it.does.iter();
+            let all = all.map(|it| (it.of.clone().unwrap(), it.amount));
+            (
+                all.collect::<Vec<_>>(),
+                it.every,
+                it.spares_foes,
+                it.places.len(),
+            )
+        };
+        let found: Vec<_> = found.iter().map(does).collect();
+        let condition = |name: &str, lasts| (name.to_owned(), lasts);
+        let wanted = [
+            (
+                vec![condition("bleeding", 10.0), condition("crippled", 10.0)],
+                None,
+                true,
+                6,
+            ),
+            (
+                vec![condition("burning", 3.0), condition("crippled", 3.0)],
+                None,
+                true,
+                6,
+            ),
+            (vec![condition("poison", 5.0)], Some(3.0), false, 3),
+            (vec![condition("dazed", 10.0)], None, true, 7),
+        ];
+        assert_eq!(found, wanted);
     }
 
     #[test]

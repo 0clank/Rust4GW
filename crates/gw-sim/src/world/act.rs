@@ -3212,11 +3212,8 @@ impl World {
                 self.drop_stuff(at, bundle, None);
             }
         }
-        // Spirits leave nothing behind, and of minions only flesh golems do
-        self.units.retain(|unit| {
-            let is_made = unit.spirit.is_some() || unit.minion.is_some();
-            !is_made || !unit.agent.is_dead() || unit.leaves_corpse
-        });
+        self.units
+            .retain(|unit| !unit.agent.is_dead() || !unit.leaves_nothing());
         self.units.retain(|unit| {
             unit.stays_dead() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME)
         });

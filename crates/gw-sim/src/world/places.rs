@@ -1,9 +1,10 @@
 //! What the ground of a map does to those who are on it, such as ice, water or gas:
 //! https://wiki.guildwars.com/wiki/Environment_effect
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::{Position, SkillId};
+use gw_core::{AgentId, Position, SkillId};
 
 use super::fight::By;
 use super::{THINK, World};
@@ -29,9 +30,20 @@ pub struct GroundEffect {
     /// Happens to whoever comes there while it works, and to all who are there when it begins to work.
     at_first: Vec<Deed>,
     only_standing: bool,
+    on_stepping: bool,
     is_deadly: bool,
     is_for: GroundFor,
     spots: Vec<Spot>,
+}
+
+/// A place that does something to those who step on it, with everybody who is there.
+#[derive(Clone, Debug)]
+pub(super) struct Trodden {
+    effect: usize,
+    spot: usize,
+    /// When the first of them came, while it has not been empty since.
+    since: Duration,
+    by: Vec<AgentId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +53,8 @@ pub enum GroundFor {
     Party,
     PartyAndPets,
     NoMinions,
+    /// Also minions and allies.
+    NoFoes,
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +83,7 @@ impl GroundEffect {
             rests: None,
             at_first: Vec::new(),
             only_standing: false,
+            on_stepping: false,
             is_deadly: false,
             is_for,
             spots: Vec::new(),
@@ -124,6 +139,13 @@ impl GroundEffect {
         self
     }
 
+    /// Only whoever steps on it gets it, and not who stays there, such as from a trap. With [`GroundEffect::every`], all who
+    /// are there get it again each time that so much time has passed since the first of them came.
+    pub fn on_stepping(mut self) -> Self {
+        self.on_stepping = true;
+        self
+    }
+
     /// Whoever still has it on when it comes again dies.
     pub fn deadly(mut self) -> Self {
         self.is_deadly = true;
@@ -166,12 +188,8 @@ impl GroundEffect {
     }
 
     pub(super) fn is_at(&self, ground: Option<&Ground>, position: Position, plane: u32) -> bool {
-        self.spots.iter().any(|spot| match spot {
-            Spot::Circle { at, radius } => position.distance_to(*at) <= *radius,
-            Spot::Heights { lake, .. } => ground
-                .zip(lake.as_ref())
-                .is_some_and(|(ground, lake)| ground.is_in(lake, position, plane)),
-        })
+        let mut spots = self.spots.iter();
+        spots.any(|spot| spot.has(ground, position, plane))
     }
 
     fn is_meant(&self, unit: &Unit) -> bool {
@@ -187,7 +205,19 @@ impl GroundEffect {
                     unit.is_party() || !unit.is_hostile() && minion.is_some_and(|it| it.is_pet)
                 }
                 GroundFor::NoMinions => minion.is_none_or(|it| it.is_pet),
+                GroundFor::NoFoes => !unit.is_hostile(),
             }
+    }
+}
+
+impl Spot {
+    fn has(&self, ground: Option<&Ground>, position: Position, plane: u32) -> bool {
+        match self {
+            Spot::Circle { at, radius } => position.distance_to(*at) <= *radius,
+            Spot::Heights { lake, .. } => ground
+                .zip(lake.as_ref())
+                .is_some_and(|(ground, lake)| ground.is_in(lake, position, plane)),
+        }
     }
 }
 
@@ -205,7 +235,12 @@ impl World {
         let mut given = Vec::new();
         let mut left = Vec::new();
         let mut resting = Vec::new();
+        let (stepped, trodden) = self.stepped_on(&map.ground_effects, map.ground.as_ref());
+        given.extend(stepped);
         for (place, effect) in map.ground_effects.iter().enumerate() {
+            if effect.on_stepping {
+                continue;
+            }
             let is_time = effect
                 .every
                 .is_none_or(|every| since.is_multiple_of(every.as_millis().max(1)));
@@ -227,6 +262,7 @@ impl World {
                 }
             }
         }
+        self.trodden = trodden;
         for (index, skill) in left {
             self.end_ground_effect(index, skill);
         }
@@ -242,6 +278,49 @@ impl World {
                 self.give_ground_effect(index, &effect);
             }
         }
+    }
+
+    /// Who gets which effect now from ground that only works on stepping on it, and who is on it.
+    fn stepped_on(
+        &self,
+        effects: &[Arc<GroundEffect>],
+        ground: Option<&Ground>,
+    ) -> (Vec<(usize, usize)>, Vec<Trodden>) {
+        let mut given = Vec::new();
+        let mut trodden = Vec::new();
+        let on_stepping = effects.iter().enumerate().filter(|(_, it)| it.on_stepping);
+        for (place, effect) in on_stepping {
+            if self.has_ended_ground(effect.skill) {
+                continue;
+            }
+            for (number, spot) in effect.spots.iter().enumerate() {
+                let here = self.units.iter().enumerate().filter(|(_, unit)| {
+                    let agent = &unit.agent;
+                    effect.is_meant(unit) && spot.has(ground, agent.position, agent.plane)
+                });
+                let here: Vec<_> = here.map(|(index, unit)| (index, unit.id())).collect();
+                if here.is_empty() {
+                    continue;
+                }
+                let mut before = self.trodden.iter();
+                let before = before.find(|it| (it.effect, it.spot) == (place, number));
+                let since = before.map_or(self.now, |it| it.since);
+                let passed = (self.now - since).as_millis();
+                let is_time = effect
+                    .every
+                    .is_some_and(|every| passed.is_multiple_of(every.as_millis().max(1)));
+                let is_new = |id| before.is_none_or(|it| !it.by.contains(id));
+                let gets = here.iter().filter(|(_, id)| is_time || is_new(id));
+                given.extend(gets.map(|(index, _)| (*index, place)));
+                trodden.push(Trodden {
+                    effect: place,
+                    spot: number,
+                    since,
+                    by: here.into_iter().map(|(_, id)| id).collect(),
+                });
+            }
+        }
+        (given, trodden)
     }
 
     fn give_ground_effect(&mut self, index: usize, effect: &GroundEffect) {

@@ -362,6 +362,16 @@ fn goes_by_level(stats: &[&Numbers], (least, most): (u32, u32)) -> bool {
     points > in_the_middle
 }
 
+/// What their hits took from spirits and minions in the middle, as if those had 60 armor.
+pub fn plain_damage(stats: &[&Numbers]) -> u32 {
+    let hits = stats.iter().flat_map(|it| &it.plain_damage);
+    let (points, count) = hits.fold((0.0, 0), |(points, count), (each, times)| {
+        let each = each.parse().unwrap_or(0.0);
+        (points + each * *times as f32, count + times)
+    });
+    (points / count.max(1) as f32).round() as u32
+}
+
 /// What claws, teeth and the like do: numbers as those of [`Held::own_damage`], and what the best weapon of the type does. `is_item`:
 /// the game has an item for it. The first is that of seven kinds of foes, and the other fits the hits of those without an item.
 fn own_damage(is_item: bool) -> (((u8, u8), u8), (u32, u32)) {

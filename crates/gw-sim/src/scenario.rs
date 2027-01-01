@@ -1602,6 +1602,8 @@ pub struct Foe {
     pub(crate) begins_in_sight: bool,
     pub(crate) round: Round,
     pub(crate) leaves_corpse: bool,
+    /// A spirit, and how hard it hits.
+    pub(crate) is_spirit: Option<u32>,
     pub(crate) hides: bool,
     pub(crate) wave: u32,
     pub(crate) side: Side,
@@ -1662,6 +1664,7 @@ impl Foe {
             begins_in_sight: false,
             round: Round::default(),
             leaves_corpse: true,
+            is_spirit: None,
             hides: false,
             wave: 0,
             side: Side::FOES,
@@ -1794,6 +1797,14 @@ impl Foe {
 
     /// No minion can be made of it.
     pub fn no_corpse(mut self) -> Self {
+        self.leaves_corpse = false;
+        self
+    }
+
+    /// It is a spirit that nobody has made and that stays until somebody destroys it, such as a Spirit of Portals. Its attacks take this
+    /// many points, whatever armor somebody has.
+    pub fn spirit(mut self, points: u32) -> Self {
+        self.is_spirit = Some(points);
         self.leaves_corpse = false;
         self
     }

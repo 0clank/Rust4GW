@@ -10,7 +10,7 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Stay, Staying, Which};
+use crate::fight::{Aim, Does, Fighter, Piece, SkillKind, Spirit, Stay, Staying, Which};
 use crate::ground::Place;
 use crate::ms;
 use crate::noted::Noted;
@@ -761,6 +761,17 @@ impl Unit {
                 foe.health,
             )
         };
+        unit.spirit = foe.is_spirit.map(|points| SpiritState {
+            is: Spirit::new(unit.agent.level.into(), Duration::MAX)
+                .attacks(Does::Damage(points, None)),
+            master: id,
+            skill: SkillId(0),
+            number: 0,
+            made: Duration::ZERO,
+            until: Duration::MAX,
+            wore_out: false,
+            shoots_until: Duration::ZERO,
+        });
         unit.set_skills(&foe.skills);
         let forms = foe.forms.iter().map(|(is_for, skills)| Form {
             is_for: *is_for,
@@ -1032,6 +1043,13 @@ impl Unit {
 
     pub fn is_foe(&self) -> bool {
         matches!(self.role, Role::Foe { .. })
+    }
+
+    /// Somebody made it, and it is gone when it dies: of minions only flesh golems leave something behind. The body of a Spirit of Portals,
+    /// which nobody made, lay there for 46 s in a recording.
+    pub fn leaves_nothing(&self) -> bool {
+        let is_made = self.spirit.is_some() && !self.is_foe() || self.minion.is_some();
+        is_made && !self.leaves_corpse
     }
 
     /// Has health left.

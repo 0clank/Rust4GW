@@ -345,3 +345,67 @@ fn a_trap_goes_on_and_off_and_hurts_at_once() {
     wait(&sim, 5_000);
     assert!(!has_effect());
 }
+
+/// In the recording, foes stood on the traps of Sunjiang District without getting anything.
+#[test]
+fn foes_can_stand_on_some_traps() {
+    let is_bleeding = |is_for: GroundFor| {
+        let bleeds = GroundEffect::new(SkillId(478), is_for);
+        let bleeds = bleeds.leaves(Stay::condition(Condition::Bleeding, ms(3_000)));
+        let trap = bleeds.on_stepping().circle(at(0.0), 2_000.0);
+        let map = field(trap).foe(Foe::at(1_500.0, 0.0));
+        let sim = Scenario::new(map).player(player()).start();
+        wait(&sim, 1_000);
+        let of_foe = sim.world(|world| world.foes()[0].effects & Agent::EFFECT_BLEEDING != 0);
+        (has(&sim, Agent::EFFECT_BLEEDING), of_foe)
+    };
+    assert_eq!(is_bleeding(GroundFor::All), (true, true));
+    assert_eq!(is_bleeding(GroundFor::NoFoes), (true, false));
+}
+
+fn has(sim: &Sim, condition: u32) -> bool {
+    sim.world(|world| world.player().unwrap().effects & condition != 0)
+}
+
+/// The traps of Sunjiang District, as recorded: 10 s of bleeding for whoever steps on one. Somebody who stood on one for 20 s did not get it again.
+#[test]
+fn a_trap_works_only_on_stepping_on_it() {
+    let bleeds = effect(Stay::condition(Condition::Bleeding, ms(3_000)));
+    let trap = bleeds.on_stepping().circle(at(600.0), 150.0);
+    let sim = Scenario::new(field(trap)).player(player()).start();
+    let is_bleeding = || has(&sim, Agent::EFFECT_BLEEDING);
+    wait(&sim, 1_000);
+    assert!(!is_bleeding());
+    walk(&sim, at(600.0));
+    wait(&sim, 2_500);
+    assert!(is_bleeding());
+    wait(&sim, 3_000);
+    assert!(!is_bleeding());
+    // The way back is a second time
+    walk(&sim, START);
+    wait(&sim, 3_000);
+    assert!(!is_bleeding());
+    walk(&sim, at(600.0));
+    wait(&sim, 2_500);
+    assert!(is_bleeding());
+}
+
+/// The water of Sunjiang District, as recorded: poison on stepping in, and for all in it again each 3 s since the first of them came.
+#[test]
+fn poisoned_water_comes_again_for_those_who_stay() {
+    let poison = effect(Stay::condition(Condition::Poison, ms(2_000)));
+    let water = poison.on_stepping().every(ms(3_000));
+    let sim = Scenario::new(field(water.circle(START, 300.0)))
+        .player(player())
+        .start();
+    let is_poisoned = || has(&sim, Agent::EFFECT_POISONED);
+    let seen = [1_000, 1_500, 1_000, 1_500].map(|time| {
+        wait(&sim, time);
+        is_poisoned()
+    });
+    // After 1, 2.5, 3.5 and 5 s
+    assert_eq!(seen, [true, false, true, true]);
+    walk(&sim, at(2_000.0));
+    wait(&sim, 5_000);
+    assert!(!is_poisoned());
+}

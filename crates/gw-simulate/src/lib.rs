@@ -1689,6 +1689,10 @@ impl<'a> Loader<'a> {
         if known.as_ref().is_some_and(|it| it.fleshy == Some(false)) {
             foe = foe.no_corpse();
         }
+        let creature = known.as_ref().and_then(|it| it.creature.as_deref());
+        if creature == Some("Spirit") && habits.never_moves {
+            foe = foe.spirit(weapons::plain_damage(&stats));
+        }
         let is_army = |army: &String| army == LEAVE_MINIONS;
         if known
             .as_ref()

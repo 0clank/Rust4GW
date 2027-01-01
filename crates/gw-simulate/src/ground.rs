@@ -11,6 +11,7 @@ use super::{Answer, Loader};
 
 /// What ends on the way out is given again before this is over.
 const WHILE_THERE: Duration = ms(1_000);
+const STEPPING: &str = "stepping on it";
 
 impl Loader<'_> {
     pub(super) fn ground_effects(&mut self, map: MapId) -> Answer<Vec<GroundEffect>> {
@@ -39,6 +40,7 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
         "party" => GroundFor::Party,
         "party and pets" => GroundFor::PartyAndPets,
         "no minions" => GroundFor::NoMinions,
+        _ if known.spares_foes => GroundFor::NoFoes,
         _ => GroundFor::All,
     };
     let every = known.every.map(Duration::from_secs_f32);
@@ -53,6 +55,9 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
         if let Some(condition) = condition(does) {
             let lasts = Duration::from_secs_f32(does.amount);
             effect = effect.leaves(Stay::condition(condition, lasts));
+            if does.starts_on.as_deref() == Some(STEPPING) {
+                effect = effect.on_stepping();
+            }
         } else if let Some(deed) = at_first(does) {
             effect = effect.at_first(deed);
         } else if does.what == "dies" {
@@ -96,9 +101,15 @@ fn read(known: &world::GroundEffect) -> (GroundEffect, Vec<String>) {
 }
 
 fn condition(does: &GroundDoes) -> Option<Condition> {
-    match (does.what.as_str(), does.of.as_deref()?) {
-        ("condition", "burning") => Some(Condition::Burning),
-        ("condition", "crippled") => Some(Condition::Crippled),
+    if does.what != "condition" {
+        return None;
+    }
+    match does.of.as_deref()? {
+        "bleeding" => Some(Condition::Bleeding),
+        "burning" => Some(Condition::Burning),
+        "crippled" => Some(Condition::Crippled),
+        "dazed" => Some(Condition::Dazed),
+        "poison" => Some(Condition::Poison),
         _ => None,
     }
 }
@@ -106,7 +117,7 @@ fn condition(does: &GroundDoes) -> Option<Condition> {
 /// What happens at once to whoever comes there.
 fn at_first(does: &GroundDoes) -> Option<Deed> {
     match (does.what.as_str(), does.starts_on.as_deref()?) {
-        ("health_loss", "stepping on it") => {
+        ("health_loss", STEPPING) => {
             let points = does.amount as u32;
             Some(Deed::new(Does::LoseHealth(points), To::Holder))
         }
@@ -164,7 +175,7 @@ mod tests {
     fn all_effects_of_the_ground_with_a_place_are_simulated() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut names = Vec::new();
-        for map in [46, 196, 213, 225, 237] {
+        for map in [46, 196, 213, 220, 225, 237] {
             for effect in world::ground_effects(&home, map).unwrap() {
                 let (_, missing) = read(&effect);
                 assert!(missing.is_empty(), "{}: {missing:?}", effect.name);
@@ -175,6 +186,11 @@ mod tests {
             "Fount Of Maguuma",
             "Icy Ground",
             "Miasma",
+            // The traps of Sunjiang District only show the condition that they give
+            "Bleeding",
+            "Burning",
+            "Poison",
+            "Dazed",
             "Acid Trap",
             "Haiju Lagoon Water",
         ];

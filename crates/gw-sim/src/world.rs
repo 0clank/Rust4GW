@@ -482,6 +482,7 @@ pub struct World {
     in_front_of: Option<AgentId>,
     /// When the current map had loaded.
     arrived_at: Duration,
+    trodden: Vec<places::Trodden>,
 
     ping: Duration,
     ping_varies: Duration,
@@ -1015,6 +1016,7 @@ impl World {
             depth: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,
+            trodden: Vec::new(),
             ping: scenario.ping,
             ping_varies: scenario.ping_varies,
             ping_now: 0.5,
@@ -1210,6 +1212,7 @@ impl World {
         let id = self.map.id;
         self.map.loaded = true;
         self.arrived_at = self.now;
+        self.trodden.clear();
         self.is_blocked = false;
         self.defeated = false;
         self.killed = 0;
