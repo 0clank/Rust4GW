@@ -41,7 +41,7 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Nahpui Quarter | normal | won in 60 of 60 runs, after about 10:01 | not yet |
 | Sunjiang District | hard | won in 184 of 200 runs, after about 8:32 | 9:57, by hand and in another order |
 | Sunjiang District | normal | won in 60 of 60 runs, after about 6:42 | not yet |
-| Arborstone | hard | won in 59 of 60 runs, after about 11:36 | 12:36, by hand |
+| Arborstone | hard | won in 252 of 260 runs, after about 11:40 | 12:36, by hand |
 | Arborstone | normal | won in 60 of 60 runs, after about 10:09 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
@@ -213,7 +213,8 @@ The wiki does not say what happens to skills that were recharging. Here they are
   whoever carries the urn. The Stone Judge stands before the last door. Its death makes her run there, even without the urn, and brings two Stone Crushers.
   The mission is won when she has opened that door with the same spell. Danika must live, and Mhenlo until he is shut out. So the urn has to be taken, but
   nobody has to have it in the end. The bot carries it all the way, because Danika would else stay where it was put down, and run 22,000 alone after the
-  death of the Judge, which takes more than a minute. It takes the middle way out, as the recording did, and kills the Judge last.
+  death of the Judge, which takes more than a minute. It takes the middle way out, as the recording did, and kills the Judge last. All 8 lost runs ended in the
+  first two minutes, where up to ten foes come at once on the way down from the bridge.
 
 ## What is still missing
 
