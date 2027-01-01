@@ -39,6 +39,8 @@ each goal was reached, when each step happened, whether the mission was won, and
 | Tahnnakai Temple | normal | won in 60 of 60 runs, after about 11:49 | not yet |
 | Nahpui Quarter | hard | won in 60 of 60 runs, after about 11:52 | 13:44, by hand and on a longer way |
 | Nahpui Quarter | normal | won in 60 of 60 runs, after about 10:01 | not yet |
+| Sunjiang District | hard | won in 188 of 200 runs, after about 8:33 | 9:57, by hand and in another order |
+| Sunjiang District | normal | won in 60 of 60 runs, after about 6:39 | not yet |
 
 The two recordings in normal mode are runs of the bot in the real game.
 
@@ -152,7 +154,7 @@ The wiki does not say what happens to skills that were recharging. Here they are
 5. Let the known teams play it for the [leaderboard of the missions](../tools/website/README.md#missions), and commit
    `tools/website/src/measured/missions.json`: `npm run measure -- --missions 217` in `tools/website`, with the number of its map.
 
-## How the eight play out
+## How the nine play out
 
 - **Imperial Sanctum**: walk to Shiro and kill him. Brother Mhenlo comes along and may die. Kuunavang only gives a skill.
 - **Zen Daijun**: kill Yijo, Farmer Xeng Jo and Kana. Master Togo leads at first, waits for the party twice, and then
@@ -189,6 +191,14 @@ The wiki does not say what happens to skills that were recharging. Here they are
   Phoenix, which is the shortest way through all four. From the Dragon to the Phoenix it goes through the north and over a bridge that is only 150 wide. The
   wiki counts 29 foes there and 50 in the south, where the recording went, and the south takes about 1:45 longer in the simulation too. The mission is won 1 s
   after the last of the four has died.
+- **Sunjiang District**: a Spirit of Portals holds each of four rifts and summons one of the Shiro'ken every 59 s. The bridge at the start comes down after
+  30 s, and the door to the west opens 30 s after the death of the spirit in the south. Once all four spirits and their Shiro'ken are dead, a cutscene brings
+  the party to four Constructs in the middle, and the mission is won with the last of them. Master Togo and Mhenlo must live. The ground before each spirit
+  has something else: flames in the south, spikes in the east, poisoned water in the north and plates that daze in the west. The bot goes south, east, north
+  and west. That way it does not wait for the door to the west and passes 11 to 14 foes less than the recording, which went south, west, north and east: in
+  the simulation it is about a minute faster. It goes around Shiro, who stands in the middle until the end and cannot be hurt. Before the ten foes
+  in the east it waits 6 s for the heroes and minions, attacks the Afflicted Monks first, and leads Master Togo and Mhenlo out of their Ray of Judgment
+  (`lead_out`). 8 of the 12 lost runs ended there.
 
 ## What is still missing
 
@@ -198,6 +208,9 @@ The wiki does not say what happens to skills that were recharging. Here they are
   last room run to the middle, are guesses. Its `sources` name them.
 - In Nahpui Quarter, where the other three portals of the first island lead to. One of them may be a faster beginning. The places of the Essences of the Phoenix, and how
   close the party has to be for an Essence to come again, are guesses. Its `sources` name them.
+- In Sunjiang District, the Spear of Archemorus and the Urn of Saint Viktor, which can be carried from the start on, and what Shiro does when he takes hold of
+  a Construct. The wiki has poisoned water all around the hill in the north, and only three places of it are known. That the cutscene needs the
+  Shiro'ken of all four rifts dead, and where four of the eight Constructs stand, are guesses. Its `sources` name them.
 - In 1 of 400 simulated runs of Raisu Palace the fight with a monk in a doorway never ended: nobody hit it from where they stood, it
   healed itself, and the bot did not go nearer, because it was within its range already.
 - The skill that Kuunavang gives, also in Raisu Palace, and the pet of the henchman Aurora.

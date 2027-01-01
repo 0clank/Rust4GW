@@ -127,7 +127,7 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 | Campaign | Missions | Can be played | A bot in [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) |
 |---|---|---|---|
 | Prophecies | 25 | 20, not yet tried | 20, in `json/modular/missions/prophecies`. Missing: Dunes of Despair, Thirsty River, Elona Reach, Augury Rock and The Dragon's Lair |
-| Factions | 13 | 8: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, on a way with places of Py4GW, won in the game in hard mode after 8:45, Vizunah Square, won in the game in hard mode after 23:00, where the user had to help after the last gate, Raisu Palace, won in 314 of 400 simulated runs, Tahnnakai Temple, won in 82 of 100 simulated runs, Nahpui Quarter, won in all of 60 simulated runs, and Minister Cho's Estate, won in the game in hard mode after 12:08 | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
+| Factions | 13 | 9: Unwaking Waters and Imperial Sanctum, both won in the game, Zen Daijun, on a way with places of Py4GW, won in the game in hard mode after 8:45, Vizunah Square, won in the game in hard mode after 23:00, where the user had to help after the last gate, Raisu Palace, won in 314 of 400 simulated runs, Tahnnakai Temple, won in 82 of 100 simulated runs, Nahpui Quarter, won in all of 60 simulated runs, Sunjiang District, won in 188 of 200 simulated runs, and Minister Cho's Estate, won in the game in hard mode after 12:08 | 3: Minister Cho's Estate and Zen Daijun in the Factions Character Leveler, and Vizunah Square in `Sources/FactionsRunner` |
 | Nightfall | 20 | 17, not yet tried | 17: 16 in `json/modular/missions/nightfall`, and Chahbek Village in the Nightfall Leveler. Missing: Pogahn Passage, Dasha Vestibule and Jennur's Horde |
 | Eye of the North | 11 | all, as steps in `bots/campaign` | 11 |
 
@@ -150,14 +150,9 @@ What is known about these 39:
 
 ### Which mission to record next
 
-A bot needs the places in a mission and the numbers of its foes, and only a recording has them, see [missions.md](missions.md). By the
-wiki, this mission of Factions can do with the action `mission`, because nothing has to be carried or used in it:
-
-| Mission | What to do | To look at |
-|---|---|---|
-| Sunjiang District | Kill the spirits at four rifts, then four of Shiro's Constructs. Togo and Mhenlo must live | A cutscene moves the party after the fourth rift |
-
-Arborstone and Boreas Seabed, where the urn and the spear are carried, need normal actions too, see `mission` in [bot-format.md](bot-format.md).
+A bot needs the places in a mission and the numbers of its foes, and only a recording has them, see [missions.md](missions.md). All missions of
+Factions that can do with the action `mission` alone are recorded. Arborstone and Boreas Seabed, where the urn and the spear are carried, need
+normal actions too, see `mission` in [bot-format.md](bot-format.md).
 
 ## Runs (11 files)
 

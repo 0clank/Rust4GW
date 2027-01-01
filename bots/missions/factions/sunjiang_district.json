@@ -4,7 +4,142 @@
 	"name": "Sunjiang District",
 	"category": "Missions",
 	"story": {"campaign": "Factions", "place": 8},
-	"description": "Find Shiro in the sewers, close the four spirit rifts, and defeat his constructs. Togo and Mhenlo must live. The faster, the better the reward.",
+	"description": "Close the four spirit rifts: south, east, north, west, in this order. That way the door to the west, which opens 30 s after the first spirit, is never waited for. Then the party is brought to the four Constructs. The faster, the better the reward.",
 	"start": "SUNJIANG_DISTRICT",
-	"planned": true
+	"duration": 9,
+	"fight": {"lead_out": true},
+	"actions": [
+		{"do": "enter_mission", "map": "SUNJIANG_DISTRICT"},
+		{
+			"do": "mission",
+			"here": "SUNJIANG_DISTRICT",
+			"goals": [
+				{
+					"name": "Over the bridge",
+					"way": [[-7400, -7000], [-3634, -7110], [-1381, -7825]],
+					"reach": [-1381, -7825],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "To the spirit in the south",
+					"way": [[-242, -6740], [24, -5300]],
+					"reach": [24, -5300],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Close the rift in the south",
+					"way": [[24, -4468]],
+					"dead": [{"model": 4184, "at": [-120, -3449]}],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill the Shiro'ken in the south",
+					"way": [[24, -4100]],
+					"dead": [{"model": 4176}],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Around the middle to the crossing, far away from Shiro, who cannot be hurt",
+					"way": [[1100, -2800], [2500, -2700], [2440, -900], [3700, 2372], [4399, 2276]],
+					"reach": [4399, 2276],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill those who walk in the east",
+					"way": [[4399, 2276], [3800, 3600]],
+					"reach": [3800, 3600],
+					"first": [{"model": 3900}],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "To the hill of the spirit in the east, and not up yet",
+					"way": [[4399, 2276], [4678, 1780]],
+					"reach": [4678, 1780],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				}
+			]
+		},
+		{"do": "hold", "at": [4678, 1780], "radius": 1000, "quiet": 6, "seconds": 60, "note": "Wait for the heroes and the minions before the hardest fight"},
+		{
+			"do": "mission",
+			"here": "SUNJIANG_DISTRICT",
+			"map": "MAATU_KEEP",
+			"goals": [
+				{
+					"name": "Kill those before the rift in the east, the Afflicted Monks with Ray of Judgment first",
+					"way": [[5213, 329]],
+					"reach": [5600, 0],
+					"first": [{"model": 3900}, {"model": 3893}],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Close the rift in the east",
+					"way": [[5213, 329]],
+					"dead": [{"model": 4184, "at": [6606, -446]}],
+					"pass_others": true,
+					"first": [{"model": 3900}, {"model": 3893}],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill the Shiro'ken in the east",
+					"way": [[5600, 0]],
+					"dead": [{"model": 4182}],
+					"pass_others": true,
+					"first": [{"model": 3900}, {"model": 3893}],
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "To the north",
+					"way": [[4399, 2276], [3898, 4017], [2084, 4101], [1930, 5223]],
+					"reach": [1930, 5223],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Close the rift in the north",
+					"way": [[1957, 7521]],
+					"dead": [{"model": 4184, "at": [2091, 7722]}],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill the Shiro'ken in the north",
+					"way": [[1957, 7521]],
+					"dead": [{"model": 4178}],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "To the west",
+					"way": [[880, 6661], [-2867, 6642], [-3609, 5257]],
+					"reach": [-3609, 5257],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Close the rift in the west",
+					"way": [[-5466, 2998], [-4853, 3476]],
+					"dead": [{"model": 4184, "at": [-4727, 3666]}],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill the Shiro'ken in the west, and then the party is brought to the Constructs",
+					"way": [[-4853, 3476]],
+					"reach": [1500, 930],
+					"pass_others": true,
+					"guard": {"model": 3171}
+				},
+				{
+					"name": "Kill the four Constructs",
+					"way": [[1760, 902]]
+				}
+			]
+		}
+	]
 }

@@ -1,0 +1,174 @@
+{
+	"map": 220,
+	"name": "Sunjiang District",
+	"sources": [
+		"https://wiki.guildwars.com/wiki/Sunjiang_District and https://guildwars.fandom.com/wiki/Sunjiang_District_(mission): the goals, that the bridge comes down at the start, that a Spirit of Portals holds each of the four rifts and summons Shiro'ken again and again, that a cutscene brings the party to the middle once the last rift and its mob are gone, that four of eight Constructs stand there, one of two at each side, that Master Togo and Brother Mhenlo must live, that Shiro cannot be hurt, and the times for the rewards",
+		"https://wiki.guildwars.com/wiki/Spirit_of_Portals: it never moves, and it is a spirit for skills that hurt spirits",
+		"Recording of 2027-01-01, 10:12, in hard mode, by hand, won after 9:57: where everybody is, that the bridge is down 29.9 s after the start, that the door to the west opens 30.6 s after the death of the spirit in the south, that the Shiro'ken come at the same place when the player is 2,300 to 3,000 away and again 59 s later, also while the last one still lives, that the party is in the middle 2.7 s after the last Shiro'ken had died, that Shiro is gone then and four doors around the middle are closed, and that the mission is won 0.6 s after the death of the last Construct",
+		"The same recording: what the ground before the spirits does, which is in the table ground_effect of the database. That only whoever steps on a trap gets its condition, once, and that the water in the north poisons at once and then again every 3 s",
+		"Master Togo and Brother Mhenlo stand still until 20 to 25 s, and then follow the player like in Tahnnakai Temple: they set out when the player is 280 away, and stop at 100. Their health and ranks are those from there",
+		"Guesses, because nothing tells it: that the two come along 26 s after the start and not because of something that the player does, that the cutscene needs all Shiro'ken dead and not only those of the last rift, and where the Assassin's, Necromancer's, Ranger's and Monk's Construct stand: in the places of the other of each pair, by the wiki",
+		"Missing: the Spear of Archemorus and the Urn of Saint Viktor, which can be carried from the start on. The wiki has poisoned water all around the hill in the north, but only what somebody has walked through is known. What Shiro does when he takes hold of a Construct: the wiki has no numbers, and in the recording nothing showed it"
+	],
+	"start": [-9437, -7163],
+	"leads_to": 283,
+	"master_below": 1500,
+	"expert_below": 1800,
+	"in_normal_mode": {"master_below": 1200, "expert_below": 1500},
+	"bot": "bots/missions/factions/sunjiang_district.json",
+	"allies_follow": [280, 100],
+	"open": [32, 33, 35, 36, 68],
+	"come_later": [
+		{"at": [0, 0], "within": 100000, "model": 4142},
+		{"at": [0, 0], "within": 100000, "model": 4144},
+		{"at": [0, 0], "within": 100000, "model": 4146},
+		{"at": [0, 0], "within": 100000, "model": 4148},
+		{"at": [0, 0], "within": 100000, "model": 4172},
+		{"at": [0, 0], "within": 100000, "model": 4176},
+		{"at": [0, 0], "within": 100000, "model": 4178},
+		{"at": [0, 0], "within": 100000, "model": 4181},
+		{"at": [0, 0], "within": 100000, "model": 4182}
+	],
+	"foes": [
+		{"name": "Shiro Tagachi", "model": 4171, "never_dies": true, "stands": true, "heeds_nobody": true, "apart": true},
+		{"name": "the spirit in the south", "model": 4184, "at": [-120, -3449], "within": 50, "apart": true},
+		{"name": "the spirit in the west", "model": 4184, "at": [-4727, 3666], "within": 50, "apart": true},
+		{"name": "the spirit in the north", "model": 4184, "at": [2091, 7722], "within": 50, "apart": true},
+		{"name": "the spirit in the east", "model": 4184, "at": [6606, -446], "within": 50, "apart": true},
+		{"name": "those who walk to the spirit in the south", "model": 3922, "at": [22, -7041], "within": 50, "patrol": [[22, -7041], [-168, -6784], [69, -5866], [118, -3792], [69, -5866]]},
+		{"name": "those who walk to the spirit in the south", "model": 3907, "at": [-153, -6931], "within": 50},
+		{"name": "those who walk to the spirit in the south", "model": 3879, "at": [34, -6678], "within": 50},
+		{"name": "those who walk in the east", "model": 3893, "at": [3611, 3928], "within": 50, "patrol": [[3838, 3850], [4124, 4461], [4185, 4238], [2100, 4180]]},
+		{"name": "those who walk in the east", "model": 3886, "at": [3853, 3652], "within": 50},
+		{"name": "those who walk in the east", "model": 3871, "at": [3838, 3665], "within": 50},
+		{"name": "those who walk in the east", "model": 3900, "at": [4092, 4061], "within": 50},
+		{"name": "those who walk in the east", "model": 3922, "at": [3803, 4163], "within": 50}
+	],
+	"allies": [
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 840, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"], "fights": {
+			"model": 3171, "level": 20, "profession": "ritualist", "at": [-7384, -6985],
+			"ranks": {"Channeling Magic": 0, "Restoration Magic": 15}, "ranks_in_hard_mode": {"Restoration Magic": 20},
+			"skills": ["Recuperation", "Spirit Burn", "Spirit Rift", "Vengeful Was Khanhei", "Vengeful Weapon"], "must_live": true
+		}},
+		{"name": "Brother Mhenlo", "waits": true, "speed": 250, "health_in_hard_mode": 840, "fights": {
+			"model": 3172, "level": 20, "profession": "monk", "at": [-7541, -6984],
+			"ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "ranks_in_hard_mode": {"Healing Prayers": 20},
+			"skills": ["Orison of Healing", "Heal Other", "Word of Healing", "Healing Breeze"], "must_live": true
+		}}
+	],
+	"teams": [
+		{"name": "the Shiro'ken in the south", "foes": [{"model": 4176, "level": 30, "at": [-38, -3534]}]},
+		{"name": "the Shiro'ken in the west", "foes": [{"model": 4181, "level": 30, "at": [-5083, 3626]}]},
+		{"name": "the Shiro'ken in the north", "foes": [{"model": 4178, "level": 30, "at": [1973, 7687, 82]}]},
+		{"name": "the Shiro'ken in the east", "foes": [{"model": 4182, "level": 30, "at": [6560, -302, 83]}]},
+		{
+			"name": "the Construct in the front",
+			"foes": [{"model": 4146, "level": 30, "at": [513, 1727]}],
+			"or": [[{"kind": "Assassin's Construct", "level": 30, "at": [513, 1727]}]]
+		},
+		{
+			"name": "the Construct on the left",
+			"foes": [{"model": 4144, "level": 30, "at": [124, 1370]}],
+			"or": [[{"kind": "Necromancer's Construct", "level": 30, "at": [124, 1370]}]]
+		},
+		{
+			"name": "the Construct on the right",
+			"foes": [{"model": 4142, "level": 30, "at": [132, 2140]}],
+			"or": [[{"kind": "Ranger's Construct", "level": 30, "at": [132, 2140]}]]
+		},
+		{
+			"name": "the Construct in the back",
+			"foes": [{"model": 4148, "level": 30, "at": [-271, 1755]}],
+			"or": [[{"kind": "Monk's Construct", "level": 30, "at": [-271, 1755]}]]
+		}
+	],
+	"steps": [
+		{"name": "arrived", "does": [
+			{"add_goal": "Close the four spirit rifts"},
+			{"add_goal": "Master Togo must survive"},
+			{"add_goal": "Mhenlo must survive"}
+		]},
+		{"name": "Master Togo and Mhenlo come along", "needs": [{"passed": 26}], "does": [{"go_along": "Master Togo"}, {"go_along": "Brother Mhenlo"}]},
+		{"name": "the bridge is down", "needs": [{"passed": 29.9}], "does": [{"open": 30}]},
+		{
+			"name": "the spirit in the south summons",
+			"needs": [{"near": {"at": [-120, -3449], "within": 2800}}],
+			"unless": "the rift in the south is closed",
+			"does": [{"come_again": {"team": "the Shiro'ken in the south", "every": 59}}]
+		},
+		{
+			"name": "the rift in the south is closed",
+			"needs": [{"dead": "the spirit in the south"}],
+			"does": [{"end_refill": "the Shiro'ken in the south"}]
+		},
+		{"name": "the door to the west opens", "needs": [{"step": "the rift in the south is closed"}], "later": 30.6, "does": [{"open": 87}]},
+		{
+			"name": "the spirit in the west summons",
+			"needs": [{"near": {"at": [-4727, 3666], "within": 2800}}],
+			"unless": "the rift in the west is closed",
+			"does": [{"come_again": {"team": "the Shiro'ken in the west", "every": 59}}]
+		},
+		{
+			"name": "the rift in the west is closed",
+			"needs": [{"dead": "the spirit in the west"}],
+			"does": [{"end_refill": "the Shiro'ken in the west"}]
+		},
+		{"name": "a door far in the north closes", "needs": [{"step": "the rift in the west is closed"}], "later": 21.5, "does": [{"close": 68}]},
+		{
+			"name": "the spirit in the north summons",
+			"needs": [{"near": {"at": [2091, 7722], "within": 2800}}],
+			"unless": "the rift in the north is closed",
+			"does": [{"come_again": {"team": "the Shiro'ken in the north", "every": 59}}]
+		},
+		{
+			"name": "the rift in the north is closed",
+			"needs": [{"dead": "the spirit in the north"}],
+			"does": [{"end_refill": "the Shiro'ken in the north"}]
+		},
+		{
+			"name": "the spirit in the east summons",
+			"needs": [{"near": {"at": [6606, -446], "within": 2800}}],
+			"unless": "the rift in the east is closed",
+			"does": [{"come_again": {"team": "the Shiro'ken in the east", "every": 59}}]
+		},
+		{
+			"name": "the rift in the east is closed",
+			"needs": [{"dead": "the spirit in the east"}],
+			"does": [{"end_refill": "the Shiro'ken in the east"}]
+		},
+		{
+			"name": "the party is brought to the Constructs",
+			"needs": [
+				{"step": "the rift in the south is closed"}, {"step": "the rift in the west is closed"},
+				{"step": "the rift in the north is closed"}, {"step": "the rift in the east is closed"},
+				{"gone": "the Shiro'ken in the south"}, {"gone": "the Shiro'ken in the west"},
+				{"gone": "the Shiro'ken in the north"}, {"gone": "the Shiro'ken in the east"}
+			],
+			"later": 2.7,
+			"does": [
+				{"reach_goal": "Close the four spirit rifts"},
+				{"add_goal": "Defeat Shiro's Constructs"},
+				{"leave": "Shiro Tagachi"},
+				{"close": 32}, {"close": 33}, {"close": 35}, {"close": 36},
+				{"come": "the Construct in the front"}, {"come": "the Construct on the left"},
+				{"come": "the Construct on the right"}, {"come": "the Construct in the back"},
+				{"bring_ahead": [1965, 988]},
+				{"cinematic": 3.6}
+			]
+		},
+		{
+			"name": "the Constructs are dead",
+			"needs": [
+				{"dead": "the Construct in the front"}, {"dead": "the Construct on the left"},
+				{"dead": "the Construct on the right"}, {"dead": "the Construct in the back"}
+			],
+			"later": 0.6,
+			"does": [
+				{"reach_goal": "Defeat Shiro's Constructs"},
+				{"reach_goal": "Master Togo must survive"},
+				{"reach_goal": "Mhenlo must survive"},
+				"win"
+			]
+		}
+	]
+}
