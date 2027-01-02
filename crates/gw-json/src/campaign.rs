@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_api::consumables::Need;
+use gw_api::faction::points;
 use gw_api::orders::call_all_back;
 use gw_core::{Command, Difficulty, Error, HeroId, Instance, Member, Profession, Result, Session};
 use gw_engine::Looter;
@@ -15,7 +16,9 @@ use gw_engine::cinematics::wait_loaded;
 
 use crate::check::read_file;
 use crate::clearing::Cleaner;
-use crate::format::{ActionKind, Content, Extra, Faction, StepPlay, Written};
+use crate::format::{
+    ActionKind, Bot, Content, Extra, Faction, Mode, Play, StepPlay, Team, Written,
+};
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
@@ -184,6 +187,10 @@ impl Campaign {
 // BotsHub.au3: FillFarmMap, for CampaignFarm
 const FREE_SLOTS: usize = 5;
 
+/// A run that gives less than ten foes do has gone wrong.
+// https://wiki.guildwars.com/wiki/Blessing_of_the_Kurzicks: 10 for each in normal mode
+const LEAST_POINTS: u32 = 100;
+
 /// What is in a step file, ready to be played.
 struct Loaded {
     note: Option<String>,
@@ -196,6 +203,7 @@ struct Loaded {
 enum LoadedPlay {
     Written(Written),
     Bot(Box<JsonBot>),
+    Points(Box<JsonBot>, u32),
     ByHand(Vec<String>),
     /// One for each profession that has such a step.
     AsSecondClass(Vec<(Profession, Written)>),
@@ -331,6 +339,39 @@ fn load_classes(
     Ok(all)
 }
 
+/// The bot of this file for a campaign. Its path begins in the folder of the step.
+fn load_bot(
+    step: &Path,
+    name: &Path,
+    choices: &Choices,
+    now: SystemTime,
+    change: impl FnOnce(&mut Bot),
+) -> std::result::Result<Box<JsonBot>, Vec<Mistake>> {
+    let folder = step.parent().unwrap_or(Path::new(""));
+    let mut file = read_file(&folder.join(name), now)?;
+    if let Content::Bot(bot) = &mut file.content {
+        change(bot);
+    }
+    let choices = Choices {
+        mode: Difficulty::Normal,
+        variant: None,
+        henchmen: true,
+        ..choices.clone()
+    };
+    JsonBot::new(&file, choices).map(Box::new)
+}
+
+/// Makes a bot for a vanquish one that only collects points, for a character that may not have hard mode yet.
+fn collects_points(bot: &mut Bot) {
+    bot.mode = Mode::User;
+    bot.party.team = Team::User;
+    // The points would be handed in, and gold would come out of the storage chest
+    (bot.faction, bot.gold) = (None, None);
+    if let Play::Actions(actions) = &mut bot.play {
+        actions.retain(|action| !matches!(action.kind, ActionKind::CheckVanquished));
+    }
+}
+
 /// The campaign of this name in the folder of a step.
 fn load_other(
     path: &Path,
@@ -388,16 +429,10 @@ fn load(
             let other = load_other(path, name, last, campaign_choices, now, is_part)?;
             LoadedPlay::OfCampaign(Box::new(other))
         }
-        StepPlay::Bot(name) => {
-            let folder = path.parent().unwrap_or(Path::new(""));
-            let file = read_file(&folder.join(name), now)?;
-            let choices = Choices {
-                mode: Difficulty::Normal,
-                variant: None,
-                henchmen: true,
-                ..choices.clone()
-            };
-            LoadedPlay::Bot(Box::new(JsonBot::new(&file, choices)?))
+        StepPlay::Bot(name) => LoadedPlay::Bot(load_bot(path, &name, choices, now, |_| {})?),
+        StepPlay::Points { bot, points } => {
+            let bot = load_bot(path, &bot, choices, now, collects_points)?;
+            LoadedPlay::Points(bot, points)
         }
     };
     Ok(Loaded {
@@ -552,6 +587,7 @@ impl CampaignBot {
                     let result = play_bot(player, bot);
                     result.map(|()| Played::Done)
                 }
+                LoadedPlay::Points(bot, points) => self.collect_points(player, bot, *points),
                 LoadedPlay::AsSecondClass(classes) => {
                     self.play_as_second_class(player, step, classes, profession)
                 }
@@ -582,6 +618,44 @@ impl CampaignBot {
             self.note(session, &values);
         }
         Ok(())
+    }
+
+    /// Plays the bot until the character has enough points. A run that was lost has given some too.
+    fn collect_points(
+        &self,
+        player: &mut StepPlayer,
+        bot: &JsonBot,
+        wanted: u32,
+    ) -> Result<Played> {
+        let session = player.session();
+        let Some(side) = self.choices.side else {
+            return Err(Error::Refused(
+                "the side of the character is not chosen".into(),
+            ));
+        };
+        let mut fruitless = 0;
+        let mut has = points(session, side.into())?.0;
+        while has < wanted {
+            session.info(format!("{has} of {wanted} faction points"));
+            let result = play_bot(player, bot);
+            if let Err(error @ (Error::Stopped | Error::GameClosed | Error::Refused(_))) = result {
+                return Err(error);
+            }
+            let now = points(session, side.into())?.0;
+            if now < has + LEAST_POINTS {
+                fruitless += 1;
+                if fruitless == ATTEMPTS {
+                    let why = result
+                        .err()
+                        .map_or_else(String::new, |error| format!(": {error}"));
+                    return Err(Error::Failed(format!(
+                        "{now} of {wanted} faction points, and hardly more come in. The blessing costs up to 150 gold{why}"
+                    )));
+                }
+            }
+            has = now;
+        }
+        Ok(Played::Done)
     }
 
     /// Why the step is not for this character. `None` if it is.

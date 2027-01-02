@@ -86,6 +86,12 @@ pub enum StepPlay {
     Written(Written),
     /// By this bot, mostly that of a mission. The path begins in the folder of the step.
     Bot(PathBuf),
+    /// By this bot in normal mode and with the user's team, again and again until the character has so many faction points of its
+    /// side that it has not spent.
+    Points {
+        bot: PathBuf,
+        points: u32,
+    },
     /// Quests and missions that no bot plays yet: the user does them. Never empty.
     ByHand(Vec<String>),
     /// What a character of the second profession plays at this index of the campaign, for a character that has none yet.

@@ -138,7 +138,16 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         r.some(node, Reader::hero_name)
     });
     let play = if let Some(node) = fields.take("bot") {
-        r.bot_file(node).map(StepPlay::Bot)
+        let bot = r.bot_file(node);
+        // The most that a character can have at first
+        // https://wiki.guildwars.com/wiki/Kurzick_faction
+        let points = r.maybe(&mut fields, "until_points", |r, node| {
+            r.whole(node, 1, 10_000)
+        });
+        bot.map(|bot| match points {
+            Some(points) => StepPlay::Points { bot, points },
+            None => StepPlay::Bot(bot),
+        })
     } else if let Some(node) = fields.take("by_hand") {
         r.some(node, Reader::text).map(StepPlay::ByHand)
     } else if let Some(node) = fields.take("as_second_class") {

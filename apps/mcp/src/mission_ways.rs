@@ -219,6 +219,7 @@ fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
         Content::Step(step) => match step.play {
             StepPlay::Written(step) => Some((step.start, step.actions)),
             StepPlay::Bot(_)
+            | StepPlay::Points { .. }
             | StepPlay::ByHand(_)
             | StepPlay::AsSecondClass(_)
             | StepPlay::OfCampaign { .. } => None,

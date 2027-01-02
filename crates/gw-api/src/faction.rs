@@ -31,7 +31,8 @@ const HOUSE_ZU_HELTZER: MapId = MapId(77);
 /// The dialog with what can be had for points.
 const OFFERS: DialogId = DialogId(0x83);
 
-fn points(session: &Session, faction: Faction) -> Result<(u32, u32)> {
+/// The points that were not spent, and the most that the character can have.
+pub fn points(session: &Session, faction: Faction) -> Result<(u32, u32)> {
     let factions = read_patiently(session, || session.factions())?;
     Ok(match faction {
         Faction::Kurzick => (factions.kurzick, factions.kurzick_max),

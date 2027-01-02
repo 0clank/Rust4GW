@@ -1149,6 +1149,65 @@ fn a_part_of_another_campaign_is_played_with_its_own_progress_and_never_ends_the
 }
 
 #[test]
+fn a_bot_for_points_plays_until_the_character_has_enough_and_keeps_them() {
+    // Stands for the foes of a whole map
+    let priest = |gives: u32| {
+        Npc::at(1_500.0, 500.0).answer(DialogId(0x85), move |world| {
+            world.set_factions(Factions {
+                luxon: (world.factions().luxon + gives).min(10_000),
+                luxon_max: 10_000,
+                ..Factions::default()
+            });
+        })
+    };
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x85"]}"#;
+    let vanquish = r#""mode": "hard", "faction": "luxon", "gold": 150, "party": {"team": "keep"},"#;
+    let folder = Folder::new("points", &[("0002_Factions_All_Next", &[ROUTE])])
+        .and(
+            "0001_Factions_Luxon_Points",
+            &format!(r#"{BY_BOT}, "until_points": 10000"#),
+        )
+        .and_bot_with(vanquish, &[EXIT, talk, r#"{"do": "check_vanquished"}"#]);
+    let bot = |side| {
+        folder.bot_with(CampaignChoices {
+            side: Some(side),
+            ..folder.choices()
+        })
+    };
+    let start = |gives| {
+        scenario(field().npc(priest(gives)))
+            .factions(Factions {
+                luxon: 500,
+                luxon_max: 10_000,
+                ..Factions::default()
+            })
+            .gold(Gold {
+                carried: 0,
+                stored: 5_000,
+            })
+            .start()
+    };
+    let sim = start(4_000);
+    assert_eq!(
+        play(&bot(gw_json::format::Faction::Luxon), &sim).result,
+        Ok(())
+    );
+    // 4,500, 8,500 and then all
+    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+    assert_eq!(sim.factions().unwrap().luxon, 10_000);
+    assert_eq!(sim.gold().unwrap().stored, 5_000);
+    let hard = Command::SetDifficulty(Difficulty::Hard);
+    assert_eq!(count(&sim, |c| *c == hard), 0);
+
+    // Nothing comes in
+    folder.progress().clear(WHO, "Factions").unwrap();
+    let sim = start(0);
+    let error = play(&bot(gw_json::format::Faction::Luxon), &sim).error();
+    assert!(error.contains("500 of 10000"), "{error}");
+    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+}
+
+#[test]
 fn a_growing_character_takes_along_the_heroes_that_it_has() {
     let text = r#"{"team_4": {"hero_1": "Mercenary Hero 1", "hero_2": "Koss"}}"#;
     let folder = Folder::new("own-heroes", &[("0001_Factions_All_First", &[EXIT])]);

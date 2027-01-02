@@ -29,7 +29,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 | EotN | 19 | 11 | nothing |
 | Nightfall | 69 | 17 | the choice of the second profession |
 | Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
-| Factions | 49, on the roads of the Kurzicks and the Luxons | 13, all that there are | the 10,000 faction points for "Befriending the Kurzicks" or "Befriending the Luxons" |
+| Factions | 49, on the roads of the Kurzicks and the Luxons | 13, all that there are | nothing |
 
 - The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
   `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.
@@ -38,6 +38,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 - Factions has the quests of the headmaster for each of its 8 classes, and Prophecies the first quests of its 6 classes.
 - A character of another campaign does not get the first quests. In Nightfall it begins with Battle Preparations, Securing
   Champion's Dawn and A Land of Heroes, which are up to the player.
+- Factions needs to know the side of the character from "Journey to House zu Heltzer" or "Journey to Cavalon" on.
 - The choices are those of one way through the story: in Nightfall that of the Master of Whispers, where there are two.
 
 ## The party
@@ -96,6 +97,10 @@ A mission has a bot of its own in `bots/missions`. The step only names it, and i
 	"bot": "../missions/nightfall/chahbek_village.json"
 }
 ```
+
+With `"until_points": 10000` the bot is played again and again, until the character has so many unspent faction points of its side. This is for
+"Befriending the Kurzicks" and "Befriending the Luxons". The bots are those of the vanquishes of Ferndale and Mount Qinkai, in normal mode and
+with your own team. The points are not handed in, and the blessing is paid with the gold that the character carries.
 
 That is so in all four campaigns, and a test checks that each mission with a bot is played by it. What is changed in the bot is changed in the
 campaign too. Two missions of Eye of the North begin with the quest that leads to them: Blood Washes Blood and Against the Charr.

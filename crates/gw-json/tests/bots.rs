@@ -96,7 +96,10 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             panic!("{} is a bot", path.display());
         };
         match step.play {
-            StepPlay::Written(_) | StepPlay::AsSecondClass(_) | StepPlay::OfCampaign { .. } => {}
+            StepPlay::Written(_)
+            | StepPlay::AsSecondClass(_)
+            | StepPlay::Points { .. }
+            | StepPlay::OfCampaign { .. } => {}
             StepPlay::Bot(bot) => by_bot.push((campaign, bot)),
             StepPlay::ByHand(names) => by_hand.extend(names),
         }
