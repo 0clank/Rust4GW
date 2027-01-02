@@ -309,6 +309,16 @@ mod tests {
         assert_eq!(to(240).at, at(1192., 17774.));
     }
 
+    /// Both Aspenwood Gates are on the same ground. https://wiki.guildwars.com/wiki/Mount_Qinkai and
+    /// https://wiki.guildwars.com/wiki/Aspenwood_Gate_(Kurzick)
+    #[test]
+    fn each_aspenwood_gate_is_beside_the_area_of_its_own_side() {
+        let leads = |from, to| exits(MapId(from)).any(|exit| exit.to == MapId(to));
+        let (qinkai, ferndale, kurzick, luxon) = (200, 210, 388, 389);
+        assert!(leads(qinkai, luxon) && leads(ferndale, kurzick));
+        assert!(!leads(qinkai, kurzick) && !leads(ferndale, luxon));
+    }
+
     #[test]
     fn exits_that_begin_early_are_exits_of_their_map() {
         for (map, early) in &EARLY {

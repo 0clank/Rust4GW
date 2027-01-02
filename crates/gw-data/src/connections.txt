@@ -1,6 +1,7 @@
 # Exits that lead from one map to another on foot, from GWToolboxpp (https://github.com/gwdevhub/GWToolboxpp) as of 2026-12-24:
 # GWToolboxdll/Windows/Pathfinding/portal_connections.json. Each line counts in both directions.
-# Left out: 35 connections by an NPC or a point set by hand, and 2 whose places are not those of an exit in Gw.dat.
+# Left out: 35 connections by an NPC or a point set by hand, and 2 whose places are not those of an exit in Gw.dat. Also that of Mount
+# Qinkai, 200, to the Kurzick Aspenwood Gate, 388: https://wiki.guildwars.com/wiki/Mount_Qinkai only has the Luxon one, on the same ground.
 # Changed: 4 connections that have the wrong one of two maps on the same ground there. From the exits that the wiki names, and for
 # Command Post from its two exits in Gw.dat, of which only one can lead to Sunspear Sanctuary: 380 to 436, 406 to 399, 446 to 438, 220 to 256.
 # Also changed: the exit of The Undercity, 241, to Vizunah Square, 291. It had that to Wajjun Bazaar. The right one is a pair of two exits in
@@ -273,7 +274,6 @@
 386 -843 -25834 436 1694 8810
 387 263 -7115 371 12698 14814
 388 -7155 -7864 210 16816 22084
-388 -5478 13710 200 -8550 -10866
 389 -5478 13710 200 -8550 -10866
 390 -6919 -10560 201 16808 23451
 391 6056 13238 295 6056 13238
