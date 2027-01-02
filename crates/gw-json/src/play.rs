@@ -267,8 +267,9 @@ impl<'a> Run<'a> {
         else {
             return Ok(None);
         };
-        // Nobody knows which of its goals are reached, and there may be no way back to the first ones
-        if self.is_again && matches!(self.bot.actions[index].kind, ActionKind::Mission { .. }) {
+        // Nobody knows which goals of a mission are reached, and there may be no way back to the first ones, or to whom it talks first
+        let is_mission = |it: &Action| matches!(it.kind, ActionKind::Mission { .. });
+        if self.is_again && self.bot.actions[index..].iter().any(is_mission) {
             return Ok(None);
         }
         let party = self

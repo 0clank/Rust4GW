@@ -786,18 +786,25 @@ fn a_bot_in_a_campaign_gets_three_tries_too() {
     assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
 }
 
-/// In Nahpui Quarter the party is behind a portal by then, and there is no way back to the first goal.
+/// In Nahpui Quarter the party is behind a portal by then, and there is no way back to the first goal. In Raisu Palace the two whom the
+/// bot talks to before have gone ahead.
 #[test]
 fn a_mission_that_failed_begins_again_in_its_outpost() {
     let wait = r#"{"do": "mission", "here": "MOUNT_QINKAI",
         "goals": [{"name": "Nobody", "way": [[1500, 500]], "dead": [{"model": 999}]}]}"#;
-    let folder = Folder::new("mission-again", &[])
-        .and("0001_EotN_All_Mission", BY_BOT)
-        .and_mission(&[EXIT, wait]);
-    let sim = scenario(field()).start();
-    let error = play(&folder.bot(), &sim).error();
-    assert!(error.contains("took longer"), "{error}");
-    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+    let before = r#"{"do": "route", "points": [[1000, 500]], "here": "MOUNT_QINKAI"}"#;
+    for (name, actions) in [
+        ("again", [EXIT, wait].as_slice()),
+        ("again-before", &[EXIT, before, wait]),
+    ] {
+        let folder = Folder::new(&format!("mission-{name}"), &[])
+            .and("0001_EotN_All_Mission", BY_BOT)
+            .and_mission(actions);
+        let sim = scenario(field()).start();
+        let error = play(&folder.bot(), &sim).error();
+        assert!(error.contains("took longer"), "{error}");
+        assert_eq!(arrivals(&sim, FIELD).len(), 3, "{name}");
+    }
 }
 
 /// The bot says 5 minutes, and may take twice as long.
