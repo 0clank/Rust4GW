@@ -38,6 +38,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   "hero-builds": "helmet",
   collections: "stack",
   campaign: "book",
+  "campaign-simulator": "pull",
   foes: "skull",
   items: "bag",
   pets: "paw",

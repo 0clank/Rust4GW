@@ -54,6 +54,7 @@ export const NEEDS = {
   "hero-builds": ["start"],
   collections: ["maps"],
   campaign: ["maps", "story"],
+  "campaign-simulator": ["maps"],
   foes: ["maps", "foes", "items", "start"],
   items: ["maps", "foes", "items", "npcs"],
   pets: ["maps", "pets", "npcs"],

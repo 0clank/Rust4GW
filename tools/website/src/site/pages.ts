@@ -55,6 +55,7 @@ const ALL = [
       { key: "hero-builds", name: "Hero builds", what: "Builds for a single hero, to put on one of yours" },
       { key: "collections", name: "Collections", what: "Teams put together in lists, such as one for all of Cantha" },
       { key: "campaign", name: "Campaign", what: "Every main quest and mission, step by step" },
+      { key: "campaign-simulator", name: "Campaign simulator", what: "Watch a new character go through all of Factions, step by step" },
     ],
   },
   {

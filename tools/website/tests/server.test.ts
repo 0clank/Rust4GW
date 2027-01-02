@@ -74,6 +74,20 @@ onlyWithScripts("normal mode is asked for, and a program that does not know it h
   expect(await post("hard")).not.toContain("--film");
 });
 
+onlyWithScripts("a whole campaign is played with the settings of the page, and nothing else can be asked for", async () => {
+  const story = { profession: "monk", side: "luxon", mercenaries: true, quickHeroes: false, sideQuests: false, seed: 3 };
+  const post = async (more: object) => {
+    const body = JSON.stringify({ story: { ...story, ...more } });
+    return (await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, body })).text();
+  };
+  await program(`echo "$@"\nfor it in "$@"; do case "$it" in *teams.json) cat "$it";; esac; done`);
+  const told = await post({});
+  expect(told).toMatch(/^campaign Factions --json --profession monk --side luxon --seed 3 --teams \S+teams\.json --no-quick-heroes\n/);
+  expect(told).toContain("Mercenary");
+  expect(await post({ mercenaries: false })).not.toContain("--teams");
+  for (const more of [{ profession: "paragon" }, { side: "--json" }, { seed: -1 }, { sideQuests: "yes" }]) expect(await post(more)).toContain("error");
+});
+
 onlyWithScripts("each line of a simulation leaves at once", async () => {
   const go = join(home, "go");
   await program(`echo first\nwhile [ ! -e "${go}" ]; do sleep 0.01; done\necho second`);

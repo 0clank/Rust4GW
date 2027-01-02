@@ -29,6 +29,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` [comes with the website](#what-comes-with-the-website), and `/collections/k3x9mpq2a` is one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
+| `/campaign-simulator` | [Campaign simulator](#campaign-simulator): how a new character gets through all of Factions. `/campaign-simulator?class=monk&side=luxon` is that of a monk with the Luxons |
 | `/tours` | [Mission tours](#mission-tours): a short film in 3D for each mission, and `/tours/zen-daijun` is that of one |
 | `/recordings` | [Send in recordings](#recordings) of the game |
 | `/cinema` | [Fight cinema](#fight-cinema): simulated runs in 3D, played and drawn by the computer of the viewer |
@@ -169,6 +170,18 @@ from the wiki: `wiki_main_quest` and `wiki_quest_step` of `world/world.db`. Wher
 like any other route. The ones of `bots/missions` have the name of their mission. For those of `bots/campaign`, `trace.py`
 reads out of their dialogs which quests they play, and what is only on the way to one, such as a side quest. A test finds each one that is at no quest.
 A step for one class only is shown for this class.
+
+## Campaign simulator
+
+`/campaign-simulator` shows how a new character of any class gets through the whole story of Factions in the simulation, on either side
+(`src/campaign-simulator`): the level over the time, and for each step how long it took, what was learned and crafted, and where the party lost.
+
+- **What is there at once**: one story for each class on both sides, in `src/campaign-simulator/results`. `npm run campaign` plays them with
+  `target/release/mcp`, which takes about 12 minutes. Play them again after a change of `bots/campaign` or of the simulation.
+- **Any other**: without the mercenary heroes, with side quests or with other luck, the viewer plays it, as in the build editor. A browser loads
+  about 28 MB for it, the ground of all maps that the steps can lead to, and needs about three minutes and 600 MB of memory. Each step shows up as soon as it is done.
+- **The mercenary heroes** are in `mercenaries.json`, in the format of `conf/teams.json`.
+- **What is told** about a step comes from `mcp campaign --json`: [campaigns.md](../../docs/campaigns.md).
 
 ## Progress
 

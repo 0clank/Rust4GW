@@ -7,7 +7,7 @@ import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
 import { toNodeHandler } from "srvx/node";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { answerFile, filesForBrowser } from "../server/browser";
-import { playAll, playersFor, type Player } from "../src/build-editor/browser";
+import { playAll, playersFor, playOnce, type Player } from "../src/build-editor/browser";
 import type { Order, Told } from "../src/build-editor/player";
 import type { Line } from "../src/build-editor/runs";
 
@@ -101,6 +101,25 @@ test("only what the simulation reads can be asked for", async () => {
   for (const name of ["3/ground.db", "2/world.db", "logs/secret.json", "2 OR 1/ground.db", ""]) expect((await get(name)).status).toBe(404);
 });
 
+test("a whole campaign also gets its steps and what they play", async () => {
+  await write("bots/campaign/0320_Factions_All_Imperial Sanctum.json", "the step");
+  await write("bots/vanquishes/mount_qinkai.json", "the vanquish");
+  await write("world/campaigns/factions.json", "the quests");
+  const texts = (await (await get("campaign/texts.json")).json()) as Record<string, string>;
+  expect(Object.keys(texts).sort()).toEqual([
+    "bots/auto/auto_vanquish.json",
+    "bots/campaign/0320_Factions_All_Imperial Sanctum.json",
+    "bots/missions/factions/arborstone.json",
+    "bots/missions/factions/zen_daijun.json",
+    "bots/vanquishes/mount_qinkai.json",
+    "skills/builds/tank.json",
+    "skills/monk.json",
+    "world/campaigns/factions.json",
+    "world/missions/zen_daijun.json",
+  ]);
+  expect((await get("campaign/secret.json")).status).toBe(404);
+});
+
 test("without the program for the browser it says how to build it, and a new one is sent", async () => {
   const missing = await get("simulation.wasm");
   expect(missing.status).toBe(503);
@@ -179,6 +198,17 @@ test("a run that fails is told, and the others are still played", async () => {
   await playAll({ players: 2, orders: [["1"], ["2"], ["3"]], equipment }, (line) => heard.push(line), new AbortController().signal, make);
   expect(heard.map((it) => it.is)).toEqual(["run", "run", "failed"]);
   expect(heard.at(-1)).toEqual({ is: "failed", error: "out of memory" });
+});
+
+test("a whole campaign is told line by line, and says why it could not be played", async () => {
+  const { all, make } = players((seed) => [{ line: lineOf("step", seed) }, { line: "" }, { error: seed === "1" ? null : "out of memory" }]);
+  const heard: string[] = [];
+  const play = (seed: string, signal = new AbortController().signal) => playOnce(equipment, [seed], (line) => heard.push(line), signal, make);
+  await play("1");
+  expect(heard).toEqual([lineOf("step", "1")]);
+  await expect(play("2")).rejects.toThrow("out of memory");
+  await expect(play("3", AbortSignal.abort())).rejects.toThrow();
+  expect(all.map((it) => it.isGone)).toEqual([true, true, true]);
 });
 
 test("stop ends all players in the middle of their runs", async () => {

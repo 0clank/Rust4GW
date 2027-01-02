@@ -165,10 +165,16 @@ export async function simulate(
   hear: (line: Line) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  const wanted = { map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team), bot, film };
+  await askServer(wanted, (line) => hear(JSON.parse(line) as Line), signal);
+}
+
+/** Lets the server of the page play something: server/simulate.ts */
+export async function askServer(wanted: object, hear: (line: string) => void, signal: AbortSignal): Promise<void> {
   const answer = await fetch("/simulate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ map: team.farm ?? team.map, mode: team.mode, runs, seed, party: game.partyFile(team), bot, film }),
+    body: JSON.stringify(wanted),
     signal,
   });
   if (!answer.body) throw new Error("The simulation gave no answer.");
@@ -178,7 +184,7 @@ export async function simulate(
     const { done, value } = await reader.read();
     const lines = (left + (value ?? "")).split("\n");
     left = done ? "" : lines.pop()!;
-    for (const line of lines.filter((it) => it.trim() !== "")) hear(JSON.parse(line) as Line);
+    for (const line of lines.filter((it) => it.trim() !== "")) hear(line);
     if (done) return;
   }
 }

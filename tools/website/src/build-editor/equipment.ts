@@ -14,8 +14,14 @@ export const BOT_FILE = "bot.json";
 
 /** What was read before, for as long as the server says that it is still the same. */
 const kept = new Map<string, { tag: string; version: string | null; made: Promise<unknown> }>();
-/** Which simulation they belong to. Only one is kept, because each takes more than 100 MB. */
+/** Which simulation they belong to, or `STORY`. Only one is kept, because each takes more than 100 MB. */
 let keptOf: string | null = null;
+const STORY = "campaign";
+
+function keepOnly(of: string | null) {
+  if (keptOf !== of) kept.clear();
+  keptOf = of;
+}
 
 /** The server says why as plain text. What stands before it, such as a proxy, sends a page or nothing. */
 async function whyNot(answer: Response, name: string): Promise<string> {
@@ -27,11 +33,13 @@ interface Loading {
   signal: AbortSignal;
   from: string;
   frozen: string | null;
+  /** Like `keptOf`. */
+  of: string | null;
   /** What the server says about each file. */
   versions: Set<string | null>;
 }
 
-async function load<T>(name: string, make: (answer: Response) => Promise<T>, { signal, from, frozen, versions }: Loading): Promise<T> {
+async function load<T>(name: string, make: (answer: Response) => Promise<T>, { signal, from, frozen, of, versions }: Loading): Promise<T> {
   const known = kept.get(name);
   if (known && frozen !== null) {
     versions.add(known.version);
@@ -47,7 +55,7 @@ async function load<T>(name: string, make: (answer: Response) => Promise<T>, { s
     return known.made as Promise<T>;
   }
   const made = make(answer);
-  if (keptOf === frozen) kept.set(name, { tag, version, made });
+  if (keptOf === of) kept.set(name, { tag, version, made });
   made.catch(() => kept.delete(name));
   return made;
 }
@@ -73,9 +81,8 @@ interface Besides {
 export async function equip(map: number, parties: object[], signal: AbortSignal, { bot, others = [], from = "", frozen = null }: Besides = {}): Promise<Equipped> {
   // Always in the same order, so that the server makes the files of the same maps only once
   const maps = [...new Set([map, ...others])].sort((a, b) => a - b).join("-");
-  const loading: Loading = { signal, from, frozen, versions: new Set() };
-  if (keptOf !== frozen) kept.clear();
-  keptOf = frozen;
+  const loading: Loading = { signal, from, frozen, of: frozen, versions: new Set() };
+  keepOnly(frozen);
   const [program, world, ground, props, texts] = await Promise.all([
     load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), loading),
     load("world.db", bytesOf, loading),
@@ -98,6 +105,25 @@ export async function equip(map: number, parties: object[], signal: AbortSignal,
   };
   const [version] = loading.versions;
   return { equipment, version: loading.versions.size === 1 ? (version ?? null) : null };
+}
+
+/** Mercenary heroes for a whole campaign: src/campaign-simulator/mercenaries.json */
+export const TEAMS_FILE = "teams.json";
+
+/** What a whole campaign needs: the ground of all its maps. */
+export async function equipStory(teams: object, signal: AbortSignal): Promise<Equipment> {
+  const loading: Loading = { signal, from: "", frozen: null, of: STORY, versions: new Set() };
+  keepOnly(STORY);
+  const [program, world, ground, props, texts] = await Promise.all([
+    load("simulation.wasm", (answer) => WebAssembly.compileStreaming(answer), loading),
+    load("campaign/world.db", bytesOf, loading),
+    load("campaign/ground.db", bytesOf, loading),
+    load("campaign/props.db", bytesOf, loading),
+    load("campaign/texts.json", async (answer) => (await answer.json()) as Record<string, string>, loading),
+  ]);
+  const words = new TextEncoder();
+  const read = Object.entries({ ...texts, [TEAMS_FILE]: JSON.stringify(teams) }).map(([path, text]) => [path, words.encode(text)]);
+  return { program, files: { ...Object.fromEntries(read), "world/world.db": world, "world/ground.db": ground, "world/props.db": props } };
 }
 
 /** `party` is the place of the team among those that `equip` got. */

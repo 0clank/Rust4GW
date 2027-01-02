@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as BeginnerPathRouteImport } from './routes/beginner-path'
 import { Route as BuildEditorRouteImport } from './routes/build-editor'
+import { Route as CampaignSimulatorRouteImport } from './routes/campaign-simulator'
 import { Route as FactsDotjsonRouteImport } from './routes/facts[.]json'
 import { Route as FarmFinderRouteImport } from './routes/farm-finder'
 import { Route as GroundDotdbRouteImport } from './routes/ground[.]db'
@@ -81,6 +82,11 @@ const BeginnerPathRoute = BeginnerPathRouteImport.update({
 const BuildEditorRoute = BuildEditorRouteImport.update({
   id: '/build-editor',
   path: '/build-editor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CampaignSimulatorRoute = CampaignSimulatorRouteImport.update({
+  id: '/campaign-simulator',
+  path: '/campaign-simulator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FactsDotjsonRoute = FactsDotjsonRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
+  '/campaign-simulator': typeof CampaignSimulatorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
   '/ground.db': typeof GroundDotdbRoute
@@ -400,6 +407,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
+  '/campaign-simulator': typeof CampaignSimulatorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
   '/ground.db': typeof GroundDotdbRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/beginner-path': typeof BeginnerPathRoute
   '/build-editor': typeof BuildEditorRoute
+  '/campaign-simulator': typeof CampaignSimulatorRoute
   '/facts.json': typeof FactsDotjsonRoute
   '/farm-finder': typeof FarmFinderRoute
   '/ground.db': typeof GroundDotdbRoute
@@ -513,6 +522,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/beginner-path'
     | '/build-editor'
+    | '/campaign-simulator'
     | '/facts.json'
     | '/farm-finder'
     | '/ground.db'
@@ -568,6 +578,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/beginner-path'
     | '/build-editor'
+    | '/campaign-simulator'
     | '/facts.json'
     | '/farm-finder'
     | '/ground.db'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/beginner-path'
     | '/build-editor'
+    | '/campaign-simulator'
     | '/facts.json'
     | '/farm-finder'
     | '/ground.db'
@@ -679,6 +691,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   BeginnerPathRoute: typeof BeginnerPathRoute
   BuildEditorRoute: typeof BuildEditorRoute
+  CampaignSimulatorRoute: typeof CampaignSimulatorRoute
   FactsDotjsonRoute: typeof FactsDotjsonRoute
   FarmFinderRoute: typeof FarmFinderRoute
   GroundDotdbRoute: typeof GroundDotdbRoute
@@ -758,6 +771,13 @@ declare module '@tanstack/react-router' {
       path: '/build-editor'
       fullPath: '/build-editor'
       preLoaderRoute: typeof BuildEditorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/campaign-simulator': {
+      id: '/campaign-simulator'
+      path: '/campaign-simulator'
+      fullPath: '/campaign-simulator'
+      preLoaderRoute: typeof CampaignSimulatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/facts.json': {
@@ -1111,6 +1131,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   BeginnerPathRoute: BeginnerPathRoute,
   BuildEditorRoute: BuildEditorRoute,
+  CampaignSimulatorRoute: CampaignSimulatorRoute,
   FactsDotjsonRoute: FactsDotjsonRoute,
   FarmFinderRoute: FarmFinderRoute,
   GroundDotdbRoute: GroundDotdbRoute,

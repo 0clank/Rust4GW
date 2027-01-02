@@ -1,0 +1,26 @@
+{
+ "team_8": {
+  "load_all_builds": true,
+  "hero_1": "Mercenary Hero 1",
+  "load_hero_1_build": true,
+  "hero_1_build": "OQhCAswDNIHM9MdDBc6FoIA",
+  "hero_2": "Mercenary Hero 2",
+  "load_hero_2_build": true,
+  "hero_2_build": "OQNCAswzJIHM9MdDBc6FANC",
+  "hero_3": "Mercenary Hero 3",
+  "load_hero_3_build": true,
+  "hero_3_build": "OQNCAswzJIHM9MdDBc6FANC",
+  "hero_4": "Mercenary Hero 4",
+  "load_hero_4_build": true,
+  "hero_4_build": "OAljUwGpZS8Y7Y1YVVUBKgbh4B",
+  "hero_5": "Mercenary Hero 5",
+  "load_hero_5_build": true,
+  "hero_5_build": "OAhjQkGZIP3hhmwrqKNncDzqH",
+  "hero_6": "Mercenary Hero 6",
+  "load_hero_6_build": true,
+  "hero_6_build": "OAOiAyk8gNtePuwJ00ZicbJ",
+  "hero_7": "Mercenary Hero 7",
+  "load_hero_7_build": true,
+  "hero_7_build": "OAOjEyiM5QXTeTMTUOSTTOcijT"
+ }
+}

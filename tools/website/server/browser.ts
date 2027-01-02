@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import initSqlJs, { type Database } from "sql.js";
+import { run } from "../src/build-editor/program.ts";
 import { UNPACKED } from "../src/site/download.ts";
 
 /** All of them are below this address. */
@@ -18,6 +19,11 @@ export const programForBrowser = (home: string) => join(home, "target/wasm32-was
 const MISSIONS = "world/missions";
 /** The bot for maps that are no missions is in there, and the rules by which skills are used. */
 const OTHER_TEXTS = ["bots/auto", "skills"];
+/** For a whole campaign, as crates/gw-simulate/src/campaign reads it. Its steps name bots for missions and vanquishes. */
+const TEXTS_OF_CAMPAIGNS = ["bots/campaign", "bots/missions", "bots/vanquishes", "world/campaigns"];
+/** The files for it have this in front of their names. Only Factions can be simulated. */
+const CAMPAIGN = "campaign/";
+const FACTIONS = "Factions";
 const FARMS = "bots/farms";
 /** Only bots that begin with it can be simulated: crates/gw-simulate/src/farms.rs. */
 const OF_SIMULATED = '"leave_outpost"';
@@ -65,15 +71,21 @@ async function smaller(path: string, ...changes: string[]): Promise<Packed> {
   return packed("application/vnd.sqlite3", bytes);
 }
 
-/** Bots, missions and rules for skills, by their path in the repository. */
-export async function readTexts(home: string): Promise<Record<string, string>> {
+/** All files of these folders, by their path in the repository. */
+async function textsIn(home: string, folders: readonly string[]): Promise<Record<string, string>> {
   const texts: Record<string, string> = {};
-  const add = async (path: string) => (texts[path] = await readFile(join(home, path), "utf8"));
-  for (const folder of [MISSIONS, FARMS, ...OTHER_TEXTS]) {
+  for (const folder of folders) {
     const all = await readdir(join(home, folder), { recursive: true });
-    const files = all.filter((it) => it.endsWith(".json"));
-    await Promise.all(files.map((it) => add(`${folder}/${it.replaceAll("\\", "/")}`)));
+    const paths = all.filter((it) => it.endsWith(".json")).map((it) => `${folder}/${it.replaceAll("\\", "/")}`);
+    await Promise.all(paths.map(async (path) => (texts[path] = await readFile(join(home, path), "utf8"))));
   }
+  return texts;
+}
+
+/** Bots, missions and rules for skills. */
+export async function readTexts(home: string): Promise<Record<string, string>> {
+  const texts = await textsIn(home, [MISSIONS, FARMS, ...OTHER_TEXTS]);
+  const add = async (path: string) => (texts[path] = await readFile(join(home, path), "utf8"));
   for (const [path, text] of Object.entries(texts)) {
     if (path.startsWith(FARMS) && !text.includes(OF_SIMULATED)) delete texts[path];
   }
@@ -81,6 +93,18 @@ export async function readTexts(home: string): Promise<Record<string, string>> {
   const missions = Object.keys(texts).filter((it) => it.startsWith(MISSIONS));
   await Promise.all(missions.map((it) => add((JSON.parse(texts[it]!) as { bot: string }).bot)));
   return texts;
+}
+
+const textsOfCampaigns = (home: string) => textsIn(home, [MISSIONS, ...OTHER_TEXTS, ...TEXTS_OF_CAMPAIGNS]);
+
+/** The IDs of all maps that the party of a campaign can get to, from the program for the browsers. */
+async function mapsOfCampaign(home: string): Promise<number[]> {
+  const program = await WebAssembly.compile(await readFile(programForBrowser(home)));
+  const texts = Object.entries(await textsOfCampaigns(home)).map(([path, text]) => [path, Buffer.from(text)]);
+  let maps: number[] = [];
+  const error = await run({ program, files: Object.fromEntries(texts) }, ["campaign-maps", FACTIONS], (line) => (maps = JSON.parse(line) as number[]));
+  if (error !== null) throw new Error(error);
+  return maps;
 }
 
 /** The files by their names, or `null` if there is none with this name. `maps` gives the IDs of those that can be played. */
@@ -98,15 +122,34 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
     }
     return known.file;
   };
+  /** `world.db` with the recorded ground of only these maps. */
+  const facts = (maps: readonly number[]) => smaller(world("world.db"), ...RECORDED_GROUND.map((table) => `DELETE FROM ${table} WHERE map NOT IN (${maps.join(",")})`));
+  /** The ground of these maps, or what stands on it. */
+  const land = async (maps: readonly number[], of: string) => {
+    const placesIn = (table: string) => `SELECT landscape FROM ${table} WHERE map IN (${maps.join(",")})`;
+    const places = `${placesIn("map_place")} UNION ${placesIn("mission_ground")}`;
+    if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${places})`);
+    const landscapes = await withCopy(world("ground.db"), (db) => (db.exec(places)[0]?.values ?? []).map(([it]) => Number(it)));
+    return smaller(world("props.db"), `DELETE FROM props WHERE landscape NOT IN (${landscapes.join(",")})`);
+  };
+  const ofCampaign = async (name: string): Promise<Packed | null> => {
+    if (name === "texts.json") return packed("application/json", Buffer.from(JSON.stringify(await textsOfCampaigns(home))));
+    const [, of] = /^(world|ground|props)\.db$/.exec(name) ?? [];
+    if (!of) return null;
+    return keep(CAMPAIGN + name, [programForBrowser(home), world("world.db"), world("ground.db"), world("props.db")], async () => {
+      const maps = await mapsOfCampaign(home);
+      return of === "world" ? facts(maps) : land(maps, of);
+    });
+  };
   return async (name) => {
+    if (name.startsWith(CAMPAIGN)) return ofCampaign(name.slice(CAMPAIGN.length));
     if (name === "simulation.wasm") {
       return keep(name, [programForBrowser(home)], async () => packed("application/wasm", await readFile(programForBrowser(home))));
     }
     if (name === "texts.json") return packed("application/json", Buffer.from(JSON.stringify(await readTexts(home))));
     if (name === "world.db") {
-      const known = (await maps()).join(",");
-      const changes = RECORDED_GROUND.map((table) => `DELETE FROM ${table} WHERE map NOT IN (${known})`);
-      return keep(`${name} with ${known}`, [world(name)], () => smaller(world(name), ...changes));
+      const known = await maps();
+      return keep(`${name} with ${known.join(",")}`, [world(name)], () => facts(known));
     }
     const [, list = "", of] = /^(\d{1,6}(?:-\d{1,6})*)\/(ground|props)\.db$/.exec(name) ?? [];
     const wanted = list.split("-").map(Number);
@@ -121,13 +164,7 @@ export function filesForBrowser(home: string, maps: () => Promise<number[]>): (n
       const others = [...kept.keys()].filter((it) => it !== name && it.split("/")[0]!.includes("-"));
       for (const old of others.slice(0, Math.max(0, others.length + 1 - MOST_KEPT))) kept.delete(old);
     }
-    return keep(name, [world("ground.db"), world("props.db")], async () => {
-      const placesIn = (table: string) => `SELECT landscape FROM ${table} WHERE map IN (${wanted.join(",")})`;
-      const places = `${placesIn("map_place")} UNION ${placesIn("mission_ground")}`;
-      if (of === "ground") return smaller(world("ground.db"), `DELETE FROM landscape WHERE file NOT IN (${places})`);
-      const landscapes = await withCopy(world("ground.db"), (db) => (db.exec(places)[0]?.values ?? []).map(([it]) => Number(it)));
-      return smaller(world("props.db"), `DELETE FROM props WHERE landscape NOT IN (${landscapes.join(",")})`);
-    });
+    return keep(name, [world("ground.db"), world("props.db")], () => land(wanted, of!));
   };
 }
 

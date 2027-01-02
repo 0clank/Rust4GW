@@ -1,0 +1,75 @@
+.campaign-simulator { display: grid; grid-template-columns: 300px minmax(0, 860px); justify-content: center; align-items: start; gap: 14px; padding: 14px; }
+
+.told-settings { position: sticky; top: 14px; display: grid; gap: 10px; padding-bottom: 12px; }
+.told-settings .head { min-height: 42px; }
+.told-settings h1 { font-size: 17px; }
+.told-settings > :not(.head) { margin: 0 12px; }
+.told-settings > p { color: var(--soft); }
+.told-settings > .wrong { color: var(--bad); }
+.told-play { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.told-play button { justify-content: center; min-height: 32px; }
+
+.told-story { display: grid; gap: 14px; min-width: 0; }
+.told-story .head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; font-size: 15px; }
+.told-story .head { min-height: 38px; padding: 0 12px; }
+.told-story .head small { flex: none; }
+
+.told-sums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 12px; }
+.told-sums dt { color: var(--soft); }
+.told-sums dd { font-size: 20px; font-weight: 600; }
+.told-party { padding: 10px 12px; border-top: 1px solid var(--line); }
+.told-party b { font-weight: 400; color: var(--soft); }
+
+.told-levels { position: relative; min-height: 190px; margin: 0 12px 10px; }
+.told-levels figcaption { color: var(--soft); }
+.told-levels svg { display: block; width: 100%; touch-action: pan-y; }
+.told-levels path { fill: none; stroke: var(--line); }
+.told-levels .chapter path { stroke: var(--field); stroke-dasharray: 2 3; }
+.told-levels .line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.told-levels text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.told-levels .level text { text-anchor: end; }
+.told-levels .time { text-anchor: middle; }
+.told-levels .cross path { stroke: var(--soft); }
+.told-levels .cross circle { fill: var(--accent); stroke: var(--pane); stroke-width: 2; }
+.told-levels .read { position: absolute; top: 46px; max-width: 220px; padding: 6px 10px; background: var(--raised); border: 1px solid var(--field); border-radius: 3px; pointer-events: none; }
+.told-levels .read[data-side="right"] { translate: 12px 0; }
+.told-levels .read[data-side="left"] { translate: calc(-100% - 12px) 0; }
+.told-levels .read span { display: block; color: var(--soft); }
+
+.told-steps > ol > li + li { border-top: 1px solid var(--thin); }
+.told-steps :is(summary, li > div) { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 12px; }
+.told-steps summary { cursor: pointer; }
+.told-steps summary::-webkit-details-marker { display: none; }
+.told-steps summary:hover { background: var(--raised); }
+.told-steps details[open] > summary { background: var(--chosen); }
+.told-steps b { flex: 1; min-width: 0; font-weight: 500; }
+.told-steps span > svg { display: block; color: var(--soft); }
+.told-steps i { color: var(--soft); font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
+.told-steps summary i:last-child { min-width: 54px; }
+.told-steps em { font-style: normal; white-space: nowrap; }
+.told-steps .is-later b { color: var(--soft); font-weight: 400; }
+.told-steps .is-next { box-shadow: inset 3px 0 0 var(--accent); }
+.told-steps details > p { padding: 8px 12px; max-width: 75ch; }
+.told-steps .told-left-out { padding: 9px 12px; color: var(--soft); border-top: 1px solid var(--thin); }
+.told-steps details > ol { display: grid; gap: 4px; padding: 10px 12px 4px 38px; }
+.told-steps details > ol > li { display: flex; gap: 12px; }
+.told-steps details > :is(.quiet, .wrong, .told-party) { padding-left: 38px; }
+.told-steps .told-party { padding-top: 0; padding-bottom: 12px; border: 0; }
+.told-steps time { flex: none; width: 54px; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .campaign-simulator { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 30px; }
+  .campaign-simulator .pane { border-radius: 0; }
+  .told-settings { position: static; }
+  .told-settings select, .told-play button { min-height: 44px; }
+  .told-settings .check { min-height: 32px; align-items: center; }
+  .told-steps :is(summary, li > div) { min-height: 44px; }
+}
+
+@media (max-width: 560px) {
+  .told-sums { grid-template-columns: repeat(2, 1fr); }
+  .told-steps details > :is(ol, .quiet, .wrong, .told-party) { padding-left: 12px; }
+  .told-steps summary { flex-wrap: wrap; row-gap: 0; }
+  .told-steps summary b { flex-basis: 50%; }
+  .told-steps summary em { order: 1; flex-basis: 100%; padding-left: 26px; }
+}

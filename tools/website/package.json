@@ -12,6 +12,7 @@
     "measure": "vite build --ssr scripts/measure/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
     "beginner": "vite build --ssr scripts/beginner/play.ts --outDir dist-scripts --logLevel warn && node dist-scripts/play.js",
     "nick": "vite build --ssr scripts/nick/play.ts --outDir dist-scripts/nick --logLevel warn && node dist-scripts/nick/play.js",
+    "campaign": "vite build --ssr scripts/campaign/play.ts --outDir dist-scripts/campaign --logLevel warn && node dist-scripts/campaign/play.js",
     "puzzles": "vite build --ssr scripts/puzzles/play.ts --outDir dist-scripts/puzzles --logLevel warn && node dist-scripts/puzzles/play.js",
     "presets": "vite build --ssr scripts/pvx/main.ts --outDir dist-scripts && node dist-scripts/main.js",
     "migration": "drizzle-kit generate",

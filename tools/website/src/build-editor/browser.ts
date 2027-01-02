@@ -73,6 +73,24 @@ export async function playAll(
   else if (end) hear(end);
 }
 
+/** Plays one thing after the other, and hands over each line as it is. Throws if it could not be played. */
+export async function playOnce(equipment: Equipment, order: Order, hear: (line: string) => void, signal: AbortSignal, make: () => Player = newPlayer): Promise<void> {
+  const player = make();
+  try {
+    const error = await new Promise<string | null>((done, fail) => {
+      if (signal.aborted) fail(signal.reason as Error);
+      signal.addEventListener("abort", () => fail(signal.reason as Error), { once: true });
+      player.onerror = (event) => fail(new Error(event.message || "The browser could not start it."));
+      player.onmessage = ({ data }: MessageEvent<Told>) => ("line" in data ? data.line.trim() !== "" && hear(data.line) : done(data.error));
+      player.postMessage(equipment);
+      player.postMessage(order);
+    });
+    if (error !== null) throw new Error(error);
+  } finally {
+    player.terminate();
+  }
+}
+
 /** How many of so many runs play at the same time on this device. */
 export const isPhone = () => matchMedia("(pointer: coarse)").matches;
 export const playersHere = (runs: number) => playersFor(runs, navigator.hardwareConcurrency || 2, isPhone());

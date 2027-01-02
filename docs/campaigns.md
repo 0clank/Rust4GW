@@ -24,7 +24,7 @@ It prints one line for each step: how long it took in the game, where the charac
 | `--talks` | also everything that the bot says, how far the quests came, and who stood around the player when it died |
 | `--json` | a line of JSON for each step, for a program |
 
-The website shows such a story step by step and lets a browser play one: [Campaign bot](../tools/website/README.md#campaign-bot). It reads the lines
+The website shows such a story step by step and lets a browser play one: [Campaign simulator](../tools/website/README.md#campaign-simulator). It reads the lines
 of `--json`, which `crates/gw-simulate/src/campaign/told.rs` writes:
 
 - `{"is": "story", "steps": [[10, "Monastery Overlook", "quest"], …]}` comes first. A step is a `quest`, a `mission`, `gear`, `heroes` or `points`.

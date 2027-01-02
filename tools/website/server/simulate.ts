@@ -7,6 +7,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable } from "node:stream";
+import { TEAMS_FILE } from "../src/build-editor/equipment.ts";
+import mercenaries from "../src/campaign-simulator/mercenaries.json";
+import { BEGINNERS, orderFor, SIDES, type Wanted as Story } from "../src/campaign-simulator/story.ts";
 
 export const MOST_RUNS = 20;
 const LARGEST = 1_000_000;
@@ -29,6 +32,21 @@ interface Wanted {
   bot: object | null;
   /** Also tells where everybody was all the time: src/cinema */
   film: boolean;
+}
+
+/** Whoever plays a whole campaign: src/campaign-simulator */
+function readStory(body: string): Story | null {
+  try {
+    const { story } = JSON.parse(body) as { story?: Partial<Record<keyof Story, unknown>> };
+    if (typeof story !== "object" || story === null) return null;
+    const { profession, side, mercenaries, quickHeroes, sideQuests, seed } = story;
+    const isOn = (it: unknown): it is boolean => typeof it === "boolean";
+    if (!BEGINNERS.some((it) => it === profession) || !SIDES.some((it) => it === side)) return null;
+    if (!isOn(mercenaries) || !isOn(quickHeroes) || !isOn(sideQuests) || !Number.isInteger(seed) || Number(seed) < 0 || Number(seed) > 2 ** 31) return null;
+    return { ...(story as Story) };
+  } catch {
+    return null;
+  }
 }
 
 function read(body: string): Wanted | null {
@@ -66,7 +84,9 @@ function isOwn(request: Request): boolean {
 export async function simulate(home: string, request: Request): Promise<Response> {
   const refuse = (status: number, why: string) => Response.json({ is: "failed", error: why }, { status });
   if (request.method !== "POST" || !isOwn(request)) return refuse(403, "Only the website itself can start simulations.");
-  const wanted = read(await bodyOf(request));
+  const body = await bodyOf(request);
+  const story = readStory(body);
+  const wanted = story ?? read(body);
   if (!wanted) return refuse(400, "This cannot be simulated.");
   const program = programIn(home);
   if (!existsSync(program)) return refuse(503, `The simulation is not built yet. Run "${BUILD}" in the folder of Rust4GW.`);
@@ -76,43 +96,60 @@ export async function simulate(home: string, request: Request): Promise<Response
   const left = new AbortController();
   answer.on("close", () => left.abort());
   answer.on("error", () => left.abort());
-  void play(home, program, wanted, answer, left.signal).then(
+  const makes = "map" in wanted ? orderIn(wanted) : orderOf(wanted);
+  void play(home, program, makes, answer, left.signal).then(
     (error) => answer.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`),
     (error: unknown) => answer.destroy(error as Error),
   );
-  const body = Readable.toWeb(answer) as ReadableStream<Uint8Array>;
-  return new Response(body, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
+  const lines = Readable.toWeb(answer) as ReadableStream<Uint8Array>;
+  return new Response(lines, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
 }
 
+/** What the program is told, with the files that it reads. */
+interface Order {
+  files: Record<string, object>;
+  order: (pathOf: (name: string) => string) => string[];
+  /** Stands in what the program says about itself if it is new enough. */
+  knows: string;
+}
+
+function orderIn({ map, mode, runs, seed, party, bot, film }: Wanted): Order {
+  const [PARTY, BOT] = ["party.json", "bot.json"];
+  return {
+    files: { [PARTY]: party, ...(bot ? { [BOT]: bot } : {}) },
+    order: (pathOf) => [
+      ...["simulate", String(map), "--party", pathOf(PARTY), "--runs", String(runs), "--seed", String(seed), "--json"],
+      ...(mode === "normal" ? ["--normal"] : []),
+      ...(bot ? ["--bot", pathOf(BOT)] : []),
+      ...(film ? ["--film"] : []),
+    ],
+    knows: film ? "[--film]" : "[--normal]",
+  };
+}
+
+const orderOf = (story: Story): Order => ({
+  files: story.mercenaries ? { [TEAMS_FILE]: mercenaries } : {},
+  order: (pathOf) => orderFor(story, pathOf(TEAMS_FILE)),
+  knows: "[--teams",
+});
+
 /** Why it failed, or `null`. */
-async function play(
-  home: string,
-  program: string,
-  { map, mode, runs, seed, party, bot, film }: Wanted,
-  answer: PassThrough,
-  left: AbortSignal,
-): Promise<string | null> {
+async function play(home: string, program: string, { files, order, knows }: Order, answer: PassThrough, left: AbortSignal): Promise<string | null> {
   const folder = await mkdtemp(join(tmpdir(), "website-"));
+  const pathOf = (name: string) => join(folder, name);
   try {
-    const file = join(folder, "party.json");
-    await writeFile(file, JSON.stringify(party));
-    const botFile = join(folder, "bot.json");
-    if (bot) await writeFile(botFile, JSON.stringify(bot));
+    for (const [name, content] of Object.entries(files)) await writeFile(pathOf(name), JSON.stringify(content));
     if (left.aborted) return null;
     return await new Promise((done) => {
-      const options = ["--party", file, "--runs", String(runs), "--seed", String(seed), "--json"];
-      if (mode === "normal") options.push("--normal");
-      if (bot) options.push("--bot", botFile);
-      if (film) options.push("--film");
       const how = { cwd: home, windowsHide: true, signal: left, timeout: LONGEST };
-      const played = spawn(program, ["simulate", String(map), ...options], how);
+      const played = spawn(program, order(pathOf), how);
       let errors = "";
       played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-MOST_WORDS)));
       played.stdout.pipe(answer, { end: false });
       played.on("error", (error) => done(error.message));
       played.on("close", (code, signal) => {
         // Older ones do not know the options, and say how to use them. Or they do not know what the file of a mission has
-        const knowsAll = errors.includes(film ? "[--film]" : "[--normal]");
+        const knowsAll = errors.includes(knows);
         const isOld = (errors.includes("mcp simulate MAP") && !knowsAll) || /world.missions.*unknown field/.test(errors);
         const why = isOld ? `The simulation is too old. Run "${BUILD}" in the folder of Rust4GW.` : errors.replace(/^Error: /, "");
         const silent = signal ? "The simulation took too long and was stopped." : "The simulation stopped without a word.";
