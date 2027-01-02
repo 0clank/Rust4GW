@@ -248,7 +248,7 @@ impl HubView {
                 "quick-heroes",
                 "Get Ogden, Vekk, Gwen and M.O.X.",
                 "A trip from Kaineng Center to the Eye of the North once the character has level 10. They fill your team before \
-                 henchmen do.",
+                 henchmen do, and so do the heroes of the Eye of the North story.",
                 now.quick_heroes,
                 |growing| growing.quick_heroes ^= true,
             ),
