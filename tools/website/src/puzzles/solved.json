@@ -1,46 +1,46 @@
 {
  "no-elites": {
-  "seconds": 37.6,
+  "seconds": 31,
   "deaths": 0.2
  },
  "four-skills": {
-  "seconds": 52.2,
-  "deaths": 0.4
+  "seconds": 63.4,
+  "deaths": 0.8
  },
  "no-healers": {
-  "seconds": 28.4,
+  "seconds": 31.4,
   "deaths": 0
  },
  "two-friends": {
-  "seconds": 39,
+  "seconds": 37.6,
   "deaths": 0.2
  },
  "eight-professions": {
-  "seconds": 95.4,
+  "seconds": 72.2,
   "deaths": 0
  },
  "only-warriors": {
-  "seconds": 38.6,
-  "deaths": 0.6
+  "seconds": 37.4,
+  "deaths": 2.6
  },
  "no-mesmers": {
-  "seconds": 46.2,
-  "deaths": 0.2
+  "seconds": 50.2,
+  "deaths": 0
  },
  "each-skill-once": {
-  "seconds": 47.8,
+  "seconds": 46.4,
   "deaths": 0
  },
  "alone": {
-  "seconds": 173,
-  "deaths": 0.2
- },
- "shiro-with-three-heroes": {
-  "seconds": 86.4,
+  "seconds": 207.4,
   "deaths": 0
  },
+ "shiro-with-three-heroes": {
+  "seconds": 95,
+  "deaths": 0.4
+ },
  "kuunavang-without-monks": {
-  "seconds": 257.8,
+  "seconds": 476.8,
   "deaths": 0
  }
 }
