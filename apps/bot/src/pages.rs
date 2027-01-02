@@ -878,8 +878,6 @@ fn category_of(bot: &BotFile) -> String {
 fn about(bot: &BotFile) -> Div {
     let mut facts = vec![category_of(bot)];
     facts.extend(bot.start.as_ref().map(|start| format!("starts in {start}")));
-    let steps = bot.campaign.as_ref().map(|campaign| campaign.steps.len());
-    facts.extend(steps.map(|steps| format!("{steps} steps")));
     facts.extend(bot.duration.map(|duration| match duration.as_secs() / 60 {
         0 => "less than a minute per run".into(),
         minutes => format!("about {minutes} min per run"),
