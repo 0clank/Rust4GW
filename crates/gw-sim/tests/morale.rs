@@ -323,3 +323,57 @@ fn a_foe_that_others_killed_gives_no_experience_and_no_items() {
     assert!(agents.iter().any(|it| it.kind == AgentKind::Item));
     assert_eq!(sim.experience().unwrap(), 100);
 }
+
+/// https://wiki.guildwars.com/wiki/Blessing_of_the_Luxons
+#[test]
+fn a_blessing_gives_faction_points_for_each_foe_from_level_20_on() {
+    let most = 10_000;
+    let factions = |luxon| Factions {
+        luxon,
+        luxon_max: most,
+        kurzick_max: most,
+        ..Factions::default()
+    };
+    // Blessing of the Luxons in hard mode and in normal mode
+    for (is_hard, blessing, each, boss) in [(true, 1_946, 20, 250), (false, 1_947, 10, 125)] {
+        let foes = (0..15).map(|number| weak(3_000.0 + 10.0 * number as f32, 20));
+        let boss_at = |x| weak(x, 24).boss();
+        let map = foes.fold(field(), Map::foe);
+        let scenario = Scenario::new(map.foe(weak(3_000.0, 19)).foe(boss_at(3_200.0)));
+        let scenario = scenario.player(somebody()).factions(factions(100));
+        let sim = match is_hard {
+            true => scenario.hard_mode().start(),
+            false => scenario.start(),
+        };
+        let luxon = |sim: &Sim| sim.factions().unwrap().luxon;
+        let first = sim.world(|world| world.foes()[0].id);
+        sim.world(|world| world.kill(first));
+        wait(&sim, 2_000);
+        assert_eq!(luxon(&sim), 100, "without a blessing");
+        sim.world(|world| world.give_effect(SkillId(blessing), ms(600_000)));
+        // The boss is the 16th one
+        kill_foes(&sim);
+        assert_eq!(luxon(&sim), 100 + 14 * each + boss);
+        assert_eq!(sim.factions().unwrap().kurzick, 0);
+    }
+    // Two before the boss are too few for all of it
+    let foes = [
+        weak(3_000.0, 20),
+        weak(3_010.0, 20),
+        weak(3_020.0, 24).boss(),
+    ];
+    let sim = Scenario::new(foes.into_iter().fold(field(), Map::foe))
+        .player(somebody())
+        .factions(factions(9_960))
+        .start();
+    sim.world(|world| world.give_effect(SkillId(1_947), ms(600_000)));
+    sim.world(|world| {
+        let first = world.foes()[0].id;
+        world.kill(first);
+    });
+    wait(&sim, 2_000);
+    assert_eq!(sim.factions().unwrap().luxon, 9_970);
+    kill_foes(&sim);
+    // 10 more, and 30 for the boss, but no more than the most
+    assert_eq!(sim.factions().unwrap().luxon, most);
+}

@@ -3372,6 +3372,9 @@ impl World {
             self.worsen_morale(index);
             self.becomes_ghost(index);
             self.share_experience(index);
+            if is_first_death {
+                self.earn_faction(index);
+            }
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             self.rises_later(index);

@@ -488,6 +488,8 @@ pub struct World {
     awake_shrines: Vec<usize>,
     defeated: bool,
     factions: Factions,
+    /// Foes on this map that gave faction points.
+    faction_kills: u32,
     experience: u32,
     title_points: Vec<(TitleId, u32)>,
     deeds: world_map::Deeds,
@@ -817,6 +819,10 @@ impl World {
         self.ping = ping;
     }
 
+    pub fn factions(&self) -> Factions {
+        self.factions
+    }
+
     pub fn set_factions(&mut self, factions: Factions) {
         self.factions = factions;
     }
@@ -1014,6 +1020,7 @@ impl World {
             awake_shrines: Vec::new(),
             defeated: false,
             factions: scenario.factions,
+            faction_kills: 0,
             experience: scenario.experience,
             title_points: scenario.titles,
             deeds: scenario.deeds,
@@ -1251,6 +1258,7 @@ impl World {
         let id = self.map.id;
         self.map.loaded = true;
         self.arrived_at = self.now;
+        self.faction_kills = 0;
         self.trodden.clear();
         self.falls_next.clear();
         self.is_blocked = false;

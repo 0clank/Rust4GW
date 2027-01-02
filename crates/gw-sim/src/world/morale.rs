@@ -254,6 +254,41 @@ impl World {
         }
     }
 
+    /// The player gets faction points for a dead foe while it has the blessing of a priest.
+    // https://wiki.guildwars.com/wiki/Blessing_of_the_Kurzicks and .../Blessing_of_the_Luxons
+    pub(super) fn earn_faction(&mut self, foe: usize) {
+        let unit = &self.units[foe];
+        let is_real = unit.is_foe() && unit.spirit.is_none() && unit.minion.is_none();
+        if !is_real || unit.agent.level < 20 {
+            return;
+        }
+        let is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
+        self.faction_kills += 1;
+        let (each, boss) = match self.hard_mode {
+            true => (20, 250),
+            false => (10, 125),
+        };
+        let earned = match is_boss {
+            true => boss.min(each * self.faction_kills),
+            false => each,
+        };
+        let player = &self.units[0];
+        let is_blessed = |by: [u32; 2]| {
+            let mut effects = player.effects.iter();
+            effects.any(|effect| by.contains(&effect.skill.0))
+        };
+        let of = (is_blessed(KURZICK_BLESSING), is_blessed(LUXON_BLESSING));
+        let all = &mut self.factions;
+        for (is_blessed, points, most) in [
+            (of.0, &mut all.kurzick, all.kurzick_max),
+            (of.1, &mut all.luxon, all.luxon_max),
+        ] {
+            if is_blessed {
+                *points = (*points + earned).min(most.max(*points));
+            }
+        }
+    }
+
     /// As much experience as for the last dead foe.
     pub(super) fn earn_again(&mut self, index: usize) {
         let points = self.units[index].toll.last_earned;
@@ -279,6 +314,11 @@ impl World {
         }
     }
 }
+
+/// Blessing of the Kurzicks and of the Luxons, each in hard mode and in normal mode.
+// GWA2_ID_Skills.au3, and the numbers of the skills in the game
+const KURZICK_BLESSING: [u32; 2] = [593, 912];
+const LUXON_BLESSING: [u32; 2] = [1946, 1947];
 
 /// What one of `members` gets for a foe.
 // https://wiki.guildwars.com/wiki/Experience and https://guildwars.fandom.com/wiki/Experience
