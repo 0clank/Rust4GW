@@ -109,6 +109,11 @@ impl Town {
         (position(self.basic), position(self.rare))
     }
 
+    /// The rank that somebody needs for the weapons that are made here.
+    pub fn rank_for_weapons(&self) -> u32 {
+        self.weapons.needs
+    }
+
     /// The sets of armor for a profession. The headpiece raises `main`.
     pub fn armor(&self, profession: Profession, main: Option<AttributeId>) -> Vec<Offer> {
         let sets = of(&self.armor, profession);

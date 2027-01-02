@@ -5,8 +5,9 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gw_api::orders::call_all_back;
+use gw_api::quests::{QuestStep, quest_of};
 use gw_api::travel::Districts;
-use gw_core::{Error, Event, Instance, MapId, Result, Session};
+use gw_core::{Answer, Error, Event, Instance, MapId, QuestId, Result, Session};
 use gw_engine::Ended;
 
 use super::party::PartyPlan;
@@ -97,12 +98,13 @@ impl<'a> StepPlayer<'a> {
         }
         let mut attempt = 1;
         loop {
-            let error = match self.attempt(step, &mut from, save) {
+            let is_last = attempt == ATTEMPTS;
+            let error = match self.attempt(step, &mut from, is_last, save) {
                 Ok(played) => return Ok(played),
                 Err(error) if is_end(&error) => return Err(error),
                 Err(error) => error,
             };
-            if attempt == ATTEMPTS || self.stage.is_cancelled() {
+            if is_last || self.stage.is_cancelled() {
                 return Err(error);
             }
             attempt += 1;
@@ -121,6 +123,7 @@ impl<'a> StepPlayer<'a> {
         &mut self,
         step: &Written,
         from: &mut Option<Checkpoint>,
+        is_last: bool,
         save: &dyn Fn(Checkpoint),
     ) -> Result<Played> {
         let session = self.stage.session;
@@ -128,7 +131,7 @@ impl<'a> StepPlayer<'a> {
         // A blessing on the way says nothing about the quest
         let has_to_work = |it: &Action| matches!(it.kind, ActionKind::Talk { .. }) && !it.optional;
         let first_talk = step.actions.iter().position(has_to_work);
-        let mut index = match self.begin(step, *from) {
+        let mut index = match self.begin(step, *from, is_last) {
             Ok(index) => index,
             Err(error) if is_end(&error) => return Err(error),
             // A side quest in another part of the world is not worth stopping for
@@ -218,6 +221,8 @@ impl<'a> StepPlayer<'a> {
                 self.stage.forget_map();
                 let is_town = now.instance == Instance::Outpost && now.id != HALL_OF_MONUMENTS;
                 if is_town && index < count {
+                    // The quests so far may have taught skills, and given levels
+                    self.team.load_own_build(session)?;
                     let reached = Checkpoint {
                         action: index,
                         map: now.id,
@@ -231,16 +236,18 @@ impl<'a> StepPlayer<'a> {
     }
 
     /// Goes to where the step starts, and gives the index of the first action: after the last outpost it got to, or the one
-    /// made for the area in which the player is.
+    /// made for the area in which the player is. After many defeats some foes are dead, and the party goes on with the rest. Only for
+    /// the last try it goes back to the outpost, where it loses its death penalty and meets all of them again.
     // CampaignStory.au3: CampaignStoryBegin
-    fn begin(&mut self, step: &Written, from: Option<Checkpoint>) -> Result<usize> {
+    fn begin(&mut self, step: &Written, from: Option<Checkpoint>, is_last: bool) -> Result<usize> {
         let session = self.stage.session;
         let from = from.filter(|from| from.action < step.actions.len());
         let first = from.map_or(0, |from| from.action);
         let map = self.stage.loaded_map()?;
         let is_here = |action: &Action| action.here == Some(map.id);
         let here = (first..step.actions.len()).find(|index| is_here(&step.actions[*index]));
-        if let Some(index) = here.filter(|_| map.instance == Instance::Explorable)
+        if let Some(index) = here.filter(|_| map.instance == Instance::Explorable && !is_last)
+            && self.has_begun(&step.actions, index)?
             && self.is_alive_here()?
         {
             let name = map_name(map.id);
@@ -253,6 +260,24 @@ impl<'a> StepPlayer<'a> {
         self.stage
             .arrive_at(from.map_or(step.start, |from| from.map))?;
         Ok(first)
+    }
+
+    /// The player can be in the area of a later action because the step before ended there. A step that takes quests first has only come
+    /// that far if one of those that it is about from there on is in the log.
+    // Not in CampaignStoryBegin
+    fn has_begun(&self, actions: &[Action], index: usize) -> Result<bool> {
+        let (before, rest) = actions.split_at(index);
+        let mut taken = before.iter().flat_map(quests_in);
+        if !taken.any(|(_, what)| what == QuestStep::Take) {
+            return Ok(true);
+        }
+        let mut quests = rest.iter().flat_map(quests_in).peekable();
+        if quests.peek().is_none() {
+            return Ok(true);
+        }
+        let session = self.stage.session;
+        let log = self.stage.read("the quest log", || session.quest_log())?;
+        Ok(quests.any(|(id, _)| log.iter().any(|it| it.id == id)))
     }
 
     /// Waits to be revived first. False if the player ends up somewhere else, or stays dead.
@@ -270,6 +295,18 @@ impl<'a> StepPlayer<'a> {
             }
         }
     }
+}
+
+/// What a talk does with which quests.
+fn quests_in(action: &Action) -> impl Iterator<Item = (QuestId, QuestStep)> + '_ {
+    let dialogs = match &action.kind {
+        ActionKind::Talk { dialogs, .. } => dialogs.as_slice(),
+        _ => &[],
+    };
+    dialogs.iter().filter_map(|answer| match answer {
+        Answer::Id(id) => quest_of(*id),
+        _ => None,
+    })
 }
 
 /// The next action that leads to another map, if that is the one where the player is now. Any later one would leave out a

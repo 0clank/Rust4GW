@@ -15,7 +15,7 @@ use gw_data::maps::without_festival;
 use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
-use super::stage::{Stage, StepStage, TalkKey};
+use super::stage::{Stage, TalkKey};
 use super::{map_name, step_name};
 use crate::format::{Action, ActionKind, Expect, Fight};
 
@@ -32,6 +32,8 @@ impl Stage<'_> {
     // CampaignStory.au3: CampaignStoryTalk
     pub fn talk(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
+        // The same talk is about less when the step is played again
+        let whole = self.key(action)?;
         let shortened = self.without_what_is_done(action)?;
         let action = shortened.as_ref().unwrap_or(action);
         if let ActionKind::Talk { dialogs, .. } = &action.kind
@@ -60,7 +62,7 @@ impl Stage<'_> {
         let take_overs = session.take_overs();
         match self.walker()?.talk(session, &talk)? {
             Talked::Done => {
-                self.remember(key);
+                self.remember([Some(key), whole]);
                 return Ok(Ended::Done);
             }
             Talked::MapChanged => return Ok(Ended::MapChanged),
@@ -73,8 +75,11 @@ impl Stage<'_> {
         if talk.expect == Some(gw_engine::Expect::Bundle) {
             return Err(in_vain);
         }
-        let was_had = |step: &StepStage| step.talked.contains(&key);
-        if self.step.as_ref().is_some_and(was_had) {
+        let is_known = |key: &TalkKey| {
+            let step = self.step.as_ref();
+            step.is_some_and(|step| step.talked.contains(key))
+        };
+        if is_known(&key) || whole.as_ref().is_some_and(is_known) {
             session.info("This talk was already done, going on");
             return Ok(Ended::Done);
         }
@@ -84,7 +89,7 @@ impl Stage<'_> {
         }
         match self.look_for_quest(action)? {
             Talked::Done => {
-                self.remember(key);
+                self.remember([Some(key), whole]);
                 Ok(Ended::Done)
             }
             Talked::MapChanged => Ok(Ended::MapChanged),
@@ -174,9 +179,9 @@ impl Stage<'_> {
         Ok(false)
     }
 
-    fn remember(&mut self, key: TalkKey) {
+    fn remember(&mut self, keys: [Option<TalkKey>; 2]) {
         if let Some(step) = &mut self.step {
-            step.talked.insert(key);
+            step.talked.extend(keys.into_iter().flatten());
         }
     }
 

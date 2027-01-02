@@ -119,6 +119,10 @@ impl<'a> Stage<'a> {
             walker.set_rules(self.skill_rules.clone());
             if let Some(places) = self.known_foes.get(&map.id) {
                 walker.set_known_foes(places.clone());
+                // The story goes on without them
+                if self.step.is_some() {
+                    walker.go_around_known_foes();
+                }
             }
             if let Some(looter) = self.looter.take() {
                 walker.set_looter(looter);

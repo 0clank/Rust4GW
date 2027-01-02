@@ -14,6 +14,7 @@ use gw_core::*;
 use gw_json::classes::Classes;
 use gw_json::teams::Teams;
 use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
+use gw_sim::quest::{Person, Reward, Task};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_CAVALON, ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
@@ -448,6 +449,68 @@ fn a_talk_that_was_had_already_does_not_stop_a_step_that_starts_over() {
 }
 
 #[test]
+fn a_talk_about_two_quests_that_are_both_over_does_not_stop_a_step_that_starts_over() {
+    // GWA2_ID_Quests.au3: ID_QUEST_JOURNEY_TO_THE_MASTER and ID_QUEST_THE_ROAD_LESS_TRAVELED
+    let (earlier, quest) = (QuestId(341), QuestId(342));
+    let person = |map, name: &str| Person {
+        map,
+        name: name.to_owned(),
+    };
+    let task = |id, from, to, place| Task {
+        id,
+        name: format!("Quest {}", id.0),
+        from,
+        needs: vec![],
+        teaches: vec![],
+        parts: vec![],
+        to: (to, vec![place]),
+        gives: Reward::default(),
+    };
+    let (togo, pe_wan) = (|| person(GATE, "Togo"), || person(FIELD, "Pe Wan"));
+    let (here, there) = (at(1_500.0, 500.0), at(1_000.0, 900.0));
+    let first = r#"{"do": "talk", "at": [1500, 500], "dialogs": [{"reward": "JOURNEY_TO_THE_MASTER"}, {"take": "THE_ROAD_LESS_TRAVELED"}]}"#;
+    let second =
+        r#"{"do": "talk", "at": [1000, 900], "dialogs": [{"reward": "THE_ROAD_LESS_TRAVELED"}]}"#;
+    let way = r#"{"do": "run", "points": [[2000, 900], [900, 100]]}"#;
+    let folder = Folder::new(
+        "both",
+        &[("0001_Factions_All_First", &[first, EXIT, second, way])],
+    );
+    let sim = Scenario::new(gate().npc(Npc::at(here.x, here.y).name("Togo")))
+        .map(field().npc(Npc::at(there.x, there.y).name("Pe Wan")))
+        .player(Character::new().professions(Profession::Mesmer, None))
+        .quest(task(earlier, togo(), togo(), (GATE, here)))
+        .quest(task(quest, togo(), pe_wan(), (FIELD, there)))
+        .start();
+    sim.world(|world| {
+        world.begin_quest(earlier);
+        // An empty log says nothing
+        world.take_quest(QuestId(5));
+        // The first try ends behind the second talk
+        world.after(ms(30_000), |world| {
+            assert_eq!(world.quests(), [QuestId(5)]);
+            world.kill_party();
+            world.after(ms(3_000), |world| world.change_map(GATE));
+        });
+    });
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 2, "the first try has to fail");
+}
+
+#[test]
+fn only_the_last_try_goes_back_to_the_outpost_from_the_field() {
+    // The foes that are dead by then stay dead, but a party that always loses needs to begin anew
+    let here = r#"{"do": "route", "points": [[1500, 500]], "here": "MOUNT_QINKAI"}"#;
+    let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
+    let folder = Folder::new("back", &[("0001_EotN_All_First", &[EXIT, here, nobody])]);
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    assert!(played.error().contains("action 3 (talk)"));
+    assert_eq!(played.numbers(), [1, 2, 3, 2, 3, 1, 2, 3]);
+}
+
+#[test]
 fn begins_with_the_action_for_the_area_where_the_player_is() {
     let here = r#"{"do": "route", "points": [[1500, 500]], "here": "MOUNT_QINKAI"}"#;
     let folder = Folder::new("here", &[("0001_EotN_All_First", &[EXIT, here, BACK])]);
@@ -458,6 +521,43 @@ fn begins_with_the_action_for_the_area_where_the_player_is() {
     let played = play(&folder.bot(), &sim);
     assert_eq!(played.result, Ok(()));
     assert_eq!(played.numbers(), [2, 3]);
+}
+
+/// The step before ended in the area where this one ends as well.
+#[test]
+fn a_step_whose_quests_are_not_taken_yet_begins_at_its_start() {
+    // GWA2_ID_Quests.au3: ID_QUEST_JOURNEY_TO_THE_MASTER
+    let quest = QuestId(341);
+    let take =
+        r#"{"do": "talk", "at": [1500, 500], "dialogs": [{"take": "JOURNEY_TO_THE_MASTER"}]}"#;
+    let reward = r#"{"do": "talk", "at": [1000, 900], "dialogs": [{"reward": "JOURNEY_TO_THE_MASTER"}], "here": "MOUNT_QINKAI"}"#;
+    let togo = Npc::at(1_500.0, 500.0)
+        .answer(DialogId(0x80_0000 | quest.0 << 8 | 1), move |world| {
+            world.take_quest(quest)
+        });
+    let pe_wan = Npc::at(1_000.0, 900.0)
+        .answer(DialogId(0x80_0000 | quest.0 << 8 | 7), move |world| {
+            world.end_quest(quest)
+        });
+    for (has, actions) in [(false, vec![1, 2, 3]), (true, vec![3])] {
+        let folder = Folder::new(
+            "begun",
+            &[("0001_Factions_All_First", &[take, EXIT, reward])],
+        );
+        let sim = Scenario::new(field().npc(pe_wan.clone()))
+            .map(gate().npc(togo.clone()))
+            .map(town())
+            .player(Character::new().professions(Profession::Mesmer, None))
+            .start();
+        sim.world(|world| {
+            world.take_quest(QuestId(5));
+            if has {
+                world.take_quest(quest);
+            }
+        });
+        let played = play(&folder.bot(), &sim);
+        assert_eq!((played.result.clone(), played.numbers()), (Ok(()), actions));
+    }
 }
 
 #[test]
@@ -1297,6 +1397,27 @@ fn a_trainer_sells_what_the_build_needs_and_the_character_plays_it() {
     assert_eq!(session.gold().unwrap().carried, 500);
     let build = session.build(Member::Player).unwrap();
     assert_eq!(build.skills, [None; 8]);
+}
+
+#[test]
+fn a_skill_that_a_quest_teaches_is_played_from_the_next_outpost_on() {
+    let folder = Folder::new(
+        "taught",
+        &[("0001_Factions_All_First", &[EXIT, BACK, ROUTE])],
+    );
+    let sim = Scenario::new(gate())
+        .map(town())
+        .map(field())
+        .player(warrior(10, 45))
+        .skill_book([SEVER_ARTERY], 0, 0)
+        .start();
+    sim.world(|world| {
+        world.after(ms(16_000), |world| world.learn(GASH));
+    });
+    assert_eq!(play(&grows(&folder, |_| {}), &sim).result, Ok(()));
+    assert!(arrivals(&sim, FIELD)[0] < ms(16_000) && arrivals(&sim, TOWN)[0] > ms(16_000));
+    let build = play_session(&sim).build(Member::Player).unwrap();
+    assert!(build.skills.contains(&Some(GASH)), "{build:?}");
 }
 
 /// Shing Jea Monastery with its traders and two crafters, where they stand in the game.
