@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "M.O.X",
+	"note": "M.O.X. joins characters from level 10 on, if the account has all three campaigns",
+	"only_with": "quick_heroes",
+	"level": 10,
+	"gives_heroes": ["MOX"],
+	"start": "KAINENG_CENTER_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [3243, -4911], "map": 240},
+		{"do": "talk", "note": "M.O.X.", "at": [-5803, 18951], "dialogs": ["0x85"], "optional": true}
+	]
+}

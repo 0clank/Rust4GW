@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use crate::format::{Content, Step, StepPlay, Written};
+use crate::format::{Content, Extra, Step, StepPlay, Written};
 use crate::mistake::{Lines, Mistake};
 use reader::{Fields, Node, Reader};
 
@@ -125,6 +125,18 @@ fn content(r: &mut Reader, root: Node) -> Option<Content> {
 fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     let name = r.maybe(&mut fields, "name", Reader::text);
     let note = r.maybe(&mut fields, "note", Reader::text);
+    let only_with = r.maybe(&mut fields, "only_with", |r, node| {
+        let all = [
+            ("side_quests", Extra::SideQuests),
+            ("mercenaries", Extra::Mercenaries),
+            ("quick_heroes", Extra::QuickHeroes),
+        ];
+        r.one_of(node, &all)
+    });
+    let level = r.maybe(&mut fields, "level", |r, node| r.small(node, 1, 20));
+    let gives_heroes = r.maybe(&mut fields, "gives_heroes", |r, node| {
+        r.some(node, Reader::hero_name)
+    });
     let play = if let Some(node) = fields.take("bot") {
         r.bot_file(node).map(StepPlay::Bot)
     } else if let Some(node) = fields.take("by_hand") {
@@ -132,6 +144,8 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     } else if let Some(node) = fields.take("as_second_class") {
         let index = r.whole(node, 1, u32::MAX);
         index.map(StepPlay::AsSecondClass)
+    } else if let Some(node) = fields.take("of_campaign") {
+        of_campaign(r, node)
     } else {
         written(r, &mut fields).map(StepPlay::Written)
     };
@@ -139,7 +153,21 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     Some(Step {
         name,
         note,
+        only_with,
+        level: level.unwrap_or(0),
+        gives_heroes: gives_heroes.unwrap_or_default(),
         play: play?,
+    })
+}
+
+fn of_campaign(r: &mut Reader, node: Node) -> Option<StepPlay> {
+    let mut fields = r.object(node)?;
+    let name = r.need(&mut fields, "name", Reader::text);
+    let last = r.need(&mut fields, "last", |r, node| r.whole(node, 1, u32::MAX));
+    r.finish(fields);
+    Some(StepPlay::OfCampaign {
+        name: name?,
+        last: last?,
     })
 }
 

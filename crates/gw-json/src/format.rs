@@ -62,7 +62,22 @@ pub struct Bot {
 pub struct Step {
     pub name: Option<String>,
     pub note: Option<String>,
+    /// The step is left out unless the user wants these.
+    pub only_with: Option<Extra>,
+    /// A character below this level leaves it out.
+    pub level: u8,
+    /// All that the step is for: it is left out if the character has them already.
+    pub gives_heroes: Vec<&'static Hero>,
     pub play: StepPlay,
+}
+
+/// What a campaign can do besides its story.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Extra {
+    SideQuests,
+    Mercenaries,
+    /// Heroes that do not take long to get.
+    QuickHeroes,
 }
 
 /// How a campaign step is played.
@@ -75,6 +90,12 @@ pub enum StepPlay {
     ByHand(Vec<String>),
     /// What a character of the second profession plays at this index of the campaign, for a character that has none yet.
     AsSecondClass(u32),
+    /// The steps of another campaign, from where the character is in it to this index. They are no part of the story: if they fail,
+    /// it goes on without them.
+    OfCampaign {
+        name: String,
+        last: u32,
+    },
 }
 
 /// What a step does itself.

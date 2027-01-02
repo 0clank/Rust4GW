@@ -12,6 +12,7 @@ use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::classes::Classes;
+use gw_json::teams::Teams;
 use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
 use gw_sim::*;
 
@@ -1044,6 +1045,139 @@ fn the_second_profession_is_chosen_once_and_after_the_quests_of_its_headmaster()
         (Ok(()), vec![1, 1])
     );
     assert_eq!(answers(&sim), before);
+}
+
+/// Plays the campaign of a growing character, as far as the step behind this one.
+fn grows(folder: &Folder, change: impl Fn(&mut Classes)) -> CampaignBot {
+    let mut classes = Classes::default();
+    change(&mut classes);
+    let mut choices = folder.choices();
+    choices.user.classes = Some(Arc::new(classes));
+    folder.bot_with(choices)
+}
+
+// GWA2_ID_Heroes.au3
+const GWEN: HeroId = HeroId(24);
+const MERCENARY: HeroId = HeroId(28);
+
+#[test]
+fn steps_besides_the_story_are_for_who_wants_and_needs_them() {
+    let fields =
+        |key: &str| format!(r#"{key}, "start": "ASPENWOOD_GATE_LUXON", "actions": [{EXIT}]"#);
+    let side: fn(&mut Classes) = |classes| classes.side_quests = true;
+    let no_heroes: fn(&mut Classes) = |classes| classes.quick_heroes = false;
+    let nothing: fn(&mut Classes) = |_| {};
+    let quick = r#""only_with": "quick_heroes", "level": 10, "gives_heroes": ["Gwen"]"#;
+    for (name, key, change, level, has_gwen, enters) in [
+        (
+            "rush",
+            r#""only_with": "side_quests""#,
+            nothing,
+            20,
+            false,
+            0,
+        ),
+        ("side", r#""only_with": "side_quests""#, side, 1, false, 1),
+        ("quick", quick, nothing, 10, false, 1),
+        ("too-low", quick, nothing, 9, false, 0),
+        ("has-them", quick, nothing, 10, true, 0),
+        ("no-heroes", quick, no_heroes, 10, false, 0),
+    ] {
+        let folder = Folder::new(
+            &format!("extra-{name}"),
+            &[("0002_Factions_All_Next", &[ROUTE])],
+        )
+        .and("0001_Factions_All_Extra", &fields(key));
+        // Without any hero, the game could also have none to tell yet
+        let mut scenario = Scenario::new(gate())
+            .map(field())
+            .player(warrior(level, 10))
+            .available(HeroId(6), warrior(20, 200));
+        if has_gwen {
+            scenario = scenario.available(GWEN, Character::new());
+        }
+        let sim = scenario.start();
+        assert_eq!(play(&grows(&folder, change), &sim).result, Ok(()), "{name}");
+        assert_eq!(arrivals(&sim, FIELD).len(), enters, "{name}");
+        let progress = folder.progress().read(WHO, "Factions").unwrap();
+        assert!(progress.is_done(&folder.step("0002_Factions_All_Next")));
+    }
+}
+
+#[test]
+fn a_part_of_another_campaign_is_played_with_its_own_progress_and_never_ends_the_story() {
+    // Quests::MISSING_DAUGHTER, as in the other tests of talks
+    let (quest, answer) = (QuestId(0x33E), DialogId(0x83_3E01));
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"], "optional": true}"#;
+    let first = format!(
+        r#""start": "ASPENWOOD_GATE_LUXON", "opens": "CAVALON", "actions": [{talk}, {EXIT}, {BACK}]"#
+    );
+    let folder = Folder::new(
+        "part",
+        &[
+            ("0002_Part_All_Second", &[EXIT]),
+            ("0003_Part_All_Not for the story", &[ROUTE]),
+            ("0012_Factions_All_Next", &[ROUTE]),
+        ],
+    )
+    .and("0001_Part_All_First", &first)
+    .and(
+        "0011_Factions_All_Heroes",
+        r#""of_campaign": {"name": "Part", "last": 2}"#,
+    );
+    let start = |campaign| folder.progress().read(WHO, campaign).unwrap().start();
+    let sim = |gate: Map| {
+        Scenario::new(gate)
+            .map(town())
+            .map(field())
+            .locked(TOWN)
+            .player(warrior(20, 200))
+            .start()
+    };
+    // Nobody gives the quest
+    let without = sim(gate());
+    assert_eq!(play(&grows(&folder, |_| {}), &without).result, Ok(()));
+    assert_eq!(arrivals(&without, FIELD).len(), 0);
+    assert_eq!((start("Part"), start("Factions")), (0, 0));
+
+    folder.progress().clear(WHO, "Factions").unwrap();
+    let npc = Npc::at(1_500.0, 500.0).answer(answer, move |world| world.take_quest(quest));
+    let with = sim(gate().npc(npc));
+    assert_eq!(play(&grows(&folder, |_| {}), &with).result, Ok(()));
+    assert_eq!(arrivals(&with, FIELD).len(), 2);
+    assert_eq!((start("Part"), start("Factions")), (3, 0));
+}
+
+#[test]
+fn a_growing_character_takes_along_the_heroes_that_it_has() {
+    let text = r#"{"team_4": {"hero_1": "Mercenary Hero 1", "hero_2": "Koss"}}"#;
+    let folder = Folder::new("own-heroes", &[("0001_Factions_All_First", &[EXIT])]);
+    let bot = |mercenaries, quick_heroes| {
+        let mut choices = folder.choices();
+        choices.user.teams = Teams::read(text).unwrap();
+        let mut classes = Classes::default();
+        (classes.mercenaries, classes.quick_heroes) = (mercenaries, quick_heroes);
+        choices.user.classes = Some(Arc::new(classes));
+        folder.bot_with(choices)
+    };
+    for (mercenaries, quick_heroes, expected) in [
+        (true, true, vec![MERCENARY, GWEN]),
+        (false, true, vec![GWEN]),
+        (true, false, vec![MERCENARY]),
+    ] {
+        let sim = Scenario::new(gate().party_limit(4))
+            .map(field())
+            .player(warrior(20, 200))
+            .available(MERCENARY, warrior(20, 200))
+            .available(GWEN, warrior(20, 200))
+            .start();
+        assert_eq!(play(&bot(mercenaries, quick_heroes), &sim).result, Ok(()));
+        let party = sim.party().unwrap();
+        let heroes: Vec<_> = party.heroes.iter().map(|hero| hero.hero).collect();
+        assert_eq!(heroes, expected);
+        // The game would take its time to say that Koss does not come
+        assert_eq!(count(&sim, |c| *c == Command::AddHero(HeroId(6))), 0);
+    }
 }
 
 fn play_session(sim: &Sim) -> Session<'_> {

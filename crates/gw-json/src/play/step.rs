@@ -67,6 +67,11 @@ impl<'a> StepPlayer<'a> {
         self.stage.unlock(outpost)
     }
 
+    /// `None` if the game does not say.
+    pub fn has_unlocked(&self, outpost: MapId) -> Result<Option<bool>> {
+        self.stage.has_unlocked(outpost)
+    }
+
     /// Something else has played in between.
     pub fn forget_map(&mut self) {
         self.stage.forget_map();

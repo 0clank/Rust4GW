@@ -218,7 +218,10 @@ fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
     match read_file(path, UNIX_EPOCH).unwrap().content {
         Content::Step(step) => match step.play {
             StepPlay::Written(step) => Some((step.start, step.actions)),
-            StepPlay::Bot(_) | StepPlay::ByHand(_) | StepPlay::AsSecondClass(_) => None,
+            StepPlay::Bot(_)
+            | StepPlay::ByHand(_)
+            | StepPlay::AsSecondClass(_)
+            | StepPlay::OfCampaign { .. } => None,
         },
         Content::Bot(bot) => match bot.play {
             Play::Actions(actions) => Some((bot.start?, actions)),

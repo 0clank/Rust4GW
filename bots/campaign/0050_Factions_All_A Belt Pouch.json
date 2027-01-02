@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "A Belt Pouch",
 	"note": "Side quest, gives a belt pouch",
+	"only_with": "side_quests",
 	"start": "SHING_JEA_MONASTERY_DEFAULT",
 	"optional": true,
 	"actions": [

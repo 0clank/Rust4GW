@@ -1,0 +1,11 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Mercenary Heroes",
+	"note": "Hayate lets the mercenary heroes of the account come along",
+	"only_with": "mercenaries",
+	"start": "KAINENG_CENTER_DEFAULT",
+	"actions": [
+		{"do": "talk", "note": "Hayate, Mercenary Registrar", "at": [1462, -5085], "dialogs": ["0x800004"], "optional": true}
+	]
+}

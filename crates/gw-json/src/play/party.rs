@@ -12,6 +12,7 @@ use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Sessi
 use gw_engine::gather;
 
 use super::{READ_LIMIT, read};
+use crate::campaign::own_heroes;
 use crate::classes::Classes;
 use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
 use crate::teams::Teams;
@@ -27,6 +28,10 @@ const HENCHMEN: [Profession; 7] = [
     Profession::Mesmer,
     Profession::Warrior,
 ];
+
+/// They join any character that has been to the Hall of Monuments, and M.O.X. one that meets him outside of a port. The healer first.
+// https://wiki.guildwars.com/wiki/Hero
+const QUICK_HEROES: [&str; 4] = ["OGDEN", "GWEN", "VEKK", "MOX"];
 
 /// What a bot file and the user say about the party.
 #[derive(Clone, Debug, Default)]
@@ -376,19 +381,27 @@ impl PartyPlan {
         if let Some(size) = self.party.size {
             limit = limit.min(usize::from(size));
         }
-        let Some(team) = self.teams.for_party(limit) else {
-            if self.henchmen {
-                return hire(session, limit, &HENCHMEN).map(|_| ());
-            }
+        let team = self.teams.for_party(limit);
+        if team.is_none() && !self.henchmen {
             session.warn("You have no team of your own yet: the party stays as it is");
             return Ok(());
-        };
+        }
         if with_build {
             self.load_build_of_user(session, limit)?;
         }
-        let (mut plans, problems) = team.plans();
-        for problem in problems {
-            session.warn(format!("Your team for {}: {problem}", team.size()));
+        let mut plans = Vec::new();
+        if let Some(team) = team {
+            let (of_team, problems) = team.plans();
+            for problem in problems {
+                session.warn(format!("Your team for {}: {problem}", team.size()));
+            }
+            plans = of_team;
+        }
+        if let Some(classes) = &self.classes {
+            change_heroes(&mut plans, classes, own_heroes(session)?.as_deref());
+        }
+        if team.is_none() && plans.is_empty() && self.party.needs.is_empty() {
+            return hire(session, limit, &HENCHMEN).map(|_| ());
         }
         self.make_room_for_needed(&mut plans, limit.saturating_sub(1));
         // What is missing was said already
@@ -396,6 +409,33 @@ impl PartyPlan {
             true => set_up_party(session, &plans, limit, &HENCHMEN).map(|_| ()),
             false => set_up_heroes(session, &plans).map(|_| ()),
         }
+    }
+}
+
+/// The heroes that a character of a campaign takes along, of those in the user's team and those that it gets on the way. Without
+/// a list of its `own` ones, each is tried.
+fn change_heroes(plans: &mut Vec<HeroPlan>, classes: &Classes, own: Option<&[HeroId]>) {
+    let is_mercenary =
+        |hero: &HeroId| gw_data::heroes::by_id(*hero).is_some_and(gw_data::Hero::is_mercenary);
+    if !classes.mercenaries {
+        plans.retain_mut(|plan| {
+            plan.heroes.retain(|hero| !is_mercenary(hero));
+            !plan.heroes.is_empty()
+        });
+    }
+    let Some(own) = own else {
+        return;
+    };
+    // The game takes seconds for each that does not come
+    plans.retain(|plan| plan.heroes.iter().any(|hero| own.contains(hero)));
+    if classes.quick_heroes {
+        let quick = QUICK_HEROES.iter().filter_map(|name| {
+            let hero = gw_data::heroes::by_name(name)?.id;
+            let is_planned = plans.iter().any(|plan| plan.heroes.contains(&hero));
+            (own.contains(&hero) && !is_planned).then(|| HeroPlan::new(hero))
+        });
+        let quick: Vec<_> = quick.collect();
+        plans.extend(quick);
     }
 }
 

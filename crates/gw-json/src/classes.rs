@@ -9,6 +9,8 @@ use gw_core::{AttributeId, Build, Profession, SkillBook, SkillId};
 use gw_data::{SKILLS, skills};
 use serde::Deserialize;
 
+use crate::format::Extra;
+
 /// The classes, and what the user has chosen about them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Classes {
@@ -25,6 +27,12 @@ pub struct Classes {
     pub crafts_weapons: bool,
     /// The most gold for that in one town, with the materials.
     pub gear_gold: u32,
+    /// Quests that the story does not need.
+    pub side_quests: bool,
+    /// Other characters of the account come along, if they are in the user's team.
+    pub mercenaries: bool,
+    /// The character gets heroes that do not take long, and takes them along.
+    pub quick_heroes: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +96,9 @@ impl Default for Classes {
             crafts_armor: true,
             crafts_weapons: true,
             gear_gold: GEAR_GOLD,
+            side_quests: false,
+            mercenaries: true,
+            quick_heroes: true,
         }
     }
 }
@@ -127,6 +138,14 @@ fn plan(name: &str, text: &PlanText) -> Option<ClassPlan> {
 impl Classes {
     fn plan(&self, profession: Profession) -> Option<&ClassPlan> {
         self.plans.iter().find(|plan| plan.profession == profession)
+    }
+
+    pub(crate) fn wants(&self, extra: Extra) -> bool {
+        match extra {
+            Extra::SideQuests => self.side_quests,
+            Extra::Mercenaries => self.mercenaries,
+            Extra::QuickHeroes => self.quick_heroes,
+        }
     }
 
     /// The second profession for a character. `None` if nothing is planned for its first one.

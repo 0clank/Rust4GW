@@ -115,6 +115,27 @@ In Factions, a new character becomes stronger by itself:
   goes back. Materials in the storage chest are not touched. In Kaineng Center several crafters make armor that is equally good. The bot asks
   the traders for the prices and takes the cheapest. If the gold does not last, it begins with the chest piece and leaves out the last ones.
 
+**To Kaineng Center first:** there are the best armor and the quick heroes, so the side quests of Shing Jea Island are left out unless you want
+them. Then:
+
+- **Mercenary heroes:** Hayate in Kaineng Center lets those of your account come along. They only do if they are in your own team.
+- **Quick heroes:** from level 10 on, M.O.X. outside of Kaineng Center, and Ogden, Vekk and Gwen from the first three steps of the campaign
+  EotN. A character that is not at level 10 when it gets to Kaineng Center goes on with the story and tries again after Vizunah Square. If you
+  do not own Eye of the North, or something goes wrong on the way, the story goes on with henchmen.
+- The party is then: your own team as far as the character has its heroes, then the quick heroes, then henchmen.
+
+A step says with these keys that it is not for everybody:
+
+| Key | The step is left out |
+| --- | --- |
+| `"only_with": "side_quests"` | unless the user wants side quests. Also `"mercenaries"` and `"quick_heroes"` |
+| `"level": 10` | if the character is below this level |
+| `"gives_heroes": ["Gwen"]` | if the character has all of them |
+
+`"of_campaign": {"name": "EotN", "last": 3}` in place of `actions` plays the steps of another campaign up to this index. They keep the
+progress of that campaign, so that it goes on behind them if you play it later. If they fail, the story goes on, and they are tried again
+at the next step of this kind.
+
 What the crafters want is in `crates/gw-json/src/gear.json`, from the wiki. Which skills are wanted is in `crates/gw-json/src/classes.json`, in their order on the bar. The number is how important each one is, 1 the most.
 
 ## Steps for the player

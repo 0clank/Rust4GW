@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Pest Control",
 	"note": "Side quest",
+	"only_with": "side_quests",
 	"start": "TSUMEI_VILLAGE",
 	"optional": true,
 	"actions": [

@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Appearance of the Naga",
 	"note": "Side quest",
+	"only_with": "side_quests",
 	"start": "SHING_JEA_MONASTERY_DEFAULT",
 	"optional": true,
 	"actions": [
