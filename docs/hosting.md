@@ -88,6 +88,8 @@ same files as a browser: [Leaderboards](../tools/website/README.md#leaderboards)
 - **How fast**: a run takes about one and a half times as long as `mcp simulate` on the same computer. As many play at once as there are cores
   without one, up to 8, and 2 on phones and tablets.
 - **Memory**: 100 to 200 MB for each run that plays at the same time.
+- **A whole campaign**, on `/campaign-simulator`, loads 28 MB, the ground of more than a hundred maps, and needs 600 MB and about three minutes. When
+  somebody asks for these files first, the server needs 520 MB for a few seconds to make them.
 - **How it is made**: `tools/web-simulation/build.sh` compiles the simulation to WebAssembly. The container does that by itself. SQLite needs a C
   compiler for WebAssembly there, so it runs on Linux, or on Windows in WSL. Without it the page says that it is not built.
 - **Which maps there are**: the server asks the same program, once after each start.
