@@ -310,7 +310,8 @@ fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
         (false, 1, false),
         (true, 3, false),
         (false, 1, true),
-        (true, 3, true),
+        // It has more tries than a written step
+        (true, 8, true),
     ] {
         let name = format!("mission-{is_wiped}-{by_bot}");
         let actions = [EXIT, wait, end];
@@ -322,7 +323,7 @@ fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
         };
         let sim = scenario(field()).start();
         // As the game does it, each time
-        for try_number in 0..3 {
+        for try_number in 0..8 {
             sim.world(|world| {
                 world.after(ms(60_000 + 90_000 * try_number), move |world| {
                     if is_wiped {
@@ -772,7 +773,7 @@ fn a_mission_of_a_growing_character_does_not_wait_for_free_slots() {
 }
 
 #[test]
-fn a_bot_in_a_campaign_gets_three_tries_too() {
+fn a_bot_in_a_campaign_that_fails_leaves_its_step_open() {
     let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
     let folder = Folder::new("bot-fails", &[])
         .and("0004_EotN_All_Mission", r#""bot": "../mission.json""#)
@@ -781,7 +782,7 @@ fn a_bot_in_a_campaign_gets_three_tries_too() {
     let played = play(&folder.bot(), &sim);
     let error = played.error();
     assert!(error.contains("0004 · Mission"), "{error}");
-    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+    assert_eq!(arrivals(&sim, FIELD).len(), 8);
     let progress = folder.progress().read(WHO, "EotN").unwrap();
     assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
 }
@@ -803,7 +804,7 @@ fn a_mission_that_failed_begins_again_in_its_outpost() {
         let sim = scenario(field()).start();
         let error = play(&folder.bot(), &sim).error();
         assert!(error.contains("took longer"), "{error}");
-        assert_eq!(arrivals(&sim, FIELD).len(), 3, "{name}");
+        assert_eq!(arrivals(&sim, FIELD).len(), 8, "{name}");
     }
 }
 
@@ -1072,14 +1073,14 @@ fn a_second_healer_comes_along_with_many_heroes() {
     assert_eq!((henchmen.len(), healers.count()), (3, 2));
 }
 
-/// Each try gives experience, and a party with henchmen of a low level loses more often.
+/// A written step has 3. Nobody is there to press start again, and a party with henchmen loses more often.
 #[test]
-fn a_mission_gets_more_tries_while_the_character_grows() {
+fn a_mission_of_the_story_gets_eight_tries_at_any_level() {
     let wait = r#"{"do": "wait", "seconds": 60}"#;
     let folder = Folder::new("tries", &[])
         .and("0001_EotN_All_Mission", BY_BOT)
         .and_mission(&[EXIT, wait]);
-    for (level, tries) in [(8, 8), (20, 3)] {
+    for level in [8, 20] {
         let player = Character::new()
             .professions(Profession::Mesmer, None)
             .level(level);
@@ -1093,7 +1094,7 @@ fn a_mission_gets_more_tries_while_the_character_grows() {
         }
         let played = play(&folder.bot(), &sim);
         assert!(played.error().contains("lost"), "{}", played.error());
-        assert_eq!(arrivals(&sim, FIELD).len(), tries);
+        assert_eq!(arrivals(&sim, FIELD).len(), 8);
     }
 }
 

@@ -22,7 +22,6 @@ use crate::format::{
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
-use crate::play::stage::is_growing;
 use crate::play::step::{ATTEMPTS, Played, StepPlayer, is_end};
 use crate::play::{JsonBot, READ_LIMIT, read};
 use crate::progress::{self, Progress, ProgressFile};
@@ -452,7 +451,7 @@ fn load(
 
 fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     let session = player.session();
-    play_with_tries(session, bot, || before_bot(player, bot))
+    play_with_tries(session, bot, MISSION_ATTEMPTS, || before_bot(player, bot))
 }
 
 /// The bot can travel to its outpost then.
@@ -462,14 +461,15 @@ fn before_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     there
 }
 
-/// A character below level 20 keeps the experience of a mission that it has lost, and with henchmen of a low level it loses some of them: in
-/// the simulation, a spellcaster of level 8 won 39% of 54 attempts at Zen Daijun.
-const ATTEMPTS_WHILE_GROWING: u32 = 8;
+/// Nobody is there to press start again. In the simulation, a spellcaster of level 8 with henchmen won 39% of 54 attempts at Zen Daijun, and a
+/// party with mercenary heroes lost 6 of 8 at Raisu Palace, most of them in the first minutes.
+const MISSION_ATTEMPTS: u32 = 8;
 
-/// Plays a bot with as many tries as a written step, or more while the character grows, and leaves the player where it ends. `before` comes before each try.
+/// Plays a bot with so many tries at `most`, and leaves the player where it ends. `before` comes before each try.
 pub(crate) fn play_with_tries(
     session: &Session,
     bot: &JsonBot,
+    most: u32,
     mut before: impl FnMut() -> Result<()>,
 ) -> Result<()> {
     let mut attempt = 1;
@@ -480,10 +480,6 @@ pub(crate) fn play_with_tries(
                 return Err(error);
             }
             Err(error) => error,
-        };
-        let most = match is_growing(session) {
-            Ok(true) => ATTEMPTS_WHILE_GROWING,
-            _ => ATTEMPTS,
         };
         if attempt >= most {
             return Err(error);

@@ -18,6 +18,7 @@ use crate::format::{
     Action, ActionKind, Bot, BountyBot, Content, Mode, PartySetup, Play, Team, Zaishen,
 };
 use crate::play::stage::{Stage, Supplies};
+use crate::play::step::ATTEMPTS;
 use crate::play::talk::{find_named, named_in_sight};
 use crate::play::{JsonBot, map_name};
 use crate::setup::{Choices, ScriptPlayer, Setup};
@@ -443,7 +444,7 @@ impl<'a> Run<'a> {
             let name = name_of(task.quest);
             self.session.info(format!("Playing {name}"));
             let result = match bot {
-                Player::Json(bot) => play_with_tries(self.session, bot, || Ok(())),
+                Player::Json(bot) => play_with_tries(self.session, bot, ATTEMPTS, || Ok(())),
                 // Only once: a dungeon takes an hour. The next run of this bot goes on with it
                 Player::Script { file, choices, by } => by.play(file, choices, self.session),
             };
