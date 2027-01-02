@@ -64,6 +64,8 @@ pub struct Step {
     pub note: Option<String>,
     /// The step is left out unless the user wants these.
     pub only_with: Option<Extra>,
+    /// The story goes on without the step if it fails.
+    pub can_fail: bool,
     /// A character below this level leaves it out.
     pub level: u8,
     /// All that the step is for: it is left out if the character has them already.

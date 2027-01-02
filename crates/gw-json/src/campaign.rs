@@ -23,7 +23,7 @@ use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
 use crate::play::stage::is_growing;
-use crate::play::step::{ATTEMPTS, Played, StepPlayer};
+use crate::play::step::{ATTEMPTS, Played, StepPlayer, is_end};
 use crate::play::{JsonBot, READ_LIMIT, read};
 use crate::progress::{self, Progress, ProgressFile};
 use crate::setup::{Choices, KEPT_FREE_IN_CAMPAIGNS};
@@ -196,6 +196,7 @@ const LEAST_POINTS: u32 = 100;
 struct Loaded {
     note: Option<String>,
     only_with: Option<Extra>,
+    can_fail: bool,
     level: u8,
     gives_heroes: Vec<&'static gw_data::Hero>,
     play: LoadedPlay,
@@ -442,6 +443,7 @@ fn load(
     Ok(Loaded {
         note: step.note,
         only_with: step.only_with,
+        can_fail: step.can_fail,
         level: step.level,
         gives_heroes: step.gives_heroes,
         play,
@@ -612,6 +614,13 @@ impl CampaignBot {
                     self.note(session, &[(progress::START, &next)]);
                     return Err(self.your_turn(profession, step, quests));
                 }
+            };
+            let played = match played {
+                Err(error) if content.can_fail && !is_end(&error) => {
+                    session.warn(format!("Step {} failed: {error}", step.label()));
+                    Ok(Played::LeftOut("the story goes on without it".into()))
+                }
+                played => played,
             };
             // If it fails, the step to go on with stays this one
             let played = played.map_err(|error| match error {

@@ -133,6 +133,7 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         ];
         r.one_of(node, &all)
     });
+    let can_fail = r.maybe(&mut fields, "can_fail", Reader::flag);
     let level = r.maybe(&mut fields, "level", |r, node| r.small(node, 1, 20));
     let gives_heroes = r.maybe(&mut fields, "gives_heroes", |r, node| {
         r.some(node, Reader::hero_name)
@@ -167,6 +168,7 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         name,
         note,
         only_with,
+        can_fail: can_fail.unwrap_or(only_with.is_some()),
         level: level.unwrap_or(0),
         gives_heroes: gives_heroes.unwrap_or_default(),
         play: play?,

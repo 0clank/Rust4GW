@@ -5,6 +5,7 @@
 	"note": "Side quest, gives attribute points",
 	"start": "RAN_MUSU_GARDENS",
 	"optional": true,
+	"can_fail": true,
 	"actions": [
 		{"do": "talk", "note": "Raitahn Nem: the quest", "at": [14363, 19499], "dialogs": [{"take": "LOST_TREASURE"}]},
 		{"do": "route", "points": [[13713, 18505], [14576, 17818], [15825, 18818]]},

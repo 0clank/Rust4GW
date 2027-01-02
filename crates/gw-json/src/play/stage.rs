@@ -80,6 +80,8 @@ pub(crate) struct StepStage {
     pub talked: HashSet<TalkKey>,
     /// Nothing came of a talk that the quest needs: no use in starting over.
     pub is_cancelled: bool,
+    /// A quest does not go on here any more, for example because somebody has died for it: no use in going on in this area.
+    pub is_stuck: bool,
 }
 
 /// A talk, wherever it is in a file.

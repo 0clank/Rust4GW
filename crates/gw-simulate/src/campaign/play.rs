@@ -556,6 +556,10 @@ impl Player<'_> {
         let count = |what: Happened| log.iter().filter(|it| it.what == what).count();
         let (deaths, wipes) = (count(Happened::Died(me)), count(Happened::Defeated));
         let said = said.into_inner();
+        // The story goes on without some steps
+        let failed = format!("Step {} failed: ", step.label());
+        let gone_on = said.iter().find_map(|it| it.strip_prefix(&failed));
+        let error = result.err().map(|it| it.to_string());
         let last = said.len().saturating_sub(LAST_WORDS);
         Ok(Some(Played {
             step: step.clone(),
@@ -566,7 +570,7 @@ impl Player<'_> {
             skills: bar,
             deaths,
             wipes,
-            error: result.err().map(|it| it.to_string()),
+            error: error.or(gone_on.map(str::to_owned)),
             said: said[last..].to_vec(),
         }))
     }

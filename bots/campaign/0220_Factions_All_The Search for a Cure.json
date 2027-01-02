@@ -5,6 +5,7 @@
 	"note": "Side quest, gives attribute points",
 	"start": "KAINENG_CENTER_DEFAULT",
 	"optional": true,
+	"can_fail": true,
 	"actions": [
 		{
 			"do": "talk",

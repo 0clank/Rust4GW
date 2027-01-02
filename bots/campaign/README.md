@@ -150,6 +150,8 @@ A step says with these keys that it is not for everybody:
 | `"level": 10` | if the character is below this level |
 | `"gives_heroes": ["Gwen"]` | if the character has all of them |
 
+If a step with `only_with` fails, the story goes on without it. `"can_fail": true` says the same for other side quests.
+
 `"of_campaign": {"name": "EotN", "last": 3}` in place of `actions` plays the steps of another campaign up to this index. They keep the
 progress of that campaign, so that it goes on behind them if you play it later. If they fail, the story goes on, and they are tried again
 at the next step of this kind. An `optional` step of them is left out if the character has never been to its outpost.

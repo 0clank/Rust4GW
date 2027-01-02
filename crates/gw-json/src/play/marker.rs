@@ -138,6 +138,9 @@ impl Stage<'_> {
                     if has_fought {
                         idle.1 = now;
                     } else if now.saturating_sub(idle.1) > NOTHING_HAPPENS {
+                        if let Some(step) = &mut self.step {
+                            step.is_stuck = true;
+                        }
                         return Err(Error::Failed(format!(
                             "{name} does not go on: nothing happens where the game points to"
                         )));

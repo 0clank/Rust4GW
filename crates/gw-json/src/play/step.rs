@@ -55,6 +55,7 @@ impl<'a> StepPlayer<'a> {
             team: team.clone(),
             talked: HashSet::new(),
             is_cancelled: false,
+            is_stuck: false,
         });
         Self { stage, team }
     }
@@ -99,7 +100,10 @@ impl<'a> StepPlayer<'a> {
         let mut attempt = 1;
         loop {
             let is_last = attempt == ATTEMPTS;
-            let error = match self.attempt(step, &mut from, is_last, save) {
+            let was_stuck = self.stage.step.as_mut();
+            let was_stuck = was_stuck.is_some_and(|it| std::mem::take(&mut it.is_stuck));
+            let leaves = is_last || was_stuck;
+            let error = match self.attempt(step, &mut from, leaves, save) {
                 Ok(played) => return Ok(played),
                 Err(error) if is_end(&error) => return Err(error),
                 Err(error) => error,
@@ -123,7 +127,7 @@ impl<'a> StepPlayer<'a> {
         &mut self,
         step: &Written,
         from: &mut Option<Checkpoint>,
-        is_last: bool,
+        leaves: bool,
         save: &dyn Fn(Checkpoint),
     ) -> Result<Played> {
         let session = self.stage.session;
@@ -131,7 +135,7 @@ impl<'a> StepPlayer<'a> {
         // A blessing on the way says nothing about the quest
         let has_to_work = |it: &Action| matches!(it.kind, ActionKind::Talk { .. }) && !it.optional;
         let first_talk = step.actions.iter().position(has_to_work);
-        let mut index = match self.begin(step, *from, is_last) {
+        let mut index = match self.begin(step, *from, leaves) {
             Ok(index) => index,
             Err(error) if is_end(&error) => return Err(error),
             // A side quest in another part of the world is not worth stopping for
@@ -240,16 +244,17 @@ impl<'a> StepPlayer<'a> {
 
     /// Goes to where the step starts, and gives the index of the first action: after the last outpost it got to, or the one
     /// made for the area in which the player is. After many defeats some foes are dead, and the party goes on with the rest. Only for
-    /// the last try it goes back to the outpost, where it loses its death penalty and meets all of them again.
+    /// the last try, or if its quest does not go on there, it `leaves` for the outpost, where it loses its death penalty and meets all of
+    /// them again.
     // CampaignStory.au3: CampaignStoryBegin
-    fn begin(&mut self, step: &Written, from: Option<Checkpoint>, is_last: bool) -> Result<usize> {
+    fn begin(&mut self, step: &Written, from: Option<Checkpoint>, leaves: bool) -> Result<usize> {
         let session = self.stage.session;
         let from = from.filter(|from| from.action < step.actions.len());
         let first = from.map_or(0, |from| from.action);
         let map = self.stage.loaded_map()?;
         let is_here = |action: &Action| action.here == Some(map.id);
         let here = (first..step.actions.len()).find(|index| is_here(&step.actions[*index]));
-        if let Some(index) = here.filter(|_| map.instance == Instance::Explorable && !is_last)
+        if let Some(index) = here.filter(|_| map.instance == Instance::Explorable && !leaves)
             && self.has_begun(&step.actions, index)?
             && self.is_alive_here()?
         {
@@ -325,6 +330,6 @@ fn next_arrival(actions: &[Action], index: usize, map: MapId) -> Option<usize> {
 }
 
 /// The user or the game ended it. A take over that led to another map is not among them: the step may go there next.
-fn is_end(error: &Error) -> bool {
+pub(crate) fn is_end(error: &Error) -> bool {
     matches!(error, Error::Stopped | Error::GameClosed)
 }

@@ -524,6 +524,55 @@ fn only_the_last_try_goes_back_to_the_outpost_from_the_field() {
     assert_eq!(played.numbers(), [1, 2, 3, 2, 3, 1, 2, 3]);
 }
 
+/// Somebody who had to live is dead, as Master Togo in the Shenzun Tunnels, and comes back with the next visit.
+#[test]
+fn a_quest_that_does_not_go_on_begins_anew_from_the_outpost() {
+    // GWA2_ID_Quests.au3: ID_QUEST_JOURNEY_TO_THE_MASTER
+    let quest = QuestId(341);
+    let follow = r#"{"do": "quest", "quest": "JOURNEY_TO_THE_MASTER", "seconds": 1800, "here": "MOUNT_QINKAI"}"#;
+    let folder = Folder::new("stuck", &[("0001_EotN_All_First", &[EXIT, follow])]);
+    let silent = Npc::at(1_500.0, 600.0);
+    let sim = scenario(field().npc(silent)).start();
+    sim.world(|world| {
+        world.take_quest(quest);
+        world.mark_quest(quest, FIELD, at(1_500.0, 500.0));
+    });
+    let played = play(&folder.bot(), &sim);
+    assert!(played.error().contains("does not go on"));
+    assert_eq!(played.numbers(), [1, 2, 1, 2, 1, 2]);
+}
+
+#[test]
+fn the_story_goes_on_without_a_side_step_that_fails() {
+    let nobody = r#"{"do": "talk", "name": "Mhenlo", "dialogs": ["0x833E01"]}"#;
+    let fields = |key: &str| {
+        format!(r#"{key}"start": "ASPENWOOD_GATE_LUXON", "actions": [{EXIT}, {nobody}]"#)
+    };
+    for (name, key, goes_on) in [
+        ("can-fail", r#""can_fail": true, "#, true),
+        ("extra", r#""only_with": "quick_heroes", "#, true),
+        ("story", "", false),
+    ] {
+        let folder = Folder::new(
+            &format!("fails-{name}"),
+            &[("0002_Factions_All_Next", &[EXIT])],
+        )
+        .and("0001_Factions_All_Side", &fields(key));
+        let sim = scenario(field()).start();
+        let played = play(&grows(&folder, |_| {}), &sim);
+        assert_eq!(
+            played.result.is_ok(),
+            goes_on,
+            "{name}: {:?}",
+            played.result
+        );
+        let progress = folder.progress().read(WHO, "Factions").unwrap();
+        let is_done = |step| progress.is_done(&folder.step(step));
+        assert!(!is_done("0001_Factions_All_Side"), "{name}");
+        assert_eq!(is_done("0002_Factions_All_Next"), goes_on, "{name}");
+    }
+}
+
 #[test]
 fn begins_with_the_action_for_the_area_where_the_player_is() {
     let here = r#"{"do": "route", "points": [[1500, 500]], "here": "MOUNT_QINKAI"}"#;
