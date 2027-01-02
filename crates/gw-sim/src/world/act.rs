@@ -3368,6 +3368,10 @@ impl World {
                 });
                 drops.extend(chosen.map(|(_, stuff)| stuff));
             }
+            if is_first_death && unit.is_foe() {
+                drops.extend(self.left_for_quests(index));
+            }
+            let unit = &self.units[index];
             let at = unit.agent.position;
             let unit_is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
             // SoO.au3: PickUpTorch "again in case of death"

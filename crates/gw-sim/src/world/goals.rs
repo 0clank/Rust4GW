@@ -303,7 +303,12 @@ impl World {
         let goals = std::mem::take(&mut self.goals);
         for (ally, mut person) in goals.fighting {
             let place = self.units.iter().position(|it| it.id() == ally);
-            if let Some(ally) = place.filter(|it| self.units[*it].is_up()) {
+            if let Some(ally) = place {
+                // Nobody talks to the dead until the party comes back:
+                // https://wiki.guildwars.com/wiki/To_the_Rescue_(Factions_quest)
+                if !self.units[ally].is_up() {
+                    continue;
+                }
                 let ally = self.units.remove(ally);
                 person.agent.position = ally.agent.position;
                 person.agent.plane = ally.agent.plane;

@@ -164,6 +164,39 @@ fn somebody_gives_a_quest_and_its_reward_when_all_of_it_is_done() {
     assert_eq!(tell(&sim, &[]), [Word::Ask.about(SECOND)]);
 }
 
+/// As Su in Haiju Lagoon: https://wiki.guildwars.com/wiki/To_the_Rescue_(Factions_quest)
+#[test]
+fn who_has_died_for_a_quest_can_be_talked_to_when_the_party_comes_back() {
+    let play = Part::Play {
+        map: FIELD,
+        mission: Arc::new(thieves()),
+    };
+    let field = Map::explorable(FIELD, at(0.0))
+        .exit(at(-3_000.0), TOWN, at(0.0))
+        .npc(Npc::at(1_500.0, 0.0).name("Weng Gha"));
+    let town = Map::outpost(TOWN, at(0.0))
+        .npc(Npc::at(100.0, 0.0).name("Ludo"))
+        .exit(at(3_000.0), FIELD, at(0.0));
+    let scenario = Scenario::new(town).map(field);
+    let scenario = scenario.quest(task(FIRST, vec![(play, Vec::new())]));
+    let sim = scenario.start();
+    let is_there = || {
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let agents = session.agents().unwrap();
+        agents.iter().any(|it| it.position == at(1_500.0))
+    };
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    go(&sim, 3_000.0, 20);
+    assert!(is_there());
+    go(&sim, 1_000.0, 6);
+    kill(&sim, "Weng Gha");
+    wait(&sim, 60);
+    assert!(!is_there());
+    go(&sim, -3_000.0, 30);
+    go(&sim, 3_000.0, 20);
+    assert!(is_there());
+}
+
 #[test]
 fn what_happens_for_a_quest_begins_anew_until_it_is_won() {
     let play = Part::Play {
@@ -255,6 +288,41 @@ fn who_fights_for_a_quest_is_there_once_and_can_be_talked_to_where_the_way_ended
         panic!("{:?}", places());
     };
     assert!((1_400.0..=1_600.0).contains(&now), "{now}");
+}
+
+#[test]
+fn foes_leave_what_a_quest_asks_for_until_there_is_enough() {
+    let cape = ModelId(6_496);
+    let bring = Part::Bring {
+        what: cape,
+        count: 2,
+        from: Some("Jade Brotherhood".into()),
+    };
+    let quest = task(FIRST, vec![(bring, Vec::new())]);
+    let foe = |x, name| Foe::at(x, 0.0).health(50).notices(0.0).named(name);
+    let field = Map::explorable(FIELD, at(0.0))
+        .foe(foe(600.0, "Jade Brotherhood Knight"))
+        .foe(foe(700.0, "Am Fah Healer"))
+        .foe(foe(800.0, "Second").fighter(Fighter::new(0).name("Jade Brotherhood Mage")))
+        .foe(foe(900.0, "Jade Brotherhood Mesmer"));
+    let sim = Scenario::new(field).quest(quest).start();
+    sim.world(|world| world.begin_quest(FIRST));
+    wait(&sim, 1);
+    let left = |who| {
+        kill(&sim, who);
+        let items = sim.world(|world| world.items_on_ground());
+        items.iter().filter(|it| it.model == cape).count()
+    };
+    assert_eq!(left("Am Fah Healer"), 0);
+    assert_eq!(left("Jade Brotherhood Knight"), 1);
+    assert_eq!(left("Second"), 2);
+    let agents = sim.agents().unwrap();
+    for item in agents.iter().filter(|it| it.kind == AgentKind::Item) {
+        send(&sim, Command::PickUp(item.id));
+        wait(&sim, 5);
+    }
+    assert_eq!(has(&sim, &Happened::QuestGoesOn(FIRST, 1)), 1);
+    assert_eq!(left("Jade Brotherhood Mesmer"), 0);
 }
 
 #[test]

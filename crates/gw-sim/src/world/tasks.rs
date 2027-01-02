@@ -5,6 +5,7 @@ use std::sync::Arc;
 use gw_core::{AgentId, DialogId, Faction, MapId, QuestId};
 
 use super::{Happened, World};
+use crate::Stuff;
 use crate::mission::Mission;
 use crate::quest::{Marks, Part, Person, Reward, Task, Word};
 use crate::unit::Role;
@@ -167,8 +168,8 @@ impl World {
 
     fn reward_for(&mut self, task: &Task) {
         for (part, _) in &task.parts {
-            if let Part::Bring(model, count) = part {
-                self.take_pieces(*model, *count);
+            if let Part::Bring { what, count, .. } = part {
+                self.take_pieces(*what, *count);
             }
         }
         self.tasks.begun.retain(|(quest, _)| *quest != task.id);
@@ -252,6 +253,22 @@ impl World {
         })
     }
 
+    /// What a foe leaves when it dies, because a quest asks for it.
+    pub(super) fn left_for_quests(&self, foe: usize) -> Vec<Stuff> {
+        let foe = &self.units[foe];
+        let kind = foe.fighter.as_ref().and_then(|it| it.name.as_deref());
+        let names = || foe.names.iter().flatten().map(|name| &**name).chain(kind);
+        let wanted = self.begun().filter_map(|(_, part)| match &part?.0 {
+            Part::Bring { what, from, .. } => {
+                let from = from.as_deref()?;
+                let is_from = names().any(|name| name.contains(from));
+                is_from.then(|| Stuff::new(*what))
+            }
+            _ => None,
+        });
+        wanted.collect()
+    }
+
     /// Notices what the party has done by itself.
     pub(super) fn tend_tasks(&mut self) {
         if !self.map.loaded || self.tasks.begun.is_empty() {
@@ -263,7 +280,7 @@ impl World {
                 Part::Reach(map) => *map == self.map.id,
                 Part::Points(Faction::Kurzick, count) => self.factions.kurzick >= *count,
                 Part::Points(Faction::Luxon, count) => self.factions.luxon >= *count,
-                Part::Bring(model, count) => self.carried(*model) >= *count,
+                Part::Bring { what, count, .. } => self.carried(*what) >= *count,
                 Part::Company(count) => others >= *count,
                 Part::Talk(_) | Part::Play { .. } => false,
             };

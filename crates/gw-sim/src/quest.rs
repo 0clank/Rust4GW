@@ -47,7 +47,12 @@ pub enum Part {
     /// The player has so many faction points. It keeps them.
     Points(Faction, u32),
     /// The player has so many of an item. The reward takes them away.
-    Bring(ModelId, u32),
+    Bring {
+        what: ModelId,
+        count: u32,
+        /// Each foe with this in its name leaves one until there are enough.
+        from: Option<String>,
+    },
     /// So many others are in the party.
     Company(usize),
 }

@@ -868,6 +868,11 @@ impl World {
         }
     }
 
+    /// The game gives the party up, as when somebody dies who has to live in a mission. The player may be alive.
+    pub fn defeat_party(&mut self) {
+        self.defeat_at = Some(self.now);
+    }
+
     /// Puts the player somewhere else on the map at once, on the lowest plane that is there.
     pub fn put_player(&mut self, at: Position) {
         if let Some(player) = self.units.first_mut() {
@@ -965,6 +970,13 @@ impl World {
     pub fn change_map(&mut self, to: MapId) {
         if let Some(place) = self.next_map(to) {
             self.leave(place, self.maps[place].entry);
+        }
+    }
+
+    /// The same, and the party arrives at a place of its own there.
+    pub fn change_map_to(&mut self, to: MapId, at: Position) {
+        if let Some(place) = self.next_map(to) {
+            self.leave(place, at);
         }
     }
 
