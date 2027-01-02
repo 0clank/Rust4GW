@@ -1,8 +1,7 @@
-// The teams that were measured in the simulation: those of the PvX wiki and our own.
+// The teams that were measured in the simulation: those of the PvX wiki.
 
 import type { GameMap } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
-import { teamOf, type Experiments } from "../build-editor/experiments";
 import { memberFrom, teamFrom, type Presets } from "../build-editor/presets";
 import { newTeam, type Member, type Team } from "../build-editor/team";
 import { slugOf } from "../site/data";
@@ -21,15 +20,14 @@ export const mostOn = ({ party }: Pick<GameMap, "party">) => party ?? 8;
 /** This page has a build for the player that goes with any heroes. The teams without one get it, so that the heroes are what differs. */
 const PLAYER_OF = "7 Hero Heroic Mesmerway";
 
-export function candidates(game: Game, presets: Presets, experiments: Experiments, map: number): Candidate[] {
+export function candidates(game: Game, presets: Presets, map: number): Candidate[] {
   const before: Team = { ...newTeam(game.basics), map, mode: "hard" };
   const player = presets.teams.find((it) => it.name === PLAYER_OF && it.player)?.player;
   if (!player) throw new Error(`The presets have no player for ${PLAYER_OF}`);
-  const all = [
-    ...presets.teams.map((it) => teamFrom(game, { ...it, player: it.player ?? player }, before)),
-    ...experiments.teams.map((it) => teamOf(game, it, before)),
-  ];
-  return all.map((team) => ({ key: slugOf(team.name), team }));
+  return presets.teams.map((it) => {
+    const team = teamFrom(game, { ...it, player: it.player ?? player }, before);
+    return { key: slugOf(team.name), team };
+  });
 }
 
 /** A way to play a class oneself, with any heroes. */
@@ -40,10 +38,9 @@ export interface PlayerBuild {
   member: Member;
 }
 
-/** All builds for the player: our own, those of the teams, and those of the PvX wiki. */
-export function playerBuilds(game: Game, presets: Presets, experiments: Experiments): PlayerBuild[] {
+/** All builds for the player: those of the teams, and all others. */
+export function playerBuilds(game: Game, presets: Presets): PlayerBuild[] {
   const all = [
-    ...experiments.builds,
     ...presets.teams.flatMap(({ name, player }) => (player ? [{ name: `the player of ${name}`, build: player }] : [])),
     ...presets.builds,
   ];

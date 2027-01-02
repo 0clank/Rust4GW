@@ -9,8 +9,6 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { programIn } from "../../server/simulate";
-import type { Experiments } from "../../src/build-editor/experiments";
-import experiments from "../../src/build-editor/experiments.json";
 import type { Game } from "../../src/build-editor/numbers";
 import type { Presets } from "../../src/build-editor/presets";
 import presets from "../../src/build-editor/presets.json";
@@ -64,8 +62,8 @@ const chance = (part: number) => Math.random() < part;
 
 /** Everything that known teams and builds play. */
 function pools(game: Game, map: number) {
-  const teams = candidates(game, presets as unknown as Presets, experiments as unknown as Experiments, map).map((it) => it.team);
-  const players = playerBuilds(game, presets as unknown as Presets, experiments as unknown as Experiments).map((it) => it.member);
+  const teams = candidates(game, presets as unknown as Presets, map).map((it) => it.team);
+  const players = playerBuilds(game, presets as unknown as Presets).map((it) => it.member);
   const isForHero = ({ skills }: Member) => skills.every((id) => !game.skills.get(id)?.pveOnly);
   const heroes = [...teams.flatMap((it) => it.members.slice(1)), ...players.filter(isForHero).map((it) => ({ ...it, otherSets: [] }))];
   const skills = [...new Set([...heroes, ...players].flatMap((it) => it.skills))].flatMap((id) => game.skills.get(id) ?? []);

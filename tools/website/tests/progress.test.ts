@@ -6,7 +6,6 @@ import { NOTHING, type Result } from "../src/measured/results";
 import type { Files } from "../src/site/data";
 import { mostOn } from "../src/measured/known";
 import { loadTeams } from "../src/measured/measured";
-import { loadExperiments } from "../src/build-editor/experiments";
 import { loadPresets } from "../src/build-editor/presets";
 import { elites, goalsIn, missions, vanquishes, type Goal } from "../src/progress/goals";
 import { bestKnown, inOrder, leftToPlay, missingIn, optionOf, playable, resultIn, shelfOf, sized, type About, type Goes, type Option, type Spot } from "../src/progress/next";
@@ -23,7 +22,7 @@ beforeAll(async () => {
   const prepared = preparedFiles(resolve(import.meta.dirname, "../../.."));
   const read = async (name: string) => JSON.parse(gunzipSync((await prepared(`${name}.json`))!.bytes).toString()) as never;
   files = { maps: await read("maps"), story: await read("story"), start: await read("start") };
-  known = { game, presets: await loadPresets(), experiments: await loadExperiments(), overview: null, players: null };
+  known = { game, presets: await loadPresets(), overview: null, players: null };
 }, 120_000);
 
 const perCampaign = (all: ReturnType<typeof vanquishes>) => all.map((it) => [it.name, goalsIn([it]).length]);

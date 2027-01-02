@@ -1,6 +1,5 @@
-// The teams that everybody knows, for the server: those of the PvX wiki and our own.
+// The teams that everybody knows, for the server: those of the PvX wiki.
 
-import { loadExperiments } from "../src/build-editor/experiments.ts";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { loadPresets } from "../src/build-editor/presets.ts";
 import { shortOf } from "../src/measured/links.ts";
@@ -13,7 +12,7 @@ const read = new WeakMap<Game, Promise<Known>>();
 export function knownFor(game: Game): Promise<Known> {
   const before = read.get(game);
   if (before) return before;
-  const all = Promise.all([loadPresets(), loadExperiments(), loadOverview()]).then(([presets, experiments, overview]): Known => ({ game, presets, experiments, overview, players: null }));
+  const all = Promise.all([loadPresets(), loadOverview()]).then(([presets, overview]): Known => ({ game, presets, overview, players: null }));
   read.set(game, all);
   return all;
 }

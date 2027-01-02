@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Example } from "./examples";
 import { teamOfFarm } from "./farms";
-import { ABOUT_PETS, loadExperiments, teamOf, type Experiment, type Experiments, type Kind, type Measured } from "./experiments";
 import { type Game } from "./numbers";
 import { LoadingPart } from "../site/loading";
 import { capital } from "../site/words";
@@ -211,119 +210,6 @@ function Teams(props: {
   );
 }
 
-const KINDS: Record<Kind, string> = { strong: "Strong", healer: "Healer", funny: "For fun" };
-
-/** "A, B and C" */
-const listed = (names: string[]) => [names.slice(0, -1).join(", "), ...names.slice(-1)].filter((it) => it).join(" and ");
-
-function Result({ name, measured }: { name: string; measured: Measured }) {
-  const { cleared, runs, deaths, damage, taken } = measured;
-  return (
-    <tr>
-      <th scope="row">{name}</th>
-      <td>
-        {cleared} of {runs}
-      </td>
-      <td>{deaths}</td>
-      <td>{damage}</td>
-      <td>{taken}</td>
-    </tr>
-  );
-}
-
-function Results({ all }: { all: { name: string; measured: Measured }[] }) {
-  return (
-    <div className="results">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Same runs for each</th>
-            <th scope="col">Cleared</th>
-            <th scope="col">Deaths per run</th>
-            <th scope="col">Damage per second</th>
-            <th scope="col">Taken per second</th>
-          </tr>
-        </thead>
-        <tbody>
-          {all.map((it) => (
-            <Result key={it.name} {...it} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Teams and builds for the player that no page of the PvX wiki has. */
-function Tried(props: {
-  game: Game;
-  team: Team;
-  experiments: Experiments;
-  search: string;
-  open: (team: Team) => void;
-  take: (at: number, member: Member) => void;
-}) {
-  const { game, team, experiments, search, open, take } = props;
-  const { maps, teams, builds, mesmerway } = experiments;
-  const skillsOf = (it: Experiment) => [it.player, ...it.heroes].flatMap((own) => own.skills);
-  const found = teams.filter((it) => fits(search, it.name, KINDS[it.kind], ...skillsOf(it)));
-  const single = builds.filter((it) => fits(search, it.name, KINDS[it.kind], ...it.build.skills));
-  const you = team.members.findIndex((it) => it.hero === null);
-  const about = (it: { name: string; kind: Kind; idea: string; play?: string; measured: Measured }) => (
-    <>
-      <b>{it.name}</b>
-      <span className={`tag ${it.kind}`}>{KINDS[it.kind]}</span>
-      <span className="idea">{it.idea}</span>
-      {it.play && <span className="idea">{it.play}</span>}
-      {it.measured.loses.length > 0 && <span className="idea">Mostly fails on {listed(it.measured.loses)}.</span>}
-    </>
-  );
-  const barOf = (build: Wanted) => <Skills game={game} skills={memberFrom(game, build).skills} />;
-  return (
-    <>
-      <p className="quiet">
-        Made here and not on the PvX wiki, without mercenary heroes. Nobody has played them in the game yet: the numbers are from the
-        simulation, {mesmerway.runs} runs in hard mode on {maps} maps, without food or other consumables.
-      </p>
-      {found.length > 0 && (
-        <section className="of-page">
-          <h3>Full teams</h3>
-          <p className="quiet">{ABOUT_PETS}</p>
-          <Results all={[{ name: "Mesmerway", measured: mesmerway }, ...found]} />
-          <ul className="choices">
-            {found.map((it) => (
-              <li key={it.name}>
-                <button type="button" onClick={() => open(teamOf(game, it, team))}>
-                  {about(it)}
-                  <span>{membersOf({ ...it, page: "" })}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {single.length > 0 && (
-        <section className="of-page">
-          <h3>For you, with the heroes of Mesmerway</h3>
-          <Results all={[{ name: "The usual Signet of Spirits", measured: mesmerway }, ...single]} />
-          <ul className="choices">
-            {single.map((it) => (
-              <li key={it.name}>
-                <button type="button" disabled={you < 0} onClick={() => take(you, withBuild(game, team.members[you]!, it.build))}>
-                  {about(it)}
-                  <span className="quiet wide">{professionsOf(it.build)}</span>
-                  {barOf(it.build)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {found.length + single.length === 0 && <p className="quiet">Nothing here has that.</p>}
-    </>
-  );
-}
-
 /** What is in the dialog. `at` is the member that is shown. */
 export function Library(props: {
   game: Game;
@@ -334,15 +220,12 @@ export function Library(props: {
   take: (at: number, member: Member) => void;
 }) {
   const { game, team, at, own, open, take } = props;
-  const [presets, setPresets] = useState<(Presets & { experiments: Experiments }) | "failed" | null>(null);
-  const [view, setView] = useState<"builds" | "teams" | "experiments">("builds");
+  const [presets, setPresets] = useState<Presets | "failed" | null>(null);
+  const [view, setView] = useState<"builds" | "teams">("builds");
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    Promise.all([loadPresets(), loadExperiments()]).then(
-      ([known, experiments]) => setPresets({ ...known, experiments }),
-      () => setPresets("failed"),
-    );
+    loadPresets().then(setPresets, () => setPresets("failed"));
     field.current?.focus();
   }, []);
   const wanted = search.trim().toLowerCase();
@@ -355,9 +238,6 @@ export function Library(props: {
         </button>
         <button type="button" aria-pressed={view === "teams"} onClick={() => setView("teams")}>
           Full teams
-        </button>
-        <button type="button" aria-pressed={view === "experiments"} onClick={() => setView("experiments")}>
-          Experimental &amp; for fun
         </button>
         <label className="search">
           <span className="unseen">Search presets</span>
@@ -376,7 +256,6 @@ export function Library(props: {
         <>
           {view === "builds" && <Builds {...shared} at={at} builds={presets.builds} take={take} />}
           {view === "teams" && <Teams {...shared} own={own} teams={presets.teams} open={open} />}
-          {view === "experiments" && <Tried {...shared} experiments={presets.experiments} open={open} take={take} />}
         </>
       )}
     </>

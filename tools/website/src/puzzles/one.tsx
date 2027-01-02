@@ -52,7 +52,7 @@ const isFine = (game: Game, puzzle: Puzzle, team: Team) => wrongWith(game, team,
 
 /** One's own teams, and the known ones in the size that may come along. */
 function useChoices(known: Known, puzzle: Puzzle, running: { current: unknown }): Choices {
-  const { game, presets, experiments } = known;
+  const { game, presets } = known;
   const theirs = useMemo(() => {
     const place = game.facts.maps.find((it) => it.id === puzzle.map && !it.farm);
     if (!place) return { fitting: [], others: [] };
@@ -60,7 +60,7 @@ function useChoices(known: Known, puzzle: Puzzle, running: { current: unknown })
     const all = teamsFor(known, { ...place, party: most }, puzzle.mode).map(({ key, team }): Choice => ({ key, name: shortOf(team.name), team: packed(puzzle, team) }));
     return { fitting: all.filter((it) => isFine(game, puzzle, it.team)), others: all.filter((it) => !isFine(game, puzzle, it.team)) };
   }, []);
-  const whole = useMemo(() => candidates(game, presets, experiments, puzzle.map), []);
+  const whole = useMemo(() => candidates(game, presets, puzzle.map), []);
   const yours = useYours(game, whole, running);
   const own = useMemo(
     () =>

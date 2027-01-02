@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Field, LongField } from "../site/field";
 import { useArrived } from "../site/arrived";
 import { examples } from "./examples";
-import { loadExperiments } from "./experiments";
 import { nameOfPlace } from "./places";
 import { loadPresets } from "./presets";
 import { Library } from "./library";
@@ -232,9 +231,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     history.replaceState(null, "", location.pathname + location.hash);
     if (key === null) return choose(map!, readNow().mode);
     const openKnown = async () => {
-      const [presets, experiments] = await Promise.all([loadPresets(), loadExperiments()]);
+      const presets = await loadPresets();
       const place = game.facts.maps.find((it) => it.id === map?.id)?.id ?? team.map;
-      const found = knownTeam(candidates(game, presets, experiments, place), key, members);
+      const found = knownTeam(candidates(game, presets, place), key, members);
       if (!found) return setSaid("This team is not there any more.");
       open(found);
       setSaid(`${found.name} is open. Undo brings back the team from before.`);

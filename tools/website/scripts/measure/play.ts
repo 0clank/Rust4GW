@@ -18,8 +18,6 @@ import { createInterface } from "node:readline";
 import { readDatabase, readGroups } from "../../server/database";
 import { readFacts } from "../../server/facts";
 import { programIn } from "../../server/simulate";
-import type { Experiments } from "../../src/build-editor/experiments";
-import experiments from "../../src/build-editor/experiments.json";
 import { Game } from "../../src/build-editor/numbers";
 import { MODES, type Mode } from "../../src/build-editor/team";
 import { packed, type HeatOfMap } from "../../src/heat/heat";
@@ -102,7 +100,7 @@ const SIZES = [4, 6];
 
 /** Whoever plays with these heroes clears most maps, so that the player is what differs. */
 const HEROES = "7-hero-heroic-mesmerway-minions";
-/** Wajjun Bazaar, and Morostav Trail: weak players lose there, see experiments.json. */
+/** Wajjun Bazaar, and Morostav Trail: weak players lose there. */
 const TRIED_ON = [239, 205];
 /** For each class: all of them on the first map, and the better ones on both. */
 const PLAYER_ROUNDS = [
@@ -113,9 +111,9 @@ const PLAYER_ROUNDS = [
 const playerKey = (key: string) => `player-${key}`;
 
 const teamsWith = (game: Game, map: number): (Candidate & { build: PlayerBuild })[] => {
-  const all = candidates(game, presets as unknown as Presets, experiments as unknown as Experiments, map);
+  const all = candidates(game, presets as unknown as Presets, map);
   const { team } = all.find((it) => it.key === HEROES)!;
-  return playerBuilds(game, presets as unknown as Presets, experiments as unknown as Experiments).map((build) => ({
+  return playerBuilds(game, presets as unknown as Presets).map((build) => ({
     key: playerKey(build.key),
     build,
     team: { ...team, members: [build.member, ...team.members.slice(1)] },
@@ -181,7 +179,7 @@ async function playRounds(game: Game, map: number, all: Candidate[], mode: Mode 
 
 /** In a small party are those whom the overview of the maps has for this size. */
 async function playMissions(game: Game, wanted: number[], onlySums: boolean) {
-  const known: Known = { game, presets: presets as unknown as Presets, experiments: experiments as unknown as Experiments, overview: await loadOverview(), players: null };
+  const known: Known = { game, presets: presets as unknown as Presets, overview: await loadOverview(), players: null };
   const { maps } = (await readDatabase(home)).maps;
   // Those that were played on another computer stay as they are
   const before = await loadMissions();
@@ -201,7 +199,7 @@ async function playMissions(game: Game, wanted: number[], onlySums: boolean) {
 
 /** Each known team once, in both modes. With all runs of the best teams, the map would mostly show where those go. */
 async function playHeat(game: Game, wanted: number[], onlySums: boolean) {
-  const known: Known = { game, presets: presets as unknown as Presets, experiments: experiments as unknown as Experiments, overview: await loadOverview(), players: null };
+  const known: Known = { game, presets: presets as unknown as Presets, overview: await loadOverview(), players: null };
   const { maps } = (await readDatabase(home)).maps;
   const places = game.facts.maps.filter((it) => !it.farm && (wanted.length === 0 || wanted.includes(it.id)));
   for (const mode of [...MODES].reverse()) {
@@ -235,7 +233,7 @@ async function main() {
   const large = maps.filter((it) => most(it) === 8);
   const order = [...large, ...maps.filter((it) => most(it) < 8)].filter((it) => wanted.length === 0 || wanted.includes(it));
   const teamsOn = (map: number) =>
-    candidates(game, presets as unknown as Presets, experiments as unknown as Experiments, map).map((it) =>
+    candidates(game, presets as unknown as Presets, map).map((it) =>
       smaller(it, most(map), most(map) < 8 ? worthOf(it.key, it.team.members.length, large) : []),
     );
   const isPlayers = words.includes("--players");
@@ -249,7 +247,7 @@ async function main() {
     const teams = readTeams(map, teamsOn(map)).filter((it) => it.runs.length > 0);
     return teams.length > 0 ? [{ map, slug: slugs.get(map) ?? String(map), teams }] : [];
   });
-  const all = candidates(game, presets as unknown as Presets, experiments as unknown as Experiments, large[0]!);
+  const all = candidates(game, presets as unknown as Presets, large[0]!);
   const small = SIZES.map((size) => [size, Object.fromEntries(all.flatMap((it) => smaller(it, size, worthOf(it.key, it.team.members.length, large)).from ?? []).map((it) => [it.key, it.members]))]);
   const overview: Overview = { maps: {}, smaller: Object.fromEntries(small), foes: sumOfFoes(done, nameOf) };
   for (const { map, slug, teams } of done) {

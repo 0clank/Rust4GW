@@ -19,9 +19,9 @@ import { madeHere, type Played } from "./store";
 const EVERYBODY = 8;
 
 /** The known teams, in the size that can go there. */
-export function teamsFor({ game, presets, experiments, overview }: Known, place: GameMap, mode: Mode): Candidate[] {
+export function teamsFor({ game, presets, overview }: Known, place: GameMap, mode: Mode): Candidate[] {
   const most = mostOn(place);
-  return candidates(game, presets, experiments, place.id).map((it) => {
+  return candidates(game, presets, place.id).map((it) => {
     const own = { ...it, team: { ...it.team, mode } };
     const { length } = own.team.members;
     if (length <= most) return own;
@@ -31,9 +31,9 @@ export function teamsFor({ game, presets, experiments, overview }: Known, place:
 }
 
 /** All ways to play oneself, those first that did the best with the same heroes. */
-export function waysToPlay({ game, presets, experiments, players }: Known): PlayerBuild[] {
+export function waysToPlay({ game, presets, players }: Known): PlayerBuild[] {
   const results = new Map(players?.builds.map((it) => [it.key, it]));
-  return playerBuilds(game, presets, experiments).sort((a, b) => better(results.get(a.key) ?? NOTHING, results.get(b.key) ?? NOTHING));
+  return playerBuilds(game, presets).sort((a, b) => better(results.get(a.key) ?? NOTHING, results.get(b.key) ?? NOTHING));
 }
 
 /** A team of the build editor. */

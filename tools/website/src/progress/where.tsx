@@ -92,12 +92,12 @@ interface Choice {
 }
 
 function WithTeam({ known, what, goals, done, tick, have, mine, loaded }: Props & { loaded: NonNullable<ReturnType<typeof useSpots>["loaded"]> }) {
-  const { game, presets, experiments } = known;
+  const { game, presets } = known;
   const about = useMemo(() => {
     const players = waysToPlay(known);
     return { known, have, mine, players, build: buildAt(game, have.build, players) };
   }, [have, mine]);
-  const all = useMemo(() => candidates(game, presets, experiments, 0), []);
+  const all = useMemo(() => candidates(game, presets, 0), []);
   const busy = useRef<unknown>(null);
   const yours = useYours(game, all, busy);
   const choices = useMemo(() => {

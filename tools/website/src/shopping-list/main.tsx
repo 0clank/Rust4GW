@@ -2,7 +2,6 @@ import "../site/look.css";
 import "../site/lists.css";
 import "./style.css";
 import { useEffect, useState } from "react";
-import { loadExperiments } from "../build-editor/experiments";
 import { readLink } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { loadPresets } from "../build-editor/presets";
@@ -23,11 +22,11 @@ interface Read {
 }
 
 async function readTeams(): Promise<Read> {
-  const [facts, [presets, experiments]] = await Promise.all([loadFacts(), follow("teams", () => Promise.all([loadPresets(), loadExperiments()]))]);
+  const [facts, presets] = await Promise.all([loadFacts(), follow("teams", loadPresets)]);
   const game = new Game(facts);
   const link = await readLink(game, location.hash);
   const linked: Team | null = link === null || link === "broken" ? null : link.team;
-  return { game, choices: choicesOf(game, linked, candidates(game, presets, experiments, game.facts.maps[0]!.id)) };
+  return { game, choices: choicesOf(game, linked, candidates(game, presets, game.facts.maps[0]!.id)) };
 }
 
 export function ShoppingListPage() {
