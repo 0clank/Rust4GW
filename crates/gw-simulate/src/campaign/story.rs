@@ -49,6 +49,8 @@ pub(super) struct Story {
     arrivals: BTreeMap<String, [f32; 2]>,
     /// What henchmen have in an outpost. 20 in all others.
     levels: BTreeMap<String, u8>,
+    /// The level at the beginning of a step and those after it, for whoever begins there.
+    grown: BTreeMap<u32, u8>,
     /// The skills of those whom the database does not know well enough.
     henchmen: BTreeMap<String, Vec<Has>>,
     /// Of ten pieces of a basic material, or of one piece of a rare one, where nobody has recorded a trader.
@@ -396,6 +398,15 @@ impl Story {
         let mut all = self.missions.iter();
         let found = all.find(|(from, _)| map(from).is_ok_and(|from| from == outpost));
         found.and_then(|(_, to)| map(to).ok()).unwrap_or(outpost)
+    }
+
+    /// What a character has who gets to a step: what it starts with, and what its level needs.
+    pub fn experience_at(&self, step: u32) -> u32 {
+        let level = self.grown.range(..=step).next_back();
+        let level = level.map_or(1, |(_, level)| u32::from(*level));
+        // https://wiki.guildwars.com/wiki/Experience: 2,000 for the second level, and 600 more for each after it
+        let needed = (level - 1) * 2_000 + 300 * (level - 1) * level.saturating_sub(2);
+        needed.max(self.experience())
     }
 
     /// Of henchmen in this outpost.

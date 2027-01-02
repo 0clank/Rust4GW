@@ -306,6 +306,11 @@ impl World {
         }
     }
 
+    /// All that the player ever got.
+    pub fn experience(&self) -> u32 {
+        self.experience
+    }
+
     /// As for a foe or a quest. It also takes off the player's death penalty.
     pub fn gain_experience(&mut self, points: u32) {
         let before = self.experience;

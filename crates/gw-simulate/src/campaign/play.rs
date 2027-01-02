@@ -142,9 +142,13 @@ fn quests_of(step: &Path) -> Answer<BTreeSet<QuestId>> {
 fn outposts_of(step: &Path) -> Answer<Vec<MapId>> {
     let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
     let value: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
-    let names = ["start", "opens"].map(|key| value[key].as_str().map(str::to_owned));
+    let names = ["start", "opens"].map(|key| value[key].as_str());
     let names = names.into_iter().flatten();
-    Ok(names.filter_map(|it| maps::by_name(&it, day())).collect())
+    let mut all: Vec<_> = names.filter_map(|it| maps::by_name(it, day())).collect();
+    if let (Some(bot), None) = (value["bot"].as_str(), value["start"].as_str()) {
+        all.extend(outposts_of(&step.with_file_name(bot))?);
+    }
+    Ok(all)
 }
 
 fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
@@ -313,9 +317,14 @@ fn play(
         progress: ProgressFile::new(folder.join("progress.txt")),
         heroes: open(&atlas).heroes.clone(),
     };
+    let level_up = |step: u32| {
+        let wanted = open(&atlas).story.experience_at(step);
+        sim.world(|world| world.gain_experience(wanted.saturating_sub(world.experience())));
+    };
     let mut all = Vec::new();
     for step in steps {
         if step.index < options.from {
+            level_up(step.index);
             player.skip(&step)?;
             // The steps that are asked for are about somebody who has skills and gear
             if has_action(&step.path, &["learn", "craft"])? {
@@ -325,6 +334,15 @@ fn play(
         }
         if options.last.is_some_and(|last| step.index > last) {
             break;
+        }
+        if all.is_empty() && options.from > 0 {
+            level_up(step.index);
+            let open = outposts_of(&step.path)?;
+            sim.world(|world| {
+                for outpost in open {
+                    world.mark_done(Completion::Unlocked, outpost);
+                }
+            });
         }
         if let Some(played) = player.play(&step)? {
             tell(&played);

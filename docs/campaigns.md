@@ -15,7 +15,7 @@ It prints one line for each step: how long it took in the game, where the charac
 |---|---|
 | `--profession` | the class of the new character. Warrior if it is missing |
 | `--side` | `kurzick` or `luxon`. Kurzick if it is missing |
-| `--from` | begins with this step, as if all before it were done. The character then has their quests, outposts and second profession, and gets the skills and the gear in the towns. It has less experience and gold, because it has killed nothing |
+| `--from` | begins with this step, as if all before it were done. The character then has their quests, outposts and second profession, and gets the skills and the gear in the towns. It has the level from `grown` in the data of the campaign, which simulated stories had at that step, and less gold, because it has killed nothing |
 | `--last` | ends after this step |
 | `--seed` | other luck |
 | `--talks` | also everything that the bot says, how far the quests came, and who stood around the player when it died |
@@ -45,6 +45,7 @@ All names of maps, quests, skills and items are those of the bots, see [bot-form
 | `begins` | where a new character stands, its experience and gold, and its first skills and quest by profession |
 | `levels` | the levels of the henchmen in an outpost, if it is not 20 |
 | `henchmen` | skills of henchmen whom the recordings do not show well enough. `[skill, from, to]` is only for these levels |
+| `grown` | the level that simulated stories had at a step, for whoever begins there with `--from` |
 | `prices` | of materials where nobody has recorded a trader |
 | `people` | who stands where, if nobody has recorded it |
 | `gates` | whoever brings the party to another map, and for which answer. With `only_with` only while that quest is in the log |
