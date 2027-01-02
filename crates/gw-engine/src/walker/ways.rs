@@ -27,6 +27,22 @@ struct Known {
 impl Walker {
     /// How long the way on foot to a foe is. `None` if none is known.
     pub(super) fn way_to(&self, me: &Agent, foe: &Agent) -> Option<f32> {
+        self.search_near(me, |search| search.length_to(self.cell_near(search, foe)?))
+    }
+
+    /// Where the player goes next on its way to somebody. The game only leads it around small things. `None` if no way is known.
+    pub(super) fn next_step_to(&self, me: &Agent, other: &Agent) -> Option<Position> {
+        self.search_near(me, |search| {
+            let way = self.ground.way_to(search, self.cell_near(search, other)?);
+            let next = |place: usize| way.get(place + 1).copied();
+            let mut left = way.iter().enumerate();
+            let left = left.find(|(place, it)| !self.is_there(me, **it, next(*place)));
+            left.map(|(_, it)| it.position)
+        })
+    }
+
+    /// Asks for something about the ways from where the player is.
+    fn search_near<T>(&self, me: &Agent, ask: impl FnOnce(&Search) -> Option<T>) -> Option<T> {
         let changes = self.ground.changes();
         let mut known = self.ways.0.borrow_mut();
         let still_counts = |known: &Known| {
@@ -40,8 +56,7 @@ impl Walker {
                 search,
             });
         }
-        let search = &known.as_ref()?.search;
-        search.length_to(self.cell_near(search, foe)?)
+        ask(&known.as_ref()?.search)
     }
 
     /// Whether the player can only get to a foe around something that is between them.

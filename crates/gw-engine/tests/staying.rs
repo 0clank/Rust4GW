@@ -209,6 +209,29 @@ fn a_careful_party_stays_beside_somebody_who_walks_on() {
     assert!(me.x > 2_400.0, "{me:?}");
 }
 
+/// In the simulated Minister Cho's Estate the player ran against a wall, until Raitahn Nem was dead on the other side. The game leads it
+/// around small things, but not that far.
+#[test]
+fn whoever_walks_behind_a_wall_is_followed_around_it() {
+    const GUIDE: ModelId = ModelId(77);
+    let open = "#".repeat(35);
+    let wall = format!("{}#", ".".repeat(34));
+    let ground = Ground::drawn(&[&open, &open, &wall, &open, &open]);
+    let guide = at(500.0, 900.0);
+    let map = Map::explorable(FIELD, at(500.0, 100.0)).ground(ground);
+    let map = map.npc(Npc::at(guide.x, guide.y).model(GUIDE));
+    let sim = scenario(map).player(fighter()).start();
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let follow = Follow {
+        until: guide,
+        radius: 300.0,
+        limit: ms(90_000),
+        ..beside(GUIDE, 240.0)
+    };
+    assert_eq!(walker.follow(&session, &follow), Ok(Ended::Done));
+}
+
 #[test]
 fn nobody_follows_the_dead_for_long() {
     const GUIDE: ModelId = ModelId(77);

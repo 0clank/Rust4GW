@@ -193,7 +193,8 @@ impl Walker {
                 if let Some(npc) = watch.read(|| find_npc(session, &follow.npc))? {
                     (last, seen_at) = (Some(npc.position), session.now());
                     if npc.distance_to(me) > follow.range {
-                        watch.send(Command::Move(npc.position))?;
+                        let next = self.next_step_to(me, &npc).unwrap_or(npc.position);
+                        watch.send(Command::Move(next))?;
                     } else if follow.range >= FIGHTS_BESIDE {
                         self.fight_here(&watch)?;
                         seen_at = session.now();
