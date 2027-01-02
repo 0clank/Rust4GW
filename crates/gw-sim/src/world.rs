@@ -669,6 +669,11 @@ impl World {
         &self.log
     }
 
+    /// The log up to now, which begins anew. A game that goes on for many hours would need too much room for all of it.
+    pub fn take_log(&mut self) -> Vec<Entry> {
+        std::mem::take(&mut self.log)
+    }
+
     /// Looks at everybody in every step from now on, also at those to whom nothing can happen. For tests: it takes much longer, and
     /// everything has to happen as it does without it.
     pub fn leave_nobody_out(&mut self) {

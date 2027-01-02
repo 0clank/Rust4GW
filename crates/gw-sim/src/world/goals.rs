@@ -55,6 +55,8 @@ pub(super) struct Goals {
     ended_ground: Vec<SkillId>,
     flights: Vec<Flight>,
     walks: Vec<Walk>,
+    /// People who fight for a quest: who they are meanwhile, and as whom they stand there before and after it.
+    fighting: Vec<(AgentId, Unit)>,
     /// To whom the player has talked.
     talked_to: Vec<Arc<str>>,
     /// Which skills have been used to the end, by those with a name.
@@ -282,9 +284,32 @@ impl World {
         }
     }
 
+    /// The ally who came last may have stood here to talk to. Nobody is there twice.
+    fn leave_as_person(&mut self) {
+        let Some(ally) = self.units.last() else {
+            return;
+        };
+        let (id, name) = (ally.id(), ally.names[0].clone());
+        let is_same = |it: &Unit| matches!(&it.role, Role::Npc { name: own, .. } if own.as_deref() == name.as_deref());
+        let person = self.units.iter().position(is_same);
+        if let Some(person) = person.filter(|_| name.is_some()) {
+            let person = self.units.remove(person);
+            self.goals.fighting.push((id, person));
+        }
+    }
+
     /// Nothing happens here by itself any more. Whoever has come for it stays, and nobody has to live for it now.
     fn end_goals(&mut self) {
-        self.goals = Goals::default();
+        let goals = std::mem::take(&mut self.goals);
+        for (ally, mut person) in goals.fighting {
+            let place = self.units.iter().position(|it| it.id() == ally);
+            if let Some(ally) = place.filter(|it| self.units[*it].is_up()) {
+                let ally = self.units.remove(ally);
+                person.agent.position = ally.agent.position;
+                person.agent.plane = ally.agent.plane;
+            }
+            self.units.push(person);
+        }
         for unit in self.units.iter_mut() {
             if let Role::Summoned { must_live, .. } = &mut unit.role {
                 *must_live = false;
@@ -545,6 +570,9 @@ impl World {
                     let mut ally = (**ally).clone();
                     (ally.at, ally.plane) = to.unwrap_or((ally.at, ally.plane));
                     self.place_allies(vec![ally]);
+                    if self.goals.quest.is_some() {
+                        self.leave_as_person();
+                    }
                 }
                 Member::Person(person) => {
                     let id = self.new_id();

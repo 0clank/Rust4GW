@@ -207,6 +207,57 @@ fn what_happens_for_a_quest_begins_anew_until_it_is_won() {
 }
 
 #[test]
+fn who_fights_for_a_quest_is_there_once_and_can_be_talked_to_where_the_way_ended() {
+    let ally = Summoned::new(Fighter::new(20), 480, range::exact::TOUCH);
+    let weng_gha = MapAlly::new(ally, at(600.0)).named("Weng Gha");
+    let mission = Mission::new()
+        .ally("helpers", weng_gha)
+        .step(Step::new("he comes").does(Do::Come("helpers".into())))
+        .step(
+            Step::new("he sets out")
+                .needs(If::Near(at(600.0), 300.0))
+                .does(Do::Walk {
+                    who: "Weng Gha".into(),
+                    way: vec![at(1_500.0)],
+                    speed: 288.0,
+                    wanders: false,
+                }),
+        )
+        .step(
+            Step::new("he is there")
+                .needs(If::There("Weng Gha".into(), at(1_500.0), 100.0))
+                .does(Do::Win),
+        );
+    let play = Part::Play {
+        map: FIELD,
+        mission: Arc::new(mission),
+    };
+    let town = Map::outpost(TOWN, at(0.0))
+        .npc(Npc::at(100.0, 0.0).name("Ludo"))
+        .exit(at(3_000.0), FIELD, at(0.0));
+    let field = Map::explorable(FIELD, at(0.0)).npc(Npc::at(600.0, 0.0).name("Weng Gha"));
+    let scenario = Scenario::new(town).map(field);
+    let quest = task(FIRST, vec![(play, Vec::new())]);
+    let sim = scenario.quest(quest).start();
+    let places = || {
+        let all = sim.world(|world| world.those_called("Weng Gha"));
+        all.iter().map(|it| it.position.x).collect::<Vec<_>>()
+    };
+
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    go(&sim, 3_000.0, 20);
+    assert_eq!(places(), [600.0]);
+    go(&sim, 600.0, 4);
+    assert_eq!(places().len(), 1);
+    wait(&sim, 10);
+    assert_eq!(has(&sim, &Happened::QuestGoesOn(FIRST, 1)), 1);
+    let [now] = places()[..] else {
+        panic!("{:?}", places());
+    };
+    assert!((1_400.0..=1_600.0).contains(&now), "{now}");
+}
+
+#[test]
 fn an_abandoned_quest_can_be_taken_again_from_its_beginning() {
     let talk = Part::Talk(person(TOWN, "Ludo"));
     let sim = start(vec![task(FIRST, vec![(talk, Vec::new())])], |it| it);

@@ -37,6 +37,22 @@ impl World {
         self.tasks.done.contains(&quest)
     }
 
+    /// The character has taken a quest, as at the beginning of the game. Nothing happens if it cannot.
+    pub fn begin_quest(&mut self, quest: QuestId) {
+        let Some(task) = self.task(quest).cloned() else {
+            return;
+        };
+        if !self.can_take(&task) {
+            return;
+        }
+        self.take_quest(quest);
+        let taught = task.teaches.iter().copied();
+        taught.for_each(|skill| self.learn(skill));
+        self.happened(Happened::QuestTaken(quest));
+        self.tasks.begun.push((quest, 0));
+        self.part_begins(quest);
+    }
+
     /// As if the character had done all of it and had its reward.
     pub fn do_quest(&mut self, quest: QuestId) {
         let task = self.tasks.all.iter().find(|task| task.id == quest).cloned();
@@ -122,12 +138,7 @@ impl World {
                 }
                 if is(Word::Take) {
                     self.close_dialog();
-                    self.take_quest(quest);
-                    let taught = task.teaches.iter().copied();
-                    taught.for_each(|skill| self.learn(skill));
-                    self.happened(Happened::QuestTaken(quest));
-                    self.tasks.begun.push((quest, 0));
-                    self.part_begins(quest);
+                    self.begin_quest(quest);
                     return true;
                 }
             }
