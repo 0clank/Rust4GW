@@ -33,7 +33,8 @@ If a step fails, it is told, its quests are done as if the user had played it, a
 | Missions | `world/missions`, see [missions.md](missions.md) |
 | Quests, new characters, and whoever nobody has recorded | `world/campaigns/NAME.json` |
 
-Foes have the levels of normal mode. Of those who stand in the open, only the ones whom the story needs are there.
+Foes have the levels of normal mode. Of those who stand in the open, only the ones whom the story needs are there, and
+the priests at the shrines, who sell the blessing for faction points.
 
 ## The file of a campaign
 

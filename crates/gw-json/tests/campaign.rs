@@ -1560,6 +1560,45 @@ fn a_bot_for_points_plays_until_the_character_has_enough_and_keeps_them() {
     assert_eq!(arrivals(&sim, FIELD).len(), 3);
 }
 
+/// A simulated party of level 19 needs more than an hour for Ferndale, which is where a run ends, and began anew eight times.
+#[test]
+fn a_bot_for_points_ends_with_the_last_one_and_goes_on_with_those_of_a_lost_run() {
+    let priest = Npc::at(1_500.0, 500.0).answer(DialogId(0x85), |world| {
+        world.gain_points(Faction::Luxon, 4_000);
+    });
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x85"]}"#;
+    let fails =
+        r#"{"do": "talk", "note": "Nobody", "at": [2000, 500], "model": 1, "dialogs": ["0x85"]}"#;
+    let folder = Folder::new("points-lost", &[("0002_Factions_All_Next", &[ROUTE])])
+        .and(
+            "0001_Factions_Luxon_Points",
+            &format!(r#"{BY_BOT}, "until_points": 10000"#),
+        )
+        .and_bot_with(r#""party": {"team": "keep"},"#, &[EXIT, talk, fails]);
+    let bot = folder.bot_with(CampaignChoices {
+        side: Some(gw_json::format::Faction::Luxon),
+        ..folder.choices()
+    });
+    let level_19 = Character::new()
+        .professions(Profession::Warrior, None)
+        .level(19);
+    let sim = scenario(field().npc(priest))
+        .player(level_19)
+        .factions(Factions {
+            luxon_max: 10_000,
+            ..Factions::default()
+        })
+        .start();
+    let played = play(&bot, &sim);
+    assert_eq!(played.result, Ok(()));
+    // 4,000, 8,000 and then all, and nobody looks for the one who is not there
+    assert_eq!(played.warnings_with("Nobody"), 2);
+    assert_eq!(
+        count(&sim, |c| matches!(c, Command::Dialog(DialogId(0x85)))),
+        3
+    );
+}
+
 #[test]
 fn a_growing_character_takes_along_the_heroes_that_it_has() {
     let text = r#"{"team_4": {"hero_1": "Mercenary Hero 1", "hero_2": "Koss"}}"#;

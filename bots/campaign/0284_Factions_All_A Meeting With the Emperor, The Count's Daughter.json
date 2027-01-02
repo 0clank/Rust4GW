@@ -2,7 +2,7 @@
 	"format": "BotsHub campaign step",
 	"version": 1,
 	"name": "A Meeting With the Emperor, The Count's Daughter",
-	"note": "The emperor is in Tahnnakai Temple, behind Zin Ku Corridor. To Maatu Keep it goes on foot, nobody can travel there yet",
+	"note": "The emperor is in Tahnnakai Temple, behind Zin Ku Corridor",
 	"start": "ZIN_KU_CORRIDOR",
 	"actions": [
 		{
@@ -23,17 +23,17 @@
 		},
 		{
 			"do": "quest",
-			"note": "With Mhenlo through the Sunjiang District to Danika, and on to Maatu Keep",
+			"note": "With Mhenlo through the Sunjiang District to Danika, and on to her at the gate of Maatu Keep",
 			"quest": "THE_COUNT_S_DAUGHTER",
-			"until": "MAATU_KEEP",
+			"until": "PONGMEI_VALLEY",
 			"seconds": 2700
 		},
+		{"do": "travel", "note": "The Convocation begins there", "map": "MAATU_KEEP"},
 		{
 			"do": "quest",
 			"note": "Danika in Pongmei Valley, then through Tanglewood Copse",
 			"quest": "THE_COUNT_S_DAUGHTER",
 			"until": "ARBORSTONE_EXPLORABLE",
-			"here": "PONGMEI_VALLEY",
 			"seconds": 1800
 		},
 		{

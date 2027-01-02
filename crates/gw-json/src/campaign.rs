@@ -450,11 +450,14 @@ fn load(
 
 fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     let session = player.session();
-    play_with_tries(session, bot, || {
-        let there = bot.start().map_or(Ok(()), |start| player.unlock(start));
-        player.forget_map();
-        there
-    })
+    play_with_tries(session, bot, || before_bot(player, bot))
+}
+
+/// The bot can travel to its outpost then.
+fn before_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
+    let there = bot.start().map_or(Ok(()), |start| player.unlock(start));
+    player.forget_map();
+    there
 }
 
 /// A character below level 20 keeps the experience of a mission that it has lost, and with henchmen of a low level it loses some of them: in
@@ -632,7 +635,7 @@ impl CampaignBot {
         Ok(())
     }
 
-    /// Plays the bot until the character has enough points. A run that was lost has given some too.
+    /// Plays the bot until the character has enough points, and no further. A run that was lost has given some too.
     fn collect_points(
         &self,
         player: &mut StepPlayer,
@@ -649,9 +652,13 @@ impl CampaignBot {
         let mut has = points(session, side.into())?.0;
         while has < wanted {
             session.info(format!("{has} of {wanted} faction points"));
-            let result = play_bot(player, bot);
+            let is_enough = || Ok(points(session, side.into())?.0 >= wanted);
+            let result = before_bot(player, bot).and_then(|()| bot.play_until(session, &is_enough));
             if let Err(error @ (Error::Stopped | Error::GameClosed | Error::Refused(_))) = result {
                 return Err(error);
+            }
+            if let Err(error) = &result {
+                session.warn(error.to_string());
             }
             let now = points(session, side.into())?.0;
             if now < has + LEAST_POINTS {

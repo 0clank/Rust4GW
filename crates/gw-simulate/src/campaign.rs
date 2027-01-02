@@ -5,6 +5,7 @@
 
 mod fighters;
 mod play;
+mod priests;
 mod story;
 mod towns;
 

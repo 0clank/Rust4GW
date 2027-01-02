@@ -12,8 +12,8 @@ use gw_record::world;
 use gw_sim::{Craft, Ground, Map, Npc, Stuff};
 
 use super::super::{Answer, bonuses, missions, portals, walkable, words};
-use super::Atlas;
 use super::story::{Opens, plain, skills as by_name};
+use super::{Atlas, priests};
 
 /// Somebody of a file stands this close to the place of a recording.
 const SAME_PLACE: f32 = 300.0;
@@ -261,7 +261,8 @@ impl Atlas {
         Ok(map)
     }
 
-    /// Those who stand on a map. In the open only those whom the story needs, because others have nothing to do with it.
+    /// Those who stand on a map. In the open only those whom the story needs and the priests, because others have nothing to do
+    /// with it.
     pub(super) fn persons(&mut self, id: MapId, is_town: bool) -> Answer<Vec<Npc>> {
         let story = self.story.clone();
         let needed = story.needed_on(id);
@@ -307,6 +308,19 @@ impl Atlas {
                 person = person.teaches(by_name(self.loader.home, &taught)?);
             }
             persons.push((name.to_owned(), at, person));
+        }
+        if !is_town {
+            for npc in self.people.on(id)?.iter() {
+                let name = npc.name.as_deref().map_or("", plain);
+                let Some(side) = priests::side_of(name) else {
+                    continue;
+                };
+                let at = Position::new(npc.x as f32, npc.y as f32);
+                let person = Npc::at(at.x, at.y).model(ModelId(npc.model));
+                let person = person.name(name).plane(npc.plane);
+                let person = priests::priest(person, side, &self.loader.basics);
+                persons.push((name.to_owned(), at, person));
+            }
         }
         for name in needed {
             let (at, plane, model) = self.people.find(id, name)?;

@@ -99,6 +99,17 @@ impl JsonBot {
         run.is_again = is_again;
         run.play()
     }
+
+    /// The same, but it ends as soon as there is enough of what it is played for, which is looked at before each action.
+    pub(crate) fn play_until(
+        &self,
+        session: &Session,
+        is_enough: &dyn Fn() -> Result<bool>,
+    ) -> Result<()> {
+        let mut run = Run::new(self, session);
+        run.is_enough = Some(is_enough);
+        run.play()
+    }
 }
 
 impl gw_core::Bot for JsonBot {
@@ -141,6 +152,7 @@ struct Run<'a> {
     session: &'a Session<'a>,
     /// The try before it failed, and the player may still be where that was.
     is_again: bool,
+    is_enough: Option<&'a dyn Fn() -> Result<bool>>,
     limit: RunLimit,
     wipes: u32,
     stage: Stage<'a>,
@@ -168,6 +180,7 @@ impl<'a> Run<'a> {
             bot,
             session,
             is_again: false,
+            is_enough: None,
             limit: RunLimit::new(session, max_duration),
             wipes: 0,
             stage,
@@ -179,6 +192,11 @@ impl<'a> Run<'a> {
         let mut index = self.begin()?;
         tell_skill_rules(self.session, self.bot.setup.skill_rules.as_ref())?;
         while let Some(action) = self.bot.actions.get(index) {
+            if let Some(is_enough) = self.is_enough
+                && is_enough()?
+            {
+                return Ok(());
+            }
             self.session.report(Event::Step {
                 number: index + 1,
                 total: self.bot.actions.len(),

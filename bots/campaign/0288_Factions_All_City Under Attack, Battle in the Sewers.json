@@ -15,10 +15,12 @@
 		{"do": "travel", "map": "MAATU_KEEP"},
 		{
 			"do": "quest",
-			"note": "Master Togo in Pongmei Valley, Commander Jafai in the Shenzun Tunnels, and the emperor in Raisu Pavilion",
+			"note": "Master Togo in Pongmei Valley, then Commander Jafai in the Shenzun Tunnels",
 			"quest": "CITY_UNDER_ATTACK",
 			"seconds": 3600
 		},
+		{"do": "travel", "note": "To the emperor", "map": "KAINENG_CENTER_DEFAULT"},
+		{"do": "exit", "at": [7769, -1559], "map": "RAISU_PAVILLION"},
 		{
 			"do": "talk",
 			"note": "Emperor Kisu: reward",

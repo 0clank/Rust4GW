@@ -101,7 +101,8 @@ A mission has a bot of its own in `bots/missions`. The step only names it, and i
 
 A `"start"` beside `"bot"` is another outpost to begin in than the one of the bot: Unwaking Waters has one for each side.
 
-With `"until_points": 10000` the bot is played again and again, until the character has so many unspent faction points of its side. This is for
+With `"until_points": 10000` the bot is played again and again, until the character has so many unspent faction points of its side. It
+stops in the middle of a run as soon as there are enough, and the points of a lost run count too. This is for
 "Befriending the Kurzicks" and "Befriending the Luxons". The bots are those of the vanquishes of Ferndale and Mount Qinkai, in normal mode and
 with your own team. The points are not handed in, and the blessing is paid with the gold that the character carries.
 

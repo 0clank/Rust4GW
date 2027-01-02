@@ -12,7 +12,8 @@
 			"model": 3388,
 			"dialogs": [{"take": "THE_CONVOCATION"}]
 		},
-		{"do": "walk_to", "map": "PONGMEI_VALLEY"},
+		{"do": "travel", "note": "From Altrumm Ruins no way leads past the lift of Arborstone", "map": "MAATU_KEEP"},
+		{"do": "exit", "at": [-13366, 11275], "map": "PONGMEI_VALLEY"},
 		{
 			"do": "quest",
 			"note": "Meet Master Togo at the crossroads, and go to Seaguard Lykaios",

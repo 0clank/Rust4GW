@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use gw_core::Faction;
+
 use super::{Role, Unit, World};
 use crate::fight::{Does, To, When};
 use crate::ms;
@@ -254,6 +256,16 @@ impl World {
         }
     }
 
+    /// The player gets faction points, and not more than it can have.
+    pub fn gain_points(&mut self, side: Faction, more: u32) {
+        let all = &mut self.factions;
+        let (points, most) = match side {
+            Faction::Kurzick => (&mut all.kurzick, all.kurzick_max),
+            Faction::Luxon => (&mut all.luxon, all.luxon_max),
+        };
+        *points = (*points + more).min(most.max(*points));
+    }
+
     /// The player gets faction points for a dead foe while it has the blessing of a priest.
     // https://wiki.guildwars.com/wiki/Blessing_of_the_Kurzicks and .../Blessing_of_the_Luxons
     pub(super) fn earn_faction(&mut self, foe: usize) {
@@ -278,13 +290,9 @@ impl World {
             effects.any(|effect| by.contains(&effect.skill.0))
         };
         let of = (is_blessed(KURZICK_BLESSING), is_blessed(LUXON_BLESSING));
-        let all = &mut self.factions;
-        for (is_blessed, points, most) in [
-            (of.0, &mut all.kurzick, all.kurzick_max),
-            (of.1, &mut all.luxon, all.luxon_max),
-        ] {
+        for (is_blessed, side) in [(of.0, Faction::Kurzick), (of.1, Faction::Luxon)] {
             if is_blessed {
-                *points = (*points + earned).min(most.max(*points));
+                self.gain_points(side, earned);
             }
         }
     }

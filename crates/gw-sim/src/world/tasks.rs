@@ -211,16 +211,8 @@ impl World {
             book.earned += skill_points;
         }
         self.character.points += attribute_points;
-        match points {
-            Some((Faction::Kurzick, more)) => {
-                let most = self.factions.kurzick_max.max(self.factions.kurzick);
-                self.factions.kurzick = (self.factions.kurzick + more).min(most);
-            }
-            Some((Faction::Luxon, more)) => {
-                let most = self.factions.luxon_max.max(self.factions.luxon);
-                self.factions.luxon = (self.factions.luxon + more).min(most);
-            }
-            None => {}
+        if let Some((side, more)) = points {
+            self.gain_points(side, more);
         }
         skills.into_iter().for_each(|skill| self.learn(skill));
         self.happened(Happened::QuestDone(task.id));

@@ -37,6 +37,7 @@
     }
   },
   "arrivals": {
+    "ARBORSTONE": [-4500, 8500],
     "TUNNELS_BELOW_CANTHAA": [16739, 3046]
   },
   "levels": {
@@ -1036,7 +1037,7 @@
           }
         },
         {"talk": ["Master Togo", "HAIJU_LAGOON"]},
-        {"reach": "ZEN_DAIJUN"}
+        {"talk": ["Brother Hanjui", "HAIJU_LAGOON"]}
       ]
     },
     {
@@ -1067,8 +1068,7 @@
         {"talk": ["Lukas", "WAJJUN_BAZAAR"]},
         {"talk": ["Jinzo", "THE_UNDERCITY"]},
         {"talk": ["Master Togo", "THE_UNDERCITY"]},
-        {"talk": ["Guardsman Pei", "THE_UNDERCITY"]},
-        {"reach": "VIZUNAH_SQUARE_LOCAL_QUARTER"}
+        {"talk": ["Guardsman Pei", "THE_UNDERCITY"]}
       ]
     },
     {
@@ -1100,8 +1100,7 @@
           }
         },
         {"talk": ["Fishmonger Bihzun", "WAJJUN_BAZAAR"]},
-        {"talk": ["Loud Kou", "WAJJUN_BAZAAR"]},
-        {"reach": "NAHPUI_QUARTER"}
+        {"talk": ["Loud Kou", "WAJJUN_BAZAAR"]}
       ]
     },
     {
@@ -1145,8 +1144,7 @@
             "with": [{"who": "Master Togo", "level": 20, "at": [12201, 2391], "goes_along": true, "must_live": true}]
           }
         },
-        {"talk": ["Temple Guard Bai", "SHENZUN_TUNNELS"]},
-        {"reach": "TAHNAKAI_TEMPLE"}
+        {"talk": ["Temple Guard Bai", "SHENZUN_TUNNELS"]}
       ]
     },
     {
@@ -1179,8 +1177,7 @@
           }
         },
         {"talk": ["Redemptor Karl", "ARBORSTONE_EXPLORABLE"]},
-        {"talk": ["Lift Operator Shulz", "ARBORSTONE_EXPLORABLE"]},
-        {"reach": "ARBORSTONE"}
+        {"talk": ["Lift Operator Shulz", "ARBORSTONE_EXPLORABLE"]}
       ]
     },
     {
@@ -1201,8 +1198,7 @@
             ]
           }
         },
-        {"talk": ["Seaguard Lykaios", "PONGMEI_VALLEY"]},
-        {"reach": "BOREAS_SEABED"}
+        {"talk": ["Seaguard Lykaios", "PONGMEI_VALLEY"]}
       ]
     },
     {
@@ -1252,8 +1248,7 @@
             "with": [{"who": "Royal Guard", "level": 20, "at": [8068, -11097], "goes_along": true, "must_live": true}]
           }
         },
-        {"talk": ["Commander Jafai", "SHENZUN_TUNNELS"]},
-        {"reach": "SUNJIANG_DISTRICT"}
+        {"talk": ["Commander Jafai", "SHENZUN_TUNNELS"]}
       ]
     },
     {
@@ -1314,8 +1309,7 @@
             ]
           }
         },
-        {"talk": ["Sergeant Geinrich", "DRAZACH_THICKET"]},
-        {"reach": "THE_ETERNAL_GROVE"}
+        {"talk": ["Sergeant Geinrich", "DRAZACH_THICKET"]}
       ],
       "side": "kurzick"
     },
@@ -1334,8 +1328,7 @@
             "with": [{"who": "Brother Mhenlo", "level": 20, "at": [-21000, 7200], "goes_along": true, "must_live": true}]
           }
         },
-        {"talk": ["Acolyte Jorg", "MOROSTAV_TRAIL"]},
-        {"reach": "UNWAKING_WATERS_KURZICK_MISSION"}
+        {"talk": ["Acolyte Jorg", "MOROSTAV_TRAIL"]}
       ],
       "side": "kurzick"
     },
@@ -1379,8 +1372,7 @@
             ]
           }
         },
-        {"talk": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"]},
-        {"reach": "GYALA_HATCHERY"}
+        {"talk": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"]}
       ],
       "side": "luxon"
     },
@@ -1399,8 +1391,7 @@
             "with": [{"who": "Master Togo", "level": 20, "at": [9500, 24700], "goes_along": true, "must_live": true}]
           }
         },
-        {"talk": ["Attis", "SILENT_SURF"]},
-        {"reach": "UNWAKING_WATERS_LUXON_MISSION"}
+        {"talk": ["Attis", "SILENT_SURF"]}
       ],
       "side": "luxon"
     },
@@ -1409,7 +1400,7 @@
       "name": "Taking Back the Palace",
       "from": ["Kuunavang", "HARVEST_TEMPLE"],
       "to": ["Captain Sei", "RAISU_PALACE"],
-      "parts": [{"talk": ["Palace Guard Tsungkim", "RAISU_PAVILLION"]}, {"reach": "RAISU_PALACE"}]
+      "parts": [{"talk": ["Palace Guard Tsungkim", "RAISU_PAVILLION"]}]
     },
     {
       "quest": "I_FEEL_THE_EARTH_MOVE_UNDER_CANTHA_S_FEET",

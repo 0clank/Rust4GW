@@ -209,6 +209,11 @@ impl World {
         Ok(())
     }
 
+    /// The player gives this gold away for something, or nothing if it does not carry so much.
+    pub fn pays_for(&mut self, price: u32) -> bool {
+        self.pay(price).is_ok()
+    }
+
     fn pay(&mut self, price: u32) -> Result<(), &'static str> {
         let left = self.gold.carried.checked_sub(price);
         self.gold.carried = left.ok_or("there is not enough gold")?;

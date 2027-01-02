@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use gw_api::travel::Districts;
 use gw_core::{
-    AgentId, Bot, Completion, Control, Difficulty, Event, Gold, MapId, Member, Profession, QuestId,
-    Session,
+    AgentId, Bot, Completion, Control, Difficulty, Event, Factions, Gold, MapId, Member,
+    Profession, QuestId, Session,
 };
 use gw_data::maps;
 use gw_json::classes::Classes;
@@ -22,11 +22,10 @@ use gw_sim::{Entry, Happened, Scenario, Sheet, Sim, World};
 use serde_json::{Value, json};
 
 use super::super::{
-    Answer, COMMANDS_TAKE, LONGEST, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name,
-    missions,
+    Answer, COMMANDS_TAKE, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name, missions,
 };
 use super::story::{Heroes, Story, day, quest};
-use super::{Atlas, FromAfar, from_afar};
+use super::{Atlas, FromAfar, from_afar, priests};
 
 /// Where the steps are.
 const STEPS: &str = "bots/campaign";
@@ -202,9 +201,13 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     let owners = classes.builds_of_heroes();
     let owners = owners.map(|build| all.loader.owner_of(build));
     let owners = owners.collect::<Answer<Vec<_>>>()?;
+    let blessings = priests::blessings(&all.loader.basics);
     drop(all);
 
     let mut scenario = Scenario::new(begins.map);
+    for (effect, stay) in blessings {
+        scenario = scenario.food_gives(effect, stay);
+    }
     scenario = owners.into_iter().fold(scenario, Scenario::knows_skills_of);
     for FromAfar {
         id,
@@ -225,6 +228,11 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
         .gold(Gold {
             carried: 0,
             stored: story.gold(),
+        })
+        .factions(Factions {
+            kurzick_max: MOST_POINTS,
+            luxon_max: MOST_POINTS,
+            ..Factions::default()
         })
         .party_keeps_ids()
         .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
@@ -395,6 +403,13 @@ fn heroes_of(step: &Path) -> Answer<(Vec<String>, u8)> {
     Ok((names.collect(), level.unwrap_or(0)))
 }
 
+/// So many faction points of each side an account can have at first.
+// https://wiki.guildwars.com/wiki/Faction
+const MOST_POINTS: u32 = 10_000;
+
+/// One step takes no longer. That for 10,000 faction points is the longest.
+const LONGEST_STEP: Duration = Duration::from_secs(8 * 3_600);
+
 struct Player<'a> {
     home: &'a Path,
     sim: &'a Sim,
@@ -457,7 +472,7 @@ impl Player<'_> {
         });
         let control = Control::new();
         let stop = control.clone();
-        sim.world(|world| world.after(LONGEST, move |_| stop.stop()));
+        sim.world(|world| world.after(LONGEST_STEP, move |_| stop.stop()));
         let said = RefCell::new(Vec::new());
         let session = Session::new(sim, control, 1, |event| {
             if let Event::Message { text, .. } = event {

@@ -47,6 +47,8 @@ pub struct Blessing {
     pub effect: u32,
     /// `kurzick` or `luxon`.
     pub side: String,
+    /// Points of maximum health.
+    pub health: i32,
     /// Arrows.
     pub health_regeneration: i32,
 }
@@ -61,12 +63,14 @@ pub(super) fn read(db: &Connection) -> Sql<Basics> {
     let titles = all(db, "SELECT title, of_player FROM title_rank", [], |row| {
         Ok((row.get(0)?, row.get(1)?))
     })?;
-    let sql = "SELECT game_skill, side, health_regeneration FROM blessing ORDER BY game_skill";
+    let sql =
+        "SELECT game_skill, side, health, health_regeneration FROM blessing ORDER BY game_skill";
     let blessings = all(db, sql, [], |row| {
         Ok(Blessing {
             effect: row.get(0)?,
             side: row.get(1)?,
-            health_regeneration: row.get(2)?,
+            health: row.get(2)?,
+            health_regeneration: row.get(3)?,
         })
     })?;
     let sql = "SELECT (SELECT CAST(value AS INTEGER) FROM rule WHERE name = 'damage_without_the_ranks_divided_by'), \
