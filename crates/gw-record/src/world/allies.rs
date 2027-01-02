@@ -18,7 +18,7 @@ const OTHER_LISTS: [&str; 7] = [
     "norn fighting tournament",
     "pony",
 ];
-const CAMPAIGNS: [&str; 5] = [
+pub(super) const CAMPAIGNS: [&str; 5] = [
     "prophecies",
     "factions",
     "nightfall",
@@ -68,13 +68,13 @@ pub struct Ally {
 }
 
 /// What a list of skills or a rank can depend on. All names are in small letters.
-struct Here {
+pub(super) struct Here {
     /// The map, its region and its campaign.
-    names: Vec<String>,
-    campaign: Option<String>,
-    level: u8,
-    profession: Option<String>,
-    is_hard: bool,
+    pub names: Vec<String>,
+    pub campaign: Option<String>,
+    pub level: u8,
+    pub profession: Option<String>,
+    pub is_hard: bool,
 }
 
 /// Only those with skills for this map, because nobody knows what the others do.
@@ -185,14 +185,14 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
 }
 
 /// Small letters, and without what the names of the game and the wiki differ in.
-fn plain(name: &str) -> String {
+pub(super) fn plain(name: &str) -> String {
     let name = name.to_lowercase().replace('\'', "");
     let name = name.split(" (").next().unwrap_or_default();
     name.trim_end_matches(" default").to_owned()
 }
 
 impl Here {
-    fn is_named_in(&self, text: &str) -> bool {
+    pub fn is_named_in(&self, text: &str) -> bool {
         let text = text.replace('\'', "");
         self.names.iter().any(|name| text.contains(name.as_str()))
     }
@@ -222,7 +222,7 @@ impl Here {
     }
 
     /// `None` if this is not so here, and else how exact it is.
-    fn holds(&self, only_if: &str) -> Option<u32> {
+    pub fn holds(&self, only_if: &str) -> Option<u32> {
         let text = only_if.to_lowercase();
         if text.is_empty() || text.starts_with("unusable") || ONLY_NOTES.contains(&&*text) {
             return Some(0);

@@ -17,5 +17,5 @@ pub mod world;
 
 pub use entry::{Entry, Ground, Heights, Offer, Place, Playing, Side, Stats, Ware, What, Worn};
 pub use ground::GROUND_FOLDER;
-pub use recorder::{EVERY, FOLDER, Recorder};
+pub use recorder::{EVERY, FOLDER, Recorder, worn};
 pub use visits::VISITS_FOLDER;

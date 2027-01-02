@@ -407,6 +407,8 @@ impl Party {
                 bow: None,
                 endless: member.endless.clone(),
                 pet: None,
+                level: None,
+                armor: None,
             }
         });
         let team = team.collect();
@@ -603,6 +605,10 @@ pub struct SeenBuild {
     pub endless: BTreeSet<u32>,
     /// The kind of its pet, and what that has become. No recording has it.
     pub pet: Option<(String, String)>,
+    /// `None`: 20, as everybody in the recordings.
+    pub level: Option<u8>,
+    /// Of each piece, without insignias and runes, in the order chest, legs, feet, hands and head. `None`: the best that there is.
+    pub armor: Option<[i32; 5]>,
 }
 
 /// An insignia, a rune or a part of a weapon.

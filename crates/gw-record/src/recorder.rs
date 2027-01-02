@@ -991,7 +991,8 @@ fn digits(mods: &[u8]) -> String {
     mods.iter().map(|byte| format!("{byte:02X}")).collect()
 }
 
-fn worn(item: &Item) -> Worn {
+/// As a recording has it.
+pub fn worn(item: &Item) -> Worn {
     let digits = digits(&item.mods);
     // The numbers come before the two bytes that say what they are.
     // Utils-Storage.au3: GetItemMaxDmg, GetItemMinDmg, GWA2.au3: GetItemReq

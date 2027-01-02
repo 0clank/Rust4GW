@@ -43,6 +43,7 @@ mod runs;
 mod skills;
 mod spots;
 mod sql;
+mod towns;
 mod wiki_npcs;
 
 pub use allies::{Ally, allies};
@@ -62,6 +63,7 @@ pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade, WeaponNumbers};
 pub use pets::{Animal, Evolution, Pets};
 pub use skills::{Amount, Effect, Skill};
 pub use sql::sql;
+pub use towns::{Given, Henchman, henchmen, rewards, taught};
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
