@@ -619,8 +619,11 @@ def play_actions(bot):
             game.note("among", *point)
         elif do == "pull":
             game.note("pull", *point)
-        elif do in ("talk", "blessing"):
+        elif do in ("talk", "blessing", "learn", "second_profession"):
             game.note("talk", *point)
+        elif do == "walk_to":
+            # Over the maps between them, whose exits the program finds
+            arrive(action["map"])
         elif do in ("use", "loot"):
             game.note("use", *point)
         elif do == "blast":
@@ -780,7 +783,10 @@ def story():
     quests, missions = {}, {}
     # Two quests can have the same name. The one of the story counts
     for name, kind in sorted(named, key=lambda it: it[0] in main):
-        (missions if kind == "Mission" else quests)[plain(re.sub(r" \((\w+ )?quest\)$", "", name))] = name
+        known = missions if kind == "Mission" else quests
+        known[plain(re.sub(r" \((\w+ )?quest\)$", "", name))] = name
+        # With its campaign it is called TO_THE_RESCUE_FACTIONS and To the Rescue (Factions quest)
+        known.setdefault(plain(name), name)
     return quests, missions, main
 
 
@@ -793,7 +799,7 @@ def quest_of(constant):
         return None
     name = plain(QUESTS_CALLED.get(constant, constant))
     # Some have a constant for each class
-    tries = [name, f"the{name}", f"an{name}", *(name.removesuffix(it.lower()) for it in CLASSES if name.endswith(it.lower()))]
+    tries = [f"{name}quest", name, f"the{name}", f"an{name}", *(name.removesuffix(it.lower()) for it in CLASSES if name.endswith(it.lower()))]
     return next((QUESTS[it] for it in tries if it in QUESTS), None)
 
 
@@ -806,7 +812,8 @@ def quests_of_mission(key, bot):
 def quests_of(file, step):
     """The quests and missions that a step of the campaign plays, as the wiki calls them."""
     index, campaign, *_ = file.stem.split("_", 3)
-    if "bot" in step:
+    # A farm for points, until the quest of this name has enough of them
+    if "bot" in step and "until_points" not in step:
         bot = (file.parent / step["bot"]).resolve()
         return quests_of_mission(bot.relative_to(BOTS).with_suffix("").as_posix(), json.loads(bot.read_text()))
     if campaign == "EotN":
@@ -814,10 +821,11 @@ def quests_of(file, step):
     if "by_hand" in step:
         names = [plain(it) for it in step["by_hand"]]
         return [it for name in names if (it := MISSIONS.get(name) or QUESTS.get(name))]
-    answers = [it for action in step["actions"] for it in action.get("dialogs", []) if isinstance(it, dict)]
+    # A farm and other steps that are played in this one have no actions
+    answers = [it for action in step.get("actions", []) for it in action.get("dialogs", []) if isinstance(it, dict)]
     # A step that only takes a quest leaves it to the next one
     named = [quest for it in answers for do, quest in it.items() if do in ("go_on", "reward")]
-    found = [QUESTS.get(plain(step["name"])), *map(quest_of, named)]
+    found = [QUESTS.get(plain(f"{step['name']} {campaign} quest")) or QUESTS.get(plain(step["name"])), *map(quest_of, named)]
     return list(dict.fromkeys(it for it in found if it))
 
 
@@ -841,6 +849,13 @@ def of_campaign(key, step):
     return told
 
 
+def which_of_same_name(key):
+    """The number of a step of the campaign that comes again later in it, such as a visit to the same shops."""
+    folder, _, name = key.rpartition("/")
+    index, _, same = name.partition("_")
+    return index if folder == "campaign" and len(list(BOTS.glob(f"campaign/*_{same}.json"))) > 1 else ""
+
+
 def told(key, bot, game, name=None):
     legs, first, again = tidy(game)
     party = bot.get("party", {})
@@ -848,7 +863,7 @@ def told(key, bot, game, name=None):
     mode = bot.get("mode", "user")
     campaign = of_campaign(key, bot) if kind_of(key, bot) == "campaign" else {}
     return {
-        "id": slug(" ".join([name or bot["name"], campaign.get("profession", "")])),
+        "id": slug(" ".join([name or bot["name"], campaign.get("profession", ""), which_of_same_name(key)])),
         "file": key,
         "of": mark_of(key, bot),
         "kind": kind_of(key, bot),
@@ -969,6 +984,9 @@ if __name__ == "__main__":
     with multiprocessing.Pool() as pool:
         found = pool.map(routes_of, files, chunksize=1)
     for route, seen, written, missing in itertools.chain(*found):
+        # Some only do something in the shops of their outpost
+        if not route["legs"]:
+            continue
         routes.append(route)
         maps = " ".join(f"{it['map']}{'*' if it['town'] else ''}:{sum(len(part['points']) for step in it['steps'] for part in step['parts'])}" for it in route["legs"])
         print(f"{route['file']} ({route['kind']}): {seen}/{written} of the places, {maps}{' first ' + str(route['first']['map']) if route['first'] else ''}{' again from ' + str(route['again']) if route['again'] is not None else ''}")

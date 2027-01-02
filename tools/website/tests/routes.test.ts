@@ -21,10 +21,12 @@ const listed = routes.filter((it) => it.kind !== "campaign").length;
 const of = (id: string) => routes.find((it) => it.id === id)!;
 
 interface BotFile {
-  actions?: { do: string; at?: number[]; points?: number[][] }[];
+  actions?: { do: string; at?: number[]; points?: number[][]; map?: string }[];
   script?: string;
   variants?: { name: string; script?: string }[];
 }
+/** One that only crafts stays where it is. */
+const goesSomewhere = ({ script, actions }: BotFile) => script !== undefined || (actions ?? []).some((it) => it.at || it.points || it.map);
 const textOf = (file: string) => readFileSync(join(BOTS, file), "utf8").replaceAll("\r\n", "\n");
 
 test("every bot that goes somewhere is among the routes, as it is now", () => {
@@ -38,7 +40,7 @@ test("every bot that goes somewhere is among the routes, as it is now", () => {
   const bots = files.filter((it) => !without.includes(it)).flatMap((file) => {
     const text = textOf(`${file}.json`);
     const bot = JSON.parse(text) as BotFile;
-    return bot.script || bot.actions ? [{ file, text, bot }] : [];
+    return goesSomewhere(bot) ? [{ file, text, bot }] : [];
   });
   const old = bots.filter(({ file, text, bot }) => {
     const folder = file.slice(0, file.lastIndexOf("/"));
