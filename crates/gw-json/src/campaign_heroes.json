@@ -18,5 +18,25 @@
 		"second": "Warrior",
 		"attributes": {"Scythe Mastery": 12, "Mysticism": 9, "Wind Prayers": 9},
 		"skills": ["WOUNDING_STRIKE", "MYSTIC_SWEEP", "EREMITES_ATTACK", "CHILLING_VICTORY", "HEART_OF_FURY", "FAITHFUL_INTERVENTION", "ATTACKERS_INSIGHT", "RESURRECTION_SIGNET"]
+	},
+	"LIVIA": {
+		"second": "Paragon",
+		"attributes": {"Death Magic": 12, "Soul Reaping": 9, "Command": 9},
+		"skills": ["INCOMING", "FALL_BACK", "STAND_YOUR_GROUND", "SIGNET_OF_LOST_SOULS", "ANIMATE_BONE_FIEND", "PUTRID_BILE", "MASOCHISM", "BLOOD_OF_THE_MASTER"]
+	},
+	"XANDRA": {
+		"second": "Monk",
+		"attributes": {"Communing": 12, "Spawning Power": 12},
+		"skills": ["SOUL_TWISTING", "SHELTER", "UNION", "DISPLACEMENT", "ARMOR_OF_UNFEELING", "BOON_OF_CREATION", "SPIRITS_GIFT", "REMOVE_HEX"]
+	},
+	"PYRE_FIERCESHOT": {
+		"second": "Ritualist",
+		"attributes": {"Marksmanship": 12, "Expertise": 10, "Channeling Magic": 8},
+		"skills": ["BARRAGE", "SPLINTER_WEAPON", "DISTRACTING_SHOT", "SAVAGE_SHOT", "SLOTH_HUNTERS_SHOT", "LIGHTNING_REFLEXES", "FAVORABLE_WINDS", "FLESH_OF_MY_FLESH"]
+	},
+	"JORA": {
+		"second": "Monk",
+		"attributes": {"Swordsmanship": 12, "Strength": 12, "Tactics": 3},
+		"skills": ["DRAGON_SLASH", "SUN_AND_MOON_SLASH", "STANDING_SLASH", "SEVER_ARTERY", "GASH", "ENRAGING_CHARGE", "FOR_GREAT_JUSTICE", "RESURRECTION_SIGNET"]
 	}
 }

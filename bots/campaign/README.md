@@ -173,11 +173,15 @@ them. Then:
 - **Mercenary heroes:** Hayate in Kaineng Center lets those of your account come along. They only do if they are in your own team.
   They make the hard missions much easier: in the simulated game, quick heroes and henchmen lose every try of Tahnnakai Temple and Sunjiang
   District, and many of Raisu Palace. Two more heroes change that: a Necromancer with minions and a Ritualist with protective spirits.
+- **Heroes of the Eye of the North story:** whoever plays it after the first part has Jora, Pyre and Livia too, and they come along. Xandra, a
+  Ritualist, only joins after you have beaten her in the Norn Fighting Tournament in Gunnar's Hold, which no bot plays yet. With
+  Livia, Xandra and Pyre next to the quick heroes, 9 of 12 simulated characters without mercenaries got through Tahnnakai Temple and 10 of 12
+  through Sunjiang District. With Jora in place of Xandra, 1 of 8 got through Tahnnakai Temple.
 - **Quick heroes:** from level 10 on, M.O.X. outside of Kaineng Center, and Ogden, Vekk and Gwen from the first three steps of the campaign
   EotN. That is tried after Welcome to Cantha, in Kaineng Center, and again after Vizunah Square for a character that is not at level 10
   before. If you do not own Eye of the North, or something goes wrong on the way, the story goes on with henchmen. The heroes get the builds
-  of `crates/gw-json/src/quick_heroes.json`. If your account does not have all skills of one, that hero keeps its own.
-- The party is then: your own team as far as the character has its heroes, then the quick heroes, then henchmen.
+  of `crates/gw-json/src/campaign_heroes.json`. If your account does not have all skills of one, that hero keeps its own.
+- The party is then: your own team as far as the character has its heroes, then the heroes of Eye of the North that have joined, then henchmen.
 
 A step says with these keys that it is not for everybody:
 

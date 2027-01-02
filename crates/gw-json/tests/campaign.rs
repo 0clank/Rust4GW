@@ -1849,6 +1849,39 @@ fn a_growing_character_takes_along_the_heroes_that_it_has() {
     }
 }
 
+#[test]
+fn after_eye_of_the_north_its_heroes_fill_the_party() {
+    let folder = Folder::new("north", &[("0001_Factions_All_First", &[EXIT])]);
+    let mut choices = folder.choices();
+    choices.user.classes = Some(Arc::new(Classes::default()));
+    let hero = |name| gw_data::heroes::by_name(name).unwrap().id;
+    // Jora finds no place next to the seven others
+    let expected = [
+        "OGDEN",
+        "GWEN",
+        "VEKK",
+        "LIVIA",
+        "XANDRA",
+        "PYRE_FIERCESHOT",
+        "MOX",
+    ]
+    .map(hero);
+    let mut start = Scenario::new(gate().party_limit(8))
+        .map(field())
+        .player(warrior(20, 200))
+        .available(hero("JORA"), warrior(20, 200));
+    for one in expected {
+        let of = gw_data::heroes::by_id(one).unwrap().profession.unwrap();
+        let level_20 = Character::new().professions(of, None).level(20);
+        start = start.available(one, level_20);
+    }
+    let sim = start.start();
+    assert_eq!(play(&folder.bot_with(choices), &sim).result, Ok(()));
+    let party = sim.party().unwrap();
+    let heroes: Vec<_> = party.heroes.iter().map(|hero| hero.hero).collect();
+    assert_eq!(heroes, expected);
+}
+
 fn play_session(sim: &Sim) -> Session<'_> {
     Session::new(sim, Control::new(), 1, |_| {})
 }

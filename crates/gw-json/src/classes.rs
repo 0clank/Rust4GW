@@ -106,7 +106,7 @@ impl Default for Classes {
             serde_json::from_str(include_str!("classes.json")).unwrap_or_default();
         let plans = texts.iter().filter_map(|(name, text)| plan(name, text));
         let heroes: BTreeMap<String, HeroText> =
-            serde_json::from_str(include_str!("quick_heroes.json")).unwrap_or_default();
+            serde_json::from_str(include_str!("campaign_heroes.json")).unwrap_or_default();
         let heroes = heroes.iter();
         let heroes = heroes.filter_map(|(name, text)| build_of_hero(name, text));
         Self {

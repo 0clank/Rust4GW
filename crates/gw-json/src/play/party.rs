@@ -56,9 +56,20 @@ fn wanted_henchmen(of: Option<Profession>, heroes: usize) -> [Profession; 7] {
 
 const MANY_HEROES: usize = 4;
 
-/// They join any character that has been to the Hall of Monuments, and M.O.X. one that meets him outside of a port. The healer first.
+/// The heroes of Eye of the North, in the order in which they get a place. Ogden, Gwen and Vekk join any character that has been to
+/// the Hall of Monuments, and M.O.X. one that meets him outside of a port. The story brings the others, but for Xandra, who wants
+/// to be beaten in the Norn Fighting Tournament. Livia's minions and Xandra's spirits help the most.
 // https://wiki.guildwars.com/wiki/Hero
-const QUICK_HEROES: [&str; 4] = ["OGDEN", "GWEN", "VEKK", "MOX"];
+const HEROES_OF_THE_NORTH: [&str; 8] = [
+    "OGDEN",
+    "GWEN",
+    "VEKK",
+    "LIVIA",
+    "XANDRA",
+    "PYRE_FIERCESHOT",
+    "MOX",
+    "JORA",
+];
 
 /// What a bot file and the user say about the party.
 #[derive(Clone, Debug, Default)]
@@ -463,7 +474,7 @@ fn change_heroes(plans: &mut Vec<HeroPlan>, classes: &Classes, own: Option<&[Her
     // The game takes seconds for each that does not come
     plans.retain(|plan| plan.heroes.iter().any(|hero| own.contains(hero)));
     if classes.quick_heroes {
-        let quick = QUICK_HEROES.iter().filter_map(|name| {
+        let quick = HEROES_OF_THE_NORTH.iter().filter_map(|name| {
             let hero = gw_data::heroes::by_name(name)?.id;
             let is_planned = plans.iter().any(|plan| plan.heroes.contains(&hero));
             (own.contains(&hero) && !is_planned).then(|| HeroPlan {
