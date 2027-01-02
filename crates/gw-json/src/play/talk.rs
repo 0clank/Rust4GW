@@ -313,8 +313,19 @@ impl Stage<'_> {
         ))
     }
 
-    /// Walks to an outpost in which the character has never been, because nobody can travel there. Only in a campaign: the
-    /// story leads through outposts for the first time. Does nothing if no way on foot is known, for example over the sea.
+    /// The unlocked outpost with the shortest way, by the number of maps that `way` gives.
+    fn nearest_unlocked(
+        &self,
+        way: impl Fn(MapId) -> Option<usize>,
+    ) -> Result<Option<(MapId, usize)>> {
+        let unlocked = self.session.completion(Completion::Unlocked)?;
+        let ways = unlocked.iter().filter_map(|from| Some((from, way(from)?)));
+        Ok(ways.min_by_key(|(from, maps)| (*maps, from.0)))
+    }
+
+    /// Walks to an outpost in which the character has never been, because nobody can travel there, and sets out from the nearest one
+    /// to which it can. Only in a campaign: the story leads through outposts for the first time. Does nothing if no way on foot is
+    /// known, for example over the sea.
     pub fn unlock(&mut self, outpost: MapId) -> Result<()> {
         let session = self.session;
         let map = self.loaded_map()?;
@@ -326,14 +337,28 @@ impl Stage<'_> {
         if self.has_unlocked(outpost)? != Some(false) {
             return Ok(());
         }
-        if connections::way(map.id, None, to, &[]).is_none() {
-            return Ok(());
-        }
+        let way = |from| connections::way(from, None, to, &[]).map(|way| way.len());
+        let nearest = self.nearest_unlocked(way)?;
+        // A mission has no way out on foot, and a party that lost goes nowhere
+        let is_outside = map.instance == Instance::Explorable;
+        let is_stuck = is_outside
+            && (self.has_unlocked(map.id)? == Some(true)
+                || self.read("reading the party", || session.party())?.defeated);
+        let here = way(map.id).filter(|_| !is_stuck);
+        let first = match (here, nearest) {
+            (None, None) => return Ok(()),
+            (Some(here), Some((from, maps))) => (maps < here).then_some(from),
+            (_, nearest) => nearest.map(|(from, _)| from),
+        };
         let name = map_name(outpost);
         session.info(format!(
             "{name} is not unlocked yet, so the way there goes on foot"
         ));
-        if map.instance == Instance::Outpost {
+        if let Some(first) = first {
+            travel_to(session, first, self.districts)?;
+            self.forget_map();
+        }
+        if self.loaded_map()?.instance == Instance::Outpost {
             self.set_up_team()?;
         }
         match self.walk_to(outpost, &Fight::default())? {

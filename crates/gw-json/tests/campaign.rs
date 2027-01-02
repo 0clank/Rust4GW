@@ -1235,6 +1235,24 @@ fn walks_to_an_outpost_where_the_character_has_never_been() {
     assert_eq!((arrivals(&sim, FIELD).len(), travels(&sim, HOLLOW)), (0, 1));
 }
 
+/// A lost party lies where it is until somebody travels.
+#[test]
+fn who_loses_on_the_way_to_an_outpost_sets_out_again_from_the_nearest_one() {
+    let folder = Folder::new("lost-on-the-way", &[]).and(
+        "0001_EotN_All_First",
+        r#""start": "BREAKER_HOLLOW", "actions": [{"do": "wait", "seconds": 1}]"#,
+    );
+    let sim = on_the_way_to_the_hollow().locked(HOLLOW).start();
+    sim.world(|world| {
+        world.after(ms(18_000), |world| {
+            world.defeat_party();
+        });
+    });
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.map().unwrap().id, HOLLOW);
+    assert_eq!((arrivals(&sim, FIELD).len(), travels(&sim, GATE)), (2, 1));
+}
+
 #[test]
 fn walks_to_the_outpost_of_a_mission_too() {
     let bot = r#"{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Missions", "duration": 5,
