@@ -87,7 +87,7 @@ More keys, beside `start` and `actions`:
 
 ## Steps that another bot plays
 
-A mission has a bot of its own in `bots/missions`. The step only names it, and is played in normal mode, with up to 8 tries:
+A mission has a bot of its own in `bots/missions`. The step only names it, and is played in normal mode, with up to 20 tries in two hours:
 
 ```json
 {

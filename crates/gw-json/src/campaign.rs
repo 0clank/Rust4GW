@@ -451,7 +451,7 @@ fn load(
 
 fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     let session = player.session();
-    play_with_tries(session, bot, MISSION_ATTEMPTS, || before_bot(player, bot))
+    play_with_tries(session, bot, MISSION_TRIES, || before_bot(player, bot))
 }
 
 /// The bot can travel to its outpost then.
@@ -462,16 +462,29 @@ fn before_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
 }
 
 /// Nobody is there to press start again. In the simulation, a spellcaster of level 8 with henchmen won 39% of 54 attempts at Zen Daijun, and a
-/// party with mercenary heroes lost 6 of 8 at Raisu Palace, most of them in the first minutes.
-const MISSION_ATTEMPTS: u32 = 8;
+/// party with mercenary heroes lost 6 of 8 at Raisu Palace, most of them in the first minutes. Other missions take long to fail, and then
+/// two hours are enough.
+const MISSION_TRIES: Tries = Tries {
+    most: 20,
+    within: Duration::from_secs(2 * 60 * 60),
+};
 
-/// Plays a bot with so many tries at `most`, and leaves the player where it ends. `before` comes before each try.
+/// How often something is tried.
+pub(crate) struct Tries {
+    pub most: u32,
+    /// After this time no other one begins.
+    pub within: Duration,
+}
+
+/// Plays a bot until it is done, and leaves the player where it ends. `before` comes before each try.
 pub(crate) fn play_with_tries(
     session: &Session,
     bot: &JsonBot,
-    most: u32,
+    tries: Tries,
     mut before: impl FnMut() -> Result<()>,
 ) -> Result<()> {
+    let Tries { most, within } = tries;
+    let began = session.now();
     let mut attempt = 1;
     loop {
         let error = match before().and_then(|()| bot.play_through(session, attempt > 1)) {
@@ -481,7 +494,7 @@ pub(crate) fn play_with_tries(
             }
             Err(error) => error,
         };
-        if attempt >= most {
+        if attempt >= most || session.now().saturating_sub(began) > within {
             return Err(error);
         }
         attempt += 1;

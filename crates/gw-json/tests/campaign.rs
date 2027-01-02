@@ -311,7 +311,7 @@ fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
         (true, 3, false),
         (false, 1, true),
         // It has more tries than a written step
-        (true, 8, true),
+        (true, 20, true),
     ] {
         let name = format!("mission-{is_wiped}-{by_bot}");
         let actions = [EXIT, wait, end];
@@ -323,7 +323,7 @@ fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
         };
         let sim = scenario(field()).start();
         // As the game does it, each time
-        for try_number in 0..8 {
+        for try_number in 0..20 {
             sim.world(|world| {
                 world.after(ms(60_000 + 90_000 * try_number), move |world| {
                     if is_wiped {
@@ -784,7 +784,7 @@ fn a_bot_in_a_campaign_that_fails_leaves_its_step_open() {
     let played = play(&folder.bot(), &sim);
     let error = played.error();
     assert!(error.contains("0004 · Mission"), "{error}");
-    assert_eq!(arrivals(&sim, FIELD).len(), 8);
+    assert_eq!(arrivals(&sim, FIELD).len(), 20);
     let progress = folder.progress().read(WHO, "EotN").unwrap();
     assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
 }
@@ -806,7 +806,8 @@ fn a_mission_that_failed_begins_again_in_its_outpost() {
         let sim = scenario(field()).start();
         let error = play(&folder.bot(), &sim).error();
         assert!(error.contains("took longer"), "{error}");
-        assert_eq!(arrivals(&sim, FIELD).len(), 8, "{name}");
+        // Each takes a bit more than 10 minutes, and after two hours no other one begins
+        assert_eq!(arrivals(&sim, FIELD).len(), 12, "{name}");
     }
 }
 
@@ -1077,7 +1078,7 @@ fn a_second_healer_comes_along_with_many_heroes() {
 
 /// A written step has 3. Nobody is there to press start again, and a party with henchmen loses more often.
 #[test]
-fn a_mission_of_the_story_gets_eight_tries_at_any_level() {
+fn a_mission_of_the_story_gets_twenty_tries_at_any_level() {
     let wait = r#"{"do": "wait", "seconds": 60}"#;
     let folder = Folder::new("tries", &[])
         .and("0001_EotN_All_Mission", BY_BOT)
@@ -1096,7 +1097,7 @@ fn a_mission_of_the_story_gets_eight_tries_at_any_level() {
         }
         let played = play(&folder.bot(), &sim);
         assert!(played.error().contains("lost"), "{}", played.error());
-        assert_eq!(arrivals(&sim, FIELD).len(), 8);
+        assert_eq!(arrivals(&sim, FIELD).len(), 20);
     }
 }
 

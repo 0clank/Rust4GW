@@ -13,7 +13,7 @@ use gw_data::outposts::{self, Outpost};
 use gw_data::zaishen::{self, ZaishenKind, ZaishenQuest};
 use gw_engine::{Ended, Sweep, Talk, Talked};
 
-use crate::campaign::{play_with_tries, watch_dialogs};
+use crate::campaign::{Tries, play_with_tries, watch_dialogs};
 use crate::format::{
     Action, ActionKind, Bot, BountyBot, Content, Mode, PartySetup, Play, Team, Zaishen,
 };
@@ -444,7 +444,13 @@ impl<'a> Run<'a> {
             let name = name_of(task.quest);
             self.session.info(format!("Playing {name}"));
             let result = match bot {
-                Player::Json(bot) => play_with_tries(self.session, bot, ATTEMPTS, || Ok(())),
+                Player::Json(bot) => {
+                    let tries = Tries {
+                        most: ATTEMPTS,
+                        within: Duration::MAX,
+                    };
+                    play_with_tries(self.session, bot, tries, || Ok(()))
+                }
                 // Only once: a dungeon takes an hour. The next run of this bot goes on with it
                 Player::Script { file, choices, by } => by.play(file, choices, self.session),
             };
