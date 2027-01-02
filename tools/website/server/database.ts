@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
+import type { Skill } from "../src/build-editor/facts";
 import { farmsOf, mapRows, ranked } from "../src/farm-finder/farms";
 import { areaOf, CONTINENTS, inMap, onContinent, type Placed } from "../src/map-viewer/continent";
 import { isOfTheNorth, shortName } from "../src/map-viewer/names";
@@ -13,6 +14,7 @@ import connections from "../../../crates/gw-data/src/connections.txt?raw";
 import { World, type GameMap } from "../src/map-viewer/world";
 import { QUEST_NAMES } from "../src/site/quests";
 import { outpostGround, slugOf, type Entrance, type Files, type Floor, type FoeOf, type Foes, type Found, type Group, type ItemOf, type MapOf, type NpcOf, type Outline, type OutpostGround, type PetOf, type PlaceOf, type QuestKind, type QuestOf, type Ware } from "../src/site/data";
+import { namesOfSkills, readSkills, SKILL_INFO } from "./facts";
 import { floorOf, outlineOf, walkedOn } from "./outline";
 import { WALKED } from "./ours";
 import { said, stepSaid } from "./quest-words";
@@ -469,14 +471,16 @@ export async function withWorld<T>(home: string, use: (db: Database, world: Worl
 }
 
 /** Everything that the pages of the database show. */
-export const readDatabase = (home: string): Promise<Files> => withWorld(home, filesFrom);
+export const readDatabase = (home: string): Promise<Files> => withWorld(home, async (db, world) => filesFrom(db, world, await skillNames(home)));
 
-function filesFrom(db: Database, world: World): Files {
+const skillNames = async (home: string) => namesOfSkills(await readFile(join(home, SKILL_INFO), "utf8"));
+
+function filesFrom(db: Database, world: World, names: Map<number, string>): Files {
   const maps = readMaps(db, world);
   const npcs = readNpcs(db, maps);
   const all = { maps: { maps }, foes: readFoes(db, maps), items: { items: readItems(db, npcs.npcs) }, npcs, pets: readPets(db, maps), quests: readQuests(db, maps, npcs.npcs), runs: readRuns(db), story: readStory(db) };
-  const start = startOf(db, all);
-  const sources = sourcesFrom(all, new Set(start.skills.map(([, name]) => slugOf(name))), pricesOf(db));
+  const start = startOf(all, readSkills(db, names));
+  const sources = sourcesFrom(all, new Set(rows(db, "SELECT name FROM skill WHERE list != 'monster'").map((it) => slugOf(String(it.name)))), pricesOf(db));
   return { ...all, sources, names: namesOf(all), start };
 }
 
@@ -494,14 +498,14 @@ const pricesOf = (db: Database): Record<string, number> =>
 /** The map on the start page. */
 const EXAMPLE = "wajjun-bazaar";
 
-function startOf(db: Database, { maps: { maps }, foes, items, npcs, pets, quests, runs }: Omit<Files, "sources" | "names" | "start">): Files["start"] {
+function startOf({ maps: { maps }, foes, items, npcs, pets, quests, runs }: Omit<Files, "sources" | "names" | "start">, skills: Skill[]): Files["start"] {
   const { id, slug, name } = maps.find((it) => it.slug === EXAMPLE) ?? maps[0]!;
   const byId = new Map(maps.map((it) => [it.id, it]));
   return {
     counts: { maps: maps.length, foes: foes.foes.length, items: items.items.length, pets: pets.pets.length, npcs: npcs.npcs.length, quests: quests.quests.length },
     map: { id, slug, name, foes: foes.foes.flatMap((foe) => foe.spots.filter(([map, hard]) => map === id && hard === 1).map(([, , , x, y]): [number, number] => [x, y])) },
     farms: ranked(mapRows(farmsOf(runs.runs, byId), byId, null), "gold").slice(0, 5).map((it): [string, number] => [byId.get(it.maps[0]!)!.name, Math.round((it.gold ?? 0) * 10) / 10]),
-    skills: rows(db, "SELECT id, name, profession, elite FROM skill WHERE list != 'monster' ORDER BY id").map((it) => [Number(it.id), String(it.name), text(it.profession), it.elite === 1 ? 1 : 0]),
+    skills: skills.map(({ id, name, profession, elite }) => [id, name, profession, elite ? 1 : 0]),
   };
 }
 
@@ -560,7 +564,7 @@ interface All {
 /** The same, and the ground of all maps by their numbers, without what cannot be reached. It takes about half a minute. */
 export const readAll = (home: string): Promise<All> =>
   withWorld(home, async (db, world) => {
-    const files = filesFrom(db, world);
+    const files = filesFrom(db, world, await skillNames(home));
     // Somebody can come there from another map, and go on with a way
     const isBehind = (map: number) => !OUTPOSTS.has(map) && WAYS.has(map);
     const [outlines, coarse, floors] = [new Map<number | OutpostGround, Outline>(), new Map<number, Outline>(), new Map<number, Floor>()];

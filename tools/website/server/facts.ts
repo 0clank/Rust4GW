@@ -135,7 +135,8 @@ function readEffects(db: Database): Map<number, Effect[]> {
 const NEEDS_PET = `SELECT id FROM skill
   WHERE type LIKE '%pet attack%' OR name IN ('Charm Animal', 'Charm Drake') OR id IN (SELECT skill FROM skill_effect WHERE target = 'pet')`;
 
-function readSkills(db: Database, names: Map<number, string>): Skill[] {
+/** Those that a player or a hero can have, by the numbers of the game. */
+export function readSkills(db: Database, names: Map<number, string>): Skill[] {
   const forPets = new Set(rows(db, NEEDS_PET).map((row) => Number(row.id)));
   const ids = new Map<number, number[]>();
   for (const row of rows(db, "SELECT game_skill, skill FROM skill_game_id ORDER BY sure DESC, game_skill")) {
@@ -454,13 +455,16 @@ function readWeapons(db: Database): Facts["weapons"] {
   }));
 }
 
+/** Where the names of the game are: `namesOfSkills`. */
+export const SKILL_INFO = "crates/gw-data/src/generated/skill_info.rs";
+
 /** `home` is the folder of the repository. */
 export async function readFacts(home: string, plays: Where): Promise<Facts> {
   const source = (name: string) => readFile(join(home, name), "utf8");
   const sql = await initSqlJs({ locateFile: () => createRequire(import.meta.url).resolve("sql.js/dist/sql-wasm.wasm") });
   const [data, skillInfo, heroes, attributes, summons, maps] = await Promise.all([
     readFile(join(home, "world/world.db")),
-    source("crates/gw-data/src/generated/skill_info.rs"),
+    source(SKILL_INFO),
     source("crates/gw-data/src/generated/heroes.rs"),
     source("crates/gw-data/src/generated/attributes.rs"),
     source("crates/gw-simulate/src/summons.rs"),

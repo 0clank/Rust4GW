@@ -7,6 +7,7 @@ import type { Piece } from "../src/map-viewer/ground";
 import { recordedOf } from "../src/map-viewer/heat";
 import { distance } from "../src/map-viewer/portal";
 import { slugOf, type Files } from "../src/site/data";
+import { game } from "./facts";
 
 const home = resolve(import.meta.dirname, "../../..");
 let all: Files;
@@ -28,6 +29,12 @@ test("nothing has the address of another one", () => {
 });
 
 // https://wiki.guildwars.com/wiki/Am_Fah_Marksman and https://wiki.guildwars.com/wiki/Plague_Idol
+test("the skills have the numbers that teams are written with", () => {
+  const byId = new Map(all.start.skills.map(([id, name]) => [id, name]));
+  const different = game.facts.skills.filter((it) => byId.get(it.id) !== it.name).map((it) => it.name);
+  expect(different).toEqual([]);
+});
+
 test("a foe has its loot, its elite skill and its places", () => {
   const marksman = foe("am-fah-marksman");
   expect(marksman).toMatchObject({ name: "Am Fah Marksman", profession: "ranger", creature: "Human", levels: [[20, 26]] });
