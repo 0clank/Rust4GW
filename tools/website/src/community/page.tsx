@@ -11,7 +11,7 @@ import { LoadingScreen } from "../site/loading";
 import { openedTool } from "../site/needs";
 import type { AnyRoute } from "./calls";
 import { Routes } from "./list";
-import { OurRoute } from "./one";
+import { RouteOfBot } from "./one";
 
 /** `one` is `undefined` for the list, and `null` if there is none with this address. */
 export function Community({ one }: { one: AnyRoute | null | undefined }) {
@@ -28,10 +28,10 @@ export function Community({ one }: { one: AnyRoute | null | undefined }) {
         <LoadingScreen of={openedTool("routes")} failed={failed} />
       ) : !one ? (
         <Routes maps={files.maps.maps} chosen={chosen} />
-      ) : "ours" in one ? (
-        <OurRoute one={one.ours} maps={files.maps.maps} />
+      ) : one.bot ? (
+        <RouteOfBot one={one.bot} shared={one.shared} maps={files.maps.maps} />
       ) : (
-        <SharedPage one={one.shared} maps={files.maps.maps} />
+        one.shared && <SharedPage one={one.shared} maps={files.maps.maps} />
       )}
     </>
   );

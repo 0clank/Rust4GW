@@ -58,7 +58,7 @@ const round = ([x, y]: Point): Point => [Math.round(x), Math.round(y)];
 
 export interface ForNick extends Pick<Files, "maps" | "foes" | "npcs" | "items"> {
   floors: ReadonlyMap<number, Floor>;
-  trips: readonly Trip[];
+  trips: readonly Omit<Trip, "by">[];
   routes: { maps: Unseen; routes: readonly BotRoute[] };
   solos: Readonly<Record<string, readonly Solo[]>>;
 }
@@ -228,7 +228,7 @@ export function nickOf({ maps: { maps }, foes, npcs, items, floors, trips, route
   };
 
   /** Those that are after foes that drop it, each once. */
-  const isFor = (trip: Trip, item: string): boolean => {
+  const isFor = (trip: Omit<Trip, "by">, item: string): boolean => {
     if (GIVES[item]?.includes(trip.id)) return true;
     if (trip.party === null || Object.hasOwn(SAME_FARM, trip.id)) return false;
     const kinds = preyOf(trip, foes)?.kinds ?? [];

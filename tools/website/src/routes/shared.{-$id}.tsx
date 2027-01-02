@@ -5,6 +5,6 @@ export const Route = createFileRoute("/shared/{-$id}")({
   loader: ({ params: { id }, location }) => {
     if (id) throw redirect({ href: `/teams/${encodeURIComponent(id)}` });
     const isWay = new URLSearchParams(location.searchStr).get("kind") === "way";
-    throw redirect({ href: isWay ? "/routes?by=players" : `/teams${location.searchStr}` });
+    throw redirect({ href: isWay ? "/routes" : `/teams${location.searchStr}` });
   },
 });

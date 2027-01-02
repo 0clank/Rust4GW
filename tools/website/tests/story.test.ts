@@ -3,8 +3,10 @@ import { beforeAll, expect, test } from "vitest";
 import { partsFor, type Story } from "../src/campaign/story";
 import { readDatabase } from "../server/database";
 import { stepSaid } from "../server/quest-words";
+import { give } from "../server/given";
 import { OURS } from "../server/ours";
 import { listRoutes, playedBy, playedQuests } from "../server/routes";
+import { sharedRoutes } from "../server/shared-routes";
 import { openOwn } from "../server/store/open";
 
 let story: Story;
@@ -55,7 +57,9 @@ test("every route of our bots for the campaign is at one of its quests or missio
   // What only the player can do has no way
   expect(playedQuests()).not.toContain("a-second-profession");
   const kinds = new Map(OURS.routes.map((it) => [it.id, it.kind]));
-  const { rows } = await listRoutes(await openOwn(), null);
+  const store = await openOwn();
+  await give(store, sharedRoutes());
+  const { rows } = await listRoutes(store, null);
   expect(rows.filter((it) => kinds.get(it.id) === "campaign")).toEqual([]);
   expect(new Set(rows.map((it) => it.kind))).toEqual(new Set(["farm", "vanquish"]));
   expect(rows.find((it) => it.id === "mantids")).toBeDefined();

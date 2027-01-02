@@ -23,7 +23,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/tournament` | [Weekly tournament](#weekly-tournament): enter a team, the ranking, and the finals. `/tournament/2027-01-04` is that of another week |
 | `/puzzles` | [Puzzle fights](#puzzle-fights): one boss with one odd rule, and who beats it fastest. `/puzzles/alone` is one of them |
-| `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
+| `/routes` | [Routes](#routes) of bots, and those that players have drawn. `/routes/mantids` is that of a bot, and `/routes/k3x9mpq2a` a drawn one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
@@ -94,9 +94,9 @@ team that is open in the build editor, or on a hero who then joins it: `/build-e
 
 ### What comes with the website
 
-The teams and builds of the PvX wiki are shared by an account called "admin" (`server/given.ts`), as if somebody had signed in with it and pressed
-"Share". So they can be rated, commented on, hidden and put into collections like all others. The teams are for any map: in the list they are in front of every map,
-and whoever says how one went chooses where.
+The teams and builds of the PvX wiki (`server/shared-presets.ts`) and the [routes](#routes) of our bots (`server/shared-routes.ts`) are shared by an account
+called "admin", as if somebody had signed in with it and pressed "Share": `server/given.ts`. So they can be rated, hidden and taken back like all others.
+The teams are for any map: every filter for a map shows them too, and whoever says how one went chooses where.
 
 - **A new version of the website** shares what is new, and changes what is different in it. The table `given` knows what was shared before. What the
   account or an admin has changed or taken back since then stays like that.
@@ -136,12 +136,12 @@ as it has a team, and only whoever has made it can change it.
 
 ## Routes
 
-Farms and vanquishes, those of our bots and those that people share from the route planner, in one list (`src/community`). Dungeons, chests and titles are
+Farms and vanquishes, those of bots and those that people share from the route planner, in one list (`src/community`). Dungeons, chests and titles are
 farms too, and quests and missions are in the [campaign](#campaign). The page of a route tells it map by map:
 some go over several of them. It also says what is done once before the first run, such as out into the area and straight back in, so that everybody who
 resigns comes back to that exit, and on which map each later run begins.
 
-Our routes are in `src/community/bots.json`. Nobody writes that file: `python3 scripts/bot-routes/trace.py` plays each bot in a made-up game that only
+The routes of our bots are in `src/community/bots.json`, and the server [shares](#what-comes-with-the-website) what is in there. Nobody writes that file: `python3 scripts/bot-routes/trace.py` plays each bot in a made-up game that only
 notes the places, and writes down where it went. Run it again after a bot has changed, which a test finds out. Bots that go wherever something is left to
 do, as the cartographer, have no route.
 
@@ -558,13 +558,13 @@ hottest places also says in how many runs somebody died there. The address has i
 
 ## Farm finder
 
-What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, one of **our farms**, or a way that a
-**player** has shared. Whoever wants "One item" sees whose foes can drop it.
+What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, the **farm of a bot**, or a way that a
+**player** has drawn. Whoever wants "One item" sees whose foes can drop it.
 
 - Whole maps are counted in the recorded runs of `world/world.db`: `seen_run`. Only the sums of a run are on the website, never a recording.
-- Our farms are those that our bots play. Each is in the list once: `SAME_FARM` in `src/farm-finder/hunts.ts` has the routes that are only another way to
+- The farms of bots are those among the [routes](#routes). Each is in the list once: `SAME_FARM` in `src/farm-finder/hunts.ts` has the routes that are only another way to
   do one, for another class or a small team. The chosen farm links to them.
-- A recorded run in which only a part of a map was killed belongs to one of our farms if the map, the number of people and about the time fit.
+- A recorded run in which only a part of a map was killed belongs to the farm of a bot if the map, the number of people and about the time fit.
   Only the mantids have one so far.
 - For all others the page says "about", or that it is not known yet. The foes are those that were recorded within earshot of where the route
   fights, or, for a bot that does not say where, those of its kind along its way. The gold items are the part of the player of what so many

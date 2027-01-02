@@ -1,4 +1,4 @@
-// Routes: those of our bots, which scripts/bot-routes/trace.py reads out of them, and those that people share from the route planner.
+// Routes: those of bots, which scripts/bot-routes/trace.py reads out of ours, and those that people share from the route planner.
 
 import type { FarmMember } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
@@ -97,8 +97,9 @@ export interface RouteRow {
   id: string;
   name: string;
   kind: ListedKind;
-  /** `null`: it is one of ours. */
-  by: string | null;
+  by: string;
+  /** Nobody has drawn it: a bot goes there. */
+  isBot: boolean;
   isMine: boolean;
   /** Without outposts, each once. */
   maps: number[];
@@ -116,7 +117,7 @@ export interface RouteList {
 }
 
 /** A route that kills something or opens chests, as the farm finder wants it. */
-export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "maps" | "mode" | "seconds"> {
+export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "isBot" | "maps" | "mode" | "seconds"> {
   about: string;
   /** With the player. `null`: any. */
   party: number | null;
@@ -131,7 +132,7 @@ export interface Trips {
   trips: Trip[];
 }
 
-/** One of ours with those of its maps that nobody has recorded. */
+/** That of a bot with those of its maps that nobody has recorded. */
 export interface OneOfOurs {
   unseen: Unseen;
   route: BotRoute;
@@ -174,3 +175,19 @@ export function placed(part: Part): RoutePart[] {
       return [];
   }
 }
+
+/** Of one run, as the author of the bot says. */
+export const secondsIn = ({ minutes }: Pick<BotRoute, "minutes">) => (minutes === null ? null : minutes * 60);
+
+/** The farm of a bot, as the farm finder wants it. */
+export const tripOf = (route: BotRoute): Omit<Trip, "by"> => ({
+  id: route.id,
+  name: route.name,
+  isBot: true,
+  about: route.about,
+  maps: mapsOf(route.legs),
+  mode: route.mode,
+  seconds: secondsIn(route),
+  party: route.size,
+  legs: route.legs.filter((it) => !it.town).map(({ map, steps, walk }) => ({ map, parts: steps.flatMap((it) => it.parts), ...(walk ? { walk } : {}) })),
+});

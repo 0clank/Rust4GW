@@ -6,6 +6,7 @@ import { knownFor } from "../server/known";
 import { idOfTeam } from "../server/leaderboard";
 import { listShared, MOST_SHARED, oneShared, rate, rowFor, share, takeBack } from "../server/shared";
 import { sharedPresets } from "../server/shared-presets";
+import { sharedRoutes } from "../server/shared-routes";
 import { openOwn, type Store } from "../server/store/open";
 import { given, shared, user } from "../server/store/tables";
 import { readTeam, type Team } from "../src/build-editor/team";
@@ -77,11 +78,15 @@ test("without the account nothing is shared again", async () => {
   expect(await store.select().from(user)).toMatchObject([{ id: "bob" }]);
 });
 
+test("everything that comes with the website has an address of its own", async () => {
+  const ids = [...(await sharedPresets(game)), ...sharedRoutes()].map((it) => it.id);
+  expect(ids.filter((it, at) => ids.indexOf(it) !== at)).toEqual([]);
+});
+
 test("all builds and teams of the PvX wiki can be shared", async () => {
   const all = await sharedPresets(game);
   const byKind = Map.groupBy(all, (it) => it.kind);
   expect([...byKind.keys()].sort()).toEqual(["build", "hero", "team"]);
-  expect(new Set(all.map((it) => it.id)).size).toBe(all.length);
   for (const [kind, some] of byKind) expect([kind, new Set(some.map((it) => it.name)).size]).toEqual([kind, some.length]);
   expect(all.filter((it) => !/^[a-z0-9-]{3,100}$/.test(it.id) || !/From the PvX wiki: https:\/\/gwpvx\.fandom\.com\/wiki\/Build:\S+$/m.test(it.note))).toEqual([]);
 

@@ -8,16 +8,16 @@ import { placesFrom } from "../src/community/places";
 import { lineOf, linesOf, mapsOf } from "../src/community/routes";
 import type { Point, Way } from "../src/route-planner/way";
 import { OURS } from "../server/ours";
-import { listRoutes, listTrips, ourRoute } from "../server/routes";
-import { share } from "../server/shared";
+import { campaignRoute, listRoutes, listTrips, withUnseen } from "../server/routes";
+import { give } from "../server/given";
+import { sharedRoutes } from "../server/shared-routes";
+import { oneShared, share, takeBack } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
-import { shared, user } from "../server/store/tables";
+import { given, shared, user } from "../server/store/tables";
 import { game, player, skill, team } from "./facts";
 
 const BOTS = join(import.meta.dirname, "../../../bots");
 const { routes } = OURS;
-/** Quests and missions are in the campaign. */
-const listed = routes.filter((it) => it.kind !== "campaign").length;
 const of = (id: string) => routes.find((it) => it.id === id)!;
 
 interface BotFile {
@@ -73,8 +73,7 @@ test("a route over several maps is told map by map, and where its later runs beg
   expect(vaettirs.again).toBe(2);
   expect(mapsOf(vaettirs.legs)).toEqual([482, 546]);
   // The ground of all its maps is known, also of the levels of Slavers' Exile
-  expect(ourRoute("vsf-perma-tank")!.unseen).toEqual({});
-  expect(ourRoute("nothing")).toBeNull();
+  expect(withUnseen(of("vsf-perma-tank")).unseen).toEqual({});
 });
 
 /** From a point to the nearest one on a line. */
@@ -142,6 +141,7 @@ let store: Store;
 beforeAll(async () => void (store = await openOwn()));
 beforeEach(async () => {
   await store.delete(user);
+  await store.delete(given);
   await store.insert(user).values(["ann", "bob"].map((id) => ({ id, name: id.toUpperCase(), email: `${id}@mail.example` })));
 });
 
@@ -159,18 +159,35 @@ const way: Way = {
   ],
 };
 
-test("what people share is among the routes before ours, and teams are not", async () => {
+test("what people draw is among the routes, and teams are not", async () => {
   await share(store, game, "bob", { kind: "team", content: members(), note: "" });
   const id = await share(store, game, "ann", { kind: "way", content: way, note: "" });
-  const { rows } = await listRoutes(store, "ann");
-  expect(rows).toHaveLength(listed + 1);
   // 2,880 at 288 a second, and 5 seconds of waiting
-  expect(rows[0]).toMatchObject({ id, name: "Short", by: "ANN", isMine: true, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 });
-  expect(rows[1]).toMatchObject({ by: null, kind: "farm" });
+  expect((await listRoutes(store, "ann")).rows).toMatchObject([{ id, name: "Short", by: "ANN", isMine: true, isBot: false, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 }]);
   expect((await listRoutes(store, null)).rows[0]!.isMine).toBe(false);
 
   await store.update(shared).set({ isHidden: true });
-  expect((await listRoutes(store, "ann")).rows).toHaveLength(listed);
+  expect((await listRoutes(store, "ann")).rows).toEqual([]);
+});
+
+test("the farms and vanquishes of our bots are shared like all others, and keep their addresses", async () => {
+  await give(store, sharedRoutes());
+  const { rows } = await listRoutes(store, null);
+  // Quests and missions are in the campaign
+  expect(rows.map((it) => it.id).sort()).toEqual(routes.filter((it) => it.kind !== "campaign").map((it) => it.id).sort());
+  // bots/farms/mantids.json and bots/farms/vaettirs.py
+  expect(rows.find((it) => it.id === "mantids")).toMatchObject({ name: "Mantids", by: "admin", isBot: true, kind: "farm", maps: [239], seconds: of("mantids").minutes! * 60 });
+  expect(rows.find((it) => it.id === "vaettirs")!.maps).toEqual([482, 546]);
+  expect(rows.find((it) => it.id === "ferndale")).toMatchObject({ kind: "vanquish", mode: "hard" });
+  expect((await oneShared(store, "mantids", null))!.content).toEqual(of("mantids"));
+  // The farm finder has the recorded runs of whole maps for the vanquishes
+  const { trips } = await listTrips(store);
+  expect([trips.length, trips.every((it) => it.isBot)]).toEqual([routes.filter((it) => it.kind === "farm").length, true]);
+  expect(trips.find((it) => it.id === "mantids")).toMatchObject({ by: "admin", party: of("mantids").size, legs: [{ map: 239, walk: of("mantids").legs[1]!.walk }] });
+
+  await takeBack(store, "admin", "mantids");
+  expect([(await listRoutes(store, null)).rows, (await listTrips(store)).trips].map((all) => all.some((it) => it.id === "mantids"))).toEqual([false, false]);
+  expect([campaignRoute("mantids"), campaignRoute("gate-of-pain")!.route.kind]).toEqual([null, "campaign"]);
 });
 
 /** Out of Ran Musu Gardens, through Kinya Province and its exit at 16860, 1188 to Sunqua Vale, where one comes out at -20004, 7332. */

@@ -1,10 +1,11 @@
 // Teams, ways and builds that people show to everybody, with stars from others.
 
 import { randomInt } from "node:crypto";
-import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { readTeam, type Member, type Team } from "../src/build-editor/team.ts";
+import type { BotRoute, RouteLeg } from "../src/community/routes.ts";
 import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
 import { ofPlayersOnly, readBuild, type Build } from "../src/shared/builds.ts";
 import { ANY_MAP, isBuild, MOST_NAME, MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
@@ -47,7 +48,7 @@ export const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LET
 type Read = Pick<typeof shared.$inferInsert, "map" | "mode" | "classes" | "teamId"> & { content: Team | Way | Build };
 
 /** What the tools can read of it. Everything that they do not know is gone afterwards. Throws why it cannot be shared. */
-function readContent(game: Game, kind: SharedKind, value: unknown): Read {
+function readContent(game: Game, kind: z.infer<typeof sharing>["kind"], value: unknown): Read {
   const isEmpty = (it: Member) => it.skills.every((id) => id === 0);
   if (isBuild(kind)) {
     const build = readBuild(game, value, kind);
@@ -130,14 +131,14 @@ const rowOf = (it: Row, me: string | null): SharedRow => ({
   changedAt: (it.changedAt as Date).getTime(),
 });
 
-/** All of one kind that everybody may see, the best ones first. */
-export async function listShared(store: Store, me: string | null, kind: SharedKind): Promise<SharedRow[]> {
+/** All of these kinds that everybody may see, the best ones first. */
+export async function listShared(store: Store, me: string | null, ...kinds: SharedKind[]): Promise<SharedRow[]> {
   const rows = await store
     .select(ROW)
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .leftJoin(rating, eq(rating.sharedId, shared.id))
-    .where(and(isShown, eq(shared.kind, kind)))
+    .where(and(isShown, inArray(shared.kind, kinds)))
     .groupBy(shared.id, user.id)
     .orderBy(desc(SCORE), desc(shared.copies), desc(shared.changedAt), asc(shared.name))
     .limit(MOST_LISTED);
@@ -152,6 +153,21 @@ export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, 
     .innerJoin(user, eq(user.id, shared.userId))
     .where(and(isShown, eq(shared.kind, "way")));
   return new Map(rows.map(({ id, ...way }) => [id, way]));
+}
+
+type AboutRoute = Pick<BotRoute, "kind" | "mode" | "minutes"> & { legs: Pick<RouteLeg, "map" | "town">[] };
+/** What the list says of the routes of bots, without their places. */
+export async function aboutBotRoutes(store: Store): Promise<Map<string, AboutRoute>> {
+  const about = sql<AboutRoute>`jsonb_build_object(
+    'kind', ${shared.content} -> 'kind', 'mode', ${shared.content} -> 'mode', 'minutes', ${shared.content} -> 'minutes',
+    'legs', (select jsonb_agg(jsonb_build_object('map', leg -> 'map', 'town', leg -> 'town') order by at) from jsonb_array_elements(${shared.content} -> 'legs') with ordinality as it(leg, at)))`;
+  const rows = await store.select({ id: shared.id, about }).from(shared).where(eq(shared.kind, "route"));
+  return new Map(rows.map((it) => [it.id, it.about]));
+}
+/** The whole farms of bots. */
+export async function botFarms(store: Store): Promise<Map<string, BotRoute>> {
+  const rows = await store.select({ id: shared.id, content: shared.content }).from(shared).where(and(eq(shared.kind, "route"), sql`${shared.content} ->> 'kind' = 'farm'`));
+  return new Map(rows.map((it) => [it.id, it.content as BotRoute]));
 }
 
 /** One of them, or `null` if it is not there for the one who asks. */

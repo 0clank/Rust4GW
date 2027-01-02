@@ -1,4 +1,4 @@
-// What comes with the website is shared by an account of its own, as if that one had pressed "Share": builds, hero builds and teams. So it can be
+// What comes with the website is shared by an account of its own, as if that one had pressed "Share": builds, hero builds, teams and routes. So it can be
 // rated, changed, hidden and taken back like everything else. A new version of the website only brings what is different in it.
 //
 // The account is like any other. An admin makes a link for its password at /admin/users, signs in with its email, and can change its name.
@@ -8,6 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { theGame } from "./game.ts";
 import { OURS_ID } from "./shared.ts";
 import { sharedPresets } from "./shared-presets.ts";
+import { sharedRoutes } from "./shared-routes.ts";
 import type { Store } from "./store/open.ts";
 import { given, shared, user } from "./store/tables.ts";
 
@@ -51,7 +52,7 @@ export function giveOurs(store: Store): Promise<void> {
   const before = done.get(store);
   if (before) return before;
   const giving = theGame()
-    .then(async (game) => give(store, await sharedPresets(game)))
+    .then(async (game) => give(store, [...(await sharedPresets(game)), ...sharedRoutes()]))
     .catch((error: unknown) => {
       console.error("What comes with the website could not be shared:", error);
       done.delete(store);

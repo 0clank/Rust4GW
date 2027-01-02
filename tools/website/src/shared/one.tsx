@@ -221,7 +221,7 @@ function TakeBack({ one }: { one: SharedOne }) {
         {isSure ? `Yes, take it back with its stars${one.kind === "team" ? " and comments" : ""}` : "Take it back"}
       </button>
       {wrong && <p className="wrong">{wrong}</p>}
-      <p className="quiet">To change it, open it, change it, and share it again under the same name.</p>
+      {one.kind !== "route" && <p className="quiet">To change it, open it, change it, and share it again under the same name.</p>}
     </div>
   );
 }

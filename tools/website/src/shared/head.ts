@@ -4,7 +4,7 @@ import { count } from "../site/words";
 import { ANY_MAP, KINDS, type SharedOne } from "./shared";
 
 export const aboutShared = (one: SharedOne) =>
-  `A ${KINDS[one.kind].one} by ${one.by}${one.map === ANY_MAP ? "" : `, ${one.mode} mode`}${one.stars === null ? "" : `, ${one.stars.toFixed(1)} of 5 stars from ${count(one.ratings, "person", "people")}`}. ${one.note}`.trim();
+  `A ${KINDS[one.kind].one} by ${one.by}${one.map === ANY_MAP || one.kind === "route" ? "" : `, ${one.mode} mode`}${one.stars === null ? "" : `, ${one.stars.toFixed(1)} of 5 stars from ${count(one.ratings, "person", "people")}`}. ${one.note}`.trim();
 
 export const headOf = (name: string, about: string) => ({
   meta: [

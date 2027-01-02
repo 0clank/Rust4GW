@@ -1,15 +1,16 @@
-// The route of one of our bots: /routes/mantids
+// The route of a bot: /routes/mantids
 
 import { useEffect, useMemo, useState } from "react";
 import { teamOfFarm } from "../build-editor/farms";
 import type { FarmMember } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import type { Member } from "../build-editor/team";
-import { Members, readGame } from "../shared/one";
+import { Stars } from "../shared/list";
+import { Judge, Members, readGame } from "../shared/one";
+import type { SharedOne } from "../shared/shared";
 import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
-import { Sign } from "../site/ui";
 import { count } from "../site/words";
 import { Legs } from "./legs";
 import { timeOf } from "./list";
@@ -28,7 +29,9 @@ function membersOf(game: Game, all: readonly FarmMember[]): Member[] {
   });
 }
 
-export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; maps: readonly MapOf[] }) {
+/** `shared` is nothing for a part of the campaign, which nobody shares. */
+export function RouteOfBot({ one: { route, unseen }, shared: first, maps }: { one: OneOfOurs; shared: SharedOne | null; maps: readonly MapOf[] }) {
+  const [shared, setShared] = useState(first);
   const { name, kind, mode, minutes, about, legs, size } = route;
   const [game, setGame] = useState<Game | null>(null);
   useEffect(() => {
@@ -44,16 +47,19 @@ export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; map
       <section className="pane">
         <div className="head">
           <h1>{name}</h1>
-          <span className="last quiet">
-            <Sign of="swords" size={16} /> our own
-          </span>
+          {shared && (
+            <span className="last">
+              <Stars {...shared} />
+            </span>
+          )}
         </div>
         <p className="about">
-          {ROUTE_KINDS[kind].one} by <b>Rust4GW</b> on {where.length > 3 ? `${where[0]} and ${where.length - 1} more maps` : where.join(", ")}
+          {ROUTE_KINDS[kind].one} by <b>{shared?.by ?? "Rust4GW"}</b> on {where.length > 3 ? `${where[0]} and ${where.length - 1} more maps` : where.join(", ")}
           {mode && `, ${mode} mode`}
           {minutes !== null && `, about ${timeOf(minutes * 60)} for a run`}
           {size !== null && `, ${size === 1 ? "alone" : `a party of ${size}`}`}.
         </p>
+        {shared?.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {about && <p className="note-text">{about}</p>}
         <Legs legs={legs} first={route.first} again={route.again} placeOf={placeOf} />
       </section>
@@ -76,6 +82,7 @@ export function OurRoute({ one: { route, unseen }, maps }: { one: OneOfOurs; map
             {kind === "campaign" ? "See the campaign" : `All ${ROUTE_KINDS[kind].many.toLowerCase()}`}
           </a>
         </div>
+        {shared && <Judge one={shared} set={setShared} />}
       </aside>
     </main>
   );

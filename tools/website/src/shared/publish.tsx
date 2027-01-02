@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { me } from "../account/me";
 import { linkTo } from "../site/now";
 import { shareThis } from "./calls";
-import { KINDS, MOST_NAME, MOST_NOTE, type SharedKind } from "./shared";
+import { KINDS, MOST_NAME, MOST_NOTE, type SHARED_KINDS } from "./shared";
 
 interface Of {
-  kind: SharedKind;
+  kind: (typeof SHARED_KINDS)[number];
   name: string;
   /** It has no name of its own, so somebody can choose one here. */
   isUnnamed?: boolean;

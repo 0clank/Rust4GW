@@ -4,14 +4,16 @@ import type { Mode } from "../build-editor/team";
 import type { Tally } from "../comments/comments";
 import type { ToolKey } from "../site/pages";
 
-/** A `build` is for the player, and `hero` is one for a hero. */
+/** What people can share. A `build` is for the player, and `hero` is one for a hero. */
 export const SHARED_KINDS = ["team", "way", "build", "hero"] as const;
-export type SharedKind = (typeof SHARED_KINDS)[number];
+/** A `way` is drawn in the route planner. A `route` is that of a bot, and only comes with the website. */
+export type SharedKind = (typeof SHARED_KINDS)[number] | "route";
 
 /** On which page each kind is, and what it is called. */
 export const KINDS = {
   team: { page: "teams", one: "team" },
   way: { page: "routes", one: "farm route" },
+  route: { page: "routes", one: "route" },
   build: { page: "builds", one: "build" },
   hero: { page: "hero-builds", one: "hero build" },
 } as const satisfies Record<SharedKind, { page: ToolKey; one: string }>;
@@ -52,7 +54,7 @@ export interface SharedRow {
 
 export interface SharedOne extends SharedRow {
   note: string;
-  /** A `Team`, a `Way` or a `Build`. */
+  /** A `Team`, a `Way`, a `BotRoute` or a `Build`. */
   content: unknown;
   /** What the leaderboards call the team. `null` for everything else. */
   teamId: string | null;

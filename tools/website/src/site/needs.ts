@@ -21,7 +21,7 @@ export const STEPS = {
   start: "Names of the skills",
   facts: "Skills, armor and rules",
   teams: "Teams and their results",
-  trips: "Our farms and those of players",
+  trips: "The shared farms",
   today: "Quests of the day",
   tours: "What is known of each mission",
   puzzles: "Bosses and their rules",

@@ -48,7 +48,7 @@ const ALL = [
       { key: "tournament", name: "Weekly tournament", what: "Enter your best team, and watch the best eight in the finals" },
       { key: "puzzles", name: "Puzzle fights", what: "One boss, one odd rule: who beats it fastest?" },
       { key: "cinema", name: "Cinema", what: "Watch simulated fights in 3D, of the best teams or of yours" },
-      { key: "routes", name: "Routes", what: "Farms and vanquishes, our own and those of other players" },
+      { key: "routes", name: "Routes", what: "Farms and vanquishes, and the way through each of them" },
       { key: "teams", name: "Teams", what: "Whole teams, and whether they work in the game" },
       { key: "builds", name: "Builds", what: "Builds for you to play, and how good others find them" },
       { key: "hero-builds", name: "Hero builds", what: "Builds for a single hero, to put on one of yours" },

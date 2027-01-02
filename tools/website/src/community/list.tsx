@@ -1,4 +1,4 @@
-// All routes of ours and of everybody who shares one: /routes
+// All routes that people share, and those of bots: /routes
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Classes as ClassFilter, Lines, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
@@ -17,11 +17,6 @@ const KINDS: ListedKind[] = ["farm", "vanquish"];
 
 /** More classes than this only say that the class does not matter. */
 const MOST_CLASSES = 5;
-
-const BY = [
-  { value: "players", name: "Of players" },
-  { value: "ours", name: "Our own" },
-];
 
 export const timeOf = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} s` : `${amount(Math.round(seconds / 30) / 2)} min`);
 
@@ -43,18 +38,15 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
   }, [all]);
 
   const kind = KINDS.find((it) => it === address.get("kind")) ?? null;
-  const by = BY.find((it) => it.value === address.get("by")) ?? null;
   const profession = address.get("class");
   const mode = address.get("only");
   const isMine = address.has("mine");
   const { campaign, region, map } = byPlace.wanted;
   const words = chosen.text.toLowerCase().split(/\s+/).filter((it) => it !== "");
-  const isBy = (it: Row, value: string | null) => value === null || (value === "ours") === (it.by === null);
   const found = rows.filter((it) => {
-    const about = `${it.name} ${it.by ?? "Rust4GW"} ${it.where}`.toLowerCase();
+    const about = `${it.name} ${it.by} ${it.where}`.toLowerCase();
     return (
       (!kind || it.kind === kind) &&
-      isBy(it, by?.value ?? null) &&
       (!profession || it.classes.includes(profession)) &&
       (!mode || it.mode === mode) &&
       (!isMine || it.isMine) &&
@@ -67,7 +59,6 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
 
   const chips: Chip[] = [
     ...(kind ? [{ name: ROUTE_KINDS[kind].many, clear: { kind: null } }] : []),
-    ...(by ? [{ name: by.name, clear: { by: null } }] : []),
     ...(profession ? [{ name: `You play ${profession}`, clear: { class: null } }] : []),
     ...(mode ? [{ name: `${capital(mode)} mode`, clear: { only: null } }] : []),
     ...byPlace.chips,
@@ -81,9 +72,9 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
       order: (a, b) => a.name.localeCompare(b.name),
       cell: (it) => (
         <span className="named">
-          <Sign of={it.by === null ? "swords" : "route"} size={17} />
+          <Sign of={it.isBot ? "swords" : "route"} size={17} />
           <span>
-            <b>{it.name}</b> <span className="quiet">by {it.by ?? "Rust4GW"}</span>
+            <b>{it.name}</b> <span className="quiet">by {it.by}</span>
           </span>
         </span>
       ),
@@ -102,7 +93,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
     },
     { key: "classes", name: "Class", cell: (it) => (it.classes.length > MOST_CLASSES ? <span className="quiet">any</span> : <Classes of={it.classes} />) },
     { key: "time", name: "A run", isNumber: true, order: (a, b) => last(a.seconds) - last(b.seconds), cell: (it) => (it.seconds === null ? "" : timeOf(it.seconds)) },
-    { key: "rank", name: "Rating", order: (a, b) => a.rank - b.rank, cell: (it) => (it.by === null ? <span className="quiet">our own</span> : <Stars {...it} />) },
+    { key: "rank", name: "Rating", order: (a, b) => a.rank - b.rank, cell: (it) => <Stars {...it} /> },
   ];
 
   return (
@@ -117,9 +108,6 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
       note={'"Share it" in the route planner puts yours in here.'}
       filters={
         <>
-          <Part name="From">
-            <Lines options={[{ value: null, name: "All" }, ...BY].map((it) => ({ ...it, count: all ? rows.filter((row) => isBy(row, it.value)).length : undefined }))} value={by?.value ?? null} choose={(value) => set({ by: value })} />
-          </Part>
           <Part name="For">
             <Lines
               options={[{ value: null, name: "All" }, ...KINDS.map((it) => ({ value: it, name: ROUTE_KINDS[it].many }))].map((it) => ({ ...it, count: all ? rows.filter((row) => it.value === null || row.kind === it.value).length : undefined }))}
@@ -150,12 +138,12 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
         map={() => null}
         details={(it) => linkTo("routes", it.id)}
         short={(it) => ({
-          picture: <Sign of={it.by === null ? "swords" : "route"} size={20} />,
+          picture: <Sign of={it.isBot ? "swords" : "route"} size={20} />,
           name: it.name,
-          about: [`by ${it.by ?? "Rust4GW"}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
+          about: [`by ${it.by}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
           ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }),
         })}
-        foot="The best ones of players are first, and then come ours, farms before vanquishes. Quests and missions are in the campaign."
+        foot="The best ones are first. One vote alone does not count much. Quests and missions are in the campaign."
         loading={all === null && !failed ? "Loading the routes" : null}
         empty={failed ? `They could not be loaded. ${failed}` : "Nothing is like that. Take a filter away."}
       />

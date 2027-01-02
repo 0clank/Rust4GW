@@ -28,8 +28,8 @@ const WORDS: Record<After, { name: string; column: string; unit: string }> = {
 const COLUMNS: After[] = ["gold", "coins", "foes"];
 const FROM: Record<Sort, { name: string; sign: Glyph }> = {
   map: { name: "Whole maps", sign: "map" },
-  ours: { name: "Our farms", sign: "swords" },
-  shared: { name: "Of players", sign: "route" },
+  bot: { name: "Farms of bots", sign: "swords" },
+  drawn: { name: "Drawn by players", sign: "route" },
 };
 const TIMES = ["20", "30", "45", "60"];
 /** Items under "What can drop there". */
@@ -46,7 +46,7 @@ const some = (value: number) => (Number.isInteger(value) || value >= 10 ? amount
 
 type Tab = "farms" | "filter" | "chosen";
 
-/** `asked` is null if our farms and those of players could not be loaded. */
+/** `asked` is null if what people share could not be loaded. */
 export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | null }) {
   const address = useAddress("farm-finder");
   const isNarrow = useNarrow();
@@ -69,7 +69,7 @@ export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | 
   const fitting = all.filter(
     (it) =>
       (!time || (it.seconds !== null && it.seconds <= Number(time) * 60)) &&
-      // Our farms without a number go with any party, and a map without one was never recorded
+      // Bots without a number go with any party, and a map without one was never recorded
       (!party || (it.party === null ? it.trip !== null : it.party <= Number(party))) &&
       (!region || regionsOf(it).some((name) => slugOf(name) === region)),
   );
@@ -88,7 +88,7 @@ export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | 
   const aboutOf = ({ trip, maps: on, mode }: Row) => {
     if (!trip) return regionsOf({ maps: on } as Row).join("");
     const [first, ...others] = on.map((it) => placeOf(it).name);
-    return [...(trip.by === null ? [] : [`by ${trip.by}`]), others.length > 1 ? `${first} and ${others.length} more` : [first, ...others].join(", "), ...(mode === "normal" ? ["normal mode"] : [])].join(", ");
+    return [`by ${trip.by}`, others.length > 1 ? `${first} and ${others.length} more` : [first, ...others].join(", "), ...(mode === "normal" ? ["normal mode"] : [])].join(", ");
   };
 
   const wants = (
@@ -109,7 +109,7 @@ export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | 
       ))}
     </div>
   );
-  const missing = asked === null && <span className="quiet">Our farms and those of players could not be loaded.</span>;
+  const missing = asked === null && <span className="quiet">The shared farms could not be loaded.</span>;
   const pick = after === "item" && (
     <label className="search-field">
       <Sign of="search" size={16} />
@@ -149,7 +149,7 @@ export function FarmFinder({ files, asked }: { files: FarmFiles; asked: Trips | 
     : `Counted in recorded runs in hard mode.${once > 0 && once >= farms.length / 2 ? " Most were recorded once, so this can still change." : ""}${isReckoned ? ' "About" is worked out from the foes on the way.' : ""}`;
   const none = (
     <p className="empty">
-      {after === "item" && !item ? "Choose an item, and here is where the most foes drop it." : item && all.length === 0 ? `Nobody who drops ${item.name} was recorded in hard mode.` : from === "shared" && fitting.every((it) => it.sort !== "shared") ? 'Nobody has shared one like that yet. "Share it" in the route planner puts yours in here.' : "No farm is like that."}
+      {after === "item" && !item ? "Choose an item, and here is where the most foes drop it." : item && all.length === 0 ? `Nobody who drops ${item.name} was recorded in hard mode.` : from === "drawn" && fitting.every((it) => it.sort !== "drawn") ? 'Nobody has shared one like that yet. "Share it" in the route planner puts yours in here.' : "No farm is like that."}
     </p>
   );
   const most = (column: After) => Math.max(...rows.map((it) => it[column] ?? 0), Number.MIN_VALUE);
@@ -364,9 +364,9 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
     <>
       <div className="head">
         <h2>{row.name}</h2>
-        <small>{trip.by === null ? "our farm" : `by ${trip.by}`}</small>
+        <small>by {trip.by}</small>
       </div>
-      <p className="where quiet">{[...(trip.by === null ? [about] : [about.replace(`by ${trip.by}, `, "")]), ...(row.mode === "hard" ? ["hard mode"] : []), row.party === null ? "any party" : row.party === 1 ? "alone" : `a party of ${row.party}`].join(", ")}</p>
+      <p className="where quiet">{[about.replace(`by ${trip.by}, `, ""), ...(row.mode === "hard" ? ["hard mode"] : []), row.party === null ? "any party" : row.party === 1 ? "alone" : `a party of ${row.party}`].join(", ")}</p>
       {main && place && hasPicture({ ...main, town: false, steps: [main] }, place) && (
         <Picture map={main.map} hasGround={place.hasGround} steps={steps} walk={walk} label={`The way on ${place.name}`} crowds={crowds} />
       )}
@@ -380,7 +380,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
           {row.foes === null
             ? ", so its loot is not known."
             : `. The foes are those that were recorded where it goes${row.gold === null ? "" : ", and the gold items are your part of what so many drop in recorded runs"}.`}
-          {trip.by !== null && " Its time is that of walking and waiting."}
+          {!trip.isBot && " Its time is that of walking and waiting."}
         </p>
       )}
       <Drops of={drops} files={files} map={map && met.length > 0 ? { slug: map.slug, mode: met.some((it) => it.spot[1] === 1) ? "hard" : "normal" } : null} />
@@ -396,7 +396,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
       )}
       <div className="card-buttons">
         <a className="button is-main" href={linkTo("routes", trip.id)}>
-          {trip.by === null ? "See its route and its team" : "See its route"}
+          {trip.isBot ? "See its route and its team" : "See its route"}
         </a>
         {map && (
           <a className="button" href={linkTo("map-viewer", null, { map: map.slug, ...(row.mode ? { mode: row.mode } : {}) })}>
