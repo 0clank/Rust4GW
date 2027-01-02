@@ -19,7 +19,8 @@ use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
 use gw_json::teams::Teams;
 use gw_json::{
-    Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, dry_run, read_file,
+    Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, ScriptPlayer, dry_run,
+    read_file,
 };
 use gw_python::{Played, Said, Start};
 use gw_record::world;
@@ -520,6 +521,7 @@ fn play(
         Ok(places) => choices.known_foes = Arc::new(places),
         Err(error) => problems.push(format!("The places of foes cannot be read: {error}")),
     }
+    choices.scripts = script_player(job);
     for text in problems {
         let level = Level::Warning;
         let event = Event::Message { level, text };
@@ -605,6 +607,35 @@ fn local_time() -> String {
     jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
 }
 
+/// For a bot that plays others: the Python bot plays in the same client while that one waits for it. In the simulated game it plays in
+/// another one, which the other bot does not see.
+fn script_player(job: &Job) -> Option<ScriptPlayer> {
+    let program = job.player.python.clone()?;
+    let game = played(job.game);
+    let (client, conf, control) = (job.client, job.conf.clone(), job.control.clone());
+    Some(ScriptPlayer::new(move |bot, choices, session| {
+        if !choices.followers.is_empty() {
+            session.warn(NO_FOLLOWERS);
+        }
+        let start = Start::new(bot.to_owned(), game, client, conf.clone(), choices);
+        program.play(&start, &control, |said| {
+            if let Some(event) = said.event() {
+                session.report(event);
+            }
+        })
+    }))
+}
+
+fn played(game: GameChoice) -> Played {
+    match game {
+        GameChoice::Real => Played::Real,
+        GameChoice::Simulated => Played::Simulated,
+    }
+}
+
+const NO_FOLLOWERS: &str =
+    "Python bots do not invite your followers. Invite them first, by hand or with the button";
+
 /// A run of a Python bot. Its program opens the client itself.
 fn play_script(
     job: &Job,
@@ -616,7 +647,7 @@ fn play_script(
     };
     if !job.choices.followers.is_empty() {
         let level = Level::Warning;
-        let text = "Python bots do not invite your followers. Invite them first, by hand or with the button".into();
+        let text = NO_FOLLOWERS.into();
         say(
             Duration::ZERO,
             News::Reported(Event::Message { level, text }),
@@ -629,10 +660,7 @@ fn play_script(
         }
         thread::sleep(Duration::from_millis(50));
     }
-    let game = match job.game {
-        GameChoice::Real => Played::Real,
-        GameChoice::Simulated => Played::Simulated,
-    };
+    let game = played(job.game);
     let start = Start::new(
         job.bot.clone(),
         game,

@@ -1529,6 +1529,39 @@ fn a_python_bot_is_played_by_its_program() {
     assert_eq!(window.status(), Status::Finished);
 }
 
+/// As the Zaishen Bot does it, which plays other bots.
+#[test]
+fn a_bot_can_have_a_python_bot_played_by_its_program() {
+    let mut python = Program::new(env::current_exe().unwrap());
+    let name = "tests::pretends_to_be_gw_python";
+    let arguments = ["--ignored", "--exact", name, "--nocapture"];
+    python.arguments = arguments.map(Into::into).to_vec();
+    let player = Player {
+        make: Arc::new(|_, choices| {
+            Ok(Box::new(Plays(move |session: &Session| {
+                let scripts = choices.scripts.clone().unwrap();
+                scripts.play(Path::new("bots/farms/warden.json"), &choices, session)
+            })))
+        }),
+        python: Some(python),
+    };
+    let sims = [field().start(), field().start()];
+    let mut window = Window::open(player, &[&sims[0], &sims[1]]);
+    window.hub.choose_mode(ModeChoice::Normal);
+    window
+        .hub
+        .change_items(|items| items.permitted.store = true);
+    window.hub.select_client(TWO);
+    window.hub.start();
+    window.hear_until_end();
+    assert!(
+        window.log().contains(&"Step 1 of 2: Boss"),
+        "{:?}",
+        window.log()
+    );
+    assert_eq!(window.status(), Status::Finished);
+}
+
 /// The party of the first character.
 const PARTY: u32 = 77;
 
