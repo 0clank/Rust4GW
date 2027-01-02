@@ -1088,7 +1088,9 @@ impl World {
         for slot in 0..self.units[index].skills.len() {
             let unit = &self.units[index];
             if unit.disabled[slot] || !unit.is_ready(slot, now) {
-                self.units[index].skills[slot].missing_since = None;
+                if unit.skills[slot].missing_since.is_some() {
+                    self.units[index].skills[slot].missing_since = None;
+                }
                 continue;
             }
             if unit.waits_with(&unit.skills[slot].skill) {
@@ -1636,8 +1638,7 @@ impl World {
                     .and_then(|_| with_condition());
                 // Whoever has a condition comes first: with somebody else hurt recorded Mend Body and Soul was for them 78 of 81 times.
                 // Only of the three times with somebody close to death two were for that one
-                let mut all = self.units.iter();
-                let is_dying = all.any(|unit| can_get(unit) && unit.health_part() < DYING);
+                let is_dying = near().any(|(_, unit)| can_get(unit) && unit.health_part() < DYING);
                 if ill.is_some() && own.is_party() && !is_dying {
                     return ill.map(|target| (HEALING, target));
                 }

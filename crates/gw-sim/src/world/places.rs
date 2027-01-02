@@ -386,7 +386,7 @@ impl World {
         };
         for stay in &effect.stays {
             if stay.condition.is_none() {
-                self.leave_in_zone(by, index, stay);
+                self.leave_in_zone(by, index, stay, stay.lasts);
                 if self.units[index].is_party() {
                     self.affect(index, skill, stay.lasts);
                 }

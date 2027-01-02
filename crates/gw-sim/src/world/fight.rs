@@ -2,6 +2,7 @@
 
 use std::f32::consts::TAU;
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, math, range};
@@ -13,8 +14,9 @@ use super::units::{Due, Mark, shown_of};
 use super::{Happened, THINK, TICK, World};
 use crate::fight::{
     AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Goes,
-    Guard, Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind,
-    Spirit, Stay, Staying, To, Trap, Unmet, When, Which, While, Zone, ZoneFor, whole_seconds_of,
+    Guard, Immune, Laid, LaidWhat, LaidZone, Minion, OnlyIf, Pending, Per, Piece, SecondStrike,
+    SkillKind, Spirit, Stay, Staying, To, Trap, Unmet, When, Which, While, ZoneFor,
+    whole_seconds_of,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -2714,7 +2716,12 @@ impl World {
                         To::Own => self.units[by.index].agent.position,
                         _ => at,
                     };
-                    self.lay(by, at, zone.lasts, LaidWhat::Zone(zone.clone()));
+                    let laid = LaidZone {
+                        range: zone.range,
+                        is_for: zone.is_for,
+                        stay: Arc::new(zone.stay.clone()),
+                    };
+                    self.lay(by, at, zone.lasts, LaidWhat::Zone(laid));
                 }
                 Does::Lay(deeds) => {
                     let at = self.units[by.index].agent.position;
@@ -4906,14 +4913,13 @@ impl World {
             LaidWhat::Trap(_) => None,
         });
         let mut zones: Vec<_> = laid.collect();
-        for (index, unit) in self.units.iter().enumerate().filter(|(_, it)| it.is_up()) {
+        for (index, unit) in self.units.with(Mark::Spirit).filter(|(_, it)| it.is_up()) {
             let Some(state) = &unit.spirit else {
                 continue;
             };
             for (is_for, stay) in &state.is.zones {
-                let zone = Zone {
+                let zone = LaidZone {
                     range: state.is.reaches,
-                    lasts: Duration::ZERO,
                     is_for: *is_for,
                     stay: stay.clone(),
                 };
@@ -4921,6 +4927,7 @@ impl World {
                 zones.push((index, cause, unit.agent.position, zone));
             }
         }
+        let mut near = Vec::new();
         for (owner, (skill, _), at, zone) in zones {
             let by = By {
                 index: owner,
@@ -4928,30 +4935,30 @@ impl World {
                 cause: (skill, SkillKind::Other),
                 holder: None,
             };
-            // A little longer than until the next time
-            let stay = zone.stay.lasting(THINK * 3 / 2);
-            for index in 0..self.units.len() {
+            near.clear();
+            near.extend(self.units.near(at, zone.range).map(|(index, _)| index));
+            for &index in &near {
                 let unit = &self.units[index];
-                let is_foe = self.are_foes(owner, index);
-                let is_meant = match zone.is_for {
-                    ZoneFor::Allies => !is_foe,
-                    ZoneFor::Foes => is_foe,
+                let is_meant = || match zone.is_for {
+                    ZoneFor::Allies => !self.are_foes(owner, index),
+                    ZoneFor::Foes => self.are_foes(owner, index),
                     ZoneFor::All => true,
                 };
-                if is_meant
+                if unit.agent.position.distance_to(at) <= zone.range
                     && unit.spirit.is_none()
                     && unit.can_be_hurt()
-                    && unit.agent.position.distance_to(at) <= zone.range
+                    && is_meant()
                 {
-                    self.leave_in_zone(by, index, &stay);
+                    // A little longer than until the next time
+                    self.leave_in_zone(by, index, &zone.stay, THINK * 3 / 2);
                 }
             }
         }
     }
 
     /// As [`Self::leave_on`], but without telling the player of it again and again.
-    pub(super) fn leave_in_zone(&mut self, by: By, index: usize, stay: &Stay) {
-        let until = self.now + stay.lasts;
+    pub(super) fn leave_in_zone(&mut self, by: By, index: usize, stay: &Stay, lasts: Duration) {
+        let until = self.now + lasts;
         let (skill, kind) = by.cause;
         let from = self.units[by.index].id();
         let is_same = |it: &Staying| {
@@ -4961,7 +4968,9 @@ impl World {
         match has_it {
             // Nothing else is different because of that, and when it ends is found out in time
             Some(place) if self.units[index].staying[place].until >= until => {}
-            Some(place) => self.units.quietly(index).staying[place].until = until,
+            Some(place) => {
+                self.units.quietly(index).staying.quietly()[place].until = until;
+            }
             None => self.units[index].staying.push(Staying {
                 skill,
                 kind,
@@ -4972,7 +4981,7 @@ impl World {
                 used: 0,
                 hardest_hit: 0.0,
                 outbreak: None,
-                stay: stay.clone(),
+                stay: stay.clone().lasting(lasts),
             }),
         }
     }
@@ -5172,15 +5181,17 @@ impl World {
         if self.units[index].is_hostile() {
             return self.whom_foes_attack(index, SPIRITS_SHOOT);
         }
-        let fought = self.units.fought();
         let own = &self.units[index];
-        let can = |it: usize| {
-            let unit = &self.units[it];
+        let most = self.flies_at_most(index, SPIRITS_SHOOT);
+        let can = |it: usize, unit: &Unit| {
             unit.can_be_hurt()
                 && unit.is_fought()
+                && unit.distance_to(own) <= most
                 && unit.distance_to(own) <= self.flies_to(index, it, SPIRITS_SHOOT)
         };
-        let able: Vec<_> = fought.iter().copied().filter(|&it| can(it)).collect();
+        let near = self.units.near(own.agent.position, most);
+        let able = near.filter(|(it, unit)| can(*it, unit));
+        let able: Vec<_> = able.map(|(it, _)| it).collect();
         let ids: Vec<_> = able.iter().map(|&it| self.units[it].id()).collect();
         self.whom_summons_attack(index, &able, |unit| ids.contains(&unit.id()))
     }
@@ -5195,37 +5206,23 @@ impl World {
         let Some(fighter) = &unit.fighter else {
             return;
         };
-        let in_form = unit.all_given().find_map(|gives| match gives {
-            Gives::FormEnergy { pips, .. } => pips,
-            _ => None,
-        });
-        let own_energy = in_form.unwrap_or(fighter.energy_pips);
+        let given = match unit.has_arrows_on() {
+            true => unit.arrows_given(),
+            false => Arrows::default(),
+        };
+        let own_energy = given.of_form.unwrap_or(fighter.energy_pips);
         let own_pips = fighter.health_pips;
-        let is_bad = |it: &&Staying| it.kind == SkillKind::Hex || it.stay.condition.is_some();
-        let suffers = unit.staying.iter().filter(is_bad).count() as f32;
-        let more_energy = unit.all_given().map(|gives| match gives {
-            Gives::EnergyPips(pips) => pips,
-            Gives::PipsForSuffering { energy, .. } => energy * suffers,
-            _ => 0.0,
-        });
         // https://wiki.guildwars.com/wiki/Energy: not more than 10 arrows either way
-        let energy = own_energy + more_energy.sum::<f32>() - kept as f32;
+        let energy = own_energy + given.energy - kept as f32;
         let without_limit = energy;
         let energy = energy.clamp(-MOST_PIPS, MOST_PIPS);
         // Losing health counts as being hurt
-        let given = unit.all_given().map(|gives| match gives {
-            Gives::HealthPips(pips) => pips,
-            Gives::PipsForSuffering { health, .. } => health * suffers,
-            _ => 0.0,
-        });
-        let conditions = unit.staying.iter().filter_map(|it| it.stay.condition);
-        let pips = given.chain(conditions.map(Condition::pips));
         // One arrow more every 20 seconds. https://wiki.guildwars.com/wiki/Minion
         let raised = unit.minion.as_ref().filter(|it| !it.is_pet);
         let ages = raised.map_or(0.0, |it| {
             1.0 + ((now - it.born).as_secs_f32() / 20.0).floor()
         });
-        let pips = own_pips + pips.sum::<f32>() + from_others - ages;
+        let pips = own_pips + given.health + from_others - ages;
         if pips < 0.0 {
             (unit.hurt_at, unit.stirred_at) = (Some(now), Some(now));
         }
@@ -5240,10 +5237,9 @@ impl World {
         } else {
             0.0
         };
-        if unit.raged_at.is_none_or(|at| now - at >= LOSES_ADRENALINE) {
-            for slot in &mut unit.skills {
-                slot.adrenaline = 0;
-            }
+        let has_calmed = unit.raged_at.is_none_or(|at| now - at >= LOSES_ADRENALINE);
+        if has_calmed && unit.skills.iter().any(|slot| slot.adrenaline > 0) {
+            unit.skills.iter_mut().for_each(|slot| slot.adrenaline = 0);
         }
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.arrows = (pips, energy);
@@ -5278,6 +5274,9 @@ impl World {
     /// Arrows of health that it gets from what it has put on others.
     fn pips_from_others(&self, index: usize) -> f32 {
         let unit = &self.units[index];
+        if !unit.has_to_keep_up() {
+            return 0.0;
+        }
         let pips = |stay: &Stay| {
             let given = stay.gives.iter().map(|gives| match gives {
                 Gives::MakerPips(pips) => *pips,
@@ -5291,7 +5290,7 @@ impl World {
             return 0.0;
         }
         let me = unit.id();
-        let held = self.units.with(Mark::Held);
+        let held = self.units.with(Mark::KeptUp);
         let staying = held.flat_map(|(_, unit)| &unit.staying);
         let of_it = staying.filter(|it| it.by == me);
         of_it.map(|it| pips(&it.stay)).sum()
@@ -5349,13 +5348,16 @@ impl World {
     // https://wiki.guildwars.com/wiki/Upkeep
     fn upkeep_of(&self, index: usize) -> u32 {
         let unit = &self.units[index];
+        if !unit.has_to_keep_up() {
+            return 0;
+        }
         let keeps = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if stay.upkeep > 0);
         let mut skills = unit.skills.iter();
         if !skills.any(|slot| slot.skill.deeds.iter().any(keeps)) {
             return 0;
         }
         let me = unit.id();
-        let held = self.units.with(Mark::Held);
+        let held = self.units.with(Mark::KeptUp);
         let staying = held.flat_map(|(_, unit)| &unit.staying);
         let pips: u32 = staying
             .filter(|it| it.by == me)
@@ -5617,6 +5619,15 @@ fn within(limit: f32, all: &[f32]) -> f32 {
     }
 }
 
+/// Arrows of health and energy that somebody has because of what stays on it.
+#[derive(Default)]
+struct Arrows {
+    health: f32,
+    energy: f32,
+    /// Those of energy that it has by itself in its form, instead of its usual ones.
+    of_form: Option<f32>,
+}
+
 impl Unit {
     pub fn is_pet_of(&self, master: AgentId) -> bool {
         let state = self.minion.as_ref();
@@ -5677,6 +5688,28 @@ impl Unit {
 
     pub(super) fn all_given(&self) -> impl Iterator<Item = Gives> + '_ {
         self.staying.iter().flat_map(|it| self.given_by(it))
+    }
+
+    /// Arrows of health and energy of everything that it has on.
+    fn arrows_given(&self) -> Arrows {
+        let is_bad = |it: &&Staying| it.kind == SkillKind::Hex || it.stay.condition.is_some();
+        let suffers = self.staying.iter().filter(is_bad).count() as f32;
+        let mut all = Arrows::default();
+        for gives in self.all_given() {
+            match gives {
+                Gives::FormEnergy { pips, .. } => all.of_form = all.of_form.or(pips),
+                Gives::HealthPips(pips) => all.health += pips,
+                Gives::EnergyPips(pips) => all.energy += pips,
+                Gives::PipsForSuffering { health, energy } => {
+                    all.health += health * suffers;
+                    all.energy += energy * suffers;
+                }
+                _ => {}
+            }
+        }
+        let conditions = self.staying.iter().filter_map(|it| it.stay.condition);
+        conditions.for_each(|it| all.health += it.pips());
+        all
     }
 
     /// What one of the things that it has on gives at the moment.

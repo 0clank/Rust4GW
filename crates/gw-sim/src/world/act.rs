@@ -549,8 +549,8 @@ impl World {
     /// Overcast goes for all of these, whether they have something to decide or not.
     // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds, "whether dead or alive"
     fn lose_overcast(&mut self, those: Range<usize>) {
-        let all = self.units.with(Mark::Overcast);
-        let has_any = all.filter(|(index, it)| those.contains(index) && it.overcast > 0.0);
+        let all = self.units.with_among(Mark::Overcast, those);
+        let has_any = all.filter(|(_, it)| it.overcast > 0.0);
         for index in has_any.map(|(index, _)| index).collect::<Vec<_>>() {
             let unit = &mut self.units[index];
             unit.overcast = (unit.overcast - THINK.as_secs_f32() / 3.0).max(0.0);
@@ -599,10 +599,15 @@ impl World {
             if unit.cast.is_none() && unit.told.iter().all(|it| it.at > now) {
                 continue;
             }
-            let unit = &mut self.units[index];
+            let is_told = unit.told.iter().any(|it| it.at <= now);
             if let Some(cast) = unit.cast {
-                unit.last_cast = Some((cast, now));
+                // Which it also is for those who go by [`Mark::Casts`]
+                self.units.quietly(index).last_cast = Some((cast, now));
             }
+            if !is_told {
+                continue;
+            }
+            let unit = &mut self.units[index];
             let due: Vec<_> = unit.told.extract_if(.., |it| it.at <= now).collect();
             for told in due {
                 unit.begins_to_fight(told.side);
@@ -2075,10 +2080,11 @@ impl World {
         let is_up = foe.is_some_and(Unit::is_up);
         let fell_at = foe.and_then(|foe| foe.fell_at).unwrap_or(self.now);
         let (least, most) = HEROES_LOOK_UP;
-        let unit = &mut self.units[index];
+        let unit = &self.units[index];
         if is_up || !unit.is_party() || unit.fighter.is_none() {
             return false;
         }
+        let unit = &mut self.units[index];
         unit.doing = Doing::Nothing;
         let dies_at = fell_at + FALL_TIME;
         if unit.swing.take_if(|it| it.lands > dies_at).is_some() {
@@ -3007,7 +3013,10 @@ impl World {
     fn is_player_at_the_end(&mut self, to: Position) -> bool {
         let at = self.units[0].agent.position;
         let ends_here = |way: &Way| way.to == to && way.end != to && way.end.distance_to(at) < 1.0;
-        let Some(way) = self.units[0].way.take_if(|way| ends_here(way)) else {
+        if !self.units[0].way.as_ref().is_some_and(ends_here) {
+            return false;
+        }
+        let Some(way) = self.units[0].way.take() else {
             return false;
         };
         let is_late = self.now >= way.looked_at + LOOK_AGAIN;

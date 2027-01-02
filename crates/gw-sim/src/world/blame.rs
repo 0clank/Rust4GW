@@ -174,9 +174,25 @@ impl World {
         own: (f32, f32),
     ) {
         let unit = &self.units[index];
+        let (id, side) = (unit.id(), who(unit));
+        let got = &mut self.got_by_arrows;
+        if !unit.has_arrows_on() {
+            let energy = if unit.is_party() { energy } else { 0.0 };
+            let all = [
+                (&mut got.health, health, own.0),
+                (&mut got.energy, energy, own.1),
+            ];
+            for (shares, points, own) in all {
+                if points > 0.0 && own > 0.0 {
+                    let all = shares.entry((id, side, id, SkillId(0))).or_default();
+                    // Rounded as if there were more parts
+                    *all += own * (points / own);
+                }
+            }
+            return;
+        }
         let is_bad = |it: &Staying| it.kind == SkillKind::Hex || it.stay.condition.is_some();
         let suffers = unit.staying.iter().filter(|it| is_bad(it)).count() as f32;
-        let id = unit.id();
         let share = |points: f32, own: f32, pips: &dyn Fn(Gives) -> f32| {
             let of_skills = unit.staying.iter().map(|it| {
                 let pips: f32 = unit.given_by(it).map(pips).sum();
@@ -202,8 +218,6 @@ impl World {
                 _ => 0.0,
             })
         });
-        let side = who(unit);
-        let got = &mut self.got_by_arrows;
         let all = [(&mut got.health, healed), (&mut got.energy, energised)];
         for (shares, parts) in all {
             for (by, skill, points) in parts.into_iter().flatten() {

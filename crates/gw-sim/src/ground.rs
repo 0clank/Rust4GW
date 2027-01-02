@@ -46,6 +46,8 @@ const ROUNDING: f32 = 0.01;
 pub struct Ground {
     terrain: Option<Arc<Terrain>>,
     props: Arc<Blocks>,
+    /// Nobody whose height is known stands lower.
+    lowest: f32,
     walkable: Arc<Walkable>,
     /// The pieces linked to each piece.
     near: Arc<Vec<Vec<usize>>>,
@@ -159,6 +161,7 @@ impl Ground {
         let empty = Self {
             terrain: None,
             props: Arc::default(),
+            lowest: 0.0,
             walkable: Arc::new(Walkable {
                 complete: true,
                 ..Walkable::default()
@@ -185,6 +188,7 @@ impl Ground {
         Self {
             terrain: None,
             props: Arc::default(),
+            lowest: 0.0,
             index: Arc::new(Index::of(&walkable.trapezoids)),
             walkable: Arc::new(walkable),
             near: Arc::new(near),
@@ -196,6 +200,9 @@ impl Ground {
 
     /// Projectiles stop at hills of it. Nobody walks up or down.
     pub fn terrain(mut self, terrain: Terrain) -> Self {
+        let lowest = terrain.heights.iter().copied().fold(0.0, f32::min);
+        // Something more, for rounding
+        self.lowest = lowest - IN_THE_LAND - 1.0;
         self.terrain = Some(Arc::new(terrain));
         self
     }
@@ -209,10 +216,31 @@ impl Ground {
 
     /// How much higher somebody stands at the one than at the other place, each with its plane. 0 if nobody knows it.
     pub(crate) fn climb(&self, from: (Position, u32), to: (Position, u32)) -> f32 {
-        let height = |at| self.stands(self.terrain.as_ref()?, at).0;
-        height(from)
-            .zip(height(to))
+        self.height(from)
+            .zip(self.height(to))
             .map_or(0.0, |(from, to)| to - from)
+    }
+
+    /// Never less than what [`Self::climb`] tells for a way to there, wherever it begins. 0 is for those of whom nobody knows it.
+    pub(crate) fn most_climb(&self, to: Position, plane: u32) -> f32 {
+        let height = self.height((to, plane));
+        height.map_or(0.0, |height| (height - self.lowest).max(0.0))
+    }
+
+    /// How high somebody stands, if that is known.
+    fn height(&self, (at, plane): (Position, u32)) -> Option<f32> {
+        let land = self.terrain.as_ref()?.height(at);
+        match plane {
+            0 => Some(land),
+            _ => self.tops(land, at).map(|(_, top)| top).reduce(f32::max),
+        }
+    }
+
+    /// How high the blocks are on which somebody could stand, with their numbers.
+    fn tops(&self, land: f32, at: Position) -> impl Iterator<Item = (u32, f32)> {
+        let tops = self.props.at(at);
+        let tops = tops.filter_map(move |(number, block)| Some((number, top(block, at)?)));
+        tops.filter(move |(_, top)| *top > land - IN_THE_LAND)
     }
 
     /// How high somebody stands, if that is known, and the blocks below the feet. The game does not tell how high a bridge is, but
@@ -222,9 +250,7 @@ impl Ground {
         if plane == 0 {
             return (Some(land), Vec::new());
         }
-        let tops = self.props.at(at);
-        let tops = tops.filter_map(|(number, block)| Some((number, top(block, at)?)));
-        let tops: Vec<_> = tops.filter(|(_, top)| *top > land - IN_THE_LAND).collect();
+        let tops: Vec<_> = self.tops(land, at).collect();
         let highest = tops.iter().map(|(_, top)| *top).reduce(f32::max);
         (
             highest,

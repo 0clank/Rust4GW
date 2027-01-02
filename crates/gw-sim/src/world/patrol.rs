@@ -105,6 +105,13 @@ impl World {
         if !matches!(&unit.role, Role::Foe { kind, .. } if is_due(kind)) {
             return;
         }
+        let Role::Foe { kind, .. } = &unit.role else {
+            return;
+        };
+        let has_begun = kind.round.was_seen || !kind.begins_in_sight;
+        if kind.waits.is_some() && !has_begun && !self.sees_party(index) {
+            return;
+        }
         let unit = &mut self.units[index];
         let Role::Foe { kind, .. } = &mut unit.role else {
             return;
@@ -126,11 +133,7 @@ impl World {
             }
             return;
         };
-        let has_begun = kind.round.was_seen || !kind.begins_in_sight;
         let leaves = kind.round.leaves;
-        if !has_begun && !self.sees_party(index) {
-            return;
-        }
         if !has_begun || leaves.is_none_or(|leaves| leaves <= now) {
             self.sets_out(index, waits);
         }
@@ -163,36 +166,38 @@ impl World {
         }
     }
 
+    /// It and all others of its group.
+    fn mates(&mut self, index: usize) -> Vec<usize> {
+        match self.units[index].group() {
+            Some(group) => self.units.of_group(group),
+            None => vec![index],
+        }
+    }
+
     /// Whether one of its group and the party are in sight of each other now. Otherwise they look again a little later.
     fn sees_party(&mut self, index: usize) -> bool {
-        let group = self.units[index].group();
-        let is_mate = |it: usize| {
-            it == index
-                || group.is_some() && self.units[it].group() == group && self.units[it].is_foe()
-        };
-        let mates: Vec<usize> = (0..self.units.len()).filter(|&it| is_mate(it)).collect();
+        let mut mates = self.mates(index);
+        mates.retain(|&it| it == index || self.units[it].is_foe());
         let mut near = mates.iter().map(|&it| &self.units[it]);
         let is_seen = near.any(|unit| unit.is_up() && self.is_in_sight_of_party(unit));
         let looks_again = self.now + LOOKS_FOR_PARTY;
         for it in mates {
-            if let Role::Foe { kind, .. } = &mut self.units[it].role {
+            if let Role::Foe { kind, .. } = &mut self.units.plans(it).role {
                 kind.round.was_seen = is_seen;
                 kind.round.leaves = (!is_seen).then_some(looks_again);
             }
+            self.units.has_planned(it);
         }
         is_seen
     }
 
     /// It goes on to the next stop, together with those of its group that are in peace too, unless one of them has to wait for longer.
     fn sets_out(&mut self, index: usize, waits: Duration) {
-        let group = self.units[index].group();
-        let mates: Vec<usize> = (0..self.units.len())
-            .filter(|&it| {
-                let unit = &self.units[it];
-                let is_mate = group.is_some() && unit.group() == group && unit.is_up();
-                it == index || (is_mate && unit.waits_on_patrol())
-            })
-            .collect();
+        let mut mates = self.mates(index);
+        mates.retain(|&it| {
+            let unit = &self.units[it];
+            it == index || unit.is_up() && unit.waits_on_patrol()
+        });
         let round = |world: &Self, it: usize| match &world.units[it].role {
             Role::Foe { kind, .. } => kind.round,
             _ => Round::default(),

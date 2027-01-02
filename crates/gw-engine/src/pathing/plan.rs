@@ -4,10 +4,10 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gw_core::math;
+use gw_core::quick::QuickMap;
 
 use super::grid::{CellId, WalkMap};
 use super::known::Known;
-use super::quick::QuickMap;
 use super::search::STEP;
 use super::tour::{Goal, Stop};
 

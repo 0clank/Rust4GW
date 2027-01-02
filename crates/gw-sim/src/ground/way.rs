@@ -4,8 +4,9 @@
 //! then leaves out the points in between that nobody needs.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 
+use gw_core::quick::QuickMap;
 use gw_core::{Position, Trapezoid};
 
 use super::{Ground, edges_at};
@@ -26,6 +27,16 @@ const FLAT: f32 = 1.0;
 pub(crate) struct Place {
     pub at: Position,
     pub piece: usize,
+}
+
+/// The best way to a piece so far.
+struct Reached {
+    length: f32,
+    /// Where it comes onto the piece, and from which one.
+    place: Place,
+    before: usize,
+    /// All that go on from there are known.
+    is_done: bool,
 }
 
 impl Ground {
@@ -131,22 +142,38 @@ impl Ground {
         // Whole units, because the heap has to order them
         let whole = |way: f32| way.max(0.0) as u32;
         let mut open = BinaryHeap::from([(Reverse(0), from.piece)]);
-        let mut best: HashMap<usize, (f32, Place, usize)> = HashMap::new();
-        best.insert(from.piece, (0.0, from, from.piece));
-        let mut done = vec![false; self.walkable.trapezoids.len()];
+        let mut best = QuickMap::<usize, Reached>::default();
+        let start = Reached {
+            length: 0.0,
+            place: from,
+            before: from.piece,
+            is_done: false,
+        };
+        best.insert(from.piece, start);
         while let Some((_, piece)) = open.pop() {
             if piece == to.piece {
                 break;
             }
-            if std::mem::replace(&mut done[piece], true) {
+            let reached = best.get_mut(&piece)?;
+            if std::mem::replace(&mut reached.is_done, true) {
                 continue;
             }
-            let &(length, place, _) = best.get(&piece)?;
-            for next in self.linked(piece).filter(|&next| !done[next]) {
+            let Reached { length, place, .. } = *reached;
+            for next in self.linked(piece) {
+                let known = best.get(&next);
+                if known.is_some_and(|it| it.is_done) {
+                    continue;
+                }
                 let at = self.opening(piece, next, place.at);
                 let length = length + place.at.distance_to(at);
-                if best.get(&next).is_none_or(|(other, ..)| length < *other) {
-                    best.insert(next, (length, Place { at, piece: next }, piece));
+                if known.is_none_or(|it| length < it.length) {
+                    let reached = Reached {
+                        length,
+                        place: Place { at, piece: next },
+                        before: piece,
+                        is_done: false,
+                    };
+                    best.insert(next, reached);
                     open.push((Reverse(whole(length + at.distance_to(to.at))), next));
                 }
             }
@@ -154,9 +181,9 @@ impl Ground {
         let mut way = vec![to];
         let mut piece = to.piece;
         while piece != from.piece {
-            let &(_, place, before) = best.get(&piece)?;
-            way.push(place);
-            piece = before;
+            let reached = best.get(&piece)?;
+            way.push(reached.place);
+            piece = reached.before;
         }
         way.reverse();
         Some(way)

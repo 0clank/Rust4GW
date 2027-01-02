@@ -20,6 +20,11 @@ impl<T, N: Copy> Noted<T, N> {
         self.note.set(Some(note));
         note
     }
+
+    /// For changes that make no difference to the note.
+    pub fn quietly(&mut self) -> &mut T {
+        &mut self.value
+    }
 }
 
 impl<T, N> From<T> for Noted<T, N> {

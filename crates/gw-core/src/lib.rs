@@ -23,6 +23,7 @@ pub mod math;
 pub mod party;
 pub mod position;
 pub mod quest;
+pub mod quick;
 pub mod range;
 pub mod session;
 pub mod skill;

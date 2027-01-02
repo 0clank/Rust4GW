@@ -4,6 +4,7 @@
 //! this crate, so that tests stay easy to follow. The numbers come from outside, such as from the database of the wiki.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{ModelId, Position, math, range};
@@ -2356,7 +2357,8 @@ pub struct Spirit {
     pub(crate) attacks: Vec<Does>,
     pub(crate) heals_master: u32,
     pub(crate) guards: Option<Guard>,
-    pub(crate) zones: Vec<(ZoneFor, Stay)>,
+    /// Shared, because all in its range are looked at again and again.
+    pub(crate) zones: Vec<(ZoneFor, Arc<Stay>)>,
     pub(crate) when_dies: Vec<Deed>,
     pub(crate) heals_ally: Option<(u32, Duration)>,
     pub(crate) heals_party: Option<u32>,
@@ -2435,11 +2437,12 @@ impl Spirit {
     pub fn zone(mut self, is_for: ZoneFor, stay: Stay) -> Self {
         match self.zones.iter_mut().find(|(it, _)| *it == is_for) {
             Some((_, known)) => {
+                let known = Arc::make_mut(known);
                 known.gives.extend(stay.gives);
                 known.on.extend(stay.on);
                 known.gives_while.extend(stay.gives_while);
             }
-            None => self.zones.push((is_for, stay)),
+            None => self.zones.push((is_for, Arc::new(stay))),
         }
         self
     }
@@ -2642,7 +2645,15 @@ pub(crate) struct Laid {
 #[derive(Clone, Debug)]
 pub(crate) enum LaidWhat {
     Trap(Trap),
-    Zone(Zone),
+    Zone(LaidZone),
+}
+
+/// See [`Zone`].
+#[derive(Clone, Debug)]
+pub(crate) struct LaidZone {
+    pub range: f32,
+    pub is_for: ZoneFor,
+    pub stay: Arc<Stay>,
 }
 
 #[derive(Clone, Debug)]

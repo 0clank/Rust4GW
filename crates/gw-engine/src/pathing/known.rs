@@ -2,8 +2,9 @@
 
 use std::rc::Rc;
 
+use gw_core::quick::QuickMap;
+
 use super::grid::{CellId, WalkMap};
-use super::quick::QuickMap;
 use super::search::{ACROSS, STEP, Search};
 use super::ways::{Queues, Spots, Ways};
 

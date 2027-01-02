@@ -215,6 +215,14 @@ impl World {
         range * (1.0 + higher * FARTHER_FROM_ABOVE).max(0.5)
     }
 
+    /// Nothing with this range flies further from there, whoever it is for.
+    pub(super) fn flies_at_most(&self, index: usize, range: f32) -> f32 {
+        let agent = &self.units[index].agent;
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        let higher = ground.map_or(0.0, |it| it.most_climb(agent.position, agent.plane));
+        range * (1.0 + higher * FARTHER_FROM_ABOVE)
+    }
+
     /// What the damage of a shot is multiplied by for the height that it comes from.
     pub(super) fn part_by_height(&self, index: usize, target: usize) -> f32 {
         let higher = self.stands_higher(index, target);

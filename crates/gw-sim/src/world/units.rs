@@ -6,9 +6,8 @@
 //! So a new rule needs nothing here if it is about somebody who has just been changed. But if time alone or somebody else can make it
 //! true, [`Brief::of`] has to know about it. `tests/shortcuts.rs` finds what was forgotten there, once the rule is part of its fights.
 
-use std::ops::{Deref, Index, IndexMut};
+use std::ops::{Deref, Index, IndexMut, Range};
 use std::slice::SliceIndex;
-use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{Agent, AgentId, AgentKind, Position};
@@ -18,7 +17,7 @@ use super::contagion::spreads;
 use super::fight::MOST_PIPS;
 use super::prepare::TURNS;
 use super::straight::{AHEAD, Straight, Strides};
-use crate::fight::{Condition, Does, Gives, SkillKind, Staying, When, While};
+use crate::fight::{Condition, Does, Gives, SkillKind, Stay, Staying, When, While};
 use crate::unit::{Doing, Role, Slot, Unit};
 
 /// What there is to do with somebody.
@@ -93,8 +92,6 @@ impl Due {
 #[derive(Clone, Copy, Debug)]
 #[repr(u8)]
 pub(super) enum Mark {
-    /// Those whom the party and its summons fight.
-    Fought,
     /// The mission has failed with it.
     Failed,
     /// An ally that goes when its time is over.
@@ -112,6 +109,8 @@ pub(super) enum Mark {
     LivingFoe,
     /// Something stays on it.
     Held,
+    /// Something stays on it that brings or costs its maker something.
+    KeptUp,
     Overcast,
     /// It uses a skill, or has done so.
     Casts,
@@ -149,7 +148,6 @@ pub(super) const ROOM: f32 = 60.0;
 /// See [`Unit::staying`].
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct StayNote {
-    ends_at: Duration,
     /// They change whoever has them on: how much health it can have, which side it fights for and so on.
     changes_it: bool,
     /// And that can be different in the next step although nobody has done anything to it.
@@ -159,6 +157,8 @@ pub(crate) struct StayNote {
     /// They do more or less with little health or energy.
     goes_by_health: bool,
     works_each_second: bool,
+    /// One of them brings or costs its maker something.
+    is_kept_up: bool,
     /// What the client shows of it.
     shown: u32,
     spreads: bool,
@@ -183,6 +183,8 @@ pub(super) struct Units {
     briefs: Vec<Brief>,
     /// How far away a foe notices others. Nothing if it does not, whoever comes.
     notices: Vec<Option<f32>>,
+    /// The camps that each has noticed already: see [`Unit::at_war`].
+    at_war: Vec<u32>,
     crowds: Vec<Crowd>,
     /// The crowds of each kind, for [`Self::gather`].
     kinds: Vec<(Body, Vec<usize>)>,
@@ -210,8 +212,6 @@ pub(super) struct Units {
     is_touched: Vec<bool>,
     counts: [usize; Mark::COUNT],
     marked: Marked,
-    /// Those with [`Mark::Fought`], if that has not changed since somebody asked.
-    fought: Option<Arc<[usize]>>,
 }
 
 impl Units {
@@ -223,6 +223,7 @@ impl Units {
             places: Vec::new(),
             briefs: Vec::new(),
             notices: Vec::new(),
+            at_war: Vec::new(),
             crowds: Vec::new(),
             kinds: Vec::new(),
             members: Vec::new(),
@@ -240,7 +241,6 @@ impl Units {
             is_touched: Vec::new(),
             counts: [0; Mark::COUNT],
             marked: Marked::default(),
-            fought: None,
         }
     }
 
@@ -290,6 +290,8 @@ impl Units {
         self.briefs.resize(count, Brief::NOTHING);
         self.notices.clear();
         self.notices.resize(count, None);
+        self.at_war.clear();
+        self.at_war.resize(count, 0);
         self.crowds.clear();
         self.kinds.clear();
         self.members.clear();
@@ -309,7 +311,6 @@ impl Units {
         self.halted = None;
         self.counts = [0; Mark::COUNT];
         self.marked.clear(count);
-        self.fought = None;
         self.touched.clear();
         self.touched.extend(0..count);
         self.is_touched.clear();
@@ -413,6 +414,7 @@ impl Units {
         };
         let body = Body::of(unit);
         self.notices[index] = notices(unit);
+        self.at_war[index] = unit.at_war;
         let at = unit.agent.position;
         self.strides.place(index, at);
         self.joins(index, body, unit.group(), at);
@@ -436,9 +438,6 @@ impl Units {
             self.marked.is_known(index);
         }
         let mut others = old ^ new.marks;
-        if others & Mark::Fought.bit() != 0 {
-            self.fought = None;
-        }
         while others != 0 {
             let mark = others.trailing_zeros();
             let count = &mut self.counts[mark as usize];
@@ -462,6 +461,26 @@ impl Units {
     pub fn with(&self, mark: Mark) -> impl Iterator<Item = (usize, &Unit)> {
         let those = self.marked.with(mark);
         those.map(|index| (index, &self.all[index]))
+    }
+
+    /// The same, but only those with places in this range.
+    pub fn with_among(
+        &self,
+        mark: Mark,
+        range: Range<usize>,
+    ) -> impl Iterator<Item = (usize, &Unit)> {
+        let those = self.marked.with_among(mark, range);
+        those.map(|index| (index, &self.all[index]))
+    }
+
+    /// All of a group, in their order.
+    pub fn of_group(&mut self, group: u32) -> Vec<usize> {
+        self.look_at_touched();
+        let crowds = self.crowds.iter().zip(&self.members);
+        let of_it = crowds.filter(|(crowd, _)| crowd.group == Some(group));
+        let mut those: Vec<_> = of_it.flat_map(|(_, members)| members).copied().collect();
+        those.sort_unstable();
+        those
     }
 
     pub fn party(&self) -> impl Iterator<Item = &Unit> {
@@ -494,15 +513,6 @@ impl Units {
             .enumerate()
             .flat_map(|(group, those)| Each(bits(those)).map(move |place| GROUP * group + place));
         all.filter_map(|index| Some((index, self.all.get(index)?)))
-    }
-
-    /// Those whom the party and its summons fight, in the order of the list.
-    pub fn fought(&mut self) -> Arc<[usize]> {
-        self.look_at_touched();
-        let briefs = self.briefs.iter().enumerate();
-        let those = briefs.filter(|(_, it)| it.marks & Mark::Fought.bit() != 0);
-        let find = || those.map(|(index, _)| index).collect();
-        self.fought.get_or_insert_with(find).clone()
     }
 
     /// The first one from this place on, and before `end`, for whom it is time. It is also somebody who was changed or for whom it is
@@ -633,16 +643,18 @@ impl Units {
         those.map(|(index, _)| index).collect()
     }
 
-    /// Whether somebody is so close to a foe that it could notice them.
+    /// Whether somebody whom a foe has not noticed yet is so close that it could do so.
     pub fn may_notice(&mut self, index: usize) -> bool {
         self.look_at_touched();
+        let at_war = self.at_war[index];
         // Something more, because this is a square
-        self.notices[index]
-            .is_some_and(|within| self.is_careful || self.has_near(index, within + 1.0))
+        self.notices[index].is_some_and(|within| {
+            self.is_careful || self.has_near(index, within + 1.0, |it| !it.is_among(at_war))
+        })
     }
 
     /// Whether somebody is so close to this one that they could be in each other's way.
-    fn has_near(&mut self, index: usize, within: f32) -> bool {
+    fn has_near(&mut self, index: usize, within: f32, which: impl Fn(Body) -> bool) -> bool {
         self.look_at_touched();
         let is_calm = self.is_gathered && self.crowds[self.crowd_of[index]].is_calm;
         if is_calm && within <= self.most_within {
@@ -650,14 +662,19 @@ impl Units {
         }
         let own = self.crowds[self.crowd_of[index]].body;
         let at = self.strides.at(index);
-        let mut crowds = self.crowds.iter().zip(&self.members);
-        crowds.any(|(crowd, members)| {
-            own.could_fight(crowd.body)
-                && crowd.is_near(at, at, within)
-                && members
+        let is_meant = |body: Body| own.could_fight(body) && which(body);
+        let is_near = |crowd: usize| {
+            self.crowds[crowd].is_near(at, at, within)
+                && self.members[crowd]
                     .iter()
                     .any(|other| self.strides.is_near(*other, at, within))
-        })
+        };
+        if self.is_gathered {
+            let mut kinds = self.kinds.iter().filter(|(body, _)| is_meant(*body));
+            return kinds.any(|(_, crowds)| crowds.iter().any(|it| is_near(*it)));
+        }
+        let mut crowds = self.crowds.iter().enumerate();
+        crowds.any(|(crowd, it)| is_meant(it.body) && is_near(crowd))
     }
 
     /// [`super::World::fight_on`] has looked at it. If that has changed nothing, there is no need to do so again soon.
@@ -673,7 +690,12 @@ impl Units {
     pub fn has_kept(&mut self, index: usize) {
         if self.is_touched.get(index) == Some(&false) && self.briefs[index].ends_at > Duration::ZERO
         {
-            self.touch(index);
+            let unit = &self.all[index];
+            let at = ends_at(unit, unit.stays());
+            self.briefs[index].ends_at = at;
+            let at = millis(at);
+            self.due[Due::End as usize][index] = at;
+            self.soonest[Due::End as usize] = self.soonest[Due::End as usize].min(at);
         }
     }
 
@@ -687,8 +709,22 @@ impl Units {
 
     /// That matters only when it could be well now.
     pub fn has_recovered(&mut self, index: usize) {
-        if has_all(&self.all[index]) {
+        let unit = &self.all[index];
+        if has_all(unit) && is_well(unit, unit.stays(), unit.slots()) {
             self.touch(index);
+        }
+    }
+
+    /// For a foe without a fight, when only what it has in mind about its patrol changes. To be followed by [`Self::has_planned`].
+    pub fn plans(&mut self, index: usize) -> &mut Unit {
+        &mut self.all[index]
+    }
+
+    pub fn has_planned(&mut self, index: usize) {
+        if !self.is_careful && self.is_touched.get(index) == Some(&false) {
+            let mind = mind(&self.all[index], self.briefs[index].is_well);
+            self.briefs[index].mind = mind;
+            self.minds[index] = mind;
         }
     }
 
@@ -751,7 +787,7 @@ impl Units {
     /// The next step of somebody who walks straight on. False if it has to look where it goes.
     fn stride(&mut self, index: usize, now: Duration, looks: f32) -> bool {
         let looks_now = self.strides.looks_at(index) <= now;
-        if looks_now && self.has_near(index, looks) {
+        if looks_now && self.has_near(index, looks, |_| true) {
             return false;
         }
         let from = self.strides.at(index);
@@ -832,6 +868,11 @@ impl Body {
                 Self { camp, against }
             }
         }
+    }
+
+    /// Whether everybody like this is certainly in one of these camps.
+    fn is_among(self, camps: u32) -> bool {
+        self.camp != !0 && self.camp & !camps == 0
     }
 
     /// Perhaps, if this is true. Certainly not, if it is not.
@@ -943,6 +984,17 @@ impl Marked {
             Each(marks[mark as usize] | touched).map(move |place| 64 * word + place)
         })
     }
+
+    fn with_among(&self, mark: Mark, range: Range<usize>) -> impl Iterator<Item = usize> {
+        let words = range.start / 64..range.end.div_ceil(64).min(self.marks.len());
+        words.flat_map(move |word| {
+            let before = range.start.saturating_sub(64 * word).min(63);
+            let after = (64 * (word + 1)).saturating_sub(range.end).min(63);
+            let all = u64::MAX << before & u64::MAX >> after;
+            let those = (self.marks[word][mark as usize] | self.touched[word]) & all;
+            Each(those).map(move |place| 64 * word + place)
+        })
+    }
 }
 
 /// Rounded down, so that nobody is late. 49 days are enough for any run.
@@ -1000,11 +1052,10 @@ impl Brief {
     }
 
     fn of(unit: &Unit) -> Self {
-        let stays = unit.staying.note(|staying| StayNote::of(staying));
-        let slots = unit.skills.note(|slots| SlotNote::of(slots));
+        let stays = unit.stays();
+        let slots = unit.slots();
         let is_up = unit.is_up();
         let does_something = unit.cast.is_some() || unit.doing != Doing::Nothing;
-        let has_effects_as_shown = unit.agent.effects == unit.effects_shown(stays.shown);
         let rests_until = match is_up {
             true => rests_until(unit, stays, slots),
             false => Duration::MAX,
@@ -1027,11 +1078,7 @@ impl Brief {
             },
             rests_until,
             haunts_at: haunts_at(unit).filter(|_| is_up).unwrap_or(Duration::MAX),
-            ends_at: match unit.staying.is_empty() {
-                true => Duration::MAX,
-                false if !has_effects_as_shown => Duration::ZERO,
-                false => stays.ends_at,
-            },
+            ends_at: ends_at(unit, stays),
             // At first it only has to be found out when
             works_at: match stays.works_each_second && is_up && unit.fighter.is_some() {
                 true => Duration::ZERO,
@@ -1073,6 +1120,21 @@ fn mind(unit: &Unit, is_well: bool) -> Mind {
     }
 }
 
+/// When something ends that stays on it, or something has to be done about what the client shows of it.
+fn ends_at(unit: &Unit, stays: StayNote) -> Duration {
+    if unit.staying.is_empty() {
+        return Duration::MAX;
+    }
+    if unit.agent.effects != unit.effects_shown(stays.shown) {
+        return Duration::ZERO;
+    }
+    let ends = unit.staying.iter().map(|it| match it.stay.only_while {
+        Some(_) => Duration::ZERO,
+        None => it.until,
+    });
+    ends.min().unwrap_or(Duration::MAX)
+}
+
 /// When it is called dead, or its body goes.
 fn goes_at(unit: &Unit) -> Duration {
     let is_dead = unit.agent.is_dead();
@@ -1099,7 +1161,6 @@ fn fades_at(unit: &Unit) -> Duration {
 
 fn marks(unit: &Unit, stays: StayNote) -> u32 {
     [
-        (Mark::Fought, unit.is_fought()),
         (Mark::Failed, unit.fails_mission()),
         (
             Mark::Called,
@@ -1117,6 +1178,7 @@ fn marks(unit: &Unit, stays: StayNote) -> u32 {
         (Mark::Minion, unit.minion.is_some()),
         (Mark::LivingFoe, unit.is_foe() && unit.is_up()),
         (Mark::Held, !unit.staying.is_empty()),
+        (Mark::KeptUp, stays.is_kept_up),
         (Mark::Overcast, unit.overcast > 0.0),
         (Mark::Casts, unit.cast.is_some() || unit.last_cast.is_some()),
     ]
@@ -1370,26 +1432,23 @@ fn what_it_does(gives: &Gives) -> (bool, bool) {
 impl StayNote {
     fn of(all: &[Staying]) -> Self {
         let mut note = Self {
-            ends_at: Duration::MAX,
             changes_it: false,
             is_restless: false,
             is_felt: false,
             goes_by_health: false,
             works_each_second: false,
+            is_kept_up: false,
             shown: 0,
             spreads: false,
         };
         for it in all {
             let stay = &it.stay;
-            note.ends_at = match stay.only_while {
-                Some(_) => Duration::ZERO,
-                None => note.ends_at.min(it.until),
-            };
             let on = stay.on.iter().map(|(when, _)| *when);
             for when in on.chain(stay.counts) {
                 note.is_restless |= matches!(when, When::Moves | When::Apart(_));
             }
             note.works_each_second |= stay.works_each_second();
+            note.is_kept_up |= is_kept_up(stay);
             let always = stay.gives.iter().map(|gives| (While::Always, gives));
             let sometimes = stay.gives_while.iter().map(|(when, gives)| (*when, gives));
             for (when, gives) in always.chain(sometimes) {
@@ -1424,24 +1483,43 @@ pub(super) fn shown_of(staying: &Staying) -> u32 {
     }
 }
 
+/// Whether it brings or costs its maker something as long as it stays.
+fn is_kept_up(stay: &Stay) -> bool {
+    let mut gives = stay.gives.iter();
+    stay.upkeep > 0 || gives.any(|it| matches!(it, Gives::MakerPips(_)))
+}
+
 impl SlotNote {
     fn of(all: &[Slot]) -> Self {
         let mut deeds = all.iter().flat_map(|slot| &slot.skill.deeds);
         Self {
             has_copies: all.iter().any(|slot| slot.copied.is_some()),
-            is_kept_up: deeds.any(|deed| {
-                let Does::Leaves(stay) = &deed.what else {
-                    return false;
-                };
-                let mut gives = stay.gives.iter();
-                stay.upkeep > 0 || gives.any(|it| matches!(it, Gives::MakerPips(_)))
-            }),
+            is_kept_up: deeds
+                .any(|deed| matches!(&deed.what, Does::Leaves(stay) if is_kept_up(stay))),
             has_adrenaline: all.iter().any(|slot| slot.adrenaline > 0),
         }
     }
 }
 
 impl Unit {
+    fn stays(&self) -> StayNote {
+        self.staying.note(|staying| StayNote::of(staying))
+    }
+
+    fn slots(&self) -> SlotNote {
+        self.skills.note(|slots| SlotNote::of(slots))
+    }
+
+    /// Whether anything that stays on it has to do with arrows of health or energy.
+    pub(super) fn has_arrows_on(&self) -> bool {
+        self.stays().is_felt
+    }
+
+    /// Whether one of its skills brings or costs something as long as it stays on others.
+    pub(super) fn has_to_keep_up(&self) -> bool {
+        self.slots().is_kept_up
+    }
+
     /// What the client shows of the effects on it, if these stay on it.
     pub(super) fn effects_shown(&self, of_staying: u32) -> u32 {
         const SHOWN: u32 = Agent::EFFECT_BLEEDING

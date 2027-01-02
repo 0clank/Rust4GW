@@ -98,6 +98,9 @@ impl World {
         let struck = self.units[index].struck.iter();
         let left = struck.filter(|it| it.until > now && is_up(it.by)).copied();
         let left: Vec<_> = left.collect();
+        if left.len() == self.units[index].struck.len() {
+            return;
+        }
         let is_of_player = |it: &Struck| it.by == self.units[0].id();
         let is_shown = left.iter().any(is_of_player);
         let was_shown = self.units[index].struck.iter().any(is_of_player);

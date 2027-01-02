@@ -1,13 +1,13 @@
-//! Finds by numbers of places and cells much faster than the usual map, which also holds out against keys that somebody has chosen to make
-//! it slow.
+//! A map that finds by small numbers much faster than the usual one, which also holds out against keys that somebody has chosen to make it
+//! slow.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
-pub(super) type QuickMap<K, V> = HashMap<K, V, BuildHasherDefault<Quick>>;
+pub type QuickMap<K, V> = HashMap<K, V, BuildHasherDefault<Quick>>;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Quick(u64);
+pub struct Quick(u64);
 
 impl Hasher for Quick {
     fn finish(&self) -> u64 {
