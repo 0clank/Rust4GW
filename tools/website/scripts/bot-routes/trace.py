@@ -869,6 +869,7 @@ def told(key, bot, game, name=None):
         "kind": kind_of(key, bot),
         "name": name or bot["name"],
         "about": bot.get("description") or bot.get("note") or "",
+        **({"gives": bot["gives"]} if "gives" in bot else {}),
         **campaign,
         "minutes": bot.get("duration"),
         "mode": None if mode == "user" else mode,

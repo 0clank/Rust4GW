@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Gemstone Margonite",
 	"category": "Farms",
+	"gives": ["rare", "titles"],
 	"description": "Gathers the Margonites in the City of Torc'qua for margonite gemstones, as an assassin, a mesmer, an elementalist or a ranger with Tahlkora. Takes away their energy, so that their own spirit Famine kills them. The ranger uses Whirling Defense. Needs access to the Gate of Anguish, and the quest The City of Torc'qua must not be in your log. Tahlkora should have 4 more ranks in Protection Prayers from headgear and rune, and energy and health on armor and weapons. Hard mode has better loot. If it fails too often, use normal mode. Best with the full Lightbringer title, and good for raising it.",
 	"duration": 5,
 	"max_duration": 10,

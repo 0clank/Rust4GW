@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Vaettirs",
 	"category": "Farms",
+	"gives": ["loot", "titles"],
 	"description": "Kills the vaettirs in Jaga Moraine, in 10 rounds or until the bags are nearly full. As an assassin, a mesmer, an elementalist, or a monk with 55 health. Runs alone from Longeye's Ledge through Bjora Marches. For best results have cupcakes. Best with the full Norn title, and good for raising it. The Norn in Jaga Moraine should have been defeated already, so that he gives his blessing.",
 	"duration": 40,
 	"max_duration": 80,

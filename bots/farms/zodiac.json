@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Zodiac",
 	"category": "Farms",
+	"gives": ["weapons"],
 	"description": "Kills four groups of Greater Blood Drinkers in Urgoz' Warren under Shadow Form, for zodiac weapons. Needs General Morgahn or another paragon hero. Needs birthday cupcakes: without one the dredges do not lose sight of you.\n\nGetting in: nobody can travel to Urgoz' Warren. If you are not there yet, the bot USES UP ONE Passage Scroll to Urgoz' Warren, out of your bags or your storage chest. Without one it refuses to start. In the bonus week of the Factions elite missions, one week out of nine, it goes in for free in Kaineng Center. After each run it stays in the outpost of the Warren, and all further runs begin there without a scroll. It only has to leave, and to use up another scroll, when your bags are too full or when it is time to donate Kurzick points.\n\nWorks in normal and hard mode, whichever you have chosen.",
 	"duration": 4,
 	"max_duration": 10,

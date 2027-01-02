@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Feathers, Assassin",
 	"category": "Farms",
+	"gives": ["materials"],
 	"description": "Kills the sensali in Jaya Bluffs with a scythe and Onslaught, alone, for feathers and bones, and opens the chests on the way. Between two groups it waits for 455 health and 37 energy, but not longer than 30 seconds. Eats a Birthday Cupcake if you allow consumables. Not proven: the original calls it a prototype.",
 	"duration": 8.33,
 	"max_duration": 25,

@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Kappa",
 	"category": "Farms",
+	"gives": ["weapons", "nicholas"],
 	"description": "Kills the kappas in The Undercity. Needs the quest The Challenge. Some runs fail: when Am Fah or kappas are in the way, when the kappas fight the Am Fah instead, or when the damage is too high.",
 	"duration": 2,
 	"max_duration": 8,

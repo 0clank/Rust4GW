@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Jade Brotherhood",
 	"category": "Farms",
+	"gives": ["weapons", "nicholas"],
 	"description": "Kills the Jade Brotherhood of the quest The Missing Daughter in Bukdek Byway, for jade bracelets and items with requirement 8. The quest must not be completed; the bot abandons it and takes it again in each run. Needs General Morgahn or another paragon hero, with 16 in Command, 10 in Restoration Magic and the rest in Leadership.",
 	"duration": 3.2,
 	"max_duration": 8,

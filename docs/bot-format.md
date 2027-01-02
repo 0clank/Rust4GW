@@ -48,6 +48,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `name`, `category` | yes | Shown in the bot list |
 | `description` | no | Advice for the user |
 | `story` | no | For a mission of the story: `{"campaign": "Factions", "place": 2}`. The list has a group for each campaign, with its missions in this order, above the other bots of the category. The campaigns are `"Prophecies"`, `"Factions"`, `"Nightfall"` and `"Eye of the North"` |
+| `gives` | no | What one farms with it, the main thing first, such as `["weapons", "nicholas"]`. The list has a group for each main thing, in this order: `"titles"`, `"weapons"`, `"armor"` for heroes, `"rare"` for ectos, shards and gems, `"materials"`, `"nicholas"` for the gifts of Nicholas the Traveler, `"tomes"`, `"chests"` and `"loot"` for gold and everything else. Searching finds a bot by all of them. The routes of the website have the same categories. Every bot of ours in the category Farms or Titles needs it |
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run. Not needed for what is only listed, see `planned` |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
 | `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |
@@ -457,6 +458,7 @@ Values that the AutoIt bot does not state are made up here.
 	"version": 1,
 	"name": "Mount Qinkai",
 	"category": "Titles",
+	"gives": ["titles"],
 	"description": "Needs a hero team that clears hard mode easily, and a build that can be played from skill 1 to 8.",
 	"duration": 20,
 	"free_slots": 10,
@@ -485,6 +487,7 @@ Values that the AutoIt bot does not state are made up here.
 	"version": 1,
 	"name": "Warden",
 	"category": "Farms",
+	"gives": ["loot"],
 	"duration": 3,
 	"start": "ALTRUMM_RUINS",
 	"mode": "user",

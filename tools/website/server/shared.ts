@@ -168,11 +168,11 @@ export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, 
   return new Map(rows.map(({ id, ...way }) => [id, way]));
 }
 
-type AboutRoute = Pick<BotRoute, "mode" | "minutes"> & { legs: Pick<RouteLeg, "map" | "town">[] };
+type AboutRoute = Pick<BotRoute, "mode" | "minutes"> & Required<Pick<BotRoute, "gives">> & { legs: Pick<RouteLeg, "map" | "town">[] };
 /** What the list says of the routes of bots, without their places. */
 export async function aboutBotRoutes(store: Store): Promise<Map<string, AboutRoute>> {
   const about = sql<AboutRoute>`jsonb_build_object(
-    'mode', ${shared.content} -> 'mode', 'minutes', ${shared.content} -> 'minutes',
+    'mode', ${shared.content} -> 'mode', 'minutes', ${shared.content} -> 'minutes', 'gives', coalesce(${shared.content} -> 'gives', '[]'),
     'legs', (select jsonb_agg(jsonb_build_object('map', leg -> 'map', 'town', leg -> 'town') order by at) from jsonb_array_elements(${shared.content} -> 'legs') with ordinality as it(leg, at)))`;
   const rows = await store.select({ id: shared.id, about }).from(shared).where(eq(shared.kind, "route"));
   return new Map(rows.map((it) => [it.id, it.about]));

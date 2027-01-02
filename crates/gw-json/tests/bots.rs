@@ -5,7 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use gw_api::quests::quest_of;
 use gw_core::{Answer, DialogId, Faction, Position};
-use gw_json::format::{ActionKind, Mode, Play, StepPlay, Story, StoryCampaign};
+use gw_json::format::{ActionKind, Farmed, Mode, Play, StepPlay, Story, StoryCampaign};
 use gw_json::{Content, File, StepFile, read_file};
 
 fn folder() -> PathBuf {
@@ -48,6 +48,18 @@ fn every_bot_is_without_mistakes() {
                 };
                 if has_actions {
                     assert_eq!(file.not_built_yet(), [], "{}", path.display());
+                }
+                // So that it has a place in the lists of the window and the website
+                if let Content::Bot(bot) = &file.content {
+                    let is_farm = ["Farms", "Titles"].contains(&bot.category.as_str());
+                    assert_eq!(!bot.gives.is_empty(), is_farm, "{}", path.display());
+                    let is_for_titles = bot.gives.first() == Some(&Farmed::Titles);
+                    assert_eq!(
+                        is_for_titles,
+                        bot.category == "Titles",
+                        "{}",
+                        path.display()
+                    );
                 }
             }
         }

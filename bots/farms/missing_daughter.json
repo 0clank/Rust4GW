@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Missing Daughter",
 	"category": "Farms",
+	"gives": ["nicholas"],
 	"description": "Kills the Jade Brotherhood of the quest The Missing Daughter in Bukdek Byway at once, as an elementalist with three heroes. The quest must not be completed; the bot abandons it and takes it again in each run. Needs Pyre Fierceshot, Xandra and General Morgahn, or other heroes of the same professions.",
 	"duration": 3.3,
 	"max_duration": 8,

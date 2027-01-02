@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askRoute, type AnyRoute } from "../community/calls";
 import { Community } from "../community/page";
-import { farmedBy, farmedInWords } from "../community/farmed";
+import { farmedInWords } from "../community/farmed";
 import { aboutShared, headOf } from "../shared/head";
 
 export const Route = createFileRoute("/routes/{-$id}")({
@@ -11,8 +11,8 @@ export const Route = createFileRoute("/routes/{-$id}")({
     const one = loaderData ? (JSON.parse(loaderData) as AnyRoute | null) : null;
     if (!one) return { meta: [{ title: "Routes - Rust4GW" }] };
     if (one.shared) return headOf(one.shared.name, aboutShared(one.shared));
-    const { id, name, kind, about } = one.ours!.route;
-    const gives = farmedInWords(farmedBy(id));
+    const { name, kind, about, gives: all = [] } = one.ours!.route;
+    const gives = farmedInWords(all);
     return headOf(name, `${kind === "campaign" ? "Part of the campaign" : gives ? `Farm for ${gives}` : "Farm"} by Rust4GW. ${about}`.trim());
   },
   component: Page,

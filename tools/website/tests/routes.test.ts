@@ -6,7 +6,7 @@ import { legsOfWay } from "../src/community/drawn";
 import { frameOf, hasPicture } from "../src/community/legs";
 import { placesFrom } from "../src/community/places";
 import { lineOf, linesOf, mapsOf } from "../src/community/routes";
-import { farmedBy, farmedInWords, OF_OURS } from "../src/community/farmed";
+import { farmedInWords, isFarmed } from "../src/community/farmed";
 import type { Point, Way } from "../src/route-planner/way";
 import { OURS } from "../server/ours";
 import { campaignRoute, listRoutes, listTrips, withUnseen } from "../server/routes";
@@ -176,15 +176,12 @@ test("what people draw is among the routes, and teams are not", async () => {
   expect((await listRoutes(store, "ann")).rows).toEqual([]);
 });
 
-test("each farm of our bots has a category, and those that the window has under Titles are for titles", () => {
+test("each farm of our bots says what it is for, in the categories of this website", () => {
   const farms = routes.filter((it) => it.kind !== "campaign");
-  expect(Object.keys(OF_OURS).sort()).toEqual(farms.map((it) => it.id).sort());
-  const categoryOf = (file: string) => (JSON.parse(textOf(`${file}.json`)) as { category: string }).category;
-  const forTitles = farms.filter((it) => farmedBy(it.id)[0] === "titles").map((it) => it.id);
-  expect(forTitles).toEqual(farms.filter((it) => categoryOf(it.file) === "Titles").map((it) => it.id));
+  expect(farms.filter(({ gives = [] }) => gives.length === 0 || !gives.every(isFarmed)).map((it) => it.id)).toEqual([]);
   // Seven vanquishes, and Deldrimor, LDOA, Lightbringer, and Lightbringer & Sunspear
-  expect(forTitles).toHaveLength(11);
-  expect(farmedInWords(farmedBy("raptors"))).toBe("gold and loot, titles and gifts for Nicholas");
+  expect(farms.filter((it) => it.gives![0] === "titles")).toHaveLength(11);
+  expect(farmedInWords(of("raptors").gives!)).toBe("gold and loot, titles and gifts for Nicholas");
 });
 
 test("the farms and vanquishes of our bots are shared like all others, and keep their addresses", async () => {

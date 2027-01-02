@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Raptors",
 	"category": "Farms",
+	"gives": ["loot", "titles", "nicholas"],
 	"description": "Kills the raptors in the cave of Riven Earth with one strike, for their loot and points of the Asura title. The hero should have 16 in Command, 10 in Restoration Magic and the rest in Leadership. Instead of General Morgahn, any other paragon will do.",
 	"duration": 1.33,
 	"max_duration": 6,

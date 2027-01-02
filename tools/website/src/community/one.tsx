@@ -13,7 +13,7 @@ import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
 import { count } from "../site/words";
-import { FARMED, farmedBy, farmedInWords } from "./farmed";
+import { FARMED, farmedInWords } from "./farmed";
 import { Legs } from "./legs";
 import { timeOf } from "./list";
 import { placesFrom } from "./places";
@@ -34,8 +34,7 @@ function membersOf(game: Game, all: readonly FarmMember[]): Member[] {
 /** `shared` is nothing for a part of the campaign, which nobody shares. */
 export function RouteOfBot({ one: { route, unseen }, shared: first, maps }: { one: OneOfOurs; shared: SharedOne | null; maps: readonly MapOf[] }) {
   const [shared, setShared] = useState(first);
-  const { id, name, kind, mode, minutes, about, legs, size } = route;
-  const gives = farmedBy(id);
+  const { name, kind, mode, minutes, about, legs, size, gives = [] } = route;
   const [main] = gives;
   const [game, setGame] = useState<Game | null>(null);
   useEffect(() => {

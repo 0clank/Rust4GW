@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Corsairs",
 	"category": "Farms",
+	"gives": ["loot", "nicholas"],
 	"description": "Kills the corsairs in the mission Moddok Crevice. Needs Dunkoro, whom the mission requires, and Melonni or another dervish hero.",
 	"duration": 2.25,
 	"max_duration": 8,

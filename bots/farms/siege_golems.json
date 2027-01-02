@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Siege Golems",
 	"category": "Farms",
+	"gives": ["nicholas"],
 	"description": "Kills the siege golems in Talus Chute, outside of Ice Caves of Sorrow, with Shield of Judgment and its echo. For best results have 16 in Protection Prayers, much in Divine Favor, and Inspiration Magic for Mantra of Resolve. The second weapon set has to have a weapon with 5 energy and 20% longer enchantments. Needs Ogden and General Morgahn, or other heroes of the same professions.",
 	"duration": 8,
 	"free_slots": 5,

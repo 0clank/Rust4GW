@@ -937,6 +937,21 @@ fn a_mission_can_be_listed_before_a_bot_plays_it() {
 }
 
 #[test]
+fn a_farm_says_what_it_gives_and_only_what_is_in_the_list() {
+    let wait = r#""actions": [{"do": "wait", "seconds": 1}]"#;
+    let farm = read_bot(&bot(&format!(r#""gives": ["loot", "nicholas"], {wait}"#)));
+    assert_eq!(farm.gives, [Farmed::Loot, Farmed::Nicholas]);
+    assert_eq!(read_bot(&bot(wait)).gives, []);
+    for (gives, place, reason) in [
+        (r#"["gold"]"#, "gives[0]", "\"loot\""),
+        ("[]", "gives", "is empty"),
+    ] {
+        let text = bot(&format!(r#""gives": {gives}, {wait}"#));
+        assert_mistake(&text, place, reason);
+    }
+}
+
+#[test]
 fn a_mission_is_either_played_or_only_listed() {
     let wait = r#""actions": [{"do": "wait", "seconds": 1}]"#;
     for (fields, place, reason) in [

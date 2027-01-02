@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Skrees",
 	"category": "Farms",
+	"gives": ["materials", "nicholas"],
 	"description": "Kills the skrees in Forum Highlands. Needs the quest Desperate Measures: without it, there are no skrees. Needs a ranger and a paragon hero.",
 	"duration": 2,
 	"max_duration": 6,

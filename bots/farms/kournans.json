@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Kournans",
 	"category": "Farms",
+	"gives": ["weapons", "nicholas"],
 	"description": "Kills the Kournans of the quest Fish in a Barrel in Sunward Marches at once, for items with requirement 8 and runes. The quest must not be completed; the bot abandons it and takes it again in each run. Needs Margrid the Sly, Xandra and General Morgahn, or other heroes of the same professions.",
 	"duration": 2.4,
 	"max_duration": 7,

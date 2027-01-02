@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Mount Qinkai",
 	"category": "Titles",
+	"gives": ["titles"],
 	"description": "Vanquishes Mount Qinkai for the Luxon title. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills.",
 	"duration": 20,
 	"max_duration": 40,

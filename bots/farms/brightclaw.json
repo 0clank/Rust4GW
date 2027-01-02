@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Brightclaw",
 	"category": "Farms",
+	"gives": ["weapons"],
 	"description": "Kills Chkkr Brightclaw in Melandru's Hope with spirits, as an assassin with ritualist skills. It draws him to a safe place with a bow. The hero only makes you faster on the way. For his green item, allow green items in the loot settings. Not proven: the original was still being tested.",
 	"duration": 5,
 	"max_duration": 12,

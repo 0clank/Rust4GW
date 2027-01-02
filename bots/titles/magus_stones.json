@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Magus Stones",
 	"category": "Titles",
+	"gives": ["titles"],
 	"description": "Vanquishes Magus Stones for the Asura title, taking the blessings on the way. Needs a strong hero team.",
 	"duration": 45,
 	"max_duration": 67.5,

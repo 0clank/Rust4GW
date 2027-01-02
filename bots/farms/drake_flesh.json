@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Drake Flesh",
 	"category": "Farms",
+	"gives": ["nicholas"],
 	"description": "Kills a group of drakes in The Floodplain of Mahnkelon with one strike. Needs the quest Drakes on the Plain: without it, there are no drakes.",
 	"duration": 0.75,
 	"max_duration": 6,

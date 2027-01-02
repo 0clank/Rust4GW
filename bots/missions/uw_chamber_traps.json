@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "UW Chamber Traps",
 	"category": "Farms",
+	"gives": ["rare"],
 	"description": "Kills two groups of Aatxes in the first room of the Underworld with traps, alone, for ectoplasm. Nothing in the original says that it was proven to work. Needs 16 in Wilderness Survival, 15 in Expertise and 55 energy.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Underworld, out of your bags or your storage chest.\n\nBegins in the Temple of the Ages. If you cannot travel there, choose a variant from the Chantry of Secrets.",
 	"duration": 5,
 	"max_duration": 10,

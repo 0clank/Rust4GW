@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Gemstones",
 	"category": "Farms",
+	"gives": ["rare"],
 	"description": "Defends Zhellix against the 19 waves in The Ebony Citadel of Mallyx, for all four kinds of gemstones. Needs access to Mallyx, so all four parts of the Domain of Anguish done in his quest. Do not kill Mallyx: that ends the quest, and you would have to do all four parts again. This bot leaves him alone. The build is for an elementalist, others play with the build they have. Razah has to be a mesmer. For best results have the full Lightbringer title. For your own team: two ritualists with Soul Twisting and Signet of Spirits, two necromancers with Blood is Power and a minion master, and three mesmers with Energy Surge, in this order.",
 	"duration": 12.5,
 	"max_duration": 18,

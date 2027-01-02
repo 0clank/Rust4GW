@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Feathers, Assassin, Fast",
 	"category": "Farms",
+	"gives": ["materials"],
 	"description": "Kills the sensali in Jaya Bluffs with a scythe and Onslaught, alone, for feathers and bones, and opens the chests on the way. Unlike Feathers, Assassin, it does not wait for health and energy between two groups, which is faster and more dangerous. Eats a Birthday Cupcake if you allow consumables. Not proven: the original has it only as a variant of a prototype.",
 	"duration": 8.33,
 	"max_duration": 25,

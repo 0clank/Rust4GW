@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Cathedral of Flames",
 	"category": "Farms",
+	"gives": ["materials"],
 	"description": "Kills the undead at the entrance of the Cathedral of Flames, alone, for bones, Golden Rin Relics and Diessa Chalices. Takes the quest Temple of the Damned, but does not finish it. As a dervish, or as an assassin who lives on Shadow Form. The dervish needs \"I Am Unstoppable!\", for which he has to know the skill.",
 	"duration": 5,
 	"max_duration": 16,

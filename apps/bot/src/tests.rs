@@ -984,6 +984,30 @@ fn two_clients_at_once() {
     assert_eq!(window.status_of(ONE), Status::Stopped);
 }
 
+/// The list on the left puts neighbours together.
+#[test]
+fn farms_are_in_the_order_of_what_they_give() {
+    let home = Home::new();
+    let folder = home.0.join("bots/new");
+    fs::create_dir_all(&folder).unwrap();
+    for (name, gives) in [
+        ("A", "chests"),
+        ("B", "weapons"),
+        ("C", "chests"),
+        ("D", "weapons"),
+    ] {
+        let bot = format!(
+            r#"{{"format": "BotsHub bot", "version": 1, "name": "{name}", "category": "Farms", "gives": ["{gives}"],
+            "duration": 1, "start": "here", "party": {{"team": "keep"}}, "actions": [{{"do": "wait", "seconds": 1}}]}}"#
+        );
+        fs::write(folder.join(format!("{name}.json")), bot).unwrap();
+    }
+    let found = bots::find(&folder, std::time::UNIX_EPOCH);
+    assert!(found.bots.iter().all(|bot| bot.problems.is_empty()));
+    let names: Vec<_> = found.bots.iter().map(|bot| bot.name.as_str()).collect();
+    assert_eq!(names, ["B", "D", "A", "C"]);
+}
+
 #[test]
 fn bot_files_in_every_state() {
     let found = bots::find(&samples(), std::time::UNIX_EPOCH);

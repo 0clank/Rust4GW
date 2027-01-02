@@ -55,6 +55,8 @@ export interface BotRoute {
   kind: RouteKind;
   name: string;
   about: string;
+  /** What one farms with it, the main thing first. Nothing for those of the campaign. */
+  gives?: readonly Farmed[];
   /** The quests and missions that a step of the campaign plays, by the names in their addresses. */
   quests?: string[];
   /** The quest or mission that it comes before, if it plays none of the story: a side quest, or the way to an outpost. */

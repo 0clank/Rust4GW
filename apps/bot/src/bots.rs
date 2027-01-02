@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_data::maps;
-use gw_json::format::{Play, Story, Team};
+use gw_json::format::{Farmed, Play, Story, Team};
 use gw_json::teams::Teams;
 use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
@@ -18,6 +18,8 @@ pub struct BotFile {
     pub path: PathBuf,
     pub name: String,
     pub category: String,
+    /// What one farms with it, the main thing first.
+    pub gives: Vec<Farmed>,
     /// Its place in the story, for a mission.
     pub story: Option<Story>,
     pub description: Option<String>,
@@ -125,8 +127,9 @@ pub fn find_in(folders: Vec<PathBuf>, now: SystemTime) -> Found {
     let order = |bot: &BotFile| {
         let has_mistakes = bot.state == BotState::Mistakes;
         let category = bot.category.to_lowercase();
-        // Missions of the story in its order, after those without one
-        let names = (category, bot.story, bot.name.to_lowercase());
+        // Missions of the story in its order, and farms by what they give, after those without one
+        let place = (bot.story, bot.gives.first().copied());
+        let names = (category, place, bot.name.to_lowercase());
         (has_mistakes, names, bot.path.clone())
     };
     found.bots.sort_by_key(order);
@@ -159,6 +162,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             path: folder.unwrap_or(Path::new("")).join(&campaign.name),
             name: campaign.name.clone(),
             category: "Campaign".into(),
+            gives: Vec::new(),
             story: None,
             description: None,
             duration: None,
@@ -192,6 +196,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
     let mut bot = BotFile {
         name: file_name.into_owned(),
         category: "With mistakes".into(),
+        gives: Vec::new(),
         story: None,
         description: None,
         duration: None,
@@ -243,6 +248,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             let variants = content.variants.into_iter();
             bot.variants = variants.map(|variant| variant.name).collect();
             bot.category = content.category;
+            bot.gives = content.gives;
             bot.story = content.story;
             bot.description = content.description;
             bot.duration = Some(content.duration).filter(|duration| !duration.is_zero());

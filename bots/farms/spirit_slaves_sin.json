@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Spirit Slaves (Assassin)",
 	"category": "Farms",
+	"gives": ["materials"],
 	"description": "Kills the spirit slaves in The Shattered Ravines for dust and bones as an assassin with a scythe, alone, in 4 rounds or until the bags are nearly full. Rides a wurm through Joko's Domain. The quest Destroy the Ungrateful Slaves must not be completed. The fourth weapon set has to have a zealous scythe with 20% longer enchantments.",
 	"duration": 45,
 	"max_duration": 90,

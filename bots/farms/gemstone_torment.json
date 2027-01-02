@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Gemstone Torment",
 	"category": "Farms",
+	"gives": ["rare", "titles"],
 	"description": "Kills two groups in Ravenheart Gloom for torment gemstones, alone as an elementalist. Needs access to the Gate of Anguish. Best with the full Lightbringer title, and good for raising it. Opens chests on the way if you have lockpicks.",
 	"duration": 10,
 	"max_duration": 20,

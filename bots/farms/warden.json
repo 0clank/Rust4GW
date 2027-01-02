@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Warden",
 	"category": "Farms",
+	"gives": ["loot"],
 	"description": "Gathers three groups of wardens in Arborstone and kills them with Hundred Blades and Whirlwind Attack, while Protective Spirit and two shield enchantments keep you alive. Needs a sword. The hero only makes you faster at the beginning: instead of General Morgahn, any other paragon will do.",
 	"duration": 3,
 	"max_duration": 10,

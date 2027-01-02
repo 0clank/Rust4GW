@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Varajar Berserkers",
 	"category": "Farms",
+	"gives": ["nicholas"],
 	"description": "Gathers the Norn berserkers in Varajar Fells and kills them with one Whirlwind Attack, for Berserker Horns. Margrid the Sly plants Edge of Extinction and Winnowing, General Morgahn makes you faster, and five more heroes draw a dangerous group away from them on the way. The run ends early if Margrid or Morgahn dies.",
 	"duration": 4,
 	"max_duration": 12,

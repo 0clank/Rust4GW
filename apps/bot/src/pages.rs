@@ -861,9 +861,22 @@ fn bot_step(step: steps::Row, status: Option<&Status>) -> Div {
         )
 }
 
+/// `Farms (weapons, gifts for Nicholas)`
+fn category_of(bot: &BotFile) -> String {
+    let names = bot.gives.iter().map(|it| it.name());
+    let others = names.filter(|name| *name != bot.category);
+    // For the middle of a sentence
+    let small = |name: &str| format!("{}{}", name[..1].to_lowercase(), &name[1..]);
+    let others: Vec<_> = others.map(small).collect();
+    match others.is_empty() {
+        true => bot.category.clone(),
+        false => format!("{} ({})", bot.category, others.join(", ")),
+    }
+}
+
 /// What the bot does, and why it cannot be started.
 fn about(bot: &BotFile) -> Div {
-    let mut facts = vec![bot.category.clone()];
+    let mut facts = vec![category_of(bot)];
     facts.extend(bot.start.as_ref().map(|start| format!("starts in {start}")));
     let steps = bot.campaign.as_ref().map(|campaign| campaign.steps.len());
     facts.extend(steps.map(|steps| format!("{steps} steps")));

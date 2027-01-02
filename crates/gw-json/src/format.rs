@@ -26,6 +26,8 @@ pub enum Content {
 pub struct Bot {
     pub name: String,
     pub category: String,
+    /// What one farms with it, the main thing first.
+    pub gives: Vec<Farmed>,
     /// Its place in the story, for a mission.
     pub story: Option<Story>,
     pub description: Option<String>,
@@ -163,6 +165,49 @@ pub struct BountyBot {
     pub variant: Option<String>,
     /// The Passage Scroll that each run uses up.
     pub scroll: Option<ModelId>,
+}
+
+/// What one farms with a bot. Farms are listed in this order, and the website has the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Farmed {
+    Titles,
+    Weapons,
+    Armor,
+    Rare,
+    Materials,
+    Nicholas,
+    Tomes,
+    Chests,
+    Loot,
+}
+
+impl Farmed {
+    /// As in the files.
+    pub const ALL: [(&'static str, Self); 9] = [
+        ("titles", Self::Titles),
+        ("weapons", Self::Weapons),
+        ("armor", Self::Armor),
+        ("rare", Self::Rare),
+        ("materials", Self::Materials),
+        ("nicholas", Self::Nicholas),
+        ("tomes", Self::Tomes),
+        ("chests", Self::Chests),
+        ("loot", Self::Loot),
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Titles => "Titles",
+            Self::Weapons => "Weapons",
+            Self::Armor => "Hero armor",
+            Self::Rare => "Ectos, shards and gems",
+            Self::Materials => "Materials",
+            Self::Nicholas => "Gifts for Nicholas",
+            Self::Tomes => "Elite tomes",
+            Self::Chests => "Chests",
+            Self::Loot => "Gold and loot",
+        }
+    }
 }
 
 /// Missions are listed in this order.

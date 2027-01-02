@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use gw_json::format::StoryCampaign;
+use gw_json::format::{Farmed, StoryCampaign};
 
 use crate::bots::BotFile;
 
@@ -13,11 +13,34 @@ pub struct BotList {
     is_open: HashMap<GroupKey, bool>,
 }
 
-/// A category, or one campaign of the missions in it.
+/// A category, or one part of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct GroupKey {
     category: String,
-    campaign: Option<StoryCampaign>,
+    part: Option<Part>,
+}
+
+/// What the bots of a large category are divided by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Part {
+    Campaign(StoryCampaign),
+    Farmed(Farmed),
+}
+
+impl Part {
+    fn of(bot: &BotFile) -> Option<Self> {
+        let campaign = bot.story.map(|story| Self::Campaign(story.campaign));
+        // The title farms have a category of their own, which needs no part with the same name
+        let farmed = bot.gives.first().filter(|it| it.name() != bot.category);
+        campaign.or_else(|| farmed.copied().map(Self::Farmed))
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Campaign(campaign) => campaign.name(),
+            Self::Farmed(farmed) => farmed.name(),
+        }
+    }
 }
 
 impl GroupKey {
@@ -25,20 +48,20 @@ impl GroupKey {
     fn of(bot: &BotFile) -> Self {
         Self {
             category: bot.category.clone(),
-            campaign: bot.story.map(|story| story.campaign),
+            part: Part::of(bot),
         }
     }
 
     fn category(&self) -> Self {
         Self {
             category: self.category.clone(),
-            campaign: None,
+            part: None,
         }
     }
 
     pub fn name(&self) -> &str {
-        match self.campaign {
-            Some(campaign) => campaign.name(),
+        match self.part {
+            Some(part) => part.name(),
             None => &self.category,
         }
     }
@@ -50,16 +73,16 @@ pub struct Group<'a> {
     pub key: GroupKey,
     /// Closed ones still say how many bots they have.
     pub is_open: bool,
-    /// The missions of the story, one group for each campaign. Shown above the bots.
-    pub campaigns: Vec<Group<'a>>,
+    /// The missions of the story by campaign, and the farms by what they give. Shown above the bots.
+    pub parts: Vec<Group<'a>>,
     pub bots: Vec<&'a BotFile>,
 }
 
 impl<'a> Group<'a> {
-    /// Also those in the campaigns, in the order in which they are shown.
+    /// Also those in the parts, in the order in which they are shown.
     pub fn all_bots(&self) -> impl Iterator<Item = &'a BotFile> {
-        let in_campaigns = self.campaigns.iter().flat_map(|group| &group.bots);
-        in_campaigns.chain(&self.bots).copied()
+        let in_parts = self.parts.iter().flat_map(|group| &group.bots);
+        in_parts.chain(&self.bots).copied()
     }
 }
 
@@ -72,15 +95,19 @@ impl BotList {
         !self.search.trim().is_empty()
     }
 
-    /// Every word has to be somewhere in the name, the category, the description, or the name of the campaign that a mission is
-    /// from.
+    /// Every word has to be somewhere in the name, the category, the description, the name of the campaign that a mission is from,
+    /// or what one farms with the bot.
     fn fits(&self, bot: &BotFile) -> bool {
         let description = bot.description.as_deref().unwrap_or_default();
         let campaign = bot
             .story
             .map(|story| story.campaign.name())
             .unwrap_or_default();
-        let text = format!("{}\n{}\n{description}\n{campaign}", bot.name, bot.category);
+        let mut text = format!("{}\n{}\n{description}\n{campaign}", bot.name, bot.category);
+        for farmed in &bot.gives {
+            text.push('\n');
+            text.push_str(farmed.name());
+        }
         let text = text.to_lowercase();
         self.search
             .split_whitespace()
@@ -94,8 +121,8 @@ impl BotList {
         for bot in bots.iter().filter(|bot| self.fits(bot)) {
             let key = GroupKey::of(bot);
             let mut group = self.group(&mut groups, key.category(), selected);
-            if key.campaign.is_some() {
-                group = self.group(&mut group.campaigns, key, selected);
+            if key.part.is_some() {
+                group = self.group(&mut group.parts, key, selected);
             }
             group.bots.push(bot);
         }
@@ -113,7 +140,7 @@ impl BotList {
             groups.push(Group {
                 is_open: self.is_searching() || self.is_open(&key, selected),
                 key,
-                campaigns: Vec::new(),
+                parts: Vec::new(),
                 bots: Vec::new(),
             });
         }
@@ -151,6 +178,7 @@ mod tests {
             path: name.into(),
             name: name.into(),
             category: category.into(),
+            gives: Vec::new(),
             story: None,
             description: Some(description.into()),
             duration: None,
@@ -187,7 +215,7 @@ mod tests {
         ]
     }
 
-    /// `+Farms: Raptors` for an open group, `-Farms: Raptors` for a closed one. Campaigns come after their category.
+    /// `+Farms: Raptors` for an open group, `-Farms: Raptors` for a closed one. Parts come after their category.
     fn shown_of(bots: &[BotFile], list: &BotList, selected: Option<&BotFile>) -> Vec<String> {
         let line = |group: &Group| {
             let sign = if group.is_open { '+' } else { '-' };
@@ -197,7 +225,7 @@ mod tests {
         let groups = list.groups(bots, selected);
         let lines = groups
             .iter()
-            .flat_map(|group| std::iter::once(group).chain(&group.campaigns));
+            .flat_map(|group| std::iter::once(group).chain(&group.parts));
         lines.map(line).collect()
     }
 
@@ -208,7 +236,7 @@ mod tests {
     fn key(category: &str, campaign: Option<StoryCampaign>) -> GroupKey {
         GroupKey {
             category: category.into(),
-            campaign,
+            part: campaign.map(Part::Campaign),
         }
     }
 
@@ -265,6 +293,37 @@ mod tests {
             "+Nightfall: Chahbek Village",
         ];
         assert_eq!(shown_of(&bots, &list, selected), other_open);
+    }
+
+    #[test]
+    fn farms_are_listed_by_what_they_give_and_found_by_all_of_it() {
+        let farm = |category, name, gives: &[Farmed]| BotFile {
+            gives: gives.to_vec(),
+            ..bot(category, name, "")
+        };
+        let bots = [
+            // One of the user that does not say it
+            bot("Farms", "My own", ""),
+            farm("Farms", "Kappa", &[Farmed::Weapons, Farmed::Nicholas]),
+            farm("Farms", "Skale Fins", &[Farmed::Nicholas]),
+            farm("Titles", "Ferndale", &[Farmed::Titles]),
+        ];
+        let mut list = BotList::default();
+        let only_its_own = [
+            "+Farms: My own",
+            "-Weapons: Kappa",
+            "+Gifts for Nicholas: Skale Fins",
+            // No part with the same name again
+            "-Titles: Ferndale",
+        ];
+        assert_eq!(shown_of(&bots, &list, Some(&bots[2])), only_its_own);
+        list.search_for("nicholas");
+        let hits = [
+            "+Farms: ",
+            "+Weapons: Kappa",
+            "+Gifts for Nicholas: Skale Fins",
+        ];
+        assert_eq!(shown_of(&bots, &list, None), hits);
     }
 
     #[test]

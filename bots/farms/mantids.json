@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Mantids",
 	"category": "Farms",
+	"gives": ["materials", "weapons"],
 	"description": "Kills three groups of mantids in Wajjun Bazaar at once. Needs General Morgahn or another paragon hero.",
 	"duration": 1.5,
 	"max_duration": 6,

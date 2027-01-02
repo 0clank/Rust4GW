@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Feathers",
 	"category": "Farms",
+	"gives": ["materials"],
 	"description": "Kills the sensali in Jaya Bluffs, alone, for feathers and bones, and opens the chests on the way.",
 	"duration": 8.33,
 	"max_duration": 20,

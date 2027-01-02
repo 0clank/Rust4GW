@@ -10,8 +10,8 @@ use serde_json::{Map, Value};
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
-    Action, ActionKind, Bot, BountyBot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup,
-    Permission, Play, Player, Story, StoryCampaign, Team, Variant, Zaishen,
+    Action, ActionKind, Bot, BountyBot, Build, Consumables, Farmed, Fight, HeroSetup, Mode,
+    PartySetup, Permission, Play, Player, Story, StoryCampaign, Team, Variant, Zaishen,
 };
 use crate::mistake::field;
 use crate::template;
@@ -74,6 +74,9 @@ impl Reader<'_> {
         let f = &mut fields;
         let name = self.need(f, "name", Self::text);
         let category = self.need(f, "category", Self::text);
+        let gives = self.maybe(f, "gives", |r, node| {
+            r.some(node, |r, node| r.one_of(node, &Farmed::ALL))
+        });
         let story = self.maybe(f, "story", Self::story);
         let description = self.maybe(f, "description", Self::text);
         let duration = match f.left.contains_key("planned") {
@@ -140,6 +143,7 @@ impl Reader<'_> {
         Some(Bot {
             name: name?,
             category: category?,
+            gives: gives.unwrap_or_default(),
             story,
             description,
             duration: duration?,

@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Dalada Uplands",
 	"category": "Titles",
+	"gives": ["titles"],
 	"description": "Vanquishes Dalada Uplands for the Ebon Vanguard title, taking the blessings on the way. Needs a strong hero team.",
 	"duration": 45,
 	"max_duration": 67.5,

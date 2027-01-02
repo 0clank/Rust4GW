@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Deldrimor",
 	"category": "Titles",
+	"gives": ["titles"],
 	"description": "Clears the Secret Lair of the Snowmen again and again for the Deldrimor title. You must have the four map pieces, and have finished the dungeon by hand once before. Needs good heroes, best with two healers, and a build with range, so that you do not pull more groups than you want. Takes 10 to 15 minutes in normal mode. Keys have to be on in your loot settings.",
 	"duration": 20,
 	"free_slots": 10,

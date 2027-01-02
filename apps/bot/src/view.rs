@@ -520,10 +520,10 @@ impl HubView {
             if !group.is_open {
                 continue;
             }
-            for campaign in &group.campaigns {
-                let row = Self::group_row(campaign, cx).pl(px(24.));
+            for part in &group.parts {
+                let row = Self::group_row(part, cx).pl(px(24.));
                 rows.push(row.into_any_element());
-                for bot in campaign.bots.iter().filter(|_| campaign.is_open) {
+                for bot in part.bots.iter().filter(|_| part.is_open) {
                     add_bot(&mut rows, bot, px(42.));
                 }
             }
@@ -535,7 +535,7 @@ impl HubView {
         rows
     }
 
-    /// Opens and closes a category, or a campaign in it.
+    /// Opens and closes a category, or a part of it.
     fn group_row(group: &Group, cx: &Context<Self>) -> Stateful<Div> {
         let key = group.key.clone();
         let name = SharedString::from(key.name().to_owned());

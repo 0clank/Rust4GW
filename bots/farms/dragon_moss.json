@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Dragon Moss",
 	"category": "Farms",
+	"gives": ["materials", "nicholas"],
 	"description": "Kills the dragon moss near the entrance of Drazach Thicket. Needs the quest A New Escort: without it, there is no dragon moss. A ranger hero makes it faster, but it works without one.",
 	"duration": 2,
 	"max_duration": 6,
