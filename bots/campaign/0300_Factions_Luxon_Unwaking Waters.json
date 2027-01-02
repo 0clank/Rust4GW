@@ -1,0 +1,8 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Unwaking Waters",
+	"note": "Mission",
+	"bot": "../missions/factions/unwaking_waters.json",
+	"start": "UNWAKING_WATERS_LUXON_MISSION"
+}

@@ -142,6 +142,9 @@ pub const LOOT_FOLDER: &str = "loot";
 // BotsHub.au3: LoadDefaultLootConfiguration
 pub const LOOT_FILE: &str = "Default Loot Configuration";
 
+/// The looting leaves so much room for the rewards of quests, and for what is crafted, which is up to five pieces of armor.
+pub(crate) const KEPT_FREE_IN_CAMPAIGNS: usize = 6;
+
 impl Choices {
     /// Without teams and consumables, and with the loot settings of the original.
     pub fn new(districts: Districts, mode: Difficulty) -> Self {
@@ -292,7 +295,10 @@ impl Setup {
             true => self.cleaner.clear(session, self.free_slots)?,
             false => self.cleaner.free(session)?,
         };
-        if free < self.free_slots {
+        if free < self.free_slots && self.party.is_of_campaign() {
+            // The story does not wait for that. What does not fit stays on the ground
+            session.warn(format!("There are only {free} free inventory slots"));
+        } else if free < self.free_slots {
             let advice = match self.cleaner.may_do_anything() {
                 _ if !can_travel => ". Sell or store something first",
                 true => "",
@@ -384,9 +390,16 @@ impl Setup {
         all
     }
 
+    fn kept_free(&self) -> usize {
+        match self.party.is_of_campaign() {
+            true => KEPT_FREE_IN_CAMPAIGNS,
+            false => 0,
+        }
+    }
+
     /// One for the whole run.
     pub fn looter(&self) -> Looter {
-        Looter::new(self.loot.clone())
+        Looter::new(self.loot.clone()).keep_free(self.kept_free())
     }
 }
 

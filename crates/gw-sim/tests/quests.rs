@@ -31,11 +31,11 @@ fn task(id: QuestId, parts: Vec<(Part, Marks)>) -> Task {
     Task {
         id,
         name: format!("Quest {}", id.0),
-        from: person(TOWN, "Ludo"),
+        from: Some(person(TOWN, "Ludo")),
         needs: Vec::new(),
         teaches: Vec::new(),
         parts,
-        to: (person(TOWN, "Ludo"), vec![(TOWN, at(0.0))]),
+        to: Some((person(TOWN, "Ludo"), vec![(TOWN, at(0.0))])),
         gives: Reward {
             experience: 2_000,
             gold: 50,
@@ -380,4 +380,89 @@ fn experience_gives_levels_and_the_party_fights_by_them_from_the_next_map_on() {
     // Nobody gets higher than 20, but there are still skill points: 140,600 for that level, and 13,400 more
     sim.world(|world| world.gain_experience(152_000));
     assert_eq!(read(), (20, 127 + 18 * 20, 20));
+}
+
+#[test]
+fn what_is_left_of_a_step_does_not_come_when_the_quest_has_failed_in_it() {
+    let near = || If::Near(at(1_000.0), 300.0);
+    let mission = Mission::new()
+        .foe("thieves", thief(1_200.0))
+        .step(Step::new("too late").needs(near()).does(Do::Fail))
+        .step(
+            Step::new("they come")
+                .needs(near())
+                .does(Do::Come("thieves".into())),
+        );
+    let play = Part::Play {
+        map: FIELD,
+        mission: Arc::new(mission),
+    };
+    let sim = start(vec![task(FIRST, vec![(play, Vec::new())])], |it| it);
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    go(&sim, 3_000.0, 20);
+    go(&sim, 1_000.0, 6);
+    assert_eq!(has(&sim, &Happened::QuestFailed(FIRST)), 1);
+    assert!(sim.world(|world| world.those_called("Thief").is_empty()));
+}
+
+// https://wiki.guildwars.com/wiki/Against_the_Destroyers: it comes by itself, and nobody has a reward for it
+#[test]
+fn a_quest_can_give_a_hero_bring_the_next_one_and_end_by_itself() {
+    let ogden = HeroId(21);
+    let hero = Arc::new(Character::new().health(480));
+    let first = task(
+        FIRST,
+        vec![
+            (Part::Reach(FIELD), Vec::new()),
+            (Part::Hero(ogden, hero), Vec::new()),
+            (Part::Begins(SECOND), Vec::new()),
+            (Part::Ends, Vec::new()),
+        ],
+    );
+    let mut second = task(SECOND, vec![(Part::Reach(TOWN), Vec::new())]);
+    second.from = None;
+    let sim = start(vec![first, second], |it| it);
+    assert_eq!(tell(&sim, &[]), [Word::Ask.about(FIRST)]);
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    go(&sim, 3_000.0, 20);
+    assert!(is_done(&sim, FIRST));
+    assert!(!is_done(&sim, SECOND));
+    go(&sim, -3_000.0, 30);
+    // He can be taken along now
+    send(&sim, Command::AddHero(ogden));
+    wait(&sim, 1);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let heroes = session.party().unwrap().heroes;
+    assert_eq!(heroes.first().map(|it| it.hero), Some(ogden));
+    assert_eq!(tell(&sim, &[]), [Word::AskForReward.about(SECOND)]);
+}
+
+// https://wiki.guildwars.com/wiki/Journey_to_the_North
+#[test]
+fn a_map_can_lift_a_low_level_player_while_it_is_there() {
+    let player = Character::new().level(10).health(280);
+    let town = Map::outpost(TOWN, at(0.0)).exit(at(3_000.0), FIELD, at(0.0));
+    let field = Map::explorable(FIELD, at(0.0)).exit(at(-3_000.0), TOWN, at(0.0));
+    let scenario = Scenario::new(town).map(field.lifts()).player(player);
+    let sim = scenario
+        .grows(|sheet| {
+            let level = if sheet.is_lifted { 20 } else { sheet.level };
+            let health = 80 + 20 * u32::from(level);
+            Some(Character::new().health(health).level(sheet.level))
+        })
+        .start();
+    let read = || {
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let player = session.player().unwrap();
+        (player.level, player.max_health)
+    };
+    assert_eq!(read(), (10, 280));
+    go(&sim, 3_000.0, 20);
+    assert_eq!(read(), (20, 480));
+    // A level more changes nothing here, but it is there afterwards: 50,600 for level 11
+    // https://wiki.guildwars.com/wiki/Experience
+    sim.world(|world| world.gain_experience(50_600));
+    assert_eq!(read(), (20, 480));
+    go(&sim, -3_000.0, 30);
+    assert_eq!(read(), (11, 300));
 }

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use gw_core::{AttributeId, Build, Profession, SkillBook, SkillId};
+use gw_core::{AttributeId, Build, HeroId, Profession, SkillBook, SkillId};
 use gw_data::{SKILLS, skills};
 use serde::Deserialize;
 
@@ -15,6 +15,7 @@ use crate::format::Extra;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Classes {
     plans: Vec<ClassPlan>,
+    heroes: Vec<HeroBuild>,
     /// The second profession that the user wants. `None`: the one that goes best with the first.
     pub second: Option<Profession>,
     /// The character plays what is planned for it. Otherwise it keeps its skills and points as they are.
@@ -69,6 +70,22 @@ enum SkillText {
     OfAttribute(String, u8, String),
 }
 
+/// What a hero plays that joins on the way.
+#[derive(Clone, Debug, PartialEq)]
+struct HeroBuild {
+    hero: HeroId,
+    build: Build,
+}
+
+/// As it is in the file.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeroText {
+    second: String,
+    attributes: BTreeMap<String, u32>,
+    skills: [String; 8],
+}
+
 /// Armor and weapons for a warrior in Kaineng Center, the dearest of all, cost about 25,000 gold with the prices that were
 /// recorded in Shing Jea Monastery.
 const GEAR_GOLD: u32 = 30_000;
@@ -88,8 +105,13 @@ impl Default for Classes {
         let texts: BTreeMap<String, PlanText> =
             serde_json::from_str(include_str!("classes.json")).unwrap_or_default();
         let plans = texts.iter().filter_map(|(name, text)| plan(name, text));
+        let heroes: BTreeMap<String, HeroText> =
+            serde_json::from_str(include_str!("quick_heroes.json")).unwrap_or_default();
+        let heroes = heroes.iter();
+        let heroes = heroes.filter_map(|(name, text)| build_of_hero(name, text));
         Self {
             plans: plans.collect(),
+            heroes: heroes.collect(),
             second: None,
             makes_builds: true,
             buys_skills: true,
@@ -135,7 +157,37 @@ fn plan(name: &str, text: &PlanText) -> Option<ClassPlan> {
     })
 }
 
+/// `None` if a name in it is wrong, which a test finds.
+fn build_of_hero(name: &str, text: &HeroText) -> Option<HeroBuild> {
+    let hero = gw_data::heroes::by_name(name)?;
+    let attributes = text.attributes.iter();
+    let attributes = attributes.map(|(name, rank)| Some((attribute(name)?, *rank)));
+    let mut skills = [None; 8];
+    for (slot, name) in skills.iter_mut().zip(&text.skills) {
+        *slot = Some(SkillId(SKILLS.id(name)?.0));
+    }
+    Some(HeroBuild {
+        hero: hero.id,
+        build: Build {
+            primary: hero.profession?,
+            secondary: Profession::from_name(&text.second),
+            attributes: attributes.collect::<Option<_>>()?,
+            skills,
+        },
+    })
+}
+
 impl Classes {
+    /// What one of the heroes plays that join on the way. They come with skills that are hardly better than those of henchmen.
+    pub fn build_of_hero(&self, hero: HeroId) -> Option<&Build> {
+        let mut all = self.heroes.iter();
+        all.find(|it| it.hero == hero).map(|it| &it.build)
+    }
+
+    pub fn builds_of_heroes(&self) -> impl Iterator<Item = &Build> {
+        self.heroes.iter().map(|it| &it.build)
+    }
+
     fn plan(&self, profession: Profession) -> Option<&ClassPlan> {
         self.plans.iter().find(|plan| plan.profession == profession)
     }
@@ -337,6 +389,28 @@ mod tests {
             assert_eq!(plan.bar(second, |_| true).len(), 8, "{class:?}");
             // Without the second profession too, as it comes only after some quests
             assert_eq!(plan.bar(None, |_| true).len(), 8, "{class:?}");
+        }
+    }
+
+    /// Each name in the file is right, the skills are of the two professions, and a hero of level 20 has the points for it.
+    #[test]
+    fn heroes_that_join_on_the_way_have_builds() {
+        let classes = Classes::default();
+        for name in ["OGDEN", "VEKK", "GWEN", "MOX"] {
+            let hero = gw_data::heroes::by_name(name).unwrap();
+            let build = classes.build_of_hero(hero.id).unwrap();
+            let own = [Some(build.primary), build.secondary];
+            for id in build.skills {
+                let info = skills::info(id.unwrap()).unwrap();
+                let of = info.profession;
+                assert!(of.is_none() || own.contains(&of), "{name}: {}", info.name);
+            }
+            for (attribute, _) in &build.attributes {
+                let mut of_own = own.iter().flatten().flat_map(|it| it.attributes());
+                assert!(of_own.any(|it| it == *attribute), "{name}: {attribute:?}");
+            }
+            // https://wiki.guildwars.com/wiki/Attribute_point
+            assert!((190..=200).contains(&cost(build)), "{name}");
         }
     }
 

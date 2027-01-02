@@ -151,6 +151,22 @@ fn with_full_bags_only_gold_and_stacks_are_picked_up() {
 }
 
 #[test]
+fn slots_that_are_to_stay_free_are_only_for_stacks() {
+    let map = field()
+        .item(at(100.0, 0.0), picks(3))
+        .item(at(200.0, 0.0), Stuff::new(ModelId(400)))
+        .item(at(300.0, 0.0), Stuff::new(ModelId(401)))
+        .item(at(400.0, 0.0), picks(1));
+    let sim = scenario(map).bag(BagIndex::new(1).unwrap(), 4).start();
+    let mut looter = looter().keep_free(2);
+    let ended = looter.pick_up_items(&session(&sim), 1_500.0);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(sim.world(|world| world.carried(LOCKPICK)), 4);
+    let others = [400, 401].map(|model| sim.world(|world| world.carried(ModelId(model))));
+    assert_eq!(others, [1, 0]);
+}
+
+#[test]
 fn weapons_go_to_the_equipment_pack_once_the_first_bags_are_full() {
     // GWA2_ID_Items.au3: ID_TYPE_SWORD
     let sword = Stuff::new(ModelId(400)).kind(27);

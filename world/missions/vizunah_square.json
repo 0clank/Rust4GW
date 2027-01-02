@@ -7,7 +7,7 @@
 		"Recording of 2026-12-31, 09:42, in hard mode, up to the last fight at the third place: where and when everybody comes, who comes in which wave, the way of Togo and what he waits for, which peasant becomes what, and how much health the allies have. What healed them by a known amount shows it: 1260 for Togo and Mhenlo, 735 to 880 for the henchmen, and 480 for guards and peasants, as their level gives. The wiki has nothing about it. Two groups come at once, and the next two as soon as one of them is dead",
 		"The wiki says that the risen Afflicted do not attack and only flee. In the recording that was so for the warriors. All others fought, and here they do so too",
 		"Recording of 2026-12-31, 14:30, in hard mode, to the end: everything after the third place. How long Togo talks at the last gate, that it opens then, the last Am Fah, who is in the last group, and that Togo goes on to the construct once they are dead. Its Shiro's Construct is a Shiro'ken Ritualist of level 30",
-		"Guesses, because neither tells it: when the peasants at the first place die, that the parties meet only once the first boss is dead, and that who comes in which wave is always as in the first recording"
+		"Guesses, because neither tells it: when the peasants at the first place die, that the parties meet only once the first boss is dead, that who comes in which wave is always as in the first recording, and the 840 health of Togo and Mhenlo in normal mode: others have 480 there and 720 in hard mode"
 	],
 	"start": [-3432, -12868],
 	"leads_to": 274,
@@ -17,8 +17,8 @@
 	"bot": "bots/missions/factions/vizunah_square.json",
 	"only_teams": true,
 	"allies": [
-		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 1260, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
-		{"name": "Mhenlo", "speed": 250, "health_in_hard_mode": 1260, "fights": {
+		{"name": "Master Togo", "waits": true, "speed": 250, "health_in_hard_mode": 1260, "health": 840, "only_for_itself": ["Vengeful Weapon", "Vengeful Was Khanhei"]},
+		{"name": "Mhenlo", "speed": 250, "health_in_hard_mode": 1260, "health": 840, "fights": {
 			"model": 3172, "level": 20, "profession": "monk", "at": [-3294, -2514], "ranks": {"Divine Favor": 15, "Healing Prayers": 15}, "skills": ["Word of Healing", "Heal Other", "Orison of Healing"], "ranks_in_hard_mode": {"Divine Favor": 20, "Healing Prayers": 20}, "must_live": true
 		}},
 		{"name": "Devona", "speed": 250, "health_in_hard_mode": 855, "fights": {

@@ -1,0 +1,22 @@
+{
+	"OGDEN": {
+		"second": "Elementalist",
+		"attributes": {"Healing Prayers": 12, "Divine Favor": 9, "Protection Prayers": 9},
+		"skills": ["WORD_OF_HEALING", "PATIENT_SPIRIT", "DWAYNAS_KISS", "CURE_HEX", "DISMISS_CONDITION", "PROTECTIVE_SPIRIT", "GLYPH_OF_LESSER_ENERGY", "RESURRECT"]
+	},
+	"GWEN": {
+		"second": "Ritualist",
+		"attributes": {"Domination Magic": 12, "Fast Casting": 10, "Inspiration Magic": 8},
+		"skills": ["ENERGY_SURGE", "ENERGY_BURN", "CRY_OF_FRUSTRATION", "UNNATURAL_SIGNET", "MISTRUST", "SHATTER_HEX", "POWER_DRAIN", "FLESH_OF_MY_FLESH"]
+	},
+	"VEKK": {
+		"second": "Monk",
+		"attributes": {"Air Magic": 12, "Energy Storage": 12, "Water Magic": 3},
+		"skills": ["INVOKE_LIGHTNING", "CHAIN_LIGHTNING", "LIGHTNING_HAMMER", "BLINDING_FLASH", "AIR_ATTUNEMENT", "GLYPH_OF_LESSER_ENERGY", "AURA_OF_RESTORATION", "RESURRECTION_SIGNET"]
+	},
+	"MOX": {
+		"second": "Warrior",
+		"attributes": {"Scythe Mastery": 12, "Mysticism": 9, "Wind Prayers": 9},
+		"skills": ["WOUNDING_STRIKE", "MYSTIC_SWEEP", "EREMITES_ATTACK", "CHILLING_VICTORY", "HEART_OF_FURY", "FAITHFUL_INTERVENTION", "ATTACKERS_INSIGHT", "RESURRECTION_SIGNET"]
+	}
+}

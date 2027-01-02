@@ -960,8 +960,11 @@ fn a_campaign_step_is_written_or_played_by_a_bot_or_by_the_user() {
         Content::Bot(_) => panic!("this is a bot"),
     };
     let bot = "../missions/nightfall/chahbek_village.json";
-    let by_bot = play(&format!(r#""bot": "{bot}""#));
-    assert_eq!(by_bot, StepPlay::Bot(bot.into()));
+    for (from, start) in [("", None), (r#", "start": 642"#, Some(MapId(642)))] {
+        let by_bot = play(&format!(r#""bot": "{bot}"{from}"#));
+        let bot = bot.into();
+        assert_eq!(by_bot, StepPlay::Bot { bot, start });
+    }
     let by_hand = play(r#""by_hand": ["Looking For Trouble", "To Zen Daijun"]"#);
     let quests = ["Looking For Trouble", "To Zen Daijun"].map(str::to_owned);
     assert_eq!(by_hand, StepPlay::ByHand(quests.into()));
@@ -975,7 +978,7 @@ fn a_campaign_step_is_written_or_played_by_a_bot_or_by_the_user() {
     assert_eq!(step_with_koss.needs[0].display_name, "Koss");
 
     let both = step(&format!(r#""bot": "{bot}", {actions}"#));
-    assert_eq!(mistakes(&both).len(), 2, "start and actions");
+    assert_eq!(mistakes(&both).len(), 1, "actions");
     for (fields, place, reason) in [
         (r#""by_hand": []"#, "by_hand", "is empty"),
         (r#""bot": "C:\\chahbek.json""#, "bot", "from the folder"),

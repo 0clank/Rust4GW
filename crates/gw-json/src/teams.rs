@@ -242,6 +242,7 @@ impl From<&HeroSetup> for HeroPlan {
             heroes: hero.heroes.iter().map(|hero| hero.id).collect(),
             profession: hero.profession,
             build: hero.build.as_ref().map(|build| (&build.template).into()),
+            build_is_optional: false,
             behaviour: hero.behaviour.map(Into::into),
             disabled_skills: hero.disabled_skills.clone(),
         }

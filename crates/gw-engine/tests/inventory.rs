@@ -267,6 +267,30 @@ fn a_full_storage_ends_storing_and_nothing_is_lost() {
     assert_eq!(carried(&sim, CLOTH) + stored(&sim, CLOTH), 400);
 }
 
+/// A new character of Cantha cannot travel to Embark Beach or the Eye of the North yet.
+#[test]
+fn who_has_only_unlocked_kaineng_center_trades_there() {
+    let kaineng = MapId(194);
+    // Recorded: Natsuko [Merchant] and Yutake [Material Trader]
+    let center = || {
+        Map::outpost(kaineng, Position::new(1_000.0, -1_500.0))
+            .npc(Npc::at(1_448.0, -2_024.0).merchant([Stuff::lockpicks(1).value(750)]))
+            .npc(Npc::at(1_592.0, -796.0).trader([(CLOTH, 40), (IRON, 60)]))
+    };
+    for (is_locked, town_of_trade) in [(true, kaineng), (false, TOWN)] {
+        let first = Map::outpost(MapId(250), Position::new(0.0, 0.0));
+        let mut all = scenario(first, 0).map(center()).map(town());
+        if is_locked {
+            all = all.locked(TOWN);
+        }
+        let all = all.carries(sword(BLUE).interaction(Item::IDENTIFIED));
+        let sim = all.carries(cloth(20)).start();
+        let report = before_run(&sim, &[SELL, SELL_CLOTH], Clearing::Full).unwrap();
+        assert_eq!((report.sold, report.traded), (1, 2));
+        assert_eq!(sim.map().unwrap().id, town_of_trade);
+    }
+}
+
 #[test]
 fn nobody_at_the_place_of_the_merchant() {
     let empty = Map::outpost(TOWN, Position::new(1_950.0, -500.0));

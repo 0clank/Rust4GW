@@ -344,6 +344,53 @@ fn somebody_who_has_to_live_does_not_fight_alone_while_the_player_gets_nowhere()
     assert!(died.is_some_and(|at| at < ms(20_000)), "{died:?}");
 }
 
+/// The order in which these foes die while the player guards Togo.
+fn deaths(map: Map, of: [ModelId; 2]) -> Vec<ModelId> {
+    let goal = MissionGoal {
+        passes_others: false,
+        ..guards_togo()
+    };
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let mut fallen = Vec::new();
+    let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || {
+        for foe in sim.world(|world| world.foes()) {
+            let is_new = of.contains(&foe.model) && !fallen.contains(&foe.model);
+            if foe.is_dead() && is_new {
+                fallen.push(foe.model);
+            }
+        }
+        Ok(())
+    });
+    assert_eq!(ended, Ok(Ended::Done));
+    fallen
+}
+
+const RAIDER: ModelId = ModelId(60_001);
+const LURE: ModelId = ModelId(60_002);
+
+/// In Vizunah Square a warrior ran after the foes, with the whole party behind it, while Master Togo died.
+#[test]
+fn the_player_leaves_a_fight_when_somebody_who_has_to_live_is_attacked_far_behind_it() {
+    let comes = Step::new("the raider comes")
+        .needs(If::Passed(ms(20_000)))
+        .does(Do::Come("raiders".to_owned()));
+    let plan = Mission::new().step(comes);
+    let plan = plan.step(wins(If::Dead("boss".to_owned())));
+    let raider = Foe::at(700.0, 500.0).damage(1).model(RAIDER);
+    // The player needs more than a minute for it
+    let lure = Foe::at(2_800.0, 500.0).damage(1).moves(Moves::Never);
+    let lure = lure.model(LURE).health(10_000);
+    let map = wide_ground().mission(plan.foe("raiders", raider));
+    let map = map
+        .foe(lure)
+        .foe(boss(7_000.0))
+        .ally(togo(at(600.0, 500.0)).stays());
+    assert_eq!(deaths(map, [RAIDER, LURE]), [RAIDER, LURE]);
+}
+
 /// https://wiki.guildwars.com/wiki/Zen_Daijun: the mission is lost if Master Togo dies, so the party does not leave him behind
 #[test]
 fn the_party_waits_for_somebody_who_has_to_live() {

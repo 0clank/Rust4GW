@@ -6,9 +6,10 @@
 
 use std::sync::Arc;
 
-use gw_core::{DialogId, Faction, MapId, ModelId, Position, QuestId, SkillId};
+use gw_core::{DialogId, Faction, HeroId, MapId, ModelId, Position, QuestId, SkillId};
 
 use crate::mission::Mission;
+use crate::scenario::Character;
 
 /// What the player can say about a quest. The number of the quest stands before these.
 // GWA2_ID_Quests.au3 and Utils.au3: QuestDialog
@@ -34,7 +35,7 @@ pub struct Person {
     pub name: String,
 }
 
-/// Something to do for a quest.
+/// Something to do for a quest, or something that comes by itself once everything before it is done.
 #[derive(Clone)]
 pub enum Part {
     /// The player tells this person to go on.
@@ -55,6 +56,12 @@ pub enum Part {
     },
     /// So many others are in the party.
     Company(usize),
+    /// The player gets this hero.
+    Hero(HeroId, Arc<Character>),
+    /// Another quest is in the log from now on.
+    Begins(QuestId),
+    /// The quest ends, and nobody has to be asked for the reward.
+    Ends,
 }
 
 /// What one gets for a quest.
@@ -77,14 +84,15 @@ pub type Marks = Vec<(MapId, Position)>;
 pub struct Task {
     pub id: QuestId,
     pub name: String,
-    pub from: Person,
+    /// `None` if it only comes by itself.
+    pub from: Option<Person>,
     /// Quests that have to be done before.
     pub needs: Vec<QuestId>,
     /// Skills that the player learns as soon as it takes the quest, mostly because they help with it.
     pub teaches: Vec<SkillId>,
     /// One after the other.
     pub parts: Vec<(Part, Marks)>,
-    /// Who has the reward, when all of it is done.
-    pub to: (Person, Marks),
+    /// Who has the reward, when all of it is done. `None` if it ends by itself.
+    pub to: Option<(Person, Marks)>,
     pub gives: Reward,
 }

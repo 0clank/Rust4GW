@@ -212,6 +212,9 @@ impl Atlas {
     /// Where a party stands that travels to an outpost. Nobody has recorded that, so it is the way in from the first exit, or else a place
     /// beside somebody who stands there.
     pub(super) fn arrives(&mut self, id: MapId) -> Answer<Position> {
+        if let Some(at) = self.story.arrives(id) {
+            return Ok(at);
+        }
         if let Some((_, at)) = self.ways_in(id)?.first() {
             return Ok(*at);
         }
@@ -237,8 +240,9 @@ impl Atlas {
         if let Some(size) = outposts::largest_party(id) {
             map = map.party_limit(size as u32);
         }
-        if missions::of_map(home, id, false)?.is_some() {
-            map = map.challenge(id);
+        let mission = self.story.mission_of(id);
+        if missions::of_map(home, mission, false)?.is_some() {
+            map = map.challenge(mission);
         }
         for person in self.persons(id, true)? {
             map = map.npc(person);
@@ -273,6 +277,7 @@ impl Atlas {
             .unwrap_or_default();
         let traders = crafted.as_ref().map(gear::Town::traders);
         let prices = self.story.prices()?;
+        let heroes = self.heroes.clone();
         for npc in recorded.iter() {
             let name = npc.name.as_deref().map_or("", plain);
             let at = Position::new(npc.x as f32, npc.y as f32);
@@ -308,7 +313,7 @@ impl Atlas {
             let opens = self.story.opens(id, name)?;
             let opens = opens.into_iter().map(|(said, what)| {
                 let arrives = match &what {
-                    Opens::Way(to) => self.comes_in_from(id, *to)?,
+                    Opens::Way(to, _) => self.comes_in_from(id, *to)?,
                     _ => None,
                 };
                 Ok((said, what, arrives))
@@ -325,11 +330,22 @@ impl Atlas {
             let person = opens
                 .into_iter()
                 .fold(known, |person, (said, what, arrives)| {
+                    let heroes = heroes.clone();
                     person.answer(said, move |world| match what {
-                        Opens::Way(to) => match arrives {
-                            Some(at) => world.change_map_to(to, at),
-                            None => world.change_map(to),
-                        },
+                        Opens::Way(to, quest) => {
+                            let is_open = quest.is_none_or(|quest| world.has_had_quest(quest));
+                            match arrives.filter(|_| is_open) {
+                                Some(at) => world.change_map_to(to, at),
+                                None if is_open => world.change_map(to),
+                                None => {}
+                            }
+                        }
+                        Opens::Hero(ref name, level) => {
+                            let is_old = world.player().is_some_and(|it| it.level >= level);
+                            if let Some((hero, is)) = heroes.get(name).filter(|_| is_old) {
+                                world.gain_hero(*hero, is.clone());
+                            }
+                        }
                         Opens::Profession {
                             profession,
                             quest,

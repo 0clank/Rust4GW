@@ -26,7 +26,7 @@ use crate::play::stage::is_growing;
 use crate::play::step::{ATTEMPTS, Played, StepPlayer};
 use crate::play::{JsonBot, READ_LIMIT, read};
 use crate::progress::{self, Progress, ProgressFile};
-use crate::setup::Choices;
+use crate::setup::{Choices, KEPT_FREE_IN_CAMPAIGNS};
 
 /// A step file, with what its name says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -430,7 +430,10 @@ fn load(
             let other = load_other(path, name, last, campaign_choices, now, is_part)?;
             LoadedPlay::OfCampaign(Box::new(other))
         }
-        StepPlay::Bot(name) => LoadedPlay::Bot(load_bot(path, &name, choices, now, |_| {})?),
+        StepPlay::Bot { bot, start } => {
+            let begins = |bot: &mut Bot| bot.start = start.or(bot.start);
+            LoadedPlay::Bot(load_bot(path, &bot, choices, now, begins)?)
+        }
         StepPlay::Points { bot, points } => {
             let bot = load_bot(path, &bot, choices, now, collects_points)?;
             LoadedPlay::Points(bot, points)
@@ -703,6 +706,11 @@ impl CampaignBot {
             return self.play_written(player, step, written);
         }
         if player.has_unlocked(written.start)? == Some(false) {
+            // It is the way for those who begin elsewhere
+            if written.optional {
+                let name = crate::play::map_name(written.start);
+                return Ok(Played::LeftOut(format!("{name} is not unlocked")));
+            }
             return Err(Error::Failed("its outpost is not unlocked".into()));
         }
         let mut written = written.clone();
@@ -765,7 +773,7 @@ impl gw_core::Bot for CampaignBot {
             consumables = consumables.summoning_stone(Need::Allowed);
         }
         let supplies = Supplies {
-            looter: Looter::new(user.loot.clone()),
+            looter: Looter::new(user.loot.clone()).keep_free(KEPT_FREE_IN_CAMPAIGNS),
             consumables,
             skill_rules: user.skill_rules.clone(),
             known_foes: user.known_foes.clone(),

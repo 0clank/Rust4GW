@@ -227,6 +227,8 @@ struct Run<'a, 'g> {
     /// Whether it may travel, buy, and use the storage chest.
     is_in_town: bool,
     start: MapState,
+    /// Where it trades.
+    town: TradeTown,
     /// Items that were put into the storage chest only to make room.
     parked: Vec<Place>,
     report: Report,
@@ -245,6 +247,7 @@ impl<'a, 'g> Run<'a, 'g> {
             identified,
             is_in_town,
             start: patiently(session, || session.map())?,
+            town: options.town.or_unlocked(session)?,
             parked: Vec::new(),
             report: Report::default(),
         })
@@ -287,7 +290,7 @@ impl<'a, 'g> Run<'a, 'g> {
     fn clear_bags(&mut self, clearing: Clearing) -> Result<()> {
         if clearing == Clearing::Full {
             let options = self.options;
-            let travelled = options.town.travel(self.session, options.districts);
+            let travelled = self.town.travel(self.session, options.districts);
             if self
                 .unless_failed("Travelling to trade", travelled)?
                 .is_none()
@@ -595,14 +598,14 @@ impl<'a, 'g> Run<'a, 'g> {
             return Ok(true);
         }
         let options = self.options;
-        let travelled = options.town.travel(self.session, options.districts);
+        let travelled = self.town.travel(self.session, options.districts);
         let travelled = self.unless_failed("Travelling to the storage chest", travelled)?;
         Ok(travelled.is_some())
     }
 
     fn go_to(&mut self, shop: Shop) -> Result<bool> {
         let options = self.options;
-        let gone = options.town.go_to(self.session, shop, options.districts);
+        let gone = self.town.go_to(self.session, shop, options.districts);
         Ok(self.unless_failed("Trading", gone)?.is_some())
     }
 

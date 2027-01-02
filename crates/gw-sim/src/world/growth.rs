@@ -8,7 +8,7 @@ use super::{Happened, World};
 use crate::scenario::Character;
 
 /// Nobody gets higher.
-const HIGHEST: u8 = 20;
+pub(super) const HIGHEST: u8 = 20;
 /// Experience for the second level, and how much more each further one takes than the one before.
 // https://wiki.guildwars.com/wiki/Experience
 const FIRST_LEVEL: u32 = 2_000;
@@ -24,6 +24,8 @@ pub struct Sheet {
     /// `None` for the player.
     pub hero: Option<HeroId>,
     pub level: u8,
+    /// It fights as if it had level 20 and the best armor, see [`crate::Map::lifts`].
+    pub is_lifted: bool,
     pub primary: Option<Profession>,
     pub secondary: Option<Profession>,
     pub ranks: Vec<(AttributeId, u32)>,
@@ -78,8 +80,11 @@ impl World {
             }
             self.character.level = level as u8;
             self.character.points += points_of(level);
-            self.character.health += HEALTH_OF_LEVEL;
-            if let Some(player) = self.units.first_mut() {
+            if !self.is_lifted {
+                self.character.health += HEALTH_OF_LEVEL;
+            }
+            let player = self.units.first_mut();
+            if let Some(player) = player.filter(|_| !self.is_lifted) {
                 player.agent.level = level as u8;
                 player.change_most_by(HEALTH_OF_LEVEL as i32, 0);
             }
@@ -93,12 +98,14 @@ impl World {
             return;
         };
         let worn = self.read_worn_items().unwrap_or_default();
-        let player = self.character.made_anew(&maker, None, worn);
+        let lifts = self.here().is_some_and(|map| map.lifts);
+        self.is_lifted = lifts && self.character.level < HIGHEST;
+        let player = self.character.made_anew(&maker, None, worn, self.is_lifted);
         if let Some(player) = player {
             self.character = player;
         }
         for (hero, character) in &mut self.hero_characters {
-            if let Some(made) = character.made_anew(&maker, Some(*hero), Vec::new()) {
+            if let Some(made) = character.made_anew(&maker, Some(*hero), Vec::new(), false) {
                 *character = made;
             }
         }
@@ -106,7 +113,13 @@ impl World {
 }
 
 impl Character {
-    fn made_anew(&self, maker: &Maker, hero: Option<HeroId>, worn: Vec<Item>) -> Option<Self> {
+    fn made_anew(
+        &self,
+        maker: &Maker,
+        hero: Option<HeroId>,
+        worn: Vec<Item>,
+        is_lifted: bool,
+    ) -> Option<Self> {
         let mut skills = [None; 8];
         for slot in SkillSlot::all() {
             let id = self.skills.get(slot.index()).map(|skill| skill.data.id);
@@ -115,6 +128,7 @@ impl Character {
         let made = maker(&Sheet {
             hero,
             level: self.level,
+            is_lifted,
             primary: self.primary,
             secondary: self.secondary,
             ranks: self.attributes.clone(),

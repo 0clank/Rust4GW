@@ -25,7 +25,7 @@ use super::super::{
     Answer, COMMANDS_TAKE, LONGEST, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name,
     missions,
 };
-use super::story::{Story, day, quest};
+use super::story::{Heroes, Story, day, quest};
 use super::{Atlas, FromAfar, from_afar};
 
 /// Where the steps are.
@@ -154,12 +154,20 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     let (first, at) = story.start()?;
     let missions = missions::all(home, false)?;
     let mission = |map: MapId| missions.iter().find(|it| it.map() == map);
-    let leads = |map: MapId| mission(map).map(|it| it.told.leads_to);
-    let known = story.all_from(first, |map| leads(map).into_iter().collect());
+    let leads = |map: MapId| match story.mission_of(map) {
+        other if other != map => vec![other],
+        _ => mission(map)
+            .map(|it| it.told.leads_to)
+            .into_iter()
+            .collect(),
+    };
+    let known = story.all_from(first, leads);
     let mut stubs = Vec::new();
     for id in &known {
         let entry = if *id == first { at } else { all.arrives(*id)? };
-        stubs.extend(from_afar(*id, entry, mission(*id).map(|it| it.start().0)));
+        let begins = mission(*id).map(|it| it.start().0);
+        let to = Some(story.mission_of(*id)).filter(|to| mission(*to).is_some());
+        stubs.extend(from_afar(*id, entry, begins, to));
     }
     let begins = stubs.iter().position(|it| it.id == first);
     let begins = stubs.remove(begins.ok_or("the story begins nowhere")?);
@@ -168,6 +176,7 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     let sheet = Sheet {
         hero: None,
         level: 1,
+        is_lifted: false,
         primary: Some(profession),
         secondary: None,
         ranks: Vec::new(),
@@ -178,12 +187,21 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     let player = player.professions(profession, None).points(0);
     let skills = story.first_skills(home, profession)?;
     let mut people = story.people(home)?;
-    let tasks = story.tasks(&mut people, options.side.into(), |known| {
-        all.for_quest(known)
-    })?;
+    let tasks = story.tasks(
+        &mut people,
+        options.side.into(),
+        &all.heroes.clone(),
+        |known| all.for_quest(known),
+    )?;
+    // The account has them from other characters
+    let classes = Classes::default();
+    let owners = classes.builds_of_heroes();
+    let owners = owners.map(|build| all.loader.owner_of(build));
+    let owners = owners.collect::<Answer<Vec<_>>>()?;
     drop(all);
 
     let mut scenario = Scenario::new(begins.map);
+    scenario = owners.into_iter().fold(scenario, Scenario::knows_skills_of);
     for FromAfar {
         id,
         is_outpost,
@@ -293,6 +311,7 @@ fn play(
         options,
         choices,
         progress: ProgressFile::new(folder.join("progress.txt")),
+        heroes: open(&atlas).heroes.clone(),
     };
     let mut all = Vec::new();
     for step in steps {
@@ -348,12 +367,23 @@ fn has_action(step: &Path, kinds: &[&str]) -> Answer<bool> {
     Ok(actions.any(|it| it["do"].as_str().is_some_and(|kind| kinds.contains(&kind))))
 }
 
+/// The heroes that a step gives, and the level that it needs.
+fn heroes_of(step: &Path) -> Answer<(Vec<String>, u8)> {
+    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+    let file: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+    let names = file["gives_heroes"].as_array().into_iter().flatten();
+    let names = names.filter_map(|it| it.as_str().map(str::to_owned));
+    let level = file["level"].as_u64().and_then(|it| it.try_into().ok());
+    Ok((names.collect(), level.unwrap_or(0)))
+}
+
 struct Player<'a> {
     home: &'a Path,
     sim: &'a Sim,
     options: &'a Options,
     choices: Choices,
     progress: ProgressFile,
+    heroes: Arc<Heroes>,
 }
 
 impl Player<'_> {
@@ -365,12 +395,18 @@ impl Player<'_> {
             true => Classes::default().second_for(self.options.profession),
             false => None,
         };
+        let (names, needs_level) = heroes_of(&step.path)?;
+        let heroes = names.iter().filter_map(|name| self.heroes.get(name));
         self.sim.world(|world| {
             for quest in quests {
                 world.do_quest(quest);
             }
             if let Some(second) = second {
                 world.choose_second_profession(second);
+            }
+            let level = world.player().map_or(0, |it| it.level);
+            for (hero, is) in heroes.filter(|_| level >= needs_level) {
+                world.gain_hero(*hero, is.clone());
             }
             for outpost in open {
                 world.mark_done(Completion::Unlocked, outpost);

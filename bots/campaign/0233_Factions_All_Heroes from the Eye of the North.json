@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Heroes from the Eye of the North",
+	"note": "Ogden, Vekk and Gwen join whoever gets to the Hall of Monuments. That needs level 10 and Eye of the North on the account",
+	"only_with": "quick_heroes",
+	"level": 10,
+	"gives_heroes": ["OGDEN", "VEKK", "GWEN"],
+	"of_campaign": {"name": "EotN", "last": 3}
+}

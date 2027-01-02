@@ -38,6 +38,11 @@ impl World {
         self.tasks.done.contains(&quest)
     }
 
+    /// Whether the quest is in the log, or was until the character had its reward.
+    pub fn has_had_quest(&self, quest: QuestId) -> bool {
+        self.is_quest_done(quest) || self.tasks.begun.iter().any(|(other, _)| *other == quest)
+    }
+
     /// The character has taken a quest, as at the beginning of the game. Nothing happens if it cannot.
     pub fn begin_quest(&mut self, quest: QuestId) {
         let Some(task) = self.task(quest).cloned() else {
@@ -85,19 +90,29 @@ impl World {
         person.map == self.map.id && name == Some(&person.name)
     }
 
+    fn has_quest(&self, npc: usize, task: &Task) -> bool {
+        let from = task.from.as_ref();
+        from.is_some_and(|from| self.is_person(npc, from))
+    }
+
+    fn has_reward(&self, npc: usize, task: &Task) -> bool {
+        let to = task.to.as_ref();
+        to.is_some_and(|(to, _)| self.is_person(npc, to))
+    }
+
     /// What somebody says about quests, and what the player can say to it.
     fn words_of(&self, npc: usize) -> Vec<(DialogId, String)> {
         let mut words = Vec::new();
         for (task, part) in self.begun() {
             let word = match part {
                 Some((Part::Talk(person), _)) if self.is_person(npc, person) => Word::GoOn,
-                None if self.is_person(npc, &task.to.0) => Word::AskForReward,
+                None if self.has_reward(npc, task) => Word::AskForReward,
                 _ => continue,
             };
             words.push((word.about(task.id), task.name.clone()));
         }
         for task in &self.tasks.all {
-            if self.can_take(task) && self.is_person(npc, &task.from) {
+            if self.can_take(task) && self.has_quest(npc, task) {
                 words.push((Word::Ask.about(task.id), task.name.clone()));
             }
         }
@@ -132,7 +147,7 @@ impl World {
         let begun = self.begun().find(|(task, _)| task.id == quest);
         let begun = begun.map(|(_, part)| part.map(|(part, _)| part.clone()));
         match begun {
-            None if self.can_take(&task) && self.is_person(index, &task.from) => {
+            None if self.can_take(&task) && self.has_quest(index, &task) => {
                 if is(Word::Ask) {
                     self.say(&task.name, &[(Word::Take.about(quest), "Accept")]);
                     return true;
@@ -150,7 +165,7 @@ impl World {
                     return true;
                 }
             }
-            Some(None) if self.is_person(index, &task.to.0) => {
+            Some(None) if self.has_reward(index, &task) => {
                 if is(Word::AskForReward) {
                     self.say(&task.name, &[(Word::Reward.about(quest), "Accept")]);
                     return true;
@@ -217,8 +232,11 @@ impl World {
         let Some((task, part)) = part else {
             return;
         };
-        let marks = part.map_or(&task.to.1, |(_, marks)| marks).clone();
+        let last = || Some(&task.to.as_ref()?.1);
+        let marks = part.map_or_else(last, |(_, marks)| Some(marks));
+        let marks = marks.cloned().unwrap_or_default();
         let is_last = part.is_none();
+        let (comes, task) = (part.map(|(part, _)| part.clone()), task.clone());
         let begins = matches!(part, Some((Part::Play { map, .. }, _)) if *map == self.map.id);
         self.quest_markers.retain(|(other, ..)| *other != quest);
         let marks = marks.into_iter().map(|(map, at)| (quest, map, at));
@@ -226,6 +244,18 @@ impl World {
         self.show_marker();
         if is_last {
             self.finish_quest(quest);
+        }
+        match comes {
+            Some(Part::Hero(hero, is)) => {
+                self.gain_hero(hero, (*is).clone());
+                self.part_is_done(quest);
+            }
+            Some(Part::Begins(next)) => {
+                self.begin_quest(next);
+                self.part_is_done(quest);
+            }
+            Some(Part::Ends) => self.reward_for(&task),
+            _ => {}
         }
         if begins && self.map.loaded && !self.is_playing() {
             self.begin_goals();
@@ -282,7 +312,11 @@ impl World {
                 Part::Points(Faction::Luxon, count) => self.factions.luxon >= *count,
                 Part::Bring { what, count, .. } => self.carried(*what) >= *count,
                 Part::Company(count) => others >= *count,
-                Part::Talk(_) | Part::Play { .. } => false,
+                Part::Talk(_)
+                | Part::Play { .. }
+                | Part::Hero(..)
+                | Part::Begins(_)
+                | Part::Ends => false,
             };
             is_done.then_some(task.id)
         });

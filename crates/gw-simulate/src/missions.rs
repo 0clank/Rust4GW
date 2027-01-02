@@ -342,6 +342,9 @@ struct SpecialAlly {
     speed: Option<f32>,
     /// If it is not that of its level.
     #[serde(default)]
+    health: Option<u32>,
+    /// The same in hard mode. Without it, it is that of its level there.
+    #[serde(default)]
     health_in_hard_mode: Option<u32>,
     /// It lives again after each death.
     #[serde(default)]
@@ -1277,7 +1280,10 @@ impl Loader<'_> {
                         ally
                     };
                     let ally = is.speed.into_iter().fold(ally, MapAlly::speed);
-                    let health = is.health_in_hard_mode.filter(|_| is_hard);
+                    let health = match is_hard {
+                        true => is.health_in_hard_mode,
+                        false => is.health,
+                    };
                     let mut ally = health.into_iter().fold(ally, MapAlly::health);
                     if let Some(it) = &is.returns {
                         let after = Duration::from_secs_f32(it.after);

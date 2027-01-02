@@ -473,11 +473,11 @@ fn a_talk_about_two_quests_that_are_both_over_does_not_stop_a_step_that_starts_o
     let task = |id, from, to, place| Task {
         id,
         name: format!("Quest {}", id.0),
-        from,
+        from: Some(from),
         needs: vec![],
         teaches: vec![],
         parts: vec![],
-        to: (to, vec![place]),
+        to: Some((to, vec![place])),
         gives: Reward::default(),
     };
     let (togo, pe_wan) = (|| person(GATE, "Togo"), || person(FIELD, "Pe Wan"));
@@ -549,11 +549,11 @@ fn a_quest_that_has_led_to_the_next_map_already_is_gone_on_with_there() {
     let task = Task {
         id: quest,
         name: "Journey to the Master".to_owned(),
-        from: person(GATE),
+        from: Some(person(GATE)),
         needs: vec![],
         teaches: vec![],
         parts: vec![(Part::Reach(TOWN), vec![(FIELD, at(2_900.0, 500.0))])],
-        to: (person(TOWN), vec![(TOWN, at(1_000.0, 900.0))]),
+        to: Some((person(TOWN), vec![(TOWN, at(1_000.0, 900.0))])),
         gives: Reward::default(),
     };
     let follow = r#"{"do": "quest", "quest": "JOURNEY_TO_THE_MASTER", "seconds": 300}"#;
@@ -593,6 +593,38 @@ fn a_step_whose_quests_are_not_taken_yet_begins_at_its_start() {
         );
         let sim = Scenario::new(field().npc(pe_wan.clone()))
             .map(gate().npc(togo.clone()))
+            .map(town())
+            .player(Character::new().professions(Profession::Mesmer, None))
+            .start();
+        sim.world(|world| {
+            world.take_quest(QuestId(5));
+            if has {
+                world.take_quest(quest);
+            }
+        });
+        let played = play(&folder.bot(), &sim);
+        assert_eq!((played.result.clone(), played.numbers()), (Ok(()), actions));
+    }
+}
+
+/// As for M.O.X. and "I Feel the Earth Move Under Cantha's Feet": the player was in the field already, but without its quest.
+#[test]
+fn a_step_that_only_takes_a_quest_begins_at_its_start_too() {
+    let quest = QuestId(341);
+    let take =
+        r#"{"do": "talk", "at": [1500, 500], "dialogs": [{"take": "JOURNEY_TO_THE_MASTER"}]}"#;
+    let on = r#"{"do": "route", "points": [[1500, 500]], "here": "MOUNT_QINKAI"}"#;
+    for (has, actions) in [(false, vec![1, 2, 3]), (true, vec![3])] {
+        let folder = Folder::new(
+            "only-takes",
+            &[("0001_Factions_All_First", &[take, EXIT, on])],
+        );
+        let togo = Npc::at(1_500.0, 500.0)
+            .answer(DialogId(0x80_0000 | quest.0 << 8 | 1), move |world| {
+                world.take_quest(quest)
+            });
+        let sim = Scenario::new(field())
+            .map(gate().npc(togo))
             .map(town())
             .player(Character::new().professions(Profession::Mesmer, None))
             .start();
@@ -658,6 +690,36 @@ fn a_bot_plays_its_part_of_the_campaign() {
     let progress = folder.progress().read(WHO, "EotN").unwrap();
     assert!(progress.is_done(&folder.step("0001_EotN_All_Mission")));
     assert_eq!(progress.start(), 0);
+}
+
+/// Unwaking Waters has an outpost for each side, and one bot.
+#[test]
+fn a_step_can_begin_its_bot_in_another_outpost() {
+    let folder = Folder::new("bot-elsewhere", &[])
+        .and(
+            "0001_EotN_All_Mission",
+            r#""bot": "../mission.json", "start": "CAVALON""#,
+        )
+        .and_bot(&[ROUTE]);
+    let sim = scenario(field()).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!((travels(&sim, TOWN), travels(&sim, GATE)), (1, 0));
+}
+
+/// A new character has 20 slots, and nothing may be sold without the user.
+#[test]
+fn a_mission_of_a_growing_character_does_not_wait_for_free_slots() {
+    let folder = Folder::new("full-bags", &[])
+        .and("0001_Factions_All_Mission", r#""bot": "../mission.json""#)
+        .and_bot_with(r#""free_slots": 5, "#, &[ROUTE]);
+    let sim = || {
+        let all = scenario(field()).player(warrior(5, 20));
+        all.bag(BagIndex::new(1).unwrap(), 3).start()
+    };
+    let refused = play(&folder.bot(), &sim()).result;
+    assert!(matches!(refused, Err(Error::Refused(_))), "{refused:?}");
+    folder.progress().clear(WHO, "Factions").unwrap();
+    assert_eq!(play(&grows(&folder, |_| {}), &sim()).result, Ok(()));
 }
 
 #[test]
@@ -1335,6 +1397,33 @@ fn a_part_of_another_campaign_is_played_with_its_own_progress_and_never_ends_the
     assert_eq!(play(&grows(&folder, |_| {}), &with).result, Ok(()));
     assert_eq!(arrivals(&with, FIELD).len(), 2);
     assert_eq!((start("Part"), start("Factions")), (3, 0));
+}
+
+/// The campaign of the Eye of the North has one way there for each of the three continents.
+#[test]
+fn a_part_of_another_campaign_leaves_out_what_begins_where_the_character_has_never_been() {
+    let elsewhere =
+        format!(r#""start": "CAVALON", "level": 1, "optional": true, "actions": [{BACK}]"#);
+    let folder = Folder::new(
+        "part-elsewhere",
+        &[
+            ("0002_Part_All_From here", &[EXIT]),
+            ("0012_Factions_All_Next", &[ROUTE]),
+        ],
+    )
+    .and("0001_Part_All_From elsewhere", &elsewhere)
+    .and(
+        "0011_Factions_All_Heroes",
+        r#""of_campaign": {"name": "Part", "last": 2}"#,
+    );
+    let sim = Scenario::new(gate())
+        .map(town())
+        .map(field())
+        .locked(TOWN)
+        .player(warrior(20, 200))
+        .start();
+    assert_eq!(play(&grows(&folder, |_| {}), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 1);
 }
 
 #[test]

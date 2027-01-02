@@ -6,15 +6,16 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{DialogId, Faction, MapId, ModelId, Position, Profession, QuestId, SkillId};
+use gw_core::{DialogId, Faction, HeroId, MapId, ModelId, Position, Profession, QuestId, SkillId};
 use gw_data::{connections, maps, quests};
 use gw_engine::pathing::WalkMap;
 use gw_record::world;
+use gw_sim::Character;
 use gw_sim::quest::{Marks, Part, Person, Reward, Task};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::super::{Answer, missions, walkable};
+use super::super::{Answer, Loader, missions, walkable};
 
 const FOLDER: &str = "world/campaigns";
 /// A day without a festival: the 1st of June 1970. Festivals come every year.
@@ -44,6 +45,8 @@ pub(super) struct Story {
     #[serde(rename = "sources")]
     _sources: Vec<String>,
     begins: Begins,
+    /// Where the party is first on maps that it does not come to through an exit that leads back.
+    arrivals: BTreeMap<String, [f32; 2]>,
     /// What henchmen have in an outpost. 20 in all others.
     levels: BTreeMap<String, u8>,
     /// The skills of those whom the database does not know well enough.
@@ -53,9 +56,17 @@ pub(super) struct Story {
     /// Those whom nobody has recorded.
     people: Vec<Somebody>,
     gates: Vec<Gate>,
+    /// The maps of missions that have another number than their outposts.
+    missions: BTreeMap<String, String>,
     /// What the player has to use for a quest, such as a trap. What comes of it is up to the quest.
     objects: Vec<Object>,
     second_profession: Chooses,
+    /// What the heroes have when they join, by their names in the original. They have the highest level then.
+    heroes: BTreeMap<String, Fighter>,
+    volunteers: Vec<Volunteer>,
+    /// The maps where a character below level 20 is as good as one of level 20.
+    // https://wiki.guildwars.com/wiki/Journey_to_the_North
+    lifts: Vec<String>,
     /// Those who fight at the side of the party for a quest.
     fighters: BTreeMap<String, Fighter>,
     quests: Vec<Quest>,
@@ -109,6 +120,20 @@ struct Gate {
     who: Who,
     to: String,
     answer: String,
+    /// Only for who has or had this quest.
+    #[serde(default)]
+    only_with: Option<String>,
+}
+
+/// Who comes along as a hero, and for which answer.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Volunteer {
+    who: Who,
+    hero: String,
+    answer: String,
+    /// Only a character of this level or higher gets it.
+    level: u8,
 }
 
 /// Who gives the second profession, and for which answer.
@@ -145,8 +170,12 @@ struct Quest {
     name: String,
     #[serde(default)]
     side: Option<String>,
-    from: Who,
-    to: Who,
+    /// Nobody, if another quest `begins` it.
+    #[serde(default)]
+    from: Option<Who>,
+    /// Nobody, if it `ends` by itself.
+    #[serde(default)]
+    to: Option<Who>,
     #[serde(default)]
     needs: Vec<String>,
     /// Skills that come with taking it.
@@ -170,6 +199,12 @@ enum Does {
     Bring(u32, u32, String),
     /// So many others in the party.
     Company(usize),
+    /// This one of the `heroes` joins.
+    Hero(String),
+    /// Another quest comes by itself.
+    Begins(String),
+    /// It ends by itself. Otherwise the last thing to do is to ask for the reward.
+    Ends,
     Fight(Fight),
     /// Everything that a mission can have, as in `world/missions`.
     Play {
@@ -213,10 +248,19 @@ struct Helper {
     must_live: bool,
 }
 
+/// Those who can join, by their names in the original, as they are then.
+pub(super) type Heroes = BTreeMap<String, (HeroId, Character)>;
+
+fn nobody(hero: &str) -> String {
+    format!("the campaign does not say what the hero {hero} has")
+}
+
 /// What comes of an answer.
 pub(super) enum Opens {
-    /// The party goes to this map.
-    Way(MapId),
+    /// The party goes to this map, if the player has or had this quest.
+    Way(MapId, Option<QuestId>),
+    /// This one is a hero of the player from now on, if the character has this level.
+    Hero(String, u8),
     /// The player gets this profession, and this quest about it, if another one is done.
     Profession {
         profession: Profession,
@@ -347,6 +391,13 @@ impl Story {
         of.map(|name| quest(name)).transpose()
     }
 
+    /// The map of the mission that one enters from this outpost, if it has one.
+    pub fn mission_of(&self, outpost: MapId) -> MapId {
+        let mut all = self.missions.iter();
+        let found = all.find(|(from, _)| map(from).is_ok_and(|from| from == outpost));
+        found.and_then(|(_, to)| map(to).ok()).unwrap_or(outpost)
+    }
+
     /// Of henchmen in this outpost.
     pub fn level(&self, outpost: MapId) -> u8 {
         let mut all = self.levels.iter();
@@ -385,12 +436,15 @@ impl Story {
                 Does::Talk(name, map) => Some((name, map)),
                 _ => None,
             });
-            let ends = [&quest.from, &quest.to].map(|Who(name, map)| (name, map));
-            let all = talks.chain(ends).filter(|(_, map)| is_here(map));
+            let ends = [&quest.from, &quest.to].into_iter().flatten();
+            let all = talks.chain(ends.map(|Who(name, map)| (name, map)));
+            let all = all.filter(|(_, map)| is_here(map));
             needed.extend(all.map(|(name, _)| name.as_str()));
         }
         let gates = self.gates.iter().filter(|gate| is_here(&gate.who.1));
         needed.extend(gates.map(|gate| gate.who.0.as_str()));
+        let volunteers = self.volunteers.iter().filter(|it| is_here(&it.who.1));
+        needed.extend(volunteers.map(|it| it.who.0.as_str()));
         let Who(name, map) = &self.second_profession.who;
         needed.extend(is_here(map).then_some(name.as_str()));
         needed
@@ -407,7 +461,13 @@ impl Story {
         let mut opens = Vec::new();
         for gate in self.gates.iter().filter(|gate| gate.who.0 == name) {
             if map(&gate.who.1)? == here {
-                opens.push((answer(&gate.answer)?, Opens::Way(map(&gate.to)?)));
+                let quest = gate.only_with.as_deref().map(quest).transpose()?;
+                opens.push((answer(&gate.answer)?, Opens::Way(map(&gate.to)?, quest)));
+            }
+        }
+        for it in self.volunteers.iter().filter(|it| it.who.0 == name) {
+            if map(&it.who.1)? == here {
+                opens.push((answer(&it.answer)?, Opens::Hero(it.hero.clone(), it.level)));
             }
         }
         let chooses = &self.second_profession;
@@ -430,12 +490,40 @@ impl Story {
         Ok(opens)
     }
 
+    /// Those who can join, as they are then.
+    pub fn heroes(&self, loader: &mut Loader) -> Answer<Heroes> {
+        let heroes = self.heroes.iter().map(|(name, is)| {
+            let hero = gw_data::heroes::by_name(name);
+            let hero = hero.ok_or_else(|| format!("{name:?} is no hero"))?;
+            let profession = Profession::from_name(&is.profession);
+            let profession =
+                profession.ok_or_else(|| format!("{:?} is no profession", is.profession))?;
+            let skills = self::skills(loader.home, &is.skills)?;
+            let fighter = loader.hero(profession, &skills, &is.ranks)?;
+            Ok((name.clone(), (hero.id, fighter)))
+        });
+        heroes.collect()
+    }
+
+    pub fn arrives(&self, here: MapId) -> Option<Position> {
+        let mut all = self.arrivals.iter();
+        let found = all.find(|(name, _)| map(name).is_ok_and(|it| it == here));
+        found.map(|(_, at)| position(*at))
+    }
+
+    /// Whether a character below level 20 is as good as one of level 20 on this map.
+    pub fn lifts(&self, here: MapId) -> bool {
+        let mut all = self.lifts.iter();
+        all.any(|name| map(name).is_ok_and(|it| it == here))
+    }
+
     /// Everywhere one can get from a map, without the maps behind one of them that cannot be played.
     pub fn all_from(&self, start: MapId, leads: impl Fn(MapId) -> Vec<MapId>) -> Vec<MapId> {
         let mut all = vec![start];
         let mut next = VecDeque::from([start]);
         while let Some(here) = next.pop_front() {
-            let exits = connections::exits(here).map(|it| it.to);
+            let exits = connections::exits(here).chain(connections::unmarked_exits(here));
+            let exits = exits.map(|it| it.to);
             let gates = self.gates.iter().filter_map(|gate| {
                 let (from, to) = (map(&gate.who.1).ok()?, map(&gate.to).ok()?);
                 (from == here).then_some(to)
@@ -485,6 +573,7 @@ impl Story {
         &self,
         people: &mut People,
         side: Faction,
+        heroes: &Heroes,
         mut mission: impl FnMut(&missions::Known) -> Answer<gw_sim::mission::Mission>,
     ) -> Answer<Vec<Task>> {
         let mut tasks = Vec::new();
@@ -499,9 +588,16 @@ impl Story {
                     name: name.clone(),
                 })
             };
-            let to = person(&it.to)?;
-            let (place, ..) = people.find(to.map, &to.name)?;
-            let last = self.marks(to.map, place, people)?;
+            let to = match it.to.as_ref().map(person).transpose()? {
+                Some(to) => {
+                    let (place, ..) = people.find(to.map, &to.name)?;
+                    let last = self.marks(to.map, place, people)?;
+                    Some((to, last))
+                }
+                None => None,
+            };
+            let last = to.as_ref().map(|(_, last)| last.clone());
+            let last = last.unwrap_or_default();
             let mut parts = Vec::new();
             for part in &it.parts {
                 parts.push(match part {
@@ -528,6 +624,13 @@ impl Story {
                         (part, last.clone())
                     }
                     Does::Company(count) => (Part::Company(*count), last.clone()),
+                    Does::Hero(name) => {
+                        let found = heroes.get(name);
+                        let (id, is) = found.ok_or_else(|| nobody(name))?;
+                        (Part::Hero(*id, Arc::new(is.clone())), Vec::new())
+                    }
+                    Does::Begins(name) => (Part::Begins(quest(name)?), Vec::new()),
+                    Does::Ends => (Part::Ends, Vec::new()),
                     Does::Fight(fight) => {
                         let map = map(&fight.map)?;
                         let played = self.fight(people.home, fight)?;
@@ -553,11 +656,11 @@ impl Story {
             tasks.push(Task {
                 id: quest(&it.quest)?,
                 name: it.name.clone(),
-                from: person(&it.from)?,
+                from: it.from.as_ref().map(person).transpose()?,
                 needs: needs.collect::<Answer<_>>()?,
                 teaches: skills(people.home, &it.teaches)?,
                 parts,
-                to: (to, last),
+                to,
                 gives: self.reward(people.home, it, side)?,
             });
         }

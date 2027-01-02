@@ -99,6 +99,8 @@ A mission has a bot of its own in `bots/missions`. The step only names it, and i
 }
 ```
 
+A `"start"` beside `"bot"` is another outpost to begin in than the one of the bot: Unwaking Waters has one for each side.
+
 With `"until_points": 10000` the bot is played again and again, until the character has so many unspent faction points of its side. This is for
 "Befriending the Kurzicks" and "Befriending the Luxons". The bots are those of the vanquishes of Ferndale and Mount Qinkai, in normal mode and
 with your own team. The points are not handed in, and the blessing is paid with the gold that the character carries.
@@ -121,6 +123,8 @@ In Factions, a new character becomes stronger by itself:
   goes back. Materials in the storage chest are not touched. In Kaineng Center several crafters make armor that is equally good. The bot asks
   the traders for the prices and takes the cheapest. If the gold does not last, it begins with the chest piece and leaves out the last ones.
 
+- **Bags:** a new character has 20 slots. Looting leaves six of them free for the rewards of quests and for gear, and full bags do not stop a mission.
+  If the settings permit to sell, the bot sells in Kaineng Center while the character cannot travel to the Eye of the North.
 - **Below level 20** the party rests for 20 to 40 seconds after each fight, and in missions it kills the foes beside the way too.
 
 **To Kaineng Center first:** there are the best armor and the quick heroes, so the side quests of Shing Jea Island are left out unless you want
@@ -128,8 +132,9 @@ them. Then:
 
 - **Mercenary heroes:** Hayate in Kaineng Center lets those of your account come along. They only do if they are in your own team.
 - **Quick heroes:** from level 10 on, M.O.X. outside of Kaineng Center, and Ogden, Vekk and Gwen from the first three steps of the campaign
-  EotN. A character that is not at level 10 when it gets to Kaineng Center goes on with the story and tries again after Vizunah Square. If you
-  do not own Eye of the North, or something goes wrong on the way, the story goes on with henchmen.
+  EotN. That is tried after Welcome to Cantha, in Kaineng Center, and again after Vizunah Square for a character that is not at level 10
+  before. If you do not own Eye of the North, or something goes wrong on the way, the story goes on with henchmen. The heroes get the builds
+  of `crates/gw-json/src/quick_heroes.json`. If your account does not have all skills of one, that hero keeps its own.
 - The party is then: your own team as far as the character has its heroes, then the quick heroes, then henchmen.
 
 A step says with these keys that it is not for everybody:
@@ -142,7 +147,7 @@ A step says with these keys that it is not for everybody:
 
 `"of_campaign": {"name": "EotN", "last": 3}` in place of `actions` plays the steps of another campaign up to this index. They keep the
 progress of that campaign, so that it goes on behind them if you play it later. If they fail, the story goes on, and they are tried again
-at the next step of this kind.
+at the next step of this kind. An `optional` step of them is left out if the character has never been to its outpost.
 
 What the crafters want is in `crates/gw-json/src/gear.json`, from the wiki. Which skills are wanted is in `crates/gw-json/src/classes.json`, in their order on the bar. The number is how important each one is, 1 the most.
 

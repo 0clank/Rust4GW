@@ -83,6 +83,8 @@ pub struct HeroPlan {
     pub profession: Option<Profession>,
     /// `None`: what the hero has.
     pub build: Option<Build>,
+    /// If the build needs a skill that the account does not have, the hero keeps what it had, and that is no problem.
+    pub build_is_optional: bool,
     /// `None`: what the hero has.
     pub behaviour: Option<HeroBehaviour>,
     /// The hero does not use these by itself. The other slots stay as they are.
@@ -195,7 +197,11 @@ fn gather_heroes(session: &Session, plans: &[HeroPlan], keeps_henchmen: bool) ->
             continue;
         };
         if let Some(build) = &plan.build {
-            team.keep_going(session, load_build(session, Member::Hero(index), build))?;
+            let of = Member::Hero(index);
+            match plan.build_is_optional {
+                true => team.keep_going(session, load_or_keep(session, of, build))?,
+                false => team.keep_going(session, load_build(session, of, build))?,
+            }
         }
         if !plan.disabled_skills.is_empty() {
             let switched = switch_skills(session, index, &plan.disabled_skills, false);
@@ -206,6 +212,19 @@ fn gather_heroes(session: &Session, plans: &[HeroPlan], keeps_henchmen: bool) ->
         }
     }
     Ok(team)
+}
+
+/// Loads a build, or what the hero has if the account does not have all of its skills.
+fn load_or_keep(session: &Session, of: Member, wanted: &Build) -> Result<()> {
+    let has = read_patiently(session, || session.build(of))?;
+    match load_build(session, of, wanted) {
+        Err(Error::CommandLost(why)) => {
+            let who = name(session, of)?;
+            session.info(format!("{who} keeps its own skills: {why}"));
+            load_build(session, of, &has)
+        }
+        result => result,
+    }
 }
 
 impl Team {
@@ -592,6 +611,34 @@ mod tests {
         let behaviour = |hero| sim.world(|world| world.behaviour(hero));
         assert_eq!(behaviour(KOSS), Some(HeroBehaviour::Guard));
         assert_eq!(behaviour(MORGAHN), Some(HeroBehaviour::Avoid));
+    }
+
+    #[test]
+    fn a_hero_keeps_its_skills_if_the_account_does_not_have_those_of_an_optional_build() {
+        let plan = |skills, is_optional| {
+            let build = Build {
+                primary: Profession::Warrior,
+                secondary: None,
+                attributes: Vec::new(),
+                skills,
+            };
+            vec![HeroPlan {
+                build_is_optional: is_optional,
+                ..HeroPlan::new(KOSS).build(build)
+            }]
+        };
+        let own = skills(100 * Profession::Warrior as u32);
+        for (wanted, is_optional, has, problems) in [
+            (skills(5_000), true, [own[0], own[1]], 0),
+            (skills(5_000), false, [None, skills(5_000)[1]], 1),
+            (skills(900), true, [skills(900)[0], skills(900)[1]], 0),
+        ] {
+            let sim = unlocked(town()).lacks(gw_core::SkillId(5_000)).start();
+            let team = set_up_heroes(&play(&sim), &plan(wanted, is_optional)).unwrap();
+            assert_eq!(team.problems.len(), problems);
+            let koss = sim.build(Member::Hero(index(1))).unwrap();
+            assert_eq!(koss.skills[..2], has);
+        }
     }
 
     #[test]

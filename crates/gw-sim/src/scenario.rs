@@ -37,6 +37,8 @@ pub struct Scenario {
     pub(crate) heroes: Vec<(HeroId, Character)>,
     pub(crate) available: Vec<(HeroId, Character)>,
     pub(crate) known_skills: Vec<SimSkill>,
+    /// See [`Scenario::lacks`].
+    pub(crate) lacking: Vec<SkillId>,
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
     pub(crate) experience: u32,
@@ -82,6 +84,7 @@ impl Scenario {
             heroes: Vec::new(),
             available: Vec::new(),
             known_skills: Vec::new(),
+            lacking: Vec::new(),
             hard_mode: false,
             factions: Factions::default(),
             experience: 0,
@@ -159,6 +162,19 @@ impl Scenario {
     /// What a skill does that nobody has at the start, but that can be loaded with a build.
     pub fn knows(mut self, skill: SimSkill) -> Self {
         self.known_skills.push(skill);
+        self
+    }
+
+    /// The same for everything on the bar of somebody who does not take part.
+    pub fn knows_skills_of(mut self, character: Character) -> Self {
+        self.known_skills.extend(character.skills);
+        self
+    }
+
+    /// The account has not unlocked this skill, so no hero can have it in a build.
+    // https://wiki.guildwars.com/wiki/Unlock
+    pub fn lacks(mut self, skill: SkillId) -> Self {
+        self.lacking.push(skill);
         self
     }
 
@@ -435,6 +451,7 @@ pub struct Map {
     pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
     /// See [`Map::later`].
     pub(crate) is_later: bool,
+    pub(crate) lifts: bool,
     groups: u32,
 }
 
@@ -693,6 +710,7 @@ impl Map {
             mission: None,
             title_effects: Vec::new(),
             is_later: false,
+            lifts: false,
             groups: 0,
         }
     }
@@ -701,6 +719,14 @@ impl Map {
     /// there, see [`Scenario::reads_maps`], and is gone when it leaves. So a game can have more maps than there is room for.
     pub fn later(mut self) -> Self {
         self.is_later = true;
+        self
+    }
+
+    /// A player below level 20 fights here as if it had that level, but keeps its own. Heroes do not. The scenario has to
+    /// [work that out](Sheet::is_lifted).
+    // https://wiki.guildwars.com/wiki/Journey_to_the_North
+    pub fn lifts(mut self) -> Self {
+        self.lifts = true;
         self
     }
 

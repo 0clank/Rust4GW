@@ -85,7 +85,11 @@ pub enum Extra {
 pub enum StepPlay {
     Written(Written),
     /// By this bot, mostly that of a mission. The path begins in the folder of the step.
-    Bot(PathBuf),
+    Bot {
+        bot: PathBuf,
+        /// Another outpost to begin in than that of the bot: some missions have one for each side.
+        start: Option<MapId>,
+    },
     /// By this bot in normal mode and with the user's team, again and again until the character has so many faction points of its
     /// side that it has not spent.
     Points {

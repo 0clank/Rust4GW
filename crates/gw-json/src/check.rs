@@ -144,9 +144,13 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         let points = r.maybe(&mut fields, "until_points", |r, node| {
             r.whole(node, 1, 10_000)
         });
+        let start = match points {
+            Some(_) => None,
+            None => r.maybe(&mut fields, "start", Reader::map),
+        };
         bot.map(|bot| match points {
             Some(points) => StepPlay::Points { bot, points },
-            None => StepPlay::Bot(bot),
+            None => StepPlay::Bot { bot, start },
         })
     } else if let Some(node) = fields.take("by_hand") {
         r.some(node, Reader::text).map(StepPlay::ByHand)

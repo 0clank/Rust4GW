@@ -131,6 +131,8 @@ const HUNT_WALK: f32 = 2_000.0;
 /// The way leads so near to foes. That is well within the range of a fight, because they walk around a little. With 1,500 the party died
 /// more often in simulated vanquishes.
 const MEET: f32 = 1_250.0;
+/// Further away than this from somebody who has to live and is attacked, the player leaves its own fight.
+const HELPS_FROM: f32 = 1_250.0;
 /// Ground counts as seen from a little further away than planned, because the player never stands exactly in the middle of a
 /// square. Without this it walks back later for what is missing at the edges.
 const LEEWAY: f32 = 100.0;
@@ -789,11 +791,14 @@ impl Walker {
 
     /// The foe nearest to somebody who has to live and fights where the player does not reach anybody, while no foe that fights is in
     /// reach of the player. In Arborstone Danika runs ahead at times, while the player on a bridge has chosen a foe below it.
+    /// If that one is far away, also while the player fights.
     pub(super) fn foe_of_guarded_alone<'a>(&self, view: &'a View) -> Option<&'a Agent> {
         let guarded = self.guarded(view)?;
         let fight =
             || foes_around(&view.agents, &view.me, SIGHT, None).filter(|it| it.is_fighting());
-        if view.me.is_dead() || fight().any(|foe| foe.distance_to(&view.me) <= range::SPELLCAST) {
+        let is_near = guarded.distance_to(&view.me) <= HELPS_FROM;
+        let fights_here = || fight().any(|foe| foe.distance_to(&view.me) <= range::SPELLCAST);
+        if view.me.is_dead() || is_near && fights_here() {
             return None;
         }
         let those =

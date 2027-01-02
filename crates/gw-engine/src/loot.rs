@@ -31,6 +31,7 @@ pub struct Looter {
     pub exceptions: Exceptions,
     rules: LootRules,
     bag_count: u8,
+    kept_free: usize,
     /// How often each chest failed. [`MOST_FAILURES`] means that it is done with.
     failures: HashMap<AgentId, u32>,
     opened: u32,
@@ -116,6 +117,7 @@ impl Looter {
             exceptions: Exceptions::default(),
             rules,
             bag_count: ALL_BAGS,
+            kept_free: 0,
             failures: HashMap::new(),
             opened: 0,
             told: HashSet::new(),
@@ -123,6 +125,12 @@ impl Looter {
             has_warned_of_lockpicks: false,
             has_warned_of_bags: false,
         }
+    }
+
+    /// So many slots stay free, for the rewards of quests and what is crafted.
+    pub fn keep_free(mut self, slots: usize) -> Self {
+        self.kept_free = slots;
+        self
     }
 
     /// Uses only the first bags of the character.
@@ -321,7 +329,13 @@ impl Looter {
         let session = watch.session;
         let count = self.bag_count.min(COMMON_BAGS);
         let bags = ask(watch, || carried_bags(session, count))?;
-        if bags.iter().any(|bag| !bag.free.is_empty()) {
+        let free: usize = bags.iter().map(|bag| bag.free.len()).sum();
+        // What a bot needs is not left because of that
+        let kept_free = match self.exceptions.also.contains(&item.model) {
+            true => 0,
+            false => self.kept_free,
+        };
+        if free > kept_free {
             return Ok(true);
         }
         if !self.has_warned_of_bags {

@@ -958,8 +958,8 @@ impl World {
         }
         if self.units[index].fighter.is_some() {
             self.stops_on_its_way(index);
-            let doing = match self.flight(index) {
-                Some(flight) => flight,
+            let doing = match self.flight(index).or_else(|| self.runs_away(index)) {
+                Some(away) => away,
                 None => self.foe_by_rules(index),
             };
             if doing.aims_at() != self.units[index].doing.aims_at() {
@@ -971,19 +971,32 @@ impl World {
             }
             return;
         }
+        if let Some(away) = self.runs_away(index) {
+            self.units[index].doing = away;
+            return;
+        }
         let own = &self.units[index];
         let nearest = self.nearest_to(index, |unit| is_followed(unit) && own.fights(unit));
-        let at = own.agent.position;
-        let flees =
-            matches!(&own.role, Role::Foe { kind, .. } if own.health_part() < kind.flees_below);
         self.units[index].doing = match nearest {
-            Some((_, _, from)) if flees => {
-                let angle = math::atan2(at.y - from.y, at.x - from.x);
-                Doing::Walk(at.towards(angle, 500.0))
-            }
             Some((_, id, _)) => Doing::Attack(id),
             None => Doing::Nothing,
         };
+    }
+
+    /// What a foe does that flees now, see `Foe::flees_below`.
+    fn runs_away(&self, index: usize) -> Option<Doing> {
+        let own = &self.units[index];
+        let flees =
+            matches!(&own.role, Role::Foe { kind, .. } if own.health_part() < kind.flees_below);
+        if !flees {
+            return None;
+        }
+        let nearest = self.nearest_to(index, |unit| is_followed(unit) && own.fights(unit));
+        let at = own.agent.position;
+        Some(nearest.map_or(Doing::Nothing, |(_, _, from)| {
+            let angle = math::atan2(at.y - from.y, at.x - from.x);
+            Doing::Walk(at.towards(angle, 500.0))
+        }))
     }
 
     /// It does what it can do from where it is, and else goes on.

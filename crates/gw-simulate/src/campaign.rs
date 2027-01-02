@@ -18,7 +18,7 @@ use gw_sim::mission::{Do, Mission, Step};
 use gw_sim::{Map, MapAlly, Npc};
 
 use super::{Answer, Loader, map_name, missions};
-use story::{People, Story};
+use story::{Heroes, People, Story};
 
 pub use play::{Options, run};
 
@@ -32,6 +32,7 @@ struct Atlas {
     story: Arc<Story>,
     /// The profession of the character.
     whose: Profession,
+    heroes: Arc<Heroes>,
     people: People<'static>,
     ways_in: WaysIn,
     /// What could not be read.
@@ -48,8 +49,10 @@ impl Atlas {
         let mut basics = (*loader.basics).clone();
         basics.titles.clear();
         loader.basics = Arc::new(basics);
+        let heroes = story.heroes(&mut loader)?;
         Ok(Self {
             people: story.people(home)?,
+            heroes: Arc::new(heroes),
             loader,
             story,
             whose,
@@ -76,6 +79,9 @@ impl Atlas {
         self.connect(&mut place.portals)?;
         let is_mission = place.mission.is_some();
         let mut map = place.build();
+        if story.lifts(id) {
+            map = map.lifts();
+        }
         if !is_mission {
             for person in self.persons(id, false)? {
                 map = map.npc(person);
@@ -106,16 +112,20 @@ struct FromAfar {
     map: Map,
 }
 
-/// An outpost, an area or, for a mission, both. `begins` is where the mission does.
-fn from_afar(id: MapId, entry: Position, begins: Option<Position>) -> Vec<FromAfar> {
-    let is_mission = begins.is_some();
+/// An outpost, an area or, for a mission, both. `begins` is where the mission does, and `leads_to` is the mission of the outpost.
+fn from_afar(
+    id: MapId,
+    entry: Position,
+    begins: Option<Position>,
+    leads_to: Option<MapId>,
+) -> Vec<FromAfar> {
     let is_outpost = outposts::all().iter().any(|it| it.id == id);
     let outpost = is_outpost.then(|| {
         let map = Map::outpost(id, entry);
-        (true, if is_mission { map.challenge(id) } else { map })
+        (true, leads_to.into_iter().fold(map, Map::challenge))
     });
-    let field =
-        (!is_outpost || is_mission).then(|| (false, Map::explorable(id, begins.unwrap_or(entry))));
+    let field = (!is_outpost || begins.is_some())
+        .then(|| (false, Map::explorable(id, begins.unwrap_or(entry))));
     let maps = outpost.into_iter().chain(field);
     maps.map(|(is_outpost, map)| FromAfar {
         id,

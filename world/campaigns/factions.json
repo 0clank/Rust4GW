@@ -5,7 +5,10 @@
     "https://wiki.guildwars.com/wiki/Henchman",
     "https://deathharvesters.fandom.com/wiki/Getting_started_(Factions)",
     "The pages of the quests in the Guild Wars Wiki",
-    "Places that nobody has recorded are those of the steps in bots/campaign"
+    "Places that nobody has recorded are those of the steps in bots/campaign",
+    "https://wiki.guildwars.com/wiki/Tunnels_Below_Cantha and The_Beginning_of_the_End: who is there, and 3 minutes to escape. Where they stand is a guess",
+    "Py4GW, Eotn storyline bot.py: the places of Gwen, the pool, Ogden and Vekk in the Hall of Monuments, and the dialogs there",
+    "The pages of Ogden Stonehealer, Vekk, Gwen and M.O.X.: their level, skills and ranks when they join"
   ],
   "begins": {
     "map": "MONASTERY_OVERLOOK",
@@ -32,6 +35,9 @@
       "assassin": "SEEK_OUT_HEADMASTER_LEE",
       "ritualist": "SEEK_OUT_HEADMASTER_QUIN"
     }
+  },
+  "arrivals": {
+    "TUNNELS_BELOW_CANTHAA": [16739, 3046]
   },
   "levels": {
     "SHING_JEA_MONASTERY": 3,
@@ -142,6 +148,13 @@
     "JADEITE_SHARD": 1450
   },
   "people": [
+    {"name": "Minister of Maintenance Raiugyon", "map": "KAINENG_CENTER_DEFAULT", "at": [3747, -2174]},
+    {"name": "M.O.X.", "map": "BUKDEK_BYWAY", "at": [-5803, 18951]},
+    {"name": "Jora", "map": "ICE_CLIFF_CHASMS", "at": [3537, -21937], "model": 6034},
+    {"name": "Gwen", "map": "HALL_OF_MONUMENTS", "at": [-6583, 6672], "model": 6021},
+    {"name": "Scrying Pool", "map": "HALL_OF_MONUMENTS", "at": [-6662, 6584], "model": 5959},
+    {"name": "Ogden Stonehealer", "map": "HALL_OF_MONUMENTS", "at": [-6133, 5717], "model": 5983},
+    {"name": "Vekk", "map": "HALL_OF_MONUMENTS", "at": [-5627, 6260], "model": 5964},
     {"name": "Ludo", "map": "SUNQUA_VALE", "at": [19673, -6982], "model": 3115},
     {"name": "Master Togo", "map": "LINNOK_COURTYARD", "at": [-92, 9217], "model": 3121},
     {"name": "Raitahn Nem", "map": "MINISTER_CHOS_ESTATE_EXPLORABLE", "at": [-17979, -493], "model": 3093},
@@ -184,6 +197,7 @@
     {"name": "Palace Guard Tsungkim", "map": "RAISU_PAVILLION", "at": [-21952, -4696], "model": 3282}
   ],
   "gates": [
+    {"who": ["Chasm", "BUKDEK_BYWAY"], "to": "TUNNELS_BELOW_CANTHAA", "answer": "0x84", "only_with": "I_FEEL_THE_EARTH_MOVE_UNDER_CANTHA_S_FEET"},
     {"who": ["Ludo", "MONASTERY_OVERLOOK"], "to": "SHING_JEA_MONASTERY", "answer": "0x85"},
     {"who": ["Guardsman Zui", "SUNQUA_VALE"], "to": "MINISTER_CHOS_ESTATE", "answer": "0x80000B"},
     {"who": ["Guard Tsukaro", "LINNOK_COURTYARD"], "to": "SAOSHANG_TRAIL", "answer": "0x80000B"},
@@ -201,6 +215,11 @@
     {"who": ["Attis", "SILENT_SURF"], "to": "UNWAKING_WATERS_LUXON_MISSION", "answer": "0x80000B"},
     {"who": ["Palace Guard Tsungkim", "RAISU_PAVILLION"], "to": "RAISU_PALACE", "answer": "0x80000B"}
   ],
+  "missions": {
+    "VIZUNAH_SQUARE_LOCAL_QUARTER": "VIZUNAH_SQUARE",
+    "UNWAKING_WATERS_KURZICK_MISSION": "UNWAKING_WATERS_MISSION",
+    "UNWAKING_WATERS_LUXON_MISSION": "UNWAKING_WATERS_MISSION"
+  },
   "objects": [
     {"map": "SUNQUA_VALE", "at": [9584, -5397]},
     {"map": "SUNQUA_VALE", "at": [7113, -8899]},
@@ -215,6 +234,32 @@
     {"map": "PANJANG_PENINSULA", "at": [-7514, 7961]},
     {"map": "PANJANG_PENINSULA", "at": [-7868, 9335]}
   ],
+  "heroes": {
+    "OGDEN": {
+      "profession": "monk",
+      "skills": ["Orison of Healing", "Holy Veil", "Signet of Devotion", "Healing Touch", "Healing Breeze", "Resurrect"],
+      "ranks": {"Healing Prayers": 12, "Divine Favor": 12}
+    },
+    "VEKK": {
+      "profession": "elementalist",
+      "skills": ["Lightning Strike", "Blurred Vision", "Lightning Orb", "Aura of Restoration", "Blinding Flash", "Air Attunement", "Resurrection Signet"],
+      "ranks": {"Air Magic": 12, "Water Magic": 11, "Energy Storage": 6}
+    },
+    "GWEN": {
+      "profession": "mesmer",
+      "skills": ["Cry of Frustration", "Diversion", "Shatter Enchantment", "Ether Feast", "Power Drain", "Hex Breaker", "Resurrection Signet"],
+      "ranks": {"Domination Magic": 12, "Inspiration Magic": 11, "Fast Casting": 6}
+    },
+    "MOX": {
+      "profession": "dervish",
+      "skills": ["Mystic Sweep", "Victorious Sweep", "Chilling Victory", "Heart of Holy Flame", "Faithful Intervention", "Resurrection Signet"],
+      "ranks": {"Scythe Mastery": 12, "Mysticism": 12}
+    }
+  },
+  "volunteers": [
+    {"who": ["M.O.X.", "BUKDEK_BYWAY"], "hero": "MOX", "answer": "0x85", "level": 10}
+  ],
+  "lifts": ["TUNNELS_BELOW_CANTHAA", "ICE_CLIFF_CHASMS", "HALL_OF_MONUMENTS"],
   "second_profession": {
     "who": ["Master Togo", "LINNOK_COURTYARD"],
     "quest": "CHOOSE_YOUR_SECONDARY_PROFESSION_FACTIONS",
@@ -1364,6 +1409,129 @@
       "from": ["Kuunavang", "HARVEST_TEMPLE"],
       "to": ["Captain Sei", "RAISU_PALACE"],
       "parts": [{"talk": ["Palace Guard Tsungkim", "RAISU_PAVILLION"]}, {"reach": "RAISU_PALACE"}]
+    },
+    {
+      "quest": "I_FEEL_THE_EARTH_MOVE_UNDER_CANTHA_S_FEET",
+      "name": "I Feel the Earth Move Under Cantha's Feet",
+      "from": ["Minister of Maintenance Raiugyon", "KAINENG_CENTER_DEFAULT"],
+      "parts": [
+        {"reach": "TUNNELS_BELOW_CANTHAA"},
+        {"play": {"map": "TUNNELS_BELOW_CANTHAA", "at": [10308, 18804], "mission": {
+          "teams": [
+            {"name": "Am Fah 1", "foes": [
+              {"kind": "Am Fah Assassin", "level": 20, "at": [12878, 6146]},
+              {"kind": "Am Fah Marksman", "level": 20, "at": [13028, 6146]},
+              {"kind": "Am Fah Healer", "level": 20, "at": [13178, 6146]},
+              {"kind": "Am Fah Necromancer", "level": 20, "at": [12878, 6296]}
+            ]},
+            {"name": "Am Fah 2", "foes": [
+              {"kind": "Am Fah Assassin", "level": 20, "at": [10818, 9624]},
+              {"kind": "Am Fah Marksman", "level": 20, "at": [10968, 9624]},
+              {"kind": "Am Fah Healer", "level": 20, "at": [11118, 9624]},
+              {"kind": "Am Fah Necromancer", "level": 20, "at": [10818, 9774]},
+              {"kind": "Am Fah Assassin", "level": 20, "at": [10968, 9774]}
+            ]},
+            {"name": "Am Fah 3", "foes": [
+              {"kind": "Am Fah Assassin", "level": 20, "at": [3769, 10384]},
+              {"kind": "Am Fah Marksman", "level": 20, "at": [3919, 10384]},
+              {"kind": "Am Fah Healer", "level": 20, "at": [4069, 10384]},
+              {"kind": "Am Fah Necromancer", "level": 20, "at": [3769, 10534]},
+              {"kind": "Am Fah Assassin", "level": 20, "at": [3919, 10534]}
+            ]},
+            {"name": "Am Fah 4", "foes": [
+              {"kind": "Am Fah Assassin", "level": 20, "at": [8285, 14378]},
+              {"kind": "Am Fah Marksman", "level": 20, "at": [8435, 14378]},
+              {"kind": "Am Fah Healer", "level": 20, "at": [8585, 14378]},
+              {"kind": "Am Fah Necromancer", "level": 20, "at": [8285, 14528]}
+            ]}
+          ],
+          "steps": [
+            {"name": "The Am Fah are there", "does": [{"come": "Am Fah 1"}, {"come": "Am Fah 2"}, {"come": "Am Fah 3"}, {"come": "Am Fah 4"}]},
+            {"name": "Encounter in the Depths", "needs": [{"near": {"at": [10308, 18804], "within": 700}}], "does": [{"cinematic": 60}, "win"]}
+          ]
+        }}},
+        {"begins": "THE_BEGINNING_OF_THE_END"},
+        "ends"
+      ]
+    },
+    {
+      "quest": "THE_BEGINNING_OF_THE_END",
+      "name": "The Beginning of the End",
+      "parts": [
+        {"play": {"map": "TUNNELS_BELOW_CANTHAA", "at": [-18252, 18713], "mission": {
+          "teams": [
+            {"name": "Destroyers 1", "foes": [
+              {"kind": "Destroyer of Flesh", "level": 28, "at": [10750, 17600]},
+              {"kind": "Destroyer of Bones", "level": 28, "at": [10900, 17600]},
+              {"kind": "Destroyer of Sinew", "level": 28, "at": [11050, 17600]}
+            ]},
+            {"name": "Destroyers 2", "foes": [
+              {"kind": "Destroyer of Flesh", "level": 28, "at": [3050, 16200]},
+              {"kind": "Destroyer of Bones", "level": 28, "at": [3200, 16200]},
+              {"kind": "Destroyer of Sinew", "level": 28, "at": [3350, 16200]}
+            ]},
+            {"name": "Destroyers 3", "foes": [
+              {"kind": "Destroyer of Flesh", "level": 28, "at": [-5350, 16300]},
+              {"kind": "Destroyer of Bones", "level": 28, "at": [-5200, 16300]},
+              {"kind": "Destroyer of Sinew", "level": 28, "at": [-5050, 16300]}
+            ]}
+          ],
+          "steps": [
+            {"name": "The Destroyers come", "does": [{"come": "Destroyers 1"}, {"come": "Destroyers 2"}, {"come": "Destroyers 3"}]},
+            {"name": "Time is over", "needs": [{"step": "The Destroyers come"}], "later": 180, "does": ["fail"]},
+            {"name": "The Asura Gate", "needs": [{"near": {"at": [-18252, 18713], "within": 900}}], "does": ["win"]}
+          ]
+        }}},
+        {"reach": "BOREAL_STATION"},
+        {"hero": "OGDEN"},
+        {"hero": "VEKK"},
+        {"begins": "AGAINST_THE_DESTROYERS"},
+        "ends"
+      ]
+    },
+    {
+      "quest": "AGAINST_THE_DESTROYERS",
+      "name": "Against the Destroyers",
+      "parts": [
+        {"talk": ["Jora", "ICE_CLIFF_CHASMS"]},
+        {"talk": ["Scrying Pool", "HALL_OF_MONUMENTS"]},
+        {"play": {"map": "HALL_OF_MONUMENTS", "at": [-6662, 6584], "mission": {
+          "teams": [
+          ],
+          "steps": [
+            {"name": "The First Vision", "does": [{"cinematic": 60}, "win"]}
+          ]
+        }}},
+        {"hero": "GWEN"},
+        {"begins": "THE_MISSING_VANGUARD"},
+        {"begins": "NORTHERN_ALLIES"},
+        {"begins": "THE_KNOWLEDGEABLE_ASURA"},
+        {"reach": "CENTRAL_TRANSFER_CHAMBER"}
+      ]
+    },
+    {
+      "quest": "THE_MISSING_VANGUARD",
+      "name": "The Missing Vanguard",
+      "parts": [
+        {"talk": ["Gwen", "HALL_OF_MONUMENTS"]},
+        {"reach": "DOOMLORE_SHRINE"}
+      ]
+    },
+    {
+      "quest": "NORTHERN_ALLIES",
+      "name": "Northern Allies",
+      "parts": [
+        {"talk": ["Ogden Stonehealer", "HALL_OF_MONUMENTS"]},
+        {"reach": "GUNNARS_HOLD"}
+      ]
+    },
+    {
+      "quest": "THE_KNOWLEDGEABLE_ASURA",
+      "name": "The Knowledgeable Asura",
+      "parts": [
+        {"talk": ["Vekk", "HALL_OF_MONUMENTS"]},
+        {"reach": "RATA_SUM"}
+      ]
     }
   ]
 }

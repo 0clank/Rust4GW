@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use gw_api::quests::quest_of;
-use gw_core::{Answer, DialogId, Position};
+use gw_core::{Answer, DialogId, Faction, Position};
 use gw_json::format::{ActionKind, Mode, Play, StepPlay, Story, StoryCampaign};
 use gw_json::{Content, File, StepFile, read_file};
 
@@ -89,7 +89,7 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
     let (mut by_bot, mut by_hand) = (Vec::new(), Vec::new());
     for entry in std::fs::read_dir(folder().join("campaign")).unwrap() {
         let path = entry.unwrap().path();
-        let Some((campaign, _)) = StepFile::parse(&path) else {
+        let Some((campaign, file)) = StepFile::parse(&path) else {
             continue;
         };
         let Content::Step(step) = read(&path).unwrap().content else {
@@ -100,7 +100,7 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             | StepPlay::AsSecondClass(_)
             | StepPlay::Points { .. }
             | StepPlay::OfCampaign { .. } => {}
-            StepPlay::Bot(bot) => by_bot.push((campaign, bot)),
+            StepPlay::Bot { bot, .. } => by_bot.push((campaign, file.side, bot)),
             StepPlay::ByHand(names) => by_hand.extend(names),
         }
     }
@@ -120,10 +120,14 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             }
             let file = path.file_name().unwrap();
             let file = Path::new("../missions").join(missions).join(file);
-            let times = by_bot
-                .iter()
-                .filter(|(of, bot)| of == campaign && *bot == file);
-            assert_eq!(times.count(), 1, "{campaign}: {}", bot.name);
+            for side in [Faction::Kurzick, Faction::Luxon] {
+                let times = by_bot.iter().filter(|(of, only, bot)| {
+                    of == campaign
+                        && *bot == file
+                        && only.is_none_or(|only| Faction::from(only) == side)
+                });
+                assert_eq!(times.count(), 1, "{campaign}: {}", bot.name);
+            }
             assert!(!by_hand.contains(&bot.name), "{} is by hand", bot.name);
         }
     }

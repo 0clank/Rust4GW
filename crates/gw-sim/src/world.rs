@@ -429,6 +429,7 @@ pub struct World {
     available_heroes: Vec<(HeroId, Character)>,
     /// Those that somebody had at the start, and those of the scenario. All others do nothing.
     known_skills: Vec<SimSkill>,
+    lacking: Vec<SkillId>,
     title: Option<TitleId>,
     /// What the player has on while a title is shown.
     food_effects: Vec<(SkillId, crate::fight::Stay)>,
@@ -506,6 +507,8 @@ pub struct World {
     /// The shrines of this map that are active, by their number.
     awake_shrines: Vec<usize>,
     defeated: bool,
+    /// The player fights as if it had level 20, see [`Map::lifts`].
+    is_lifted: bool,
     factions: Factions,
     /// Foes on this map that gave faction points.
     faction_kills: u32,
@@ -1018,6 +1021,7 @@ impl World {
             for_hire: Vec::new(),
             available_heroes: scenario.available,
             known_skills,
+            lacking: scenario.lacking,
             title: None,
             food_effects: scenario.food_effects,
             begins_with: scenario.begins_with,
@@ -1066,6 +1070,7 @@ impl World {
             revival_at: None,
             awake_shrines: Vec::new(),
             defeated: false,
+            is_lifted: false,
             factions: scenario.factions,
             faction_kills: 0,
             experience: scenario.experience,
@@ -1325,6 +1330,7 @@ impl World {
         self.falls_next.clear();
         self.is_blocked = false;
         self.defeated = false;
+        let was_lifted = std::mem::take(&mut self.is_lifted);
         self.killed = 0;
         self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
         self.show_marker();
@@ -1334,13 +1340,16 @@ impl World {
             self.send_surplus_away();
         }
 
-        if self.map.instance == Instance::Explorable {
+        if self.map.instance == Instance::Explorable || was_lifted {
             self.make_party_anew();
         }
 
         let id_of_player = self.id_of_member(0);
         let mut player = Unit::character(id_of_player, Role::Player, at, &self.character);
         player.agent.login_number = self.login_number;
+        if self.is_lifted {
+            player.agent.level = growth::HIGHEST;
+        }
         self.units.push(player);
         self.find_footing();
         for index in 0..self.hero_characters.len() {

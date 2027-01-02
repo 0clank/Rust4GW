@@ -5,7 +5,7 @@ use std::time::SystemTime;
 use gw_api::npc::{NpcFilter, find_npc, go_to_npc};
 use gw_api::trade::is_merchant_open;
 use gw_api::travel::{Districts, travel_to};
-use gw_core::{Error, MapId, Position, Result, Session};
+use gw_core::{Completion, Error, MapId, Position, Result, Session};
 use gw_data::maps;
 
 use crate::cinematics::wait_loaded;
@@ -21,6 +21,8 @@ pub enum TradeTown {
     /// It has no material traders that are known here.
     GreatTempleOfBalthazar,
     WizardsIsle,
+    /// The first town with all traders for a character of Cantha. The original does not have it.
+    KainengCenter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,7 @@ impl TradeTown {
             Self::EyeOfTheNorth => "EYE_OF_THE_NORTH",
             Self::GreatTempleOfBalthazar => "GREAT_TEMPLE_OF_BALTHAZAR",
             Self::WizardsIsle => "WIZARDS_ISLE",
+            Self::KainengCenter => "KAINENG_CENTER_DEFAULT",
         };
         let map = maps::by_name(name, SystemTime::now());
         map.ok_or_else(|| Error::Failed(format!("there is no map {name}")))
@@ -48,6 +51,20 @@ impl TradeTown {
         let map = wait_loaded(session)?.id;
         let mut towns = [Self::EyeOfTheNorth, Self::EmbarkBeach, Self::WizardsIsle].into_iter();
         Ok(towns.find(|town| town.map().is_ok_and(|other| other == map)))
+    }
+
+    /// This one, or Kaineng Center if the character can only travel there, as a new one in Cantha.
+    pub(crate) fn or_unlocked(self, session: &Session) -> Result<Self> {
+        let unlocked = match session.completion(Completion::Unlocked) {
+            Ok(unlocked) => unlocked,
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            Err(_) => return Ok(self),
+        };
+        let has = |town: Self| Ok::<_, Error>(unlocked.contains(town.map()?));
+        Ok(match !has(self)? && has(Self::KainengCenter)? {
+            true => Self::KainengCenter,
+            false => self,
+        })
     }
 
     // Utils.au3: NPCCoordinatesInTown
@@ -65,6 +82,10 @@ impl TradeTown {
             (Self::WizardsIsle, Merchant) => (3_550.0, 9_050.0),
             (Self::WizardsIsle, BasicMaterials) => (3_750.0, 10_000.0),
             (Self::WizardsIsle, RareMaterials) => (3_250.0, 9_950.0),
+            // Recorded: Natsuko, Yutake and Jiazhen Li, see the table `npc` of world/world.db
+            (Self::KainengCenter, Merchant) => (1_448.0, -2_024.0),
+            (Self::KainengCenter, BasicMaterials) => (1_592.0, -796.0),
+            (Self::KainengCenter, RareMaterials) => (1_495.0, -1_315.0),
         };
         Some(Position::new(x, y))
     }

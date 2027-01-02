@@ -65,6 +65,33 @@ fn were_hurt(sim: &Sim) -> bool {
     log.any(|entry| matches!(entry.what, Happened::Hurt { who: Who::Foe, .. }))
 }
 
+/// https://wiki.guildwars.com/wiki/Vizunah_Square: risen Afflicted "will not attack you and will generally try to flee"
+#[test]
+fn a_foe_that_only_flees_neither_attacks_nor_uses_its_skills() {
+    let spell = SimSkill::damage(185, 50).range(1_000.0);
+    let fights = |flees_below: f32| {
+        let foe = Foe::at(400.0, 0.0)
+            .fighter(fighter(20))
+            .skill(spell.clone());
+        let sim = start(field().foe(foe.health(5_000).flees_below(flees_below)));
+        wait(&sim, 20);
+        let mut log = sim.log().into_iter();
+        let hurt = log.any(|it| {
+            matches!(
+                it.what,
+                Happened::Hurt {
+                    who: Who::Party,
+                    ..
+                }
+            )
+        });
+        let foe = sim.world(|world| world.foes()[0].position.x);
+        (hurt, foe > 1_500.0)
+    };
+    assert_eq!(fights(0.0), (true, false));
+    assert_eq!(fights(2.0), (false, true));
+}
+
 #[test]
 fn a_guard_attacks_foes_that_come_near_and_goes_back_to_its_post() {
     let sim = start(field().ally(guard(1_500.0)).foe(foe(2_300.0).health(200)));

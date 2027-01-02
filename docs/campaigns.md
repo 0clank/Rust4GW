@@ -47,7 +47,12 @@ All names of maps, quests, skills and items are those of the bots, see [bot-form
 | `henchmen` | skills of henchmen whom the recordings do not show well enough. `[skill, from, to]` is only for these levels |
 | `prices` | of materials where nobody has recorded a trader |
 | `people` | who stands where, if nobody has recorded it |
-| `gates` | whoever brings the party to another map, and for which answer |
+| `gates` | whoever brings the party to another map, and for which answer. With `only_with` only while that quest is in the log |
+| `missions` | outposts whose mission has another map, such as the two of Vizunah Square |
+| `arrivals` | where the party stands on a map that nobody has recorded |
+| `heroes` | the skills and ranks of heroes when they join, at level 20 and without runes |
+| `volunteers` | who joins as a hero when the player talks to them, for which answer and from which level on |
+| `lifts` | maps with [Journey to the North](https://wiki.guildwars.com/wiki/Journey_to_the_North): a character below level 20 fights there as one of level 20 |
 | `objects` | what the player has to use for a quest |
 | `second_profession` | who gives it, for which answers, and after which quests |
 | `fighters` | those who fight at the side of the party for a quest |
@@ -65,5 +70,11 @@ after the other:
 | `{"bring": [model, n, name]}` | the player has so many of an item. Each foe with this in its name leaves one |
 | `{"fight": {…}}` | the foes that came when the party was near are dead, and whoever must live does. Without foes, when the party is near |
 | `{"play": {…}}` | a mission in the format of `world/missions` is won. For whatever `fight` cannot say |
+
+| `{"hero": name}` | at once: one of the `heroes` joins |
+| `{"begins": quest}` | at once: this quest is in the log from now on |
+| `"ends"` | at once: the quest is over, and nobody has a reward for it. Such a quest has no `to`, and one that only comes by itself no `from` |
+
+The account has all skills for the builds of the quick heroes, because other characters of it have played before.
 
 A test reads the file for both sides, so a wrong name is found at once.

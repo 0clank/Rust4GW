@@ -131,6 +131,10 @@ impl PartyPlan {
         Self { classes, ..self }
     }
 
+    pub fn is_of_campaign(&self) -> bool {
+        self.classes.is_some()
+    }
+
     pub fn classes(&self) -> Option<Arc<Classes>> {
         self.classes.clone()
     }
@@ -449,7 +453,11 @@ fn change_heroes(plans: &mut Vec<HeroPlan>, classes: &Classes, own: Option<&[Her
         let quick = QUICK_HEROES.iter().filter_map(|name| {
             let hero = gw_data::heroes::by_name(name)?.id;
             let is_planned = plans.iter().any(|plan| plan.heroes.contains(&hero));
-            (own.contains(&hero) && !is_planned).then(|| HeroPlan::new(hero))
+            (own.contains(&hero) && !is_planned).then(|| HeroPlan {
+                build: classes.build_of_hero(hero).cloned(),
+                build_is_optional: true,
+                ..HeroPlan::new(hero)
+            })
         });
         let quick: Vec<_> = quick.collect();
         plans.extend(quick);

@@ -261,6 +261,10 @@ impl World {
                 for what in &step.does {
                     self.carries_on(what);
                 }
+                // The quest has failed
+                if !self.is_playing() {
+                    return;
+                }
             }
         }
         self.refill();

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use gw_core::{AttributeId, Item, Profession};
+use gw_core::{AttributeId, Build, Item, Profession, SkillId};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
 use gw_record::world::{self, SeenBuild};
@@ -19,6 +19,10 @@ const HEALTH_OF_LEVEL: u32 = 20;
 // https://wiki.guildwars.com/wiki/Armor_rating
 const ARMOR_OF_LEVEL: i32 = 3;
 const LEVELS: u8 = 20;
+/// https://wiki.guildwars.com/wiki/Journey_to_the_North
+const WEAPON_WHEN_LIFTED: u32 = 12;
+const OTHER_WHEN_LIFTED: u32 = 9;
+const OTHERS_WHEN_LIFTED: usize = 3;
 /// Chest, legs, feet, hands and head, as a build has them.
 const PIECES: [&str; 5] = [
     "TYPE_CHEST_ARMOR",
@@ -71,22 +75,30 @@ fn name_of(attribute: AttributeId) -> Option<&'static str> {
 impl Loader<'_> {
     /// How somebody fights with the levels, ranks, skills and gear that it has.
     pub(super) fn fighter(&mut self, sheet: &Sheet) -> Answer<Character> {
-        let ranks = sheet.ranks.iter();
-        let ranks = ranks.filter_map(|(id, rank)| Some((name_of(*id)?.to_owned(), *rank)));
         let bar = sheet.skills.iter();
         let skills: Vec<u32> = bar.map(|it| it.map_or(0, |id| id.0)).collect();
+        let (level, ranks) = match sheet.is_lifted {
+            true => (LEVELS, self.lifted_ranks(sheet, &skills)?),
+            false => (sheet.level, sheet.ranks.clone()),
+        };
+        let ranks = ranks.iter();
+        let ranks = ranks.filter_map(|(id, rank)| Some((name_of(*id)?.to_owned(), *rank)));
         let build = SeenBuild {
             is_hero: sheet.hero.is_some(),
             skills,
             ranks: ranks.collect(),
-            ..self.of_level(sheet.level, sheet.primary)
+            ..self.of_level(level, sheet.primary)
         };
         let build = match sheet.hero {
             Some(_) => self.armed(build),
             None => {
                 let armor = PIECES.map(|piece| {
                     let item = sheet.worn.iter().find(|item| is(item, piece));
-                    item.map_or(0, |item| gw_api::item_stats::armor(item) as i32)
+                    let has = item.map_or(0, |item| gw_api::item_stats::armor(item) as i32);
+                    match sheet.is_lifted {
+                        true => armor_of_character(sheet.primary),
+                        false => has,
+                    }
                 });
                 let weapons = sheet
                     .worn
@@ -106,6 +118,60 @@ impl Loader<'_> {
             ..build
         };
         Ok(self.character(&build, &[])?.level(sheet.level))
+    }
+
+    /// The ranks of a player whom Eye of the North treats as one of level 20: 12 for the weapon and 9 for the primary attribute and two
+    /// more that it uses, or three more if it has no rank in that of the weapon.
+    // https://wiki.guildwars.com/wiki/Journey_to_the_North
+    fn lifted_ranks(&mut self, sheet: &Sheet, bar: &[u32]) -> Answer<Vec<(AttributeId, u32)>> {
+        self.learn(bar)?;
+        let own = [sheet.primary, sheet.secondary].into_iter().flatten();
+        let own: Vec<AttributeId> = own.flat_map(Profession::attributes).collect();
+        let wields = sheet.worn.iter().find_map(gw_api::item_stats::attribute);
+        let wields = wields.filter(|it| own.contains(it));
+        let mut ranks: Vec<_> = wields
+            .map(|it| (it, WEAPON_WHEN_LIFTED))
+            .into_iter()
+            .collect();
+        let most = ranks.len() + OTHERS_WHEN_LIFTED + usize::from(wields.is_none());
+        let used = bar.iter().filter_map(|id| {
+            let name = self.skills.get(id)?.attribute.as_deref()?;
+            skills::attribute(name).map(|id| AttributeId(id.0))
+        });
+        let primary = sheet.primary.map(Profession::primary_attribute);
+        for attribute in primary.into_iter().chain(used) {
+            let is_new = ranks.iter().all(|(known, _)| *known != attribute);
+            if is_new && own.contains(&attribute) && ranks.len() < most {
+                ranks.push((attribute, OTHER_WHEN_LIFTED));
+            }
+        }
+        Ok(ranks)
+    }
+
+    /// Somebody who joins as a hero, at the highest level and with the weapon that fits.
+    pub(super) fn hero(
+        &mut self,
+        profession: Profession,
+        bar: &[SkillId],
+        ranks: &BTreeMap<String, u32>,
+    ) -> Answer<Character> {
+        let skills: Vec<u32> = bar.iter().map(|id| id.0).collect();
+        self.learn(&skills)?;
+        let build = SeenBuild {
+            is_hero: true,
+            skills,
+            ranks: ranks.clone(),
+            ..self.of_level(LEVELS, Some(profession))
+        };
+        let build = self.armed(build);
+        let character = self.character(&build, &[])?.level(LEVELS);
+        Ok(character.professions(profession, None))
+    }
+
+    /// Somebody with a build, whose skills others can load too.
+    pub(super) fn owner_of(&mut self, build: &Build) -> Answer<Character> {
+        let bar: Vec<SkillId> = build.skills.into_iter().flatten().collect();
+        self.hero(build.primary, &bar, &BTreeMap::new())
     }
 
     /// Somebody who can be hired, at the level that it has there. `own` are its skills if the database does not have them.

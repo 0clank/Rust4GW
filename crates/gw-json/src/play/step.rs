@@ -266,21 +266,24 @@ impl<'a> StepPlayer<'a> {
     }
 
     /// The player can be in the area of a later action because the step before ended there. A step that takes quests first has only come
-    /// that far if one of those that it is about from there on is in the log.
+    /// that far if one of those that it is about from there on is in the log, or one that it has taken if nobody is asked about one later.
     // Not in CampaignStoryBegin
     fn has_begun(&self, actions: &[Action], index: usize) -> Result<bool> {
         let (before, rest) = actions.split_at(index);
-        let mut taken = before.iter().flat_map(quests_in);
-        if !taken.any(|(_, what)| what == QuestStep::Take) {
+        let taken = before.iter().flat_map(quests_in);
+        let taken: Vec<_> = taken.filter(|(_, what)| *what == QuestStep::Take).collect();
+        if taken.is_empty() {
             return Ok(true);
         }
-        let mut quests = rest.iter().flat_map(quests_in).peekable();
-        if quests.peek().is_none() {
-            return Ok(true);
+        let mut quests: Vec<_> = rest.iter().flat_map(quests_in).collect();
+        if quests.is_empty() {
+            quests = taken;
         }
         let session = self.stage.session;
         let log = self.stage.read("the quest log", || session.quest_log())?;
-        Ok(quests.any(|(id, _)| log.iter().any(|it| it.id == id)))
+        Ok(quests
+            .iter()
+            .any(|(id, _)| log.iter().any(|it| it.id == *id)))
     }
 
     /// Waits to be revived first. False if the player ends up somewhere else, or stays dead.
