@@ -26,7 +26,7 @@ pub struct Purchase {
 
 /// So many pieces cost one price.
 // GWA2.au3: SellItemToTrader, BoneBuyer.au3: $BONE_BUYER_BATCH_SIZE
-const BATCH: u32 = 10;
+pub(crate) const BATCH: u32 = 10;
 /// More than ten pieces of any basic material cost.
 const LITTLE: u32 = 10_000;
 
@@ -139,7 +139,7 @@ fn buy_batches(
     Ok(())
 }
 
-fn purse(session: &Session) -> Result<Gold> {
+pub(crate) fn purse(session: &Session) -> Result<Gold> {
     let mut gold = Gold::default();
     session.wait_until("reading the gold", READ_LIMIT, LOOK_AGAIN, || {
         gold = session.gold()?;
@@ -203,7 +203,7 @@ pub fn take_from_storage(session: &Session, material: ModelId, amount: u32) -> R
 }
 
 /// The next price is compared with the gold that is left, so that has to be right.
-fn wait_until_paid(session: &Session, left: u32) -> Result<()> {
+pub(crate) fn wait_until_paid(session: &Session, left: u32) -> Result<()> {
     let is_paid = || Ok(session.gold()?.carried <= left);
     match session.wait_until("paying", PAY_LIMIT, LOOK_AGAIN, is_paid) {
         Err(Error::Timeout { .. }) => Ok(()),
@@ -214,7 +214,7 @@ fn wait_until_paid(session: &Session, left: u32) -> Result<()> {
 /// Takes gold for the next purchases out of the storage chest if the character has little left. It cannot hold as much as
 /// some purchases cost. Gives how much it has then.
 // BoneBuyer.au3: BoneBuyerFarm does it only once, at the beginning
-fn fill_purse(session: &Session, own: u32, left_to_spend: u32) -> Result<u32> {
+pub(crate) fn fill_purse(session: &Session, own: u32, left_to_spend: u32) -> Result<u32> {
     let Gold { carried, stored } = purse(session)?;
     let full = own.saturating_add(left_to_spend).min(Gold::MOST_CARRIED);
     if stored == 0 || carried >= full.min(own.saturating_add(LITTLE)) {
@@ -225,7 +225,7 @@ fn fill_purse(session: &Session, own: u32, left_to_spend: u32) -> Result<u32> {
 }
 
 /// So that the character has as much as before, or less if it has paid with its own.
-fn put_back(session: &Session, own: u32) -> Result<()> {
+pub(crate) fn put_back(session: &Session, own: u32) -> Result<()> {
     let rest = purse(session)?.carried.saturating_sub(own);
     if rest > 0 {
         deposit_gold(session, Some(rest))?;

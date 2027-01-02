@@ -19,6 +19,7 @@
 pub mod buying;
 pub mod cinematics;
 pub mod combat;
+pub mod crafting;
 pub mod farm;
 pub mod inventory_rules;
 pub mod inventory_run;
@@ -41,6 +42,7 @@ mod worth;
 
 pub use buying::{Purchase, buy_material, take_from_storage};
 pub use combat::{FightOptions, kill_foes, spread_heroes};
+pub use crafting::{Crafted, Offer, Order, Recipe, craft_cheapest};
 pub use inventory_rules::{InventoryRules, Permitted};
 pub use inventory_run::{
     Clearing, InventoryOptions, manage_before_run, manage_mid_run, needs_kits, plan,
