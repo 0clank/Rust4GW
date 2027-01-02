@@ -14,7 +14,7 @@ use gw_core::*;
 use gw_json::classes::Classes;
 use gw_json::teams::Teams;
 use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
-use gw_sim::quest::{Person, Reward, Task};
+use gw_sim::quest::{Part, Person, Reward, Task};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_CAVALON, ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
@@ -341,6 +341,20 @@ fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
     }
 }
 
+/// Somebody who had to live is dead: the player lives, but nothing goes on there.
+#[test]
+fn a_lost_mission_is_begun_anew_from_its_outpost() {
+    let here = r#"{"do": "route", "here": "MOUNT_QINKAI", "points": [[1500, 500]]}"#;
+    let wait = r#"{"do": "wait", "seconds": 60}"#;
+    let folder = Folder::new("lost-mission", &[])
+        .and("0001_EotN_All_Mission", BY_BOT)
+        .and_mission(&[EXIT, here, wait]);
+    let sim = scenario(field()).start();
+    sim.world(|world| world.after(ms(50_000), |world| world.defeat_party()));
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 2);
+}
+
 #[test]
 fn a_talk_that_the_quest_needs_ends_the_campaign_when_nothing_works() {
     let talk = r#"{"do": "talk", "note": "Take it", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
@@ -521,6 +535,39 @@ fn begins_with_the_action_for_the_area_where_the_player_is() {
     let played = play(&folder.bot(), &sim);
     assert_eq!(played.result, Ok(()));
     assert_eq!(played.numbers(), [2, 3]);
+}
+
+/// The marker of a quest leads through the gate that the step would open next.
+#[test]
+fn a_quest_that_has_led_to_the_next_map_already_is_gone_on_with_there() {
+    // GWA2_ID_Quests.au3: ID_QUEST_JOURNEY_TO_THE_MASTER
+    let quest = QuestId(341);
+    let person = |map| Person {
+        map,
+        name: "Togo".to_owned(),
+    };
+    let task = Task {
+        id: quest,
+        name: "Journey to the Master".to_owned(),
+        from: person(GATE),
+        needs: vec![],
+        teaches: vec![],
+        parts: vec![(Part::Reach(TOWN), vec![(FIELD, at(2_900.0, 500.0))])],
+        to: (person(TOWN), vec![(TOWN, at(1_000.0, 900.0))]),
+        gives: Reward::default(),
+    };
+    let follow = r#"{"do": "quest", "quest": "JOURNEY_TO_THE_MASTER", "seconds": 300}"#;
+    let folder = Folder::new(
+        "gate",
+        &[("0001_Factions_All_First", &[EXIT, follow, BACK, ROUTE])],
+    );
+    let sim = scenario(field()).quest(task).start();
+    sim.world(|world| world.begin_quest(quest));
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(
+        (played.result.clone(), played.numbers()),
+        (Ok(()), vec![1, 2, 4])
+    );
 }
 
 /// The step before ended in the area where this one ends as well.
@@ -822,27 +869,56 @@ fn henchmen_take_the_places_that_heroes_leave_open() {
     let mission = Folder::new("henchmen-bot", &[])
         .and("0001_EotN_All_First", BY_BOT)
         .and_mission(&[EXIT]);
-    for folder in [steps, mission] {
+    // Nobody is a Ritualist here, who would come before both. A spellcaster needs somebody in front, and a warrior stands there itself
+    for (folder, player, second) in [
+        (&steps, Profession::Mesmer, Profession::Warrior),
+        (&mission, Profession::Mesmer, Profession::Warrior),
+        (&steps, Profession::Warrior, Profession::Elementalist),
+    ] {
         let gate = gate()
             .party_limit(4)
+            .henchman("Cynn", one(Profession::Elementalist))
             .henchman("Lukas", one(Profession::Warrior))
-            .henchman("Mhenlo", one(Profession::Monk))
-            .henchman("Cynn", one(Profession::Elementalist));
+            .henchman("Mhenlo", one(Profession::Monk));
         let norgu = HeroId(1);
         let sim = Scenario::new(gate)
             .map(town())
             .map(field())
-            .player(one(Profession::Mesmer))
+            .player(one(player))
             .hero(norgu, one(Profession::Mesmer))
             .start();
         assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
         let party = sim.party().unwrap();
         // The hero that was there already stays
         assert_eq!(party.heroes.len(), 1);
-        // Nobody is a Ritualist here, who would come before the Elementalist
         let is_there = |one| party.henchmen.iter().any(|it| it.profession == Some(one));
         assert_eq!(party.henchmen.len(), 2);
-        assert!(is_there(Profession::Monk) && is_there(Profession::Elementalist));
+        assert!(is_there(Profession::Monk) && is_there(second), "{player:?}");
+    }
+}
+
+/// Each try gives experience, and a party with henchmen of a low level loses more often.
+#[test]
+fn a_mission_gets_more_tries_while_the_character_grows() {
+    let wait = r#"{"do": "wait", "seconds": 60}"#;
+    let folder = Folder::new("tries", &[])
+        .and("0001_EotN_All_Mission", BY_BOT)
+        .and_mission(&[EXIT, wait]);
+    for (level, tries) in [(8, 8), (20, 3)] {
+        let player = Character::new()
+            .professions(Profession::Mesmer, None)
+            .level(level);
+        let sim = Scenario::new(gate()).map(town()).map(field());
+        let sim = sim.player(player).start();
+        for time in 1..1_000 {
+            sim.world(|world| {
+                // It means nothing in a town
+                world.after(ms(time * 5_000), |world| world.defeat_party());
+            });
+        }
+        let played = play(&folder.bot(), &sim);
+        assert!(played.error().contains("lost"), "{}", played.error());
+        assert_eq!(arrivals(&sim, FIELD).len(), tries);
     }
 }
 
@@ -976,6 +1052,19 @@ fn an_item_that_does_not_drop_fails_the_step_but_not_a_way() {
     assert_eq!(sim.world(|world| world.carried(KEY)), 3);
     assert!(played.error().contains("action 3 (loot)"));
     assert_eq!(played.warnings_with("action 2"), 0);
+}
+
+#[test]
+fn a_way_takes_all_items_of_the_kind_that_a_quest_asks_for() {
+    let way = r#"{"do": "route", "points": [[1500, 500], [2100, 500]], "loot": 123}"#;
+    let folder = Folder::new("loot-all", &[("0001_EotN_All_First", &[EXIT, way])]);
+    let fallen = |field: Map, x| field.item(at(x, 500.0), Stuff::new(KEY));
+    let field = [2_000.0, 2_100.0, 2_200.0]
+        .into_iter()
+        .fold(field(), fallen);
+    let sim = scenario(field).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.world(|world| world.carried(KEY)), 3);
 }
 
 #[test]

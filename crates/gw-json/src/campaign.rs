@@ -22,6 +22,7 @@ use crate::format::{
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
 use crate::play::stage::Supplies;
+use crate::play::stage::is_growing;
 use crate::play::step::{ATTEMPTS, Played, StepPlayer};
 use crate::play::{JsonBot, READ_LIMIT, read};
 use crate::progress::{self, Progress, ProgressFile};
@@ -453,7 +454,11 @@ fn play_bot(player: &mut StepPlayer, bot: &JsonBot) -> Result<()> {
     })
 }
 
-/// Plays a bot with as many tries as a written step, and leaves the player where it ends. `before` comes before each try.
+/// A character below level 20 keeps the experience of a mission that it has lost, and with henchmen of a low level it loses some of them: in
+/// the simulation, a spellcaster of level 8 won 39% of 54 attempts at Zen Daijun.
+const ATTEMPTS_WHILE_GROWING: u32 = 8;
+
+/// Plays a bot with as many tries as a written step, or more while the character grows, and leaves the player where it ends. `before` comes before each try.
 pub(crate) fn play_with_tries(
     session: &Session,
     bot: &JsonBot,
@@ -468,12 +473,16 @@ pub(crate) fn play_with_tries(
             }
             Err(error) => error,
         };
-        if attempt == ATTEMPTS {
+        let most = match is_growing(session) {
+            Ok(true) => ATTEMPTS_WHILE_GROWING,
+            _ => ATTEMPTS,
+        };
+        if attempt >= most {
             return Err(error);
         }
         attempt += 1;
         session.warn(format!(
-            "{error}. Starting the step over ({attempt}/{ATTEMPTS})"
+            "{error}. Starting the step over ({attempt}/{most})"
         ));
         if wait_loaded(session)?.instance == Instance::Explorable {
             call_all_back(session)?;

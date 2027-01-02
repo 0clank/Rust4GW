@@ -60,6 +60,7 @@
 					{
 						"type": "TYPE_STAFF",
 						"attribute": "Healing Prayers",
+						"needs": "Divine Favor",
 						"worth": 8,
 						"materials": {"PILE_OF_GLITTERING_DUST": 1, "WOOD_PLANK": 4}
 					}
@@ -83,6 +84,81 @@
 				"Elementalist": [{"type": "TYPE_STAFF", "attribute": "Fire Magic", "worth": 8, "materials": {"IRON_INGOT": 4}}],
 				"Assassin": [{"type": "TYPE_DAGGER", "attribute": "Dagger Mastery", "worth": 6, "materials": {"IRON_INGOT": 5}}],
 				"Ritualist": [{"type": "TYPE_STAFF", "attribute": "Channeling Magic", "worth": 8, "materials": {"IRON_INGOT": 1, "WOOD_PLANK": 3}}]
+			}
+		}
+	},
+	{
+		"town": "SEITUNG_HARBOR",
+		"basic": [17520, 13805],
+		"rare": [17709, 13868],
+		"armor": {
+			"Warrior": [{"crafter": "Lain", "at": [20508, 9497], "gold": 200, "armor": 65, "materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 6]}}],
+			"Ranger": [{"crafter": "Lain", "at": [20508, 9497], "gold": 200, "armor": 55, "materials": {"TANNED_HIDE_SQUARE": [18, 12, 6, 6, 6]}}],
+			"Monk": [
+				{
+					"crafter": "Lain",
+					"at": [20508, 9497],
+					"gold": 200,
+					"armor": 45,
+					"materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 6]}
+				}
+			],
+			"Necromancer": [
+				{
+					"crafter": "Lain",
+					"at": [20508, 9497],
+					"gold": 200,
+					"armor": 45,
+					"materials": {"TANNED_HIDE_SQUARE": [18, 12, 6, 6, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 6]}
+				}
+			],
+			"Mesmer": [{"crafter": "Lain", "at": [20508, 9497], "gold": 200, "armor": 45, "materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 6]}}],
+			"Elementalist": [
+				{
+					"crafter": "Lain",
+					"at": [20508, 9497],
+					"gold": 200,
+					"armor": 45,
+					"materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 6]}
+				}
+			],
+			"Assassin": [{"crafter": "Lain", "at": [20508, 9497], "gold": 200, "armor": 55, "materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 6]}}],
+			"Ritualist": [{"crafter": "Lain", "at": [20508, 9497], "gold": 200, "armor": 45, "materials": {"BOLT_OF_CLOTH": [18, 12, 6, 6, 6]}}]
+		},
+		"weapons": {
+			"crafter": "Hai Jeling",
+			"at": [19621, 9512],
+			"gold": 750,
+			"needs": 7,
+			"of": {
+				"Warrior": [
+					{"type": "TYPE_SWORD", "attribute": "Swordsmanship", "worth": 17, "materials": {"IRON_INGOT": 10, "STEEL_INGOT": 1}},
+					{"type": "TYPE_SHIELD", "attribute": "Strength", "worth": 13, "materials": {"IRON_INGOT": 9, "STEEL_INGOT": 2}}
+				],
+				"Ranger": [{"type": "TYPE_BOW", "attribute": "Marksmanship", "worth": 22, "materials": {"FEATHER": 5, "WOOD_PLANK": 15}}],
+				"Monk": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Healing Prayers",
+						"needs": "Divine Favor",
+						"worth": 17,
+						"materials": {"PILE_OF_GLITTERING_DUST": 6, "WOOD_PLANK": 10}
+					}
+				],
+				"Necromancer": [
+					{"type": "TYPE_STAFF", "attribute": "Death Magic", "worth": 17, "materials": {"BONE": 9, "PILE_OF_GLITTERING_DUST": 6}}
+				],
+				"Mesmer": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Domination Magic",
+						"worth": 17,
+						"materials": {"PILE_OF_GLITTERING_DUST": 6, "WOOD_PLANK": 10}
+					}
+				],
+				"Elementalist": [{"type": "TYPE_STAFF", "attribute": "Fire Magic", "worth": 17, "materials": {"IRON_INGOT": 9, "SCALE": 3}}],
+				"Assassin": [{"type": "TYPE_DAGGER", "attribute": "Dagger Mastery", "worth": 13, "materials": {"IRON_INGOT": 10, "STEEL_INGOT": 1}}],
+				"Ritualist": [{"type": "TYPE_STAFF", "attribute": "Channeling Magic", "worth": 17, "materials": {"IRON_INGOT": 3, "WOOD_PLANK": 9}}]
 			}
 		}
 	},
@@ -239,6 +315,7 @@
 					{
 						"type": "TYPE_STAFF",
 						"attribute": "Healing Prayers",
+						"needs": "Divine Favor",
 						"worth": 22,
 						"materials": {"PILE_OF_GLITTERING_DUST": 6, "WOOD_PLANK": 40}
 					}

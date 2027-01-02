@@ -190,6 +190,9 @@ impl<'a> StepPlayer<'a> {
                     Error::Failed(format!("the player was sent back to {}", map_name(now.id)))
                 })?;
                 result = Ok(());
+            } else if has_left && matches!(action.kind, ActionKind::Quest { .. }) {
+                // The quest also took the player through the next gate of the step
+                index = next_arrival(&step.actions, index, now.id).unwrap_or(index);
             }
             if let Err(error) = &result
                 && decides

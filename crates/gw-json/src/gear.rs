@@ -167,9 +167,11 @@ mod tests {
     use super::*;
     use crate::classes::Classes;
 
-    // GWA2_ID_Maps.au3: ID_SHING_JEA_MONASTERY, its version at the Dragon Festival, ID_KAINENG_CENTER and ID_MARKETPLACE
+    // GWA2_ID_Maps.au3: ID_SHING_JEA_MONASTERY, its version at the Dragon Festival, ID_SEITUNG_HARBOR,
+    // ID_KAINENG_CENTER and ID_MARKETPLACE
     const SHING_JEA: MapId = MapId(242);
     const DRAGON_FESTIVAL: MapId = MapId(815);
+    const SEITUNG: MapId = MapId(250);
     const KAINENG: MapId = MapId(194);
     const MARKETPLACE: MapId = MapId(303);
 
@@ -220,12 +222,18 @@ mod tests {
         assert_eq!(total(first, "TANNED_HIDE_SQUARE"), 7);
         assert_eq!(total(first, "PILE_OF_GLITTERING_DUST"), 1);
         assert!(first.recipes.iter().all(|recipe| recipe.gold == 20));
+        // https://wiki.guildwars.com/wiki/Necromancer_Shing_Jea_armor
+        let better = &sets(SEITUNG, Profession::Necromancer)[0];
+        assert_eq!(total(better, "TANNED_HIDE_SQUARE"), 42);
+        assert_eq!(total(better, "PILE_OF_GLITTERING_DUST"), 6);
+        let is_as_told = |recipe: &Recipe| (recipe.gold, recipe.worth) == (200, 45);
+        assert!(better.recipes.iter().all(is_as_told));
     }
 
     /// Each name in the file is right: a wrong one leaves something out.
     #[test]
-    fn every_class_gets_a_whole_set_and_weapons_in_both_towns() {
-        for map in [SHING_JEA, KAINENG] {
+    fn every_class_gets_a_whole_set_and_weapons_in_each_town() {
+        for map in [SHING_JEA, SEITUNG, KAINENG] {
             let town = town(map).unwrap();
             for class in CLASSES {
                 let main = Classes::default().main_attribute(class);
@@ -240,7 +248,7 @@ mod tests {
                 }
                 // At level 20 each can use its weapon. A warrior never has the strength for the shield of Kaineng Center
                 let weapons = town.weapons(class, &build(class, 20)).recipes;
-                let has_shield = class == Profession::Warrior && map == SHING_JEA;
+                let has_shield = class == Profession::Warrior && map != KAINENG;
                 let count = if has_shield { 2 } else { 1 };
                 assert_eq!(weapons.len(), count, "{class:?} in {map}");
             }

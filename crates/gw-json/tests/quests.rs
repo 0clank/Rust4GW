@@ -184,6 +184,24 @@ fn a_party_that_was_wiped_and_sent_to_town_goes_back_to_the_marker() {
     assert!(sim.commands().iter().any(goes_there));
 }
 
+/// The reward can be had already, but the party comes back from town: nobody whose name could be read is in sight.
+#[test]
+fn who_is_known_by_name_is_found_at_the_marker() {
+    let place = at(9_000.0, 0.0);
+    let su = Npc::at(place.x + 200.0, place.y)
+        .name("Su")
+        .answer(REWARD, |world| world.end_quest(QUEST));
+    let sim = Scenario::new(gate()).map(field().npc(su)).start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, FIELD, place);
+        world.finish_quest(QUEST);
+    });
+    let talk = r#"{"do": "talk", "marker": "LOST_TREASURE_OF_KING_HUNDAR", "name": "Su", "dialogs": [{"reward": "LOST_TREASURE_OF_KING_HUNDAR"}]}"#;
+    assert_eq!(play(&bot(&[EXIT, talk]), &sim).result, Ok(()));
+    assert_eq!(sim.world(|world| world.quests()), []);
+}
+
 /// Nobody has recorded which of the exits leads to the map of the quest.
 #[test]
 fn an_exit_can_be_the_one_that_the_game_points_to() {
@@ -211,6 +229,26 @@ fn a_quest_that_does_not_go_on_or_is_not_there_is_an_error() {
         };
         assert!(played.error().contains(why), "{}", played.error());
     }
+}
+
+/// Whoever had to live for it is dead, so nobody there has anything more to say.
+#[test]
+fn a_quest_that_has_come_to_nothing_is_not_waited_for() {
+    let place = at(2_000.0, 0.0);
+    let silent = Npc::at(place.x + 100.0, place.y);
+    let sim = Scenario::new(gate()).map(field().npc(silent)).start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, FIELD, place);
+    });
+    let quest = r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 1800}"#;
+    let played = play(&bot(&[EXIT, quest]), &sim);
+    assert!(
+        played.error().contains("does not go on"),
+        "{}",
+        played.error()
+    );
+    assert!(sim.now() < ms(600_000), "{:?}", sim.now());
 }
 
 #[test]

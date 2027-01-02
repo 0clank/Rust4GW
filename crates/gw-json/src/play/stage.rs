@@ -17,6 +17,17 @@ use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
 use crate::setup::{KnownFoes, keep_up, keep_up_always};
 
+/// From then on a character only gets skill points.
+// https://wiki.guildwars.com/wiki/Level
+const HIGHEST_LEVEL: u8 = 20;
+
+/// Whether the character is still below the highest level, and so most likely its party too.
+pub(crate) fn is_growing(session: &Session) -> Result<bool> {
+    let level = || Ok(session.player()?.level);
+    let level = read(session, "the level of the player", READ_LIMIT, level)?;
+    Ok((1..HIGHEST_LEVEL).contains(&level))
+}
+
 pub(crate) fn has_left() -> Error {
     let why =
         "the player was not on the map any more, or came to it again, before the search was over";
@@ -123,6 +134,9 @@ impl<'a> Stage<'a> {
                 if self.step.is_some() {
                     walker.go_around_known_foes();
                 }
+            }
+            if (self.step.is_some() || self.is_story) && is_growing(self.session)? {
+                walker.be_careful();
             }
             if let Some(looter) = self.looter.take() {
                 walker.set_looter(looter);

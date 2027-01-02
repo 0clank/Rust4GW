@@ -1,10 +1,11 @@
 {
 	"format": "BotsHub campaign step",
 	"version": 1,
-	"name": "Learn Skills in Seitung Harbor",
+	"name": "Skills and Gear in Seitung Harbor",
 	"note": "Masaharu teaches what the build of the character needs, for a skill point and its own gold",
 	"start": "SEITUNG_HARBOR",
 	"actions": [
-		{"do": "learn", "note": "Learn skills from Masaharu", "at": [18525, 11462], "optional": true}
+		{"do": "learn", "note": "Learn skills from Masaharu", "at": [18525, 11462], "optional": true},
+		{"do": "craft", "note": "Have better armor and weapons crafted", "optional": true}
 	]
 }

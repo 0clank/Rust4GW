@@ -20,6 +20,12 @@ const THERE: f32 = 400.0;
 const QUIET: Duration = Duration::from_secs(8);
 /// As long as it stays in one place at a time before it looks at the marker again.
 const STAY: Duration = Duration::from_secs(60);
+/// So long in one place without a fight or a new marker, and nothing comes of it any more: whoever had to live is dead, or foes are stuck
+/// somewhere. It begins anew when the party comes back to the map.
+// https://wiki.guildwars.com/wiki/To_Zen_Daijun, https://wiki.guildwars.com/wiki/To_the_Rescue_(Factions_quest)
+const NOTHING_HAPPENS: Duration = Duration::from_secs(4 * 60);
+/// Waiting for foes took so much longer than [`QUIET`] that there were some.
+const FOUGHT: Duration = Duration::from_secs(5);
 /// The quest is given up when the party is wiped once more.
 const WIPES_ALLOWED: u32 = 3;
 /// Whoever is this close to the marker is the one that it stands for.
@@ -81,6 +87,8 @@ impl Stage<'_> {
         let mut closed: Option<Position> = None;
         // Who was asked, and when
         let mut asked: HashMap<AgentId, Duration> = HashMap::new();
+        // Where the game points to, and since when nothing has happened
+        let mut idle: (Option<Position>, Duration) = (None, start);
         loop {
             let name = name_of(quest);
             let Some(now) = find_quest(session, quest)? else {
@@ -98,6 +106,9 @@ impl Stage<'_> {
                 )));
             }
             let marker = quest_marker(session, quest)?;
+            if marker != idle.0 {
+                idle = (marker, session.now());
+            }
             let me = self.read("the player", || Ok(session.player()?.position))?;
             let ended = match marker {
                 Some(at) if at.distance_to(me) > THERE && closed != Some(at) => {
@@ -109,6 +120,10 @@ impl Stage<'_> {
                         // As near as the ground permits
                         Ok(Ended::Done | Ended::TimeLimit) | Err(Error::Failed(_)) => {
                             closed = Some(at);
+                            let now = self.read("the player", || Ok(session.player()?.position))?;
+                            if now.distance_to(me) > THERE {
+                                idle.1 = session.now();
+                            }
                             Ended::Done
                         }
                         result => result?,
@@ -116,7 +131,18 @@ impl Stage<'_> {
                 }
                 _ => {
                     closed = None;
-                    self.act_at_marker(quest, marker, radius, left.min(STAY), &mut asked, fight)?
+                    let limit = left.min(STAY);
+                    let (ended, has_fought) =
+                        self.act_at_marker(quest, marker, radius, limit, &mut asked, fight)?;
+                    let now = session.now();
+                    if has_fought {
+                        idle.1 = now;
+                    } else if now.saturating_sub(idle.1) > NOTHING_HAPPENS {
+                        return Err(Error::Failed(format!(
+                            "{name} does not go on: nothing happens where the game points to"
+                        )));
+                    }
+                    ended
                 }
             };
             let is_wiped = ended == Ended::PartyWiped || self.was_wiped();
@@ -134,13 +160,14 @@ impl Stage<'_> {
                 self.forget_map();
                 self.remember_outpost()?;
                 (closed, asked) = (None, HashMap::new());
+                idle.1 = session.now();
                 // Until the player is revived, at a shrine or in the last town
                 let _ = self.walker()?.wait(session, Duration::ZERO)?;
             }
         }
     }
 
-    /// The player is at the marker, or there is none.
+    /// The player is at the marker, or there is none. Also tells whether there were foes.
     fn act_at_marker(
         &mut self,
         quest: QuestId,
@@ -149,7 +176,7 @@ impl Stage<'_> {
         limit: Duration,
         asked: &mut HashMap<AgentId, Duration>,
         fight: &Fight,
-    ) -> Result<Ended> {
+    ) -> Result<(Ended, bool)> {
         let session = self.session;
         if let Some(at) = marker {
             let now = session.now();
@@ -175,7 +202,7 @@ impl Stage<'_> {
                     find_limit: Duration::ZERO,
                 };
                 match self.walker_for(fight)?.talk(session, &talk) {
-                    Ok(Talked::MapChanged) => return Ok(Ended::MapChanged),
+                    Ok(Talked::MapChanged) => return Ok((Ended::MapChanged, false)),
                     Ok(Talked::Done | Talked::InVain) | Err(Error::Failed(_)) => {}
                     Err(error) => return Err(error),
                 }
@@ -183,10 +210,10 @@ impl Stage<'_> {
                 let walker = self.walker_for(fight)?;
                 if walker.has_exit_at(at) {
                     match walker.exit_anywhere(session, at) {
-                        Ok(Ended::Done) => return Ok(Ended::MapChanged),
+                        Ok(Ended::Done) => return Ok((Ended::MapChanged, false)),
                         // Somebody has to open it first
                         Err(Error::Failed(why)) => session.warn(why),
-                        result => return result,
+                        result => return result.map(|ended| (ended, false)),
                     }
                 }
             }
@@ -201,6 +228,9 @@ impl Stage<'_> {
             until: None,
             limit,
         };
-        self.walker_for(fight)?.hold(session, &hold)
+        let before = session.now();
+        let ended = self.walker_for(fight)?.hold(session, &hold)?;
+        let took = session.now().saturating_sub(before);
+        Ok((ended, took > QUIET + FOUGHT))
     }
 }

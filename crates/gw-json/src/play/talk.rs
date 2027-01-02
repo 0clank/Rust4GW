@@ -13,7 +13,7 @@ use gw_core::{
 use gw_data::connections;
 use gw_data::maps::without_festival;
 use gw_engine::talk::offer_text;
-use gw_engine::{Ended, Talk, Talked};
+use gw_engine::{Ended, GoOptions, Talk, Talked};
 
 use super::stage::{Stage, TalkKey};
 use super::{map_name, step_name};
@@ -25,6 +25,9 @@ const FIND_LIMIT: Duration = Duration::from_secs(20);
 const FIND_LIMIT_OPTIONAL: Duration = Duration::from_secs(5);
 /// Between two looks at the names of those in sight.
 const NAME_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Whoever is this near is in sight for sure.
+const IN_SIGHT: f32 = 2_500.0;
 
 impl Stage<'_> {
     /// Talks to an NPC. In a campaign step and in a mission of the story the quest goes on with it, so there more is tried before it
@@ -55,6 +58,10 @@ impl Stage<'_> {
         {
             session.info("The quest log shows that this talk is not needed");
             return Ok(Ended::Done);
+        }
+        match self.come_into_sight(action)? {
+            Ended::Done => {}
+            ended => return Ok(ended),
         }
         let Some(talk) = self.talk_of(action)? else {
             return Err(Error::Failed("this is not a talk".into()));
@@ -203,6 +210,29 @@ impl Stage<'_> {
             at: at.map(|at| (at.x.to_bits(), at.y.to_bits())),
             dialogs: dialogs.clone(),
         }))
+    }
+
+    /// Names can only be read of those in sight, so whoever is known by name and place is walked to first. It matters when a step is
+    /// played again from the beginning of the map.
+    fn come_into_sight(&mut self, action: &Action) -> Result<Ended> {
+        let session = self.session;
+        let ActionKind::Talk {
+            at: Some(at),
+            name: Some(_),
+            ..
+        } = &action.kind
+        else {
+            return Ok(Ended::Done);
+        };
+        let me = self.read("the player", || Ok(session.player()?.position))?;
+        if at.distance_to(me) < IN_SIGHT {
+            return Ok(Ended::Done);
+        }
+        match self.walker()?.go_to(session, *at, &GoOptions::default()) {
+            // Whoever is looked for may be in sight all the same
+            Ok(Ended::TimeLimit) | Err(Error::Failed(_)) => Ok(Ended::Done),
+            result => result,
+        }
     }
 
     /// `None` for any other action. Somebody who is only known by name is looked for first.

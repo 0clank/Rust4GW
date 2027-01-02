@@ -29,6 +29,8 @@ use crate::format::{self, Action, ActionKind, Fight, HeroTarget, Heroes};
 // CampaignStory.au3: CampaignStoryWaitMap, CAMPAIGN_STORY_TALKS
 const TALK_AGAIN: Duration = Duration::from_secs(25);
 const TALKS: u32 = 3;
+/// A way takes up to so many items of the kind it looks for at each of its points.
+const MOST_AT_A_POINT: usize = 10;
 
 /// The map that `wait_map` waits for.
 struct MapAhead {
@@ -391,12 +393,15 @@ impl Stage<'_> {
                 }
             }
             if let Some(model) = loot {
-                match walker.pick_up_item(session, &ItemFilter::of(model), Duration::ZERO, &options)
-                {
-                    Ok(Ended::Done | Ended::TimeLimit) => {}
-                    // It lies at one of the points only
-                    Err(Error::Timeout { .. }) => {}
-                    ended => return ended,
+                let wanted = ItemFilter::of(model);
+                // Quests ask for several of the same, and each foe of a group can leave one. The original takes one at each point
+                for _ in 0..MOST_AT_A_POINT {
+                    match walker.pick_up_item(session, &wanted, Duration::ZERO, &options) {
+                        Ok(Ended::Done) => {}
+                        // It lies at one of the points only
+                        Ok(Ended::TimeLimit) | Err(Error::Timeout { .. }) => break,
+                        ended => return ended,
+                    }
                 }
             }
         }

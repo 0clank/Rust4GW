@@ -237,6 +237,13 @@ impl<'a> Run<'a> {
         else {
             return Ok(None);
         };
+        let party = self
+            .stage
+            .read("reading the party", || self.session.party())?;
+        // It is lost: nothing goes on here, and the dead stay dead
+        if party.defeated {
+            return Ok(None);
+        }
         if self.stage.is_dead()? {
             match self.wait_for_revival("the beginning", false) {
                 Err(error) if ends_run(&error) => return Err(error),

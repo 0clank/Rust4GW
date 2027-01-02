@@ -17,17 +17,33 @@ use crate::classes::Classes;
 use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
 use crate::teams::Teams;
 
-/// Which henchmen are wanted, the most important first. In a small party a healer and damage from afar help the most.
+/// Which henchmen are wanted, the most important first. In a small party a healer and damage from afar help the most, and somebody has to
+/// stand in front of a character that fights from afar.
 // https://wiki.guildwars.com/wiki/Henchman tells only who there is
-const HENCHMEN: [Profession; 7] = [
-    Profession::Monk,
-    Profession::Ritualist,
-    Profession::Elementalist,
-    Profession::Monk,
-    Profession::Necromancer,
-    Profession::Mesmer,
-    Profession::Warrior,
-];
+fn wanted_henchmen(of: Option<Profession>) -> [Profession; 7] {
+    use Profession::{Assassin, Dervish, Warrior};
+    use Profession::{Elementalist, Mesmer, Monk, Necromancer, Ritualist};
+    match of {
+        Some(Warrior | Assassin | Dervish) => [
+            Monk,
+            Ritualist,
+            Elementalist,
+            Monk,
+            Necromancer,
+            Mesmer,
+            Warrior,
+        ],
+        _ => [
+            Monk,
+            Ritualist,
+            Warrior,
+            Elementalist,
+            Monk,
+            Necromancer,
+            Mesmer,
+        ],
+    }
+}
 
 /// They join any character that has been to the Hall of Monuments, and M.O.X. one that meets him outside of a port. The healer first.
 // https://wiki.guildwars.com/wiki/Hero
@@ -400,13 +416,14 @@ impl PartyPlan {
         if let Some(classes) = &self.classes {
             change_heroes(&mut plans, classes, own_heroes(session)?.as_deref());
         }
+        let henchmen = wanted_henchmen(session.player()?.primary);
         if team.is_none() && plans.is_empty() && self.party.needs.is_empty() {
-            return hire(session, limit, &HENCHMEN).map(|_| ());
+            return hire(session, limit, &henchmen).map(|_| ());
         }
         self.make_room_for_needed(&mut plans, limit.saturating_sub(1));
         // What is missing was said already
         match self.henchmen {
-            true => set_up_party(session, &plans, limit, &HENCHMEN).map(|_| ()),
+            true => set_up_party(session, &plans, limit, &henchmen).map(|_| ()),
             false => set_up_heroes(session, &plans).map(|_| ()),
         }
     }

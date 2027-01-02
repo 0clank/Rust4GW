@@ -44,7 +44,8 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 ## The party
 
 The heroes of your own team for the size of the outpost come first. Where they leave places, henchmen of the outpost fill the party, first a
-Monk, a Ritualist and an Elementalist. That is so for the missions too. Without a team the party stays as it is, and henchmen join it.
+Monk and a Ritualist, then a Warrior, who stands in front, and an Elementalist. A Warrior, Assassin or Dervish stands in front itself and gets
+the Elementalist sooner. That is so for the missions too. Without a team the party stays as it is, and henchmen join it.
 
 ## Written steps
 
@@ -86,7 +87,7 @@ More keys, beside `start` and `actions`:
 
 ## Steps that another bot plays
 
-A mission has a bot of its own in `bots/missions`. The step only names it, and is played in normal mode, with up to 3 tries:
+A mission has a bot of its own in `bots/missions`. The step only names it, and is played in normal mode, with up to 3 tries, or 8 below level 20:
 
 ```json
 {
@@ -115,10 +116,12 @@ In Factions, a new character becomes stronger by itself:
   gold that the character carries is spent.
 - **Build:** in each outpost the character gets the eight most important skills that it has learned, and its attribute points go to the
   attributes of these skills. If your own team has a build for the character and it has learned all skills of it, it plays that one.
-- **Gear:** the action `craft` has armor and a weapon crafted in Shing Jea Monastery and in Kaineng Center, if they are better than what the
+- **Gear:** the action `craft` has armor and a weapon crafted in Shing Jea Monastery, Seitung Harbor and Kaineng Center, if they are better than what the
   character has. The gold for the crafter and for the materials comes from the storage chest, 30,000 at most for each visit, and what is left
   goes back. Materials in the storage chest are not touched. In Kaineng Center several crafters make armor that is equally good. The bot asks
   the traders for the prices and takes the cheapest. If the gold does not last, it begins with the chest piece and leaves out the last ones.
+
+- **Below level 20** the party rests for 20 to 40 seconds after each fight, and in missions it kills the foes beside the way too.
 
 **To Kaineng Center first:** there are the best armor and the quick heroes, so the side quests of Shing Jea Island are left out unless you want
 them. Then:
@@ -164,7 +167,7 @@ step is complete, under the name of the step. Move it here to play the recording
 
 | `do` | What it does | Keys |
 | --- | --- | --- |
-| `route` | Go to the points, fighting on the way | `points`; `clear`: also kill the foes this close to each point; `loot`: model of an item to pick up |
+| `route` | Go to the points, fighting on the way | `points`; `clear`: also kill the foes this close to each point; `loot`: model of an item to pick up, as many as lie there |
 | `run` | Same without fighting | `points`; `flag`: true to send the heroes ahead |
 | `exit` | Leave the map | `at`, `map`: where it leads |
 | `wait_map` | Wait to be in a map (mission start or end) | `map`, `seconds` |
@@ -178,7 +181,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `quest` | Follow the green marker of a quest until its reward can be had: talk to whoever stands there about the quest, take the exit, or kill the foes around. Goes on from wherever the quest is, also through several maps | `quest`; `until`: a map in which the action ends, if the quest is not done before; `radius`: foes this close to the marker are killed; `seconds`: 900 if left out |
 | `second_profession` | Choose the second profession, if the character has none. Only in steps | `at`: who is asked for it; `quest`: what is done with it; `answers`: the answer for each profession, such as `{"monk": "0x813D0D"}` |
 | `learn` | Buy skills for the build of the character from a trainer, see below. Only in steps | `at` |
-| `craft` | Have armor and weapons crafted that are better than those of the character, see below. Only in steps, in Shing Jea Monastery and Kaineng Center | |
+| `craft` | Have armor and weapons crafted that are better than those of the character, see below. Only in steps, in Shing Jea Monastery, Seitung Harbor and Kaineng Center | |
 | `flag`, `unflag` | Flag heroes, all or some | `at`, `heroes` |
 | `kneel` | Kneel where the player stands, for quests that wait for it | |
 | `follow` | Follow an NPC until near a point | `model`, `until`, `radius`, `range`, `seconds` |
