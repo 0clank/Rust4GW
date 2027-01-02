@@ -134,6 +134,8 @@ In Factions, a new character becomes stronger by itself:
 them. Then:
 
 - **Mercenary heroes:** Hayate in Kaineng Center lets those of your account come along. They only do if they are in your own team.
+  They make the hard missions much easier: in the simulated game, quick heroes and henchmen lose most tries of Tahnnakai Temple, Sunjiang
+  District and Raisu Palace.
 - **Quick heroes:** from level 10 on, M.O.X. outside of Kaineng Center, and Ogden, Vekk and Gwen from the first three steps of the campaign
   EotN. That is tried after Welcome to Cantha, in Kaineng Center, and again after Vizunah Square for a character that is not at level 10
   before. If you do not own Eye of the North, or something goes wrong on the way, the story goes on with henchmen. The heroes get the builds

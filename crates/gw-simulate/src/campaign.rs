@@ -41,7 +41,7 @@ struct Atlas {
 }
 
 impl Atlas {
-    fn new(home: &'static Path, story: Arc<Story>, whose: Profession) -> Answer<Self> {
+    fn new(home: &'static Path, story: Arc<Story>, options: &Options) -> Answer<Self> {
         let mut loader = Loader::new(home)?;
         loader.is_hard = false;
         loader.is_chosen = true;
@@ -50,13 +50,14 @@ impl Atlas {
         let mut basics = (*loader.basics).clone();
         basics.titles.clear();
         loader.basics = Arc::new(basics);
-        let heroes = story.heroes(&mut loader)?;
+        let mut heroes = story.heroes(&mut loader)?;
+        heroes.extend(loader.mercenaries(&options.teams)?);
         Ok(Self {
             people: story.people(home)?,
             heroes: Arc::new(heroes),
             loader,
             story,
-            whose,
+            whose: options.profession,
             ways_in: BTreeMap::new(),
             problems: Vec::new(),
         })

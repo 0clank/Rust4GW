@@ -259,7 +259,16 @@
     }
   },
   "volunteers": [
-    {"who": ["M.O.X.", "BUKDEK_BYWAY"], "hero": "MOX", "answer": "0x85", "level": 10}
+    {"who": ["M.O.X.", "BUKDEK_BYWAY"], "heroes": ["MOX"], "answer": "0x85", "level": 10},
+    {
+      "who": ["Hayate", "KAINENG_CENTER_DEFAULT"],
+      "heroes": [
+        "MERCENARY_HERO_1", "MERCENARY_HERO_2", "MERCENARY_HERO_3", "MERCENARY_HERO_4",
+        "MERCENARY_HERO_5", "MERCENARY_HERO_6", "MERCENARY_HERO_7", "MERCENARY_HERO_8"
+      ],
+      "answer": "0x800004",
+      "level": 1
+    }
   ],
   "lifts": ["TUNNELS_BELOW_CANTHAA", "ICE_CLIFF_CHASMS", "HALL_OF_MONUMENTS"],
   "second_profession": {

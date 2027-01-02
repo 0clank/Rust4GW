@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use gw_core::{AttributeId, Build, Item, Profession, SkillId};
+use gw_core::{AttributeId, Build, HeroId, Item, Profession, SkillId};
 use gw_data::{ITEM_TYPES, skills};
+use gw_json::teams::Teams;
 use gw_record::Worn;
 use gw_record::world::{self, SeenBuild};
 use gw_sim::{Character, Sheet};
@@ -11,6 +12,7 @@ use gw_sim::{Character, Sheet};
 use super::super::{
     Answer, Loader, armor_of_character, energy_of, id_of, modes, profession_of, weapons,
 };
+use super::story::Heroes;
 
 /// https://wiki.guildwars.com/wiki/Health
 const HEALTH: u32 = 80;
@@ -46,6 +48,10 @@ const WEAPONS: [(&str, &str, &str); 8] = [
     ("Spear Mastery", "TYPE_SPEAR", "spear"),
     ("", "TYPE_STAFF", "staff"),
 ];
+
+pub(super) fn is_mercenary(hero: HeroId) -> bool {
+    gw_data::heroes::by_id(hero).is_some_and(gw_data::Hero::is_mercenary)
+}
 
 pub(super) fn health_at(level: u8) -> u32 {
     HEALTH + HEALTH_OF_LEVEL * u32::from(level)
@@ -90,6 +96,8 @@ impl Loader<'_> {
             ..self.of_level(level, sheet.primary)
         };
         let build = match sheet.hero {
+            // https://wiki.guildwars.com/wiki/Mercenary_Hero: they come without weapons, and the bot gives them none
+            Some(hero) if is_mercenary(hero) => build,
             Some(_) => self.armed(build),
             None => {
                 let armor = PIECES.map(|piece| {
@@ -166,6 +174,27 @@ impl Loader<'_> {
         let build = self.armed(build);
         let character = self.character(&build, &[])?.level(LEVELS);
         Ok(character.professions(profession, None))
+    }
+
+    /// The mercenary heroes of the user's teams, as they join another character: at level 20, and without skills, weapons and runes.
+    // https://wiki.guildwars.com/wiki/Mercenary_Hero
+    pub(super) fn mercenaries(&mut self, teams: &Teams) -> Answer<Heroes> {
+        let plans = teams.all().iter().flat_map(|team| team.plans().0);
+        let mut all = Heroes::new();
+        for plan in plans {
+            // What it is only shows in the build
+            let (Some(&hero), Some(build)) = (plan.heroes.first(), plan.build) else {
+                continue;
+            };
+            let Some(known) = gw_data::heroes::by_id(hero).filter(|it| it.is_mercenary()) else {
+                continue;
+            };
+            let sheet = self.of_level(LEVELS, Some(build.primary));
+            let is = self.character(&sheet, &[])?.level(LEVELS);
+            let is = is.professions(build.primary, None);
+            all.insert(known.name.to_owned(), (hero, is));
+        }
+        Ok(all)
     }
 
     /// Somebody with a build, whose skills others can load too.

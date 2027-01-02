@@ -132,9 +132,10 @@ struct Gate {
 #[serde(deny_unknown_fields)]
 struct Volunteer {
     who: Who,
-    hero: String,
+    /// All of these that there are. Mercenary heroes are in the team of the user, or nowhere.
+    heroes: Vec<String>,
     answer: String,
-    /// Only a character of this level or higher gets it.
+    /// Only a character of this level or higher gets them.
     level: u8,
 }
 
@@ -261,8 +262,8 @@ fn nobody(hero: &str) -> String {
 pub(super) enum Opens {
     /// The party goes to this map, if the player has or had this quest.
     Way(MapId, Option<QuestId>),
-    /// This one is a hero of the player from now on, if the character has this level.
-    Hero(String, u8),
+    /// These are heroes of the player from now on, if the character has this level.
+    Heroes(Vec<String>, u8),
     /// The player gets this profession, and this quest about it, if another one is done.
     Profession {
         profession: Profession,
@@ -478,7 +479,10 @@ impl Story {
         }
         for it in self.volunteers.iter().filter(|it| it.who.0 == name) {
             if map(&it.who.1)? == here {
-                opens.push((answer(&it.answer)?, Opens::Hero(it.hero.clone(), it.level)));
+                opens.push((
+                    answer(&it.answer)?,
+                    Opens::Heroes(it.heroes.clone(), it.level),
+                ));
             }
         }
         let chooses = &self.second_profession;

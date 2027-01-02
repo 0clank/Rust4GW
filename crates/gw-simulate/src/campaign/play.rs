@@ -10,12 +10,13 @@ use std::time::{Duration, Instant};
 
 use gw_api::travel::Districts;
 use gw_core::{
-    AgentId, Bot, Completion, Control, Difficulty, Event, Factions, Gold, MapId, Member,
+    AgentId, Bot, Build, Completion, Control, Difficulty, Event, Factions, Gold, MapId, Member,
     Profession, QuestId, Session,
 };
 use gw_data::maps;
 use gw_json::classes::Classes;
 use gw_json::format::Faction;
+use gw_json::teams::Teams;
 use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, StepFile};
 use gw_record::world;
 use gw_sim::{Entry, Happened, Scenario, Sheet, Sim, World};
@@ -24,6 +25,7 @@ use serde_json::{Value, json};
 use super::super::{
     Answer, COMMANDS_TAKE, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name, missions,
 };
+use super::fighters::is_mercenary;
 use super::story::{Heroes, Story, day, quest};
 use super::{Atlas, FromAfar, from_afar, priests};
 
@@ -37,7 +39,7 @@ const LAST_WORDS: usize = 6;
 
 pub struct Options {
     campaign: String,
-    profession: Profession,
+    pub(super) profession: Profession,
     side: Faction,
     /// Begins with this step, as if everything before it were done.
     from: u32,
@@ -48,6 +50,9 @@ pub struct Options {
     json: bool,
     /// Tells everything that the bot says.
     talks: bool,
+    /// The user's own teams. Mercenary heroes are only in there.
+    pub(super) teams: Teams,
+    classes: Classes,
 }
 
 impl Options {
@@ -61,6 +66,8 @@ impl Options {
             seed: 0,
             json: false,
             talks: false,
+            teams: Teams::default(),
+            classes: Classes::default(),
         };
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
@@ -78,6 +85,12 @@ impl Options {
                 "--from" => options.from = arguments.next()?.parse().ok()?,
                 "--last" => options.last = Some(arguments.next()?.parse().ok()?),
                 "--seed" => options.seed = arguments.next()?.parse().ok()?,
+                "--teams" => {
+                    let text = std::fs::read_to_string(arguments.next()?).ok()?;
+                    options.teams = Teams::read(&text).ok()?;
+                }
+                "--side-quests" => options.classes.side_quests = true,
+                "--no-quick-heroes" => options.classes.quick_heroes = false,
                 _ => return None,
             }
         }
@@ -197,8 +210,10 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
         |known| all.for_quest(known),
     )?;
     // The account has them from other characters
-    let classes = Classes::default();
-    let owners = classes.builds_of_heroes();
+    let classes = &options.classes;
+    let in_teams = options.teams.all().iter().flat_map(|team| team.plans().0);
+    let in_teams: Vec<Build> = in_teams.filter_map(|plan| plan.build).collect();
+    let owners = classes.builds_of_heroes().chain(&in_teams);
     let owners = owners.map(|build| all.loader.owner_of(build));
     let owners = owners.collect::<Answer<Vec<_>>>()?;
     let blessings = priests::blessings(&all.loader.basics);
@@ -299,7 +314,7 @@ fn play(
     // The maps are read as long as the program runs
     let home: &'static Path = Box::leak(home.to_owned().into_boxed_path());
     let story = Arc::new(Story::read(home, &options.campaign)?);
-    let atlas = Arc::new(Mutex::new(Atlas::new(home, story, options.profession)?));
+    let atlas = Arc::new(Mutex::new(Atlas::new(home, story, options)?));
     let sim = start(&atlas, options)?;
 
     let mut choices = Choices::new(Districts::Europe, Difficulty::Normal);
@@ -308,7 +323,8 @@ fn play(
         return Err(problems.join("\n"));
     }
     choices.known_foes = Arc::new(world::places_of_foes(home)?);
-    choices.classes = Some(Arc::new(Classes::default()));
+    choices.classes = Some(Arc::new(options.classes.clone()));
+    choices.teams = options.teams.clone();
     let campaign = steps_of(home, &options.campaign)?;
     let steps = campaign.steps_for(options.profession, Some(options.side));
     let steps: Vec<StepFile> = steps.into_iter().cloned().collect();
@@ -394,13 +410,21 @@ fn has_action(step: &Path, kinds: &[&str]) -> Answer<bool> {
 }
 
 /// The heroes that a step gives, and the level that it needs.
-fn heroes_of(step: &Path) -> Answer<(Vec<String>, u8)> {
+fn heroes_of(step: &Path, all: &Heroes) -> Answer<(Vec<String>, u8)> {
     let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
     let file: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
     let names = file["gives_heroes"].as_array().into_iter().flatten();
     let names = names.filter_map(|it| it.as_str().map(str::to_owned));
+    let names: Vec<_> = match file["only_with"].as_str() {
+        // Those of the account join all at once
+        Some("mercenaries") => {
+            let all = all.iter().filter(|(_, (hero, _))| is_mercenary(*hero));
+            all.map(|(name, _)| name.clone()).collect()
+        }
+        _ => names.collect(),
+    };
     let level = file["level"].as_u64().and_then(|it| it.try_into().ok());
-    Ok((names.collect(), level.unwrap_or(0)))
+    Ok((names, level.unwrap_or(0)))
 }
 
 /// So many faction points of each side an account can have at first.
@@ -428,7 +452,7 @@ impl Player<'_> {
             true => Classes::default().second_for(self.options.profession),
             false => None,
         };
-        let (names, needs_level) = heroes_of(&step.path)?;
+        let (names, needs_level) = heroes_of(&step.path, &self.heroes)?;
         let heroes = names.iter().filter_map(|name| self.heroes.get(name));
         self.sim.world(|world| {
             for quest in quests {
@@ -578,6 +602,9 @@ fn told(played: &Played, is_json: bool) -> String {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
+    use gw_api::npc::{NpcFilter, talk};
+    use gw_core::{Command, DialogId, Game, HeroId, Position};
+
     use super::*;
 
     fn home() -> PathBuf {
@@ -595,7 +622,7 @@ mod tests {
         for side in ["kurzick", "luxon"] {
             let story = Arc::new(Story::read(home, "Factions").unwrap());
             let options = options(&format!("Factions --side {side}"));
-            let atlas = Atlas::new(home, story, options.profession).unwrap();
+            let atlas = Atlas::new(home, story, &options).unwrap();
             let atlas = Arc::new(Mutex::new(atlas));
             assert_eq!(start(&atlas, &options).err(), None);
             assert_eq!(open(&atlas).problems, [""; 0]);
@@ -625,5 +652,52 @@ mod tests {
         let (all, _) = play(&home(), &options, |_| {}).unwrap();
         let said = all[2].said.join("\n");
         assert!(said.contains("Crafted 5 pieces"), "{said}");
+    }
+
+    /// Two of the eight are in the team, as a mesmer and as a necromancer.
+    /// https://wiki.guildwars.com/wiki/Mercenary_Hero: they have level 20, and neither skills nor weapons at first.
+    #[test]
+    fn the_mercenaries_of_the_team_join_in_kaineng_center() {
+        let home: &'static Path = Box::leak(home().into_boxed_path());
+        let teams = Teams::read(
+            r#"{"team_4": {
+                "hero_1": "Mercenary Hero 1", "load_hero_1_build": true, "hero_1_build": "OQhCAswDNIHM9MdDBc6FoIA",
+                "hero_2": "Mercenary Hero 4", "load_hero_2_build": true, "hero_2_build": "OAljUwGpZS8Y7Y1YVVUBKgbh4B",
+                "hero_3": "Koss"
+            }}"#,
+        );
+        let options = Options {
+            teams: teams.unwrap(),
+            ..options("Factions")
+        };
+        let story = Arc::new(Story::read(home, &options.campaign).unwrap());
+        let atlas = Atlas::new(home, story, &options).unwrap();
+        let atlas = Arc::new(Mutex::new(atlas));
+        let sim = start(&atlas, &options).unwrap();
+        let kaineng = maps::by_name("KAINENG_CENTER_DEFAULT", day()).unwrap();
+        {
+            let session = Session::new(&sim, Control::new(), 1, |_| {});
+            let loads = Duration::from_secs(20);
+            session.sleep(loads).unwrap();
+            sim.world(|world| world.change_map_to(kaineng, Position::new(1_300.0, -4_900.0)));
+            session.sleep(loads).unwrap();
+            assert_eq!(open(&atlas).problems, [""; 0]);
+            assert_eq!(session.own_heroes().unwrap(), []);
+            let hayate = NpcFilter {
+                at: Some(Position::new(1_462.0, -5_085.0)),
+                model: None,
+            };
+            let lets_them = gw_core::Answer::Id(DialogId(0x80_0004));
+            talk(&session, &hayate, &[lets_them]).unwrap();
+            assert_eq!(session.own_heroes().unwrap(), [HeroId(28), HeroId(31)]);
+            session.send(Command::AddHero(HeroId(28))).unwrap();
+            session.sleep(Duration::from_secs(5)).unwrap();
+        }
+        let joined = sim.party().unwrap().heroes;
+        let mesmer = sim.agent(joined[0].agent.unwrap()).unwrap().unwrap();
+        assert_eq!(
+            (mesmer.level, mesmer.primary),
+            (20, Some(Profession::Mesmer))
+        );
     }
 }

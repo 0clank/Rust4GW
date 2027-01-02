@@ -46,6 +46,7 @@ mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--w
              [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--normal]
              [--harmless] [--new-map] [--json] [--film] [--fingerprint]
 mcp campaign NAME [--profession PROFESSION] [--side kurzick | luxon] [--from STEP] [--last STEP] [--seed N] [--json] [--talks]
+             [--teams FILE] [--no-quick-heroes] [--side-quests]
 mcp playable
 mcp simulated [N]
 

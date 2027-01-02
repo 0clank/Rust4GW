@@ -354,9 +354,10 @@ impl Atlas {
                                 None => {}
                             }
                         }
-                        Opens::Hero(ref name, level) => {
+                        Opens::Heroes(ref names, level) => {
                             let is_old = world.player().is_some_and(|it| it.level >= level);
-                            if let Some((hero, is)) = heroes.get(name).filter(|_| is_old) {
+                            let join = names.iter().filter_map(|name| heroes.get(name));
+                            for (hero, is) in join.filter(|_| is_old) {
                                 world.gain_hero(*hero, is.clone());
                             }
                         }

@@ -18,6 +18,9 @@ It prints one line for each step: how long it took in the game, where the charac
 | `--from` | begins with this step, as if all before it were done. The character then has their quests, outposts and second profession, and gets the skills and the gear in the towns. It has the level from `grown` in the data of the campaign, which simulated stories had at that step, and less gold, because it has killed nothing |
 | `--last` | ends after this step |
 | `--seed` | other luck |
+| `--teams` | a file with your own teams, such as `conf/teams.json`. Its mercenary heroes join in Kaineng Center, at level 20 and without weapons and runes, as the wiki has them for another character |
+| `--no-quick-heroes` | without the heroes of Eye of the North and M.O.X. |
+| `--side-quests` | with the quests that the story does not need |
 | `--talks` | also everything that the bot says, how far the quests came, and who stood around the player when it died |
 | `--json` | a line of JSON for each step, for a program |
 
@@ -53,7 +56,7 @@ All names of maps, quests, skills and items are those of the bots, see [bot-form
 | `missions` | outposts whose mission has another map, such as the two of Vizunah Square |
 | `arrivals` | where the party stands on a map that nobody has recorded |
 | `heroes` | the skills and ranks of heroes when they join, at level 20 and without runes |
-| `volunteers` | who joins as a hero when the player talks to them, for which answer and from which level on |
+| `volunteers` | who gives which heroes when the player talks to them, for which answer and from which level on |
 | `lifts` | maps with [Journey to the North](https://wiki.guildwars.com/wiki/Journey_to_the_North): a character below level 20 fights there as one of level 20 |
 | `objects` | what the player has to use for a quest |
 | `second_profession` | who gives it, for which answers, and after which quests |
