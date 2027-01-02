@@ -1548,6 +1548,7 @@ impl Walker {
             follows: None,
             hunted: None,
             exits: false,
+            noticed: false,
         };
         let mut walked = Walked::Arrived;
         let mut here = None;
@@ -1644,6 +1645,7 @@ impl Walker {
                 follows: None,
                 hunted: None,
                 exits: true,
+                noticed: false,
             };
             let way = self.straight_way(me, to);
             if self.walk_legs(watch, search, &way, stops)? == Walked::Interrupted {

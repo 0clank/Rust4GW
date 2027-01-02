@@ -255,6 +255,66 @@ fn a_careful_party_rests_after_each_fight_and_leaves_nobody_beside_the_way() {
     assert!(waited >= ms(20_000) && waited < ms(45_000), "{waited:?}");
 }
 
+/// When and where the foes died, until the boss was dead.
+fn bodies(map: Map, is_careful: bool) -> Vec<(Duration, Position)> {
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    if is_careful {
+        walker.be_careful();
+    }
+    let mut bodies: Vec<(AgentId, Duration, Position)> = Vec::new();
+    let mut look = || {
+        for foe in sim.world(|world| world.foes()) {
+            if foe.is_dead() && bodies.iter().all(|it| it.0 != foe.id) {
+                bodies.push((foe.id, session.now(), foe.position));
+            }
+        }
+        Ok(())
+    };
+    let ended = walker.reach_goals(&session, &[kill_the_boss()], ms(300_000), &mut look);
+    assert_eq!(ended, Ok(Ended::Done));
+    bodies
+        .into_iter()
+        .map(|(_, at, place)| (at, place))
+        .collect()
+}
+
+/// In the first room of Tahnnakai Temple three groups stand so close together that all come if one of them is fought where it stands.
+#[test]
+fn a_careful_party_draws_foes_back_to_where_it_came_from() {
+    const SECOND: f32 = 4_700.0;
+    // It has to be alive still when it arrives
+    let first = || Foe::at(3_800.0, 500.0).health(600).damage(1);
+    let second = Foe::at(SECOND, 500.0).health(600).damage(1);
+    let map = || {
+        wide()
+            .foe(first().in_group(1))
+            .foe(second.clone().in_group(2))
+    };
+    let from_second = |is_careful: bool| {
+        let (_, place) = bodies(map(), is_careful)[0];
+        place.distance_to(at(SECOND, 500.0))
+    };
+    let (drawn, met) = (from_second(true), from_second(false));
+    // Foes notice the party from 1,010
+    assert!(drawn > 2_000.0, "{drawn} {met}");
+    assert!(met < 2_000.0, "{drawn} {met}");
+}
+
+/// The others of the party fight further away than the player looks for foes. In Tahnnakai Temple it rested beside them for up to 38 seconds.
+#[test]
+fn a_careful_party_does_not_rest_while_others_of_it_still_fight() {
+    let near = Foe::at(2_500.0, 500.0).health(100).damage(1);
+    let far = Foe::at(1_500.0, 2_500.0).damage(1).moves(Moves::Never);
+    let map = wide().foe(near).foe(far);
+    let map = map.ally(togo(at(1_500.0, 2_400.0)).stays());
+    let died = bodies(map, true);
+    let (first, second) = (died[0], died[1]);
+    assert!(second.0 - first.0 < ms(20_000), "{died:?}");
+}
+
 /// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.
 #[test]
 fn foes_who_come_first_are_killed_before_nearer_ones() {

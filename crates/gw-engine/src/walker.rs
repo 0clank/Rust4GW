@@ -12,7 +12,7 @@ mod sweep;
 mod ways;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -141,6 +141,9 @@ pub struct Walker {
     is_careful: bool,
     /// When the last fight ended.
     fought_at: Option<Duration>,
+    /// Where the player came from, the last place at the end, and whether it has drawn the foes of this fight back there.
+    came_by: VecDeque<Waypoint>,
+    has_pulled: bool,
     /// What was seen of the map while it is searched.
     swept: Swept,
     /// Where the last walk got stuck, and the waypoint it was going to.
@@ -164,6 +167,8 @@ struct Stops {
     follows: Option<Position>,
     /// Coming close to an exit. For walks on ground to which no way is known: the game finds one by itself, also past an exit.
     exits: bool,
+    /// The walk is over once a foe has noticed somebody of the party.
+    noticed: bool,
 }
 
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
@@ -217,6 +222,11 @@ const SENT_HOME_AFTER: Duration = Duration::from_secs(10);
 /// with 20 seconds and 12 of 32 with 40.
 const SHORTEST_REST: Duration = Duration::from_secs(20);
 const LONGEST_REST: Duration = Duration::from_secs(40);
+/// So far a careful party goes back from where foes have noticed it, and so long it waits for them there.
+const PULLS_BACK: f32 = 1_000.0;
+const WAITS_FOR_PULLED: Duration = Duration::from_secs(6);
+const WAY_SPACING: f32 = 200.0;
+const WAY_LENGTH: usize = 30;
 const LOOK_WHILE_RESTING: Duration = Duration::from_millis(500);
 const HEALTH_AFTER_REST: f32 = 0.9;
 const ENERGY_AFTER_REST: f32 = 0.8;
@@ -289,6 +299,8 @@ impl Walker {
             goes_around_foes: false,
             is_careful: false,
             fought_at: None,
+            came_by: VecDeque::new(),
+            has_pulled: false,
             swept: Swept::default(),
             stuck_at: None,
         })
@@ -687,7 +699,7 @@ impl Walker {
         let mut from = me.position;
         let mut start = session.now();
         // The original has no limit without fights
-        let looks = stops.foes || stops.hunted.is_some();
+        let looks = stops.foes || stops.noticed || stops.hunted.is_some();
         let limit = looks.then(|| {
             Duration::from_secs(5) + Duration::from_millis(8).mul_f32(me.position.distance_to(to))
         });
@@ -711,6 +723,7 @@ impl Walker {
             }
             self.last_seen = me.position;
             self.mark_seen(&me);
+            self.mark_way(&me);
             let now = session.now();
             if looks && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
@@ -724,9 +737,10 @@ impl Walker {
                     .flatten();
                 let search = here.as_ref().unwrap_or(search);
                 if (stops.foes && self.has_foes(&view, Some(search)))
-                    || self.is_hunt_due(&view, search, stops)
+                    || !stops.noticed && self.is_hunt_due(&view, search, stops)
                     || (stops.waits && self.is_guarded_behind(&view))
                     || stops.follows.is_some_and(|it| self.comes_along(&view, it))
+                    || stops.noticed && self.is_noticed(&view)
                 {
                     return Ok(Walked::Interrupted);
                 }
@@ -1014,6 +1028,14 @@ impl Walker {
             Some(since) if self.is_careful => watch.session.now().saturating_sub(since),
             _ => return Ok(false),
         };
+        // Others of the party still fight, further away than the player looks for foes
+        if let Some(foe) = self.foe_of_others(&watch.look()?) {
+            // It is too late to draw this one to another place
+            self.has_pulled = true;
+            self.go_nearer(watch, foe)?;
+            watch.session.sleep(LOOK_PAUSE)?;
+            return Ok(true);
+        }
         if rested >= LONGEST_REST || rested >= SHORTEST_REST && is_fresh(watch)? {
             self.fought_at = None;
             return Ok(false);
@@ -1022,13 +1044,34 @@ impl Walker {
         Ok(true)
     }
 
+    /// The nearest foe that fights, out of the player's range but not further away than foes follow a party.
+    fn foe_of_others(&self, view: &View) -> Option<AgentId> {
+        let foes = foes_around(&view.agents, &view.me, range::SPIRIT, None);
+        let mut foes: Vec<_> = foes
+            .filter(|foe| foe.is_fighting())
+            .filter(|foe| !self.is_given_up(foe) && !self.unkilled.contains_key(&foe.id))
+            .collect();
+        let search = self.search_from(&view.me)?;
+        foes.retain(|foe| self.could_go_nearer(view, Some(&search), foe));
+        let far = |foe: &&Agent| foe.distance_to(&view.me);
+        foes.into_iter()
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+            .map(|foe| foe.id)
+    }
+
     /// Fights until no foe is left that can be reached. Without foes, revives the dead. False if there was neither.
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
     fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
         let view = watch.look()?;
         self.forget_numbers_of_others(&view);
         if !self.has_foes(&view, search) {
+            self.has_pulled = false;
             return self.revive_fallen(watch, &view, search);
+        }
+        if self.is_careful && !self.has_pulled {
+            self.has_pulled = true;
+            self.pull(watch, &view)?;
+            return Ok(true);
         }
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
@@ -1137,6 +1180,76 @@ impl Walker {
             Err(halt) => return Err(halt),
         }
         Ok(true)
+    }
+
+    fn is_noticed(&self, view: &View) -> bool {
+        let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
+        foes.any(Agent::is_fighting)
+    }
+
+    /// Notes where the player walks.
+    fn mark_way(&mut self, me: &Agent) {
+        let last = self.came_by.back();
+        if last.is_some_and(|last| last.position.distance_to(me.position) < WAY_SPACING) {
+            return;
+        }
+        if self.came_by.len() >= WAY_LENGTH {
+            self.came_by.pop_front();
+        }
+        self.came_by.push_back(Waypoint {
+            position: me.position,
+            plane: me.plane,
+        });
+    }
+
+    /// Goes up to the foes until they notice the party, and back to where it came from, so that they come there and others, who stand
+    /// close to them, do not.
+    fn pull(&mut self, watch: &Watch, view: &View) -> watch::Result<()> {
+        let session = watch.session;
+        let back: Vec<Waypoint> = self.came_by.iter().copied().collect();
+        if !self.is_noticed(view) {
+            let me = &view.me;
+            let Some(search) = self.search_from(me) else {
+                return Ok(());
+            };
+            let foes = foes_around(&view.agents, me, self.fights.range, None);
+            let foes = foes.filter_map(|foe| Some((foe, self.cell_near(&search, foe)?)));
+            let nearest = foes.min_by_key(|(_, cell)| search.cost_to(*cell));
+            let Some((_, cell)) = nearest else {
+                return Ok(());
+            };
+            let stops = Stops {
+                noticed: true,
+                ..Stops::default()
+            };
+            self.walk_way(watch, &search, cell, stops)?;
+        }
+        let me = watch.me()?;
+        let far = back
+            .iter()
+            .rev()
+            .find(|place| place.position.distance_to(me.position) >= PULLS_BACK);
+        let (Some(to), Some(search)) = (far, self.search_from(&me)) else {
+            return Ok(());
+        };
+        let cell = self
+            .ground
+            .nearest_walkable(to.position, Some(to.plane), NEAR);
+        let Some(cell) = cell.filter(|&cell| search.is_reached(cell)) else {
+            return Ok(());
+        };
+        session.debug("Going back, so that the foes come one group after the other");
+        self.walk_way(watch, &search, cell, Stops::default())?;
+        let since = session.now();
+        while session.now().saturating_sub(since) < WAITS_FOR_PULLED {
+            let view = watch.look()?;
+            let mut foes = foes_around(&view.agents, &view.me, range::SPELLCAST, None);
+            if view.me.is_dead() || foes.any(Agent::is_fighting) {
+                break;
+            }
+            session.sleep(LOOK_PAUSE)?;
+        }
+        Ok(())
     }
 
     /// The ground around a foe that the player goes to next if it does not get at the foe. Empty if it was there already.
