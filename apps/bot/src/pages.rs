@@ -49,11 +49,11 @@ impl HubView {
         let delete = self.delete_bot(cx).map(|line| part().child(line));
         page()
             .child(about(bot))
+            .children(campaign)
             .children(self.variants(bot, cx))
             .children(route.map(|map| map.flex_none().h(px(260.))))
             .children(self.builds(cx))
             .child(self.options_choice(cx))
-            .children(campaign)
             .children(delete)
     }
 

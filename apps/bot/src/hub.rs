@@ -15,7 +15,7 @@ use gw_json::{
 use gw_record::route::OWN_BOTS;
 
 use crate::bots::{BotFile, BotState, Found};
-use crate::builds::Builds;
+use crate::builds::{self, Builds};
 use crate::landscape::Landscape;
 use crate::log::{Kind, Log};
 use crate::lookout::{MapNews, Pictures, Seen as MapSeen};
@@ -1307,10 +1307,15 @@ impl Hub {
         };
     }
 
-    /// The steps of the selected campaign. Empty if none is selected.
+    /// The steps of the selected campaign on the chosen side. Empty if none is selected.
     pub fn steps(&self) -> Vec<StepRow> {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
+        let side = self.side().map(gw_json::format::Faction::from);
         let steps = campaign.map_or(&[][..], |campaign| &campaign.steps);
+        let steps = steps
+            .iter()
+            .filter(|step| step.side.is_none() || step.side == side);
+        let steps: Vec<_> = steps.collect();
         let start = self.progress.start();
         let last = self.campaign_settings().last;
         let next = steps
@@ -1319,12 +1324,16 @@ impl Hub {
             .find(|index| *index >= start);
         let row = |step: &gw_json::StepFile| StepRow {
             index: step.index,
-            label: step.label(),
+            // Many classes have quests of their own at the same place of the story
+            label: match step.profession {
+                Some(class) => format!("{} ({})", step.label(), builds::profession_name(class)),
+                None => step.label(),
+            },
             is_done: self.progress.is_done(&step.path),
             is_next: Some(step.index) == next,
             is_last: Some(step.index) == last,
         };
-        steps.iter().map(row).collect()
+        steps.into_iter().map(row).collect()
     }
 
     /// The bot whose steps are shown: the one that plays on the selected client, otherwise the selected one.

@@ -1356,11 +1356,10 @@ fn a_campaign_stops_after_the_chosen_step_and_plays_the_chosen_side() {
             .map(|step| (step.is_done, step.is_next, step.is_last))
             .collect()
     };
-    // Both files of the step are its row
+    // The step of the other side is not there
     let expected = [
         (true, false, false),
         (true, false, true),
-        (false, false, true),
         (false, true, false),
     ];
     assert_eq!(shown(&window), expected);
@@ -1392,6 +1391,10 @@ fn what_becomes_of_a_new_character_is_chosen_for_factions_and_kept() {
     window.select_bot("campaign/EotN");
     assert_eq!((window.hub.growing(), window.hub.side()), (None, None));
     window.select_bot("campaign/Factions");
+    let steps = window.hub.steps().into_iter();
+    let labels: Vec<_> = steps.map(|step| step.label).collect();
+    let of_classes = ["0001 · Amara (Monk)", "0001 · Quin (Ritualist)"];
+    assert_eq!(labels, [of_classes[0], of_classes[1], "0002 · Second"]);
     // As many say so as the user has to change nothing
     let usual = window.hub.growing().unwrap();
     assert!(usual.second.is_none() && usual.quick_heroes && !usual.side_quests);

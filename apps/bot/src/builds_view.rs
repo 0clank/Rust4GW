@@ -102,7 +102,12 @@ impl HubView {
 
     fn player(&self, player: Option<&Player>, cx: &Context<Self>) -> Div {
         let Some(player) = player else {
-            return muted("This bot sets no build. The character plays with what it has.");
+            return muted(match self.hub.growing() {
+                Some(growing) if growing.builds => {
+                    "In each outpost the bot chooses the best of the skills that the character has learned."
+                }
+                _ => "This bot sets no build. The character plays with what it has.",
+            });
         };
         let equipment = builds::equipment(player);
         let equipment = (!equipment.is_empty()).then(|| {
