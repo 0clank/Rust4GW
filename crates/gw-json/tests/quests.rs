@@ -251,6 +251,29 @@ fn a_quest_that_has_come_to_nothing_is_not_waited_for() {
     assert!(sim.now() < ms(600_000), "{:?}", sim.now());
 }
 
+/// The party goes to meet it each time it comes near, and never gets to it.
+#[test]
+fn a_foe_that_only_passes_by_is_no_sign_that_the_quest_goes_on() {
+    let place = at(2_000.0, 0.0);
+    // Across the edge of the 2,500 around the marker, for 3.5 s each time
+    let way = [at(-3_000.0, 2_400.0), at(7_000.0, 2_400.0)];
+    let passes = Foe::at(way[0].x, way[0].y).notices(0.0);
+    let passes = passes.patrols(400.0, way);
+    let sim = Scenario::new(gate()).map(field().foe(passes)).start();
+    sim.world(|world| {
+        world.take_quest(QUEST);
+        world.mark_quest(QUEST, FIELD, place);
+    });
+    let quest = r#"{"do": "quest", "quest": "LOST_TREASURE_OF_KING_HUNDAR", "seconds": 1800}"#;
+    let played = play(&bot(&[EXIT, quest]), &sim);
+    assert!(
+        played.error().contains("does not go on"),
+        "{}",
+        played.error()
+    );
+    assert!(sim.now() < ms(600_000), "{:?}", sim.now());
+}
+
 #[test]
 fn without_a_marker_the_place_in_the_file_counts() {
     let talk = |place: &str| {

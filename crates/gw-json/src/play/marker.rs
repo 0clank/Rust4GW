@@ -24,8 +24,6 @@ const STAY: Duration = Duration::from_secs(60);
 /// somewhere. It begins anew when the party comes back to the map.
 // https://wiki.guildwars.com/wiki/To_Zen_Daijun, https://wiki.guildwars.com/wiki/To_the_Rescue_(Factions_quest)
 const NOTHING_HAPPENS: Duration = Duration::from_secs(4 * 60);
-/// Waiting for foes took so much longer than [`QUIET`] that there were some.
-const FOUGHT: Duration = Duration::from_secs(5);
 /// The quest is given up when the party is wiped once more.
 const WIPES_ALLOWED: u32 = 3;
 /// Whoever is this close to the marker is the one that it stands for.
@@ -170,7 +168,7 @@ impl Stage<'_> {
         }
     }
 
-    /// The player is at the marker, or there is none. Also tells whether there were foes.
+    /// The player is at the marker, or there is none. Also tells whether there was a fight.
     fn act_at_marker(
         &mut self,
         quest: QuestId,
@@ -231,9 +229,9 @@ impl Stage<'_> {
             until: None,
             limit,
         };
-        let before = session.now();
-        let ended = self.walker_for(fight)?.hold(session, &hold)?;
-        let took = session.now().saturating_sub(before);
-        Ok((ended, took > QUIET + FOUGHT))
+        let walker = self.walker_for(fight)?;
+        let before = walker.fought();
+        let ended = walker.hold(session, &hold)?;
+        Ok((ended, walker.fought() != before))
     }
 }

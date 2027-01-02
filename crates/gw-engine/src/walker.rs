@@ -129,6 +129,8 @@ pub struct Walker {
     /// How to fight on this map.
     fights: FightOptions,
     wipes: u32,
+    /// See [`Walker::fought`].
+    fought: u32,
     /// Nobody was seen alive since the last wipe.
     is_wiped: bool,
     /// Where the player was last.
@@ -301,6 +303,7 @@ impl Walker {
             goes_around_foes: false,
             is_careful: false,
             fought_at: None,
+            fought: 0,
             came_by: VecDeque::new(),
             has_pulled: false,
             drew_nobody: false,
@@ -362,6 +365,11 @@ impl Walker {
     /// Gives the looter back, for another map.
     pub fn take_looter(&mut self) -> Option<Looter> {
         self.looter.take()
+    }
+
+    /// How many fights there were on this map. A foe that the party only walked to, such as one that patrols, is none.
+    pub fn fought(&self) -> u32 {
+        self.fought
     }
 
     /// How often the party was wiped on this map.
@@ -1080,6 +1088,7 @@ impl Walker {
                 return Ok(true);
             }
         }
+        self.fought += 1;
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let memory = std::mem::take(&mut self.memory);
