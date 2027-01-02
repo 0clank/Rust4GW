@@ -11,6 +11,7 @@ finished, and the original is not in this repository any more. These rules apply
 - What the version numbers mean, and how to simulate with an earlier bot: `docs/versions.md`
 - How to open the window without Windows and take pictures of it: `docs/window.md`
 - How missions are simulated and played, and how to add one: `docs/missions.md`
+- How a whole campaign is simulated, and its data: `docs/campaigns.md`
 - Work packages and gates: `docs/orchestrator.md`, state in `docs/STATUS.md`
 
 ## Commit every change

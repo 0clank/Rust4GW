@@ -61,6 +61,9 @@ struct File {
     /// The foes of teams fight the other foes that the database has as their rivals.
     #[serde(default)]
     teams_have_rivals: bool,
+    /// The levels of the teams are those of normal mode, and not those of hard mode.
+    #[serde(default)]
+    levels_of_normal_mode: bool,
     /// Recorded foes that a team has, so they do not stand there from the beginning.
     #[serde(default)]
     come_later: Vec<Around>,
@@ -1014,6 +1017,25 @@ pub struct Known {
 }
 
 impl Known {
+    pub fn map(&self) -> MapId {
+        MapId(self.file.map)
+    }
+
+    fn new(file: File, rewards: RewardFor) -> Self {
+        let skills_of_people = file.for_steps().flat_map(|(_, skills)| skills.to_vec());
+        Self {
+            told: Told {
+                name: file.name.clone(),
+                bot: file.bot.clone(),
+                leads_to: MapId(file.leads_to),
+                rewards,
+                clock_starts: file.clock_starts.clone(),
+                skills_of_people: skills_of_people.collect(),
+            },
+            file,
+        }
+    }
+
     pub fn start(&self) -> (Position, u32) {
         (self.file.start.at(), self.file.start.plane())
     }
@@ -1124,11 +1146,41 @@ pub fn named(home: &Path, name: &str) -> Answer<Option<MapId>> {
     Ok(file.map(|it| MapId(it.map)))
 }
 
+/// What happens for a quest, written as the file of a mission without what only a mission has, such as its rewards.
+pub fn of_quest(quest: &str, map: MapId, played: &Value) -> Answer<Known> {
+    let mut all = json!({
+        "map": map.0,
+        "name": quest,
+        "sources": [],
+        "start": [0, 0],
+        "leads_to": map.0,
+        "master_below": 0,
+        "expert_below": 0,
+        "levels_of_normal_mode": true,
+        "bot": "",
+    });
+    if let (Some(all), Some(own)) = (all.as_object_mut(), played.as_object()) {
+        all.extend(own.clone());
+    }
+    let file = serde_json::from_value(all).map_err(|it| format!("{quest}: {it}"))?;
+    Ok(Known::new(
+        file,
+        RewardFor::Time(Duration::ZERO, Duration::ZERO),
+    ))
+}
+
 /// `None` if there is no file about this map.
 pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
-    let Some(file) = files(home)?.into_iter().find(|it| it.map == map.0) else {
-        return Ok(None);
-    };
+    let file = files(home)?.into_iter().find(|it| it.map == map.0);
+    file.map(|file| known(file, is_hard)).transpose()
+}
+
+pub fn all(home: &Path, is_hard: bool) -> Answer<Vec<Known>> {
+    let files = files(home)?.into_iter();
+    files.map(|file| known(file, is_hard)).collect()
+}
+
+fn known(file: File, is_hard: bool) -> Answer<Known> {
     let seconds = Duration::from_secs;
     let rewards = match (&file.lives, file.master_below, file.expert_below) {
         (Some(living), None, None) => RewardFor::Living(living.clone()),
@@ -1145,18 +1197,7 @@ pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
             return Err(format!("the mission {name} {why}"));
         }
     };
-    let skills_of_people = file.for_steps().flat_map(|(_, skills)| skills.to_vec());
-    Ok(Some(Known {
-        told: Told {
-            name: file.name.clone(),
-            bot: file.bot.clone(),
-            leads_to: MapId(file.leads_to),
-            rewards,
-            clock_starts: file.clock_starts.clone(),
-            skills_of_people: skills_of_people.collect(),
-        },
-        file,
-    }))
+    Ok(Known::new(file, rewards))
 }
 
 impl Loader<'_> {
@@ -1280,7 +1321,7 @@ impl Loader<'_> {
         for infected in &file.infected {
             if let Some(ally) = self.known_ally(&infected.known(), false)? {
                 let risen = self.risen(known, map, &infected.rises_as, infected.at)?;
-                let level = (infected.level, true);
+                let level = (infected.level, !file.levels_of_normal_mode);
                 let hostile = self.foe(map, infected.model, level, infected.at.at())?;
                 let hostile = hostile.named(&infected.name).rises_as(risen.clone());
                 let ally = ally.named(&infected.name).rises_as(risen);
@@ -1296,7 +1337,7 @@ impl Loader<'_> {
                 }
                 for (place, member) in members.iter().enumerate() {
                     let at = member.at.at();
-                    let level = (member.level, true);
+                    let level = (member.level, !file.levels_of_normal_mode);
                     let foe = match (member.model, &member.kind) {
                         (Some(model), None) => Some(self.foe(map, model, level, at)?),
                         (None, Some(kind)) => self.other(map, kind, level, at)?,
@@ -1421,7 +1462,8 @@ impl Loader<'_> {
 
     // https://wiki.guildwars.com/wiki/Vizunah_Square: "On dying, they will spawn an Afflicted creature"
     fn risen(&mut self, known: &Known, map: MapId, is: &Risen, at: Place) -> Answer<Foe> {
-        let foe = self.foe(map, is.model, (is.level, true), at.at())?;
+        let is_hard = !known.file.levels_of_normal_mode;
+        let foe = self.foe(map, is.model, (is.level, is_hard), at.at())?;
         let name = is.name.clone().or_else(|| self.name_of(is.model));
         let foe = known.special(name.as_deref().unwrap_or_default(), foe);
         Ok(match is.only_flees {

@@ -45,6 +45,7 @@ mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--with NAME]
              [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--normal]
              [--harmless] [--new-map] [--json] [--film] [--fingerprint]
+mcp campaign NAME [--profession PROFESSION] [--side kurzick | luxon] [--from STEP] [--last STEP] [--seed N] [--json] [--talks]
 mcp playable
 mcp simulated [N]
 
@@ -96,6 +97,9 @@ mcp simulated [N]
                as the build editor in tools/website writes them. --json prints statistics of each run, one line each, for
                a program, and with --film also where everybody was all the time, to show the run in 3D.
                --fingerprint tells a number for each run that is only the same if everything that happened is. MAP as for way
+  campaign     plays a story without the game, from a new character to its end, and shows how each step went. Only Factions so far.
+               --from and --last play a part of it, by the numbers of the steps in bots/campaign. --talks shows everything that the bot says,
+               and --json prints one line for each step, for a program. See docs/campaigns.md
   playable     shows which maps, missions and farms can be simulated, with their foes in both modes: one line of JSON each, for a program
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
@@ -122,6 +126,7 @@ enum Task {
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
     Simulate(gw_simulate::Options),
+    Campaign(gw_simulate::campaign::Options),
     Playable,
     /// With so many skills of which something is missing.
     Simulated(usize),
@@ -187,6 +192,9 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "simulate" {
         return gw_simulate::Options::read(arguments).map(Task::Simulate);
+    }
+    if name == "campaign" {
+        return gw_simulate::campaign::Options::read(arguments).map(Task::Campaign);
     }
     if name == "playable" {
         return arguments.next().is_none().then_some(Task::Playable);
@@ -335,6 +343,9 @@ fn main() -> ExitCode {
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Simulate(options) => gw_simulate::run(Path::new("."), &options)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Campaign(options) => gw_simulate::campaign::run(Path::new("."), &options)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::World(folder, which, is_saved) => {

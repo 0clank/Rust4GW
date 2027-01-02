@@ -6,6 +6,7 @@
 mod bonuses;
 mod boss_skills;
 mod builds;
+pub mod campaign;
 mod camps;
 mod caster_skills;
 mod changed_skills;
@@ -73,7 +74,8 @@ use gw_record::world::{
     SeenBuild, Skill,
 };
 use gw_sim::fight::{
-    Attributes, DamageKind, Deed, Does, Fighter, Gives, SkillKind, Stay, To, Which,
+    Attributes, DamageKind, Deed, Does, Fighter, Gives, MoreArmor, Piece, SkillKind, Stay, To,
+    Which, While,
 };
 use gw_sim::mission::Mission;
 use gw_sim::{
@@ -1145,6 +1147,10 @@ struct Loader<'a> {
     is_hard: bool,
     /// Whether the map is a mission.
     is_mission: bool,
+    /// A map of which no recording has any foes is taken as it is, and not refused.
+    may_be_empty: bool,
+    /// Recorded allies who are not there, by their names, because a story says where they are and what they do.
+    in_a_story: BTreeSet<String>,
     /// The party comes in from this map next to it, and not where it gets to most of the foes.
     comes_from: Option<MapId>,
 }
@@ -1198,6 +1204,8 @@ impl<'a> Loader<'a> {
             is_chosen: false,
             is_hard: true,
             is_mission: false,
+            may_be_empty: false,
+            in_a_story: BTreeSet::new(),
             comes_from: None,
         })
     }
@@ -1365,6 +1373,7 @@ impl<'a> Loader<'a> {
         let mission = missions::of_map(self.home, id, self.is_hard)?;
         self.is_mission = mission.is_some();
         let seen = world::map(self.home, id.0)?;
+        let seen = seen.or_else(|| self.may_be_empty.then(Default::default));
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
         let ground = world::ground(self.home, id.0, self.is_mission)?;
         let ground = ground.ok_or_else(|| format!("the ground of map {} is not known", id.0))?;
@@ -1398,6 +1407,7 @@ impl<'a> Loader<'a> {
         let arrive = arrive.or(from.map(comes_in));
         let mut reach = portals::Reach::new(&walkable, &portals, &doors);
         let arrive = arrive.or_else(|| portals::best_way_in(&entrances, &foes, &mut reach));
+        let arrive = arrive.or(self.may_be_empty.then(Position::default));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known: Vec<_> = known.collect();
         let shrines = shrines::of_map(&known, &entrances, start, &walkable, &mut reach);
@@ -1425,7 +1435,7 @@ impl<'a> Loader<'a> {
         self.places = world::places_of(self.home, id.0)?;
 
         let known = || seen.groups.iter().filter(|group| group.hard == mode);
-        if known().next().is_none() {
+        if known().next().is_none() && !self.may_be_empty {
             return Err(format!("no foes of map {} are known", id.0));
         }
         let used = self.kinds.values().flat_map(|kind| &kind.stats);
@@ -1507,7 +1517,8 @@ impl<'a> Loader<'a> {
                 foes.push((name.or_else(|| self.name_of(spawn.model)), foe));
             }
         }
-        let allies = self.allies(id)?;
+        let mut allies = self.allies(id)?;
+        allies.retain(|(name, _)| !self.in_a_story.contains(name));
         let bells = mission.as_ref().map(|it| it.bells()).unwrap_or_default();
         let (foes, allies, people, mission) = match mission {
             Some(known) => {
@@ -2057,6 +2068,7 @@ impl<'a> Loader<'a> {
         };
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
+        let level = build.level.unwrap_or(LEVEL_OF_PLAYER);
         let profession = build.profession.as_deref().and_then(profession_of);
         let secondary = build.secondary.as_deref().and_then(profession_of);
         let more_ranks = eaten("ranks");
@@ -2067,7 +2079,7 @@ impl<'a> Loader<'a> {
                 rank.saturating_sub(more_ranks)
             }
             Some(rank) => *rank,
-            None if name == effects::HALF_THE_LEVEL => 10,
+            None if name == effects::HALF_THE_LEVEL => u32::from(level) / 2,
             None => basics.rank_of_title(name),
         };
         // One of each side counts. The health that they give too is in the health of the build already
@@ -2087,7 +2099,10 @@ impl<'a> Loader<'a> {
         let attacks = 100 * attacks / (100 - attacks);
         // https://wiki.guildwars.com/wiki/Infusion: heroes always are. For the player it is taken for granted, because recordings do
         // not have it
-        let armor = armor_of_character(profession) + weapons::shield(&build.worn);
+        // Each piece counts where it is hit
+        let pieces = build.armor.unwrap_or([armor_of_character(profession); 5]);
+        let least = pieces.into_iter().min().unwrap_or_default();
+        let armor = least + weapons::shield(&build.worn);
         let kinds = [
             DamageKind::Physical,
             DamageKind::Cold,
@@ -2097,7 +2112,7 @@ impl<'a> Loader<'a> {
         ];
         let kinds = kinds.map(|kind| (kind, more_against(profession, kind)));
         let more = kinds.into_iter().filter(|(_, more)| *more > 0);
-        let fighter = more.fold(Fighter::new(20), |fighter, (kind, more)| {
+        let fighter = more.fold(Fighter::new(level.into()), |fighter, (kind, more)| {
             fighter.armor_against(kind, armor + more)
         });
         let fighter = fighter
@@ -2115,6 +2130,25 @@ impl<'a> Loader<'a> {
             .speed(SPEED)
             .moves_faster((faster * 100.0 - 100.0).round() as u32);
         let fighter = bonuses::of_fighter(fighter, rank);
+        let places = [
+            Piece::Chest,
+            Piece::Legs,
+            Piece::Feet,
+            Piece::Hands,
+            Piece::Head,
+        ];
+        let better = places.into_iter().zip(pieces);
+        let better = better.filter(|(_, armor)| *armor > least);
+        let fighter = better.fold(fighter, |fighter, (piece, armor)| {
+            fighter.more_armor(MoreArmor {
+                when: While::Always,
+                against: Vec::new(),
+                from: Vec::new(),
+                piece: Some(piece),
+                points: armor - least,
+                is_bonus: false,
+            })
+        });
         let held = weapons::of_character(build, &self.weapons);
         let mut fighter = match &held {
             Some(held) => held
@@ -2147,7 +2181,7 @@ impl<'a> Loader<'a> {
             fighter = fighter.pet(pets::pet(
                 &self.pets,
                 build.pet.as_ref(),
-                20,
+                level.into(),
                 beast_mastery,
             )?);
         }

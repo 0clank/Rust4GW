@@ -1,0 +1,531 @@
+//! The bot for the campaign plays its steps in the simulated game, one after the other.
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use gw_api::travel::Districts;
+use gw_core::{
+    AgentId, Bot, Completion, Control, Difficulty, Event, Gold, MapId, Member, Profession, QuestId,
+    Session,
+};
+use gw_data::maps;
+use gw_json::classes::Classes;
+use gw_json::format::Faction;
+use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, StepFile};
+use gw_record::world;
+use gw_sim::{Entry, Happened, Scenario, Sheet, Sim, World};
+use serde_json::{Value, json};
+
+use super::super::{
+    Answer, COMMANDS_TAKE, LONGEST, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name,
+    missions,
+};
+use super::story::{Story, day, quest};
+use super::{Atlas, FromAfar, from_afar};
+
+/// Where the steps are.
+const STEPS: &str = "bots/campaign";
+const WHO: &str = "Somebody New";
+/// Whoever is so near to a dead player has to do with it.
+const FIGHT: f32 = 2_000.0;
+/// How much of what the bot said is told for a step that failed.
+const LAST_WORDS: usize = 6;
+
+pub struct Options {
+    campaign: String,
+    profession: Profession,
+    side: Faction,
+    /// Begins with this step, as if everything before it were done.
+    from: u32,
+    /// Ends after this step.
+    last: Option<u32>,
+    seed: u64,
+    /// A line of JSON for each step.
+    json: bool,
+    /// Tells everything that the bot says.
+    talks: bool,
+}
+
+impl Options {
+    pub fn read(mut arguments: impl Iterator<Item = String>) -> Option<Self> {
+        let mut options = Self {
+            campaign: arguments.next()?,
+            profession: Profession::Warrior,
+            side: Faction::Kurzick,
+            from: 0,
+            last: None,
+            seed: 0,
+            json: false,
+            talks: false,
+        };
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--json" => options.json = true,
+                "--talks" => options.talks = true,
+                "--profession" => options.profession = Profession::from_name(&arguments.next()?)?,
+                "--side" => {
+                    let side = arguments.next()?.to_lowercase();
+                    options.side = match side.as_str() {
+                        "kurzick" => Faction::Kurzick,
+                        "luxon" => Faction::Luxon,
+                        _ => return None,
+                    };
+                }
+                "--from" => options.from = arguments.next()?.parse().ok()?,
+                "--last" => options.last = Some(arguments.next()?.parse().ok()?),
+                "--seed" => options.seed = arguments.next()?.parse().ok()?,
+                _ => return None,
+            }
+        }
+        Some(options)
+    }
+}
+
+/// What a step was like.
+struct Played {
+    step: StepFile,
+    /// In the game.
+    time: Duration,
+    here: MapId,
+    level: u8,
+    gold: Gold,
+    skills: usize,
+    deaths: usize,
+    wipes: usize,
+    error: Option<String>,
+    /// The last that the bot said.
+    said: Vec<String>,
+}
+
+fn open(atlas: &Mutex<Atlas>) -> MutexGuard<'_, Atlas> {
+    // It only reads, so nothing is half done after an error in another thread
+    atlas.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+fn steps_of(home: &Path, campaign: &str) -> Answer<Campaign> {
+    let folder = home.join(STEPS);
+    let files = std::fs::read_dir(&folder).map_err(|it| format!("{STEPS}: {it}"))?;
+    let files: Vec<PathBuf> = files.filter_map(|it| Some(it.ok()?.path())).collect();
+    let mut all = Campaign::all_of(files).into_iter();
+    let found = all.find(|it| it.name.eq_ignore_ascii_case(campaign));
+    found.ok_or_else(|| format!("there are no steps for {campaign:?}"))
+}
+
+/// The quests that somebody has to have done to be behind a step: all that it takes or gives the reward for.
+fn quests_of(step: &Path) -> Answer<BTreeSet<QuestId>> {
+    fn look(value: &Value, found: &mut BTreeSet<QuestId>) {
+        match value {
+            Value::Array(all) => all.iter().for_each(|it| look(it, found)),
+            Value::Object(all) => {
+                for (key, value) in all {
+                    let name = value.as_str().filter(|_| key == "reward");
+                    found.extend(name.and_then(|it| quest(it).ok()));
+                    look(value, found);
+                }
+            }
+            _ => {}
+        }
+    }
+    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+    let value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+    let mut found = BTreeSet::new();
+    look(&value, &mut found);
+    Ok(found)
+}
+
+/// The outposts that a step begins in, or opens.
+fn outposts_of(step: &Path) -> Answer<Vec<MapId>> {
+    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+    let value: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+    let names = ["start", "opens"].map(|key| value[key].as_str().map(str::to_owned));
+    let names = names.into_iter().flatten();
+    Ok(names.filter_map(|it| maps::by_name(&it, day())).collect())
+}
+
+fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
+    let mut all = open(atlas);
+    let home = all.loader.home;
+    let story = all.story.clone();
+    let (first, at) = story.start()?;
+    let missions = missions::all(home, false)?;
+    let mission = |map: MapId| missions.iter().find(|it| it.map() == map);
+    let leads = |map: MapId| mission(map).map(|it| it.told.leads_to);
+    let known = story.all_from(first, |map| leads(map).into_iter().collect());
+    let mut stubs = Vec::new();
+    for id in &known {
+        let entry = if *id == first { at } else { all.arrives(*id)? };
+        stubs.extend(from_afar(*id, entry, mission(*id).map(|it| it.start().0)));
+    }
+    let begins = stubs.iter().position(|it| it.id == first);
+    let begins = stubs.remove(begins.ok_or("the story begins nowhere")?);
+
+    let profession = options.profession;
+    let sheet = Sheet {
+        hero: None,
+        level: 1,
+        primary: Some(profession),
+        secondary: None,
+        ranks: Vec::new(),
+        skills: [None; 8],
+        worn: Vec::new(),
+    };
+    let player = all.loader.fighter(&sheet)?;
+    let player = player.professions(profession, None).points(0);
+    let skills = story.first_skills(home, profession)?;
+    let mut people = story.people(home)?;
+    let tasks = story.tasks(&mut people, options.side.into(), |known| {
+        all.for_quest(known)
+    })?;
+    drop(all);
+
+    let mut scenario = Scenario::new(begins.map);
+    for FromAfar {
+        id,
+        is_outpost,
+        map,
+    } in stubs
+    {
+        scenario = scenario.map(map);
+        if is_outpost {
+            scenario = scenario.locked(id);
+        }
+    }
+    scenario = tasks.into_iter().fold(scenario, Scenario::quest);
+    let (reads, grows) = (atlas.clone(), atlas.clone());
+    let sim = scenario
+        .player(player)
+        .skill_book(skills, 0, 0)
+        .gold(Gold {
+            carried: 0,
+            stored: story.gold(),
+        })
+        .party_keeps_ids()
+        .commands_take(COMMANDS_TAKE.0, COMMANDS_TAKE.1)
+        .sleeps_longer(SLEEPS_LONGER)
+        .ping_varies(PING_VARIES)
+        .shows_ready_after(SHOWS_READY_AFTER)
+        .reads_maps(move |id, instance| open(&reads).read(id, instance))
+        .grows(move |sheet| {
+            let mut atlas = open(&grows);
+            let fighter = atlas.loader.fighter(sheet);
+            fighter.map_err(|why| atlas.problems.push(why)).ok()
+        })
+        .seed(options.seed)
+        .start();
+    let quest = story.first_quest(profession)?;
+    let experience = story.experience();
+    sim.world(|world| {
+        world.change_map(first);
+        world.gain_experience(experience);
+        if let Some(quest) = quest {
+            world.begin_quest(quest);
+        }
+    });
+    Ok(sim)
+}
+
+/// Plays the steps and prints one line about each. The answer is the last line.
+pub fn run(home: &Path, options: &Options) -> Answer<String> {
+    let began = Instant::now();
+    let (all, problems) = play(home, options, |played| {
+        println!("{}", told(played, options.json));
+    })?;
+    let time: Duration = all.iter().map(|it| it.time).sum();
+    let failed = all.iter().filter(|it| it.error.is_some()).count();
+    if options.json {
+        return Ok(json!({
+            "type": "end",
+            "seconds": time.as_secs(),
+            "failed": failed,
+            "problems": problems,
+        })
+        .to_string());
+    }
+    let mut out = String::new();
+    for problem in &problems {
+        let _ = writeln!(out, "Not read: {problem}");
+    }
+    let _ = write!(
+        out,
+        "{} steps in {} of the game, {failed} failed. It took {:.0} s",
+        all.len(),
+        clock(time),
+        began.elapsed().as_secs_f32(),
+    );
+    Ok(out)
+}
+
+/// All steps that were played, and what could not be read for them.
+fn play(
+    home: &Path,
+    options: &Options,
+    tell: impl Fn(&Played),
+) -> Answer<(Vec<Played>, Vec<String>)> {
+    // The maps are read as long as the program runs
+    let home: &'static Path = Box::leak(home.to_owned().into_boxed_path());
+    let story = Arc::new(Story::read(home, &options.campaign)?);
+    let atlas = Arc::new(Mutex::new(Atlas::new(home, story)?));
+    let sim = start(&atlas, options)?;
+
+    let mut choices = Choices::new(Districts::Europe, Difficulty::Normal);
+    let problems = choices.read_skill_rules(&home.join("skills"));
+    if !problems.is_empty() {
+        return Err(problems.join("\n"));
+    }
+    choices.known_foes = Arc::new(world::places_of_foes(home)?);
+    choices.classes = Some(Arc::new(Classes::default()));
+    let campaign = steps_of(home, &options.campaign)?;
+    let steps = campaign.steps_for(options.profession, Some(options.side));
+    let steps: Vec<StepFile> = steps.into_iter().cloned().collect();
+    // Each game has a file of its own, also those of one program
+    static GAMES: AtomicUsize = AtomicUsize::new(0);
+    let game = GAMES.fetch_add(1, Ordering::Relaxed);
+    let folder = format!("rust4gw-campaign-{}-{game}", std::process::id());
+    let folder = std::env::temp_dir().join(folder);
+    let player = Player {
+        home,
+        sim: &sim,
+        options,
+        choices,
+        progress: ProgressFile::new(folder.join("progress.txt")),
+    };
+    let mut all = Vec::new();
+    for step in steps {
+        if step.index < options.from {
+            player.skip(&step)?;
+            continue;
+        }
+        if options.last.is_some_and(|last| step.index > last) {
+            break;
+        }
+        if let Some(played) = player.play(&step)? {
+            tell(&played);
+            if played.error.is_some() {
+                player.skip(&step)?;
+            }
+            all.push(played);
+        }
+    }
+    let _ = std::fs::remove_dir_all(folder);
+    let problems = open(&atlas).problems.clone();
+    Ok((all, problems))
+}
+
+/// How far the quests came.
+fn tell_quests(log: &[Entry], began: Duration) {
+    use Happened::{QuestDone, QuestFailed, QuestGoesOn};
+    for Entry { at, what } in log {
+        if matches!(what, QuestDone(_) | QuestFailed(_) | QuestGoesOn(..)) {
+            println!("      {} {what:?}", clock(at.saturating_sub(began)));
+        }
+    }
+}
+
+fn clock(time: Duration) -> String {
+    let seconds = time.as_secs();
+    format!(
+        "{}:{:02}:{:02}",
+        seconds / 3_600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
+}
+
+struct Player<'a> {
+    home: &'a Path,
+    sim: &'a Sim,
+    options: &'a Options,
+    choices: Choices,
+    progress: ProgressFile,
+}
+
+impl Player<'_> {
+    /// As if the character had done a step.
+    fn skip(&self, step: &StepFile) -> Answer<()> {
+        let quests = quests_of(&step.path)?;
+        let open = outposts_of(&step.path)?;
+        self.sim.world(|world| {
+            for quest in quests {
+                world.do_quest(quest);
+            }
+            for outpost in open {
+                world.mark_done(Completion::Unlocked, outpost);
+            }
+        });
+        Ok(())
+    }
+
+    /// `None` if there was nothing to do.
+    fn play(&self, step: &StepFile) -> Answer<Option<Played>> {
+        let campaign = steps_of(self.home, &self.options.campaign)?;
+        let (name, index) = (&self.options.campaign, step.index);
+        let noted = self.progress.clear(WHO, name);
+        noted.map_err(|it| it.to_string())?;
+        let noted = self.progress.resume_from(WHO, name, index);
+        noted.map_err(|it| it.to_string())?;
+        let choices = CampaignChoices {
+            user: self.choices.clone(),
+            character: WHO.to_owned(),
+            side: Some(self.options.side),
+            last: Some(index),
+            progress: self.progress.clone(),
+            local_time: || "2027-01-01 12:00".to_owned(),
+        };
+        let bot = CampaignBot::new(campaign, choices, day()).map_err(|it| format!("{it:?}"))?;
+        let sim = self.sim;
+        let began = sim.world(|world| {
+            world.take_log();
+            world.now()
+        });
+        let control = Control::new();
+        let stop = control.clone();
+        sim.world(|world| world.after(LONGEST, move |_| stop.stop()));
+        let said = RefCell::new(Vec::new());
+        let session = Session::new(sim, control, 1, |event| {
+            if let Event::Message { text, .. } = event {
+                if self.options.talks {
+                    let now = sim.world(|world| world.now()).saturating_sub(began);
+                    println!("    {} {text}", clock(now));
+                    if text.starts_with("The player is dead") {
+                        self.tell_who_fights();
+                    }
+                }
+                said.borrow_mut().push(text);
+            }
+        });
+        let result = bot.run(&session);
+        if self.options.talks && result.is_err() {
+            self.tell_who_fights();
+        }
+        let here = session.map().map(|it| it.id).unwrap_or(MapId(0));
+        let me = session.player().ok();
+        let level = me.as_ref().map_or(0, |it| it.level);
+        let me = me.map_or(AgentId(0), |it| it.id);
+        let gold = session.gold().unwrap_or_default();
+        let build = session.build(Member::Player).ok();
+        let bar = build.map_or(0, |it| it.skills.iter().flatten().count());
+        drop(session);
+        let log = sim.world(World::take_log);
+        if self.options.talks {
+            tell_quests(&log, began);
+        }
+        let count = |what: Happened| log.iter().filter(|it| it.what == what).count();
+        let (deaths, wipes) = (count(Happened::Died(me)), count(Happened::Defeated));
+        let said = said.into_inner();
+        let last = said.len().saturating_sub(LAST_WORDS);
+        Ok(Some(Played {
+            step: step.clone(),
+            time: sim.world(|world| world.now()).saturating_sub(began),
+            here,
+            level,
+            gold,
+            skills: bar,
+            deaths,
+            wipes,
+            error: result.err().map(|it| it.to_string()),
+            said: said[last..].to_vec(),
+        }))
+    }
+
+    /// Who fights where the player has died, for finding out why.
+    fn tell_who_fights(&self) {
+        let (at, all) = self.sim.world(|world| {
+            let at = world.player().map(|it| it.position).unwrap_or_default();
+            (at, world.fighting_near(at, FIGHT))
+        });
+        println!("      at {:.0}, {:.0}", at.x, at.y);
+        for (who, _, agent, _) in all {
+            let (model, level) = (agent.model.0, agent.level);
+            let health = agent.health * 100.0;
+            println!("      {who:?}: model {model}, level {level}, {health:.0} % health");
+        }
+    }
+}
+
+/// One line about a step, for a person or as JSON.
+fn told(played: &Played, is_json: bool) -> String {
+    let Played { step, .. } = played;
+    if is_json {
+        return json!({
+            "type": "step",
+            "index": step.index,
+            "name": step.name,
+            "seconds": played.time.as_secs(),
+            "map": map_name(played.here),
+            "level": played.level,
+            "gold": played.gold.carried,
+            "stored": played.gold.stored,
+            "skills": played.skills,
+            "deaths": played.deaths,
+            "defeats": played.wipes,
+            "error": played.error,
+            "said": played.said,
+        })
+        .to_string();
+    }
+    let error = played.error.as_ref();
+    let error = error.map(|it| format!("\n  FAILED: {it}\n    {}", played.said.join("\n    ")));
+    format!(
+        "{:04} {}: {} in {}, level {}, {} skills, {} gold and {} in the chest, {} dead, {} defeats{}",
+        step.index,
+        step.name,
+        clock(played.time),
+        map_name(played.here),
+        played.level,
+        played.skills,
+        played.gold.carried,
+        played.gold.stored,
+        played.deaths,
+        played.wipes,
+        error.unwrap_or_default(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn home() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn options(words: &str) -> Options {
+        Options::read(words.split(' ').map(str::to_owned)).unwrap()
+    }
+
+    /// A mistake in a name would only be noticed when the party gets there, and some stories take hours.
+    #[test]
+    fn everybody_and_every_map_of_a_story_is_known_on_both_sides() {
+        let home: &'static Path = Box::leak(home().into_boxed_path());
+        for side in ["kurzick", "luxon"] {
+            let story = Arc::new(Story::read(home, "Factions").unwrap());
+            let atlas = Arc::new(Mutex::new(Atlas::new(home, story).unwrap()));
+            let options = options(&format!("Factions --side {side}"));
+            assert!(start(&atlas, &options).is_ok());
+            assert_eq!(open(&atlas).problems, [""; 0]);
+        }
+    }
+
+    /// What can go wrong between the data, the bot and the simulated game: people who stand elsewhere, quests that nobody gives, crafters
+    /// without wares, and exits that lead nowhere.
+    #[test]
+    fn a_new_warrior_gets_a_party_and_armor() {
+        let options = options("Factions --last 25 --seed 1");
+        let (all, problems) = play(&home(), &options, |_| {}).unwrap();
+        assert_eq!(problems, [""; 0]);
+        let errors: Vec<_> = all.iter().filter_map(|it| it.error.as_ref()).collect();
+        assert_eq!(errors, [""; 0]);
+        let steps: Vec<u32> = all.iter().map(|it| it.step.index).collect();
+        assert_eq!(steps, [10, 20, 25]);
+        // Armor costs gold, which comes from the storage chest
+        assert!(all[1].gold.stored == all[0].gold.stored);
+        assert!(all[2].gold.stored < all[1].gold.stored);
+    }
+}

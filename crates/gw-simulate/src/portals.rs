@@ -26,6 +26,12 @@ pub struct Portal {
     is_marked: bool,
 }
 
+impl Portal {
+    pub fn leads_to(&self) -> Option<MapId> {
+        self.leads.map(|(map, _)| map)
+    }
+}
+
 /// `on_map` are those of the ground. Not all of them are known to lead somewhere: some may only open for a quest or a mission. Those
 /// without a portal are not on the ground, but take the party all the same.
 pub fn of_map(map: MapId, on_map: &[(i32, i32)]) -> Vec<Portal> {

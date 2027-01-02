@@ -1,0 +1,659 @@
+{
+  "campaign": "Factions",
+  "sources": [
+    "https://wiki.guildwars.com/wiki/Factions_storyline",
+    "https://wiki.guildwars.com/wiki/Henchman",
+    "https://deathharvesters.fandom.com/wiki/Getting_started_(Factions)",
+    "The pages of the quests in the Guild Wars Wiki",
+    "Places that nobody has recorded are those of the steps in bots/campaign"
+  ],
+  "begins": {
+    "map": "MONASTERY_OVERLOOK",
+    "at": [-6800, 5500],
+    "experience": 2000,
+    "gold": 100000,
+    "skills": {
+      "warrior": ["Resurrection Signet", "Healing Signet", "Power Attack"],
+      "ranger": ["Resurrection Signet", "Power Shot", "Troll Unguent"],
+      "monk": ["Resurrection Signet", "Orison of Healing", "Bane Signet"],
+      "necromancer": ["Resurrection Signet", "Deathly Swarm", "Vampiric Gaze"],
+      "mesmer": ["Resurrection Signet", "Ether Feast"],
+      "elementalist": ["Resurrection Signet", "Aura of Restoration"],
+      "assassin": ["Resurrection Signet", "Shadow Refuge", "Unsuspecting Strike"],
+      "ritualist": ["Resurrection Signet", "Weapon of Warding"]
+    },
+    "quests": {
+      "warrior": "SEEK_OUT_HEADMASTER_ZHAN",
+      "ranger": "SEEK_OUT_HEADMASTER_GREICO",
+      "monk": "SEEK_OUT_HEADMASTER_AMARA",
+      "necromancer": "SEEK_OUT_HEADMASTER_KUJU",
+      "mesmer": "SEEK_OUT_HEADMASTER_KAA",
+      "elementalist": "SEEK_OUT_HEADMASTER_VHANG",
+      "assassin": "SEEK_OUT_HEADMASTER_LEE",
+      "ritualist": "SEEK_OUT_HEADMASTER_QUIN"
+    }
+  },
+  "levels": {
+    "SHING_JEA_MONASTERY": 3,
+    "TSUMEI_VILLAGE": 6,
+    "MINISTER_CHOS_ESTATE": 6,
+    "RAN_MUSU_GARDENS": 10,
+    "SEITUNG_HARBOR": 13,
+    "ZEN_DAIJUN": 16
+  },
+  "henchmen": {
+    "Lukas": [
+      ["\"Shields Up!\"", 20],
+      "\"Watch Yourself!\"",
+      "Healing Signet",
+      "Jaizhenju Strike",
+      ["Quivering Blade", 20],
+      ["Power Attack", 3, 6],
+      ["Sprint", 10],
+      ["Standing Slash", 10],
+      "Resurrection Signet"
+    ],
+    "Cynn": [
+      "Elemental Attunement",
+      "Aura of Restoration",
+      "Fire Attunement",
+      "Fireball",
+      "Immolate",
+      "Lava Arrows",
+      "Teinai's Heat",
+      "Resurrection Signet"
+    ],
+    "Lo Sha": [
+      "Arcane Conundrum",
+      ["Clumsiness", 20],
+      "Conjure Phantasm",
+      ["Drain Enchantment", 16, 16],
+      "Ether Feast",
+      ["Hex Eater Signet", 20],
+      ["Lyssa's Aura", 20],
+      ["Kitah's Burden", 16, 16],
+      "Power Return",
+      "Resurrection Signet"
+    ],
+    "Sister Tai": [
+      ["Blessed Light", 20],
+      ["Divine Intervention", 20],
+      "Healing Breeze",
+      ["Heaven's Delight", 20],
+      "Jamei's Gaze",
+      "Orison of Healing",
+      "Resurrection Chant",
+      "Signet of Rejuvenation"
+    ],
+    "Mai": [
+      "Entangling Asp",
+      ["Fox Fangs", 10],
+      "Jagged Strike",
+      ["Nine Tail Strike", 10],
+      "Shadow Refuge",
+      ["Viper's Defense", 10],
+      "Resurrection Signet"
+    ],
+    "Taya": [
+      "Healing Breeze",
+      "Jamei's Gaze",
+      "Orison of Healing",
+      "Remove Hex",
+      "Resurrect",
+      "Signet of Devotion",
+      ["Signet of Rejuvenation", 10]
+    ],
+    "Eve": ["Vampiric Spirit", "Blood Ritual", "Deathly Swarm", "Shadow Strike", "Strip Enchantment", "Vampiric Gaze", "Resurrection Signet"],
+    "Aidan": ["Glass Arrows", "Splinter Shot", "Determined Shot", "Lightning Reflexes", "Resurrection Signet"],
+    "Devona": ["Healing Signet", "Balanced Stance", "Yeti Smash", "Resurrection Signet"]
+  },
+  "prices": {
+    "IRON_INGOT": 295,
+    "TANNED_HIDE_SQUARE": 100,
+    "SCALE": 650,
+    "CHITIN_FRAGMENT": 100,
+    "BOLT_OF_CLOTH": 100,
+    "WOOD_PLANK": 100,
+    "GRANITE_SLAB": 350,
+    "PILE_OF_GLITTERING_DUST": 330,
+    "PLANT_FIBER": 1550,
+    "FEATHER": 100,
+    "BONE": 600,
+    "BOLT_OF_DAMASK": 1300,
+    "BOLT_OF_SILK": 105,
+    "BOLT_OF_LINEN": 300,
+    "FUR_SQUARE": 300,
+    "STEEL_INGOT": 100,
+    "DELDRIMOR_STEEL_INGOT": 1450,
+    "LUMP_OF_CHARCOAL": 305,
+    "TEMPERED_GLASS_VIAL": 275,
+    "LEATHER_SQUARE": 240,
+    "ELONIAN_LEATHER_SQUARE": 410,
+    "VIAL_OF_INK": 1150,
+    "ROLL_OF_PARCHMENT": 175,
+    "ROLL_OF_VELLUM": 330,
+    "SPIRITWOOD_PLANK": 100,
+    "MONSTROUS_CLAW": 10250,
+    "MONSTROUS_EYE": 1900,
+    "MONSTROUS_FANG": 4800,
+    "DIAMOND": 975,
+    "ONYX_GEMSTONE": 700,
+    "AMBER_CHUNK": 2150,
+    "JADEITE_SHARD": 1450
+  },
+  "people": [
+    {"name": "Ludo", "map": "SUNQUA_VALE", "at": [19673, -6982], "model": 3115},
+    {"name": "Master Togo", "map": "LINNOK_COURTYARD", "at": [-92, 9217], "model": 3121}
+  ],
+  "gates": [
+    {"who": ["Ludo", "MONASTERY_OVERLOOK"], "to": "SHING_JEA_MONASTERY", "answer": "0x85"},
+    {"who": ["Guardsman Zui", "SUNQUA_VALE"], "to": "MINISTER_CHOS_ESTATE", "answer": "0x80000B"}
+  ],
+  "objects": [
+    {"map": "SUNQUA_VALE", "at": [9584, -5397]},
+    {"map": "SUNQUA_VALE", "at": [7113, -8899]},
+    {"map": "SUNQUA_VALE", "at": [2083, -11528]},
+    {"map": "KINYA_PROVINCE", "at": [6609, 4560]},
+    {"map": "KINYA_PROVINCE", "at": [9603, 12303]},
+    {"map": "KINYA_PROVINCE", "at": [11039, -13347]},
+    {"map": "SUNQUA_VALE", "at": [14419, -18024]},
+    {"map": "PANJANG_PENINSULA", "at": [-6733, 10686]},
+    {"map": "PANJANG_PENINSULA", "at": [-6149, 10056]},
+    {"map": "PANJANG_PENINSULA", "at": [-6990, 8780]},
+    {"map": "PANJANG_PENINSULA", "at": [-7514, 7961]},
+    {"map": "PANJANG_PENINSULA", "at": [-7868, 9335]}
+  ],
+  "second_profession": {
+    "who": ["Master Togo", "LINNOK_COURTYARD"],
+    "quest": "CHOOSE_YOUR_SECONDARY_PROFESSION_FACTIONS",
+    "answers": {
+      "assassin": "0x813D08",
+      "elementalist": "0x813D09",
+      "ritualist": "0x813D0A",
+      "warrior": "0x813D0B",
+      "necromancer": "0x813D0C",
+      "monk": "0x813D0D",
+      "mesmer": "0x813D0E",
+      "ranger": "0x813D0F"
+    },
+    "after": {
+      "assassin": "AUDIENCE_WITH_MASTER_TOGO_ASSASSIN",
+      "elementalist": "AUDIENCE_WITH_MASTER_TOGO_ELEMENTALIST",
+      "ritualist": "AUDIENCE_WITH_MASTER_TOGO_RITUALIST",
+      "warrior": "AUDIENCE_WITH_MASTER_TOGO_WARRIOR",
+      "necromancer": "AUDIENCE_WITH_MASTER_TOGO_NECROMANCER",
+      "monk": "AUDIENCE_WITH_MASTER_TOGO_MONK",
+      "mesmer": "AUDIENCE_WITH_MASTER_TOGO_MESMER",
+      "ranger": "AUDIENCE_WITH_MASTER_TOGO_RANGER"
+    },
+    "ends": "0x813D07"
+  },
+  "fighters": {
+    "Zho": {"model": 3380, "profession": "ranger", "skills": ["Troll Unguent"]},
+    "Warrior Student": {"profession": "warrior", "skills": ["Healing Signet"]},
+    "Su": {"model": 3360, "profession": "necromancer", "skills": ["Life Siphon"], "ranks": {"Blood Magic": 12}},
+    "Panaku": {
+      "model": 3350,
+      "profession": "assassin",
+      "skills": ["Critical Strike", "Iron Palm", "Jungle Strike", "Shadow Refuge"],
+      "ranks": {"Dagger Mastery": 12, "Shadow Arts": 9}
+    }
+  },
+  "quests": [
+    {
+      "quest": "FORMING_A_PARTY",
+      "name": "Forming a Party",
+      "from": ["Ludo", "SHING_JEA_MONASTERY"],
+      "to": ["Ludo", "SUNQUA_VALE"],
+      "parts": [{"company": 1}]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_ZHAN",
+      "name": "Seek Out Headmaster Zhan",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Zhan", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_TALON_SILVERWING",
+      "name": "Locate Talon Silverwing",
+      "from": ["Headmaster Zhan", "SHING_JEA_MONASTERY"],
+      "to": ["Talon Silverwing", "SUNQUA_VALE"],
+      "teaches": ["Sever Artery"]
+    },
+    {
+      "quest": "TALONS_DUEL",
+      "name": "Talon's Duel",
+      "from": ["Talon Silverwing", "SUNQUA_VALE"],
+      "to": ["Talon Silverwing", "SUNQUA_VALE"],
+      "needs": ["LOCATE_TALON_SILVERWING"],
+      "teaches": ["Cyclone Axe", "\"Watch Yourself!\""],
+      "parts": [
+        {"talk": ["Talon Silverwing", "SUNQUA_VALE"]},
+        {"fight": {"map": "SUNQUA_VALE", "at": [11398, 7258], "within": 1500, "foes": [[["Talon Silverwing", 5, 1]]]}}
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_WENG_GHA",
+      "name": "Track Down Weng Gha",
+      "from": ["Talon Silverwing", "SUNQUA_VALE"],
+      "to": ["Weng Gha", "PANJANG_PENINSULA"],
+      "needs": ["TALONS_DUEL"]
+    },
+    {
+      "quest": "THE_CROP_THIEVES",
+      "name": "The Crop Thieves",
+      "from": ["Weng Gha", "PANJANG_PENINSULA"],
+      "to": ["Weng Gha", "PANJANG_PENINSULA"],
+      "needs": ["TRACK_DOWN_WENG_GHA"],
+      "teaches": ["Mighty Blow"],
+      "parts": [{"fight": {"map": "PANJANG_PENINSULA", "at": [10887, 12441], "within": 1800, "foes": [[["Crop Thief", 5, 3]]]}}]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_WARRIOR",
+      "name": "An Audience with Master Togo (warrior)",
+      "from": ["Weng Gha", "PANJANG_PENINSULA"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["THE_CROP_THIEVES"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_GREICO",
+      "name": "Seek Out Headmaster Greico",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Greico", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_SUJUN",
+      "name": "Locate Sujun",
+      "from": ["Headmaster Greico", "SHING_JEA_MONASTERY"],
+      "to": ["Sujun", "SUNQUA_VALE"],
+      "teaches": ["Charm Animal"]
+    },
+    {
+      "quest": "FREE_THE_FUR",
+      "name": "Free the Fur",
+      "from": ["Sujun", "SUNQUA_VALE"],
+      "to": ["Sujun", "SUNQUA_VALE"],
+      "needs": ["LOCATE_SUJUN"],
+      "teaches": ["Comfort Animal", "Whirling Defense"],
+      "parts": [
+        {"talk": ["Sujun", "SUNQUA_VALE"]},
+        {"fight": {"map": "SUNQUA_VALE", "at": [9584, -5397], "within": 250}},
+        {"fight": {"map": "SUNQUA_VALE", "at": [7113, -8899], "within": 250, "foes": [[["Hungry Kappa", 6, 1]]]}},
+        {"fight": {"map": "SUNQUA_VALE", "at": [2083, -11528], "within": 250}}
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_ZHO",
+      "name": "Track Down Zho",
+      "from": ["Sujun", "SUNQUA_VALE"],
+      "to": ["Zho", "KINYA_PROVINCE"],
+      "needs": ["FREE_THE_FUR"]
+    },
+    {
+      "quest": "THE_YETI_HUNT",
+      "name": "The Yeti Hunt",
+      "from": ["Zho", "KINYA_PROVINCE"],
+      "to": ["Zho", "KINYA_PROVINCE"],
+      "needs": ["TRACK_DOWN_ZHO"],
+      "teaches": ["Flame Trap", "Read the Wind"],
+      "parts": [
+        {"talk": ["Zho", "KINYA_PROVINCE"]},
+        {
+          "fight": {
+            "map": "KINYA_PROVINCE",
+            "at": [8665, 1559],
+            "within": 1500,
+            "foes": [[["Wild Yeti", 10, 1]]],
+            "with": [{"who": "Zho", "level": 10, "at": [9791, 5096], "walks": [[8426, 1537]]}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_RANGER",
+      "name": "An Audience with Master Togo (ranger)",
+      "from": ["Zho", "KINYA_PROVINCE"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["THE_YETI_HUNT"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_AMARA",
+      "name": "Seek Out Headmaster Amara",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Amara", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_SISTER_TAI",
+      "name": "Locate Sister Tai",
+      "from": ["Headmaster Amara", "SHING_JEA_MONASTERY"],
+      "to": ["Sister Tai", "SUNQUA_VALE"],
+      "teaches": ["Healing Breeze"]
+    },
+    {
+      "quest": "STALE_MATE",
+      "name": "Stale Mate",
+      "from": ["Sister Tai", "SUNQUA_VALE"],
+      "to": ["Sister Tai", "SUNQUA_VALE"],
+      "needs": ["LOCATE_SISTER_TAI"],
+      "teaches": ["Healing Touch", "Reversal of Fortune"],
+      "parts": [
+        {"talk": ["Sister Tai", "SUNQUA_VALE"]},
+        {
+          "fight": {
+            "map": "SUNQUA_VALE",
+            "at": [9970, 2771],
+            "within": 800,
+            "foes": [[["Warrior Student (foe)", 3, 1]]],
+            "with": [{"who": "Warrior Student", "level": 3, "at": [9700, 2900], "must_live": true}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_BROTHER_PE_WAN",
+      "name": "Track Down Brother Pe Wan",
+      "from": ["Sister Tai", "SUNQUA_VALE"],
+      "to": ["Brother Pe Wan", "KINYA_PROVINCE"],
+      "needs": ["STALE_MATE"]
+    },
+    {
+      "quest": "SEEKING_A_CURE",
+      "name": "Seeking a Cure",
+      "from": ["Brother Pe Wan", "KINYA_PROVINCE"],
+      "to": ["Brother Pe Wan", "KINYA_PROVINCE"],
+      "needs": ["TRACK_DOWN_BROTHER_PE_WAN"],
+      "teaches": ["Resurrect", "Retribution"],
+      "parts": [
+        {"fight": {"map": "KINYA_PROVINCE", "at": [6609, 4560], "within": 250}},
+        {"fight": {"map": "KINYA_PROVINCE", "at": [9603, 12303], "within": 250}}
+      ]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_MONK",
+      "name": "An Audience with Master Togo (monk)",
+      "from": ["Brother Pe Wan", "KINYA_PROVINCE"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["SEEKING_A_CURE"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_KUJU",
+      "name": "Seek Out Headmaster Kuju",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Kuju", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_RENG_KU",
+      "name": "Locate Reng Ku",
+      "from": ["Headmaster Kuju", "SHING_JEA_MONASTERY"],
+      "to": ["Reng Ku", "SUNQUA_VALE"],
+      "teaches": ["Life Siphon"]
+    },
+    {
+      "quest": "LITTLE_CREATURES",
+      "name": "Little Creatures",
+      "from": ["Reng Ku", "SUNQUA_VALE"],
+      "to": ["Reng Ku", "SUNQUA_VALE"],
+      "needs": ["LOCATE_RENG_KU"],
+      "teaches": ["Animate Bone Fiend"],
+      "parts": [
+        {
+          "fight": {"map": "SUNQUA_VALE", "at": [20269, 8145], "within": 1500, "foes": [[["Mantid Hatchling", 3, 2], ["Queen Mantid", 6, 1]]]}
+        }
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_SU",
+      "name": "Track Down Su",
+      "from": ["Reng Ku", "SUNQUA_VALE"],
+      "to": ["Su", "PANJANG_PENINSULA"],
+      "needs": ["LITTLE_CREATURES"]
+    },
+    {
+      "quest": "REAPING_THE_NAGA",
+      "name": "Reaping the Naga",
+      "from": ["Su", "PANJANG_PENINSULA"],
+      "to": ["Su", "PANJANG_PENINSULA"],
+      "needs": ["TRACK_DOWN_SU"],
+      "teaches": ["Soul Feast", "Barbed Signet"],
+      "parts": [
+        {"talk": ["Su", "PANJANG_PENINSULA"]},
+        {
+          "fight": {
+            "map": "PANJANG_PENINSULA",
+            "at": [9008, -9230],
+            "within": 1200,
+            "foes": [[["Naga Warrior", 8, 2], ["Naga Ritualist", 8, 1]]],
+            "with": [{"who": "Su", "level": 10, "at": [1961, -8498], "goes_along": true, "must_live": true}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_NECROMANCER",
+      "name": "An Audience with Master Togo (necromancer)",
+      "from": ["Su", "PANJANG_PENINSULA"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["REAPING_THE_NAGA"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_KAA",
+      "name": "Seek Out Headmaster Kaa",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Kaa", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_MEI_LING",
+      "name": "Locate Mei Ling",
+      "from": ["Headmaster Kaa", "SHING_JEA_MONASTERY"],
+      "to": ["Mei Ling", "SUNQUA_VALE"],
+      "teaches": ["Conjure Phantasm"]
+    },
+    {
+      "quest": "CLEANSING_THE_SHRINE",
+      "name": "Cleansing the Shrine",
+      "from": ["Mei Ling", "SUNQUA_VALE"],
+      "to": ["Mei Ling", "SUNQUA_VALE"],
+      "needs": ["LOCATE_MEI_LING"],
+      "teaches": ["Shatter Hex"],
+      "parts": [
+        {"fight": {"map": "SUNQUA_VALE", "at": [-8735, 3583], "within": 800}},
+        {"fight": {"map": "SUNQUA_VALE", "at": [-7333, 6847], "within": 600}}
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_LO_SHA",
+      "name": "Track Down Lo Sha",
+      "from": ["Mei Ling", "SUNQUA_VALE"],
+      "to": ["Lo Sha", "KINYA_PROVINCE"],
+      "needs": ["CLEANSING_THE_SHRINE"]
+    },
+    {
+      "quest": "LO_SHAS_GIFT",
+      "name": "Lo Sha's Gift",
+      "from": ["Lo Sha", "KINYA_PROVINCE"],
+      "to": ["Lo Sha", "KINYA_PROVINCE"],
+      "needs": ["TRACK_DOWN_LO_SHA"],
+      "teaches": ["Energy Tap", "Shatter Enchantment"],
+      "parts": [{"fight": {"map": "KINYA_PROVINCE", "at": [11039, -13347], "within": 250}}]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_MESMER",
+      "name": "An Audience with Master Togo (mesmer)",
+      "from": ["Lo Sha", "KINYA_PROVINCE"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["LO_SHAS_GIFT"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_VHANG",
+      "name": "Seek Out Headmaster Vhang",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Vhang", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_RONSU",
+      "name": "Locate Ronsu",
+      "from": ["Headmaster Vhang", "SHING_JEA_MONASTERY"],
+      "to": ["Ronsu", "SUNQUA_VALE"],
+      "teaches": ["Lightning Orb"]
+    },
+    {
+      "quest": "SPARK_OF_INTEREST",
+      "name": "Spark of Interest",
+      "from": ["Ronsu", "SUNQUA_VALE"],
+      "to": ["Ronsu", "SUNQUA_VALE"],
+      "needs": ["LOCATE_RONSU"],
+      "teaches": ["Armor of Earth", "Ice Spikes"],
+      "parts": [{"fight": {"map": "SUNQUA_VALE", "at": [14419, -18024], "within": 250, "foes": [[["Huan", 5, 1]]]}}]
+    },
+    {
+      "quest": "TRACK_DOWN_KAI_YING",
+      "name": "Track Down Kai Ying",
+      "from": ["Ronsu", "SUNQUA_VALE"],
+      "to": ["Kai Ying", "PANJANG_PENINSULA"],
+      "needs": ["SPARK_OF_INTEREST"]
+    },
+    {
+      "quest": "SPARRING_ELEMENTS",
+      "name": "Sparring Elements",
+      "from": ["Kai Ying", "PANJANG_PENINSULA"],
+      "to": ["Kai Ying", "PANJANG_PENINSULA"],
+      "needs": ["TRACK_DOWN_KAI_YING"],
+      "teaches": ["Fire Storm", "Stone Daggers"],
+      "parts": [{"fight": {"map": "PANJANG_PENINSULA", "at": [14787, 5764], "within": 900, "foes": [[["Elementalist Student", 6, 3]]]}}]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_ELEMENTALIST",
+      "name": "An Audience with Master Togo (elementalist)",
+      "from": ["Kai Ying", "PANJANG_PENINSULA"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["SPARRING_ELEMENTS"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_LEE",
+      "name": "Seek Out Headmaster Lee",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Lee", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_JINZO",
+      "name": "Locate Jinzo",
+      "from": ["Headmaster Lee", "SHING_JEA_MONASTERY"],
+      "to": ["Jinzo", "SUNQUA_VALE"],
+      "teaches": ["Dancing Daggers"]
+    },
+    {
+      "quest": "OPENING_STRIKE",
+      "name": "Opening Strike",
+      "from": ["Jinzo", "SUNQUA_VALE"],
+      "to": ["Jinzo", "SUNQUA_VALE"],
+      "needs": ["LOCATE_JINZO"],
+      "teaches": ["Death's Charge", "Fox Fangs"],
+      "parts": [
+        {"talk": ["Jinzo", "SUNQUA_VALE"]},
+        {"fight": {"map": "SUNQUA_VALE", "at": [14300, 4900], "within": 1500, "foes": [[["Target Minion", 3, 5]]]}}
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_PANAKU",
+      "name": "Track Down Panaku",
+      "from": ["Jinzo", "SUNQUA_VALE"],
+      "to": ["Panaku", "KINYA_PROVINCE"],
+      "needs": ["OPENING_STRIKE"]
+    },
+    {
+      "quest": "DUAL_STRIKE",
+      "name": "Dual Strike",
+      "from": ["Panaku", "KINYA_PROVINCE"],
+      "to": ["Panaku", "KINYA_PROVINCE"],
+      "needs": ["TRACK_DOWN_PANAKU"],
+      "teaches": ["Shroud of Distress", "Twisting Fangs"],
+      "parts": [
+        {"talk": ["Panaku", "KINYA_PROVINCE"]},
+        {
+          "fight": {
+            "map": "KINYA_PROVINCE",
+            "at": [-2671, 2908],
+            "within": 1500,
+            "foes": [[["Swift Honorclaw", 8, 1]]],
+            "with": [{"who": "Panaku", "level": 10, "at": [-401, -7800], "walks": [[-3304, 1352]]}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_ASSASSIN",
+      "name": "An Audience with Master Togo (assassin)",
+      "from": ["Panaku", "KINYA_PROVINCE"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["DUAL_STRIKE"]
+    },
+    {
+      "quest": "SEEK_OUT_HEADMASTER_QUIN",
+      "name": "Seek Out Headmaster Quin",
+      "from": ["Ludo", "MONASTERY_OVERLOOK"],
+      "to": ["Headmaster Quin", "SHING_JEA_MONASTERY"]
+    },
+    {
+      "quest": "LOCATE_PROFESSOR_GAI",
+      "name": "Locate Professor Gai",
+      "from": ["Headmaster Quin", "SHING_JEA_MONASTERY"],
+      "to": ["Professor Gai", "SUNQUA_VALE"],
+      "teaches": ["Vengeful Weapon"]
+    },
+    {
+      "quest": "MINION_GONE_WILD",
+      "name": "Minion Gone Wild",
+      "from": ["Professor Gai", "SUNQUA_VALE"],
+      "to": ["Professor Gai", "SUNQUA_VALE"],
+      "needs": ["LOCATE_PROFESSOR_GAI"],
+      "teaches": ["Brutal Weapon"],
+      "parts": [
+        {"talk": ["Professor Gai", "SUNQUA_VALE"]},
+        {"fight": {"map": "SUNQUA_VALE", "at": [8567, -13654], "within": 1500, "foes": [[["Wild Minion", 4, 3]]]}}
+      ]
+    },
+    {
+      "quest": "TRACK_DOWN_ANG_THE_EPHEMERAL",
+      "name": "Track Down Ang the Ephemeral",
+      "from": ["Professor Gai", "SUNQUA_VALE"],
+      "to": ["Ang the Ephemeral", "PANJANG_PENINSULA"],
+      "needs": ["MINION_GONE_WILD"]
+    },
+    {
+      "quest": "SHACKLED_SPIRITS",
+      "name": "Shackled Spirits",
+      "from": ["Ang the Ephemeral", "PANJANG_PENINSULA"],
+      "to": ["Ang the Ephemeral", "PANJANG_PENINSULA"],
+      "needs": ["TRACK_DOWN_ANG_THE_EPHEMERAL"],
+      "teaches": ["Generous Was Tsungrai", "Spirit Rift"],
+      "parts": [
+        {"talk": ["Ang the Ephemeral", "PANJANG_PENINSULA"]},
+        {"fight": {"map": "PANJANG_PENINSULA", "at": [-6733, 10686], "within": 250, "foes": [[["Shackled Spirit", 5, 1]]]}},
+        {"fight": {"map": "PANJANG_PENINSULA", "at": [-6149, 10056], "within": 250, "foes": [[["Shackled Spirit", 5, 1]]]}},
+        {"fight": {"map": "PANJANG_PENINSULA", "at": [-6990, 8780], "within": 250, "foes": [[["Shackled Spirit", 5, 1]]]}},
+        {"fight": {"map": "PANJANG_PENINSULA", "at": [-7514, 7961], "within": 250, "foes": [[["Shackled Spirit", 5, 1]]]}},
+        {"fight": {"map": "PANJANG_PENINSULA", "at": [-7868, 9335], "within": 250, "foes": [[["Shackled Spirit", 5, 1]]]}}
+      ]
+    },
+    {
+      "quest": "AUDIENCE_WITH_MASTER_TOGO_RITUALIST",
+      "name": "An Audience with Master Togo (ritualist)",
+      "from": ["Ang the Ephemeral", "PANJANG_PENINSULA"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["SHACKLED_SPIRITS"]
+    },
+    {
+      "quest": "CHOOSE_YOUR_SECONDARY_PROFESSION_FACTIONS",
+      "name": "Choose Your Secondary Profession (Factions quest)",
+      "from": ["Master Togo", "LINNOK_COURTYARD"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"]
+    },
+    {
+      "quest": "A_FORMAL_INTRODUCTION",
+      "name": "A Formal Introduction",
+      "from": ["Master Togo", "LINNOK_COURTYARD"],
+      "to": ["Guardsman Kayao", "MINISTER_CHOS_ESTATE"],
+      "parts": [{"fight": {"map": "SUNQUA_VALE", "at": [17065, -7227], "within": 3000}}, {"reach": "MINISTER_CHOS_ESTATE"}]
+    }
+  ]
+}
