@@ -989,8 +989,6 @@ impl World {
                 }
                 return true;
             }
-            let part = (AHEAD / at.distance_to(to).max(1.0)).min(1.0);
-            let next = Position::new(at.x + (to.x - at.x) * part, at.y + (to.y - at.y) * part);
             let is_ahead = |post: Position| at.distance_to(post) > AHEAD / 2.0;
             let Role::Summoned { stays, .. } = unit.role else {
                 return false;
@@ -1001,6 +999,13 @@ impl World {
                 _ => false,
             };
             if !goes_on {
+                // Not straight ahead: behind a wall can be ground to which only a long way around leads
+                let ground = self.here().and_then(|map| map.ground.as_ref());
+                let ahead = ground.and_then(|it| it.ahead((at, unit.agent.plane), to, AHEAD));
+                let next = ahead.unwrap_or_else(|| {
+                    let part = (AHEAD / at.distance_to(to).max(1.0)).min(1.0);
+                    Position::new(at.x + (to.x - at.x) * part, at.y + (to.y - at.y) * part)
+                });
                 let on = match walk.is_run {
                     true => Stays::Runs(next),
                     false => Stays::At(next),

@@ -732,6 +732,24 @@ fn an_ally_also_walks_where_the_party_does_not_see_it() {
     );
 }
 
+/// Raitahn Nem turned around in Minister Cho's Estate, because the ground straight ahead of him was on the other side of a wall.
+#[test]
+fn an_ally_walks_around_the_ground_behind_a_wall() {
+    let goal = at(1_700.0);
+    let leads = Step::new("leads").does(Do::Walk {
+        who: text("Togo"),
+        way: vec![goal],
+        speed: 0.0,
+        wanders: false,
+    });
+    let ground = Ground::drawn(&["#########", "##.....##", "##.##..##"]);
+    let map = field(Mission::new().step(leads)).ally(togo(100.0));
+    let sim = start(map.ground(ground));
+    wait(&sim, 20.0);
+    let place = called(&sim, "Togo")[0].position;
+    assert!(place.distance_to(goal) <= 100.0, "{place:?}");
+}
+
 /// https://wiki.guildwars.com/wiki/Flesh_of_My_Flesh: "Resurrect target party member"
 #[test]
 fn only_those_of_the_own_party_are_revived() {

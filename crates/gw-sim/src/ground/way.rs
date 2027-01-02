@@ -105,6 +105,24 @@ impl Ground {
         Some(way)
     }
 
+    /// The point so far ahead on the way from a point on a plane to another one, or the other one if that is nearer. `None` if no way
+    /// leads there.
+    pub(crate) fn ahead(&self, from: (Position, u32), to: Position, far: f32) -> Option<Position> {
+        let start = self.nearest(from.0, Some(from.1))?;
+        let way = self.way(start, self.nearest(to, None)?)?;
+        let (mut at, mut left) = (start.at, far);
+        for Place { at: next, .. } in way {
+            let length = at.distance_to(next);
+            if length > left {
+                let part = left / length;
+                let (x, y) = (next.x - at.x, next.y - at.y);
+                return Some(Position::new(at.x + x * part, at.y + y * part));
+            }
+            (at, left) = (next, left - length);
+        }
+        Some(to)
+    }
+
     fn is_straight(&self, from: Place, to: Place) -> bool {
         let last = self.straight_towards(from, to.at);
         last.at == to.at && self.plane_of(last.piece) == self.plane_of(to.piece)
