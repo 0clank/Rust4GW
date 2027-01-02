@@ -53,7 +53,7 @@ const COMES_IN: [(MapId, Position, Position); 1] = [
 /// Exits that the game has no portal for, so the client does not know of them: whoever walks there is on the next map. All of them
 /// are where the ground of an outpost begins, most at a door that is closed on the side of the outpost, so nobody gets back that way.
 /// The list is by hand. The places are the middle of those doors in `world.db`, and the last number is where the player comes in.
-const UNMARKED: [Connection; 6] = [
+const UNMARKED: [Connection; 7] = [
     // To the outpost of the same name, https://wiki.guildwars.com/wiki/Raisu_Palace_(explorable_area): "one-way exit". Recorded on
     // 2026-12-31: the player was taken 150 to 900 after -16345, -4696. Door 125
     unmarked(233, (-16_485., -4_728.), 225, (-19_365., -5_390.)),
@@ -69,6 +69,9 @@ const UNMARKED: [Connection; 6] = [
     // Senji's Corner to Nahpui Quarter. Recorded four times on 2026-12-26: the player was taken after 7321, -16906. The place is from
     // GWToolboxpp, which has it as a point set by hand
     unmarked(51, (7_368., -16_966.), 265, (10_479., 12_811.)),
+    // Tunnels Below Cantha to Boreal Station, https://wiki.guildwars.com/wiki/Tunnels_Below_Cantha: an Asura Gate, and no way back. Not
+    // recorded. Gw.dat has the exit
+    unmarked(692, (-18_252., 18_713.), 675, (4_775., -28_600.)),
 ];
 
 const fn unmarked(from: u32, at: (f32, f32), to: u32, arrive: (f32, f32)) -> Connection {
@@ -293,6 +296,17 @@ mod tests {
         assert_eq!(exits(nahpui).collect::<Vec<_>>(), [&there]);
         assert_eq!(way(nahpui, None, wajjun, &[]), Some(vec![there]));
         assert_eq!(way(wajjun, None, nahpui, &[]), Some(vec![there.back()]));
+    }
+
+    /// https://wiki.guildwars.com/wiki/The_Undercity names three exits, and each is at
+    /// another place. Two of them were at the same one, and the way to Vizunah Square led to Wajjun Bazaar.
+    #[test]
+    fn the_exits_of_the_undercity_are_at_three_places() {
+        let undercity = MapId(241);
+        let to = |map| exits(undercity).find(|exit| exit.to == MapId(map)).unwrap();
+        assert_eq!(to(239).at, at(-16578., -6935.));
+        assert_eq!(to(291).at, at(19845., 17125.));
+        assert_eq!(to(240).at, at(1192., 17774.));
     }
 
     #[test]
