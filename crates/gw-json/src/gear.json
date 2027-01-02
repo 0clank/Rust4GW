@@ -1,0 +1,282 @@
+[
+	{
+		"town": "SHING_JEA_MONASTERY",
+		"basic": [-10614, 10996],
+		"rare": [-10582, 10833],
+		"armor": {
+			"Warrior": [{"crafter": "Moon Ahn", "at": [-7115, 12636], "gold": 20, "armor": 35, "materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 1]}}],
+			"Ranger": [
+				{
+					"crafter": "Moon Ahn",
+					"at": [-7115, 12636],
+					"gold": 20,
+					"armor": 25,
+					"materials": {"TANNED_HIDE_SQUARE": [3, 2, 1, 1, 1]}
+				}
+			],
+			"Monk": [
+				{
+					"crafter": "Moon Ahn",
+					"at": [-7115, 12636],
+					"gold": 20,
+					"armor": 15,
+					"materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 1]}
+				}
+			],
+			"Necromancer": [
+				{
+					"crafter": "Moon Ahn",
+					"at": [-7115, 12636],
+					"gold": 20,
+					"armor": 15,
+					"materials": {"TANNED_HIDE_SQUARE": [3, 2, 1, 1, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 1]}
+				}
+			],
+			"Mesmer": [{"crafter": "Moon Ahn", "at": [-7115, 12636], "gold": 20, "armor": 15, "materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 1]}}],
+			"Elementalist": [
+				{
+					"crafter": "Moon Ahn",
+					"at": [-7115, 12636],
+					"gold": 20,
+					"armor": 15,
+					"materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 0], "PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 1]}
+				}
+			],
+			"Assassin": [{"crafter": "Moon Ahn", "at": [-7115, 12636], "gold": 20, "armor": 25, "materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 1]}}],
+			"Ritualist": [{"crafter": "Moon Ahn", "at": [-7115, 12636], "gold": 20, "armor": 15, "materials": {"BOLT_OF_CLOTH": [3, 2, 1, 1, 1]}}]
+		},
+		"weapons": {
+			"crafter": "Hiroyuki",
+			"at": [-6519, 12335],
+			"gold": 100,
+			"needs": 1,
+			"of": {
+				"Warrior": [
+					{"type": "TYPE_SWORD", "attribute": "Swordsmanship", "worth": 9, "materials": {"IRON_INGOT": 5}},
+					{"type": "TYPE_SHIELD", "attribute": "Strength", "worth": 7, "materials": {"IRON_INGOT": 5}}
+				],
+				"Ranger": [{"type": "TYPE_BOW", "attribute": "Marksmanship", "worth": 10, "materials": {"WOOD_PLANK": 5}}],
+				"Monk": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Healing Prayers",
+						"worth": 8,
+						"materials": {"PILE_OF_GLITTERING_DUST": 1, "WOOD_PLANK": 4}
+					}
+				],
+				"Necromancer": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Death Magic",
+						"worth": 8,
+						"materials": {"BONE": 4, "PILE_OF_GLITTERING_DUST": 2}
+					}
+				],
+				"Mesmer": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Domination Magic",
+						"worth": 8,
+						"materials": {"PILE_OF_GLITTERING_DUST": 1, "WOOD_PLANK": 4}
+					}
+				],
+				"Elementalist": [{"type": "TYPE_STAFF", "attribute": "Fire Magic", "worth": 8, "materials": {"IRON_INGOT": 4}}],
+				"Assassin": [{"type": "TYPE_DAGGER", "attribute": "Dagger Mastery", "worth": 6, "materials": {"IRON_INGOT": 5}}],
+				"Ritualist": [{"type": "TYPE_STAFF", "attribute": "Channeling Magic", "worth": 8, "materials": {"IRON_INGOT": 1, "WOOD_PLANK": 3}}]
+			}
+		}
+	},
+	{
+		"town": "KAINENG_CENTER",
+		"basic": [1592, -796],
+		"rare": [1495, -1315],
+		"armor": {
+			"Warrior": [
+				{
+					"crafter": "Suki",
+					"at": [-891, -5382],
+					"gold": 1000,
+					"armor": 80,
+					"materials": {"TANNED_HIDE_SQUARE": [75, 50, 25, 25, 25], "STEEL_INGOT": [12, 8, 4, 4, 4]}
+				},
+				{
+					"crafter": "Kakumei",
+					"at": [-700, -5156],
+					"gold": 1000,
+					"armor": 80,
+					"materials": {"IRON_INGOT": [75, 50, 25, 25, 25], "STEEL_INGOT": [12, 8, 4, 4, 4]}
+				}
+			],
+			"Ranger": [
+				{
+					"crafter": "Kakumei",
+					"at": [-700, -5156],
+					"gold": 1000,
+					"armor": 70,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "FUR_SQUARE": [12, 8, 4, 4, 4]}
+				}
+			],
+			"Monk": [
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {
+						"BOLT_OF_CLOTH": [75, 50, 25, 25, 0],
+						"BOLT_OF_LINEN": [12, 8, 4, 4, 0],
+						"ROLL_OF_PARCHMENT": [0, 0, 0, 0, 5],
+						"VIAL_OF_INK": [0, 0, 0, 0, 4]
+					}
+				},
+				{
+					"crafter": "Kakumei",
+					"at": [-700, -5156],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {
+						"BOLT_OF_CLOTH": [75, 50, 25, 25, 0],
+						"BOLT_OF_DAMASK": [12, 8, 4, 4, 0],
+						"ROLL_OF_PARCHMENT": [0, 0, 0, 0, 5],
+						"VIAL_OF_INK": [0, 0, 0, 0, 4]
+					}
+				}
+			],
+			"Necromancer": [
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {
+						"TANNED_HIDE_SQUARE": [75, 50, 25, 25, 0],
+						"BONE": [75, 50, 25, 25, 0],
+						"ROLL_OF_PARCHMENT": [0, 0, 0, 0, 5],
+						"VIAL_OF_INK": [0, 0, 0, 0, 4]
+					}
+				},
+				{
+					"crafter": "Suki",
+					"at": [-891, -5382],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {"TANNED_HIDE_SQUARE": [75, 50, 25, 25, 0], "LEATHER_SQUARE": [12, 8, 4, 4, 0]}
+				}
+			],
+			"Mesmer": [
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "BOLT_OF_SILK": [12, 8, 4, 4, 4]}
+				}
+			],
+			"Elementalist": [
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {
+						"BOLT_OF_CLOTH": [75, 50, 25, 25, 0],
+						"BOLT_OF_SILK": [12, 8, 4, 4, 0],
+						"PILE_OF_GLITTERING_DUST": [0, 0, 0, 0, 25],
+						"TEMPERED_GLASS_VIAL": [0, 0, 0, 0, 4]
+					}
+				}
+			],
+			"Assassin": [
+				{
+					"crafter": "Kakumei",
+					"at": [-700, -5156],
+					"gold": 1000,
+					"armor": 70,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "LEATHER_SQUARE": [12, 8, 4, 4, 4]}
+				},
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 70,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "BOLT_OF_DAMASK": [3, 2, 1, 1, 1]}
+				}
+			],
+			"Ritualist": [
+				{
+					"crafter": "Kakumei",
+					"at": [-700, -5156],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "STEEL_INGOT": [12, 8, 4, 4, 4]}
+				},
+				{
+					"crafter": "Ryoko",
+					"at": [-1682, -3970],
+					"gold": 1000,
+					"armor": 60,
+					"materials": {"BOLT_OF_CLOTH": [75, 50, 25, 25, 25], "LEATHER_SQUARE": [12, 8, 4, 4, 4]}
+				}
+			]
+		},
+		"weapons": {
+			"crafter": "Manzo",
+			"at": [-1387, -3910],
+			"gold": 5000,
+			"needs": 9,
+			"of": {
+				"Warrior": [
+					{
+						"type": "TYPE_SWORD",
+						"attribute": "Swordsmanship",
+						"worth": 22,
+						"materials": {"IRON_INGOT": 40, "STEEL_INGOT": 6}
+					},
+					{"type": "TYPE_SHIELD", "attribute": "Strength", "worth": 16, "materials": {"IRON_INGOT": 40, "STEEL_INGOT": 3}}
+				],
+				"Ranger": [{"type": "TYPE_BOW", "attribute": "Marksmanship", "worth": 28, "materials": {"FEATHER": 50, "WOOD_PLANK": 100}}],
+				"Monk": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Healing Prayers",
+						"worth": 22,
+						"materials": {"PILE_OF_GLITTERING_DUST": 6, "WOOD_PLANK": 40}
+					}
+				],
+				"Necromancer": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Death Magic",
+						"worth": 22,
+						"materials": {"BONE": 40, "PILE_OF_GLITTERING_DUST": 6}
+					}
+				],
+				"Mesmer": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Domination Magic",
+						"worth": 22,
+						"materials": {"PILE_OF_GLITTERING_DUST": 6, "WOOD_PLANK": 40}
+					}
+				],
+				"Elementalist": [{"type": "TYPE_STAFF", "attribute": "Fire Magic", "worth": 22, "materials": {"IRON_INGOT": 40, "SCALE": 6}}],
+				"Assassin": [
+					{
+						"type": "TYPE_DAGGER",
+						"attribute": "Dagger Mastery",
+						"worth": 17,
+						"materials": {"IRON_INGOT": 40, "STEEL_INGOT": 6}
+					}
+				],
+				"Ritualist": [
+					{
+						"type": "TYPE_STAFF",
+						"attribute": "Channeling Magic",
+						"worth": 22,
+						"materials": {"IRON_INGOT": 6, "WOOD_PLANK": 40}
+					}
+				]
+			}
+		}
+	}
+]

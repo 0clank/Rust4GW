@@ -143,6 +143,7 @@ impl Stage<'_> {
                 return self.choose_second_profession(action, *at, *quest, answers);
             }
             ActionKind::Learn { at } => self.learn(*at)?,
+            ActionKind::Craft => self.craft()?,
             ActionKind::Drop => {
                 drop_bundle(session)?;
                 session.sleep_about(Duration::from_secs(1))?;

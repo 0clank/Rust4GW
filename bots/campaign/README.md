@@ -110,8 +110,12 @@ In Factions, a new character becomes stronger by itself:
   gold that the character carries is spent.
 - **Build:** in each outpost the character gets the eight most important skills that it has learned, and its attribute points go to the
   attributes of these skills. If your own team has a build for the character and it has learned all skills of it, it plays that one.
+- **Gear:** the action `craft` has armor and a weapon crafted in Shing Jea Monastery and in Kaineng Center, if they are better than what the
+  character has. The gold for the crafter and for the materials comes from the storage chest, 30,000 at most for each visit, and what is left
+  goes back. Materials in the storage chest are not touched. In Kaineng Center several crafters make armor that is equally good. The bot asks
+  the traders for the prices and takes the cheapest. If the gold does not last, it begins with the chest piece and leaves out the last ones.
 
-Which skills are wanted is in `crates/gw-json/src/classes.json`, in their order on the bar. The number is how important each one is, 1 the most.
+What the crafters want is in `crates/gw-json/src/gear.json`, from the wiki. Which skills are wanted is in `crates/gw-json/src/classes.json`, in their order on the bar. The number is how important each one is, 1 the most.
 
 ## Steps for the player
 
@@ -148,6 +152,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `quest` | Follow the green marker of a quest until its reward can be had: talk to whoever stands there about the quest, take the exit, or kill the foes around. Goes on from wherever the quest is, also through several maps | `quest`; `until`: a map in which the action ends, if the quest is not done before; `radius`: foes this close to the marker are killed; `seconds`: 900 if left out |
 | `second_profession` | Choose the second profession, if the character has none. Only in steps | `at`: who is asked for it; `quest`: what is done with it; `answers`: the answer for each profession, such as `{"monk": "0x813D0D"}` |
 | `learn` | Buy skills for the build of the character from a trainer, see below. Only in steps | `at` |
+| `craft` | Have armor and weapons crafted that are better than those of the character, see below. Only in steps, in Shing Jea Monastery and Kaineng Center | |
 | `flag`, `unflag` | Flag heroes, all or some | `at`, `heroes` |
 | `kneel` | Kneel where the player stands, for quests that wait for it | |
 | `follow` | Follow an NPC until near a point | `model`, `until`, `radius`, `range`, `seconds` |

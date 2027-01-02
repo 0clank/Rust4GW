@@ -1,0 +1,10 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "First Armor",
+	"note": "Armor from Moon Ahn costs about 200 gold with the cloth or hides for it, and protects a new character from the first fight on",
+	"start": "SHING_JEA_MONASTERY_DEFAULT",
+	"actions": [
+		{"do": "craft", "note": "Have armor and a weapon crafted", "optional": true}
+	]
+}

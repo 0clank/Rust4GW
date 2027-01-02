@@ -19,6 +19,12 @@ pub struct Classes {
     pub makes_builds: bool,
     /// Skills that it needs for that are bought with its own gold.
     pub buys_skills: bool,
+    /// Better armor is crafted, with gold from the storage chest.
+    pub crafts_armor: bool,
+    /// So are weapons.
+    pub crafts_weapons: bool,
+    /// The most gold for that in one town, with the materials.
+    pub gear_gold: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +61,10 @@ enum SkillText {
     OfAttribute(String, u8, String),
 }
 
+/// Armor and weapons for a warrior in Kaineng Center, the dearest of all, cost about 25,000 gold with the prices that were
+/// recorded in Shing Jea Monastery.
+const GEAR_GOLD: u32 = 30_000;
+
 /// Attribute points at the levels 1 to 20. Two quests give more, which are spent once the others are.
 // https://guildwars.fandom.com/wiki/Attribute_Point, as in the table `character_level` of world/world.db
 const POINTS: [u32; 20] = [
@@ -75,6 +85,9 @@ impl Default for Classes {
             second: None,
             makes_builds: true,
             buys_skills: true,
+            crafts_armor: true,
+            crafts_weapons: true,
+            gear_gold: GEAR_GOLD,
         }
     }
 }
@@ -120,6 +133,11 @@ impl Classes {
     pub fn second_for(&self, primary: Profession) -> Option<Profession> {
         let chosen = self.second.filter(|second| *second != primary);
         chosen.or_else(|| Some(self.plan(primary)?.second))
+    }
+
+    /// The attribute that matters most for a profession.
+    pub fn main_attribute(&self, primary: Profession) -> Option<AttributeId> {
+        Some(self.plan(primary)?.attributes.first()?.0)
     }
 
     /// What the character plays with what it has learned. `None` if nothing is planned for its profession.

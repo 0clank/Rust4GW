@@ -40,7 +40,7 @@ const COMMON: [&str; 22] = [
     "keg_boss",
 ];
 /// About a character that grows up in a campaign.
-const ONLY_IN_STEPS: [&str; 2] = ["second_profession", "learn"];
+const ONLY_IN_STEPS: [&str; 3] = ["second_profession", "learn", "craft"];
 const ONLY_IN_BOTS: [&str; 20] = [
     "clear",
     "defend",
@@ -440,6 +440,7 @@ impl Reader<'_> {
             "learn" => ActionKind::Learn {
                 at: self.need(fields, "at", Self::point)?,
             },
+            "craft" => ActionKind::Craft,
             // CampaignStoryFollow, and CampaignStoryFindNPC for `at`
             "follow" => {
                 let model = self.need(fields, "model", Self::model);

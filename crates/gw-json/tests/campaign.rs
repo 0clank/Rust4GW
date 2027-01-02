@@ -1105,3 +1105,99 @@ fn a_trainer_sells_what_the_build_needs_and_the_character_plays_it() {
     let build = session.build(Member::Player).unwrap();
     assert_eq!(build.skills, [None; 8]);
 }
+
+/// Shing Jea Monastery with its traders and two crafters, where they stand in the game.
+fn monastery() -> Map {
+    // GWA2_ID_Items.au3: ID_BOLT_OF_CLOTH, ID_IRON_INGOT
+    let (cloth, iron) = (ModelId(925), ModelId(948));
+    // The kinds and mods are those of recorded wares. 20 is swordsmanship, and 17 strength
+    let armor = |model, kind, pieces| Craft {
+        ware: Stuff::new(ModelId(model))
+            .kind(kind)
+            .mods(&[0, 35, 0xC8, 0xA3, 0, 0, 0, 0xC0]),
+        gold: 20,
+        materials: vec![(cloth, pieces)],
+    };
+    let weapon = |model, kind, mods: [u8; 8]| Craft {
+        ware: Stuff::new(ModelId(model))
+            .kind(kind)
+            .mods(&[&mods[..], &[0, 0, 0, 0xC0]].concat()),
+        gold: 100,
+        materials: vec![(iron, 5)],
+    };
+    let sword = weapon(11_663, 27, [1, 20, 0x98, 0x27, 7, 9, 0xA8, 0xA7]);
+    let shield = weapon(11_645, 24, [1, 17, 0x98, 0x27, 5, 7, 0xB8, 0xA7]);
+    let set = [(1, 16, 1), (2, 7, 3), (3, 13, 1), (4, 19, 2), (5, 4, 1)];
+    let set = set.map(|(model, kind, pieces)| armor(model, kind, pieces));
+    let edge = |y| Edge {
+        y,
+        left: -12_000.0,
+        right: -5_000.0,
+    };
+    let ground = Ground::drawn(&[]).trapezoid(Trapezoid {
+        plane: 0,
+        top: edge(13_500.0),
+        bottom: edge(10_000.0),
+    });
+    // GWA2_ID_Maps.au3: ID_SHING_JEA_MONASTERY
+    Map::outpost(MapId(242), at(-9_000.0, 11_500.0))
+        .ground(ground)
+        .npc(Npc::at(-10_614.0, 10_996.0).material_trader([(cloth, 100), (iron, 300)]))
+        .npc(Npc::at(-10_582.0, 10_833.0).trader([]))
+        .npc(Npc::at(-7_115.0, 12_636.0).crafter(set))
+        .npc(Npc::at(-6_519.0, 12_335.0).crafter([sword, shield]))
+}
+
+#[test]
+fn a_new_character_gets_armor_and_weapons_with_gold_from_the_storage_chest() {
+    let folder = Folder::new("craft", &[]).and(
+        "0001_Factions_All_Craft",
+        r#""start": "SHING_JEA_MONASTERY_DEFAULT", "actions": [{"do": "craft"}]"#,
+    );
+    // Armor costs 5 times 20 and 100 for cloth, and the weapons twice 100 and 300 for iron
+    for (armor, weapons, most, left, worn) in [
+        (
+            true,
+            true,
+            30_000,
+            9_300,
+            vec![1, 2, 3, 4, 5, 11_645, 11_663],
+        ),
+        (true, false, 30_000, 9_800, vec![1, 2, 3, 4, 5]),
+        // For 140 there is the chest piece and the leggings
+        (true, true, 140, 9_860, vec![2, 4]),
+        (false, false, 30_000, 10_000, vec![]),
+    ] {
+        let mut player = warrior(3, 10);
+        player = player
+            .attribute(AttributeId(20), 2)
+            .attribute(AttributeId(17), 1);
+        let sim = Scenario::new(monastery())
+            .player(player)
+            .skill_book([SEVER_ARTERY, HEALING_SIGNET], 0, 0)
+            .gold(Gold {
+                carried: 50,
+                stored: 10_000,
+            })
+            .start();
+        let mut classes = Classes::default();
+        (classes.crafts_armor, classes.crafts_weapons) = (armor, weapons);
+        classes.gear_gold = most;
+        let mut choices = folder.choices();
+        choices.user.classes = Some(Arc::new(classes));
+        assert_eq!(play(&folder.bot_with(choices), &sim).result, Ok(()));
+        let session = play_session(&sim);
+        let items = session.worn_items().unwrap();
+        let mut models: Vec<_> = items.iter().map(|item| item.model.0).collect();
+        models.sort_unstable();
+        assert_eq!(models, worn);
+        // Its own gold is for skills
+        assert_eq!(
+            session.gold().unwrap(),
+            Gold {
+                carried: 50,
+                stored: left
+            }
+        );
+    }
+}

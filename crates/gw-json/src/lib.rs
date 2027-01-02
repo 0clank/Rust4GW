@@ -11,6 +11,7 @@ pub mod classes;
 pub mod clearing;
 pub mod equipment;
 pub mod format;
+mod gear;
 pub mod general;
 pub mod inventory;
 pub mod loot;

@@ -445,6 +445,8 @@ pub enum ActionKind {
     },
     /// Learn skills for the build of the character from a trainer.
     Learn { at: Position },
+    /// Have armor and weapons crafted that are better than those of the character, in the town where it is.
+    Craft,
     /// Follow an NPC until near a point.
     Follow {
         model: ModelId,
@@ -605,6 +607,7 @@ impl ActionKind {
             Self::Quest { .. } => "quest",
             Self::SecondProfession { .. } => "second_profession",
             Self::Learn { .. } => "learn",
+            Self::Craft => "craft",
             Self::Follow { .. } => "follow",
             Self::Skill { .. } => "skill",
             Self::Bear { .. } => "bear",

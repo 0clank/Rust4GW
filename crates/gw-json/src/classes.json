@@ -36,7 +36,7 @@
 	},
 	"Monk": {
 		"second": "Elementalist",
-		"attributes": {"Healing Prayers": 12, "Divine Favor": 8, "Protection Prayers": 8, "Smiting Prayers": 2},
+		"attributes": {"Healing Prayers": 12, "Divine Favor": 9, "Protection Prayers": 6, "Smiting Prayers": 2},
 		"skills": [
 			["GLYPH_OF_LESSER_ENERGY", 2, "Energy Storage"],
 			["PROTECTIVE_SPIRIT", 1, "Protection Prayers"],

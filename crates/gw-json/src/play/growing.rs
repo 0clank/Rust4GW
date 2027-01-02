@@ -1,4 +1,5 @@
-//! What a new character does to become stronger: its second profession, skills from trainers, and the build that goes with them.
+//! What a new character does to become stronger: its second profession, skills from trainers with the build that goes with them,
+//! and armor and weapons from crafters.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,11 +8,12 @@ use gw_api::learning::{Learned, learn_skill};
 use gw_api::npc::NpcFilter;
 use gw_api::quests::QuestStep;
 use gw_core::{Answer, DialogId, Error, Member, Position, Profession, QuestId, Result};
-use gw_engine::{Ended, Talk, Talked};
+use gw_engine::{Ended, Order, Talk, Talked, craft_cheapest};
 
 use super::stage::Stage;
 use crate::classes::Classes;
 use crate::format::{Action, ActionKind};
+use crate::gear;
 
 /// The game changes the character only a moment after the answer.
 const CHOICE_LIMIT: Duration = Duration::from_secs(10);
@@ -77,6 +79,24 @@ impl Stage<'_> {
         Ok(ended)
     }
 
+    /// Walks to somebody who sells something, and opens the window.
+    fn open_window(&mut self, at: Position, who: &str) -> Result<()> {
+        let session = self.session;
+        let talk = Talk {
+            npc: NpcFilter {
+                at: Some(at),
+                model: None,
+            },
+            answers: &[],
+            expect: None,
+            find_limit: FIND_LIMIT,
+        };
+        match self.walker()?.talk(session, &talk)? {
+            Talked::Done => Ok(()),
+            _ => Err(Error::Failed(format!("{who} did not answer"))),
+        }
+    }
+
     /// Buys the skills that the build of the character needs and that the trainer at this place has, as long as its own gold and its
     /// skill points last. Then loads the build.
     pub fn learn(&mut self, at: Position) -> Result<()> {
@@ -90,18 +110,7 @@ impl Stage<'_> {
             session.info("There is no skill point left for another skill");
             return Ok(());
         }
-        let trainer = Talk {
-            npc: NpcFilter {
-                at: Some(at),
-                model: None,
-            },
-            answers: &[],
-            expect: None,
-            find_limit: FIND_LIMIT,
-        };
-        if self.walker()?.talk(session, &trainer)? != Talked::Done {
-            return Err(Error::Failed("the skill trainer did not answer".into()));
-        }
+        self.open_window(at, "the skill trainer")?;
         // Until then, the list is that of the trainer before
         session.sleep_about(LIST_TIME)?;
         let build = self.read("the professions", || session.build(Member::Player))?;
@@ -136,5 +145,43 @@ impl Stage<'_> {
             Some(step) => step.team.load_own_build(session),
             None => Ok(()),
         }
+    }
+
+    /// Has armor and weapons crafted that are better than what the character has, as far as the user wants it.
+    pub fn craft(&mut self) -> Result<()> {
+        let session = self.session;
+        let wants = |classes: &Arc<Classes>| classes.crafts_armor || classes.crafts_weapons;
+        let Some(classes) = self.classes().filter(wants) else {
+            session.info("Armor and weapons are left to you: nothing is crafted");
+            return Ok(());
+        };
+        let map = self.read("the map", || session.map())?.id;
+        let Some(town) = gear::town(map) else {
+            return Err(Error::Failed("no crafter is known in this town".into()));
+        };
+        let build = self.read("the build of the character", || {
+            session.build(Member::Player)
+        })?;
+        let (basic, rare) = town.traders();
+        let mut left = classes.gear_gold;
+        let armor = town.armor(build.primary, classes.main_attribute(build.primary));
+        let weapons = vec![town.weapons(build.primary, &build)];
+        for (wanted, offers) in [
+            (classes.crafts_armor, armor),
+            (classes.crafts_weapons, weapons),
+        ] {
+            if !wanted || offers.iter().all(|offer| offer.recipes.is_empty()) {
+                continue;
+            }
+            let order = Order {
+                offers: &offers,
+                basic,
+                rare,
+                gold: left,
+            };
+            let mut visit = |at, who: &str| self.open_window(at, who);
+            left = left.saturating_sub(craft_cheapest(session, &order, &mut visit)?.gold);
+        }
+        Ok(())
     }
 }
