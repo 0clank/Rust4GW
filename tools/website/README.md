@@ -26,7 +26,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/routes` | [Routes](#routes) of bots, and those that players have drawn. `/routes/mantids` is that of a bot, and `/routes/k3x9mpq2a` a drawn one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
-| `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
+| `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` [comes with the website](#what-comes-with-the-website), and `/collections/k3x9mpq2a` is one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/tours` | [Mission tours](#mission-tours): a short film in 3D for each mission, and `/tours/zen-daijun` is that of one |
 | `/recordings` | [Send in recordings](#recordings) of the game |
@@ -94,8 +94,9 @@ team that is open in the build editor, or on a hero who then joins it: `/build-e
 
 ### What comes with the website
 
-The teams and builds of the PvX wiki (`server/shared-presets.ts`) and the [routes](#routes) of our bots (`server/shared-routes.ts`) are shared by an account
-called "admin", as if somebody had signed in with it and pressed "Share": `server/given.ts`. So they can be rated, hidden and taken back like all others.
+The teams and builds of the PvX wiki (`server/shared-presets.ts`), the [routes](#routes) of our bots (`server/shared-routes.ts`) and some
+[collections](#collections) (`server/our-collections.ts`) are shared by an account called "admin", as if somebody had signed in with it and pressed
+"Share": `server/given.ts`. So they can be rated, hidden and taken back like all others.
 The teams are for any map: every filter for a map shows them too, and whoever says how one went chooses where.
 
 - **A new version of the website** shares what is new, and changes what is different in it. The table `given` knows what was shared before. What the
@@ -129,10 +130,11 @@ as it has a team, and only whoever has made it can change it.
 - **"Save all to my teams"** puts them into the build editor of this browser. It never writes over a team: another one of the same name gets a number
   behind it, and one that is there already is left out (`src/collections/take.ts`).
 - **Vanquishes can be ticked off** in it. These are the same ticks as in [My progress](#progress).
-- **Ours** are "Vanquish all of Cantha" and "All missions of Cantha in hard mode", and the same for the other campaigns (`server/our-collections.ts`).
-  They have the best team of each leaderboard, are made anew every 10 minutes, and name the maps that have none yet. One without any team is not in the
-  list. A new one is a line in `WANTED` there.
-- **Order**: those that the most people have saved are first, and ours are last. Admins see what was reported, and can hide a collection.
+- **Some come with the website**: "Vanquish all of Cantha" and "All missions of Cantha in hard mode", and the same for the other campaigns
+  (`server/our-collections.ts`). The account "admin" [shares them](#what-comes-with-the-website). They have the best team of each leaderboard, name the maps
+  that have none yet, and are brought up to date every 10 minutes, until the account changes something in one: from then on that one stays as it is.
+  One without any team is not in the list. A new one is a line in `WANTED` there.
+- **Order**: those that the most people have saved are first, and then those that were changed last. Admins see what was reported, and can hide a collection.
 
 ## Routes
 

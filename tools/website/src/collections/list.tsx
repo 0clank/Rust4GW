@@ -1,8 +1,8 @@
-// All collections of teams, those of players and ours: /collections
+// All collections of teams: /collections
 
 import { useEffect, useMemo, useState } from "react";
 import { me } from "../account/me";
-import { Check, Classes as ClassFilter, Lines, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
+import { Check, Classes as ClassFilter, List, ListPage, Part, Toggles, usePlaces, type Chip, type Chosen, type Column } from "../database/frame";
 import { Classes } from "../measured/maps";
 import { dayOf } from "../shared/list";
 import { Ways } from "../shared/ways";
@@ -15,10 +15,6 @@ import { askCollections } from "./calls";
 import type { CollectionRow } from "./collections";
 import { MakeOne } from "./make";
 
-const BY = [
-  { value: "players", name: "Of players" },
-  { value: "ours", name: "Our own" },
-];
 /** More maps than this are told by their campaigns. */
 const FEW = 2;
 
@@ -48,18 +44,15 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
     });
   }, [all]);
 
-  const by = BY.find((it) => it.value === address.get("by")) ?? null;
   const profession = address.get("class");
   const mode = address.get("only");
   const isMine = address.has("mine");
   const isSaved = address.has("saved");
   const { campaign, region, map } = byPlace.wanted;
   const words = chosen.text.toLowerCase().split(/\s+/).filter((it) => it !== "");
-  const isBy = (it: Row, value: string | null) => value === null || (value === "ours") === (it.by === null);
   const found = rows.filter((it) => {
-    const about = `${it.name} ${it.by ?? "Rust4GW"} ${it.places.map((place) => place.name).join(" ")}`.toLowerCase();
+    const about = `${it.name} ${it.by} ${it.places.map((place) => place.name).join(" ")}`.toLowerCase();
     return (
-      isBy(it, by?.value ?? null) &&
       (!profession || it.classes.includes(profession)) &&
       (!mode || it.modes.some((one) => one === mode)) &&
       (!isMine || it.isMine) &&
@@ -72,7 +65,6 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
   });
 
   const chips: Chip[] = [
-    ...(by ? [{ name: by.name, clear: { by: null } }] : []),
     ...(profession ? [{ name: `You play ${profession}`, clear: { class: null } }] : []),
     ...(mode ? [{ name: `${capital(mode)} mode`, clear: { only: null } }] : []),
     ...byPlace.chips,
@@ -88,7 +80,7 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
         <span className="named">
           <Sign of="stack" size={17} />
           <span>
-            <b>{it.name}</b> <span className="quiet">by {it.by ?? "Rust4GW"}</span>
+            <b>{it.name}</b> <span className="quiet">by {it.by}</span>
           </span>
         </span>
       ),
@@ -96,8 +88,8 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
     { key: "teams", name: "Teams", isNumber: true, order: (a, b) => b.teams - a.teams, cell: (it) => amount(it.teams) },
     { key: "where", name: "For", order: (a, b) => a.where.localeCompare(b.where), cell: (it) => it.teams > 0 && <span title={it.places.map((place) => place.name).join(", ")}>{it.where}{it.modes.length === 1 && <span className="quiet">, {it.modes[0]}</span>}</span> },
     { key: "classes", name: "You play", cell: (it) => <Classes of={it.classes} /> },
-    { key: "rank", name: "Saved", isNumber: true, order: (a, b) => a.rank - b.rank, cell: (it) => (it.by === null ? <span className="quiet">our own</span> : amount(it.saved)) },
-    { key: "changed", name: "Changed", isNumber: true, order: (a, b) => (b.changedAt ?? 0) - (a.changedAt ?? 0), cell: (it) => (it.changedAt === null ? <span className="quiet">by itself</span> : dayOf(it.changedAt)) },
+    { key: "rank", name: "Saved", isNumber: true, order: (a, b) => a.rank - b.rank, cell: (it) => amount(it.saved) },
+    { key: "changed", name: "Changed", isNumber: true, order: (a, b) => b.changedAt - a.changedAt, cell: (it) => dayOf(it.changedAt) },
   ];
 
   return (
@@ -117,9 +109,6 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
         }
         filters={
           <>
-            <Part name="From">
-              <Lines options={[{ value: null, name: "All" }, ...BY].map((it) => ({ ...it, count: all ? rows.filter((row) => isBy(row, it.value)).length : undefined }))} value={by?.value ?? null} choose={(value) => set({ by: value })} />
-            </Part>
             <Part name="Has a team for">
               <ClassFilter value={profession} choose={(value) => set({ class: value })} />
               <Toggles options={[{ value: "normal", name: "Normal" }, { value: "hard", name: "Hard" }]} value={mode} choose={(value) => set({ only: value })} />
@@ -143,8 +132,8 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
           keyOf={(it) => it.id}
           map={() => null}
           details={(it) => linkTo("collections", it.id)}
-          short={(it) => ({ picture: <Sign of="stack" size={20} />, name: it.name, about: `${count(it.teams, "team")}, by ${it.by ?? "Rust4GW"}`, ...(it.saved > 0 ? { number: amount(it.saved) } : {}) })}
-          foot="Those that the most people have saved are first, and ours are last."
+          short={(it) => ({ picture: <Sign of="stack" size={20} />, name: it.name, about: `${count(it.teams, "team")}, by ${it.by}`, ...(it.saved > 0 ? { number: amount(it.saved) } : {}) })}
+          foot="Those that the most people have saved are first."
           loading={all === null && !failed ? "Loading the collections" : null}
           empty={failed ? `They could not be loaded. ${failed}` : "Nothing is like that. Take a filter away."}
         />

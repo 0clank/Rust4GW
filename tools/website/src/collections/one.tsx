@@ -1,4 +1,4 @@
-// One collection of teams: /collections/k3x9…, and ours as /collections/vanquish-cantha
+// One collection of teams: /collections/k3x9…, and those that come with the website as /collections/vanquish-cantha
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { me } from "../account/me";
@@ -51,13 +51,13 @@ export function CollectionPage({ one: first, maps }: { one: Collection; maps: re
       <aside className="pane">
         <Take one={one} read={read} set={setOne} />
         {one.isMine && !isChanging && <AddShared one={one} maps={maps} added={again} />}
-        {one.isMine ? <Own one={one} isChanging={isChanging} change={() => setChanging(true)} /> : one.by !== null && me().user && <Judge one={one} set={setOne} />}
+        {one.isMine ? <Own one={one} isChanging={isChanging} change={() => setChanging(true)} /> : me().user && <Judge one={one} set={setOne} />}
       </aside>
     </main>
   );
 }
 
-const linkOf = (it: TeamIn, maps: readonly MapOf[]) => it.link ?? (it.shared ? linkTo("teams", it.shared) : linkToPlace(it, maps, it.tested ?? undefined));
+const linkOf = (it: TeamIn, maps: readonly MapOf[]) => it.shared ? linkTo("teams", it.shared) : linkToPlace(it, maps, it.tested ?? undefined);
 
 function Shown({ one, maps, read }: { one: Collection; maps: readonly MapOf[]; read: () => Promise<Inside> }) {
   const [vanquished, tick] = useOwned("vanquished");
@@ -69,11 +69,9 @@ function Shown({ one, maps, read }: { one: Collection; maps: readonly MapOf[]; r
     <section className="pane">
       <div className="head">
         <h1>{one.name}</h1>
-        {one.by === null && <span className="last quiet">our own</span>}
       </div>
       <p className="about">
-        {count(one.teams.length, "team")} by <b>{one.by ?? "Rust4GW"}</b>.{one.changedAt !== null && ` Changed ${dayOf(one.changedAt)}${one.saved > 0 ? `, saved by ${count(one.saved, "person", "people")}` : ""}.`}
-        {one.missing.length > 0 && ` There is none yet for ${one.missing.length} more, which are named below.`}
+        {count(one.teams.length, "team")} by <b>{one.by}</b>.{` Changed ${dayOf(one.changedAt)}${one.saved > 0 ? `, saved by ${count(one.saved, "person", "people")}` : ""}.`}
       </p>
       {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
       {one.note && <p className="note-text">{one.note}</p>}
@@ -91,11 +89,6 @@ function Shown({ one, maps, read }: { one: Collection; maps: readonly MapOf[]; r
             <TeamLine key={it.id} of={it} maps={maps} read={read} vanquish={slugs[at]!} isDone={slugs[at] !== null && vanquished.has(slugs[at]!)} tick={tick} />
           ))}
         </ol>
-      )}
-      {one.missing.length > 0 && (
-        <p className="note-text quiet">
-          {`There is no team yet for ${one.missing.join(", ")}: nobody has recorded the foes there in hard mode, or no team of ours wins.`} <a href="/recordings">Send in a recording</a> to change that.
-        </p>
       )}
     </section>
   );
@@ -196,7 +189,7 @@ function Take({ one, read, set }: { one: Collection; read: () => Promise<Inside>
         <button type="button" className="button" onClick={() => void link()}>
           Copy link
         </button>
-        {one.by !== null && !one.isMine && user && (
+        {!one.isMine && user && (
           <button type="button" className="button" aria-pressed={one.isSaved} disabled={isBusy} onClick={() => void save()}>
             {one.isSaved ? <><Icon of="check" /> Saved to find it again</> : "Save to find it again"}
           </button>

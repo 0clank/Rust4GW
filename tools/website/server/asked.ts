@@ -4,6 +4,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { theAuth, whoIs, type Auth, type Who } from "./auth.ts";
 import { giveOurs } from "./given.ts";
+import { firstCollections } from "./our-collections.ts";
 import { refuse } from "./refuse.ts";
 import { theStore, type Store } from "./store/open.ts";
 
@@ -18,6 +19,14 @@ export const withOurs = createMiddleware({ type: "function" })
   .middleware([withStore])
   .server(async ({ next, context }) => {
     await giveOurs(context.store);
+    return next();
+  });
+
+/** The same, with the collections that come with it. */
+export const withCollections = createMiddleware({ type: "function" })
+  .middleware([withOurs])
+  .server(async ({ next, context }) => {
+    await firstCollections(context.store);
     return next();
   });
 

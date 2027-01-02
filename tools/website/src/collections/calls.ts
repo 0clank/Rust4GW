@@ -2,7 +2,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { signedIn, withStore } from "../../server/asked";
+import { signedIn, withCollections } from "../../server/asked";
 import { theAuth, whoIs } from "../../server/auth";
 import { testedWithName } from "../../server/boards";
 import {
@@ -31,32 +31,20 @@ import {
   teamFrom,
 } from "../../server/collections";
 import { theGame } from "../../server/game";
-import { KNOWS } from "../../server/knows";
 import { Limit } from "../../server/limits";
-import { linesOfOurs, ourCollections, rowOf } from "../../server/our-collections";
 import { refuse } from "../../server/refuse";
 import type { Collection, CollectionRow, OwnCollection } from "./collections";
 
-const asking = createServerFn({ method: "GET" }).middleware([withStore]);
+const asking = createServerFn({ method: "GET" }).middleware([withCollections]);
 const doing = createServerFn({ method: "POST" }).middleware([signedIn]);
 const asker = async () => whoIs(theAuth, getRequest().headers);
 
-const ourOne = async (id: string) => (await ourCollections(KNOWS)).find((it) => it.about.id === id);
+export const askCollections = asking.handler(async ({ context: { store } }): Promise<CollectionRow[]> => listCollections(store, (await asker())?.id ?? null));
 
-/** Those of players first, and then ours. */
-export const askCollections = asking.handler(async ({ context: { store } }): Promise<CollectionRow[]> => {
-  const me = await asker();
-  const [theirs, ours] = await Promise.all([listCollections(store, me?.id ?? null), ourCollections(KNOWS)]);
-  return [...theirs, ...ours.map(rowOf)];
-});
-
-export const askCollection = asking.validator(idOfOne).handler(async ({ data: { id }, context: { store } }): Promise<Collection | null> => (await ourOne(id))?.about ?? oneCollection(store, id, await asker()));
+export const askCollection = asking.validator(idOfOne).handler(async ({ data: { id }, context: { store } }): Promise<Collection | null> => oneCollection(store, id, await asker()));
 
 /** All teams of a collection by their lines, as text, because the server does not say what a team is. */
-export const askTeamsIn = asking.validator(idOfOne).handler(async ({ data: { id }, context: { store } }): Promise<string> => {
-  const ours = await ourOne(id);
-  return JSON.stringify(ours ? Object.fromEntries(ours.teams) : await contentsOf(store, id, await asker()));
-});
+export const askTeamsIn = asking.validator(idOfOne).handler(async ({ data: { id }, context: { store } }): Promise<string> => JSON.stringify(await contentsOf(store, id, await asker())));
 
 /** For the page of a shared team. */
 export const askCollectionsWith = asking.validator(idOfOne).handler(({ data: { id }, context: { store } }) => collectionsWith(store, id));
@@ -79,8 +67,7 @@ export const makeThis = doing.validator(making).handler(({ data, context: { stor
 });
 export const copyThis = doing.validator(idOfOne).handler(async ({ data: { id }, context: { store, me } }) => {
   often(me.id, NEW);
-  const ours = await ourOne(id);
-  const from = ours ? linesOfOurs(ours) : await linesToCopy(store, id, me);
+  const from = await linesToCopy(store, id, me);
   if (!from) throw new Error("This collection is not there any more.");
   return copyCollection(store, me, from);
 });

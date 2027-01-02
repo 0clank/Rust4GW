@@ -28,35 +28,47 @@ async function hasAccount(store: Store, at: Date): Promise<boolean> {
   return true;
 }
 
-/** Shares what is new, and changes what is different now, unless somebody has changed it or taken it back. */
-export async function give(store: Store, gifts: readonly Gift[], at = new Date()): Promise<void> {
+type Given = typeof given.$inferSelect;
+export const hashOf = (what: unknown) => createHash("sha256").update(JSON.stringify(what)).digest("hex");
+
+/** Does something as the account, which knows what it has shared before. Nothing happens if somebody has deleted the account. */
+export async function asOurs(store: Store, at: Date, share: (work: Store, before: ReadonlyMap<string, Given>, done: (now: Given) => Promise<void>) => Promise<void>): Promise<void> {
   await store.transaction(async (work) => {
     // Two servers run for a moment when a new version begins
     await work.execute(sql`select pg_advisory_xact_lock(4711)`);
     if (!(await hasAccount(work, at))) return;
     const before = new Map((await work.select().from(given)).map((it) => [it.key, it]));
+    await share(work, before, async (now) => void (await work.insert(given).values(now).onConflictDoUpdate({ target: given.key, set: now })));
+  });
+}
+
+/** Shares what is new, and changes what is different now, unless somebody has changed it or taken it back. */
+export const give = (store: Store, gifts: readonly Gift[], at = new Date()): Promise<void> =>
+  asOurs(store, at, async (work, before, done) => {
     for (const { id, ...row } of gifts) {
-      const [key, hash] = [`${row.kind} ${id}`, createHash("sha256").update(JSON.stringify(row)).digest("hex")];
+      const [key, hash] = [`${row.kind} ${id}`, hashOf(row)];
       const last = before.get(key);
       if (last?.hash === hash) continue;
       if (last) await work.update(shared).set({ ...row, changedAt: at }).where(and(eq(shared.id, id), eq(shared.changedAt, last.at)));
       else await work.insert(shared).values({ id, userId: OURS_ID, ...row, createdAt: at, changedAt: at });
-      await work.insert(given).values({ key, hash, at }).onConflictDoUpdate({ target: given.key, set: { hash, at } });
+      await done({ key, hash, at });
     }
   });
-}
 
-const done = new WeakMap<Store, Promise<void>>();
-/** Everything that is ours is there afterwards. If it cannot be, the log says why, and the lists have the rest. */
-export function giveOurs(store: Store): Promise<void> {
-  const before = done.get(store);
-  if (before) return before;
-  const giving = theGame()
-    .then(async (game) => give(store, [...(await sharedPresets(game)), ...sharedRoutes()]))
-    .catch((error: unknown) => {
-      console.error("What comes with the website could not be shared:", error);
+/** Waits until this was done once since the server has begun. If it goes wrong, the log says why, the lists have the rest, and the next one tries it again. */
+export function onceIn(what: string, work: (store: Store) => Promise<void>): (store: Store) => Promise<void> {
+  const done = new WeakMap<Store, Promise<void>>();
+  return (store) => {
+    const before = done.get(store);
+    if (before) return before;
+    const now = work(store).catch((error: unknown) => {
+      console.error(`${what} could not be shared:`, error);
       done.delete(store);
     });
-  done.set(store, giving);
-  return giving;
+    done.set(store, now);
+    return now;
+  };
 }
+
+/** Builds, teams and routes only change with the website. */
+export const giveOurs = onceIn("What comes with the website", async (store) => give(store, [...(await sharedPresets(await theGame())), ...sharedRoutes()]));

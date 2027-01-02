@@ -29,14 +29,14 @@ import { idOfTeam } from "../server/leaderboard";
 import { knownFor } from "../server/known";
 import type { Knows } from "../server/knows";
 import { everythingOf } from "../server/mine";
-import { linesOfOurs, ourCollections, rowOf } from "../server/our-collections";
+import { giveCollections } from "../server/our-collections";
 import { measuredFor } from "../server/overall";
 import { preparedFiles } from "../server/prepared";
 import { rate, share, takeBack } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
-import { collectionTeam, shared, user } from "../server/store/tables";
+import { collectionTeam, given, shared, user } from "../server/store/tables";
 import type { Team } from "../src/build-editor/team";
-import { MOST_TEAMS_IN, type Source } from "../src/collections/collections";
+import { MOST_COLLECTION_NOTE, MOST_TEAMS_IN, type Source } from "../src/collections/collections";
 import { newTeams } from "../src/collections/take";
 import { loadTeams } from "../src/measured/measured";
 import { ANY_MAP } from "../src/shared/shared";
@@ -57,6 +57,7 @@ const who = (id: string, isAdmin = false): Who => ({ id, name: id.toUpperCase(),
 const [ann, bob, root] = [who("ann"), who("bob"), who("root", true)];
 beforeEach(async () => {
   await store.delete(user);
+  await store.delete(given);
   await store.insert(user).values([ann, bob, root].map(({ id, name }) => ({ id, name, email: `${id}@mail.example` })));
 });
 
@@ -238,34 +239,79 @@ test("nobody fills the list alone", async () => {
   await expect(add(bob, id, { shared: await shareTeam(bob) })).rejects.toThrow(String(MOST_TEAMS_IN));
 });
 
-test("ours have the best team for each map that somebody has played, and name the others", async () => {
+/** Where nobody has played, there is still what we have measured. */
+async function knowing(): Promise<Knows> {
   const known = await knownFor(game);
   const measured = await measuredFor(known);
-  const knows: Knows = {
+  return {
     file: async <K extends keyof Files>(name: K) => files[name as "maps"] as Files[K],
-    // Without the leaderboards there is still what we have measured
-    board: async () => Promise.reject(new Error("The database does not answer.")),
+    board: async () => null,
     overall: async () => ({ maps: [], ranked: [] }),
     game: async () => game,
     known: async () => known,
     measured: loadTeams,
     tested: async (id) => measured.teams.get(id)?.team,
   };
-  const all = await ourCollections(knows);
-  const cantha = all.find((it) => it.about.id === "vanquish-cantha")!;
-  const { teams, missing } = cantha.about;
-  // https://wiki.guildwars.com/wiki/Canthan_Vanquisher
-  expect(teams.length + missing.length).toBe(33);
-  expect(new Set(teams.map((it) => it.map)).size).toBe(teams.length);
-  expect(teams.every((it) => it.result!.cleared > 0 && it.mode === "hard" && it.by === null)).toBe(true);
-  expect(rowOf(cantha)).toMatchObject({ name: "Vanquish all of Cantha", by: null, teams: teams.length, changedAt: null });
+}
+const CANTHA = "vanquish-cantha";
 
-  // Whoever wants to change it gets the same teams
-  const id = await copyCollection(store, ann, linesOfOurs(cantha));
-  const copy = (await oneCollection(store, id, ann))!;
-  expect(copy.teams.map((it) => [it.name, it.map, it.mode])).toEqual(teams.map((it) => [it.name, it.map, "hard"]));
-  const line = copy.teams[0]!;
-  expect(await teamFrom(store, game, { tested: line.tested!, map: line.map, farm: null, mode: "hard" }, async (id) => measured.teams.get(id) ?? null)).toMatchObject({ content: { name: line.name } });
+test("those that come with the website have the best team for each map that somebody has played, and name the others", async () => {
+  await giveCollections(store, await knowing());
+  const cantha = (await oneCollection(store, CANTHA, null))!;
+  expect(cantha).toMatchObject({ name: "Vanquish all of Cantha", by: "admin", isHidden: false });
+  const [, missing] = /^There is no team yet for (.*):/m.exec(cantha.note)!;
+  // https://wiki.guildwars.com/wiki/Canthan_Vanquisher
+  expect(cantha.teams.length + missing!.split(", ").length).toBe(33);
+  expect(new Set(cantha.teams.map((it) => it.map)).size).toBe(cantha.teams.length);
+  expect(cantha.teams.every((it) => it.result!.cleared > 0 && it.mode === "hard" && it.by === null && it.tested !== null)).toBe(true);
+  // The account can write there, so it has to fit
+  const all = await listCollections(store, null);
+  // Nobody has played anywhere else yet, and nothing is shown without a team
+  expect(all.map((it) => it.id)).toEqual(["missions-cantha", CANTHA]);
+  for (const { id } of all) expect((await oneCollection(store, id, null))!.note.length).toBeLessThan(MOST_COLLECTION_NOTE);
+
+  // Somebody can save it, and make a version that does not change by itself
+  await saveCollection(store, bob, { id: CANTHA, isSaved: true });
+  expect((await listCollections(store, bob.id))[0]).toMatchObject({ id: CANTHA, saved: 1, isSaved: true });
+  const copy = (await oneCollection(store, await copyCollection(store, ann, (await linesToCopy(store, CANTHA, ann))!), ann))!;
+  expect(copy.teams.map((it) => [it.name, it.map, it.mode])).toEqual(cantha.teams.map((it) => [it.name, it.map, "hard"]));
+  expect([copy.note, copy.teams.some((it) => it.result)]).toEqual(["", false]);
+}, 120_000);
+
+test("they change with the leaderboards, as long as nobody has changed them", async () => {
+  const knows = await knowing();
+  const first = new Date(Date.now() - 60_000);
+  await giveCollections(store, knows, first);
+  const before = (await oneCollection(store, CANTHA, null))!;
+  await saveCollection(store, bob, { id: CANTHA, isSaved: true });
+  await giveCollections(store, knows);
+  expect(await oneCollection(store, CANTHA, null)).toEqual({ ...before, saved: 1 });
+
+  // Another run of the same teams is no change that the list tells
+  const { map } = before.teams[0]!;
+  const measured = (cleared: number, isOther = false): Knows => ({
+    ...knows,
+    measured: async (slug, mode) => {
+      const one = await loadTeams(slug, mode);
+      if (one?.map !== map) return one;
+      const [best, next] = one.teams;
+      return { ...one, teams: [{ ...(isOther ? next! : best!), runs: 9, cleared }] };
+    },
+  });
+  await giveCollections(store, measured(8));
+  const again = (await oneCollection(store, CANTHA, null))!;
+  expect(again).toMatchObject({ changedAt: first.getTime(), saved: 1, teams: [{ name: before.teams[0]!.name, result: { runs: 9, cleared: 8 } }, ...before.teams.slice(1)] });
+  await giveCollections(store, measured(9, true));
+  const other = (await oneCollection(store, CANTHA, null))!;
+  expect(other.changedAt).toBeGreaterThan(first.getTime());
+  expect([other.teams[0]!.map, other.teams.length]).toEqual([map, before.teams.length]);
+  expect(other.teams[0]!.tested).not.toBe(before.teams[0]!.tested);
+
+  await changeCollection(store, "admin", { id: CANTHA, name: "My Cantha", note: "", teams: [], without: [] });
+  await deleteCollection(store, "admin", "missions-cantha");
+  await giveCollections(store, knows);
+  expect(await oneCollection(store, CANTHA, null)).toMatchObject({ name: "My Cantha", teams: [{ tested: other.teams[0]!.tested }, ...other.teams.slice(1).map(() => ({}))] });
+  expect(await oneCollection(store, "missions-cantha", null)).toBeNull();
 }, 120_000);
 
 test("saving all teams keeps those that somebody already has, and leaves out the same ones", () => {

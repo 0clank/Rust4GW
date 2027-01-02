@@ -1,0 +1,1 @@
+ALTER TABLE "collection_team" ADD COLUMN "result" jsonb;

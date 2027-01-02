@@ -16,14 +16,12 @@ export interface TeamIn {
   /** Of its line in the collection. */
   id: string;
   name: string;
-  /** Who shares it. `null` for one of a leaderboard, and for ours. */
+  /** Who shares it. `null` for one of a leaderboard. */
   by: string | null;
   /** Its address among the shared teams. */
   shared: string | null;
   /** What the leaderboards call it. */
   tested: string | null;
-  /** The page about it, if it is neither of these. */
-  link: string | null;
   map: number;
   farm: string | null;
   mode: Mode;
@@ -31,7 +29,7 @@ export interface TeamIn {
   classes: string[];
   stars: number | null;
   ratings: number;
-  /** What it did on this map. Only ours say it. */
+  /** What it did on this map. Only the collections that come with the website say it. */
   result: Pick<Result, "runs" | "cleared" | "seconds"> | null;
   note: string;
 }
@@ -40,8 +38,7 @@ export interface TeamIn {
 export interface CollectionRow {
   id: string;
   name: string;
-  /** `null` is one of ours. */
-  by: string | null;
+  by: string;
   isMine: boolean;
   teams: number;
   /** The maps, modes and classes of the player that are in it, each once. */
@@ -51,16 +48,14 @@ export interface CollectionRow {
   /** So many people want to find it again. */
   saved: number;
   isSaved: boolean;
-  /** Milliseconds since 1970, or `null` for ours, which change with the leaderboards. */
-  changedAt: number | null;
+  /** Milliseconds since 1970. */
+  changedAt: number;
 }
 
 export interface Collection extends Omit<CollectionRow, "teams" | "maps" | "modes" | "classes"> {
   note: string;
   isHidden: boolean;
   teams: TeamIn[];
-  /** Maps that belong into one of ours, but have no team that clears them yet. */
-  missing: string[];
 }
 
 /** One of one's own, for the window that puts a team into it. */

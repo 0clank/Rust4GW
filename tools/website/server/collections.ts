@@ -1,4 +1,4 @@
-// Collections: several teams together in one list, by whoever wants to make one. Ours are in our-collections.ts.
+// Collections: several teams together in one list, by whoever wants to make one. Those that come with the website are in our-collections.ts.
 
 import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import { ANY_MAP, MOST_WHY } from "../src/shared/shared.ts";
 import type { judging } from "./admin.ts";
 import type { Who } from "./auth.ts";
 import { onePlace, teamIn } from "./leaderboard.ts";
-import { clean, lineOf, newId, STARS, withoutNull } from "./shared.ts";
+import { clean, lineOf, newId, OURS_ID, STARS, withoutNull } from "./shared.ts";
 import type { Store } from "./store/open.ts";
 import { isShown } from "./store/shown.ts";
 import { collection, collectionReport, collectionSaved, collectionTeam, rating, shared, user } from "./store/tables.ts";
@@ -61,6 +61,7 @@ const linesOf = (store: Store) =>
       classes: sql<string[]>`array(select it ->> 'profession' from jsonb_array_elements(${CONTENT} -> 'members') as it)`,
       stars: STARS,
       ratings: count(rating.stars),
+      result: sql<TeamIn["result"]>`${collectionTeam.result}`,
       note: collectionTeam.note,
     })
     .from(collectionTeam)
@@ -88,8 +89,8 @@ export async function oneCollection(store: Store, id: string, me: Who | null): P
     store.select({ userId: collectionSaved.userId }).from(collectionSaved).where(eq(collectionSaved.collectionId, id)),
   ]);
   const { userId, changedAt, ...about } = row;
-  const teams = lines.map((it): TeamIn => ({ ...it, stars: it.stars === null ? null : Number(it.stars), link: null, result: null }));
-  return { ...about, isMine: userId === me?.id, saved: savers.length, isSaved: savers.some((it) => it.userId === me?.id), changedAt: changedAt.getTime(), teams, missing: [] };
+  const teams = lines.map((it): TeamIn => ({ ...it, stars: it.stars === null ? null : Number(it.stars) }));
+  return { ...about, isMine: userId === me?.id, saved: savers.length, isSaved: savers.some((it) => it.userId === me?.id), changedAt: changedAt.getTime(), teams };
 }
 
 /** The teams themselves, by their lines in the collection. */
@@ -114,7 +115,7 @@ export async function listCollections(store: Store, me: string | null): Promise<
       .leftJoin(collectionSaved, eq(collectionSaved.collectionId, collection.id))
       .where(isShownOne)
       .groupBy(collection.id, user.id)
-      .orderBy(desc(count(collectionSaved.userId)), desc(collection.changedAt))
+      .orderBy(desc(count(collectionSaved.userId)), desc(collection.changedAt), asc(collection.name))
       .limit(MOST_LISTED),
     store
       .select({ id: collectionTeam.collectionId, count: count(), maps: sql<number[]>`array_agg(distinct ${MAP})`, modes: sql<Mode[]>`array_agg(distinct ${MODE})`, classes: sql<string[]>`array_agg(distinct ${PLAYER})` })
@@ -239,7 +240,8 @@ export async function linesToCopy(store: Store, id: string, me: Who): Promise<Pa
     .leftJoin(user, eq(user.id, shared.userId))
     .where(and(eq(collectionTeam.collectionId, id), isThere))
     .orderBy(asc(collectionTeam.place), asc(collectionTeam.id));
-  return { name: row.name, note: row.note, lines };
+  // A copy of what comes with the website does not change by itself, as the words there say
+  return { name: row.name, note: row.userId === OURS_ID ? "" : row.note, lines };
 }
 
 /** One's own collections, the last changed first, and whether this team is in them. */

@@ -241,6 +241,8 @@ export const collectionTeam = pgTable(
     /** One of a leaderboard: what `idOfTeam` calls it. A leaderboard forgets teams, so all of it is in `content`, as the build editor reads it. */
     testedId: text("tested_id"),
     content: jsonb("content"),
+    /** What it did there, in the collections that come with the website: server/our-collections.ts */
+    result: jsonb("result"),
     /** The first one has the lowest number. */
     place: integer("place").notNull(),
     /** Of whoever has made the collection. */

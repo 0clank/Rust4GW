@@ -7,8 +7,10 @@ import { tally, writeCounts } from "./counting.ts";
 import { beginBot, postToday } from "./discord/here.ts";
 import { theGame } from "./game.ts";
 import { giveOurs } from "./given.ts";
+import { KNOWS } from "./knows.ts";
 import { beginContests, playForContests } from "./kinds.ts";
 import { tidy } from "./leaderboard.ts";
+import { giveCollections } from "./our-collections.ts";
 import { playerOf, type ServerPlayer } from "./player.ts";
 import { theStore, type Store } from "./store/open.ts";
 
@@ -61,7 +63,10 @@ function checking({ again, inContest }: ServerPlayer): (store: Store) => Promise
 /** `script` is the program of this server, and `port` where it answers. */
 export function begin({ script, port }: { script: string; port: number }): void {
   const play = playerOf(script, `http://127.0.0.1:${port}`, async (team) => (await theGame()).partyFile(team));
-  void every(10 * MINUTE, giveOurs);
+  void every(10 * MINUTE, async (store) => {
+    await giveOurs(store);
+    await giveCollections(store, KNOWS);
+  });
   void every(MINUTE, checking(play));
   void every(MINUTE, async (store) => beginContests(store, { version: answers().version, file: answers().packed }, await theGame()));
   void every(MINUTE, writeCounts);
