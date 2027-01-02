@@ -312,7 +312,8 @@ fn a_careful_party_does_not_rest_while_others_of_it_still_fight() {
     let map = map.ally(togo(at(1_500.0, 2_400.0)).stays());
     let died = bodies(map, true);
     let (first, second) = (died[0], died[1]);
-    assert!(second.0 - first.0 < ms(20_000), "{died:?}");
+    // It rests for at least 20 seconds otherwise, and the way there takes 6
+    assert!(second.0 - first.0 < ms(26_000), "{died:?}");
 }
 
 /// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.

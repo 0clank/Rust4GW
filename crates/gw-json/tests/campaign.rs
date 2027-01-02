@@ -990,6 +990,32 @@ fn henchmen_take_the_places_that_heroes_leave_open() {
     }
 }
 
+/// In Tahnnakai Temple such a party gets clearly further than with a warrior in the place of the second healer.
+#[test]
+fn a_second_healer_comes_along_with_many_heroes() {
+    let one = |profession| Character::new().professions(profession, None);
+    let gate = gate()
+        .party_limit(8)
+        .henchman("Lukas", one(Profession::Warrior))
+        .henchman("Cynn", one(Profession::Elementalist))
+        .henchman("Mhenlo", one(Profession::Monk))
+        .henchman("Sister Tai", one(Profession::Monk));
+    let mut sim = Scenario::new(gate)
+        .map(town())
+        .map(field())
+        .player(one(Profession::Mesmer));
+    for hero in 1..=4 {
+        sim = sim.hero(HeroId(hero), one(Profession::Mesmer));
+    }
+    let sim = sim.start();
+    let folder = Folder::new("healers", &[("0001_EotN_All_First", &[EXIT])]);
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    let henchmen = sim.party().unwrap().henchmen;
+    let healers = henchmen.iter();
+    let healers = healers.filter(|it| it.profession == Some(Profession::Monk));
+    assert_eq!((henchmen.len(), healers.count()), (3, 2));
+}
+
 /// Each try gives experience, and a party with henchmen of a low level loses more often.
 #[test]
 fn a_mission_gets_more_tries_while_the_character_grows() {

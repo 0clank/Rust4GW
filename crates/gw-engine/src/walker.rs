@@ -141,9 +141,11 @@ pub struct Walker {
     is_careful: bool,
     /// When the last fight ended.
     fought_at: Option<Duration>,
-    /// Where the player came from, the last place at the end, and whether it has drawn the foes of this fight back there.
+    /// Where the player came from, the last place at the end, and whether it has drawn the foes of this fight back there. None came
+    /// if it `drew_nobody`: they fight somebody else.
     came_by: VecDeque<Waypoint>,
     has_pulled: bool,
+    drew_nobody: bool,
     /// What was seen of the map while it is searched.
     swept: Swept,
     /// Where the last walk got stuck, and the waypoint it was going to.
@@ -301,6 +303,7 @@ impl Walker {
             fought_at: None,
             came_by: VecDeque::new(),
             has_pulled: false,
+            drew_nobody: false,
             swept: Swept::default(),
             stuck_at: None,
         })
@@ -1030,14 +1033,13 @@ impl Walker {
         };
         // Others of the party still fight, further away than the player looks for foes
         if let Some(foe) = self.foe_of_others(&watch.look()?) {
-            // It is too late to draw this one to another place
-            self.has_pulled = true;
             self.go_nearer(watch, foe)?;
             watch.session.sleep(LOOK_PAUSE)?;
             return Ok(true);
         }
         if rested >= LONGEST_REST || rested >= SHORTEST_REST && is_fresh(watch)? {
             self.fought_at = None;
+            self.drew_nobody = false;
             return Ok(false);
         }
         watch.session.sleep(LOOK_WHILE_RESTING)?;
@@ -1068,7 +1070,7 @@ impl Walker {
             self.has_pulled = false;
             return self.revive_fallen(watch, &view, search);
         }
-        if self.is_careful && !self.has_pulled {
+        if self.is_careful && !self.has_pulled && !self.drew_nobody {
             self.has_pulled = true;
             self.pull(watch, &view)?;
             return Ok(true);
@@ -1245,10 +1247,11 @@ impl Walker {
             let view = watch.look()?;
             let mut foes = foes_around(&view.agents, &view.me, range::SPELLCAST, None);
             if view.me.is_dead() || foes.any(Agent::is_fighting) {
-                break;
+                return Ok(());
             }
             session.sleep(LOOK_PAUSE)?;
         }
+        self.drew_nobody = true;
         Ok(())
     }
 

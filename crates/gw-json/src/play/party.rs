@@ -18,12 +18,21 @@ use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
 use crate::teams::Teams;
 
 /// Which henchmen are wanted, the most important first. In a small party a healer and damage from afar help the most, and somebody has to
-/// stand in front of a character that fights from afar.
+/// stand in front of a character that fights from afar. Next to `heroes`, who do harm themselves, a second healer helps more.
 // https://wiki.guildwars.com/wiki/Henchman tells only who there is
-fn wanted_henchmen(of: Option<Profession>) -> [Profession; 7] {
+fn wanted_henchmen(of: Option<Profession>, heroes: usize) -> [Profession; 7] {
     use Profession::{Assassin, Dervish, Warrior};
     use Profession::{Elementalist, Mesmer, Monk, Necromancer, Ritualist};
     match of {
+        _ if heroes >= MANY_HEROES => [
+            Monk,
+            Ritualist,
+            Monk,
+            Elementalist,
+            Necromancer,
+            Mesmer,
+            Warrior,
+        ],
         Some(Warrior | Assassin | Dervish) => [
             Monk,
             Ritualist,
@@ -44,6 +53,8 @@ fn wanted_henchmen(of: Option<Profession>) -> [Profession; 7] {
         ],
     }
 }
+
+const MANY_HEROES: usize = 4;
 
 /// They join any character that has been to the Hall of Monuments, and M.O.X. one that meets him outside of a port. The healer first.
 // https://wiki.guildwars.com/wiki/Hero
@@ -420,7 +431,9 @@ impl PartyPlan {
         if let Some(classes) = &self.classes {
             change_heroes(&mut plans, classes, own_heroes(session)?.as_deref());
         }
-        let henchmen = wanted_henchmen(session.player()?.primary);
+        // Without a plan, those who are there stay
+        let heroes = plans.len().max(session.party()?.heroes.len());
+        let henchmen = wanted_henchmen(session.player()?.primary, heroes);
         if team.is_none() && plans.is_empty() && self.party.needs.is_empty() {
             return hire(session, limit, &henchmen).map(|_| ());
         }

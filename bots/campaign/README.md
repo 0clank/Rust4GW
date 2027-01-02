@@ -45,7 +45,7 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 
 The heroes of your own team for the size of the outpost come first. Where they leave places, henchmen of the outpost fill the party, first a
 Monk and a Ritualist, then a Warrior, who stands in front, and an Elementalist. A Warrior, Assassin or Dervish stands in front itself and gets
-the Elementalist sooner. That is so for the missions too. Without a team the party stays as it is, and henchmen join it.
+the Elementalist sooner. With four or more heroes, a second Monk comes third. That is so for the missions too. Without a team the party stays as it is, and henchmen join it.
 
 ## Written steps
 
@@ -126,7 +126,8 @@ In Factions, a new character becomes stronger by itself:
 - **Bags:** a new character has 20 slots. Looting leaves six of them free for the rewards of quests and for gear, and full bags do not stop a mission.
   If the settings permit to sell, the bot sells in Kaineng Center while the character cannot travel to the Eye of the North.
 - **Below level 20** the party rests for 20 to 40 seconds after each fight, and in missions it kills the foes beside the way too. A mission
-  may take four times as long as its bot says, in place of twice.
+  may take four times as long as its bot says, in place of twice. It draws foes back to where it came from, so that they come one group after
+  the other.
 
 **To Kaineng Center first:** there are the best armor and the quick heroes, so the side quests of Shing Jea Island are left out unless you want
 them. Then:
