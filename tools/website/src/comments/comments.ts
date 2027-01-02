@@ -6,8 +6,8 @@ export const MOST_WORDS = 500;
 /** So many reports hide a comment until an admin has looked at it. */
 export const REPORTS_TO_HIDE = 3;
 
-/** A team that somebody shares, in its place, or a team of the leaderboards. That one without `at` is meant in all places. */
-export type About = { shared: string } | { team: string; at: Place | null };
+/** A team that somebody shares, in its place, or a team of the leaderboards. That one, or a shared one for any map, is meant in all places without `at`. */
+export type About = { shared: string; at?: Place | null } | { team: string; at: Place | null };
 
 /** So many players say it worked, of all who say something. */
 export interface Tally {

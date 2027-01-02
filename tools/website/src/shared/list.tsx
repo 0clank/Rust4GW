@@ -9,12 +9,12 @@ import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { askShared } from "./calls";
-import type { SharedRow } from "./shared";
+import { ANY_MAP, type SharedRow } from "./shared";
 import { Ways } from "./ways";
 
 export const Stars = ({ stars, ratings }: Pick<SharedRow, "stars" | "ratings">) =>
   stars === null ? (
-    <span className="quiet">not rated yet</span>
+    <span className="quiet stars">not rated yet</span>
   ) : (
     <span className="stars" title={`${stars.toFixed(1)} of 5 stars from ${count(ratings, "person", "people")}`}>
       <Sign of="star" size={14} />
@@ -46,17 +46,18 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
   const profession = address.get("class");
   const mode = address.get("only");
   const isMine = address.has("mine");
+  const isForAny = address.has("any");
   const { campaign, region, map } = byPlace.wanted;
   const words = chosen.text.toLowerCase().split(/\s+/).filter((it) => it !== "");
   const found = rows.filter((it) => {
+    const isGeneral = it.map === ANY_MAP;
     const about = `${it.name} ${it.by} ${it.place?.name ?? ""}`.toLowerCase();
     return (
       (!profession || it.classes[0] === profession) &&
-      (!mode || it.mode === mode) &&
+      (!mode || isGeneral || it.mode === mode) &&
       (!isMine || it.isMine) &&
-      (!campaign || it.place?.campaign === campaign) &&
-      (!region || it.place?.region === region) &&
-      (!map || it.map === map) &&
+      (!isForAny || isGeneral) &&
+      (isGeneral || ((!campaign || it.place?.campaign === campaign) && (!region || it.place?.region === region) && (!map || it.map === map))) &&
       words.every((word) => about.includes(word))
     );
   });
@@ -65,9 +66,10 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
     ...(profession ? [{ name: `You play ${profession}`, clear: { class: null } }] : []),
     ...(mode ? [{ name: `${capital(mode)} mode`, clear: { only: null } }] : []),
     ...byPlace.chips,
+    ...(isForAny ? [{ name: "For any map", clear: { any: null } }] : []),
     ...(isMine ? [{ name: "Mine", clear: { mine: null } }] : []),
   ];
-  const placeOf = ({ place, mode }: Row) => `${place ? nameOfMap(place) : "a map"}, ${mode}`;
+  const placeOf = ({ map, place, mode }: Row) => (map === ANY_MAP ? "any map" : `${place ? nameOfMap(place) : "a map"}, ${mode}`);
   const byName = (a: Row, b: Row) => a.name.localeCompare(b.name);
   const columns: Column<Row>[] = [
     {
@@ -111,6 +113,7 @@ export function SharedList({ maps, chosen }: { maps: readonly MapOf[]; chosen: C
           </Part>
           <Part name="Where">{byPlace.choices}</Part>
           <Part name="Only">
+            <Check name="For any map" is={isForAny} set={(is) => set({ any: is ? "1" : null })} />
             <Check name="What I have shared" is={isMine} set={(is) => set({ mine: is ? "1" : null })} />
             {byPlace.mine}
           </Part>

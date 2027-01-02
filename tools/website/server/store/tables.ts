@@ -102,19 +102,20 @@ export const kept = pgTable(
   (it) => [primaryKey({ columns: [it.userId, it.kind, it.key] }), index("kept_version").on(it.userId, it.version)],
 );
 
-/** A team or a way that somebody shows to everybody. */
+/** What somebody shows to everybody: a team, a way, or a build for one character. */
 export const shared = pgTable(
   "shared",
   {
     /** The part of its address. */
     id: text("id").primaryKey(),
     userId: ofUser(),
-    /** `team` or `way` */
+    /** src/shared/shared.ts */
     kind: text("kind").notNull(),
     name: text("name").notNull(),
     note: text("note").notNull(),
     /** As the build editor or the route planner reads it. */
     content: jsonb("content").notNull(),
+    /** 0 for a build, and for a team that is for any map. */
     map: integer("map").notNull(),
     mode: text("mode").notNull(),
     /** Of all members, the player first. */
@@ -131,6 +132,16 @@ export const shared = pgTable(
   // Who shares it again under the same name changes it
   (it) => [uniqueIndex("shared_name").on(it.userId, it.kind, it.map, it.name), index("shared_team").on(it.teamId)],
 );
+
+/** What the website has shared by itself, under the account of ours: server/given.ts. It is never shared a second time. */
+export const given = pgTable("given", {
+  /** Such as `hero panic-hero`: its kind and its address. `account` is the account itself. */
+  key: text("key").primaryKey(),
+  /** Of what was in it, so that only what is different in a new version of the website is changed. */
+  hash: text("hash").notNull(),
+  /** When that was. If the row itself says something else, somebody has changed it, and it stays like that. */
+  at: time("at").notNull(),
+});
 
 const ofShared = () =>
   text("shared_id")

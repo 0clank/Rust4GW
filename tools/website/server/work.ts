@@ -13,6 +13,7 @@ import { teamsFor } from "../src/team-finder/teams.ts";
 import { byPlace, idOfTeam, linesOf, sums, teamIn, testedTeam, type Sum } from "./leaderboard.ts";
 import { ranksOfKnown } from "./known.ts";
 import { missingOn, standings } from "./overall.ts";
+import { OURS_ID } from "./shared.ts";
 import type { Store } from "./store/open.ts";
 import { isShown } from "./store/shown.ts";
 import { run, shared, user } from "./store/tables.ts";
@@ -120,6 +121,7 @@ export async function workFor({ store, known, version, out, runs, at, random = M
   const ranks = (await ranksOfKnown()).get(place.map);
   const rankOf = ({ key }: { key: string }) => ranks?.get(key) ?? Number.MAX_SAFE_INTEGER;
   const knownTeams = teamsFor(known, map, place.mode).sort((a, b) => rankOf(a) - rankOf(b));
+  const isSeen = new Set<string>();
   const fresh = [
     ...knownTeams.map(({ team }) => ({ ...team, name: shortOf(team.name) })),
     ...(await sharedTeams(store)),
@@ -129,7 +131,14 @@ export async function workFor({ store, known, version, out, runs, at, random = M
       const team = teamIn(game, place, it);
       return team && team.members.length <= most ? { ...team, name: it.name } : null;
     })
-    .filter((it): it is Team => it !== null && (seeds.get(idOfTeam(it))?.size ?? 0) < FIRST_LOOK);
+    .filter((it): it is Team => {
+      if (!it) return false;
+      const id = idOfTeam(it);
+      // The known teams are shared too
+      if (isSeen.has(id)) return false;
+      isSeen.add(id);
+      return (seeds.get(id)?.size ?? 0) < FIRST_LOOK;
+    });
   fresh.sort((a, b) => better(results.get(idOfTeam(a)) ?? NOTHING, results.get(idOfTeam(b)) ?? NOTHING));
   const look = (some: Team[]) => some.forEach((it) => void (given.has(idOfTeam(it)) || add(it, FIRST_LOOK)));
   look(fresh.slice(0, NEW_ONES));
@@ -163,14 +172,14 @@ export async function workFor({ store, known, version, out, runs, at, random = M
 
 type Named = Pick<Team, "members" | "consumables" | "blessings" | "stones" | "titles" | "name">;
 
-/** The newest ones. */
+/** The newest ones, and those that came with the website only after all others. */
 async function sharedTeams(store: Store): Promise<Named[]> {
   const rows = await store
     .select({ content: shared.content, name: shared.name })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .where(and(eq(shared.kind, "team"), isShown))
-    .orderBy(desc(shared.changedAt))
+    .orderBy(eq(shared.userId, OURS_ID), desc(shared.changedAt))
     .limit(OTHERS);
   return rows.map(({ content, name }) => ({ ...(content as Team), name }));
 }

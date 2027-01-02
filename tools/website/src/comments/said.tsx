@@ -159,7 +159,7 @@ function Say({ about, places, nameOf, rows, again }: Pick<Of, "about" | "places"
           </select>
         </label>
       )}
-      <Words key={`${at} ${own?.changedAt}`} own={own} send={(worked, words) => sayThis({ data: { about: "team" in about ? { ...about, at: place } : about, worked, words } }).then(again)} />
+      <Words key={`${at} ${own?.changedAt}`} own={own} send={(worked, words) => sayThis({ data: { about: { ...about, at: place }, worked, words } }).then(again)} />
     </div>
   );
 }

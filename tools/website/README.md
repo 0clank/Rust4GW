@@ -92,6 +92,17 @@ menu beside each member of a team in the build editor. A hero build with a skill
 team that is open in the build editor, or on a hero who then joins it: `/build-editor?build=k3x9mpq2a&on=24`, with the number of the hero, or `on=you`.
 "Choose a shared build" beside a member opens the list for this class. In notes, only links to the PvX wiki and the Guild Wars Wiki can be clicked.
 
+### What comes with the website
+
+The teams and builds of the PvX wiki are shared by an account called "admin" (`server/given.ts`), as if somebody had signed in with it and pressed
+"Share". So they can be rated, commented on, hidden and put into collections like all others. The teams are for any map: in the list they are in front of every map,
+and whoever says how one went chooses where.
+
+- **A new version of the website** shares what is new, and changes what is different in it. The table `given` knows what was shared before. What the
+  account or an admin has changed or taken back since then stays like that.
+- **To sign in with the account**, make a link for its password at `/admin/users`, and use the email `admin@rust4gw.invalid`. Its name can be changed
+  at `/account`, and is then at everything that it has shared. If somebody deletes the account, all of this goes with it and does not come back.
+
 ## Comments
 
 Whether a team worked for players in the game, beside what the simulation says: on the page of a shared team, and at each team of the
@@ -514,11 +525,11 @@ better team as the [team finder](#team-finder) does. If the player died and nobo
 
 ### Measured teams
 
-The team finder begins with runs that were made beforehand: all teams of the build editor's presets play each map once, the better
+The team finder begins with runs that were made beforehand: all teams of the [PvX wiki](#builds-of-the-pvx-wiki) play each map once, the better
 half three times, and the best eight ten times. The start page and the pages of foes show them as well.
 On Shing Jea, where parties are smaller, the teams keep the heroes that did the most on the other maps.
 
-The numbers are in `src/measured`, and belong into git. After a change of the simulation or of the presets, make them again on a computer that
+The numbers are in `src/measured`, and belong into git. After a change of the simulation or of these teams, make them again on a computer that
 has nothing else to do. It takes two hours, and goes on where it was stopped:
 
 ```bash
@@ -575,11 +586,11 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
   and why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
   On the map foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes killed look different.
   [Everything in detail](#everything-in-detail) has a page of its own.
-- **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
-  the own computer there are also some teams that fail, to try the simulation.
+- **Shared teams and builds**: what other people [share](#shared), and the teams and builds of the PvX wiki among it. "Shared teams" is at the top,
+  and "Choose a shared build" in the menu of each member.
 - **Open** has the teams that were saved in this browser.
 
-- **Farms**: choose "Mantids" in what is simulated, or in the presets. The bot from `bots/farms` then plays with the party that its file asks
+- **Farms**: choose "Mantids" in what is simulated. The bot from `bots/farms` then plays with the party that its file asks
   for, and you can change all of it. It uses each skill by its place on the bar, so the order has to stay. Only the foes that it pulls count.
 
 ### The page
@@ -655,7 +666,7 @@ whoever made them.
 
 `mcp simulate --json` writes down what happened (`crates/gw-simulate/src/details.rs`), `src/build-editor/events.ts` reads it, and `src/build-editor/sums.ts` adds it up.
 
-### Presets
+### Builds of the PvX wiki
 
 `src/build-editor/presets.json` has what the working general builds of the PvX wiki play: skills, attributes, gear and the name of the page, but none of
 its texts. After changes there, export the
@@ -668,7 +679,8 @@ npm run presets -- FILE
 
 It tells what it could not read, and what a page leaves open. Teams are described in words there, so `scripts/pvx/teams.ts` says who is in
 them, `scripts/pvx/sets.ts` which other weapon sets and pets the pages name, and `scripts/pvx/pages.ts` what else was read by hand. The tests
-check that the game would take every preset.
+check that the game would take each of them. The server [shares](#what-comes-with-the-website) what is in the file, and the
+leaderboards and the team finder know these teams by their names there.
 
 ### What the game would not allow
 

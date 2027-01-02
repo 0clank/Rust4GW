@@ -39,6 +39,7 @@ import type { Team } from "../src/build-editor/team";
 import { MOST_TEAMS_IN, type Source } from "../src/collections/collections";
 import { newTeams } from "../src/collections/take";
 import { loadTeams } from "../src/measured/measured";
+import { ANY_MAP } from "../src/shared/shared";
 import type { Files } from "../src/site/data";
 import { game, player, skill, team } from "./facts";
 
@@ -91,6 +92,15 @@ test("everybody sees a collection with its teams in their order, whoever has sha
   expect(one!.teams.map((it) => (contents[it.id] as Team).members[0]!.skills[0])).toEqual(Array(3).fill(skill("Signet of Spirits").id));
   // It is opened where it was put in for
   expect(contents[one!.teams[2]!.id]).toMatchObject({ name: "Known spirits", map: SUNQUA, mode: "hard" });
+});
+
+test("a team for any map is for no map of the collection", async () => {
+  const [id, first] = [await make(ann), await shareTeam(bob)];
+  await store.update(shared).set({ map: ANY_MAP }).where(eq(shared.id, first));
+  await add(ann, id, { shared: first });
+  await add(ann, id, { tested: TESTED, map: SUNQUA, farm: null, mode: "hard" });
+  expect((await oneCollection(store, id, null))!.teams.map((it) => it.map)).toEqual([ANY_MAP, SUNQUA]);
+  expect((await listCollections(store, null))[0]!.maps.toSorted()).toEqual([ANY_MAP, SUNQUA]);
 });
 
 test("a team is only once in a collection, but one of a leaderboard can be there for several maps", async () => {

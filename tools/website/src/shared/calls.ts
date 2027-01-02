@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { signedIn, withStore } from "../../server/asked";
+import { signedIn, withOurs, withStore } from "../../server/asked";
 import { theAuth, whoIs } from "../../server/auth";
 import { talliesOfShared } from "../../server/comments";
 import { theGame } from "../../server/game";
@@ -13,7 +13,7 @@ import { copied, idOnly, listShared, oneShared, rate, rated, reported, reportSha
 import { visitor } from "../../server/visitor";
 import type { SharedOne, SharedRow } from "./shared";
 
-const asking = createServerFn({ method: "GET" }).middleware([withStore]);
+const asking = createServerFn({ method: "GET" }).middleware([withOurs]);
 const doing = createServerFn({ method: "POST" }).middleware([signedIn]);
 
 /** Ways are among the routes: community/calls.ts */

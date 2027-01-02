@@ -3,6 +3,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { theAuth, whoIs, type Auth, type Who } from "./auth.ts";
+import { giveOurs } from "./given.ts";
 import { refuse } from "./refuse.ts";
 import { theStore, type Store } from "./store/open.ts";
 
@@ -11,6 +12,14 @@ export const withStore = createMiddleware({ type: "function" }).server(async ({ 
   if (!store) refuse(503, "The database does not answer. Try again in a minute.");
   return next({ context: { store: store satisfies Store } });
 });
+
+/** The same, with everything in it that comes with the website. */
+export const withOurs = createMiddleware({ type: "function" })
+  .middleware([withStore])
+  .server(async ({ next, context }) => {
+    await giveOurs(context.store);
+    return next();
+  });
 
 export const signedIn = createMiddleware({ type: "function" })
   .middleware([withStore])

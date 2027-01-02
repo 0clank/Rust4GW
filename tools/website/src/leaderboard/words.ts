@@ -2,6 +2,7 @@ import type { Rewards } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
 import type { Tally } from "../comments/comments";
 import type { Result } from "../measured/results";
+import { ANY_MAP } from "../shared/shared";
 import { slugOf, type MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
 import { amount } from "../site/words";
@@ -12,7 +13,7 @@ import type { Overall } from "./overall";
 export const slugOfPlace = ({ map, farm }: Pick<Place, "map" | "farm">, maps: readonly MapOf[]): string => (farm ? slugOf(farm) : (maps.find((it) => it.id === map)?.slug ?? String(map)));
 export const nameOfPlace = ({ map, farm }: Pick<Place, "map" | "farm">, maps: readonly MapOf[]): string => {
   const found = maps.find((it) => it.id === map);
-  return farm ? `${farm}, farm` : found ? nameOfMap(found) : `Map ${map}`;
+  return farm ? `${farm}, farm` : map === ANY_MAP ? "Any map" : found ? nameOfMap(found) : `Map ${map}`;
 };
 export const linkToPlace = (place: Place, maps: readonly MapOf[], team?: string) => linkTo("leaderboard", slugOfPlace(place, maps), { mode: place.mode, team });
 

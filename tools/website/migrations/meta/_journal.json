@@ -71,6 +71,13 @@
       "when": 1798843200129,
       "tag": "0009_contests",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798878730486,
+      "tag": "0010_given",
+      "breakpoints": true
     }
   ]
 }

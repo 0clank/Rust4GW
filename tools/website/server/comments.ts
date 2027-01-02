@@ -7,6 +7,7 @@ import { placeOf } from "../src/build-editor/places.ts";
 import type { Mode, Team } from "../src/build-editor/team.ts";
 import { MOST_WORDS, REPORTS_TO_HIDE, type About, type CommentRow, type Comments, type ReportedComment, type Tally } from "../src/comments/comments.ts";
 import type { Place } from "../src/leaderboard/leaderboard.ts";
+import { ANY_MAP } from "../src/shared/shared.ts";
 import type { judging } from "./admin.ts";
 import type { Who } from "./auth.ts";
 import { onePlace, placeName, testedTeam, type KnownNames } from "./leaderboard.ts";
@@ -17,7 +18,8 @@ import { comment, commentReport, shared, user } from "./store/tables.ts";
 /** So many are shown, the newest ones. */
 const MOST_SHOWN = 100;
 
-export const about = z.union([z.object({ shared: idOnly.shape.id }), z.object({ team: z.string().max(40), at: onePlace.nullable() })]);
+/** A shared team knows its place. Only one for any map needs `at`. */
+export const about = z.union([z.object({ shared: idOnly.shape.id, at: onePlace.nullable().optional() }), z.object({ team: z.string().max(40), at: onePlace.nullable() })]);
 export const said = z.object({ about, worked: z.boolean(), words: z.string().max(MOST_WORDS) });
 
 /** Whoever wants to advertise something needs one of these. */
@@ -33,23 +35,27 @@ interface Subject {
   sharedId: string | null;
   known: string | null;
   at: Place | null;
+  /** It is for any map, so each place has a voice of its own. */
+  isGeneral: boolean;
 }
 
 async function subjectOf(store: Store, names: KnownNames, it: About, me: Who | null): Promise<Subject | null> {
   const known = (id: string) => names.get(id)?.key ?? null;
-  if (!("shared" in it)) return { teamId: it.team, sharedId: null, known: known(it.team), at: it.at };
+  if (!("shared" in it)) return { teamId: it.team, sharedId: null, known: known(it.team), at: it.at, isGeneral: true };
   const one = await oneShared(store, it.shared, me);
   if (!one?.teamId) return null;
-  return { teamId: one.teamId, sharedId: one.id, known: known(one.teamId), at: { map: one.map, farm: (one.content as Team).farm, mode: one.mode } };
+  const isGeneral = one.map === ANY_MAP;
+  return { teamId: one.teamId, sharedId: one.id, known: known(one.teamId), at: isGeneral ? (it.at ?? null) : { map: one.map, farm: (one.content as Team).farm, mode: one.mode }, isGeneral };
 }
 
 const isAt = ({ mode, ...it }: Place) => and(eq(comment.place, placeName(it)), eq(comment.mode, mode));
 
 /** What was said about it, also before the team was changed. */
-function isAbout(names: KnownNames, { teamId, sharedId, known, at }: Subject): SQL | undefined {
+function isAbout(names: KnownNames, { teamId, sharedId, known, at, isGeneral }: Subject): SQL | undefined {
   const now = [...names].flatMap(([id, { key }]) => (key === known ? [id] : []));
   const isThis = or(eq(comment.teamId, teamId), known === null ? undefined : and(eq(comment.known, known), notInArray(comment.teamId, now)));
-  return or(and(isThis, at ? isAt(at) : undefined), sharedId === null ? undefined : eq(comment.sharedId, sharedId));
+  const here = at ? isAt(at) : undefined;
+  return or(and(isThis, here), sharedId === null ? undefined : and(eq(comment.sharedId, sharedId), isGeneral ? here : undefined));
 }
 
 type Row = typeof comment.$inferSelect;
@@ -88,11 +94,11 @@ export async function commentsOn(store: Store, names: KnownNames, it: About, me:
 export async function say(store: Store, game: Game, names: KnownNames, me: Who, { about: it, worked, words: written }: z.infer<typeof said>): Promise<void> {
   const subject = await subjectOf(store, names, it, me);
   if (!subject) throw new Error("This team is not there any more.");
-  const { teamId, sharedId, known, at } = subject;
+  const { teamId, sharedId, known, at, isGeneral } = subject;
   if (!at) throw new Error("Say on which map you have played it.");
   // Nobody fills the database with teams and places that do not exist
   if (sharedId === null && !(names.has(teamId) || (await testedTeam(store, teamId)))) throw new Error("This team is not there any more.");
-  if (sharedId === null && !placeOf(game, at)?.modes[at.mode]) throw new Error("There is no such place.");
+  if (isGeneral && !placeOf(game, at)?.modes[at.mode]) throw new Error("There is no such place.");
   const words = clean(written).replace(/\n{3,}/g, "\n\n");
   if (LINK.test(words)) throw new Error("Links are not possible here. Say it in your own words.");
   const own = (await store.select().from(comment).where(and(eq(comment.userId, me.id), isAbout(names, subject)))) satisfies Row[];
@@ -126,14 +132,14 @@ export async function talliesOf(store: Store, at: Place | null): Promise<Record<
   return byId(rows);
 }
 
-/** The same for each shared team, in the place that it is for. */
+/** The same for each shared team, in the place that it is for. One for any map has those of all places. */
 export async function talliesOfShared(store: Store): Promise<Record<string, Tally>> {
   const place = sql`coalesce(${shared.content} ->> 'farm', ${shared.map}::text)`;
   const rows = await store
     .select({ id: shared.id, ...TALLY })
     .from(comment)
     .innerJoin(user, eq(user.id, comment.userId))
-    .innerJoin(shared, and(eq(shared.teamId, comment.teamId), eq(shared.mode, comment.mode), eq(comment.place, place)))
+    .innerJoin(shared, and(eq(shared.teamId, comment.teamId), or(eq(shared.map, ANY_MAP), and(eq(shared.mode, comment.mode), eq(comment.place, place)))))
     .where(isSaid)
     .groupBy(shared.id);
   return byId(rows);

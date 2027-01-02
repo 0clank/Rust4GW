@@ -6,6 +6,7 @@ import { Check, Classes as ClassFilter, Lines, List, ListPage, Part, Toggles, us
 import { Classes } from "../measured/maps";
 import { dayOf } from "../shared/list";
 import { Ways } from "../shared/ways";
+import { ANY_MAP } from "../shared/shared";
 import type { MapOf } from "../site/data";
 import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
@@ -24,7 +25,8 @@ const FEW = 2;
 /** The order of the server is the usual one: server/collections.ts */
 type Row = CollectionRow & { rank: number; places: MapOf[]; where: string };
 
-function whereOf(places: readonly MapOf[], all: number): string {
+function whereOf(places: readonly MapOf[], all: number, isGeneral: boolean): string {
+  if (isGeneral) return all === 0 ? "any map" : `any map, and ${whereOf(places, all, false)}`;
   if (places.length > 0 && places.length <= FEW && places.length === all) return places.map(nameOfMap).join(", ");
   const campaigns = [...new Set(places.map((it) => it.campaign).filter((it) => it !== null))];
   return [count(all, "map"), ...(campaigns.length > 0 ? [campaigns.join(", ")] : [])].join(", ");
@@ -41,7 +43,8 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
     const known = new Map(maps.map((it) => [it.id, it]));
     return (all ?? []).map((it, rank): Row => {
       const places = it.maps.flatMap((id) => known.get(id) ?? []);
-      return { ...it, rank, places, where: whereOf(places, it.maps.length) };
+      const isGeneral = it.maps.includes(ANY_MAP);
+      return { ...it, rank, places, where: whereOf(places, it.maps.length - Number(isGeneral), isGeneral) };
     });
   }, [all]);
 
@@ -61,9 +64,9 @@ export function CollectionList({ maps, chosen }: { maps: readonly MapOf[]; chose
       (!mode || it.modes.some((one) => one === mode)) &&
       (!isMine || it.isMine) &&
       (!isSaved || it.isSaved) &&
-      (!campaign || it.places.some((place) => place.campaign === campaign)) &&
-      (!region || it.places.some((place) => place.region === region)) &&
-      (!map || it.maps.includes(map)) &&
+      (!campaign || it.maps.includes(ANY_MAP) || it.places.some((place) => place.campaign === campaign)) &&
+      (!region || it.maps.includes(ANY_MAP) || it.places.some((place) => place.region === region)) &&
+      (!map || it.maps.includes(ANY_MAP) || it.maps.includes(map)) &&
       words.every((word) => about.includes(word))
     );
   });

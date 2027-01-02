@@ -7,28 +7,30 @@ import { useDoing } from "../account/sign-in";
 import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
-import { readTeam, type Member } from "../build-editor/team";
+import { readTeam, type Member, type Team } from "../build-editor/team";
 import { AddTo, InCollections } from "../collections/add";
 import { legsOfWay } from "../community/drawn";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import { CommentsOn } from "../comments/said";
 import type { Place } from "../leaderboard/leaderboard";
+import { sizeOf } from "../leaderboard/overall";
 import { MakeBot } from "../route-planner/bot";
 import { linkOf, saveWay } from "../route-planner/store";
 import { legsOf, readWay, secondsOf } from "../route-planner/way";
 import type { MapOf } from "../site/data";
 import { loadFacts } from "../site/load";
-import { linkTo, nameOfMap } from "../site/now";
+import { linkTo, nameOfMap, readNow } from "../site/now";
 import { Sign } from "../site/ui";
 import { capital, count } from "../site/words";
 import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
+import { placesFor, takenTo } from "./anywhere";
 import { countCopy, rateThis, reportThis, takeThisBack } from "./calls";
 import { dayOf, Stars } from "./list";
 import { Notes } from "./notes";
-import { KINDS, MOST_WHY, type SharedOne } from "./shared";
-import { Simulated } from "./simulated";
+import { ANY_MAP, KINDS, MOST_WHY, type SharedOne } from "./shared";
+import { Simulated, SimulatedOverall } from "./simulated";
 
 export const readGame = async (): Promise<Game> => new Game(await loadFacts());
 
@@ -44,7 +46,9 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
     void act(async () => setGame(await readGame()));
   }, []);
   const way = game && one.kind === "way" ? readWay(game, one.content) : null;
-  const team = game && (way ? way.team : readTeam(game.basics, one.content));
+  const isGeneral = one.kind === "team" && one.map === ANY_MAP;
+  const read = game && (way ? way.team : readTeam(game.basics, one.content));
+  const team = game && read && isGeneral ? takenTo(game, maps, read, readNow()) : read;
 
   const count1 = () => countCopy({ data: { id: one.id } }).catch(() => null);
   const open = () =>
@@ -78,13 +82,15 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
         </div>
         <p className="about">
           {one.kind === "team" ? "A team" : "A farm route"} by <b>{one.by}</b> for{" "}
-          {places.map((it, at) => (
-            <Fragment key={at}>
-              {at === 0 ? "" : at === places.length - 1 ? " and " : ", "}
-              {it ? <a href={linkTo("map-viewer", null, { map: it.slug, mode: one.mode })}>{nameOfMap(it)}</a> : "a map"}
-            </Fragment>
-          ))}
-          , {one.mode} mode. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
+          {isGeneral
+            ? "any map"
+            : places.map((it, at) => (
+                <Fragment key={at}>
+                  {at === 0 ? "" : at === places.length - 1 ? " and " : ", "}
+                  {it ? <a href={linkTo("map-viewer", null, { map: it.slug, mode: one.mode })}>{nameOfMap(it)}</a> : "a map"}
+                </Fragment>
+              ))}
+          {!isGeneral && `, ${one.mode} mode`}. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
         </p>
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {one.note && <Notes text={one.note} />}
@@ -113,7 +119,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
         )}
         <Judge one={one} set={setOne} />
       </aside>
-      {game && team && one.teamId !== null && <HowItWent id={one.id} teamId={one.teamId} place={{ map: one.map, farm: team.farm, mode: one.mode }} game={game} maps={maps} />}
+      {game && team && one.teamId !== null && <HowItWent one={one} teamId={one.teamId} team={team} game={game} maps={maps} />}
     </main>
   );
 }
@@ -157,11 +163,23 @@ export function Judge({ one, set }: { one: SharedOne; set: (one: SharedOne) => v
   );
 }
 
-const HowItWent = ({ id, teamId, place, game, maps }: { id: string; teamId: string; place: Place; game: Game; maps: readonly MapOf[] }) => (
-  <section className="pane" aria-label="How it went">
-    <CommentsOn about={{ shared: id }} places={[place]} maps={maps} beside={<Simulated teamId={teamId} place={place} game={game} maps={maps} />} />
-  </section>
-);
+function HowItWent({ one, teamId, team, game, maps }: { one: SharedOne; teamId: string; team: Team; game: Game; maps: readonly MapOf[] }) {
+  const isGeneral = one.map === ANY_MAP;
+  const [places] = useState((): [Place, ...Place[]] => {
+    const [first, ...others] = isGeneral ? placesFor(game, maps, team.members.length, readNow()) : [];
+    return first ? [first, ...others] : [{ map: one.map, farm: team.farm, mode: one.mode }];
+  });
+  return (
+    <section className="pane" aria-label="How it went">
+      <CommentsOn
+        about={{ shared: one.id }}
+        places={places}
+        maps={maps}
+        beside={isGeneral ? <SimulatedOverall teamId={teamId} size={sizeOf(team)} /> : <Simulated teamId={teamId} place={places[0]} game={game} maps={maps} />}
+      />
+    </section>
+  );
+}
 
 /** Admins decide by themselves, so they do not have to report anything. */
 function Hide({ one, hidden }: { one: SharedOne; hidden: (is: boolean) => void }) {

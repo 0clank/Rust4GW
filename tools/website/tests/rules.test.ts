@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { examples } from "../src/build-editor/examples";
+import { firstTeam } from "../src/build-editor/examples";
 import { mistakes, putSkill, templateOf, warningsOf, weakness, withProfession, withSecondary, withTemplate, withUses } from "../src/build-editor/rules";
 import type { Held, Member, Use } from "../src/build-editor/team";
 import { readTemplate, writeTemplate } from "../src/build-editor/template";
@@ -108,13 +108,10 @@ test("a shield beside a staff is a mistake in every weapon set", () => {
   ]);
 });
 
-test("the examples are teams that the game allows", () => {
-  const all = examples(game);
-  expect(all.filter((it) => it.fails).length).toBeGreaterThan(1);
-  for (const { team: own } of all) {
-    expect(game.facts.maps.some((it) => it.id === own.map)).toBe(true);
-    for (const member of own.members) expect([own.name, member.name, mistakes(game, member)]).toEqual([own.name, member.name, []]);
-  }
+test("the editor begins with a team that the game allows", () => {
+  const own = firstTeam(game);
+  expect(game.facts.maps.some((it) => it.id === own.map)).toBe(true);
+  for (const member of own.members) expect([member.name, mistakes(game, member)]).toEqual([member.name, []]);
 });
 
 test("a team that is too large for its map, and what is wrong with a member", () => {

@@ -6,6 +6,7 @@ import { check, checksIn } from "./checks.ts";
 import { tally, writeCounts } from "./counting.ts";
 import { beginBot, postToday } from "./discord/here.ts";
 import { theGame } from "./game.ts";
+import { giveOurs } from "./given.ts";
 import { beginContests, playForContests } from "./kinds.ts";
 import { tidy } from "./leaderboard.ts";
 import { playerOf, type ServerPlayer } from "./player.ts";
@@ -60,6 +61,7 @@ function checking({ again, inContest }: ServerPlayer): (store: Store) => Promise
 /** `script` is the program of this server, and `port` where it answers. */
 export function begin({ script, port }: { script: string; port: number }): void {
   const play = playerOf(script, `http://127.0.0.1:${port}`, async (team) => (await theGame()).partyFile(team));
+  void every(10 * MINUTE, giveOurs);
   void every(MINUTE, checking(play));
   void every(MINUTE, async (store) => beginContests(store, { version: answers().version, file: answers().packed }, await theGame()));
   void every(MINUTE, writeCounts);

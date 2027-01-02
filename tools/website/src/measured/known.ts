@@ -18,7 +18,7 @@ export interface Candidate {
 export const mostOn = ({ party }: Pick<GameMap, "party">) => party ?? 8;
 
 /** This page has a build for the player that goes with any heroes. The teams without one get it, so that the heroes are what differs. */
-const PLAYER_OF = "7 Hero Heroic Mesmerway";
+export const PLAYER_OF = "7 Hero Heroic Mesmerway";
 
 export function candidates(game: Game, presets: Presets, map: number): Candidate[] {
   const before: Team = { ...newTeam(game.basics), map, mode: "hard" };

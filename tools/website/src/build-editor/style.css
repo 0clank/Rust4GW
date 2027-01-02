@@ -3,7 +3,7 @@
 .app { position: relative; height: calc(100dvh - var(--bar)); overflow: hidden; display: grid; grid-template-rows: 44px minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 
 .top { display: flex; align-items: center; gap: 6px; padding: 0 var(--gap) 0 8px; }
-.top .teamname { flex: 0 1 auto; margin-right: 4px; }
+.top .teamname { display: flex; flex: 0 1 auto; min-width: 80px; margin-right: 4px; }
 .teamname input { field-sizing: content; min-width: 80px; max-width: 300px; height: 30px; padding: 0 6px; font-size: 15px; font-weight: 600; background: none; border-color: transparent; text-overflow: ellipsis; }
 .teamname input:hover { border-color: var(--field); }
 .teamname input:focus { background: var(--deep); border-color: var(--field); }
@@ -60,9 +60,6 @@ footer { display: flex; align-items: center; gap: 18px; min-height: 28px; paddin
 .slot[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .slot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .slot.over .picture { box-shadow: 0 0 0 3px var(--accent); }
-
-.mini { display: grid; grid-template-columns: repeat(8, 30px); gap: 4px; }
-.mini .picture { font-size: 10px; }
 
 /* Skills */
 
@@ -378,7 +375,7 @@ summary { cursor: pointer; color: var(--soft); }
 .details > :is(.which, .tabs) { flex: none; padding: 8px 10px 0; }
 .details > .tabs { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .details > .tabs button { min-height: 28px; }
-.details > .tabs [aria-pressed="true"], .library .tabs [aria-pressed="true"] { background: var(--chosen); border-color: var(--accent); color: var(--accent); }
+.details > .tabs [aria-pressed="true"] { background: var(--chosen); border-color: var(--accent); color: var(--accent); }
 .details > .body { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 22px; }
 .details .body section { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; overflow-x: auto; }
 .details h3 { font-size: 15px; }
@@ -806,18 +803,6 @@ dialog::backdrop { background: rgb(15 12 21 / 0.7); }
 .choices li > button:first-child:hover:not(:disabled) { background: var(--raised); }
 .choices li > button:first-child > span:last-child { grid-column: 1 / -1; color: var(--soft); }
 .choices b { font-weight: 600; }
-.tag { font-weight: 600; }
-.tag.good { color: var(--accent); }
-
-/* It stays as large while one searches */
-.library { height: calc(100dvh - 32px); }
-.library .inside { align-content: start; }
-.library .tabs .search { flex: 1 1 200px; }
-.library .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
-.library .filters select { border-color: var(--field); color: var(--ink); }
-.library .choices .mini { grid-column: 1 / -1; margin-top: 4px; }
-.library .free { grid-column: 1 / -1; }
-.library .of-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin-top: 4px; }
 
 /* Less room, such as a small laptop */
 @media (max-width: 1340px) {
@@ -954,8 +939,7 @@ dialog::backdrop { background: rgb(15 12 21 / 0.7); }
   td { height: 38px; }
   .said { bottom: 70px; width: calc(100vw - 24px); }
 
-  dialog, .library { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-  .mini { grid-template-columns: repeat(8, minmax(0, 36px)); }
+  dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
 
   .tabbar { display: flex; gap: 4px; padding: var(--gap) var(--gap) calc(var(--gap) + env(safe-area-inset-bottom)); }
   .tabbar button { flex: 1; justify-content: center; min-height: 44px; padding: 0 4px; background: var(--pane); border: 0; border-top: 2px solid transparent; }

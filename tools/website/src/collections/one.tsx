@@ -11,7 +11,7 @@ import { Classes } from "../measured/maps";
 import { askShared } from "../shared/calls";
 import { dayOf, Stars } from "../shared/list";
 import { Members, readGame } from "../shared/one";
-import { MOST_WHY, type SharedRow } from "../shared/shared";
+import { ANY_MAP, MOST_WHY, type SharedRow } from "../shared/shared";
 import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
 import { linkTo, nameOfMap } from "../site/now";
@@ -111,7 +111,7 @@ function TeamLine({ of, maps, read, vanquish, isDone, tick }: { of: TeamIn; maps
         <button type="button" className="bare" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
           <span className="title">
             <b>{nameOfPlace(of, maps)}</b>
-            <span className="quiet">, {of.mode}</span>
+            {of.map !== ANY_MAP && <span className="quiet">, {of.mode}</span>}
           </span>
           <span className="who">
             {of.name}
@@ -248,7 +248,7 @@ function AddShared({ one, maps, added }: { one: Collection; maps: readonly MapOf
             <li key={it.id}>
               <span>
                 <b>{it.name}</b>
-                <small>{`by ${it.by}, ${names.get(it.map) ?? "a map"}, ${it.mode}`}</small>
+                <small>{`by ${it.by}, ${it.map === ANY_MAP ? "any map" : `${names.get(it.map) ?? "a map"}, ${it.mode}`}`}</small>
               </span>
               <button type="button" disabled={isBusy} onClick={() => void add(it)}>
                 Add
@@ -332,7 +332,7 @@ function Change({ one, maps, done, cancel }: { one: Collection; maps: readonly M
             <div className="line-of">
               <span className="title">
                 <b>{it.name}</b>
-                <small>{`${nameOfPlace(it, maps)}, ${it.mode}`}</small>
+                <small>{it.map === ANY_MAP ? "Any map" : `${nameOfPlace(it, maps)}, ${it.mode}`}</small>
               </span>
               <span className="moves">
                 <button type="button" className="icon-only" aria-label={`Move ${it.name} up`} disabled={at === 0} onClick={() => move(at, -1)}>

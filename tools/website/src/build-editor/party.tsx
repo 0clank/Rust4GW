@@ -46,8 +46,6 @@ interface Props {
   change: (team: Team) => void;
   /** Without a slot the one that was chosen stays. */
   choose: (member: number, slot?: number) => void;
-  /** Opens the presets for this member. */
-  preset: (member: number) => void;
   /** Shows the build of this member to everybody. */
   share: (member: number) => void;
   say: (words: string) => void;
@@ -107,7 +105,7 @@ export function Party(props: Props) {
 const linkToShared = ({ hero, profession }: Member) => linkTo(hero === null ? "builds" : "hero-builds", null, { class: profession, on: hero === null ? "you" : String(hero) });
 
 function Row(props: Props & { member: Member; index: number; isShown: boolean }) {
-  const { game, team, member, index, isShown, slot, change, choose, preset, share, say } = props;
+  const { game, team, member, index, isShown, slot, change, choose, share, say } = props;
   const numbers = useMemo(() => game.numbers(team, member), [game, team, member]);
   const wrong = mistakes(game, member);
   const put = (index: number, next: Member) => change({ ...team, members: team.members.map((it, own) => (own === index ? next : it)) });
@@ -156,9 +154,6 @@ function Row(props: Props & { member: Member; index: number; isShown: boolean })
       </td>
       <td className="more" onClick={(event) => event.stopPropagation()}>
         <Menu button={<Icon of="menu" />} label={`More for ${member.name}`} kind="ghost">
-          <button type="button" onClick={() => preset(index)}>
-            Choose a preset build
-          </button>
           <a className="button" href={linkToShared(member)}>
             Choose a shared build
           </a>

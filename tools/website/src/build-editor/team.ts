@@ -79,7 +79,7 @@ export type Mode = (typeof MODES)[number];
 
 export interface Team {
   name: string;
-  /** What to try with it, or why it fails. Of the examples, and for own notes. */
+  /** What somebody has written about it. */
   notes: string;
   /** The player first. */
   members: Member[];

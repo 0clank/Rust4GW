@@ -1,37 +1,13 @@
-// The team that the page begins with, and others for trying the simulation. Some of them fail on their map, to see in the statistics
-// why.
+// The team that the build editor begins with.
 
 import type { Game } from "./numbers";
 import { memberFrom, type Hands, type Wanted } from "./presets";
 import { newTeam, type Team } from "./team";
 
-export interface Example {
-  team: Team;
-  /** Whether it is there to show how a team fails. */
-  fails: boolean;
-}
-
 const JAYA_BLUFFS = 196;
-const DRAZACH_THICKET = 195;
 
-const HEALTHY = ["Superior Vigor", "Vitae", "Vitae", "Attunement"];
-
-/** Throws if there is no such thing in the game, which a test finds out. */
-export function examples(game: Game): Example[] {
-  const team = (name: string, notes: string, map: number, members: Wanted[], items: string[] = []): Team => ({
-    ...newTeam(game.basics),
-    name,
-    notes,
-    map,
-    mode: "hard",
-    members: members.map((it) => memberFrom(game, it)),
-    consumables: items.map((item) => {
-      const known = game.facts.consumables.find((it) => it.item === item);
-      if (!known) throw new Error(`There is no ${item}`);
-      return known.effect;
-    }),
-  });
-
+/** Spirits take the hits, and mesmers stop spells. This is close to the party in the recordings. Throws if there is no such thing in the game, which a test finds out. */
+export function firstTeam(game: Game): Team {
   const staff = (attribute: string): Hands => ({
     weapon: "staff",
     attribute,
@@ -154,7 +130,7 @@ export function examples(game: Game): Example[] {
     runes: ["Minor Blood Magic", "Superior Vigor", "Minor Soul Reaping", "Vitae", "Vitae"],
     main: staff("Restoration Magic"),
   };
-  const spiritTeam = [
+  const members = [
     spirits,
     surge("Gwen", "Energy Surge", "Empathy", "ritualist"),
     surge("Norgu", "Energy Surge", "Resurrection Chant", "monk"),
@@ -164,133 +140,18 @@ export function examples(game: Game): Example[] {
     minions,
     blood,
   ];
-  const everything = ["Armor of Salvation", "Grail of Might", "Essence of Celerity", "Golden Egg", "Birthday Cupcake"];
-
-  const dragon: Wanted = {
-    profession: "warrior",
-    secondary: "paragon",
-    skills: [
-      "Dragon Slash",
-      "Sun and Moon Slash",
-      '"Save Yourselves!" (Luxon)',
-      '"For Great Justice!"',
-      "Flail",
-      "Lion's Comfort",
-      "Brawling Headbutt",
-      "Resurrection Signet",
-    ],
-    points: { Swordsmanship: 12, Strength: 12, Tactics: 3 },
-    headgear: "Swordsmanship",
-    insignia: "Survivor",
-    runes: ["Superior Swordsmanship", "Superior Vigor", "Minor Strength", "Major Absorption", "Vitae"],
-    main: { weapon: "sword", attribute: "Swordsmanship", prefix: "Furious", suffix: "of Fortitude", inscription: "Strength and Honor" },
-    off: { weapon: "shield", attribute: "Strength", suffix: "of Fortitude", inscription: "Luck of the Draw" },
+  const consumables = ["Armor of Salvation", "Grail of Might", "Essence of Celerity", "Golden Egg", "Birthday Cupcake"].map((item) => {
+    const known = game.facts.consumables.find((it) => it.item === item);
+    if (!known) throw new Error(`There is no ${item}`);
+    return known.effect;
+  });
+  return {
+    ...newTeam(game.basics),
+    name: "Spirit Spammer",
+    notes: "Spirits take the hits and mesmers stop spells and take energy. This is close to the party in the recordings.",
+    map: JAYA_BLUFFS,
+    mode: "hard",
+    members: members.map((it) => memberFrom(game, it)),
+    consumables,
   };
-  const discord = (hero: string, more: string[], points: Record<string, number>): Wanted => ({
-    hero,
-    profession: "necromancer",
-    secondary: "ritualist",
-    skills: ["Discord", "Rising Bile", "Signet of Lost Souls", ...more],
-    points,
-    insignia: "Survivor",
-    runes: ["Minor Death Magic", ...HEALTHY],
-    main: staff("Death Magic"),
-  });
-  const discordTeam = [
-    dragon,
-    discord(
-      "Olias",
-      ["Animate Bone Minions", "Death Nova", "Putrid Bile", "Blood of the Master", "Flesh of My Flesh"],
-      { "Death Magic": 12, "Soul Reaping": 12, "Restoration Magic": 3 },
-    ),
-    discord(
-      "Livia",
-      ["Protective Was Kaolai", "Mend Body and Soul", "Spirit Light", "Life", "Death Pact Signet"],
-      { "Death Magic": 11, "Restoration Magic": 11, "Soul Reaping": 8 },
-    ),
-    discord(
-      "Master of Whispers",
-      ["Enfeebling Blood", "Bitter Chill", "Putrid Bile", "Masochism", "Flesh of My Flesh"],
-      { "Death Magic": 12, "Soul Reaping": 9, Curses: 9 },
-    ),
-    protector,
-    healer,
-    surge("Gwen", "Energy Surge", "Empathy", "ritualist"),
-    surge("Norgu", "Energy Surge", "Resurrection Chant", "monk"),
-  ];
-
-  const flames = (hero: string | undefined): Wanted => ({
-    ...(hero ? { hero } : { headgear: "Fire Magic" }),
-    profession: "elementalist",
-    secondary: "monk",
-    skills: ["Searing Flames", "Fireball", "Meteor Shower", "Rodgort's Invocation", "Breath of Fire"],
-    points: { "Fire Magic": 12, "Energy Storage": 0, "Healing Prayers": 3 },
-    insignia: "Survivor",
-    runes: ["Superior Fire Magic", ...HEALTHY],
-    main: staff("Fire Magic"),
-  });
-  const blades = (hero: string | undefined): Wanted => ({
-    ...(hero ? { hero } : { headgear: "Swordsmanship" }),
-    profession: "warrior",
-    skills: ["Hundred Blades", "Sun and Moon Slash", "Healing Signet"],
-    points: { Swordsmanship: 12, Strength: 9, Tactics: 9 },
-    insignia: "Survivor",
-    runes: ["Superior Swordsmanship", ...HEALTHY],
-    main: { weapon: "sword", attribute: "Swordsmanship", prefix: "Vampiric", suffix: "of Fortitude", inscription: "Strength and Honor" },
-    off: { weapon: "shield", attribute: "Tactics", suffix: "of Fortitude" },
-  });
-
-  const works = (made: Team): Example => ({ team: made, fails: false });
-  const fails = (made: Team): Example => ({ team: made, fails: true });
-  return [
-    works(
-      team(
-        "Spirit Spammer",
-        "Spirits take the hits and mesmers stop spells and take energy. This is close to the party in the recordings.",
-        JAYA_BLUFFS,
-        spiritTeam,
-        everything,
-      ),
-    ),
-    works(
-      team(
-        "Discord and a warrior",
-        "Three necromancers with Discord follow the target of a warrior, who keeps the others alive with a shout.",
-        JAYA_BLUFFS,
-        discordTeam,
-        everything,
-      ),
-    ),
-    fails(
-      team(
-        "Mesmers without runes and food",
-        "The same skills as Spirit Spammer, but nobody has spent a point, wears a rune or holds a weapon. Compare the two.",
-        JAYA_BLUFFS,
-        spiritTeam.map(({ hero, profession, secondary, skills }) => ({
-          ...(hero ? { hero } : {}),
-          profession,
-          ...(secondary ? { secondary } : {}),
-          skills,
-          points: {},
-        })),
-      ),
-    ),
-    fails(
-      team(
-        "Only fire",
-        "Four elementalists with expensive spells, nothing that brings energy back, and nobody who heals.",
-        DRAZACH_THICKET,
-        [flames(undefined), flames("Acolyte Sousuke"), flames("Zhed Shadowhoof"), flames("Vekk")],
-      ),
-    ),
-    fails(
-      team(
-        "Warriors without a healer",
-        "Strong armor and strong swords, but one signet each is all that brings health back.",
-        DRAZACH_THICKET,
-        [blades(undefined), blades("Koss"), blades("Goren"), blades("Jora")],
-      ),
-    ),
-    fails(team("Alone with a sword", "A good warrior, with nobody behind.", JAYA_BLUFFS, [dragon], ["Birthday Cupcake"])),
-  ];
 }

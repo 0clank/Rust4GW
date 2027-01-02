@@ -1,13 +1,15 @@
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { knownFor, namesOfKnown } from "../server/known";
 import { collect, idOfTeam } from "../server/leaderboard";
+import { share } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
 import { tested, user } from "../server/store/tables";
 import { HandedOut, workFor, type Asking } from "../server/work";
 import type { Known } from "../src/team-finder/known";
 import { randomFrom } from "../src/team-finder/change";
 import type { Outcome, Work } from "../src/leaderboard/leaderboard";
-import { game } from "./facts";
+import { candidates } from "../src/measured/known";
+import { game, player, skill, team } from "./facts";
 
 let store: Store;
 let known: Known;
@@ -39,6 +41,16 @@ test("where nobody has played, the known teams get a first look", async () => {
     expect(team).toMatchObject({ map: 239, mode: "hard" });
     expect([1_001, 1_002]).toContain(seed);
   }
+});
+
+test("a shared team gets a look too, and one that is known already does not get two", async () => {
+  await store.insert(user).values({ id: "ann", name: "Ann", email: "ann@mail.example" });
+  const mine = { ...team([player("ritualist", { skills: [skill("Signet of Spirits").id, 0, 0, 0, 0, 0, 0, 0] })]), name: "Alone", map: 239 };
+  const same = candidates(game, known.presets, 239)[0]!.team;
+  for (const content of [mine, { ...same, name: "The same" }]) await share(store, game, "ann", { kind: "team", content, note: "" });
+  const names = (await ask({ runs: 400 }))!.jobs.map((it) => it.team.name);
+  expect(names).toContain("Alone");
+  expect(names).not.toContain("The same");
 });
 
 test("two who help at the same time do not play the same", async () => {

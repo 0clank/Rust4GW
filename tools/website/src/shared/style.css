@@ -1,4 +1,4 @@
-.stars { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.stars { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stars svg { color: var(--gold); fill: var(--gold); }
 .stars small { color: var(--soft); font-size: inherit; }
 

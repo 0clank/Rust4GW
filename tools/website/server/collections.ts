@@ -6,7 +6,7 @@ import type { Game } from "../src/build-editor/numbers.ts";
 import type { Mode } from "../src/build-editor/team.ts";
 import { MOST_COLLECTION_NAME, MOST_COLLECTION_NOTE, MOST_TEAM_NOTE, MOST_TEAMS_IN, type Collection, type CollectionRow, type OwnCollection, type Source, type TeamIn } from "../src/collections/collections.ts";
 import { nameOfTeam } from "../src/leaderboard/words.ts";
-import { MOST_WHY } from "../src/shared/shared.ts";
+import { ANY_MAP, MOST_WHY } from "../src/shared/shared.ts";
 import type { judging } from "./admin.ts";
 import type { Who } from "./auth.ts";
 import { onePlace, teamIn } from "./leaderboard.ts";
@@ -40,7 +40,8 @@ const isShownOne = and(eq(collection.isHidden, false), sql`${user.banned} is not
 
 /** The team as the build editor reads it, wherever it is from. */
 const CONTENT = sql`coalesce(${shared.content}, ${collectionTeam.content})`;
-const MAP = sql<number>`(${CONTENT} ->> 'map')::int`;
+/** A shared team can be for any map. */
+const MAP = sql<number>`case when ${shared.map} = ${ANY_MAP} then ${ANY_MAP} else (${CONTENT} ->> 'map')::int end`;
 const MODE = sql<Mode>`${CONTENT} ->> 'mode'`;
 const PLAYER = sql<string>`${CONTENT} -> 'members' -> 0 ->> 'profession'`;
 /** What an admin has hidden is in no collection either. For a query that has `shared` and its `user`. */

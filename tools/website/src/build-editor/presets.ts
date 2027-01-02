@@ -1,4 +1,5 @@
-// Builds and teams to choose from. Those in presets.json are from the PvX wiki: only skills, attributes and gear, and each names its page.
+// Builds and teams of the PvX wiki, from presets.json: only skills, attributes and gear, and each names its page. Visitors find them among what
+// players share (server/shared-presets.ts), and the leaderboards and the team finder know them by these names.
 
 import type { UpgradeKind } from "./facts";
 import type { Game } from "./numbers";
@@ -69,7 +70,7 @@ export interface Presets {
   teams: TeamPreset[];
 }
 
-/** Only loaded when somebody looks for a preset. */
+/** Only loaded when a page needs them. */
 export const loadPresets = async () => (await import("./presets.json")).default as unknown as Presets;
 
 /** The page of a team is named like it, and some builds are only on such a page. */
@@ -148,13 +149,6 @@ export function memberFrom(game: Game, wanted: Wanted): Member {
     if (own.off?.attribute && ranks[own.off.attribute]?.total === LEAST_RANK) own.off.needs = LEAST_RANK;
   }
   return member;
-}
-
-/** The build on a member that is there already, who keeps the name. */
-export function withBuild(game: Game, member: Member, build: Wanted): Member {
-  const { hero, name } = member;
-  const made = memberFrom(game, build);
-  return { ...made, hero, name, otherSets: hero === null ? made.otherSets : [] };
 }
 
 /** The team plays where the one before it did. Without a build for the player that one stays. */

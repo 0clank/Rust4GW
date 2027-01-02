@@ -20,6 +20,9 @@ export const KINDS = {
 export type BuildKind = "build" | "hero";
 export const isBuild = (kind: SharedKind): kind is BuildKind => kind === "build" || kind === "hero";
 
+/** The map of what is for no map, or for any of them: builds, and the teams that come with the website. */
+export const ANY_MAP = 0;
+
 export const MOST_NAME = 80;
 export const MOST_NOTE = 1_000;
 export const MOST_WHY = 300;
@@ -31,7 +34,7 @@ export interface SharedRow {
   name: string;
   by: string;
   isMine: boolean;
-  /** 0 for a build, which is for no map. */
+  /** Or `ANY_MAP`. */
   map: number;
   mode: Mode;
   classes: string[];

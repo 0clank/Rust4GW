@@ -4,10 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field, LongField } from "../site/field";
 import { useArrived } from "../site/arrived";
-import { examples } from "./examples";
+import { firstTeam } from "./examples";
 import { nameOfPlace } from "./places";
 import { loadPresets } from "./presets";
-import { Library } from "./library";
 import { linkTo, readLink, type Shared } from "./link";
 import type { Game } from "./numbers";
 import { Party } from "./party";
@@ -42,11 +41,9 @@ interface History {
 }
 
 export function App({ game, first }: { game: Game; first: Team | null }) {
-  // The others are for trying the simulation on the own computer, and not for visitors of a server
-  const all = useMemo(() => examples(game).slice(0, import.meta.env.PROD ? 1 : undefined), [game]);
   const [{ before, now: team, after }, setHistory] = useState<History>(() => ({
     before: [],
-    now: first ?? all[0]!.team,
+    now: first ?? firstTeam(game),
     after: [],
   }));
   const [view, setView] = useState<View>("party");
@@ -56,9 +53,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const [saved, setSaved] = useState(() => savedTeams(game.basics));
   useArrived(SAVED, () => setSaved(savedTeams(game.basics)));
   const dialog = useRef<HTMLDialogElement>(null);
-  const library = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const [isLibraryOpen, setLibraryOpen] = useState(false);
   const [isPublishing, setPublishing] = useState(false);
   /** The member whose build somebody shows to everybody. */
   const [published, publish] = useState<Member | null>(null);
@@ -89,7 +84,6 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     setChosen(0);
     setSlot(0);
     dialog.current?.close();
-    library.current?.close();
   };
   const play = (team: Team, runs: number, seed: number) => {
     setShown(null);
@@ -273,10 +267,6 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
 
   const put = (index: number, next: Member) => change({ ...team, members: team.members.map((it, own) => (own === index ? next : it)) });
 
-  const presets = () => {
-    setLibraryOpen(true);
-    library.current?.showModal();
-  };
   const session = simulations.sessions.find((it) => it.number === shown) ?? simulations.sessions[0];
   const share = () =>
     void copyLink(
@@ -367,9 +357,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 <button type="button" onClick={() => dialog.current?.showModal()}>
                   Open
                 </button>
-                <button type="button" onClick={presets}>
-                  Presets
-                </button>
+                <a className="button" href={linkToPage("teams", null)}>
+                  Shared teams
+                </a>
                 <button type="button" onClick={save}>
                   Save
                 </button>
@@ -390,9 +380,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               <button type="button" onClick={() => dialog.current?.showModal()}>
                 Open
               </button>
-              <button type="button" onClick={presets}>
-                Presets
-              </button>
+              <a className="button" href={linkToPage("teams", null)} title="Teams that others share">
+                Shared teams
+              </a>
               {steps}
               <button type="button" onClick={save}>
                 <Icon of="save" />
@@ -480,10 +470,6 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 setSlot(slot);
                 // Its skills are not beside the team there
                 if (isNarrow) setView("skills");
-              }}
-              preset={(index) => {
-                setChosen(index);
-                presets();
               }}
               share={(index) => publish(team.members[index]!)}
               say={setSaid}
@@ -623,39 +609,6 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 Open a downloaded team
               </button>
             </div>
-          </div>
-        </dialog>
-        <dialog
-          ref={library}
-          className="library"
-          aria-labelledby="library-title"
-          onClose={() => setLibraryOpen(false)}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) event.currentTarget.close();
-          }}
-        >
-          <div className="inside">
-            <div className="line">
-              <h2 id="library-title">Presets</h2>
-              <button type="button" onClick={() => library.current?.close()}>
-                Close
-              </button>
-            </div>
-            {isLibraryOpen && (
-              <Library
-                game={game}
-                team={team}
-                at={at}
-                own={all}
-                open={open}
-                take={(index, member) => {
-                  change({ ...team, members: team.members.map((it, own) => (own === index ? member : it)) });
-                  setChosen(index);
-                  setSlot(0);
-                  library.current?.close();
-                }}
-              />
-            )}
           </div>
         </dialog>
         <HintLayer />

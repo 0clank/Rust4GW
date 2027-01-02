@@ -2,13 +2,15 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import type { Team } from "../src/build-editor/team";
 import { REPORTS_TO_HIDE, type About } from "../src/comments/comments";
 import type { Place } from "../src/leaderboard/leaderboard";
+import { ANY_MAP } from "../src/shared/shared";
 import { changeUser } from "../server/admin";
 import { forget, type Who } from "../server/auth";
 import { commentsOn, judgeComment, listReportedComments, reportComment, said, say, talliesOf, talliesOfShared, unsay } from "../server/comments";
+import { give } from "../server/given";
 import { collect, idOfTeam } from "../server/leaderboard";
-import { share, takeBack } from "../server/shared";
+import { rowFor, share, takeBack } from "../server/shared";
 import { openOwn, type Store } from "../server/store/open";
-import { comment, tested, user } from "../server/store/tables";
+import { comment, given, tested, user } from "../server/store/tables";
 import { game, player, skill, team } from "./facts";
 
 let store: Store;
@@ -18,6 +20,7 @@ const [ann, bob, carl, dora, root] = [who("ann"), who("bob"), who("carl"), who("
 beforeEach(async () => {
   await store.delete(user);
   await store.delete(tested);
+  await store.delete(given);
   await store.insert(user).values([ann, bob, carl, dora, root].map(({ id, name }) => ({ id, name, email: `${id}@mail.example` })));
 });
 
@@ -92,6 +95,21 @@ test("another map or mode is another voice", async () => {
   expect(await talliesOf(store, KINYA)).toEqual({ [id]: { worked: 0, all: 1 } });
   expect(await talliesOf(store, null)).toEqual({ [id]: { worked: 2, all: 3 } });
   await expect(tell(bob, { team: id, at: null }, true)).rejects.toThrow("which map");
+});
+
+test("who has played a team for any map says where, and has a voice for each place", async () => {
+  await store.insert(user).values({ id: "admin", name: "admin", email: "admin@rust4gw.invalid" });
+  await give(store, [{ id: "spirits", ...rowFor(game, { kind: "team", content: spirits, note: "" }), map: ANY_MAP }]);
+  const about = { shared: "spirits" };
+  await expect(tell(bob, about, true)).rejects.toThrow("which map");
+  await expect(tell(bob, { ...about, at: { ...WAJJUN, map: 999_999 } }, true)).rejects.toThrow("no such place");
+  await tell(bob, { ...about, at: WAJJUN }, true, "Easy.");
+  await tell(bob, { ...about, at: KINYA }, true, "Hard.");
+  await tell(bob, { ...about, at: KINYA }, false, "Too hard.");
+  expect(await on(about)).toMatchObject({ tally: { worked: 1, all: 2 }, rows: [{ words: "Too hard.", at: KINYA }, { words: "Easy.", at: WAJJUN }] });
+  expect(await talliesOfShared(store)).toEqual({ spirits: { worked: 1, all: 2 } });
+  // Who shares the same team for one of the maps has what was said there
+  expect((await on({ shared: await shareTeam(ann) })).tally).toEqual({ worked: 1, all: 1 });
 });
 
 test("after the team has changed, what was said before stays but does not count", async () => {
