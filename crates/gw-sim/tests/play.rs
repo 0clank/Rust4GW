@@ -1342,6 +1342,8 @@ fn a_challenge_leads_from_the_outpost_into_its_map() -> Result<()> {
     session.sleep(ms(5_000))?;
     assert_eq!(session.map()?.instance, Instance::Explorable);
     assert_near(session.player()?.position, 500.0, 0.0);
+    // The bot takes the portals on any other map for exits. In The Eternal Grove they stand in the gates
+    assert!(session.area(TOWN)?.kind.is_mission());
 
     // Not from in there, and not where there is none
     session.send(Command::EnterChallenge)?;

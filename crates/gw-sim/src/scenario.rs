@@ -978,8 +978,10 @@ impl Map {
         self
     }
 
-    /// Entering the challenge of this outpost leads to this map, which can have the same ID. Without it, there is none.
+    /// Entering the challenge of this outpost leads to this map, which can have the same ID. Without it, there is none. The game knows
+    /// both as one of a mission.
     pub fn challenge(mut self, to: MapId) -> Self {
+        self.area.kind = AreaKind::MISSION_OUTPOST;
         self.challenge = Some(to);
         self
     }
