@@ -6,18 +6,21 @@
 mod common;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::*;
 use gw_core::*;
+use gw_engine::tactics::{RuleBook, SkillRule};
 use gw_engine::*;
 use gw_sim::fight::{Aim, DamageKind, Deed, Does, Fighter, SkillKind, To};
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::*;
 
 const BOSS: ModelId = ModelId(77);
+const SEVER_ARTERY: u32 = 382;
 /// A mission that is lost leads back to the outpost, and one that is won to another map.
 const WON: MapId = ELSEWHERE;
 
@@ -1027,4 +1030,46 @@ fn whoever_comes_along_is_led_out_of_the_fire() {
     let (stays, leaves) = (left(false), left(true));
     assert!(stays < 0.55, "{stays}");
     assert!(leaves > 0.7, "{leaves}");
+}
+
+/// Whether a player with a sword goes up to the boss, which shoots from where it stands until it is dead.
+fn attacks_boss(is_careful: bool, goal: MissionGoal, hero: Option<Character>) -> bool {
+    const SWORD: u32 = 128;
+    let boss = boss(3_500.0).health(600).reach(1_200.0);
+    let map = wide_ground()
+        .mission(Mission::new().step(wins(If::Dead("boss".to_owned()))))
+        .foe(boss.moves(Moves::Never))
+        .ally(togo(at(600.0, 500.0)).goes_along());
+    let slash = SimSkill::damage(SEVER_ARTERY, 20).weapon(SWORD);
+    let mut scenario = scenario(map).player(Character::new().skill(slash));
+    if let Some(hero) = hero {
+        scenario = scenario.hero(HeroId(1), hero);
+    }
+    let sim = scenario.start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    if is_careful {
+        walker.be_careful();
+    }
+    let attack: SkillRule = serde_json::from_str(r#"{"type": "attack", "priority": 50}"#).unwrap();
+    let rules = HashMap::from([(SkillId(SEVER_ARTERY), attack)]);
+    let book = RuleBook::new(HashMap::new(), rules, Vec::new());
+    walker.set_rules(Some(Arc::new(book)));
+    let ended = walker.reach_goals(&session, &[goal], ms(300_000), &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    count(&sim, |it| {
+        matches!(it, Command::Attack(_) | Command::UseSkill { .. })
+    }) > 0
+}
+
+/// In Tahnnakai Temple, Master Togo followed a Warrior of level 15 into the middle of the foes and died there.
+#[test]
+fn a_careful_player_with_a_sword_does_not_lead_whoever_has_to_live_up_to_the_foes() {
+    let archer = || Some(Character::new().damage(20).reach(1_200.0));
+    assert!(!attacks_boss(true, guards_togo(), archer()));
+    // Nobody has to live, the party is strong, or nobody else is there to fight
+    assert!(attacks_boss(true, kill_the_boss(), archer()));
+    assert!(attacks_boss(false, guards_togo(), archer()));
+    assert!(attacks_boss(true, guards_togo(), None));
 }

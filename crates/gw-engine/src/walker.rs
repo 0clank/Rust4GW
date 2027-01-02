@@ -1096,6 +1096,7 @@ impl Walker {
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
         let way = |me: &Agent, foe: &Agent| self.way_to(me, foe);
+        let lets_come = |view: &View, foe: &Agent| self.lets_come(view, foe);
         let (alone_since, in_need) = (Cell::new(None), Cell::new(None));
         let strikes = Cell::new(false);
         let is_needed = |view: &View| {
@@ -1116,6 +1117,7 @@ impl Walker {
             .until(&is_over)
             .cut_short(watch.until)
             .unless_far(&is_far)
+            .unless_it_comes(&lets_come)
             .with_ways(&way)
             .unless_needed(&is_needed);
         fighter.left_dead = self.left_dead.clone();

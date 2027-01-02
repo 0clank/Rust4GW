@@ -82,14 +82,16 @@ const CAST_PAUSE: Duration = Duration::from_millis(50);
 /// A target that is still alive after this time, without the player getting this much nearer, may be out of reach.
 const FAR_LIMIT: Duration = Duration::from_secs(20);
 const NEARER: f32 = 100.0;
+/// A foe that has lost so much of its health is being fought by the others.
+const HURT: f32 = 0.05;
 
 /// The weapons that an attack skill can need: axe, daggers, hammer, scythe and sword, or bow, spear and the like.
 // GWA2_ID_Skills.au3: ID_SKILL_AXE and the ones after it
 const BY_HAND: u32 = 1 | 8 | 16 | 32 | 128;
 const FROM_AFAR: u32 = 2 | 4 | 64;
 
-/// Whether a way leads nearer to a foe than the player is.
-type IsFar<'a> = dyn Fn(&View, &Agent) -> bool + 'a;
+/// Says something about a foe, such as whether a way leads nearer to it than the player is.
+type About<'a> = dyn Fn(&View, &Agent) -> bool + 'a;
 /// How long the way on foot from the player to a foe is, if one is known.
 type Way<'a> = dyn Fn(&Agent, &Agent) -> Option<f32> + 'a;
 
@@ -115,10 +117,13 @@ pub(crate) struct Fighter<'a> {
     is_cut_short: Option<&'a dyn Fn() -> bool>,
     was_cut_short: Cell<bool>,
     /// Whether the player would have to go nearer to a foe that it does not get at. Without it, a fight goes on from where it is.
-    is_far: Option<&'a IsFar<'a>>,
+    is_far: Option<&'a About<'a>>,
+    /// See [`Fighter::lets_come`].
+    lets_come: Option<&'a About<'a>>,
     way: Option<&'a Way<'a>>,
-    /// The target, the shortest distance to it so far, and since when it has not become shorter.
-    nearest: Cell<Option<(AgentId, f32, Duration)>>,
+    /// The target, the shortest distance to it so far, its health then, and since when neither has become less. Its health only
+    /// counts while the player waits for it.
+    nearest: Cell<Option<(AgentId, f32, f32, Duration)>>,
     out_of_reach: Cell<Option<AgentId>>,
     /// Notices who has to be led out of the fire.
     is_needed: Option<&'a dyn Fn(&View) -> bool>,
@@ -139,6 +144,7 @@ impl<'a> Fighter<'a> {
             is_cut_short: None,
             was_cut_short: Cell::new(false),
             is_far: None,
+            lets_come: None,
             way: None,
             nearest: Cell::new(None),
             out_of_reach: Cell::new(None),
@@ -169,9 +175,20 @@ impl<'a> Fighter<'a> {
 
     /// Breaks the fight off too when the player has not come nearer to its target for a while, and `is_far` says that it could.
     /// [`Fighter::out_of_reach`] then tells which foe that was.
-    pub fn unless_far(mut self, is_far: &'a IsFar<'a>) -> Self {
+    pub fn unless_far(mut self, is_far: &'a About<'a>) -> Self {
         self.is_far = Some(is_far);
         self
+    }
+
+    /// A player who fights hand to hand does not go up to a foe as long as this is true. Only for skills that are used by rules.
+    pub(crate) fn unless_it_comes(mut self, lets_come: &'a About<'a>) -> Self {
+        self.lets_come = Some(lets_come);
+        self
+    }
+
+    /// Whether the player waits for this foe where it is, and leaves the fight to the others until then.
+    pub(crate) fn lets_come(&self, view: &View, foe: &Agent) -> bool {
+        self.fights_by_hand && self.lets_come.is_some_and(|it| it(view, foe))
     }
 
     /// From now on, foes behind a wall count as far away as the way around it is long.
@@ -205,14 +222,17 @@ impl<'a> Fighter<'a> {
             return;
         };
         let (now, distance) = (session.now(), foe.distance_to(&view.me));
+        let is_hurt = |before: f32| self.lets_come(view, foe) && foe.health < before - HURT;
         match self.nearest.get() {
-            Some((id, nearest, since)) if id == foe.id && distance > nearest - NEARER => {
+            Some((id, nearest, health, since))
+                if id == foe.id && distance > nearest - NEARER && !is_hurt(health) =>
+            {
                 if now.saturating_sub(since) >= FAR_LIMIT && is_far(view, foe) {
                     self.out_of_reach.set(Some(foe.id));
                     self.was_cut_short.set(true);
                 }
             }
-            _ => self.nearest.set(Some((foe.id, distance, now))),
+            _ => (self.nearest).set(Some((foe.id, distance, foe.health, now))),
         }
     }
 

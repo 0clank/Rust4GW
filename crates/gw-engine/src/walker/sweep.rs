@@ -131,6 +131,8 @@ const HUNT_WALK: f32 = 2_000.0;
 /// The way leads so near to foes. That is well within the range of a fight, because they walk around a little. With 1,500 the party died
 /// more often in simulated vanquishes.
 const MEET: f32 = 1_250.0;
+/// A foe that is so close to somebody has come to fight hand to hand.
+const HAS_COME: f32 = 300.0;
 /// Further away than this from somebody who has to live and is attacked, the player leaves its own fight.
 const HELPS_FROM: f32 = 1_250.0;
 /// Ground counts as seen from a little further away than planned, because the player never stands exactly in the middle of a
@@ -782,6 +784,24 @@ impl Walker {
     /// The one that the player waits for and goes to.
     fn guarded<'a>(&self, view: &'a View) -> Option<&'a Agent> {
         self.all_guarded(view).next()
+    }
+
+    /// Whether a careful party leaves this foe to the others until it comes to the player, or to the one who has to live. That one
+    /// follows the player, and would stand in the middle of the foes with it. In the simulated Tahnnakai Temple, Warriors and
+    /// Assassins of level 15 lost Master Togo in 9 of 10 tries.
+    pub(super) fn lets_come(&self, view: &View, foe: &Agent) -> bool {
+        let me = &view.me;
+        let comes_along = |it: &&Agent| it.distance_to(me) <= CLOSE_AGAIN;
+        let Some(guarded) = self.guarded(view).filter(comes_along) else {
+            return false;
+        };
+        let is_other = |it: &Agent| {
+            !it.is_enemy() && !it.is_npc() && !it.is_dead() && it.health > 0.0 && it.id != me.id
+        };
+        self.is_careful
+            && foe.distance_to(me) > HAS_COME
+            && foe.distance_to(guarded) > HAS_COME
+            && view.agents.iter().any(is_other)
     }
 
     /// Whether this foe fights so close to whoever has to live that it is probably after it.

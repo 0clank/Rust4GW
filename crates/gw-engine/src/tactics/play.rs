@@ -276,8 +276,10 @@ impl Fighter<'_> {
             let is_holding = skills.has_item_spell() && view.me.weapon_type == 0;
             if let Some(better) = better {
                 self.turns_to(better)?;
+                let mut near = view.agents.iter().filter(|it| it.id == better);
+                let lets_come = near.any(|it| self.lets_come(&view, it));
                 // The heroes stay with the old one until the player attacks the new one
-                if !is_holding {
+                if !is_holding && !lets_come {
                     watch.send(Command::Attack(better))?;
                     attacked = Some((better, session.now()));
                 }
@@ -301,7 +303,9 @@ impl Fighter<'_> {
                             id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
                         });
                         let goes_close = !is_holding && skills.are_for_close();
-                        if goes_close && foe.distance_to(&view.me) > CLOSE {
+                        if self.lets_come(&view, foe) {
+                            attacked = None;
+                        } else if goes_close && foe.distance_to(&view.me) > CLOSE {
                             // One step at a time, because the foe may move too
                             watch.send(Command::Move(foe.position))?;
                             attacked = None;
@@ -337,6 +341,7 @@ impl Fighter<'_> {
         bar: &Skillbar,
         me: &Agent,
         foe: Option<&Agent>,
+        lets_come: bool,
         effects: &Effects,
     ) -> Vec<Place<'b>> {
         let now = self.watch.session.now();
@@ -360,7 +365,8 @@ impl Fighter<'_> {
                 adrenaline: state.adrenaline,
                 ready_in: used_at.map(|at| (at + skill.recharge).saturating_sub(now)),
                 is_resting: self.memory.resting.contains_key(id),
-                is_too_far: is_away && waits_for_foe(swaps, *id, rule.get().kind),
+                is_too_far: lets_come && rule.get().kind.is_attack()
+                    || is_away && waits_for_foe(swaps, *id, rule.get().kind),
                 used_at,
                 is_sent: self.memory.sent.iter().any(|sent| sent.slot == *slot),
             }
@@ -457,7 +463,7 @@ impl Fighter<'_> {
         let effects = effects(watch)?;
         let mut me = view.me.clone();
         for count in 0..most {
-            let places = self.places(skills, &bar, &me, Some(foe), &effects);
+            let places = self.places(skills, &bar, &me, Some(foe), false, &effects);
             let scene = self.scene(skills, &me, &view.agents, Some(foe), effects.clone());
             let energy = me.energy_points() - keeps;
             let decision = decide_among(&places, &scene, |place| {
@@ -510,7 +516,8 @@ impl Fighter<'_> {
         }
         let effects = effects(watch)?;
         let mut hands = self.memory.hands;
-        let places = self.places(skills, bar, &view.me, foe, &effects);
+        let lets_come = foe.is_some_and(|foe| self.lets_come(view, foe));
+        let places = self.places(skills, bar, &view.me, foe, lets_come, &effects);
         let scene = self.scene(skills, &view.me, &view.agents, foe, effects);
         let wanted = self.wanted_set(&mut hands, &places, &scene)?;
         let decision = decide(&places, &scene);
