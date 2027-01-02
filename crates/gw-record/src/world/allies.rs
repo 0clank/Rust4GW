@@ -99,21 +99,23 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
     let names: Vec<_> = names.into_iter().flatten().map(|it| plain(&it)).collect();
 
     // Several of the same kind that were recorded at different places are all there. The wiki does not name all maps that somebody is on: it
-    // has Luxon Priests on two, and they were recorded on five more. So a name that only one there has is enough
+    // has Luxon Priests on two, and they were recorded on five more. So a name that only one there has is enough.
+    // What is the same for the whole map is asked once and not for each of them, which takes 50 times as long
     let sql = "SELECT wiki_npc.id, wiki_npc.name, npc.model, npc.level, coalesce(npc.profession, wiki_npc.profession),
             npc.x, npc.y, npc.plane, npc.goes_along, npc.id, npc.patrol_speed,
-            EXISTS (SELECT 1 FROM ally_must_live AS it
+            wiki_npc.name IN (SELECT it.name FROM ally_must_live AS it
                 JOIN location_key AS there ON there.location = it.location
                 JOIN location_key AS here ON here.key = there.key
                 JOIN map ON map.location = here.location
-                WHERE map.id = npc.map AND it.name = wiki_npc.name),
+                WHERE map.id = ?1),
             EXISTS (SELECT 1 FROM npc_prey AS it JOIN map ON map.location = it.location
                 WHERE map.id = npc.map AND it.name = wiki_npc.name)
-        FROM npc LEFT JOIN npc_of_wiki ON npc_of_wiki.npc = npc.id
-        JOIN wiki_npc ON wiki_npc.id = coalesce(npc_of_wiki.wiki_npc, (SELECT id FROM wiki_npc AS it
+        FROM npc LEFT JOIN (SELECT * FROM npc_of_wiki WHERE npc IN (SELECT id FROM npc WHERE map = ?1)) AS known
+            ON known.npc = npc.id
+        JOIN wiki_npc ON wiki_npc.id = coalesce(known.wiki_npc, (SELECT id FROM wiki_npc AS it
             WHERE it.name = trim(CASE instr(npc.name, '[') WHEN 0 THEN npc.name ELSE substr(npc.name, 1, instr(npc.name, '[') - 1) END)
             GROUP BY name HAVING count(*) = 1))
-        WHERE npc.map = ? AND EXISTS (SELECT 1 FROM wiki_npc_skill WHERE npc = wiki_npc.id)
+        WHERE npc.map = ?1 AND EXISTS (SELECT 1 FROM wiki_npc_skill WHERE npc = wiki_npc.id)
         GROUP BY npc.id ORDER BY npc.id";
     let found = all(db, sql, [map], |row| {
         let ally = Ally {

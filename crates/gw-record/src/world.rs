@@ -698,11 +698,13 @@ pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
 
 /// The skills with these numbers of the game.
 pub fn skills_by_id(home: &Path, ids: &[u32]) -> Answer<Vec<Skill>> {
-    let ids: Vec<_> = ids.iter().map(u32::to_string).collect();
-    let which = "id IN (SELECT skill FROM skill_game_id WHERE instr(?1, ',' || game_skill || ',')) \
-        OR list = 'monster' AND id NOT IN (SELECT skill FROM skill_game_id) AND name || ' (monster skill)' IN \
-        (SELECT name FROM game_skill WHERE instr(?1, ',' || id || ','))";
-    db::read(home)?.skills(which, format!(",{},", ids.join(",")))
+    // From the numbers to the skills, because looking at all skills for each question takes much longer
+    let which = "id IN (SELECT skill FROM json_each(?1) AS asked JOIN skill_game_id ON game_skill = asked.value \
+        UNION SELECT own.id FROM json_each(?1) AS asked JOIN game_skill ON game_skill.id = asked.value \
+        JOIN skill AS own ON own.name = substr(game_skill.name, 1, length(game_skill.name) - length(' (monster skill)')) \
+        WHERE own.name || ' (monster skill)' = game_skill.name AND own.list = 'monster' \
+        AND own.id NOT IN (SELECT skill FROM skill_game_id))";
+    db::read(home)?.skills(which, format!("{ids:?}"))
 }
 
 /// The skills with this name, first those of players. Capital letters and the marks around shouts make no difference.
