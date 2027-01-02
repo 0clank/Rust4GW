@@ -27,6 +27,9 @@ use crate::{Ground, Sim, Stuff, Summoned, ms, skills};
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
 
+/// Everything about a map that is only needed once the player is there.
+pub(crate) type MapReader = Arc<dyn Fn(MapId, Instance) -> Option<Map> + Send + Sync>;
+
 /// Everything a simulated game starts with.
 pub struct Scenario {
     pub(crate) maps: Vec<Map>,
@@ -52,6 +55,7 @@ pub struct Scenario {
     pub(crate) plans: Vec<Plan>,
     pub(crate) tasks: Vec<Task>,
     pub(crate) maker: Option<Maker>,
+    pub(crate) reads_maps: Option<MapReader>,
     pub(crate) gold: Gold,
     /// `None`: the character knows all skills.
     pub(crate) skill_book: Option<SkillBook>,
@@ -96,6 +100,7 @@ impl Scenario {
             plans: Vec::new(),
             tasks: Vec::new(),
             maker: None,
+            reads_maps: None,
             gold: Gold::default(),
             skill_book: None,
             bags: [(1, 20), (8, 25)]
@@ -181,6 +186,15 @@ impl Scenario {
         fights: impl Fn(&Sheet) -> Option<Character> + Send + Sync + 'static,
     ) -> Self {
         self.maker = Some(Arc::new(fights));
+        self
+    }
+
+    /// Where the rest of each [`Map::later`] comes from, every time the player goes there. `None` leaves it empty.
+    pub fn reads_maps(
+        mut self,
+        map: impl Fn(MapId, Instance) -> Option<Map> + Send + Sync + 'static,
+    ) -> Self {
+        self.reads_maps = Some(Arc::new(map));
         self
     }
 
@@ -419,6 +433,8 @@ pub struct Map {
     pub(crate) mission: Option<Arc<Mission>>,
     /// What titles give here.
     pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
+    /// See [`Map::later`].
+    pub(crate) is_later: bool,
     groups: u32,
 }
 
@@ -676,8 +692,16 @@ impl Map {
             edges: None,
             mission: None,
             title_effects: Vec::new(),
+            is_later: false,
             groups: 0,
         }
+    }
+
+    /// Only what others have to know of it from afar, such as its place on the world map. Everything else is read when the player goes
+    /// there, see [`Scenario::reads_maps`], and is gone when it leaves. So a game can have more maps than there is room for.
+    pub fn later(mut self) -> Self {
+        self.is_later = true;
+        self
     }
 
     /// What the player has on while this title is shown. Many titles only count in one region.

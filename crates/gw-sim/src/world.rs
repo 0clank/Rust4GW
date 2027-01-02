@@ -53,7 +53,7 @@ use gw_core::{
 };
 
 use crate::fight::{Condition, Dice, Laid, Pending, SecondStrike};
-use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
+use crate::scenario::{Character, Foe, Map, MapReader, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
@@ -416,6 +416,9 @@ pub struct World {
     maps: Vec<Map>,
     /// Place of the current map in this list. Several can have the same ID, such as an outpost and its mission.
     place: usize,
+    reads_maps: Option<MapReader>,
+    /// What stood in the list of maps instead of the current one, if that was read only now.
+    read_for: Option<Map>,
     character: Character,
     hero_characters: Vec<(HeroId, Character)>,
     /// In the party, behind the heroes.
@@ -983,6 +986,8 @@ impl World {
             },
             maps: scenario.maps,
             place: 0,
+            reads_maps: scenario.reads_maps,
+            read_for: None,
             character: scenario.player,
             hero_characters: scenario.heroes,
             henchmen: Vec::new(),
@@ -1105,6 +1110,7 @@ impl World {
             world.put_away(stuff, true);
         }
         world.map.instance = world.maps[0].instance;
+        world.read_later(0);
         world.arrive(world.maps[0].entry);
         world.run_plans();
         world
@@ -1267,9 +1273,22 @@ impl World {
             self.map.instance = self.maps[to].instance;
         }
         if passed >= takes + SETTLE_TIME {
+            self.read_later(to);
             self.place = to;
             self.loading = None;
             self.arrive(arrive);
+        }
+    }
+
+    /// Before the player arrives on a map that is [`Map::later`]. The last one goes back to what it was.
+    fn read_later(&mut self, to: usize) {
+        if let Some(before) = self.read_for.take() {
+            self.maps[self.place] = before;
+        }
+        let map = &self.maps[to];
+        let reads = self.reads_maps.as_ref().filter(|_| map.is_later);
+        if let Some(read) = reads.and_then(|read| read(map.id, map.instance)) {
+            self.read_for = Some(std::mem::replace(&mut self.maps[to], read));
         }
     }
 

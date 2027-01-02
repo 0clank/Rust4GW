@@ -212,6 +212,15 @@ impl World {
         }
     }
 
+    /// The player gets a hero, as from a quest, and can take it along from now on. Nothing happens if it has the hero already.
+    pub fn gain_hero(&mut self, hero: HeroId, is: Character) {
+        let mut all = self.hero_characters.iter().chain(&self.available_heroes);
+        if all.all(|(id, _)| *id != hero) {
+            self.known_skills.extend(is.skills.iter().cloned());
+            self.available_heroes.push((hero, is));
+        }
+    }
+
     fn add_hero(&mut self, hero: HeroId) -> Result<(), &'static str> {
         if self.hero_characters.iter().any(|(id, _)| *id == hero) {
             return Err("the hero is in the party already");

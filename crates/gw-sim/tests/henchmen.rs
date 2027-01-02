@@ -2,9 +2,14 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use gw_core::{AgentId, Command, Game, HeroId, HeroIndex, MapId, Member, Position, Profession};
+use gw_core::{
+    AgentId, Command, Game, HeroId, HeroIndex, Instance, MapId, Member, ModelId, Position,
+    Profession,
+};
 use gw_sim::{Character, Foe, Map, Scenario, Sim, SimSkill, ms};
 
 const VILLAGE: MapId = MapId(249);
@@ -138,4 +143,55 @@ fn henchmen_fight() {
             world.foes()
         );
     });
+}
+
+/// The village, and a field of which the game knows no more than its number until somebody goes there.
+#[test]
+fn a_later_map_is_read_each_time_the_party_goes_there() {
+    let start = Position::default();
+    let village = Map::outpost(VILLAGE, start).exit(Position::new(1_000.0, 0.0), FIELD, start);
+    let times = Arc::new(AtomicUsize::new(0));
+    let counted = times.clone();
+    let sim = Scenario::new(village)
+        .map(Map::explorable(FIELD, start).later())
+        .reads_maps(move |id, instance| {
+            assert_eq!((id, instance), (FIELD, Instance::Explorable));
+            let time = counted.fetch_add(1, Ordering::Relaxed);
+            let foe = Foe::at(4_000.0, 0.0)
+                .harmless()
+                .model(ModelId(100 + time as u32));
+            Some(Map::explorable(FIELD, start).foe(foe))
+        })
+        .start();
+    let foes = || {
+        let agents = sim.world(|world| world.foes());
+        let models = agents.iter().map(|foe| foe.model);
+        models.collect::<Vec<_>>()
+    };
+    assert_eq!(times.load(Ordering::Relaxed), 0);
+    for model in [100, 101] {
+        travel(&sim, FIELD);
+        assert_eq!(foes(), [ModelId(model)]);
+        travel(&sim, VILLAGE);
+        assert_eq!(foes(), []);
+    }
+    assert_eq!(times.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn a_hero_that_the_player_gets_later_can_be_taken_along() {
+    let sim = world().start();
+    sim.sleep(ms(500));
+    let gwen = HeroId(24);
+    let add = Command::AddHero(gwen);
+    assert!(sim.send(&add).is_ok());
+    sim.sleep(ms(200));
+    assert_eq!(sim.party().unwrap().heroes.len(), 0);
+    let has = Character::new().professions(Profession::Mesmer, None);
+    sim.world(|world| world.gain_hero(gwen, has.clone()));
+    // Only once
+    sim.world(|world| world.gain_hero(gwen, has));
+    send(&sim, add);
+    let heroes = sim.party().unwrap().heroes;
+    assert_eq!(heroes.iter().map(|it| it.hero).collect::<Vec<_>>(), [gwen]);
 }
