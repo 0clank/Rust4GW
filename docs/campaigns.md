@@ -24,6 +24,16 @@ It prints one line for each step: how long it took in the game, where the charac
 | `--talks` | also everything that the bot says, how far the quests came, and who stood around the player when it died |
 | `--json` | a line of JSON for each step, for a program |
 
+The website shows such a story step by step and lets a browser play one: [Campaign bot](../tools/website/README.md#campaign-bot). It reads the lines
+of `--json`, which `crates/gw-simulate/src/campaign/told.rs` writes:
+
+- `{"is": "story", "steps": [[10, "Monastery Overlook", "quest"], …]}` comes first. A step is a `quest`, a `mission`, `gear`, `heroes` or `points`.
+- `{"is": "step", …}` after each step, with its `events`, such as `[241, "level", 10]` for level 10 after 241 seconds. The others are `map`, `quest`,
+  `reward`, `skill`, `gear`, `died`, `defeat`, `again` for a new try and `left` for a step that is left out.
+- `{"is": "end", …}` comes last.
+
+`simulation campaign-maps NAME`, the program for browsers, tells which maps the steps of a campaign and their bots can lead to.
+
 If a step fails, it is told, its quests are done as if the user had played it, and the bot goes on with the next one.
 
 ## Where everything comes from

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use gw_api::travel::Districts;
 use gw_core::{
-    AgentId, Bot, Build, Completion, Control, Difficulty, Event, Factions, Gold, MapId, Member,
+    AgentId, Bot, Build, Completion, Control, Difficulty, Factions, Gold, MapId, Member,
     Profession, QuestId, Session,
 };
 use gw_data::maps;
@@ -23,10 +23,11 @@ use gw_sim::{Entry, Happened, Scenario, Sheet, Sim, World};
 use serde_json::{Value, json};
 
 use super::super::{
-    Answer, COMMANDS_TAKE, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, map_name, missions,
+    Answer, COMMANDS_TAKE, PING_VARIES, SHOWS_READY_AFTER, SLEEPS_LONGER, missions,
 };
 use super::fighters::is_mercenary;
 use super::story::{Heroes, Story, day, quest};
+use super::told::{Event, Played, clock};
 use super::{Atlas, FromAfar, from_afar, priests};
 
 /// Where the steps are.
@@ -96,22 +97,10 @@ impl Options {
         }
         Some(options)
     }
-}
 
-/// What a step was like.
-struct Played {
-    step: StepFile,
-    /// In the game.
-    time: Duration,
-    here: MapId,
-    level: u8,
-    gold: Gold,
-    skills: usize,
-    deaths: usize,
-    wipes: usize,
-    error: Option<String>,
-    /// The last that the bot said.
-    said: Vec<String>,
+    fn is_up_to(&self, step: u32) -> bool {
+        self.last.is_none_or(|last| step <= last)
+    }
 }
 
 fn open(atlas: &Mutex<Atlas>) -> MutexGuard<'_, Atlas> {
@@ -189,14 +178,7 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     let (first, at) = story.start()?;
     let missions = missions::all(home, false)?;
     let mission = |map: MapId| missions.iter().find(|it| it.map() == map);
-    let leads = |map: MapId| match story.mission_of(map) {
-        other if other != map => vec![other],
-        _ => mission(map)
-            .map(|it| it.told.leads_to)
-            .into_iter()
-            .collect(),
-    };
-    let known = story.all_from(first, leads);
+    let known = known_from(&story, first, &missions);
     let mut stubs = Vec::new();
     for id in &known {
         let entry = if *id == first { at } else { all.arrives(*id)? };
@@ -293,17 +275,45 @@ fn start(atlas: &Arc<Mutex<Atlas>>, options: &Options) -> Answer<Sim> {
     Ok(sim)
 }
 
+/// All maps that the party can get to.
+fn known_from(story: &Story, first: MapId, missions: &[missions::Known]) -> Vec<MapId> {
+    let mission = |map: MapId| missions.iter().find(|it| it.map() == map);
+    let leads = |map: MapId| match story.mission_of(map) {
+        other if other != map => vec![other],
+        _ => mission(map)
+            .map(|it| it.told.leads_to)
+            .into_iter()
+            .collect(),
+    };
+    story.all_from(first, leads)
+}
+
+/// The numbers of all maps that a campaign needs, as JSON, for a program that has to load them before.
+pub fn maps(home: &Path, campaign: &str) -> Answer<String> {
+    let story = Story::read(home, campaign)?;
+    let all = known_from(&story, story.start()?.0, &missions::all(home, false)?);
+    let all: BTreeSet<u32> = all.into_iter().map(|it| it.0).collect();
+    Ok(json!(all).to_string())
+}
+
 /// Plays the steps and prints one line about each. The answer is the last line.
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let began = Instant::now();
+    if options.json {
+        println!("{}", told_before(home, options)?);
+    }
     let (all, problems) = play(home, options, |played| {
-        println!("{}", told(played, options.json));
+        let told = match options.json {
+            true => played.as_json(),
+            false => played.as_text(),
+        };
+        println!("{told}");
     })?;
     let time: Duration = all.iter().map(|it| it.time).sum();
     let failed = all.iter().filter(|it| it.error.is_some()).count();
     if options.json {
         return Ok(json!({
-            "type": "end",
+            "is": "end",
             "seconds": time.as_secs(),
             "failed": failed,
             "problems": problems,
@@ -322,6 +332,34 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         began.elapsed().as_secs_f32(),
     );
     Ok(out)
+}
+
+/// The steps that are going to be played, as JSON, for a page that shows how far it is.
+fn told_before(home: &Path, options: &Options) -> Answer<String> {
+    let campaign = steps_of(home, &options.campaign)?;
+    let steps = campaign.steps_for(options.profession, Some(options.side));
+    let is_played = |it: &&StepFile| options.from <= it.index && options.is_up_to(it.index);
+    let steps = steps.into_iter().filter(is_played);
+    let steps = steps.map(|it| Ok(json!([it.index, it.name, kind_of(&it.path)?])));
+    let steps = steps.collect::<Answer<Vec<_>>>()?;
+    Ok(json!({ "is": "story", "steps": steps }).to_string())
+}
+
+/// What a step is about, in one word.
+fn kind_of(step: &Path) -> Answer<&'static str> {
+    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+    let file: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+    Ok(if file["until_points"].is_u64() {
+        "points"
+    } else if file["bot"].is_string() {
+        "mission"
+    } else if file["only_with"] == "quick_heroes" || file["only_with"] == "mercenaries" {
+        "heroes"
+    } else if has_action(step, &["learn", "craft"])? {
+        "gear"
+    } else {
+        "quest"
+    })
 }
 
 /// All steps that were played, and what could not be read for them.
@@ -350,8 +388,13 @@ fn play(
     // Each game has a file of its own, also those of one program
     static GAMES: AtomicUsize = AtomicUsize::new(0);
     let game = GAMES.fetch_add(1, Ordering::Relaxed);
-    let folder = format!("rust4gw-campaign-{}-{game}", std::process::id());
-    let folder = std::env::temp_dir().join(folder);
+    // A browser has neither processes nor a place for such files, only the folder that it was given
+    let folder = match cfg!(target_family = "wasm") {
+        true => home.join(format!("campaign-{game}")),
+        false => {
+            std::env::temp_dir().join(format!("rust4gw-campaign-{}-{game}", std::process::id()))
+        }
+    };
     let player = Player {
         home,
         sim: &sim,
@@ -375,7 +418,7 @@ fn play(
             }
             continue;
         }
-        if options.last.is_some_and(|last| step.index > last) {
+        if !options.is_up_to(step.index) {
             break;
         }
         if all.is_empty() && options.from > 0 {
@@ -413,16 +456,6 @@ fn tell_quests(log: &[Entry], began: Duration) {
             println!("      {} {what:?}", clock(at.saturating_sub(began)));
         }
     }
-}
-
-fn clock(time: Duration) -> String {
-    let seconds = time.as_secs();
-    format!(
-        "{}:{:02}:{:02}",
-        seconds / 3_600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
 }
 
 /// Whether a step has an action of one of these kinds.
@@ -488,7 +521,7 @@ impl Player<'_> {
             if let Some(second) = second {
                 world.choose_second_profession(second);
             }
-            let level = world.player().map_or(0, |it| it.level);
+            let level = world.level();
             for (hero, is) in heroes.filter(|_| level >= needs_level) {
                 world.gain_hero(*hero, is.clone());
             }
@@ -525,10 +558,12 @@ impl Player<'_> {
         let stop = control.clone();
         sim.world(|world| world.after(LONGEST_STEP, move |_| stop.stop()));
         let said = RefCell::new(Vec::new());
+        let events = RefCell::new(Vec::new());
         let session = Session::new(sim, control, 1, |event| {
-            if let Event::Message { text, .. } = event {
+            if let gw_core::Event::Message { text, .. } = event {
+                let now = sim.world(|world| world.now()).saturating_sub(began);
+                events.borrow_mut().extend(Event::said(now, &text, step));
                 if self.options.talks {
-                    let now = sim.world(|world| world.now()).saturating_sub(began);
                     println!("    {} {text}", clock(now));
                     if text.starts_with("The player is dead") {
                         self.tell_who_fights();
@@ -542,11 +577,11 @@ impl Player<'_> {
             self.tell_who_fights();
         }
         let here = session.map().map(|it| it.id).unwrap_or(MapId(0));
-        let me = session.player().ok();
-        let level = me.as_ref().map_or(0, |it| it.level);
-        let me = me.map_or(AgentId(0), |it| it.id);
+        let level = sim.world(|world| world.level());
+        let me = session.player().map_or(AgentId(0), |it| it.id);
         let gold = session.gold().unwrap_or_default();
         let build = session.build(Member::Player).ok();
+        let party = session.party().unwrap_or_default();
         let bar = build.map_or(0, |it| it.skills.iter().flatten().count());
         drop(session);
         let log = sim.world(World::take_log);
@@ -556,10 +591,18 @@ impl Player<'_> {
         let count = |what: Happened| log.iter().filter(|it| it.what == what).count();
         let (deaths, wipes) = (count(Happened::Died(me)), count(Happened::Defeated));
         let said = said.into_inner();
+        let mut events = events.into_inner();
+        events.extend(log.iter().filter_map(|it| Event::of(it, began, me)));
+        events.sort_by_key(|it| it.0);
         // The story goes on without some steps
         let failed = format!("Step {} failed: ", step.label());
         let gone_on = said.iter().find_map(|it| it.strip_prefix(&failed));
         let error = result.err().map(|it| it.to_string());
+        let error = error.or(gone_on.map(str::to_owned));
+        if error.is_some() {
+            // The bot says so of a step that failed too, if the story does not need it
+            events.retain(|it| it.1 != "left");
+        }
         let last = said.len().saturating_sub(LAST_WORDS);
         Ok(Some(Played {
             step: step.clone(),
@@ -570,8 +613,10 @@ impl Player<'_> {
             skills: bar,
             deaths,
             wipes,
-            error: error.or(gone_on.map(str::to_owned)),
+            party,
+            error,
             said: said[last..].to_vec(),
+            events,
         }))
     }
 
@@ -588,45 +633,6 @@ impl Player<'_> {
             println!("      {who:?}: model {model}, level {level}, {health:.0} % health");
         }
     }
-}
-
-/// One line about a step, for a person or as JSON.
-fn told(played: &Played, is_json: bool) -> String {
-    let Played { step, .. } = played;
-    if is_json {
-        return json!({
-            "type": "step",
-            "index": step.index,
-            "name": step.name,
-            "seconds": played.time.as_secs(),
-            "map": map_name(played.here),
-            "level": played.level,
-            "gold": played.gold.carried,
-            "stored": played.gold.stored,
-            "skills": played.skills,
-            "deaths": played.deaths,
-            "defeats": played.wipes,
-            "error": played.error,
-            "said": played.said,
-        })
-        .to_string();
-    }
-    let error = played.error.as_ref();
-    let error = error.map(|it| format!("\n  FAILED: {it}\n    {}", played.said.join("\n    ")));
-    format!(
-        "{:04} {}: {} in {}, level {}, {} skills, {} gold and {} in the chest, {} dead, {} defeats{}",
-        step.index,
-        step.name,
-        clock(played.time),
-        map_name(played.here),
-        played.level,
-        played.skills,
-        played.gold.carried,
-        played.gold.stored,
-        played.deaths,
-        played.wipes,
-        error.unwrap_or_default(),
-    )
 }
 
 #[cfg(test)]
@@ -674,6 +680,30 @@ mod tests {
         // Armor costs gold, which comes from the storage chest
         assert!(all[1].gold.stored == all[0].gold.stored);
         assert!(all[2].gold.stored < all[1].gold.stored);
+        let told = |step: usize, kind: &str| -> Vec<String> {
+            let told: Value = serde_json::from_str(&all[step].as_json()).unwrap();
+            let events = told["events"].as_array().unwrap().iter();
+            let events = events.filter(|it| it[1] == kind);
+            events.map(|it| it[2].to_string()).collect()
+        };
+        assert_eq!(told(1, "quest"), [r#""Forming a Party""#]);
+        assert_eq!(told(1, "reward"), [r#""Forming a Party""#]);
+        // Sunqua Vale, in front of the monastery
+        assert_eq!(told(1, "map"), ["238"]);
+        assert!(told(2, "gear")[0].starts_with(r#""Crafted 5 pieces"#));
+    }
+
+    #[test]
+    fn a_side_quest_that_nobody_wants_is_told_as_left_out() {
+        let options = options("Factions --from 50 --last 50");
+        let (all, _) = play(&home(), &options, |_| {}).unwrap();
+        let [Event(_, kind, why)] = all[0].events.as_slice() else {
+            panic!("{:?}", all[0].events);
+        };
+        assert_eq!(
+            (*kind, why.as_str()),
+            ("left", Some("side quests are switched off"))
+        );
     }
 
     /// What is made for one class is of no use for another one, and takes other materials.

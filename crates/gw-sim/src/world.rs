@@ -773,6 +773,11 @@ impl World {
         false
     }
 
+    /// The level that the experience of the player has given, also where it counts as level 20.
+    pub fn level(&self) -> u8 {
+        self.character.level
+    }
+
     /// The player gets to this level, as by killing foes.
     pub fn set_level(&mut self, level: u8) {
         self.character.level = level;

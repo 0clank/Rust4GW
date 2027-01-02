@@ -7,6 +7,7 @@ mod fighters;
 mod play;
 mod priests;
 mod story;
+mod told;
 mod towns;
 
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ use gw_sim::{Map, MapAlly, Npc};
 use super::{Answer, Loader, map_name, missions};
 use story::{Heroes, People, Story};
 
-pub use play::{Options, run};
+pub use play::{Options, maps, run};
 
 /// Those who are on a map for a quest from its beginning.
 const THERE: &str = "Those who are there";
