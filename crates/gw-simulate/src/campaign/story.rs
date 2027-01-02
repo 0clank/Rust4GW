@@ -188,6 +188,10 @@ struct Quest {
     teaches: Vec<String>,
     #[serde(default)]
     parts: Vec<Does>,
+    /// The first and the last of the `parts`, counted from 0, during which somebody goes along who does not go to another map. If the
+    /// party leaves the map before they are done, it has to begin again with the first.
+    #[serde(default)]
+    together: Option<(usize, usize)>,
     /// If the database does not have what it gives.
     #[serde(default)]
     experience: Option<u32>,
@@ -690,6 +694,7 @@ impl Story {
                 needs: needs.collect::<Answer<_>>()?,
                 teaches: skills(people.home, &it.teaches)?,
                 parts,
+                together: it.together.map(|(first, last)| first..=last),
                 to,
                 gives: self.reward(people.home, it, side)?,
             });

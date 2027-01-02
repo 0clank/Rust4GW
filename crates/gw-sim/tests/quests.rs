@@ -35,6 +35,7 @@ fn task(id: QuestId, parts: Vec<(Part, Marks)>) -> Task {
         needs: Vec::new(),
         teaches: Vec::new(),
         parts,
+        together: None,
         to: Some((person(TOWN, "Ludo"), vec![(TOWN, at(0.0))])),
         gives: Reward {
             experience: 2_000,
@@ -381,6 +382,39 @@ fn what_a_fight_was_about_is_handed_over_and_all_of_it_begins_anew_when_it_is_lo
     assert_eq!((went_on(1), went_on(2)), (2, 1));
     let is_item = |it: &Agent| it.kind == AgentKind::Item;
     assert!(!sim.agents().unwrap().iter().any(is_item));
+}
+
+/// https://wiki.guildwars.com/wiki/The_Defenders_of_the_Forest: whoever enters Brauer Academy on the way has to fetch all of them again.
+#[test]
+fn whoever_leaves_the_map_has_to_fetch_those_again_who_went_along() {
+    let comes_to = |x| {
+        let there = Step::new("it is there").needs(If::Near(at(x), 300.0));
+        let mission = Arc::new(Mission::new().step(there.does(Do::Win)));
+        let map = FIELD;
+        (Part::Play { map, mission }, Vec::new())
+    };
+    let quest = Task {
+        together: Some(0..=1),
+        ..task(FIRST, vec![comes_to(1_000.0), comes_to(2_000.0)])
+    };
+    let sim = start(vec![quest], |it| it);
+    let went_on = |part| has(&sim, &Happened::QuestGoesOn(FIRST, part));
+    tell(&sim, &[Word::Take.about(FIRST)]);
+
+    go(&sim, 3_000.0, 20);
+    go(&sim, 1_000.0, 6);
+    assert_eq!((went_on(1), went_on(0)), (1, 0));
+    go(&sim, -3_000.0, 30);
+    assert_eq!(went_on(0), 1);
+
+    go(&sim, 3_000.0, 20);
+    go(&sim, 1_000.0, 6);
+    assert_eq!((went_on(1), went_on(2)), (2, 0));
+    go(&sim, 2_000.0, 6);
+    assert_eq!(went_on(2), 1);
+    // They are where they belong
+    go(&sim, -3_000.0, 30);
+    assert_eq!(went_on(0), 1);
 }
 
 #[test]

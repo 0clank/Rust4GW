@@ -91,6 +91,10 @@ after the other:
 | `{"begins": quest}` | at once: this quest is in the log from now on |
 | `"ends"` | at once: the quest is over, and nobody has a reward for it. Such a quest has no `to`, and one that only comes by itself no `from` |
 
+`together`, such as `[0, 5]`, are the first and the last of the parts, counted from 0, during which somebody goes along who does not go to another
+map. If the party leaves the map before the last of them is done, it has to begin again with the first: to fetch
+[the volunteers](https://wiki.guildwars.com/wiki/The_Defenders_of_the_Forest) once more, for example.
+
 The account has all skills for the builds of the quick heroes, because other characters of it have played before.
 
 A test reads the file for both sides, so a wrong name is found at once.

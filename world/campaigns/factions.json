@@ -1117,6 +1117,7 @@
       "name": "To Tahnnakai Temple",
       "from": ["Adept Kai", "SENJIS_CORNER"],
       "to": ["Brother Khai Jhong", "TAHNAKAI_TEMPLE"],
+      "together": [0, 3],
       "parts": [
         {"talk": ["Temple Guard Bai", "SHENZUN_TUNNELS"]},
         {
@@ -1235,6 +1236,7 @@
       "from": ["Emperor's Hand", "RAISU_PAVILLION"],
       "to": ["Royal Guard Kazuya", "SUNJIANG_DISTRICT"],
       "needs": ["CITY_UNDER_ATTACK"],
+      "together": [0, 2],
       "parts": [
         {"fight": {"map": "SHENZUN_TUNNELS", "at": [8099, -19370], "within": 1500}},
         {
@@ -1283,6 +1285,7 @@
       "from": ["Count zu Heltzer", "HOUSE_ZU_HELTZER"],
       "to": ["Baron Mirek Vasburg", "THE_ETERNAL_GROVE"],
       "needs": ["BEFRIENDING_THE_KURZICKS"],
+      "together": [0, 5],
       "parts": [
         {"talk": ["Klaus", "DRAZACH_THICKET"]},
         {

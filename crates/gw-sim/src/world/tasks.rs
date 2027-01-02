@@ -287,6 +287,19 @@ impl World {
         })
     }
 
+    /// The party leaves the map, and with that those who go along with it for a quest.
+    pub(super) fn part_ways(&mut self) {
+        let begun = self.tasks.begun.iter();
+        let left = begun.filter_map(|(quest, number)| {
+            let together = self.task(*quest)?.together.as_ref()?;
+            let (first, is_first) = (*together.start(), together.start() == number);
+            (together.contains(number) && !is_first).then_some((*quest, first))
+        });
+        for (quest, first) in left.collect::<Vec<_>>() {
+            self.goes_to_part(quest, |_| first);
+        }
+    }
+
     /// What was the next to do for this quest is done.
     pub(super) fn part_is_done(&mut self, quest: QuestId) {
         self.goes_to_part(quest, |number| number + 1);

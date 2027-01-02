@@ -4,6 +4,7 @@
 //! quest shows where it goes on.
 // https://wiki.guildwars.com/wiki/Quest
 
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use gw_core::{DialogId, Faction, HeroId, MapId, ModelId, Position, QuestId, SkillId};
@@ -95,6 +96,9 @@ pub struct Task {
     pub teaches: Vec<SkillId>,
     /// One after the other.
     pub parts: Vec<(Part, Marks)>,
+    /// Somebody goes along with the party during these parts, and not to another map. If the party leaves before the last of them is
+    /// done, it has to begin again with the first.
+    pub together: Option<RangeInclusive<usize>>,
     /// Who has the reward, when all of it is done. `None` if it ends by itself.
     pub to: Option<(Person, Marks)>,
     pub gives: Reward,

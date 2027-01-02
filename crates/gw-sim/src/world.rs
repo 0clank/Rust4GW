@@ -1280,6 +1280,7 @@ impl World {
             began: self.now,
             takes: self.loading_time,
         });
+        self.part_ways();
     }
 
     /// The game cannot begin the mission: a long loading screen, and then the same outpost again, in normal mode.

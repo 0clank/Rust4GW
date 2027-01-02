@@ -478,6 +478,7 @@ fn a_talk_about_two_quests_that_are_both_over_does_not_stop_a_step_that_starts_o
         needs: vec![],
         teaches: vec![],
         parts: vec![],
+        together: None,
         to: Some((to, vec![place])),
         gives: Reward::default(),
     };
@@ -603,6 +604,7 @@ fn a_quest_that_has_led_to_the_next_map_already_is_gone_on_with_there() {
         needs: vec![],
         teaches: vec![],
         parts: vec![(Part::Reach(TOWN), vec![(FIELD, at(2_900.0, 500.0))])],
+        together: None,
         to: Some((person(TOWN), vec![(TOWN, at(1_000.0, 900.0))])),
         gives: Reward::default(),
     };
