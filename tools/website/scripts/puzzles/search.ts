@@ -36,8 +36,10 @@ const worth = (runs: Played) => {
 
 /** Runs with other luck. Without them the search would end with a team that was only lucky, and that loses after the next change of the simulation. */
 const OTHERS = { runs: 20, seed: 201 };
-/** Seconds that a team may be slower to lose one of those less. */
-const FOR_A_WIN = 30;
+/** Among a hundred teams one always wins 20 runs only by luck, so a better one has to show it in these too. */
+const AGAIN = { runs: 40, seed: 221 };
+/** Seconds that a team may be slower to lose one percent less of them. */
+const FOR_A_PERCENT = 15;
 
 /** Plays so many runs, the first one with this seed. */
 export async function playPuzzle(home: string, game: Game, puzzle: Puzzle, team: Team, runs = SEEDS.length, seed = SEEDS[0]!): Promise<Played> {
@@ -152,14 +154,18 @@ export async function search(home: string, game: Game, puzzle: Puzzle, before: T
   const attempt = async (team: Team) => {
     const played = await playPuzzle(home, game, puzzle, team);
     if (best && worth(played) >= best.worth) return;
-    const others = await playPuzzle(home, game, puzzle, team, OTHERS.runs, OTHERS.seed);
-    const lost = OTHERS.runs - scoreOf(others).won;
-    const all = worth(played) + lost * FOR_A_WIN;
-    if (best && all >= best.worth) return;
+    const others: Played = [];
+    let [lost, all] = [0, 0];
+    for (const { runs, seed } of [OTHERS, AGAIN]) {
+      others.push(...(await playPuzzle(home, game, puzzle, team, runs, seed)));
+      lost = others.length - scoreOf(others).won;
+      all = worth(played) + (lost / others.length) * 100 * FOR_A_PERCENT;
+      if (best && all >= best.worth) return;
+    }
     best = { team, played, worth: all };
     const { won, seconds, deaths } = scoreOf(played);
     console.log(
-      `${puzzle.slug}, team ${tried}: ${won} of ${played.length} won, ${seconds.toFixed(1)} s, ${deaths} deaths, and ${lost} of ${OTHERS.runs} others lost: ` +
+      `${puzzle.slug}, team ${tried}: ${won} of ${played.length} won, ${seconds.toFixed(1)} s, ${deaths} deaths, and ${lost} of ${others.length} others lost: ` +
         team.members.map((it) => `${it.profession}/${it.secondary}`).join(", "),
     );
   };
