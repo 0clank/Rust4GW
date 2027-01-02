@@ -231,6 +231,30 @@ fn foes_beside_the_way_are_only_passed_if_the_goal_says_so_and_they_do_not_notic
     assert_eq!(others_left(beside(1_100.0), kill_the_boss()), 0);
 }
 
+#[test]
+fn a_careful_party_rests_after_each_fight_and_leaves_nobody_beside_the_way() {
+    let map = wide().foe(Foe::at(3_500.0, 1_900.0).health(100).damage(1));
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.be_careful();
+    let goals = [kill_the_boss()];
+    let ended = walker.reach_goals(&session, &goals, ms(300_000), &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    let log = sim.log();
+    let mut died = log.iter().filter(|it| matches!(it.what, Happened::Died(_)));
+    let first = died.next().unwrap().at;
+    assert!(died.next().is_some());
+    // The player stays where it is for 20 seconds, for the energy of those whose energy nobody can read
+    let goes_on = sim
+        .commands()
+        .into_iter()
+        .find(|(when, command)| *when > first + ms(2_000) && matches!(command, Command::Move(_)));
+    let waited = goes_on.unwrap().0 - first;
+    assert!(waited >= ms(20_000) && waited < ms(45_000), "{waited:?}");
+}
+
 /// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.
 #[test]
 fn foes_who_come_first_are_killed_before_nearer_ones() {

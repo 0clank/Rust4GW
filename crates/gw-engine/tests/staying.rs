@@ -151,6 +151,61 @@ fn an_npc_is_followed_to_the_end_of_its_way() {
     assert_eq!(walker.follow(&session, &follow), Ok(Ended::Done));
 }
 
+fn beside(guide: ModelId, range: f32) -> Follow {
+    Follow {
+        npc: NpcFilter {
+            at: None,
+            model: Some(guide),
+        },
+        until: at(5_000.0, 500.0),
+        radius: 800.0,
+        range,
+        limit: ms(600_000),
+    }
+}
+
+#[test]
+fn whoever_follows_from_far_enough_fights_with_all_skills() {
+    const GUIDE: ModelId = ModelId(77);
+    let skills_used = |range| {
+        let map = plain()
+            .npc(Npc::at(700.0, 500.0).model(GUIDE))
+            .foe(Foe::at(1_400.0, 500.0));
+        let sim = scenario(map).player(fighter()).start();
+        let session = session(&sim);
+        let follow = Follow {
+            limit: ms(30_000),
+            ..beside(GUIDE, range)
+        };
+        let mut walker = Walker::start(&session).unwrap();
+        walker.follow(&session, &follow).unwrap_err();
+        count(&sim, |it| matches!(it, Command::UseSkill { .. }))
+    };
+    assert!(skills_used(1_000.0) > 0);
+    // Close to someone who shields the player, it must not be drawn away
+    assert_eq!(skills_used(240.0), 0);
+}
+
+#[test]
+fn nobody_follows_the_dead_for_long() {
+    const GUIDE: ModelId = ModelId(77);
+    let map = plain().npc(Npc::at(700.0, 500.0).model(GUIDE));
+    let sim = scenario(map).player(fighter()).start();
+    sim.world(|world| {
+        world.after(ms(5_000), |world| {
+            let mut all = world.figures().into_iter();
+            let guide = all.find(|it| it.agent.model == GUIDE);
+            world.kill(guide.unwrap().agent.id);
+        })
+    });
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let start = session.now();
+    let error = walker.follow(&session, &beside(GUIDE, 1_000.0));
+    assert!(matches!(error, Err(Error::Failed(_))), "{error:?}");
+    assert!(session.now() - start < ms(60_000));
+}
+
 #[test]
 fn leaves_through_the_exit_that_the_game_knows_near_the_point() {
     let map = plain().exit(at(5_500.0, 900.0), ELSEWHERE, at(0.0, 0.0));

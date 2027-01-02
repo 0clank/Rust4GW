@@ -137,6 +137,10 @@ pub struct Walker {
     /// Where recordings of this map show foes in hard mode.
     known_foes: Vec<Position>,
     goes_around_foes: bool,
+    /// See [`Walker::be_careful`].
+    is_careful: bool,
+    /// When the last fight ended.
+    fought_at: Option<Duration>,
     /// What was seen of the map while it is searched.
     swept: Swept,
     /// Where the last walk got stuck, and the waypoint it was going to.
@@ -206,6 +210,16 @@ const ASKS_AT_LEAST: Duration = Duration::from_secs(3);
 const MOST_OVERTIMES: u32 = 3;
 const MOST_WIPES: u32 = 5;
 const REVIVE_LIMIT: Duration = Duration::from_secs(120);
+/// If the game sends a lost party home by itself, it is there by then. An assumption.
+const SENT_HOME_AFTER: Duration = Duration::from_secs(10);
+/// How long a careful party rests after a fight, see [`Walker::be_careful`]: for the energy of the henchmen, which cannot be read, at least
+/// so long, and longer for what can be read. Simulated spellcasters of level 8 won 16 of 65 attempts at Zen Daijun without a rest, 21 of 54
+/// with 20 seconds and 12 of 32 with 40.
+const SHORTEST_REST: Duration = Duration::from_secs(20);
+const LONGEST_REST: Duration = Duration::from_secs(40);
+const LOOK_WHILE_RESTING: Duration = Duration::from_millis(500);
+const HEALTH_AFTER_REST: f32 = 0.9;
+const ENERGY_AFTER_REST: f32 = 0.8;
 /// The legs of a known way are open ground, so the player only gets nearer to their ends. If it is this much further away than at the
 /// start, the game goes around to another place, such as the ground below a bridge. Nobody walks that far between two looks: then a
 /// portal has taken the player there, or the user.
@@ -273,6 +287,8 @@ impl Walker {
             looter: None,
             known_foes: Vec::new(),
             goes_around_foes: false,
+            is_careful: false,
+            fought_at: None,
             swept: Swept::default(),
             stuck_at: None,
         })
@@ -309,6 +325,12 @@ impl Walker {
         self.goes_around_foes = true;
         self.ground
             .keep_away_from(&self.known_foes, NEAR_KNOWN_FOES);
+    }
+
+    /// For a party that is weak for the place. It rests after each fight until it has its health and energy back, and no goal of a mission
+    /// leaves foes beside the way alone, because they come into the fights for it.
+    pub fn be_careful(&mut self) {
+        self.is_careful = true;
     }
 
     /// From now on, items are picked up after each fight, and [`Walker::go_to`] opens the chests close to the way that it can
@@ -401,7 +423,7 @@ impl Walker {
             self.last_seen = me.position;
             self.look_at_doors(session)?;
             let search = self.search_out_from(&me);
-            if options.fight && self.fight(watch, search.as_ref())? {
+            if options.fight && self.fight_and_rest(watch, search.as_ref())? {
                 at_door = None;
                 continue;
             }
@@ -982,6 +1004,24 @@ impl Walker {
         })
     }
 
+    /// The same, and a careful party then rests until it can fight the next foes. Also true while it does.
+    fn fight_and_rest(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
+        if self.fight(watch, search)? {
+            self.fought_at = Some(watch.session.now());
+            return Ok(true);
+        }
+        let rested = match self.fought_at {
+            Some(since) if self.is_careful => watch.session.now().saturating_sub(since),
+            _ => return Ok(false),
+        };
+        if rested >= LONGEST_REST || rested >= SHORTEST_REST && is_fresh(watch)? {
+            self.fought_at = None;
+            return Ok(false);
+        }
+        watch.session.sleep(LOOK_WHILE_RESTING)?;
+        Ok(true)
+    }
+
     /// Fights until no foe is left that can be reached. Without foes, revives the dead. False if there was neither.
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
     fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
@@ -1351,7 +1391,12 @@ impl Walker {
                 self.wipes += 1;
                 session.warn(format!("The party was wiped, count {}", self.wipes));
             }
-            if self.wipes > MOST_WIPES || session.now().saturating_sub(start) >= REVIVE_LIMIT {
+            let waited = session.now().saturating_sub(start);
+            // A mission is lost then, and nobody comes back to life in it
+            let is_over = is_counted
+                && waited >= SENT_HOME_AFTER
+                && watch.read(|| Ok(session.party()?.defeated))?;
+            if is_over || self.wipes > MOST_WIPES || waited >= REVIVE_LIMIT {
                 return Err(Error::PartyWiped.into());
             }
             session.sleep(Duration::from_millis(500))?;
@@ -1361,6 +1406,19 @@ impl Walker {
         session.sleep_about(Duration::from_millis(1_500))?;
         Ok(())
     }
+}
+
+/// Whether the whole party has its health back, and the player its energy. That of henchmen cannot be read.
+fn is_fresh(watch: &Watch) -> watch::Result<bool> {
+    let view = watch.look()?;
+    let party = watch.read(|| watch.session.party())?;
+    let of_heroes = party.heroes.iter().filter_map(|it| it.agent);
+    let of_henchmen = party.henchmen.iter().map(|it| it.agent);
+    let members: Vec<_> = of_heroes.chain(of_henchmen).collect();
+    let mut others = view.agents.iter().filter(|it| members.contains(&it.id));
+    let is_healthy = |it: &Agent| it.is_dead() || it.health >= HEALTH_AFTER_REST;
+    let has_energy = view.me.energy >= ENERGY_AFTER_REST;
+    Ok(has_energy && is_healthy(&view.me) && others.all(is_healthy))
 }
 
 /// The nearest item that fits and that the player may pick up.

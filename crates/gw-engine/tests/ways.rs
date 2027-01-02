@@ -413,7 +413,7 @@ fn a_dead_player_is_revived_and_walks_on() {
 }
 
 #[test]
-fn a_wiped_party_is_waited_for_and_counted() {
+fn a_lost_party_is_counted_and_not_waited_for_long() {
     let sim = scenario(on(&WALL))
         .at(ms(5_000), |world| world.kill_party())
         .start();
@@ -422,9 +422,33 @@ fn a_wiped_party_is_waited_for_and_counted() {
     let mut walker = Walker::start(&session).unwrap();
     let ended = walker.go_to(&session, BEHIND, &GoOptions::default());
     assert_eq!(ended, Err(Error::PartyWiped));
-    // Two minutes for the shrine
-    assert!(session.now() >= ms(125_000) && session.now() < ms(126_000));
+    // There is no shrine, so the game says at once that it is defeated. Ten seconds, in case that it is sent home
+    assert!(session.now() >= ms(15_000) && session.now() < ms(17_000));
     assert_eq!(walker.wipes(), 1);
+}
+
+#[test]
+fn a_dead_player_whom_nobody_revives_is_given_up_after_two_minutes() {
+    // What a henchman can do is not known, and this one cannot revive
+    let warrior = Character::new().professions(Profession::Warrior, None);
+    let outpost = Map::outpost(MapId(1), at(0.0, 0.0)).henchman("Lukas", warrior);
+    let sim = Scenario::new(outpost).map(on(&WALL)).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    session.sleep(ms(500)).unwrap();
+    let lukas = sim.henchmen().unwrap()[0];
+    sim.send(&Command::AddHenchman(lukas)).unwrap();
+    session.sleep(ms(500)).unwrap();
+    sim.world(|world| {
+        world.change_map(FIELD);
+        world.after(ms(8_000), |world| world.kill_player());
+    });
+    session.sleep(ms(5_000)).unwrap();
+    let mut walker = Walker::start(&session).unwrap();
+    let ended = walker.go_to(&session, BEHIND, &GoOptions::default());
+    assert_eq!(ended, Err(Error::PartyWiped));
+    let limit = ms(129_000);
+    assert!(session.now() >= limit && session.now() < limit + ms(2_000));
 }
 
 #[test]

@@ -178,7 +178,7 @@ fn title_tour_skips_an_area_for_good_after_the_second_failure() {
     let button = control.clone();
     let sim = small_world(deadly());
     // During the second try
-    sim.world(|world| world.after(ms(200_000), move |_| button.stop()));
+    sim.world(|world| world.after(ms(50_000), move |_| button.stop()));
     let run = play_with(&bots.path("vanquisher"), &sim, control);
     assert_eq!(run.result, Err(Error::Stopped));
     let failures = json!({"failures": {"vanquish 200": 1}});

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_api::npc::{NpcFilter, find_npc};
 use gw_api::travel::{push_out, wait_for_exit, wait_for_map};
-use gw_core::{Command, Error, MapId, ModelId, Position, Result, Session, range};
+use gw_core::{Command, Error, MapId, ModelId, Position, Result, Session};
 
 use super::{GoOptions, Walked, Walker};
 use crate::Ended;
@@ -44,6 +44,10 @@ pub struct Follow {
 const AWAY: f32 = 700.0;
 /// Whoever is waited for is there when it is this close to the place. In a recording Master Togo stopped within 10 of his places.
 const THERE: f32 = 150.0;
+/// An NPC that may be followed from this far can also be left for a moment, to fight with all skills. Closer ones protect the player.
+const FIGHTS_BESIDE: f32 = 600.0;
+/// Nobody who can be followed is out of sight for so long.
+const GONE: Duration = Duration::from_secs(30);
 /// The way to an exit ends up to this far from it, for example at the edge of the ground.
 // TitleTour.au3: TITLE_TOUR_EXIT_FAR
 const EXIT_FAR: f32 = 1_500.0;
@@ -161,11 +165,16 @@ impl Walker {
     }
 
     /// Stays next to an NPC that walks, until it has brought the player near a point.
-    // CampaignStory.au3: CampaignStoryFollow
+    ///
+    /// Fails if it is dead or gone, because it does not come back before the map is entered again.
+    // CampaignStory.au3: CampaignStoryFollow, which waits for it until the time is over and only attacks
     pub fn follow(&mut self, session: &Session, follow: &Follow) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
             let start = session.now();
+            let mut around = Around::new(session);
+            // Where the NPC was last, and when
+            let (mut last, mut seen_at) = (None, start);
             while session.now().saturating_sub(start) < follow.limit {
                 self.wait_while_dead(&watch)?;
                 let view = watch.look()?;
@@ -174,16 +183,29 @@ impl Walker {
                     return Ok(Ended::Done);
                 }
                 if let Some(npc) = watch.read(|| find_npc(session, &follow.npc))? {
+                    (last, seen_at) = (Some(npc.position), session.now());
                     if npc.distance_to(me) > follow.range {
                         watch.send(Command::Move(npc.position))?;
+                    } else if follow.range >= FIGHTS_BESIDE {
+                        self.fight_here(&watch)?;
+                        seen_at = session.now();
                     } else {
                         // The heroes fight, and the player helps without leaving the NPC
-                        let reach = follow.range.min(range::exact::SPELL);
                         let foe = nearest_enemy(&view.agents, me, None);
-                        if let Some(foe) = foe.filter(|foe| foe.distance_to(me) < reach) {
+                        if let Some(foe) = foe.filter(|foe| foe.distance_to(me) < follow.range) {
                             watch.send(Command::Attack(foe.id))?;
                         }
                     }
+                } else if self.fight_here(&watch)? {
+                    seen_at = session.now();
+                } else if let Some(last) = last.filter(|at| me.position.distance_to(*at) > THERE)
+                    && self.walk_once(&watch, last, &mut around)? != Walked::Stuck
+                {
+                    // Back from a shrine, or from a fight
+                    seen_at = session.now();
+                } else if session.now().saturating_sub(seen_at) > GONE {
+                    let gone = "the one to follow is dead or gone";
+                    return Err(Error::Failed(gone.into()).into());
                 }
                 session.sleep(Duration::from_millis(400))?;
             }

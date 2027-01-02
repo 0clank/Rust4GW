@@ -471,7 +471,7 @@ impl Walker {
                 self.note_progress(watch)?;
                 continue;
             }
-            if self.fight(watch, search.as_ref())? {
+            if self.fight_and_rest(watch, search.as_ref())? {
                 self.swept.stands = None;
                 self.note_progress(watch)?;
                 continue;
@@ -592,7 +592,7 @@ impl Walker {
         self.swept.began_at = None;
         self.swept.course = None;
         self.swept.wanted = goal.wanted();
-        self.swept.passes_others = goal.passes_others;
+        self.swept.passes_others = goal.passes_others && !self.is_careful;
         if self.swept.guarded != goal.guarded {
             self.swept.seen_at = None;
         }
