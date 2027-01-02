@@ -509,6 +509,7 @@ impl Loader<'_> {
 
     /// So many summoning stones, by the name of the item in the lists of this program.
     pub fn stones(&mut self, stone: &str, count: u32, player: u8) -> Answer<Stuff> {
+        let _open = world::keep_open(self.home)?;
         let wanted = stone.replace(' ', "_").to_uppercase();
         let known = STONES.iter().find(|(name, ..)| *name == wanted);
         let model: Option<ModelId> = ITEMS.id(&wanted);

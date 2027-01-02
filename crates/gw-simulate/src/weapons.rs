@@ -562,12 +562,16 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use std::path::Path;
+    use std::sync::LazyLock;
 
     use super::*;
 
-    fn weapons() -> Weapons {
-        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        gw_record::world::weapons(&home).unwrap()
+    fn weapons() -> &'static Weapons {
+        static WEAPONS: LazyLock<Weapons> = LazyLock::new(|| {
+            let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            gw_record::world::weapons(&home).unwrap()
+        });
+        &WEAPONS
     }
 
     fn seen(weapon: &str, time: &str, (hits, criticals): (u32, u32)) -> Numbers {
@@ -586,7 +590,7 @@ mod tests {
             Some(profession),
             &[],
             (20, 50),
-            &weapons(),
+            weapons(),
         )
         .unwrap()
     }
@@ -611,7 +615,7 @@ mod tests {
             Some(Profession::Warrior),
             &[],
             (20, 0),
-            &weapons(),
+            weapons(),
         )
         .unwrap();
         // 1.5 times 12 to 18, which is 82% of 15 to 22
@@ -624,7 +628,7 @@ mod tests {
         both.attack_time.insert("2.7".to_owned(), 15);
         let ranger = Some(Profession::Ranger);
         let bows = (0..2_000).map(|number| {
-            let weapon = of_foe(&[&both], Some(&both), ranger, &[], (20, number), &weapons());
+            let weapon = of_foe(&[&both], Some(&both), ranger, &[], (20, number), weapons());
             weapon.unwrap().name
         });
         let mut count = BTreeMap::new();
@@ -648,7 +652,7 @@ mod tests {
                 warrior,
                 &[],
                 (20, *number),
-                &weapons(),
+                weapons(),
             );
             weapon.unwrap().name == "sword"
         };
@@ -684,7 +688,7 @@ mod tests {
     #[test]
     fn wands_do_the_damage_of_their_attribute() {
         let held = |name, attribute| {
-            let weapon = by_name(name, &weapons()).unwrap();
+            let weapon = by_name(name, weapons()).unwrap();
             weapon.with_attribute(attribute).kind
         };
         assert_eq!(held("wand", "Healing Prayers"), DamageKind::Holy);
@@ -706,7 +710,7 @@ mod tests {
             _ => 0,
         };
         let held = |name, attribute| {
-            let weapon = by_name(name, &weapons()).unwrap().with_attribute(attribute);
+            let weapon = by_name(name, weapons()).unwrap().with_attribute(attribute);
             (
                 weapon.kind,
                 format!("{:?}", weapon.of_fighter(Fighter::new(20), ranks)),
@@ -773,7 +777,7 @@ mod tests {
             let (stats, own) = ([&afflicted], Some(&afflicted));
             let items = items_of_foe(&stats, own, number);
             let elementalist = Some(Profession::Elementalist);
-            let held = of_foe(&stats, own, elementalist, items, (20, number), &weapons()).unwrap();
+            let held = of_foe(&stats, own, elementalist, items, (20, number), weapons()).unwrap();
             let is_staff = held.kind == DamageKind::Fire;
             assert_eq!(items, if is_staff { &staff } else { &wand });
             assert_eq!(held.damage, if is_staff { (10, 20) } else { (11, 20) });
@@ -790,7 +794,7 @@ mod tests {
         fish.holds = [(vec![own], 4)].into();
         let items = items_of_foe(&[&fish], Some(&fish), 3);
         let monk = Some(Profession::Monk);
-        let weapon = of_foe(&[&fish], Some(&fish), monk, items, (20, 3), &weapons()).unwrap();
+        let weapon = of_foe(&[&fish], Some(&fish), monk, items, (20, 3), weapons()).unwrap();
         assert_eq!(weapon.kind, DamageKind::Holy);
         // Without the 5 more of what is held
         assert_eq!(weapon.in_hard_mode().harder, None);
@@ -803,7 +807,7 @@ mod tests {
         let holding = |code, items: &[Held]| {
             let numbers = seen(code, "1.33", (0, 0));
             let stats = [&numbers];
-            of_foe(&stats, Some(&numbers), None, items, (22, 0), &weapons()).unwrap()
+            of_foe(&stats, Some(&numbers), None, items, (22, 0), weapons()).unwrap()
         };
         let axe = holding("2", &[item(2, None, "0002B824040EA8A40032C8A4000000C0")]);
         assert_eq!((axe.damage, axe.criticals_vary), ((4, 25), true));
@@ -964,7 +968,7 @@ mod tests {
                 bow: bow.map(str::to_owned),
                 ..SeenBuild::default()
             };
-            let weapon = of_character(&build, &weapons()).unwrap();
+            let weapon = of_character(&build, weapons()).unwrap();
             (weapon.name, weapon.time, weapon.reach)
         };
         assert_eq!(

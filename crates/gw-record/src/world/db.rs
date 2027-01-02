@@ -139,25 +139,35 @@ impl Reading {
 /// While somebody has this, all questions of this thread go to the same open database. See [`keep_open`].
 #[must_use = "the database is closed when this is dropped"]
 pub struct KeptOpen {
+    /// Somebody else has opened it before, and closes it.
+    is_others: bool,
     /// It belongs to the thread that made it.
     _thread: std::marker::PhantomData<Rc<()>>,
 }
 
 impl Drop for KeptOpen {
     fn drop(&mut self) {
-        OPEN.with_borrow_mut(Option::take);
+        if !self.is_others {
+            OPEN.with_borrow_mut(Option::take);
+        }
     }
 }
 
 /// Opening the database takes longer than most questions, because SQLite reads all tables and views first. So whoever has many
 /// questions keeps it open, but not for longer than that: on Windows nobody can replace the file meanwhile, as `git pull` does.
+/// If this thread has it open already, it stays open for as long as it would have without this.
 pub fn keep_open(home: &Path) -> Answer<KeptOpen> {
-    let kept = Rc::new(Kept {
-        db: open(home)?,
-        skills: RefCell::default(),
-    });
-    OPEN.with_borrow_mut(|it| *it = Some((home.to_owned(), kept)));
+    let is_open = |it: &Option<(PathBuf, _)>| it.as_ref().is_some_and(|(of, _)| of == home);
+    let is_others = OPEN.with_borrow(is_open);
+    if !is_others {
+        let kept = Rc::new(Kept {
+            db: open(home)?,
+            skills: RefCell::default(),
+        });
+        OPEN.with_borrow_mut(|it| *it = Some((home.to_owned(), kept)));
+    }
     Ok(KeptOpen {
+        is_others,
         _thread: std::marker::PhantomData,
     })
 }
@@ -346,4 +356,22 @@ pub(super) fn map(db: &Connection, id: u32, name: Option<&str>) -> Sql<()> {
         put(db, sql, (id, location))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn the_database_stays_open_until_the_first_one_who_opened_it_is_done() {
+        let home = Path::new("no folder");
+        let is_kept = || matches!(read(home).unwrap(), Reading::Kept(_));
+        let first = keep_open(home).unwrap();
+        drop(keep_open(home).unwrap());
+        assert!(is_kept());
+        drop(first);
+        assert!(!is_kept());
+    }
 }

@@ -1177,6 +1177,7 @@ pub fn walkable(ground: &gw_record::Ground) -> Walkable {
 
 impl<'a> Loader<'a> {
     fn new(home: &'a Path) -> Answer<Self> {
+        let _open = world::keep_open(home)?;
         let kinds = world::kinds(home)?.into_iter().map(|it| (it.model, it));
         let ranks = world::foe_ranks(home)?.into_iter();
         let strengths = world::foe_weapons(home)?.into_iter();
@@ -1370,6 +1371,7 @@ impl<'a> Loader<'a> {
     /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
     /// it, the party comes in from [`Loader::comes_from`], or else where it gets to most of the foes.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
+        let _open = world::keep_open(self.home)?;
         let mission = missions::of_map(self.home, id, self.is_hard)?;
         self.is_mission = mission.is_some();
         let seen = world::map(self.home, id.0)?;
@@ -1944,6 +1946,7 @@ impl<'a> Loader<'a> {
 
     /// The player and the heroes of a recording, or without one those with the builds that were seen most in all recordings.
     fn party(&mut self, team: Option<&Path>) -> Answer<Party> {
+        let _open = world::keep_open(self.home)?;
         match team {
             Some(recording) => self.party_of(&world::team(self.home, recording)?, usize::MAX),
             None => self.party_of(&world::builds(self.home)?, HEROES),
@@ -1952,6 +1955,7 @@ impl<'a> Loader<'a> {
 
     /// The first player among them, and so many of the heroes.
     fn party_of(&mut self, builds: &[SeenBuild], heroes: usize) -> Answer<Party> {
+        let _open = world::keep_open(self.home)?;
         let consumables = self.used()?;
         let player = builds.iter().find(|build| !build.is_hero);
         let player = player.ok_or("no party was recorded yet")?;
