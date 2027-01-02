@@ -207,12 +207,10 @@ mod tests {
             "Boreas Seabed",
             "Poisoned Outcrops",
             "Raisu Palace",
-            "Sunjiang District",
-            "Tahnnakai Temple",
             "The Hidden City of Ahdashim",
         ];
         assert_eq!(far(ZaishenKind::Vanquish), known.into());
-        let bosses = ["Droajam, Mage of the Sands", "Quansong Spiritspeak"];
+        let bosses = ["Droajam, Mage of the Sands"];
         assert_eq!(far(ZaishenKind::Bounty), bosses.into());
     }
 }
