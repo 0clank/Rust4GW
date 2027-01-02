@@ -49,6 +49,7 @@ export const NEEDS = {
   cinema: ["facts"],
   routes: ["maps"],
   teams: ["maps"],
+  "hero-teams": [],
   builds: ["start"],
   "hero-builds": ["start"],
   collections: ["maps"],

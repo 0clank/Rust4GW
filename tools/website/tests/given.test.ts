@@ -12,7 +12,8 @@ import { given, shared, user } from "../server/store/tables";
 import { readTeam, type Team } from "../src/build-editor/team";
 import { candidates } from "../src/measured/known";
 import { readBuild } from "../src/shared/builds";
-import { game, player, skill, team } from "./facts";
+import { heroesOf } from "../src/shared/heroes";
+import { game, hero, player, skill, team } from "./facts";
 
 let store: Store;
 beforeAll(async () => void (store = await openOwn()));
@@ -48,6 +49,17 @@ test("somebody can sign in with that account once an admin has made a link for i
   await auth.api.resetPassword({ body: { token: new URL(link).searchParams.get("reset")!, newPassword: "correct horse" } });
   const { user } = await auth.api.signInEmail({ body: { email: "admin@rust4gw.invalid", password: "correct horse" } });
   expect(user).toMatchObject({ id: "admin", name: "admin" });
+});
+
+test("what was shared as a team, and is one of heroes now, keeps its address and its stars", async () => {
+  const both = team([player("ritualist"), hero("Gwen", { skills: [skill("Panic").id] })], { name: "panic" });
+  await give(store, [gift("panic", both), gift("mine", { ...both, name: "mine" })]);
+  await rate(store, bob, { id: "panic", stars: 4 });
+  await takeBack(store, "admin", "mine");
+  const heroes = (id: string): Gift => ({ id, ...rowFor(game, { kind: "heroes", content: heroesOf({ ...both, name: id }), note: "" }) });
+  for (let times = 0; times < 2; times++) await give(store, [heroes("panic"), heroes("mine")], new Date(Date.now() + 1_000));
+  expect(await names()).toEqual([]);
+  expect(await listShared(store, null, "heroes")).toMatchObject([{ id: "panic", stars: 4, classes: ["mesmer"] }]);
 });
 
 test("a new version of the website only changes what is different in it", async () => {
@@ -86,7 +98,7 @@ test("everything that comes with the website has an address of its own", async (
 test("all builds and teams of the PvX wiki can be shared", async () => {
   const all = await sharedPresets(game);
   const byKind = Map.groupBy(all, (it) => it.kind);
-  expect([...byKind.keys()].sort()).toEqual(["build", "hero", "team"]);
+  expect([...byKind.keys()].sort()).toEqual(["build", "hero", "heroes", "team"]);
   for (const [kind, some] of byKind) expect([kind, new Set(some.map((it) => it.name)).size]).toEqual([kind, some.length]);
   expect(all.filter((it) => !/^[a-z0-9-]{3,100}$/.test(it.id) || !/From the PvX wiki: https:\/\/gwpvx\.fandom\.com\/wiki\/Build:\S+$/m.test(it.note))).toEqual([]);
 
@@ -96,12 +108,14 @@ test("all builds and teams of the PvX wiki can be shared", async () => {
   expect(all.length).toBeGreaterThan(MOST_SHARED);
   expect(await store.select({ id: shared.id }).from(shared).where(eq(shared.userId, "admin"))).toHaveLength(all.length);
 
-  // The leaderboards know the teams by what is stored
+  // The leaderboards know the teams by what is stored. Those whose page has no build for the player are teams of heroes
   const known = await knownFor(game);
-  const ids = candidates(game, known.presets, 239).map((it) => idOfTeam(it.team));
+  const isWhole = (at: number) => known.presets.teams[at]!.player !== undefined;
+  const ids = candidates(game, known.presets, 239).filter((_, at) => isWhole(at)).map((it) => idOfTeam(it.team));
+  expect((await listShared(store, null, "heroes")).map((it) => it.classes.length).sort()).toEqual(known.presets.teams.filter((_, at) => !isWhole(at)).map((it) => it.heroes.length).sort());
   const rows = await store.select().from(shared).where(and(eq(shared.userId, "admin"), eq(shared.kind, "team")));
   expect(rows.map((it) => it.teamId).sort()).toEqual(ids.sort());
   for (const it of rows) expect(idOfTeam(readTeam(game.basics, it.content)!)).toBe(it.teamId);
-  const hero = (await listShared(store, null, "hero")).find((it) => it.name.startsWith("Soul Twisting Prot"))!;
-  expect(readBuild(game, (await oneShared(store, hero.id, null))!.content, "hero")!.member.skills).toContain(skill("Soul Twisting").id);
+  const twisting = (await listShared(store, null, "hero")).find((it) => it.name.startsWith("Soul Twisting Prot"))!;
+  expect(readBuild(game, (await oneShared(store, twisting.id, null))!.content, "hero")!.member.skills).toContain(skill("Soul Twisting").id);
 }, 60_000);

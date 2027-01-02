@@ -23,8 +23,9 @@ export const askShared = asking.handler(async ({ context: { store } }): Promise<
   return rows.map((it) => ({ ...it, said: said[it.id] }));
 });
 
-export const askBuilds = asking
-  .validator(z.object({ kind: z.enum(["build", "hero"]) }))
+/** Builds and hero teams, which are for any map. */
+export const askListed = asking
+  .validator(z.object({ kind: z.enum(["build", "hero", "heroes"]) }))
   .handler(async ({ data: { kind }, context: { store } }): Promise<SharedRow[]> => listShared(store, (await whoIs(theAuth, getRequest().headers))?.id ?? null, kind));
 
 /** As text, because the server does not say what the content is. */

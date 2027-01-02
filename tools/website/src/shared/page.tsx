@@ -11,6 +11,7 @@ import { openedTool } from "../site/needs";
 import { linkTo } from "../site/now";
 import { BuildPage } from "./build";
 import { BuildList } from "./build-list";
+import { HeroTeamList, HeroTeamPage } from "./hero-teams";
 import { SharedList } from "./list";
 import { SharedPage } from "./one";
 import { isBuild, KINDS, type BuildKind, type SharedOne } from "./shared";
@@ -19,7 +20,7 @@ interface Of {
   /** `undefined` for the list, and `null` if there is none with this address. */
   one: SharedOne | null | undefined;
   /** What the list has. */
-  kind: "team" | BuildKind;
+  kind: "team" | "heroes" | BuildKind;
 }
 
 export function Shared({ one, kind }: Of) {
@@ -32,8 +33,12 @@ export function Shared({ one, kind }: Of) {
         <p className="starting">
           This is not there any more. <a href={linkTo(page, null)}>{`See every ${name} that is shared`}</a>
         </p>
+      ) : one?.kind === "heroes" ? (
+        <HeroTeamPage one={one} />
       ) : one && isBuild(one.kind) ? (
         <BuildPage one={one} kind={one.kind} />
+      ) : kind === "heroes" && !one ? (
+        <HeroTeamList chosen={chosen} />
       ) : isBuild(kind) && !one ? (
         <Builds kind={kind} chosen={chosen} />
       ) : (

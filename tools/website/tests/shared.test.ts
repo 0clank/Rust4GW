@@ -9,8 +9,9 @@ import { openOwn, type Store } from "../server/store/open";
 import { report, shared, user } from "../server/store/tables";
 import { eq } from "drizzle-orm";
 import { readBuild } from "../src/shared/builds";
+import { heroesOf, readHeroes, withHeroes } from "../src/shared/heroes";
 import { piecesOf } from "../src/shared/notes";
-import { game, hero, held, player, skill, team } from "./facts";
+import { game, hero, held, player, runes, skill, team } from "./facts";
 
 let store: Store;
 beforeAll(async () => void (store = await openOwn()));
@@ -67,6 +68,35 @@ test("builds for the player and for heroes are in two lists, and say nothing of 
   // The same name again is a change, but a hero build with it is another one
   expect(await share(store, game, ann.id, { kind: "build", content: { name: "Signet of Spirits", notes: "", member: spirits }, note: "" })).toBe(id);
   expect(await share(store, game, ann.id, { kind: "hero", content: { name: "Signet of Spirits", notes: "", member: spirits }, note: "" })).not.toBe(id);
+});
+
+test("a team of heroes is in a list of its own, without the player", async () => {
+  const panic = hero("Gwen", { skills: bar("Panic"), armor: runes("Superior Domination Magic") });
+  const all = team([player("ritualist", { skills: bar("Signet of Spirits") }), panic, hero("Norgu", { skills: bar("Energy Surge") })], { name: "Two mesmers", notes: "For casters." });
+  const id = await share(store, game, ann.id, { kind: "heroes", content: heroesOf(all), note: "Stay back." });
+  expect(await listShared(store, null, "heroes")).toMatchObject([{ id, name: "Two mesmers", by: "ANN", map: 0, classes: ["mesmer", "mesmer"], bar: null }]);
+  expect(await names()).toEqual([]);
+  const one = (await oneShared(store, id, null))!;
+  expect(one).toMatchObject({ note: "Stay back.", teamId: null });
+  expect(JSON.stringify(one.content)).not.toContain("ritualist");
+
+  // Whoever takes them keeps the own build and the map
+  const own = team([player("monk", { skills: bar("Word of Healing") }), hero("Dunkoro")], { name: "Mine", map: 239, mode: "normal" });
+  const taken = withHeroes(own, readHeroes(game.basics, one.content)!);
+  expect(taken).toEqual({ ...own, name: "Two mesmers", notes: "For casters.", members: [own.members[0], ...all.members.slice(1)] });
+});
+
+test("heroes that nobody could use are not shared", async () => {
+  const shareHeroes = (...heroes: unknown[]) => share(store, game, ann.id, { kind: "heroes", content: { name: "Bad", notes: "", heroes }, note: "" });
+  await expect(shareHeroes()).rejects.toThrow("no hero");
+  await expect(shareHeroes(player("monk", { skills: bar("Word of Healing") }))).rejects.toThrow("no hero");
+  await expect(shareHeroes(hero("Gwen"), hero("Norgu"))).rejects.toThrow("None of these heroes has a skill");
+  await expect(shareHeroes(hero("Norgu", { skills: bar("Panic") }), hero("Gwen", { skills: bar("Energy Surge", "Cry of Pain") }))).rejects.toThrow("Gwen cannot use Cry of Pain");
+  await expect(share(store, game, ann.id, { kind: "heroes", content: null, note: "" })).rejects.toThrow("no hero");
+  // Seven are the most, and nobody comes twice
+  const many = ["Gwen", "Gwen", "Norgu", "Dunkoro", "Tahlkora", "Koss", "Melonni", "Olias", "Xandra"].map((it) => hero(it, { skills: bar("Panic") }));
+  const id = await shareHeroes(...many);
+  expect((await oneShared(store, id, null))!.classes).toHaveLength(7);
 });
 
 test("a build that nobody could use is not shared", async () => {

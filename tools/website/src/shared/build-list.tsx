@@ -7,7 +7,7 @@ import type { Start } from "../site/data";
 import { linkTo } from "../site/now";
 import { ClassTile, SkillTile } from "../site/ui";
 import { amount, capital, count, whyOf } from "../site/words";
-import { askBuilds } from "./calls";
+import { askListed } from "./calls";
 import { dayOf, Stars } from "./list";
 import { KINDS, type BuildKind, type SharedRow } from "./shared";
 import { Ways } from "./ways";
@@ -39,7 +39,7 @@ export function BuildList({ kind, skills, chosen }: { kind: BuildKind; skills: S
   const { address, set } = chosen;
   const [all, setAll] = useState<SharedRow[] | null>(null);
   const [failed, setFailed] = useState("");
-  useEffect(() => void askBuilds({ data: { kind } }).then(setAll, (error: unknown) => setFailed(whyOf(error))), []);
+  useEffect(() => void askListed({ data: { kind } }).then(setAll, (error: unknown) => setFailed(whyOf(error))), []);
   const rows = useMemo(() => {
     const known = new Map(skills.map(([id, name, profession, elite]): [number, Skill] => [id, { name, profession, elite: elite === 1 }]));
     return (all ?? []).map((it, rank): Row => {

@@ -1,4 +1,4 @@
-// Teams, ways and builds that people show to everybody, with stars from others.
+// Teams, hero teams, ways and builds that people show to everybody, with stars from others.
 
 import { randomInt } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -8,6 +8,7 @@ import { readTeam, type Member, type Team } from "../src/build-editor/team.ts";
 import type { BotRoute, RouteLeg } from "../src/community/routes.ts";
 import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
 import { ofPlayersOnly, readBuild, type Build } from "../src/shared/builds.ts";
+import { readHeroes, type HeroTeam } from "../src/shared/heroes.ts";
 import { ANY_MAP, isBuild, MOST_NAME, MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
 import type { Who } from "./auth.ts";
 import { idOfTeam } from "./leaderboard.ts";
@@ -45,7 +46,7 @@ const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
 export const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
 
 /** What a row of the table says about it, besides its name and its note. */
-type Read = Pick<typeof shared.$inferInsert, "map" | "mode" | "classes" | "teamId"> & { content: Team | Way | Build };
+type Read = Pick<typeof shared.$inferInsert, "map" | "mode" | "classes" | "teamId"> & { content: Team | HeroTeam | Way | Build };
 
 /** What the tools can read of it. Everything that they do not know is gone afterwards. Throws why it cannot be shared. */
 function readContent(game: Game, kind: z.infer<typeof sharing>["kind"], value: unknown): Read {
@@ -57,6 +58,17 @@ function readContent(game: Game, kind: z.infer<typeof sharing>["kind"], value: u
     const [only] = kind === "hero" ? ofPlayersOnly(game, build.member) : [];
     if (only !== undefined) throw new Error(`A hero cannot use ${only}, only you can. Share it as a build for the player.`);
     return { content: build, map: ANY_MAP, mode: "hard", classes: [build.member.profession], teamId: null };
+  }
+  if (kind === "heroes") {
+    const team = readHeroes(game.basics, value);
+    if (!team) throw new Error("There is no hero in this team yet.");
+    const { heroes } = team;
+    if (heroes.every(isEmpty)) throw new Error("None of these heroes has a skill yet.");
+    for (const it of heroes) {
+      const [only] = ofPlayersOnly(game, it);
+      if (only !== undefined) throw new Error(`${it.name} cannot use ${only}, only you can.`);
+    }
+    return { content: team, map: ANY_MAP, mode: "hard", classes: heroes.map((it) => it.profession), teamId: null };
   }
   const way = kind === "way" ? readWay(game, value) : null;
   const team = way ? way.team : readTeam(game.basics, value);

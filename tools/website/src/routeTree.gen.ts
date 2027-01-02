@@ -41,6 +41,7 @@ import { Route as CollectionsChar123IdChar125RouteImport } from './routes/collec
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
 import { Route as HeroBuildsChar123IdChar125RouteImport } from './routes/hero-builds.{-$id}'
+import { Route as HeroTeamsChar123IdChar125RouteImport } from './routes/hero-teams.{-$id}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
 import { Route as LandMapRouteImport } from './routes/land.$map'
 import { Route as LeaderboardChar123PlaceChar125RouteImport } from './routes/leaderboard.{-$place}'
@@ -226,6 +227,12 @@ const HeroBuildsChar123IdChar125Route =
     path: '/hero-builds/{-$id}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HeroTeamsChar123IdChar125Route =
+  HeroTeamsChar123IdChar125RouteImport.update({
+    id: '/hero-teams/{-$id}',
+    path: '/hero-teams/{-$id}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ItemsChar123NameChar125Route = ItemsChar123NameChar125RouteImport.update({
   id: '/items/{-$name}',
   path: '/items/{-$name}',
@@ -365,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
+  '/hero-teams/{-$id}': typeof HeroTeamsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -419,6 +427,7 @@ export interface FileRoutesByTo {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
+  '/hero-teams/{-$id}': typeof HeroTeamsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -474,6 +483,7 @@ export interface FileRoutesById {
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
   '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
+  '/hero-teams/{-$id}': typeof HeroTeamsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -530,6 +540,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/hero-builds/{-$id}'
+    | '/hero-teams/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/hero-builds/{-$id}'
+    | '/hero-teams/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -638,6 +650,7 @@ export interface FileRouteTypes {
     | '/data/$'
     | '/foes/{-$name}'
     | '/hero-builds/{-$id}'
+    | '/hero-teams/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -693,6 +706,7 @@ export interface RootRouteChildren {
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
   HeroBuildsChar123IdChar125Route: typeof HeroBuildsChar123IdChar125Route
+  HeroTeamsChar123IdChar125Route: typeof HeroTeamsChar123IdChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
   LandMapRoute: typeof LandMapRoute
   LeaderboardChar123PlaceChar125Route: typeof LeaderboardChar123PlaceChar125Route
@@ -942,6 +956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HeroBuildsChar123IdChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hero-teams/{-$id}': {
+      id: '/hero-teams/{-$id}'
+      path: '/hero-teams/{-$id}'
+      fullPath: '/hero-teams/{-$id}'
+      preLoaderRoute: typeof HeroTeamsChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/items/{-$name}': {
       id: '/items/{-$name}'
       path: '/items/{-$name}'
@@ -1117,6 +1138,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
   HeroBuildsChar123IdChar125Route: HeroBuildsChar123IdChar125Route,
+  HeroTeamsChar123IdChar125Route: HeroTeamsChar123IdChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
   LandMapRoute: LandMapRoute,
   LeaderboardChar123PlaceChar125Route: LeaderboardChar123PlaceChar125Route,

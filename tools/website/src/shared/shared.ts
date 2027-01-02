@@ -1,17 +1,18 @@
-// What people show to everybody: teams, ways, and builds for one character.
+// What people show to everybody: teams, teams of heroes, ways, and builds for one character.
 
 import type { Mode } from "../build-editor/team";
 import type { Tally } from "../comments/comments";
 import type { ToolKey } from "../site/pages";
 
-/** What people can share. A `build` is for the player, and `hero` is one for a hero. */
-export const SHARED_KINDS = ["team", "way", "build", "hero"] as const;
+/** What people can share. `heroes` are a team without the player. A `build` is for the player, and `hero` is one for a hero. */
+export const SHARED_KINDS = ["team", "heroes", "way", "build", "hero"] as const;
 /** A `way` is drawn in the route planner. A `route` is that of a bot, and only comes with the website. */
 export type SharedKind = (typeof SHARED_KINDS)[number] | "route";
 
 /** On which page each kind is, and what it is called. */
 export const KINDS = {
   team: { page: "teams", one: "team" },
+  heroes: { page: "hero-teams", one: "hero team" },
   way: { page: "routes", one: "farm route" },
   route: { page: "routes", one: "route" },
   build: { page: "builds", one: "build" },
@@ -22,7 +23,7 @@ export const KINDS = {
 export type BuildKind = "build" | "hero";
 export const isBuild = (kind: SharedKind): kind is BuildKind => kind === "build" || kind === "hero";
 
-/** The map of what is for no map, or for any of them: builds, and the teams that come with the website. */
+/** The map of what is for no map, or for any of them: builds, hero teams, and the teams that come with the website. */
 export const ANY_MAP = 0;
 
 export const MOST_NAME = 80;
@@ -40,7 +41,7 @@ export interface SharedRow {
   map: number;
   mode: Mode;
   classes: string[];
-  /** What a build for one character plays. `null` for a team and a way. */
+  /** What a build for one character plays. `null` for everything else. */
   bar: { secondary: string | null; skills: number[] } | null;
   /** From 1 to 5, or `null` if nobody has rated it. */
   stars: number | null;
@@ -54,7 +55,7 @@ export interface SharedRow {
 
 export interface SharedOne extends SharedRow {
   note: string;
-  /** A `Team`, a `Way`, a `BotRoute` or a `Build`. */
+  /** A `Team`, a `HeroTeam`, a `Way`, a `BotRoute` or a `Build`. */
   content: unknown;
   /** What the leaderboards call the team. `null` for everything else. */
   teamId: string | null;

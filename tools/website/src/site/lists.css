@@ -129,7 +129,8 @@ select.is-set { border-color: var(--accent); }
 .ways a[aria-current] { color: var(--accent); background: var(--chosen); }
 
 @media (max-width: 900px) {
-  .top > .ways { flex: 1 0 100%; }
+  .top > .ways { flex: 1 0 100%; flex-wrap: wrap; }
+  .top > .ways:has(> :nth-child(5)) a { flex-basis: 30%; }
   .ways a { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
   .ways a { min-height: 40px; }
 }

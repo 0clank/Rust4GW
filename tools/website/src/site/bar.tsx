@@ -33,6 +33,7 @@ export const SIGNS: Record<ToolKey, Glyph> = {
   cinema: "play",
   routes: "flag",
   teams: "star",
+  "hero-teams": "shield",
   builds: "bar",
   "hero-builds": "helmet",
   collections: "stack",

@@ -1,10 +1,11 @@
 // The builds and teams of the PvX wiki, as the account of ours shares them: given.ts
 
-import { newTeam, type Team } from "../src/build-editor/team.ts";
+import { newTeam } from "../src/build-editor/team.ts";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { addressOf, freePlaces, loadPresets, memberFrom, teamOfPage, type BuildPreset, type Presets } from "../src/build-editor/presets.ts";
-import { candidates, PLAYER_OF } from "../src/measured/known.ts";
+import { candidates } from "../src/measured/known.ts";
 import { buildOf, ofPlayersOnly } from "../src/shared/builds.ts";
+import { heroesOf } from "../src/shared/heroes.ts";
 import { ANY_MAP, type BuildKind } from "../src/shared/shared.ts";
 import { slugOf } from "../src/site/data.ts";
 import { capital } from "../src/site/words.ts";
@@ -66,9 +67,9 @@ export async function sharedPresets(game: Game): Promise<Gift[]> {
     return { id: kind === "hero" ? `${slugOf(name)}-hero` : slugOf(name), ...rowFor(game, { kind, content: buildOf(name, "", memberFrom(game, build), kind), note }) };
   });
   const teams = candidates(game, presets, newTeam(game.basics).map).map(({ key, team }, at): Gift => {
-    const isOfOther = !presets.teams[at]!.player;
-    const own: Team = { ...team, notes: isOfOther ? `${team.notes}\nThe page leaves the player open. This one is from ${PLAYER_OF}.` : team.notes };
-    return { id: key, ...rowFor(game, { kind: "team", content: own, note: own.notes }), map: ANY_MAP };
+    // Many pages leave it to the player what to play
+    const what = presets.teams[at]!.player ? { kind: "team" as const, content: team } : { kind: "heroes" as const, content: heroesOf(team) };
+    return { id: key, ...rowFor(game, { ...what, note: team.notes }), map: ANY_MAP };
   });
   return [...teams, ...builds];
 }

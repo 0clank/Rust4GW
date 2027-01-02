@@ -47,7 +47,8 @@ export const give = (store: Store, gifts: readonly Gift[], at = new Date()): Pro
   asOurs(store, at, async (work, before, done) => {
     for (const { id, ...row } of gifts) {
       const [key, hash] = [`${row.kind} ${id}`, hashOf(row)];
-      const last = before.get(key);
+      // Hero teams were teams at first, until 2027-01-02
+      const last = before.get(key) ?? (row.kind === "heroes" ? before.get(`team ${id}`) : undefined);
       if (last?.hash === hash) continue;
       if (last) await work.update(shared).set({ ...row, changedAt: at }).where(and(eq(shared.id, id), eq(shared.changedAt, last.at)));
       else await work.insert(shared).values({ id, userId: OURS_ID, ...row, createdAt: at, changedAt: at });

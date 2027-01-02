@@ -407,6 +407,25 @@ export const ListsPreview = () => (
   </div>
 );
 
+const HERO_TEAMS: [name: string, of: string[]][] = [
+  ["Mesmerway", ["mesmer", "mesmer", "ritualist"]],
+  ["Discordway", ["necromancer", "necromancer", "monk"]],
+  ["Jagged Bombers", ["ritualist", "necromancer"]],
+];
+
+/** Heroes as somebody could share them. */
+export const HeroTeamsPreview = () => (
+  <div className="lists-of">
+    {HERO_TEAMS.map(([name, of]) => (
+      <span key={name}>
+        <Sign of="shield" size={15} />
+        <b>{name}</b>
+        <Classes of={of} />
+      </span>
+    ))}
+  </div>
+);
+
 const TRIPS: [name: string, maps: number, time: string][] = [["Mantids", 1, "90 s"], ["Vaettirs", 3, "40 min"], ["Raptors", 1, "80 s"], ["Voltaic", 2, "16 min"]];
 
 /** Some of our bots, with a dot for each map that they go over. */

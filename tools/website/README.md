@@ -25,6 +25,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/puzzles` | [Puzzle fights](#puzzle-fights): one boss with one odd rule, and who beats it fastest. `/puzzles/alone` is one of them |
 | `/routes` | [Routes](#routes) of bots, and those that players have drawn. `/routes/mantids` is that of a bot, and `/routes/k3x9mpq2a` a drawn one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
+| `/hero-teams` | [Teams of heroes](#shared) to take along, without a build for the player. `/hero-teams/k3x9mpq2a` is one of them |
 | `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` [comes with the website](#what-comes-with-the-website), and `/collections/k3x9mpq2a` is one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
@@ -87,6 +88,11 @@ or save a copy. Sharing it again under the same name changes it, and it keeps it
 (`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
 Whoever reports one tells the admins, who can hide it. Shared ways are among the [routes](#routes).
 
+**Hero teams** at `/hero-teams` are the heroes of a team without the player (`src/shared/heroes.ts`), for any map. "Share only the heroes" is beside
+"Share the whole team" in the build editor. Whoever takes one keeps the own build, the map and everything else of the team that is open there, and gets
+these heroes instead of the others: `/build-editor?heroes=k3x9mpq2a`. Skills that only players can use are refused. Nobody can say how one went in the
+game, and the simulation does not play it, because both depend on what the player does.
+
 **Builds** are for one character: for the player at `/builds`, and for heroes at `/hero-builds` (`src/shared/builds.ts`). "Share this build" is in the
 menu beside each member of a team in the build editor. A hero build with a skill that only players can use is refused. Its page puts it on somebody of the
 team that is open in the build editor, or on a hero who then joins it: `/build-editor?build=k3x9mpq2a&on=24`, with the number of the hero, or `on=you`.
@@ -99,7 +105,8 @@ what each attribute is made of, the insignia and the rune on each piece of armor
 The teams and builds of the PvX wiki (`server/shared-presets.ts`), the [routes](#routes) of our bots (`server/shared-routes.ts`) and some
 [collections](#collections) (`server/our-collections.ts`) are shared by an account called "admin", as if somebody had signed in with it and pressed
 "Share": `server/given.ts`. So they can be rated, hidden and taken back like all others.
-The teams are for any map: every filter for a map shows them too, and whoever says how one went chooses where.
+The teams are for any map: every filter for a map shows them too, and whoever says how one went chooses where. Those whose page leaves it to the player
+what to play are [hero teams](#shared).
 
 - **A new version of the website** shares what is new, and changes what is different in it. The table `given` knows what was shared before. What the
   account or an admin has changed or taken back since then stays like that.

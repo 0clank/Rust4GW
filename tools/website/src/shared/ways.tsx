@@ -2,6 +2,7 @@ import { linkTo } from "../site/now";
 
 const LISTS = [
   ["teams", "Teams"],
+  ["hero-teams", "Hero teams"],
   ["builds", "Builds"],
   ["hero-builds", "Hero builds"],
   ["routes", "Routes"],

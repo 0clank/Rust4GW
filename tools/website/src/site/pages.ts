@@ -50,6 +50,7 @@ const ALL = [
       { key: "cinema", name: "Cinema", what: "Watch simulated fights in 3D, of the best teams or of yours" },
       { key: "routes", name: "Routes", what: "Farms and vanquishes, and the way through each of them" },
       { key: "teams", name: "Teams", what: "Whole teams, and whether they work in the game" },
+      { key: "hero-teams", name: "Hero teams", what: "Heroes to take along, whatever you play yourself" },
       { key: "builds", name: "Builds", what: "Builds for you to play, and how good others find them" },
       { key: "hero-builds", name: "Hero builds", what: "Builds for a single hero, to put on one of yours" },
       { key: "collections", name: "Collections", what: "Teams put together in lists, such as one for all of Cantha" },

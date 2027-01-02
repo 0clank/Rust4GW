@@ -25,6 +25,7 @@ import { linkTo as linkToPage, nameOfMap, readNow, remember, setAddress, setNow,
 import { Sign } from "../site/ui";
 import { buildOf, nameFor, readBuild, teamWith } from "../shared/builds";
 import { askOne, countCopy } from "../shared/calls";
+import { heroesOf, readHeroes, withHeroes } from "../shared/heroes";
 import { Publish } from "../shared/publish";
 import { isBuild, type BuildKind, type SharedOne } from "../shared/shared";
 
@@ -54,7 +55,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   useArrived(SAVED, () => setSaved(savedTeams(game.basics)));
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const [isPublishing, setPublishing] = useState(false);
+  const [publishing, setPublishing] = useState<"team" | "heroes" | null>(null);
   /** The member whose build somebody shows to everybody. */
   const [published, publish] = useState<Member | null>(null);
   const simulations = useSimulations(game);
@@ -241,6 +242,21 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     };
     put().catch(() => setSaid("The build could not be loaded. Is the internet connection gone?"));
   }, []);
+  // Heroes that somebody shares: shared/hero-teams.tsx
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("heroes");
+    if (id === null) return;
+    setAddress({ heroes: null });
+    const take = async () => {
+      const one = JSON.parse(await askOne({ data: { id } })) as SharedOne | null;
+      const heroes = one?.kind === "heroes" ? readHeroes(game.basics, one.content) : null;
+      if (!heroes) return setSaid("These heroes are not there any more.");
+      open(withHeroes(team, heroes));
+      setSaid(`The heroes of ${heroes.name} are with you now, and you still have your own build. Undo brings back the team from before.`);
+      await countCopy({ data: { id } });
+    };
+    take().catch(() => setSaid("The heroes could not be loaded. Is the internet connection gone?"));
+  }, []);
   // The map of another page, and maybe a team of the vanquish guide or the team finder: measured/links.ts
   useEffect(() => {
     if (!maps) return;
@@ -301,6 +317,26 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
       </a>
     </>
   );
+  const sharedByOthers = (
+    <>
+      <a className="button" href={linkToPage("teams", null)}>
+        Shared teams
+      </a>
+      <a className="button" href={linkToPage("hero-teams", null)}>
+        Shared hero teams
+      </a>
+    </>
+  );
+  const publishers = (
+    <>
+      <button type="button" onClick={() => setPublishing("team")}>
+        Share the whole team
+      </button>
+      <button type="button" disabled={team.members.length === 1} onClick={() => setPublishing("heroes")}>
+        Share only the heroes
+      </button>
+    </>
+  );
   const files = (
     <>
       <button type="button" onClick={download}>
@@ -357,18 +393,14 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 <button type="button" onClick={() => dialog.current?.showModal()}>
                   Open
                 </button>
-                <a className="button" href={linkToPage("teams", null)}>
-                  Shared teams
-                </a>
+                {sharedByOthers}
                 <button type="button" onClick={save}>
                   Save
                 </button>
                 <button type="button" onClick={share}>
                   {isEditing ? "Copy link" : "Copy link to this simulation"}
                 </button>
-                <button type="button" onClick={() => setPublishing(true)}>
-                  Share with everybody
-                </button>
+                {publishers}
                 {files}
                 {others}
               </Menu>
@@ -380,9 +412,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
               <button type="button" onClick={() => dialog.current?.showModal()}>
                 Open
               </button>
-              <a className="button" href={linkToPage("teams", null)} title="Teams that others share">
-                Shared teams
-              </a>
+              <Menu button="Shared teams">{sharedByOthers}</Menu>
               {steps}
               <button type="button" onClick={save}>
                 <Icon of="save" />
@@ -392,10 +422,16 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 <Icon of="link" />
                 Copy link
               </button>
-              <button type="button" title="Show this team to everybody" onClick={() => setPublishing(true)}>
-                <Sign of="star" size={15} />
-                Share
-              </button>
+              <Menu
+                button={
+                  <>
+                    <Sign of="star" size={15} />
+                    Share
+                  </>
+                }
+              >
+                {publishers}
+              </Menu>
               <Menu
                 button={
                   <>
@@ -446,7 +482,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
             </>
           )}
         </header>
-        {isPublishing && <Publish kind="team" name={team.name} content={() => team} close={() => setPublishing(false)} />}
+        {publishing && <Publish kind={publishing} name={team.name} content={() => (publishing === "team" ? team : heroesOf(team))} close={() => setPublishing(null)} />}
         {published && (
           <Publish kind={kindOf(published)} name={nameFor(game, published)} isUnnamed content={(name) => buildOf(name, "", published, kindOf(published))} close={() => publish(null)} />
         )}
