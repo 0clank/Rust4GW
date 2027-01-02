@@ -12,7 +12,7 @@ import { LoadingPart, LoadingScreen } from "../site/loading";
 import { NEEDS, openedTool } from "../site/needs";
 import { linkTo, nameOfMap } from "../site/now";
 import { Sign } from "../site/ui";
-import { amount, capital, clock, count, whyOf } from "../site/words";
+import { amount, capital, clock, count, plain, whyOf } from "../site/words";
 import { LevelChart } from "./chart";
 import { askFirst, FIRST } from "./first";
 import { play } from "./play";
@@ -294,7 +294,7 @@ function StepLine({ step: [, name, kind], played, isNext, maps }: { step: Step; 
 /** "action 5 (Follow Raitahn Nem to the treasure) failed: the one to follow is dead or gone" */
 function reason(text: string): string {
   const [, action, why] = /^action \d+ \((.*)\) failed: (.*)$/s.exec(text) ?? [];
-  return `${capital(action ? `${action}: ${why}` : text)}.`;
+  return `${capital(plain(action ? `${action}: ${why}` : text))}.`;
 }
 
 function EventText({ of: [, kind, what], maps }: { of: Event; maps: ReadonlyMap<number, MapOf> }) {
