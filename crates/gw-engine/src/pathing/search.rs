@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gw_core::Position;
 
-use super::grid::{CellId, MAX_COST, WalkMap};
+use super::grid::{Cell, CellId, MAX_COST, WalkMap};
 
 /// Longest straight leg of a way.
 // Utils-Pathing.au3: PATHING_MAX_LEG
@@ -69,13 +69,15 @@ impl Beside {
     const NONE: Self = Self(u32::MAX);
     /// Set if the cell is next to a wall or to the edge of its plane.
     const EDGE: u32 = 1 << 31;
+    /// Set if known foes are near, see [`WalkMap::keep_away_from`].
+    const NEAR_FOES: u32 = 1 << 30;
 
     fn cell(self) -> CellId {
-        CellId::new((self.0 & !Self::EDGE) as usize)
+        CellId::new((self.0 & !(Self::EDGE | Self::NEAR_FOES)) as usize)
     }
 
-    fn is_edge(self) -> bool {
-        self.0 & Self::EDGE != 0
+    fn is_any(self, of: u32) -> bool {
+        self.0 & of != 0
     }
 
     fn is_none(self) -> bool {
@@ -143,12 +145,12 @@ impl Open {
             let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(right, up)| {
                 let beside = ground.linked_at(cell, column + right, row + up);
                 beside.map_or(Beside::NONE, |cell| {
-                    let edge = if ground.cell(cell).edge {
-                        Beside::EDGE
-                    } else {
-                        0
-                    };
-                    Beside(cell.index() as u32 | edge)
+                    let Cell {
+                        edge, near_foes, ..
+                    } = *ground.cell(cell);
+                    let edge = if edge { Beside::EDGE } else { 0 };
+                    let near_foes = if near_foes { Beside::NEAR_FOES } else { 0 };
+                    Beside(cell.index() as u32 | edge | near_foes)
                 })
             });
             open.beside.push(beside);
@@ -169,12 +171,14 @@ impl Open {
         }
     }
 
-    /// See [`WalkMap::walk_line`]. Both cells have to be on the same plane.
+    /// See [`WalkMap::walk_line`]. Both cells have to be on the same plane, and `avoided` are the marks of [`Beside`] that only count on
+    /// the chain.
     fn walk_line(
         &self,
         from: CellId,
         to: CellId,
         on_chain: &[bool],
+        avoided: u32,
         mut pass: impl FnMut(CellId),
     ) -> bool {
         let (column, row) = self.column_and_row(from);
@@ -207,7 +211,7 @@ impl Open {
             cell = next.cell();
             let steps = across + along;
             let is_at_end = steps <= 1 || steps + 1 >= columns + rows;
-            if next.is_edge() && !on_chain[cell.index()] && !is_at_end {
+            if next.is_any(avoided) && !on_chain[cell.index()] && !is_at_end {
                 return false;
             }
             pass(cell);
@@ -484,7 +488,9 @@ impl WalkMap {
             let mut ahead = (from + 2..chain.len()).rev();
             let is_open = |to: &usize| {
                 let (from, to) = (chain[from], chain[*to]);
-                self.plane(from) == self.plane(to) && ground.walk_line(from, to, on_chain, |_| {})
+                let avoided = self.avoided_between(from, to);
+                self.plane(from) == self.plane(to)
+                    && ground.walk_line(from, to, on_chain, avoided, |_| {})
             };
             let furthest = ahead.find(is_open).unwrap_or(from + 1);
             line(chain[from], chain[furthest]);
@@ -657,7 +663,8 @@ impl WalkMap {
     }
 
     /// Whether the straight line between two cells stays on linked walkable cells of one plane. Cells at a wall only count if
-    /// they are on the chain, or next to either end. Tells each cell on the line but the first one, as far as it is open.
+    /// they are on the chain, or next to either end. It only goes near known foes where the chain does, or from one place near them to
+    /// another. Tells each cell on the line but the first one, as far as it is open.
     // Utils-Pathing.au3: PathingIsLineWalkable
     pub(super) fn walk_line(
         &self,
@@ -666,7 +673,17 @@ impl WalkMap {
         on_chain: &[bool],
         pass: impl FnMut(CellId),
     ) -> bool {
-        self.plane(from) == self.plane(to) && self.open().walk_line(from, to, on_chain, pass)
+        let avoided = self.avoided_between(from, to);
+        self.plane(from) == self.plane(to)
+            && (self.open()).walk_line(from, to, on_chain, avoided, pass)
+    }
+
+    /// The marks of [`Beside`] that a straight line between two cells keeps away from.
+    fn avoided_between(&self, from: CellId, to: CellId) -> u32 {
+        match self.cell(from).near_foes && self.cell(to).near_foes {
+            true => Beside::EDGE,
+            false => Beside::EDGE | Beside::NEAR_FOES,
+        }
     }
 
     /// The walkable cell of a square that is linked to another cell and on its plane.

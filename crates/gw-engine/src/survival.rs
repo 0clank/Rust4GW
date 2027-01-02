@@ -38,8 +38,8 @@ fn is_reviving(skill: SkillId) -> bool {
     SKILLS.names(skill).any(|name| REVIVING.contains(&name))
 }
 
-/// The player is dead, no other player of the party is alive in sight, and no living hero has a skill to revive.
-// Utils-Agents.au3: IsPlayerAndPartyWiped, which does not look at other players
+/// The player is dead, no other player and no henchman of the party is alive in sight, and no living hero has a skill to revive.
+// Utils-Agents.au3: IsPlayerAndPartyWiped, which does not look at other players and henchmen
 pub fn is_party_wiped(session: &Session) -> Result<bool> {
     is_wiped(session, &View::read(session)?)
 }
@@ -47,6 +47,7 @@ pub fn is_party_wiped(session: &Session) -> Result<bool> {
 pub(crate) fn is_wiped(session: &Session, view: &View) -> Result<bool> {
     Ok(view.me.is_dead()
         && !is_another_player_alive(session, view)?
+        && !is_a_henchman_alive(session, view)?
         && !can_a_hero_revive(session, view)?)
 }
 
@@ -62,6 +63,15 @@ fn is_another_player_alive(session: &Session, view: &View) -> Result<bool> {
     }
     let mut others = view.agents.iter();
     Ok(others.any(|agent| is_other_player(agent, &view.me) && !agent.is_dead()))
+}
+
+/// Their skills cannot be read either, and nearly all have one to revive.
+// https://wiki.guildwars.com/wiki/Henchman
+fn is_a_henchman_alive(session: &Session, view: &View) -> Result<bool> {
+    let party = session.party()?;
+    let is_one = |agent: &Agent| party.henchmen.iter().any(|it| it.agent == agent.id);
+    let mut henchmen = view.agents.iter().filter(|it| is_one(it));
+    Ok(henchmen.any(|it| !it.is_dead()))
 }
 
 /// Only right in explorable areas: in outposts, the game shows all players as one party.

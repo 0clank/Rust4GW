@@ -423,6 +423,52 @@ fn no_way_out_leads_past_the_exit_or_is_opened_where_there_is_one() {
 }
 
 #[test]
+fn ways_keep_away_from_known_foes_if_that_is_not_much_longer() {
+    // Two corridors to the same place, and the foes are in the short one
+    let lines = [
+        "############################",
+        "############################",
+        "############################",
+        "############################",
+        "############################",
+        "#######..............#######",
+        "#######..............#######",
+        "############################",
+        "############################",
+        "############################",
+        "############################",
+        "############################",
+    ];
+    let mut map = map(&Ground::drawn(&lines));
+    let (from, to) = (at(300.0, 500.0), at(5_300.0, 500.0));
+    let foes = at(2_800.0, 500.0);
+    let nearest = |map: &WalkMap| {
+        let search = map.search_from(cell(map, from.x, from.y, 0));
+        let way = map.way_to(&search, cell(map, to.x, to.y, 0));
+        assert!(stays_on(&lines, from, &way), "{way:?}");
+        let starts = std::iter::once(from).chain(way.iter().map(|it| it.position));
+        let ends = way.iter().map(|it| it.position);
+        // Both corridors run from west to east
+        let middle = starts.zip(ends).map(|(a, b)| {
+            let part = ((foes.x - a.x) / (b.x - a.x)).clamp(0.0, 1.0);
+            at(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part)
+        });
+        middle
+            .map(|it| it.distance_to(foes))
+            .fold(f32::INFINITY, f32::min)
+    };
+    assert!(nearest(&map) < 400.0);
+    map.keep_away_from(&[foes], 700.0);
+    assert!(nearest(&map) > 700.0);
+
+    // With the other corridor closed there is only the way past them
+    for row in [1_500.0, 1_700.0, 1_900.0, 2_100.0, 2_300.0] {
+        map.block(cell(&map, 2_900.0, row, 0));
+    }
+    assert!(nearest(&map) < 400.0);
+}
+
+#[test]
 fn ways_go_around_blocked_cells() {
     // The wall has a gap near and one far from the start
     let lines = ["#########", ".#.....#.", "#########"];

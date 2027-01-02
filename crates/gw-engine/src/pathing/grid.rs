@@ -31,6 +31,8 @@ const SAME_EXIT: f64 = 600.0;
 const COST_EDGE: u8 = 4;
 const COST_NEAR_EDGE: u8 = 2;
 const COST_OPEN: u8 = 1;
+/// Near foes that are known. One that stands in the way is worth a detour of some seconds, and a fight takes longer
+const COST_NEAR_FOES: u8 = COST_EDGE;
 pub(super) const MAX_COST: u8 = COST_EDGE;
 /// So far a point to walk to is from where one piece of the ground ends and the next one begins. In a recording of The Eternal Grove the
 /// player did not stop at a point right there. It ran past it and back again, for minutes.
@@ -73,6 +75,8 @@ pub(super) struct Cell {
     pub cost: u8,
     /// Next to a wall or to the edge of its plane.
     pub edge: bool,
+    /// See [`WalkMap::keep_away_from`].
+    pub near_foes: bool,
 }
 
 /// Stands for a cell of another map, which was not to be asked for here.
@@ -85,6 +89,7 @@ const NOWHERE: Cell = Cell {
     exact: false,
     cost: COST_OPEN,
     edge: true,
+    near_foes: false,
 };
 
 /// Cells to which one can walk from another one.
@@ -176,6 +181,7 @@ impl WalkMap {
             exact: false,
             cost: COST_OPEN,
             edge: false,
+            near_foes: false,
         };
         let mut map = Self {
             size,
@@ -666,6 +672,23 @@ impl WalkMap {
             cell.state = State::Open;
             self.has_changed();
         }
+    }
+
+    /// From now on ways go around these places if that is not much longer. They still go there if they end there, or if nothing else
+    /// leads on.
+    pub fn keep_away_from(&mut self, places: &[Position], distance: f32) {
+        for index in 0..self.cells.len() {
+            if self.cells[index].state == State::Wall {
+                continue;
+            }
+            let center = self.square_center(self.cells[index].square);
+            if places.iter().any(|it| it.distance_to(center) < distance) {
+                let cell = &mut self.cells[index];
+                cell.near_foes = true;
+                cell.cost = cell.cost.max(COST_NEAR_FOES);
+            }
+        }
+        self.has_changed();
     }
 
     /// Returns how many cells were blocked.

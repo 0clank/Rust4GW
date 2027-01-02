@@ -136,6 +136,7 @@ pub struct Walker {
     looter: Option<Looter>,
     /// Where recordings of this map show foes in hard mode.
     known_foes: Vec<Position>,
+    goes_around_foes: bool,
     /// What was seen of the map while it is searched.
     swept: Swept,
     /// Where the last walk got stuck, and the waypoint it was going to.
@@ -234,6 +235,8 @@ const CLOSE_ENOUGH: f32 = 1_200.0;
 /// Vizunah Square opened 94 seconds after the beginning, and the next one 22 seconds after the last foe before it had died.
 const AT_DOOR: Duration = Duration::from_secs(5 * 60);
 const DOOR_PAUSE: Duration = Duration::from_secs(1);
+/// Foes notice a party in earshot, which is 1,012, and some walk about.
+const NEAR_KNOWN_FOES: f32 = 1_400.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Walked {
@@ -269,6 +272,7 @@ impl Walker {
             last_seen: Position::new(0.0, 0.0),
             looter: None,
             known_foes: Vec::new(),
+            goes_around_foes: false,
             swept: Swept::default(),
             stuck_at: None,
         })
@@ -298,6 +302,13 @@ impl Walker {
     /// are most of the foes that the game counts.
     pub fn set_known_foes(&mut self, places: Vec<Position>) {
         self.known_foes = places;
+    }
+
+    /// From now on, ways go around the known foes if that is not much longer.
+    pub fn go_around_known_foes(&mut self) {
+        self.goes_around_foes = true;
+        self.ground
+            .keep_away_from(&self.known_foes, NEAR_KNOWN_FOES);
     }
 
     /// From now on, items are picked up after each fight, and [`Walker::go_to`] opens the chests close to the way that it can
@@ -622,6 +633,9 @@ impl Walker {
         watch.check_map()?;
         (self.ground, self.mark) = read?;
         self.ground.close_exits_of(self.map.id);
+        if self.goes_around_foes {
+            self.go_around_known_foes();
+        }
         self.stuck_places.clear();
         self.forget_tour();
         self.forget_foes();

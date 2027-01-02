@@ -283,6 +283,28 @@ fn heroes_without_a_lasting_skill_to_revive_do_not_count() {
 }
 
 #[test]
+fn a_party_with_a_living_henchman_is_not_wiped() {
+    // What skills a henchman has cannot be read, and nearly all of them revive
+    let medic = healer().professions(Profession::Monk, None);
+    let outpost = Map::outpost(ELSEWHERE, at(0.0, 0.0)).henchman("Mhenlo", medic);
+    let sim = Scenario::new(outpost)
+        .map(field())
+        .at(ms(900_000), |world| world.close_client())
+        .start();
+    session(&sim).sleep(ms(500)).unwrap();
+    let medic = sim.henchmen().unwrap()[0];
+    sim.send(&Command::AddHenchman(medic)).unwrap();
+    session(&sim).sleep(ms(500)).unwrap();
+    sim.world(|world| {
+        world.change_map(FIELD);
+        world.after(ms(8_000), |world| world.kill_player());
+    });
+    session(&sim).sleep(ms(5_000)).unwrap();
+    let ended = walk_and_fight(&session(&sim), at(9_000.0, 0.0), &FightOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+}
+
+#[test]
 fn heroes_are_spread_and_called_back() {
     let sim = scenario(field().foe(Foe::at(0.0, 1_000.0)))
         .hero(HeroId(25), healer())
