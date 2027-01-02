@@ -1037,7 +1037,10 @@ impl Walker {
             watch.session.sleep(LOOK_PAUSE)?;
             return Ok(true);
         }
-        if rested >= LONGEST_REST || rested >= SHORTEST_REST && is_fresh(watch)? {
+        if has_to_help(&watch.look()?)
+            || rested >= LONGEST_REST
+            || rested >= SHORTEST_REST && is_fresh(watch)?
+        {
             self.fought_at = None;
             self.drew_nobody = false;
             return Ok(false);
@@ -1072,8 +1075,10 @@ impl Walker {
         }
         if self.is_careful && !self.has_pulled && !self.drew_nobody {
             self.has_pulled = true;
-            self.pull(watch, &view)?;
-            return Ok(true);
+            if !has_to_help(&view) {
+                self.pull(watch, &view)?;
+                return Ok(true);
+            }
         }
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
@@ -1522,6 +1527,22 @@ impl Walker {
         session.sleep_about(Duration::from_millis(1_500))?;
         Ok(())
     }
+}
+
+/// Foes attack somebody who does not belong to the party, and would be alone with them if the party went back or rested.
+fn has_to_help(view: &View) -> bool {
+    let near_me = |it: &&Agent| it.distance_to(&view.me) < range::COMPASS;
+    let others: Vec<_> = view
+        .agents
+        .iter()
+        .filter(|it| it.is_npc())
+        .filter(near_me)
+        .collect();
+    let mut foes = view
+        .agents
+        .iter()
+        .filter(|it| it.is_enemy() && it.is_fighting());
+    foes.any(|foe| others.iter().any(|it| it.distance_to(foe) < range::LONGBOW))
 }
 
 /// Whether the whole party has its health back, and the player its energy. That of henchmen cannot be read.

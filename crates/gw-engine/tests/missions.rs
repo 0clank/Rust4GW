@@ -316,6 +316,18 @@ fn a_careful_party_does_not_rest_while_others_of_it_still_fight() {
     assert!(second.0 - first.0 < ms(26_000), "{died:?}");
 }
 
+/// In the Shenzun Tunnels it stood a room away from Master Togo, waiting for the foes who were killing him.
+#[test]
+fn a_careful_party_does_not_go_back_or_rest_while_somebody_else_is_attacked() {
+    let map = || {
+        let foe = |x, group| Foe::at(x, 500.0).health(600).damage(1).in_group(group);
+        let map = wide().foe(foe(3_800.0, 1)).foe(foe(4_700.0, 2));
+        map.ally(togo(at(4_250.0, 500.0)).stays())
+    };
+    let (careful, other) = (bodies(map(), true), bodies(map(), false));
+    assert!(careful[1].0 < other[1].0 + ms(5_000), "{careful:?}");
+}
+
 /// In Raisu Palace the Shiro'ken Elementalists hurt the allies more than all others do together.
 #[test]
 fn foes_who_come_first_are_killed_before_nearer_ones() {
