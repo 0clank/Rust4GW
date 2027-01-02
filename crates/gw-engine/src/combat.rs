@@ -90,6 +90,8 @@ const FROM_AFAR: u32 = 2 | 4 | 64;
 
 /// Whether a way leads nearer to a foe than the player is.
 type IsFar<'a> = dyn Fn(&View, &Agent) -> bool + 'a;
+/// How long the way on foot from the player to a foe is, if one is known.
+type Way<'a> = dyn Fn(&Agent, &Agent) -> Option<f32> + 'a;
 
 /// The fights of one walk.
 pub(crate) struct Fighter<'a> {
@@ -114,6 +116,7 @@ pub(crate) struct Fighter<'a> {
     was_cut_short: Cell<bool>,
     /// Whether the player would have to go nearer to a foe that it does not get at. Without it, a fight goes on from where it is.
     is_far: Option<&'a IsFar<'a>>,
+    way: Option<&'a Way<'a>>,
     /// The target, the shortest distance to it so far, and since when it has not become shorter.
     nearest: Cell<Option<(AgentId, f32, Duration)>>,
     out_of_reach: Cell<Option<AgentId>>,
@@ -136,6 +139,7 @@ impl<'a> Fighter<'a> {
             is_cut_short: None,
             was_cut_short: Cell::new(false),
             is_far: None,
+            way: None,
             nearest: Cell::new(None),
             out_of_reach: Cell::new(None),
             is_needed: None,
@@ -168,6 +172,17 @@ impl<'a> Fighter<'a> {
     pub fn unless_far(mut self, is_far: &'a IsFar<'a>) -> Self {
         self.is_far = Some(is_far);
         self
+    }
+
+    /// From now on, foes behind a wall count as far away as the way around it is long.
+    pub fn with_ways(mut self, way: &'a Way<'a>) -> Self {
+        self.way = Some(way);
+        self
+    }
+
+    fn way_to(&self, me: &Agent, foe: &Agent) -> f32 {
+        let known = self.way.and_then(|way| way(me, foe));
+        known.unwrap_or_else(|| foe.distance_to(me))
     }
 
     pub fn out_of_reach(&self) -> Option<AgentId> {
@@ -268,7 +283,8 @@ impl<'a> Fighter<'a> {
         if let Some(first) = wanted.iter().find(|foe| self.comes_first(foe, me)) {
             return Some(first);
         }
-        let foes = Foes::new(near, me, self.fights_by_hand);
+        let way = |foe: &Agent| self.way_to(me, foe);
+        let foes = Foes::new(near, &way, self.fights_by_hand);
         // Of several that are worth the same, the nearest
         let all = near.iter().filter(stays).map(|foe| (foes.worth(foe), *foe));
         let best = all.reduce(|best, other| if other.0 > best.0 { other } else { best });
@@ -292,7 +308,8 @@ impl<'a> Fighter<'a> {
         }
         let near = self.near(view, leash);
         let next = self.next_target(&near, &view.me, leash)?;
-        let foes = Foes::new(&near, &view.me, self.fights_by_hand);
+        let way = |foe: &Agent| self.way_to(&view.me, foe);
+        let foes = Foes::new(&near, &way, self.fights_by_hand);
         let is_better = foes.worth(next) > foes.worth(foe) + MUCH_MORE;
         (next.id != foe.id && is_better).then_some(next.id)
     }
@@ -371,6 +388,22 @@ impl<'a> Fighter<'a> {
         Ok(ended)
     }
 
+    /// Goes towards the target until the fight begins. From then on the player attacks it instead: this way is a straight line to a point,
+    /// and where a ramp leads over other ground, the game takes the player below it, in Tahnnakai Temple around the whole building.
+    pub(crate) fn go_near(&mut self, target: &Agent, end: Duration) -> watch::Result<()> {
+        let left = end.saturating_sub(self.watch.session.now());
+        let has_begun = |view: &View| {
+            let mut near = self.near(view, None).into_iter();
+            near.any(Agent::is_fighting)
+        };
+        let mut around = self.around;
+        approach(self.watch, target, left, &mut around, &|view| {
+            self.ends_early(view) || has_begun(view)
+        })?;
+        self.around = around;
+        Ok(())
+    }
+
     /// Attacks and uses the skills in order until the target or the player is dead, or the target has run away.
     ///
     /// Goes on with whatever the game has as target, so a target chosen by the user counts.
@@ -383,12 +416,7 @@ impl<'a> Fighter<'a> {
     ) -> watch::Result<()> {
         let watch = self.watch;
         let session = watch.session;
-        let left = end.saturating_sub(session.now());
-        let mut around = self.around;
-        approach(watch, target, left, &mut around, &|view| {
-            self.ends_early(view)
-        })?;
-        self.around = around;
+        self.go_near(target, end)?;
 
         let mut target = self.agent(target.id)?;
         // False until the game has shown its target: the command to change it may still be on its way

@@ -18,6 +18,12 @@ Of several that are worth the same, the nearest one is attacked. Some things com
 - Foes named in `first` of a goal, see [bot-format.md](bot-format.md), are attacked before all others.
 - A foe that would lead the player away from those that the fight is about is left out.
 
+How far away a foe is counts as the way on foot, if the bot knows the ground. One behind a wall can be 1,000 away and need a way of 9,000, and the
+game leads the player all that way, maybe through another group. So a foe to which the way is 1,500 longer than the straight line is left alone as
+long as it does not fight. The bot comes to it later, on a way that it plans itself. Foes of a goal of a mission are fought all the same.
+
+Before a fight the player only goes so close that its target does not notice it. That ends as soon as any foe near it fights.
+
 The target is kept until it is dead, except for one that is worth 40 more, such as a healer that has just come into reach. That only happens with
 rules for the skills of the player.
 

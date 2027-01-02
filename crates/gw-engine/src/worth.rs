@@ -35,7 +35,8 @@ pub(crate) const MUCH_MORE: f32 = 40.0;
 /// The foes of a fight, to compare them with each other.
 pub(crate) struct Foes<'a> {
     all: &'a [&'a Agent],
-    me: &'a Agent,
+    /// How far the player has to walk to a foe.
+    way: &'a dyn Fn(&Agent) -> f32,
     fights_by_hand: bool,
     /// Somebody of them has noticed the party.
     is_fight: bool,
@@ -44,11 +45,11 @@ pub(crate) struct Foes<'a> {
 }
 
 impl<'a> Foes<'a> {
-    pub fn new(all: &'a [&'a Agent], me: &'a Agent, fights_by_hand: bool) -> Self {
+    pub fn new(all: &'a [&'a Agent], way: &'a dyn Fn(&Agent) -> f32, fights_by_hand: bool) -> Self {
         let counted = all.iter().filter(|foe| !foe.is_spirit()).count();
         Self {
             all,
-            me,
+            way,
             fights_by_hand,
             is_fight: all.iter().any(|foe| has_begun(foe)),
             left: counted.min(MOST_LEFT) as f32 * EACH_LASTS,
@@ -58,7 +59,7 @@ impl<'a> Foes<'a> {
     /// Points of health for each second that the party attacks it: what it takes from the foes, and what it saves because this one can
     /// heal and hurt no more until the end of the fight.
     pub fn worth(&self, foe: &Agent) -> f32 {
-        let away = foe.distance_to(self.me);
+        let away = (self.way)(foe);
         let is_beside =
             |other: &&&Agent| other.id != foe.id && other.distance_to(foe) <= range::exact::NEARBY;
         let crowd = self.all.iter().filter(is_beside).count().min(MOST_IN_CROWD);

@@ -690,7 +690,7 @@ impl WalkMap {
     }
 
     /// Another number than before means that ways can lead elsewhere now.
-    pub(super) fn changes(&self) -> u32 {
+    pub(crate) fn changes(&self) -> u32 {
         self.changes
     }
 

@@ -170,3 +170,60 @@ fn a_target_that_the_user_has_chosen_is_kept() {
     assert_eq!(kill_foes(&session, &by_rules(), None), Ok(Ended::TimeLimit));
     assert_eq!(targets(&sim), [0, 1]);
 }
+
+/// The player is at (500, 500). From y = 600 to 800 there is a wall, open only at its end, 7,000 further on.
+fn walled() -> Map {
+    let mut lines = vec!["#".repeat(40); 30];
+    lines[26] = format!("{}##", ".".repeat(38));
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    Map::explorable(FIELD, at(500.0, 500.0)).ground(Ground::drawn(&lines))
+}
+
+/// Goes past the wall, to the right.
+fn goes_on(sim: &Sim) {
+    let session = session(sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let options = GoOptions {
+        timeout: ms(20_000),
+        ..GoOptions::default()
+    };
+    let to = at(3_500.0, 500.0);
+    assert!(walker.go_to(&session, to, &options).is_ok());
+}
+
+/// In Tahnnakai Temple the game led the player to such a foe, 9,000 around the wall and through another group.
+#[test]
+fn a_foe_behind_a_wall_is_left_alone_until_it_fights() {
+    let behind = dummy(500.0, 1_500.0).moves(Moves::Never);
+    let sim = scenario(walled().foe(behind)).player(shooter()).start();
+    goes_on(&sim);
+    assert_eq!(targets(&sim), Vec::<usize>::new());
+    assert!(player(&sim).position.distance_to(at(3_500.0, 500.0)) < 300.0);
+}
+
+#[test]
+fn of_foes_who_fight_the_one_behind_a_wall_is_not_attacked_first() {
+    let fights = |x, y| dummy(x, y).moves(Moves::Never).notices(1_500.0);
+    let healer = fights(500.0, 1_200.0).model(HEALER);
+    let map = walled().foe(healer.profession(Profession::Monk));
+    let map = map.foe(fights(1_500.0, 500.0));
+    let sim = scenario(map).player(shooter()).start();
+    goes_on(&sim);
+    assert_eq!(targets(&sim).first(), Some(&1));
+}
+
+/// The player goes near a foe that has not noticed the party yet. Another one comes meanwhile.
+#[test]
+fn whoever_attacks_the_player_on_its_way_to_a_foe_is_attacked_at_once() {
+    let map = walled()
+        .foe(dummy(500.0, 1_900.0).moves(Moves::Never))
+        .foe(dummy(2_300.0, 500.0).notices(2_500.0).speed(300.0));
+    let player = Character::new().energy(1_000);
+    let player = player.skill(SimSkill::damage(JAGGED_STRIKE, 10).recharge(ms(1_000)));
+    let sim = scenario(map).player(player).start();
+    assert_eq!(
+        kill_foes(&session(&sim), &by_rules(), None),
+        Ok(Ended::TimeLimit)
+    );
+    assert_eq!(targets(&sim), [0, 1]);
+}

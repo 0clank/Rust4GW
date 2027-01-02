@@ -9,6 +9,7 @@ mod objects;
 mod special;
 mod stay;
 mod sweep;
+mod ways;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -120,6 +121,7 @@ pub struct Walker {
     went_near: HashMap<AgentId, usize>,
     /// Those who come along and lose health, see [`FightOptions::lead_out`].
     fires: fire::Fires,
+    ways: ways::Ways,
     /// The dead of the party that nobody revived in time.
     left_dead: HashSet<AgentId>,
     /// What the fights remember, such as which spirits the player has made.
@@ -258,6 +260,7 @@ impl Walker {
             stuck_places: Vec::new(),
             went_near: HashMap::new(),
             fires: fire::Fires::default(),
+            ways: ways::Ways::default(),
             left_dead: HashSet::new(),
             memory: Memory::default(),
             fights: FIGHT,
@@ -954,10 +957,14 @@ impl Walker {
             if self.unkilled.contains_key(&foe.id) || self.passes(foe, me) {
                 return false;
             }
+            if self.wants(foe) {
+                return true;
+            }
+            if !foe.is_fighting() && self.is_behind_wall(me, foe) {
+                return false;
+            }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
-            is_close
-                || self.wants(foe)
-                || search.is_some_and(|search| self.cell_near(search, foe).is_some())
+            is_close || search.is_some_and(|search| self.cell_near(search, foe).is_some())
         })
     }
 
@@ -975,6 +982,7 @@ impl Walker {
         let fires = RefCell::new(std::mem::take(&mut self.fires));
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
+        let way = |me: &Agent, foe: &Agent| self.way_to(me, foe);
         let (alone_since, in_need) = (Cell::new(None), Cell::new(None));
         let strikes = Cell::new(false);
         let is_needed = |view: &View| {
@@ -995,6 +1003,7 @@ impl Walker {
             .until(&is_over)
             .cut_short(watch.until)
             .unless_far(&is_far)
+            .with_ways(&way)
             .unless_needed(&is_needed);
         fighter.left_dead = self.left_dead.clone();
         fighter.memory = memory;

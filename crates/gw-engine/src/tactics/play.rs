@@ -15,7 +15,6 @@ use super::rules::{Aim, Combo, Kind, RuleBook, SkillRule};
 use super::spirits::{Spirits, has_new_spirit};
 use super::swaps::{Hands, is_away, waits_for_foe};
 use crate::combat::{Fighter, cast_time, is_living_foe};
-use crate::movement::approach;
 use crate::targets::{Leash, is_within};
 use crate::watch::{self, View, Watch};
 
@@ -251,12 +250,7 @@ impl Fighter<'_> {
         }
         let mut skills = watch.read(|| Skills::read(session, book, &bar))?;
         let mut known = bar;
-        let left = end.saturating_sub(session.now());
-        let mut around = self.around;
-        approach(watch, target, left, &mut around, &|view| {
-            self.ends_early(view)
-        })?;
-        self.around = around;
+        self.go_near(target, end)?;
 
         let mut attacked: Option<(AgentId, Duration)> = None;
         let mut target = self.agent(target.id)?;
