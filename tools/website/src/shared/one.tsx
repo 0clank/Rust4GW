@@ -7,7 +7,7 @@ import { useDoing } from "../account/sign-in";
 import { linkTo as linkToEditor } from "../build-editor/link";
 import { Game } from "../build-editor/numbers";
 import { saveTeam } from "../build-editor/store";
-import { readTeam, type Member, type Team } from "../build-editor/team";
+import { readTeam, type Team } from "../build-editor/team";
 import { AddTo, InCollections } from "../collections/add";
 import { legsOfWay } from "../community/drawn";
 import { Legs } from "../community/legs";
@@ -23,11 +23,11 @@ import { loadFacts } from "../site/load";
 import { linkTo, nameOfMap, readNow } from "../site/now";
 import { Sign } from "../site/ui";
 import { capital, count } from "../site/words";
-import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
 import { placesFor, takenTo } from "./anywhere";
 import { countCopy, rateThis, reportThis, takeThisBack } from "./calls";
 import { dayOf, Stars } from "./list";
+import { Members } from "./members";
 import { Notes } from "./notes";
 import { ANY_MAP, KINDS, MOST_WHY, type SharedOne } from "./shared";
 import { Simulated, SimulatedOverall } from "./simulated";
@@ -192,22 +192,6 @@ function Hide({ one, hidden }: { one: SharedOne; hidden: (is: boolean) => void }
       </button>
       {wrong && <p className="wrong">{wrong}</p>}
     </div>
-  );
-}
-
-export function Members({ game, members }: { game: Game; members: readonly Member[] }) {
-  return (
-    <ul className="shared-members">
-      {members.map((it, at) => (
-        <li key={at}>
-          <span>
-            <b>{it.name}</b>
-            <small>{[it.profession, it.secondary].filter((it) => it !== null).map(capital).join(" and ")}</small>
-          </span>
-          <SkillBar game={game} member={it} />
-        </li>
-      ))}
-    </ul>
   );
 }
 

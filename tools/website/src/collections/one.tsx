@@ -10,7 +10,8 @@ import { nameOfPlace, linkToPlace, rateOf, sharesOf } from "../leaderboard/words
 import { Classes } from "../measured/maps";
 import { askShared } from "../shared/calls";
 import { dayOf, Stars } from "../shared/list";
-import { Members, readGame } from "../shared/one";
+import { Members } from "../shared/members";
+import { readGame } from "../shared/one";
 import { ANY_MAP, MOST_WHY, type SharedRow } from "../shared/shared";
 import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";

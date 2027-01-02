@@ -9,12 +9,15 @@
 .shared-one .about { padding: 10px 12px; }
 .shared-one .note-text { padding: 0 12px 10px; max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
 .shared-members { border-top: 1px solid var(--line); }
-.shared-members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; }
-.shared-members li + li { border-top: 1px solid var(--thin); }
-.shared-members :is(b, small) { display: block; }
-.shared-members small { color: var(--soft); font-size: inherit; }
+.shared-members > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; }
+.shared-members > li + li { border-top: 1px solid var(--thin); }
+.shared-members > li > span > :is(b, small) { display: block; }
+.shared-members > li > span > small { color: var(--soft); font-size: inherit; }
 .shared-members .skills { display: flex; gap: 3px; }
 .shared-members .picture { width: 34px; }
+.shared-members > li > span:first-child { flex: 1; }
+.shared-members button { display: inline-flex; align-items: center; gap: 4px; }
+.shared-members .worn { width: 100%; padding: 8px 0 4px; border-top: 0; }
 .rate { display: grid; gap: 4px; padding: 6px 12px 10px; }
 .rate-stars { display: flex; }
 .rate-stars button { min-height: 34px; padding: 0 4px; }
@@ -24,7 +27,8 @@
   .shared-one { grid-template-columns: minmax(0, 1fr); padding: 8px 0 30px; }
   .shared-one > .pane { border-radius: 0; }
   .shared-one > aside { grid-row: auto; grid-column: auto; }
-  .shared-members .skills { width: 100%; gap: 4px; }
+  .shared-members .skills { order: 1; width: 100%; gap: 4px; }
+  .shared-members .worn { order: 2; }
   .shared-members .picture { flex: 1; width: auto; }
   .rate-stars button { min-height: 44px; padding: 0 8px; }
 }
@@ -34,9 +38,19 @@
 .build-plays .picture { width: auto; }
 .build-plays ol { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 14px; }
 .build-plays li:not(:last-child)::after { content: ","; color: var(--soft); }
-.build-plays dl { display: grid; gap: 5px; font-size: 14px; }
-.build-plays dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
-.build-plays dt { color: var(--soft); }
-.build-plays dd { margin: 0; }
+
+.worn { display: grid; gap: 14px; padding: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.worn h3 { margin-bottom: 4px; font-size: 14px; }
+.worn :is(td, th) { padding: 4px 10px 4px 0; vertical-align: top; }
+.worn tbody th { color: var(--ink); }
+.worn tbody tr:last-child > * { border-bottom: 0; }
+.worn td.number { width: 30px; font-weight: 600; text-align: left; }
+.worn small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }
+.worn-numbers { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.worn-numbers dt { color: var(--soft); font-size: 13px; }
+.worn-numbers dd { margin: 0; font-size: 16px; font-weight: 600; }
+.worn-armor { table-layout: fixed; }
+.worn-armor th:first-child { width: 24%; }
+.worn-weapon + .worn-weapon { margin-top: 8px; }
 .list .skills { display: flex; gap: 3px; }
 .list .skills .picture { width: 30px; }

@@ -8,7 +8,7 @@ import type { Team } from "../build-editor/team";
 import { wordsOf, wrongWith } from "../contest/rules";
 import { candidates } from "../measured/known";
 import { shortOf } from "../measured/links";
-import { Members } from "../shared/one";
+import { Members } from "../shared/members";
 import { SmallMap, type Crowd } from "../site/board";
 import type { Outline } from "../site/data";
 import { keep, readKept } from "../site/kept";

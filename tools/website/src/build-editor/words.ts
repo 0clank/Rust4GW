@@ -1,9 +1,11 @@
 // What upgrades and consumables give, and what a member has, in short words.
 
-import type { Consumable, Given, Upgrade } from "./facts";
+import type { Consumable, Given, Upgrade, Weapon } from "./facts";
 import { capital } from "../site/words";
 import type { Game, Numbers } from "./numbers";
-import { PIECES, type Held, type Member, type Use } from "./team";
+import { PIECES, type Held, type Member, type Piece, type Use } from "./team";
+
+export const PIECE_NAMES: Record<Piece, string> = { head: "Head", chest: "Chest", hands: "Hands", legs: "Legs", feet: "Feet" };
 
 const signed = (points: number) => (points > 0 ? `+${points}` : `−${Math.abs(points)}`);
 
@@ -61,6 +63,18 @@ function wordsOf(given: Given): string {
     !halves && given.chance && `(${given.chance}% chance)`,
   ];
   return [words, ...more].filter(Boolean).join(" ");
+}
+
+/** What a weapon does without upgrades. */
+export function wordsOfWeapon(weapon: Weapon): string {
+  const words = [
+    weapon.damage && `${weapon.damage[0]} to ${weapon.damage[1]} damage`,
+    weapon.attackTime && `one attack in ${weapon.attackTime} s`,
+    weapon.armor && `+${weapon.armor} armor`,
+    weapon.energy && `+${weapon.energy} energy`,
+    weapon.fasterRecharge && `${weapon.fasterRecharge}% chance to halve the recharge of skills of its attribute`,
+  ];
+  return words.filter(Boolean).join(", ");
 }
 
 /** "wand and focus" */

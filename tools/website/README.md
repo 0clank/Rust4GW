@@ -90,7 +90,9 @@ Whoever reports one tells the admins, who can hide it. Shared ways are among the
 **Builds** are for one character: for the player at `/builds`, and for heroes at `/hero-builds` (`src/shared/builds.ts`). "Share this build" is in the
 menu beside each member of a team in the build editor. A hero build with a skill that only players can use is refused. Its page puts it on somebody of the
 team that is open in the build editor, or on a hero who then joins it: `/build-editor?build=k3x9mpq2a&on=24`, with the number of the hero, or `on=you`.
-"Choose a shared build" beside a member opens the list for this class. In notes, only links to the PvX wiki and the Guild Wars Wiki can be clicked.
+"Choose a shared build" beside a member opens the list for this class. Its page also has the details (`src/shared/worn.tsx`): health, energy and armor,
+what each attribute is made of, the insignia and the rune on each piece of armor, and all weapon sets with their upgrades. Wherever a team is shown,
+"Details" beside a member opens the same. In notes, only links to the PvX wiki and the Guild Wars Wiki can be clicked.
 
 ### What comes with the website
 

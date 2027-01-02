@@ -5,9 +5,8 @@ import type { Game } from "../build-editor/numbers";
 import type { Team } from "../build-editor/team";
 import { WatchButton } from "../cinema/watch";
 import { AddTo } from "../collections/add";
+import { Members } from "../shared/members";
 import { linkTo } from "../site/now";
-import { capital } from "../site/words";
-import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
 import type { Place, Placed } from "./leaderboard";
 import { openTested } from "./tested";
@@ -24,17 +23,7 @@ export function Opened({ of, game, place, note, children }: { of: Pick<Placed, "
   }, []);
   return (
     <div className="opened-team">
-      <ul className="shared-members">
-        {(team?.members ?? []).map((it, at) => (
-          <li key={at}>
-            <span>
-              <b>{it.name}</b>
-              <small>{[it.profession, it.secondary].filter((it) => it !== null).map(capital).join(" and ")}</small>
-            </span>
-            <SkillBar game={game} member={it} />
-          </li>
-        ))}
-      </ul>
+      <Members game={game} members={team?.members ?? []} />
       {failed && <p className="wrong">{failed}</p>}
       {team && (
         <div className="row">

@@ -6,7 +6,7 @@ import { capital } from "../site/words";
 import { weakness, withUses } from "./rules";
 import { MOST_SETS, PIECES, USES, withSet, type Held, type Member, type Piece, type Team } from "./team";
 import { Choose, hint, Icon, SkillCard, SkillPicture, SumCard } from "./ui";
-import { wordsOfSet, wordsOfUpgrade, WORDS_OF_USE } from "./words";
+import { PIECE_NAMES, wordsOfSet, wordsOfUpgrade, wordsOfWeapon, WORDS_OF_USE } from "./words";
 
 interface Props {
   game: Game;
@@ -71,8 +71,6 @@ export function Attributes({ game, member, numbers, change }: Props) {
     </>
   );
 }
-
-const PIECE_NAMES: Record<Piece, string> = { head: "Head", chest: "Chest", hands: "Hands", legs: "Legs", feet: "Feet" };
 
 const byName = (a: Upgrade, b: Upgrade) => a.name.localeCompare(b.name);
 const asChoice = (upgrade: Upgrade) => {
@@ -169,18 +167,6 @@ const SLOTS: { kind: UpgradeKind; at: "prefix" | "suffix" | "inscription" | "inh
   { kind: "inscriptions", at: "inscription", none: "No inscription", label: "Inscription" },
   { kind: "inherent", at: "inherent", none: "Nothing built in", label: "Built in" },
 ];
-
-/** What a weapon does without upgrades. */
-function wordsOfWeapon(weapon: Weapon): string {
-  const words = [
-    weapon.damage && `${weapon.damage[0]} to ${weapon.damage[1]} damage`,
-    weapon.attackTime && `one attack in ${weapon.attackTime} s`,
-    weapon.armor && `+${weapon.armor} armor`,
-    weapon.energy && `+${weapon.energy} energy`,
-    weapon.fasterRecharge && `${weapon.fasterRecharge}% chance to halve the recharge of skills of its attribute`,
-  ];
-  return words.filter(Boolean).join(", ");
-}
 
 function InHand(props: Props & { label: string; held: Held | null; weapons: Weapon[]; put: (held: Held | null) => void }) {
   const { game, member, numbers, label, held, weapons, put } = props;

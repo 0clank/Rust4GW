@@ -5,9 +5,9 @@ import { readTeam, type Team } from "../build-editor/team";
 import type { Game } from "../build-editor/numbers";
 import { linkToFilm } from "../cinema/link";
 import { Classes } from "../measured/maps";
+import { Members } from "../shared/members";
 import { Sign } from "../site/ui";
-import { capital, whyOf } from "../site/words";
-import { Bar as SkillBar } from "../team-finder/choose";
+import { whyOf } from "../site/words";
 import { OpenButton } from "../team-finder/open";
 import { askFinalist } from "./calls";
 import { contestOf, firstPairs, linkToRace, scoreOf, type Duel, type Finalist, type Tournament } from "./tournament";
@@ -149,17 +149,7 @@ function OpenedTeam({ game, shown, of, close }: { game: Game; shown: Tournament;
           <Sign of="close" size={13} />
         </button>
       </div>
-      <ul className="shared-members">
-        {(team?.members ?? []).map((it, at) => (
-          <li key={at}>
-            <span>
-              <b>{it.name}</b>
-              <small>{[it.profession, it.secondary].filter((it) => it !== null).map(capital).join(" and ")}</small>
-            </span>
-            <SkillBar game={game} member={it} />
-          </li>
-        ))}
-      </ul>
+      <Members game={game} members={team?.members ?? []} />
       {failed && <p className="wrong">{failed}</p>}
       {team && (
         <div className="row">

@@ -49,7 +49,7 @@
 .team-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .team-head .classes { display: grid; grid-template-columns: repeat(10, 34px); gap: 4px; }
 .beginner-team .shared-members { margin: 0 -14px; border-bottom: 1px solid var(--line); }
-.beginner-team .shared-members li { padding-inline: 14px; }
+.beginner-team .shared-members > li { padding-inline: 14px; }
 .beginner-team details { margin: 0 -14px; border-top: 1px solid var(--line); }
 .beginner-team summary { padding: 10px 14px; cursor: pointer; }
 .beginner-team summary:hover { background: #2f293c; }

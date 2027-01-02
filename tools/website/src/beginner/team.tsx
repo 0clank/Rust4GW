@@ -1,7 +1,7 @@
 // A team for beginners below the steps of a stage: who is in it, how it did in the simulation, and what one has to buy for it.
 
 import { useState } from "react";
-import { Members } from "../shared/one";
+import { Members } from "../shared/members";
 import { slugOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";

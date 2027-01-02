@@ -1,6 +1,8 @@
 .shared-one.is-route { grid-template-columns: minmax(0, 680px) minmax(0, 330px); }
 .is-route > aside > section > h2 { padding: 10px 12px 6px; font-size: 14px; }
 .is-route .shared-members { border-top: 0; }
+.is-route .shared-members .skills { order: 1; width: 100%; }
+.is-route .shared-members .worn { order: 2; }
 .is-route .head .quiet { display: inline-flex; align-items: center; gap: 6px; }
 
 .route-turn { display: flex; gap: 10px; margin: 0 12px 12px; padding: 10px 12px; background: var(--raised); border-left: 3px solid var(--gold); border-radius: 3px; max-width: 70ch; }

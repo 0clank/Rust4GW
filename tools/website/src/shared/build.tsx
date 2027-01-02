@@ -6,7 +6,7 @@ import type { Game } from "../build-editor/numbers";
 import { templateOf } from "../build-editor/rules";
 import { lastTeam } from "../build-editor/store";
 import { newTeam, type Member, type Team } from "../build-editor/team";
-import { armorOf, professionsOf, ranksOf, wordsOfSet } from "../build-editor/words";
+import { professionsOf } from "../build-editor/words";
 import { linkTo } from "../site/now";
 import { capital, count } from "../site/words";
 import { Bar as SkillBar } from "../team-finder/choose";
@@ -15,6 +15,7 @@ import { dayOf, Stars } from "./list";
 import { Notes } from "./notes";
 import { Judge, readGame } from "./one";
 import type { BuildKind, SharedOne } from "./shared";
+import { Worn } from "./worn";
 
 export function BuildPage({ one: first, kind }: { one: SharedOne; kind: BuildKind }) {
   const [one, setOne] = useState(first);
@@ -25,6 +26,7 @@ export function BuildPage({ one: first, kind }: { one: SharedOne; kind: BuildKin
     void act(async () => setGame(await readGame()));
   }, []);
   const build = game && readBuild(game, one.content, kind);
+  const member = game && build && shownAs(game, build.member, kind);
   return (
     <main className="shared-one">
       <section className="pane">
@@ -39,9 +41,10 @@ export function BuildPage({ one: first, kind }: { one: SharedOne; kind: BuildKin
           {count(one.copies, "time")}.
         </p>
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
-        {game && build && <Plays game={game} kind={kind} build={build} />}
+        {game && member && <Plays game={game} member={member} />}
         {one.note && <Notes text={one.note} />}
         {build && build.notes !== "" && build.notes !== one.note && <Notes text={build.notes} isQuiet />}
+        {game && member && <Worn game={game} member={member} />}
       </section>
       <aside className="pane">
         {wrong && <p className="wrong about">{wrong}</p>}
@@ -55,14 +58,7 @@ export function BuildPage({ one: first, kind }: { one: SharedOne; kind: BuildKin
 /** As a hero wears it: the headgear goes by other rules there. */
 const shownAs = (game: Game, member: Member, kind: BuildKind): Member => ({ ...member, hero: kind === "hero" ? (game.facts.heroes.find((it) => canPlay(it, member))?.id ?? null) : null });
 
-function Plays({ game, kind, build }: { game: Game; kind: BuildKind; build: Build }) {
-  const member = shownAs(game, build.member, kind);
-  const has = [
-    ["Attributes", ranksOf(member, game.numbers(newTeam(game.basics), member))],
-    ["Armor", armorOf(game, member)],
-    ["Weapon", member.main || member.off ? capital(wordsOfSet(member)) : ""],
-    ["Other weapons", member.otherSets.map(wordsOfSet).join(", ")],
-  ].filter(([, it]) => it !== "");
+function Plays({ game, member }: { game: Game; member: Member }) {
   return (
     <div className="build-plays">
       <SkillBar game={game} member={member} />
@@ -73,14 +69,6 @@ function Plays({ game, kind, build }: { game: Game; kind: BuildKind; build: Buil
           </li>
         ))}
       </ol>
-      <dl>
-        {has.map(([name, it]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{it}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }
