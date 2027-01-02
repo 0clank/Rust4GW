@@ -1,6 +1,7 @@
 //! What happens before the first action of a bot: the same for JSON bots and for scripts.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -27,6 +28,36 @@ use crate::{inventory, loot, skill_rules};
 
 /// Where recordings show foes in hard mode, one place for each foe.
 pub type KnownFoes = BTreeMap<MapId, Vec<Position>>;
+
+type PlayScript = dyn Fn(&Path, &Choices, &Session) -> Result<()> + Send + Sync;
+
+/// Plays a bot file that names a script, and tells the session what it says. Given by the program, as this crate knows no scripts.
+#[derive(Clone)]
+pub struct ScriptPlayer(Arc<PlayScript>);
+
+impl ScriptPlayer {
+    pub fn new(
+        play: impl Fn(&Path, &Choices, &Session) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(play))
+    }
+
+    pub fn play(&self, file: &Path, choices: &Choices, session: &Session) -> Result<()> {
+        (self.0)(file, choices, session)
+    }
+}
+
+impl fmt::Debug for ScriptPlayer {
+    fn fmt(&self, to: &mut fmt::Formatter) -> fmt::Result {
+        to.write_str("ScriptPlayer")
+    }
+}
+
+impl PartialEq for ScriptPlayer {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
 
 /// What the user has chosen and a bot file leaves open.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +93,8 @@ pub struct Choices {
     pub known_foes: Arc<KnownFoes>,
     /// The variant of the bot to play. `None`: the bot as it is.
     pub variant: Option<String>,
+    /// For a bot that plays other bots. `None`: it can play only those without a script.
+    pub scripts: Option<ScriptPlayer>,
 }
 
 /// The consumables that the user permits. All are off at first, as in the original.
@@ -129,6 +162,7 @@ impl Choices {
             skill_rules: None,
             known_foes: Arc::default(),
             variant: None,
+            scripts: None,
         }
     }
 

@@ -140,8 +140,23 @@ pub struct Zaishen {
     pub other_town: Option<MapId>,
     /// A folder with the bots of the missions, or with folders that have them. They are found by their names.
     pub missions: PathBuf,
-    /// The bot that clears the area in which the player is.
+    /// The bot that clears the area in which the player is. It also hunts the bosses in such areas.
     pub vanquish: PathBuf,
+    /// Bots for the bosses elsewhere. If there are several for one of them, the first one that the character can play counts.
+    pub bounties: Vec<BountyBot>,
+    /// The ones that use up a Passage Scroll are played too.
+    pub scrolls: bool,
+}
+
+/// A bot that kills the boss of a bounty.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BountyBot {
+    /// As the wiki has it.
+    pub name: String,
+    pub bot: PathBuf,
+    pub variant: Option<String>,
+    /// The Passage Scroll that each run uses up.
+    pub scroll: Option<ModelId>,
 }
 
 /// Missions are listed in this order.
@@ -525,6 +540,15 @@ pub enum ActionKind {
         /// See all of it, from near, even if no foe seems to be left.
         whole_map: bool,
     },
+    /// Go to a boss and kill it, and all foes around it.
+    Hunt {
+        /// It is over as soon as this one is done. Has to be in the log.
+        quest: QuestId,
+        /// The name of the boss, as the game or the quest has it.
+        boss: Option<String>,
+        /// Where it can be. Empty: the whole area is searched.
+        at: Vec<Position>,
+    },
     /// Start the mission of the outpost, as its button does.
     EnterMission {
         /// Where it is played. Can have the ID of the outpost.
@@ -643,6 +667,7 @@ impl ActionKind {
             Self::KegBoss { .. } => "keg_boss",
             Self::Clear { .. } => "clear",
             Self::Sweep { .. } => "sweep",
+            Self::Hunt { .. } => "hunt",
             Self::EnterMission { .. } => "enter_mission",
             Self::Mission { .. } => "mission",
             Self::Blessing { .. } => "blessing",

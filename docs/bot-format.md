@@ -183,9 +183,11 @@ Missions are in the list even if no bot plays them yet. They have this instead, 
 
 | Field of `zaishen` | Needed | Meaning |
 |---|---|---|
-| `quests` | no | Which are played: `"mission"`, `"vanquish"` or both. Default: both. The mission always comes first |
+| `quests` | no | Which are played: `"mission"`, `"bounty"` and `"vanquish"`. Default: all. They are always played in this order |
 | `missions` | yes | Folder with the bots of the missions, seen from that of the file. They are found by their `name`, which has to be that of the quest |
-| `vanquish` | yes | The bot that clears an area. It has to start `"here"` and to have `actions`. It gets the way from an outpost, hard mode and the team of the user |
+| `vanquish` | yes | The bot that clears an area. It has to start `"here"` and to have `actions`. It gets the way from an outpost, hard mode and the team of the user. For a bounty in such an area it gets [`hunt`](#hunt) instead of its actions, and the mode of the user |
+| `bounties` | no | Bots for bosses in dungeons and elite areas: `[{"name": "Khabuus", "bot": "../missions/froggy.json"}]`. `name` is that of the bounty in the wiki. `variant` is the variant of the bot. `scroll` is the item that the way in uses up, such as `"FOW_SCROLL"`. If there are several for one bounty, the first one that the character can play counts |
+| `scrolls` | no | `true`: bounties with a `scroll` are played too. Default: `false` |
 | `other_town` | no | A second town with the signs and with Zehnchu, if the character cannot travel to `start` or if they are not found there |
 
 `start` is the town with the signs. Which quest there is on which day is in `crates/gw-data/src/zaishen.txt`. Of each bot, everything else counts
@@ -210,6 +212,7 @@ New:
 | `walk_to` | Walk to another map, through all that lie between, see below. Also for campaign steps | `map` |
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
 | `sweep` | Search the whole map without a list of points, see below | `hunt`, `whole_map` |
+| `hunt` | Go to a boss and kill it, see below | `quest`, `boss`, `at` |
 | `enter_mission` | Press "Enter Mission" in the outpost of a mission, and wait until it begins | `map`, `timeout` |
 | `mission` | Play a mission by its goals, see below | `goals`, `map`, `timeout` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
@@ -314,6 +317,23 @@ through all ground that it has not seen, and plans again after each fight, until
 - Ground that cannot be reached is tried again twice and then left. That is no failure.
 - After a wipe it waits for the shrine and goes on. It fails if that takes more than two minutes, and at the sixth wipe.
 - It fails after three hours, or five with `whole_map`, or when `max_duration` of the bot is over.
+
+It is not for campaign steps.
+
+### `hunt`
+
+```json
+{"do": "hunt", "quest": "QUEST_ROTSCALE_ZAISHEN", "boss": "Rotscale", "at": [[14016, 1152]]}
+```
+
+The bot goes to the points of `at`, one after the other, and fights only who comes close on the way. Once it is there, or once the compass
+shows a boss with the name `boss`, it goes to all foes and through the whole area like `sweep`. It is over as soon as the log shows that
+`quest` is done. Then the bot still fights those who are close, and picks up what the boss has dropped.
+
+- Only `quest` is needed. It has to be in the log already. Without `at`, the whole area is searched from the beginning.
+- `boss` can be shorter than the name of the boss, such as "Verata" for Verata the Necromancer, or name two, such as "Harn and Maxine
+  Coldstone". It is the English name: in another language the bot only goes by the points.
+- It fails if the whole area was searched and the quest is not done. That is not tried again.
 
 It is not for campaign steps.
 

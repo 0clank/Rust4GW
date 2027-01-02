@@ -1,13 +1,19 @@
-# The Zaishen missions and Zaishen vanquishes in the order in which they come, one each day, and then from the beginning again:
-# https://wiki.guildwars.com/wiki/Zaishen_Mission/cycles and https://wiki.guildwars.com/wiki/Zaishen_Vanquish/cycles
-# zaishen.rs has the day of the first one. tools/website/src/today/rotation.ts has the same order, and the bounties.
-# Between tabs: mission or vanquish, the number of the quest in the game, the map that has to be vanquished, and the name in the wiki.
-# - is for what is not known, or for the map of a mission, which its bot knows.
+# The Zaishen missions, bounties and vanquishes in the order in which they come, one each day, and then from the beginning again:
+# https://wiki.guildwars.com/wiki/Zaishen_Mission/cycles, https://wiki.guildwars.com/wiki/Zaishen_Bounty/cycles and
+# https://wiki.guildwars.com/wiki/Zaishen_Vanquish/cycles
+# zaishen.rs has the day of the first one. tools/website/src/today/rotation.ts has the same order.
+# Between tabs: mission, bounty or vanquish, the number of the quest in the game, the map that has to be vanquished or where the boss
+# is, and the name in the wiki. For a boss also the places where it can be, if they are known.
+# - is for what is not known, for the map of a mission, which its bot knows, and for a boss in a dungeon or in an elite area.
 # The numbers of the quests were found by their names in generated/quests.rs, and those of the maps in generated/maps.rs. Tangle Root
 # is written TALUS_ROOT there: the numbers of all vanquishes follow each other in this order, and 1302 is its place.
 # Talmark Wilderness is there twice, 17 and 837. Characters who have finished Prophecies or the Eye of the North come to 837, the
 # one of the War in Kryta: https://wiki.guildwars.com/wiki/Talmark_Wilderness. It is 837 here, because connections.txt has no exit to
 # 17. Hard mode is unlocked for the whole account, so a character who has finished neither can still come to 17.
+# The maps of the bosses are those of their quests in the wiki. Their places were recorded in Cantha (spawn in world.db). The others were
+# worked out from the maps of the wiki (boss_spawn_point in world.db, and map_place in ground.db for the way to X and Y). Where both are
+# known, and the boss does not walk around, they are up to 3,100 apart. Nothing is known about the places in the Undercity, which is
+# not on the map of Cantha, and about that of Verata.
 mission	953	-	Augury Rock
 mission	989	-	Grand Court of Sebelkeh
 mission	955	-	Ice Caves of Sorrow
@@ -77,6 +83,72 @@ mission	990	-	Jennur's Horde
 mission	970	-	Gyala Hatchery
 mission	996	-	Abaddon's Gate
 mission	941	-	The Frost Gate
+bounty	1038	443	Droajam, Mage of the Sands	-25728,2400
+bounty	1027	265	Royen Beastkeeper	4963,-306
+bounty	1059	-	Eldritch Ettin
+bounty	1081	-	Vengeful Aatxe
+bounty	1068	-	Fronis Irontoe
+bounty	1025	-	Urgoz
+bounty	1080	548	Fenrir	-2400,-10560
+bounty	1064	-	Selvetarm
+bounty	1031	144	Mohby Windbeak	-5903,-3227
+bounty	1083	-	Charged Blackness
+bounty	1017	60	Rotscale	14016,1152
+bounty	1056	-	Zoldark the Unholy
+bounty	1040	399	Korshek the Immolated	-1152,-6528
+bounty	1079	513	Myish, Lady of the Lake	-96,-9312
+bounty	1053	-	Frostmaw the Kinslayer
+bounty	1028	227	Kunvie Firewing	-3640,4897
+bounty	1058	-	Z'him Monns
+bounty	1047	-	The Greater Darkness
+bounty	1061	-	TPS Regulator Golem
+bounty	1055	-	Plague of Destruction
+bounty	1020	-	The Darknesses
+bounty	1041	369	Admiral Kantoh	16128,14400
+bounty	1077	651	Borrguus Blisterbark	14112,-9696
+bounty	1063	-	Forgewight
+bounty	1035	241	Baubao Wavewrath
+bounty	1075	501	Joffs the Mitigator	-3072,-5472
+bounty	1049	-	Rragar Maneater
+bounty	1026	241	Chung, the Attuned
+bounty	1044	-	Lord Jadoth
+bounty	1072	-	Nulfastu, Earthbound
+bounty	1019	-	The Iron Forgeman
+bounty	1070	-	Magmus
+bounty	1076	558	Mobrin, Lord of the Marsh	2496,-12192
+bounty	1036	406	Jarimiya the Unmerciful	-7104,-13248
+bounty	1067	-	Duncan the Black
+bounty	1034	269	Quansong Spiritspeak	1172,9796
+bounty	1045	-	The Stygian Underlords
+bounty	1078	651	Fozzy Yeoryios	6912,-11904
+bounty	1043	-	The Black Beast of Arrgh
+bounty	1062	-	Arachni
+bounty	1082	-	The Four Horsemen
+bounty	1054	-	Remnant of Antiquities
+bounty	1030	205	Arbor Earthcall	4840,845
+bounty	1051	-	Prismatic Ooze
+bounty	1086	-	Lord Khobay
+bounty	1039	448	Jedeh the Mighty	-14016,384
+bounty	1032	198	Ssuns, Blessed of Dwayna	16334,-7074
+bounty	1065	-	Justiciar Thommis
+bounty	1022	121	Harn and Maxine Coldstone	24192,2592 25824,2592
+bounty	1074	572	Pywatt the Swift	-21504,-4128
+bounty	1060	-	Fendi Nin
+bounty	1029	210	Mungri Magicbox	4360,10017
+bounty	1085	-	Priest of Menzies
+bounty	1048	-	Ilsundur, Lord of Fire
+bounty	1021	113	Kepkhet Marrowfeast	12768,-12384
+bounty	1037	375	Commander Wahli	-14880,-18432
+bounty	1024	-	Kanaxai
+bounty	1057	-	Khabuus
+bounty	1071	647	Molotov Rocktail	-6912,-3744
+bounty	1046	-	The Stygian Lords
+bounty	1084	-	Dragon Lich
+bounty	1052	-	Havok Soulwail
+bounty	1033	31	Ghial the Bone Dancer	4119,15072
+bounty	1050	-	Murakai, Lady of the Night
+bounty	1066	-	Rand Stormweaver
+bounty	1016	64	Verata
 vanquish	1232	196	Jaya Bluffs
 vanquish	1233	395	Holdings of Chokhin
 vanquish	1234	499	Ice Cliff Chasms

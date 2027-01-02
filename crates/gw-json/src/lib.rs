@@ -38,7 +38,7 @@ pub use own_team::OwnTeam;
 pub use play::party::Places;
 pub use play::{JsonBot, step_name};
 pub use progress::{Progress, ProgressFile};
-pub use setup::{Allowed, Choices, Setup};
+pub use setup::{Allowed, Choices, ScriptPlayer, Setup};
 pub use zaishen::ZaishenBot;
 
 /// What plays the bot in a file, or everything in it that this version cannot play.

@@ -17,6 +17,12 @@ use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
 use crate::setup::{KnownFoes, keep_up, keep_up_always};
 
+pub(crate) fn has_left() -> Error {
+    let why =
+        "the player was not on the map any more, or came to it again, before the search was over";
+    Error::Failed(why.into())
+}
+
 /// Where a run is, and what it has found out about the map.
 pub(crate) struct Stage<'a> {
     pub session: &'a Session<'a>,
@@ -138,8 +144,13 @@ impl<'a> Stage<'a> {
         Ok(walker)
     }
 
-    /// Searches the whole map, and uses consumables on the way.
-    pub fn sweep(&mut self, sweep: Sweep, fight: &Fight) -> Result<Ended> {
+    /// Searches the whole map, or until `until` says yes, and uses consumables on the way.
+    pub fn sweep(
+        &mut self,
+        sweep: Sweep,
+        fight: &Fight,
+        until: Option<&dyn Fn() -> bool>,
+    ) -> Result<Ended> {
         let session = self.session;
         let sweep = Sweep {
             timeout: self.at_most(sweep.timeout),
@@ -150,11 +161,11 @@ impl<'a> Stage<'a> {
             return Err(Error::NotLoaded);
         };
         let consumables = &mut self.consumables;
-        let ended = walker.sweep(session, &sweep, &mut || keep_up(consumables, session))?;
+        let between = &mut || keep_up(consumables, session);
+        let ended = walker.sweep_until(session, &sweep, &[], between, until)?;
         // A step of the campaign can end the map itself
         if ended == Ended::MapChanged && self.step.is_none() {
-            let why = "the player was not on the map any more, or came to it again, before the search was over";
-            return Err(Error::Failed(why.into()));
+            return Err(has_left());
         }
         Ok(ended)
     }

@@ -6,6 +6,7 @@
 mod action;
 mod farm;
 mod growing;
+mod hunt;
 mod marker;
 pub(crate) mod party;
 pub(crate) mod stage;
@@ -301,7 +302,7 @@ impl<'a> Run<'a> {
             // A search has waited for that itself, and its end is the end
             let has_waited = matches!(
                 action.kind,
-                ActionKind::Sweep { .. } | ActionKind::Mission { .. }
+                ActionKind::Sweep { .. } | ActionKind::Hunt { .. } | ActionKind::Mission { .. }
             );
             if self.stage.loaded_map()? == before && error.is_some() && !has_waited {
                 let is_wiped = error == Some(Error::PartyWiped);

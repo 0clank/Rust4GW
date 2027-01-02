@@ -3,18 +3,34 @@
 	"version": 1,
 	"name": "Zaishen Bot",
 	"category": "Auto",
-	"description": "Plays today's Zaishen mission and Zaishen vanquish. The bot takes the quests from the two signs in Embark Beach, or in the Great Temple of Balthazar if you cannot travel to Embark Beach yet, plays them with the bots that are there already, and hands them in to Zehnchu. New quests come every day at 16:00 UTC.\n\nThe mission is played by its bot from the category Missions, in the mode that you have set. For the vanquish, the bot goes to an outpost that you have unlocked, walks to the area in hard mode and clears it like Auto Vanquish. Your teams for 4, 6 and 8 are used.\n\nIf no bot can play a quest of the day, the log says so, and the quest is not taken. That is so for missions without a bot, for outposts that you have not unlocked, and for the few areas to which the bot knows no way. If you take the quest for such an area and go there yourself in hard mode, you can start this bot there, and it does the rest.\n\nOnly today's quests are handed in, so finished ones of other days stay in your log. Zaishen bounties are not played.",
-	"duration": 90,
+	"description": "Plays today's Zaishen mission, Zaishen bounty and Zaishen vanquish. The bot takes the quests from the three signs in Embark Beach, or in the Great Temple of Balthazar if you cannot travel to Embark Beach yet, plays them with the bots that are there already, and hands them in to Zehnchu. New quests come every day at 16:00 UTC.\n\nThe mission is played by its bot from the category Missions, in the mode that you have set. For the vanquish, the bot goes to an outpost that you have unlocked, walks to the area in hard mode and clears it like Auto Vanquish. Your teams for 4, 6 and 8 are used.\n\nFor a bounty whose boss is in a normal area, the bot goes there in the mode that you have set, first to the place where the boss should be, and then through the whole area until the quest is done. That works for 26 of the 66 bounties. Four more are played by the bots Voltaic, Froggy, Shards of Orr and Kilroy, which need what their descriptions say. Lord Khobay, the Dragon Lich and the Priest of Menzies in the Fissure of Woe and Charged Blackness in the Underworld are only played with the variant \"Also with a Passage Scroll\": EACH RUN THERE USES UP ONE Passage Scroll, out of your bags or your storage chest.\n\nIf no bot can play a quest of the day, the log says so, and the quest is not taken. That is so for missions without a bot, for bosses in the other dungeons and elite areas, for outposts that you have not unlocked, and for the few areas to which the bot knows no way. If you take the quest for such an area and go there yourself, for a vanquish in hard mode, you can start this bot there, and it does the rest.\n\nOnly today's quests are handed in, so finished ones of other days stay in your log.",
+	"duration": 120,
 	"start": "EMBARK_BEACH",
 	"record": true,
 	"zaishen": {
-		"quests": ["mission", "vanquish"],
+		"quests": ["mission", "bounty", "vanquish"],
 		"other_town": "GREAT_TEMPLE_OF_BALTHAZAR",
 		"missions": "../missions",
-		"vanquish": "auto_vanquish.json"
+		"vanquish": "auto_vanquish.json",
+		"bounties": [
+			{"name": "Justiciar Thommis", "bot": "../missions/voltaic.json"},
+			{"name": "Khabuus", "bot": "../missions/froggy.json"},
+			{"name": "Fendi Nin", "bot": "../missions/soo.json"},
+			{"name": "Fronis Irontoe", "bot": "../missions/kilroy.json"},
+			{"name": "Lord Khobay", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll"},
+			{"name": "Lord Khobay", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll, from the Temple of the Ages"},
+			{"name": "Dragon Lich", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll"},
+			{"name": "Dragon Lich", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll, from the Temple of the Ages"},
+			{"name": "Priest of Menzies", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll"},
+			{"name": "Priest of Menzies", "bot": "../missions/fow.json", "scroll": "FOW_SCROLL", "variant": "With a scroll, from the Temple of the Ages"},
+			{"name": "Charged Blackness", "bot": "../missions/underworld.json", "scroll": "UW_SCROLL", "variant": "With a scroll"},
+			{"name": "Charged Blackness", "bot": "../missions/underworld.json", "scroll": "UW_SCROLL", "variant": "With a scroll, from the Chantry of Secrets"}
+		]
 	},
 	"variants": [
 		{"name": "Only the mission", "duration": 30, "zaishen": {"quests": ["mission"]}},
-		{"name": "Only the vanquish", "duration": 60, "zaishen": {"quests": ["vanquish"]}}
+		{"name": "Only the bounty", "duration": 30, "zaishen": {"quests": ["bounty"]}},
+		{"name": "Only the vanquish", "duration": 60, "zaishen": {"quests": ["vanquish"]}},
+		{"name": "Also with a Passage Scroll", "zaishen": {"scrolls": true}}
 	]
 }

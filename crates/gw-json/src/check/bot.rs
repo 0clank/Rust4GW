@@ -4,14 +4,14 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use gw_core::{MapId, ModelId, Profession, SkillSlot};
-use gw_data::{Hero, ITEMS, TITLES, TitleId, ZaishenKind, heroes};
+use gw_data::{Hero, ITEMS, TITLES, TitleId, ZaishenKind, heroes, zaishen};
 use serde_json::{Map, Value};
 
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
-    Action, ActionKind, Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission,
-    Play, Player, Story, StoryCampaign, Team, Variant, Zaishen,
+    Action, ActionKind, Bot, BountyBot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup,
+    Permission, Play, Player, Story, StoryCampaign, Team, Variant, Zaishen,
 };
 use crate::mistake::field;
 use crate::template;
@@ -225,8 +225,12 @@ impl Reader<'_> {
         let other_town = self.maybe(&mut fields, "other_town", Self::map);
         let missions = self.need(&mut fields, "missions", Self::bot_folder);
         let vanquish = self.need(&mut fields, "vanquish", Self::bot_file);
+        let bounties = self.maybe(&mut fields, "bounties", |r, node| {
+            r.some(node, Self::bounty_bot)
+        });
+        let scrolls = self.maybe(&mut fields, "scrolls", Self::flag);
         self.finish(fields);
-        // Each once, and the mission first: it is the shorter one
+        // Each once, and the vanquish last: it takes longest
         let quests = quests.unwrap_or(ZaishenKind::ALL.to_vec());
         let all = ZaishenKind::ALL.into_iter();
         Some(Zaishen {
@@ -234,6 +238,39 @@ impl Reader<'_> {
             other_town,
             missions: missions?,
             vanquish: vanquish?,
+            bounties: bounties.unwrap_or_default(),
+            scrolls: scrolls.unwrap_or(false),
+        })
+    }
+
+    fn bounty_bot(&mut self, node: Node) -> Option<BountyBot> {
+        let mut fields = self.object(node)?;
+        let name = self.need(&mut fields, "name", |r, node| {
+            let place = node.place.clone();
+            let name = r.text(node)?;
+            let is_known = zaishen::all(ZaishenKind::Bounty).any(|bounty| bounty.name == name);
+            if !is_known {
+                r.report(&place, format!("there is no Zaishen bounty {name:?}"));
+            }
+            is_known.then_some(name)
+        });
+        let bot = self.need(&mut fields, "bot", Self::bot_file);
+        let variant = self.maybe(&mut fields, "variant", Self::text);
+        let scroll = self.maybe(&mut fields, "scroll", |r, node| {
+            let place = node.place.clone();
+            let name = r.text(node)?;
+            let item = ITEMS.id(&name);
+            if item.is_none() {
+                r.report(&place, format!("there is no item {name:?}"));
+            }
+            item
+        });
+        self.finish(fields);
+        Some(BountyBot {
+            name: name?,
+            bot: bot?,
+            variant,
+            scroll,
         })
     }
 

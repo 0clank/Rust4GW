@@ -241,8 +241,11 @@ impl World {
         let unit = self.units.iter().find(|unit| unit.id() == agent);
         Ok(unit.and_then(|unit| match &unit.role {
             Role::Npc { name, .. } => name.clone(),
-            // Made up as well
-            Role::Foe { .. } => Some(format!("Foe {}", unit.agent.model)),
+            Role::Foe { .. } => {
+                let name = unit.names[0].as_deref().map(str::to_owned);
+                // Made up as well
+                Some(name.unwrap_or_else(|| format!("Foe {}", unit.agent.model)))
+            }
             Role::Summoned { .. } => unit.names[0].as_deref().map(str::to_owned),
             _ => None,
         }))

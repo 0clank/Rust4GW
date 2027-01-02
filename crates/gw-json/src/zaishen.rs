@@ -4,20 +4,23 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use gw_api::inventory::bags;
 use gw_api::npc::{NpcFilter, wait_for_dialog};
 use gw_api::quests::{QuestStep, find_quest, quest_of};
 use gw_api::travel::travel_to;
-use gw_core::{Answer, Error, Instance, MapId, QuestId, Result, Session};
+use gw_core::{Answer, BagIndex, Error, Instance, MapId, ModelId, QuestId, Result, Session};
 use gw_data::outposts::{self, Outpost};
 use gw_data::zaishen::{self, ZaishenKind, ZaishenQuest};
 use gw_engine::{Ended, Sweep, Talk, Talked};
 
 use crate::campaign::{play_with_tries, watch_dialogs};
-use crate::format::{Action, ActionKind, Bot, Content, Mode, PartySetup, Play, Team, Zaishen};
+use crate::format::{
+    Action, ActionKind, Bot, BountyBot, Content, Mode, PartySetup, Play, Team, Zaishen,
+};
 use crate::play::stage::{Stage, Supplies};
 use crate::play::talk::{find_named, named_in_sight};
 use crate::play::{JsonBot, map_name};
-use crate::setup::{Choices, Setup};
+use crate::setup::{Choices, ScriptPlayer, Setup};
 use crate::{File, Mistake, read_file};
 
 /// Gives the rewards, in both towns.
@@ -32,6 +35,7 @@ const MOST_IN_LOG: usize = 3;
 fn sign_of(kind: ZaishenKind) -> &'static str {
     match kind {
         ZaishenKind::Mission => "Zaishen Mission",
+        ZaishenKind::Bounty => "Zaishen Bounty",
         ZaishenKind::Vanquish => "Zaishen Vanquish",
     }
 }
@@ -60,6 +64,8 @@ pub struct ZaishenBot {
     missions: BTreeMap<String, File>,
     /// Clears the area in which the player is.
     vanquish: Bot,
+    /// Kill bosses. Several can be for the same one.
+    bounties: Vec<(BountyBot, File)>,
     /// The time when the file was read, which is just before the run.
     read_at: SystemTime,
 }
@@ -83,6 +89,10 @@ impl ZaishenBot {
             let reason = "has to be a bot with actions that starts \"here\"";
             return Err(vec![file.mistake("zaishen.vanquish", reason)]);
         }
+        let bounties = zaishen.bounties.iter().filter_map(|bounty| {
+            let file = read_file(&folder.join(&bounty.bot), file.read_at).ok()?;
+            Some((bounty.clone(), file))
+        });
         let towns = [Some(start), zaishen.other_town];
         Ok(Self {
             zaishen: zaishen.clone(),
@@ -95,6 +105,7 @@ impl ZaishenBot {
             },
             missions: missions_in(&folder.join(&zaishen.missions), file.read_at),
             vanquish: clears.clone(),
+            bounties: bounties.collect(),
             read_at: file.read_at,
         })
     }
@@ -144,11 +155,31 @@ enum Outcome {
     Failed(Error),
 }
 
+/// What plays a quest.
+enum Player {
+    Json(Box<JsonBot>),
+    /// A bot file that names a script.
+    Script {
+        file: PathBuf,
+        choices: Box<Choices>,
+        by: ScriptPlayer,
+    },
+}
+
+/// What plays a quest for this character, or why nothing can.
+type Found = std::result::Result<Player, String>;
+
+impl From<JsonBot> for Player {
+    fn from(bot: JsonBot) -> Self {
+        Self::Json(Box::new(bot))
+    }
+}
+
 /// One quest of the day.
 struct Task {
     quest: &'static ZaishenQuest,
     /// Nothing if it is left out, or if the user has played it.
-    bot: Option<JsonBot>,
+    bot: Option<Player>,
     /// Its bot got to the end in this run.
     is_played: bool,
     /// Nothing as long as something is left to do.
@@ -224,18 +255,18 @@ impl<'a> Run<'a> {
         Ok(task)
     }
 
-    /// What plays a quest for this character, or why nothing can.
-    fn bot_for(&self, quest: &ZaishenQuest) -> Result<std::result::Result<JsonBot, String>> {
+    fn bot_for(&self, quest: &ZaishenQuest) -> Result<Found> {
         if quest.id.is_none() {
             return Ok(Err("its number in the game is not known".into()));
         }
         match quest.kind {
             ZaishenKind::Mission => self.mission(quest),
+            ZaishenKind::Bounty => self.bounty(quest),
             ZaishenKind::Vanquish => self.vanquish(quest),
         }
     }
 
-    fn mission(&self, quest: &ZaishenQuest) -> Result<std::result::Result<JsonBot, String>> {
+    fn mission(&self, quest: &ZaishenQuest) -> Result<Found> {
         let file = self.bot.missions.get(quest.name);
         let bot = file.and_then(|file| JsonBot::new(file, self.bot.choices.clone()).ok());
         let Some(bot) = bot else {
@@ -247,21 +278,125 @@ impl<'a> Run<'a> {
             let why = "this character cannot travel to its outpost yet";
             return Ok(Err(why.into()));
         }
-        Ok(Ok(bot))
+        Ok(Ok(bot.into()))
     }
 
-    fn vanquish(&self, quest: &ZaishenQuest) -> Result<std::result::Result<JsonBot, String>> {
+    fn bounty(&self, quest: &ZaishenQuest) -> Result<Found> {
+        if quest.map.is_some() {
+            return self.in_area(quest, "", |outpost| {
+                let hunt = hunt_for(&self.bot.vanquish, quest);
+                with_way(&self.bot.vanquish, hunt, quest.map.zip(outpost), Mode::User)
+            });
+        }
+        let mut why =
+            "no bot goes to this boss yet, who is in a dungeon or an elite area".to_owned();
+        for (bounty, file) in &self.bot.bounties {
+            if bounty.name != quest.name {
+                continue;
+            }
+            match self.bounty_by(bounty, file)? {
+                Ok(bot) => return Ok(Ok(bot)),
+                Err(reason) => why = reason,
+            }
+        }
+        Ok(Err(why))
+    }
+
+    /// With a bot for this boss, if the character can play it.
+    fn bounty_by(&self, bounty: &BountyBot, file: &File) -> Result<Found> {
+        let choices = Choices {
+            variant: bounty.variant.clone(),
+            ..self.bot.choices.clone()
+        };
+        let Ok(bot) = file.bot(bounty.variant.as_deref()) else {
+            return Ok(Err("its bot cannot be played".into()));
+        };
+        if let Some(scroll) = bounty.scroll
+            && let Some(why) = self.why_no_scroll(scroll)?
+        {
+            return Ok(Err(why));
+        }
+        if let Some(start) = bot.start
+            && self.stage.has_unlocked(start)? == Some(false)
+        {
+            let why = format!("this character cannot travel to {} yet", map_name(start));
+            return Ok(Err(why));
+        }
+        // The quest would stay in the log if the character cannot play the bot
+        match Setup::new(bot, choices.clone()).check(self.session) {
+            Err(Error::Refused(why)) => return Ok(Err(why)),
+            result => result?,
+        }
+        if !matches!(bot.play, Play::Script(_)) {
+            let bot = JsonBot::new(file, choices).map(Player::from);
+            return Ok(bot.map_err(|_| "its bot cannot be played".into()));
+        }
+        Ok(match choices.scripts.clone() {
+            Some(by) => Ok(Player::Script {
+                file: file.path.clone(),
+                choices: Box::new(choices),
+                by,
+            }),
+            None => {
+                Err("its bot is written in Python, and the program for that is not there".into())
+            }
+        })
+    }
+
+    fn why_no_scroll(&self, scroll: ModelId) -> Result<Option<String>> {
+        if !self.bot.zaishen.scrolls {
+            let why =
+                "the way in uses up a Passage Scroll, which this variant of the bot does not do";
+            return Ok(Some(why.into()));
+        }
+        // Elsewhere the storage chest cannot be seen. Its bot looks again
+        if self.stage.loaded_map()?.instance != Instance::Outpost {
+            return Ok(None);
+        }
+        let places = BagIndex::carried().chain(BagIndex::storage());
+        let bags = bags(self.session, places)?;
+        let mut items = bags.iter().flat_map(|bag| &bag.items);
+        let has_one = items.any(|(_, item)| item.model == scroll);
+        let why = "the way in uses up a Passage Scroll, and there is none in the bags or in the storage chest";
+        Ok((!has_one).then(|| why.into()))
+    }
+
+    fn vanquish(&self, quest: &ZaishenQuest) -> Result<Found> {
+        self.in_area(quest, " in hard mode", |outpost| {
+            let clears = &self.bot.vanquish;
+            match (quest.map.zip(outpost), &clears.play) {
+                (Some(way), Play::Actions(actions)) => {
+                    with_way(clears, actions.clone(), Some(way), Mode::Hard)
+                }
+                _ => clears.clone(),
+            }
+        })
+    }
+
+    /// What plays a quest in an area outside of the towns. `bot` makes it for the outpost from where it goes there, or for somebody who is
+    /// there already. `how` is what the user has to mind who goes there alone.
+    fn in_area(
+        &self,
+        quest: &ZaishenQuest,
+        how: &str,
+        bot: impl Fn(Option<MapId>) -> Bot,
+    ) -> Result<Found> {
+        let bot = |outpost| {
+            let bot = JsonBot::of(&bot(outpost), self.bot.choices.clone());
+            bot.map(Player::from)
+                .ok_or_else(|| "no bot plays in an area".to_owned())
+        };
         let around = quest.map.map(outposts::around).unwrap_or_default();
         if around.is_empty() {
-            let is_there = self.is_in_hard_mode_at(quest.map)?;
-            return if is_there && self.in_log(quest)? == Some(false) {
-                let bot = JsonBot::of(&self.bot.vanquish, self.bot.choices.clone());
-                Ok(bot.ok_or_else(|| "no bot clears an area".into()))
-            } else {
-                let why = "the bot knows no way to this area. Take the quest and go there yourself in hard mode, and then \
-                    start this bot again: it does the rest";
-                Ok(Err(why.into()))
-            };
+            let is_there = self.is_at(quest.map, quest.kind == ZaishenKind::Vanquish)?;
+            if is_there && self.in_log(quest)? == Some(false) {
+                return Ok(bot(None));
+            }
+            let area = quest.map.map(map_name).unwrap_or_default();
+            return Ok(Err(format!(
+                "the bot knows no way to {area}. Take the quest and go there yourself{how}, and then start this bot again: \
+                 it does the rest"
+            )));
         }
         let mut open = Vec::new();
         for (exits, outpost) in around {
@@ -274,22 +409,20 @@ impl<'a> Run<'a> {
             *exits as f32 + missing as f32 * MISSING_MEMBER
         };
         open.sort_by(|a, b| cost(a).total_cmp(&cost(b)));
-        let (Some(area), Some((_, outpost))) = (quest.map, open.first()) else {
+        let Some((_, outpost)) = open.first() else {
             let why = "this character cannot travel to any outpost from which a way leads there";
             return Ok(Err(why.into()));
         };
-        let bot = vanquish_in(&self.bot.vanquish, area, outpost.id);
-        let bot = JsonBot::of(&bot, self.bot.choices.clone());
-        Ok(bot.ok_or_else(|| "no bot clears an area".into()))
+        Ok(bot(Some(outpost.id)))
     }
 
-    fn is_in_hard_mode_at(&self, area: Option<MapId>) -> Result<bool> {
+    fn is_at(&self, area: Option<MapId>, in_hard_mode: bool) -> Result<bool> {
         let map = self.stage.loaded_map()?;
         if Some(map.id) != area || map.instance != Instance::Explorable {
             return Ok(false);
         }
         let party = (self.stage).read("reading the party", || self.session.party())?;
-        Ok(party.hard_mode)
+        Ok(party.hard_mode || !in_hard_mode)
     }
 
     /// Whether this quest is in the log, and done there.
@@ -309,7 +442,11 @@ impl<'a> Run<'a> {
             }
             let name = name_of(task.quest);
             self.session.info(format!("Playing {name}"));
-            let result = play_with_tries(self.session, bot, || Ok(()));
+            let result = match bot {
+                Player::Json(bot) => play_with_tries(self.session, bot, || Ok(())),
+                // Only once: a dungeon takes an hour. The next run of this bot goes on with it
+                Player::Script { file, choices, by } => by.play(file, choices, self.session),
+            };
             self.stage.forget_map();
             match result {
                 Ok(()) => {
@@ -462,8 +599,8 @@ impl<'a> Run<'a> {
             .collect();
         Ok(if names.len() >= MOST_IN_LOG {
             format!(
-                "the log is full of Zaishen {}s, and there are no more until one is finished or abandoned: {}",
-                kind.name(),
+                "the log is full of quests from the sign \"{}\", and there are no more until one is finished or abandoned: {}",
+                sign_of(kind),
                 names.join(", ")
             )
         } else {
@@ -600,11 +737,41 @@ impl<'a> Run<'a> {
     }
 }
 
-/// The bot that clears an area, with the way there from an outpost.
-fn vanquish_in(clears: &Bot, area: MapId, outpost: MapId) -> Bot {
-    let Play::Actions(actions) = &clears.play else {
-        return clears.clone();
+/// Kills the boss of a bounty, and fights as the bot that clears an area.
+fn hunt_for(clears: &Bot, quest: &ZaishenQuest) -> Vec<Action> {
+    let hunt = quest.id.map(|id| Action {
+        note: None,
+        optional: false,
+        here: None,
+        marker: None,
+        fight: clears.fight,
+        kind: ActionKind::Hunt {
+            quest: id,
+            boss: Some(quest.name.to_owned()),
+            at: quest.places.clone(),
+        },
+    });
+    hunt.into_iter().collect()
+}
+
+/// A bot that does this in an area, and first goes there from an outpost. Without these two maps, it begins where the player is. Everything
+/// else is as in the bot that clears an area.
+fn with_way(
+    clears: &Bot,
+    mut actions: Vec<Action>,
+    way: Option<(MapId, MapId)>,
+    mode: Mode,
+) -> Bot {
+    let Some((area, outpost)) = way else {
+        return Bot {
+            play: Play::Actions(actions),
+            ..clears.clone()
+        };
     };
+    if let Some(first) = actions.first_mut() {
+        // A run that was stopped in there goes on
+        first.here = Some(area);
+    }
     let way = Action {
         note: None,
         optional: false,
@@ -613,15 +780,10 @@ fn vanquish_in(clears: &Bot, area: MapId, outpost: MapId) -> Bot {
         marker: None,
         kind: ActionKind::WalkTo { map: area },
     };
-    let mut actions = actions.clone();
-    if let Some(first) = actions.first_mut() {
-        // A run that was stopped in there goes on
-        first.here = Some(area);
-    }
     actions.insert(0, way);
     Bot {
         start: Some(outpost),
-        mode: Mode::Hard,
+        mode,
         party: PartySetup {
             team: Team::User,
             ..PartySetup::default()

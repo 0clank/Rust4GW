@@ -41,10 +41,11 @@ const COMMON: [&str; 22] = [
 ];
 /// About a character that grows up in a campaign.
 const ONLY_IN_STEPS: [&str; 3] = ["second_profession", "learn", "craft"];
-const ONLY_IN_BOTS: [&str; 20] = [
+const ONLY_IN_BOTS: [&str; 21] = [
     "clear",
     "defend",
     "sweep",
+    "hunt",
     "enter_mission",
     "mission",
     "blessing",
@@ -520,6 +521,16 @@ impl Reader<'_> {
                 hunt: self.maybe(fields, "hunt", Self::flag).unwrap_or(true),
                 whole_map: self.maybe(fields, "whole_map", Self::flag).unwrap_or(false),
             },
+            "hunt" => {
+                let quest = self.need(fields, "quest", Self::quest);
+                let boss = self.maybe(fields, "boss", Self::text);
+                let at = self.maybe(fields, "at", |r, node| r.some(node, Self::point));
+                ActionKind::Hunt {
+                    quest: quest?,
+                    boss,
+                    at: at.unwrap_or_default(),
+                }
+            }
             "enter_mission" => {
                 let map = self.need(fields, "map", Self::map);
                 let timeout = timeout(self, fields, 120);

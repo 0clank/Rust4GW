@@ -170,7 +170,10 @@ impl Stage<'_> {
                     (true, false) => Sweep::HUNT,
                     (false, _) => Sweep::EXPLORE,
                 };
-                return self.sweep(sweep, &action.fight);
+                return self.sweep(sweep, &action.fight, None);
+            }
+            ActionKind::Hunt { quest, boss, at } => {
+                return self.hunt(*quest, boss.as_deref(), at, &action.fight);
             }
             ActionKind::EnterMission { map, timeout } => {
                 enter_challenge(session, *map, self.at_most(*timeout))?;
