@@ -344,6 +344,7 @@ impl Entry {
             | Command::SalvageMaterials
             | Command::SellItem { .. }
             | Command::BuyItem { .. }
+            | Command::CraftItem { .. }
             | Command::AskPrice { .. }
             | Command::AcceptPrice(_) => super::trade::entry(command)?,
         })

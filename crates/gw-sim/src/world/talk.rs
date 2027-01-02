@@ -135,6 +135,7 @@ impl World {
         let opens = match shop {
             Shop::None => None,
             Shop::Merchant(wares) => Some((ShopKind::Merchant, wares.len())),
+            Shop::Crafter(crafts) => Some((ShopKind::Crafter, crafts.len())),
             Shop::Trader(wares) | Shop::MaterialTrader(wares) => {
                 Some((ShopKind::Trader, wares.len()))
             }

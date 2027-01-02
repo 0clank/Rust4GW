@@ -222,7 +222,7 @@ ljmp CommandReturn
 /// From AssemblerCreateSellItemCommand, AssemblerCreateBuyItemCommand, AssemblerCreateRequestQuoteCommand,
 /// AssemblerCreateRequestQuoteSellCommand, AssemblerCreateTraderBuyCommand, AssemblerCreateTraderSellCommand,
 /// AssemblerCreateSalvageCommand and AssemblerCreateTrader. Where the original gives only `[eax]`, here is `dword[eax]`,
-/// and all digits are capital letters.
+/// and all digits are capital letters. Only CommandCraftItem is not as it is there: see `craft`.
 const TRADE: &str = "
 CommandSellItem:
 push 0
@@ -349,6 +349,23 @@ mov ebx,dword[eax+C]
 push ebx
 call Salvage
 add esp,C
+ljmp CommandReturn
+CommandCraftItem:
+push 0
+lea ecx,dword[eax+8]
+push ecx
+push 1
+push 0
+mov edx,dword[eax+C]
+lea ecx,dword[eax+edx*4+10]
+push ecx
+lea ecx,dword[eax+10]
+push ecx
+push edx
+push dword[eax+4]
+push 3
+call Transaction
+add esp,24
 ljmp CommandReturn
 TraderProc:
 push eax
@@ -479,6 +496,7 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandTraderBuy"), trade.buy_from_trader);
     assert_eq!(address("CommandTraderSell"), trade.sell_to_trader);
     assert_eq!(address("CommandSalvage"), trade.salvage);
+    assert_eq!(address("CommandCraftItem"), trade.craft);
     assert_eq!(address("TraderProc"), trade.trader);
     assert_eq!(address("RenderingModProc"), hook.handlers.drawing);
 
@@ -555,7 +573,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, hero skills,
+    // The end of the hooks, two handlers for packets, the six others, then merchants, crafters, traders and salvage, hero skills,
     // missions, the status and messages to the windows
     let expected = [
         0x0045_6705,
@@ -569,6 +587,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_5000,
         0x0050_6000,
         0x0050_7000,
+        0x0050_8000,
         0x0050_8000,
         0x0050_8000,
         0x0050_8000,

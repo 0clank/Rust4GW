@@ -204,6 +204,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         buy_from_trader,
         sell_to_trader,
         salvage,
+        craft,
         trader,
     ] = trade;
     let trade = trade::Handlers {
@@ -214,6 +215,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         buy_from_trader: code.label_ip(&buy_from_trader)? as u32,
         sell_to_trader: code.label_ip(&sell_to_trader)? as u32,
         salvage: code.label_ip(&salvage)? as u32,
+        craft: code.label_ip(&craft)? as u32,
         trader: code.label_ip(&trader)? as u32,
     };
     let handlers = Handlers {

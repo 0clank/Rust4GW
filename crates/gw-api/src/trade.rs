@@ -20,7 +20,7 @@ const EFFECT_LIMIT: Duration = Duration::from_secs(2);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 
 /// Waits for something to change. False after the time limit.
-fn comes_true(
+pub(crate) fn comes_true(
     session: &Session,
     what: &str,
     mut is_done: impl FnMut() -> Result<bool>,
@@ -33,7 +33,7 @@ fn comes_true(
     }
 }
 
-fn carried_gold(session: &Session) -> Result<u32> {
+pub(crate) fn carried_gold(session: &Session) -> Result<u32> {
     Ok(read_patiently(session, || session.gold())?.carried)
 }
 
@@ -133,6 +133,20 @@ pub fn ask_for_prices(session: &Session, npc: AgentId, before: u32) -> Result<bo
         };
     }
     Ok(true)
+}
+
+/// What the trader whose window is open wants for a model: gold for one piece, or for ten of a basic material. `None` if it does
+/// not have any.
+pub fn price_of(session: &Session, model: ModelId) -> Result<Option<u32>> {
+    let Some(ware) = read_patiently(session, || session.trader_ware(model))? else {
+        return Ok(None);
+    };
+    for _ in 0..TRIES {
+        if let Some(quote) = ask(session, ware.id, Deal::Buy)? {
+            return Ok(Some(quote.price));
+        }
+    }
+    Ok(None)
 }
 
 /// What came of a deal with a trader.

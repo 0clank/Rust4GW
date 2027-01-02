@@ -495,6 +495,8 @@ pub struct World {
     gold: Gold,
     skill_book: Option<SkillBook>,
     bags: Vec<items::SimBag>,
+    /// The armor that the character has on. It is in none of the bags.
+    armor: Vec<Stuff>,
     next_item: u32,
     trade: trade::Trade,
     bonus: Vec<crate::Stuff>,
@@ -1017,6 +1019,7 @@ impl World {
             deeds: scenario.deeds,
             gold: scenario.gold,
             skill_book: scenario.skill_book,
+            armor: Vec::new(),
             bags: scenario
                 .bags
                 .into_iter()
@@ -1066,6 +1069,10 @@ impl World {
             history: VecDeque::new(),
             log: Vec::new(),
         };
+        for mut stuff in scenario.armor {
+            stuff.item.id = world.new_item();
+            world.armor.push(stuff);
+        }
         for stuff in scenario.carried {
             world.put_away(stuff, false);
         }

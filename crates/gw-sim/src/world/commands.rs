@@ -336,6 +336,7 @@ impl World {
             | Command::SalvageMaterials
             | Command::SellItem { .. }
             | Command::BuyItem { .. }
+            | Command::CraftItem { .. }
             | Command::AskPrice { .. }
             | Command::AcceptPrice(_) => self.trade(command)?,
         }

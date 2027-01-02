@@ -19,12 +19,16 @@ const SALVAGE_MATERIALS: u32 = 0x7A;
 // GWA2_Assembly.au3: what the handlers tell the game to do. None of them has a name there
 const BUY_FROM_MERCHANT: u32 = 0x1;
 const SELL_TO_MERCHANT: u32 = 0xB;
+const CRAFT: u32 = 0x3;
 const BUY_FROM_TRADER: u32 = 0xC;
 const SELL_TO_TRADER: u32 = 0xD;
 
 /// What the game has at the place of the trader hook: `mov ebx,dword[ebp+C]` and `mov esi,eax`. The hook does the same.
 // GWA2_Assembly.au3: AssemblerCreateTrader
 pub(super) const TRADER_ORIGINAL: [u8; 5] = [0x8B, 0x5D, 0x0C, 0x8B, 0xF0];
+/// More stacks for one piece do not fit into a slot.
+const MOST_STACKS: usize = 30;
+
 /// The number of the answer begins again here.
 // GWA2_Assembly.au3: AssemblerCreateTrader
 const QUOTE_NUMBERS: u32 = 0x200;
@@ -66,7 +70,7 @@ impl TradeAddresses {
     pub(super) fn needed(&self, handler: Handler) -> Vec<&Address> {
         let trader = [&self.trader_start, &self.trader_return];
         match handler {
-            Handler::Sell | Handler::Buy => vec![&self.transaction],
+            Handler::Sell | Handler::Buy | Handler::Craft => vec![&self.transaction],
             Handler::Ask(_) => [&self.request_quote].into_iter().chain(trader).collect(),
             Handler::Accept(_) => [&self.transaction].into_iter().chain(trader).collect(),
             Handler::Salvage => vec![&self.salvage, &self.salvage_global],
@@ -78,6 +82,7 @@ impl TradeAddresses {
 pub(super) enum Handler {
     Sell,
     Buy,
+    Craft,
     Ask(Deal),
     Accept(Deal),
     Salvage,
@@ -88,6 +93,7 @@ impl Handler {
         match self {
             Self::Sell => handlers.sell,
             Self::Buy => handlers.buy,
+            Self::Craft => handlers.craft,
             Self::Ask(Deal::Buy) => handlers.ask_to_buy,
             Self::Ask(Deal::Sell) => handlers.ask_to_sell,
             Self::Accept(Deal::Buy) => handlers.buy_from_trader,
@@ -112,12 +118,13 @@ pub(super) struct Handlers {
     pub buy_from_trader: u32,
     pub sell_to_trader: u32,
     pub salvage: u32,
+    pub craft: u32,
     /// Not a handler: the hook of the trader leads here.
     pub trader: u32,
 }
 
 /// Where each of them begins, in the order of [`Handlers`].
-pub(super) type Labels = [CodeLabel; 8];
+pub(super) type Labels = [CodeLabel; 9];
 
 /// Adds all code of this file. Where an address is missing, it does nothing: no command goes there.
 pub(super) fn assemble(
@@ -144,6 +151,8 @@ pub(super) fn assemble(
     a.set_label(&mut labels[6])?;
     salvage(a, game, end)?;
     a.set_label(&mut labels[7])?;
+    craft(a, transaction, end)?;
+    a.set_label(&mut labels[8])?;
     note_quote(a, places, game, end)?;
     Ok(labels)
 }
@@ -353,6 +362,37 @@ fn salvage(
     a.jmp(end)
 }
 
+/// Slot: `+4` gold, `+8` ware, `+0xC` number of stacks, `+0x10` the stacks, and behind them how many pieces of each.
+///
+/// The original hands over no stacks and no pieces that are right, and no bot of it uses that. What the game wants instead is
+/// as in `CrafterBuyItems` of Py4GW.
+// GWA2_Assembly.au3: AssemblerCreateCraftItemCommand
+fn craft(
+    a: &mut CodeAssembler,
+    transaction: Option<u32>,
+    end: CodeLabel,
+) -> std::result::Result<(), IcedError> {
+    let Some(transaction) = transaction else {
+        return a.jmp(end);
+    };
+    a.push(0)?;
+    a.lea(ecx, dword_ptr(eax + 8))?;
+    a.push(ecx)?;
+    a.push(1)?;
+    a.push(0)?;
+    a.mov(edx, dword_ptr(eax + 0xC))?;
+    a.lea(ecx, dword_ptr(eax + edx * 4 + 0x10))?;
+    a.push(ecx)?;
+    a.lea(ecx, dword_ptr(eax + 0x10))?;
+    a.push(ecx)?;
+    a.push(edx)?;
+    a.push(dword_ptr(eax + 4))?;
+    a.push(CRAFT)?;
+    a.call(u64::from(transaction))?;
+    a.add(esp, 0x24)?;
+    a.jmp(end)
+}
+
 /// Runs where the game gets the answer of a trader. Like the original, it changes the flags of the processor.
 // GWA2_Assembly.au3: AssemblerCreateTrader
 fn note_quote(
@@ -408,6 +448,23 @@ pub(super) fn entry(command: &Command) -> Result<Entry> {
         // GWA2.au3: BuyItem
         Command::BuyItem { ware, count, price } => {
             numbers(Handler::Buy, &[count, ware.0, price, 0])
+        }
+        // GWA2.au3: CraftItem
+        Command::CraftItem {
+            ware,
+            price,
+            ref materials,
+        } => {
+            if materials.is_empty() || materials.len() > MOST_STACKS {
+                return Err(Error::Failed(format!(
+                    "nothing can be crafted from {} stacks",
+                    materials.len()
+                )));
+            }
+            let mut slot = vec![price, ware.0, materials.len() as u32];
+            slot.extend(materials.iter().map(|(stack, _)| stack.0));
+            slot.extend(materials.iter().map(|(_, pieces)| *pieces));
+            numbers(Handler::Craft, &slot)
         }
         // GWA2.au3: TraderRequest, SellItemToTrader
         Command::AskPrice { item, deal } => numbers(Handler::Ask(deal), &[item.0]),

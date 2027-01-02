@@ -186,6 +186,14 @@ pub enum Command {
         /// For all pieces together.
         price: u32,
     },
+    /// Have a crafter, whose window has to be open, make one of [`crate::Game::wares`].
+    CraftItem {
+        ware: ItemId,
+        /// Gold for it.
+        price: u32,
+        /// How many pieces of which stacks it is made of.
+        materials: Vec<(ItemId, u32)>,
+    },
     /// Ask a trader, whose window has to be open. The answer is [`crate::Game::quote`].
     AskPrice {
         item: ItemId,

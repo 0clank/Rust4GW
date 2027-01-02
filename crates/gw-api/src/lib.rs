@@ -5,6 +5,7 @@ pub mod builds;
 pub mod client;
 pub mod clients;
 pub mod consumables;
+pub mod crafting;
 pub mod faction;
 pub mod gold;
 pub mod henchmen;

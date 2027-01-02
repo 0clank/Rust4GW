@@ -1,6 +1,6 @@
 //! What the modifiers of a weapon or shield say about it.
 
-use gw_core::Item;
+use gw_core::{AttributeId, Item};
 use gw_data::ITEM_TYPES;
 
 /// Numbers by requirement, from 0 to 13.
@@ -82,6 +82,26 @@ pub fn requirement(item: &Item) -> u32 {
     found.map_or(0, |[rank, ..]| u32::from(*rank))
 }
 
+/// The attribute that a weapon needs or a headpiece raises.
+// GWA2.au3: GetItemAttribute. That of a headpiece is as in the recorded wares of Moon Ahn, in `npc_ware` of world/world.db
+pub fn attribute(item: &Item) -> Option<AttributeId> {
+    let (mods, _) = item.mods.as_chunks::<4>();
+    let found = mods
+        .iter()
+        .find(|[_, _, high, low]| matches!((*high, *low), (0x98, 0x27) | (0xF8, 0x21)));
+    found.map(|[_, attribute, ..]| AttributeId(u32::from(*attribute)))
+}
+
+/// The armor of something to put on, without what runes and insignias add. 0 for all else.
+// As in the recorded wares of Moon Ahn, in `npc_ware` of world/world.db: 25 for a ranger, which is what the wiki says
+pub fn armor(item: &Item) -> u32 {
+    let (mods, _) = item.mods.as_chunks::<4>();
+    let found = mods
+        .iter()
+        .find(|[_, _, high, low]| (*high, *low) == (0xC8, 0xA3));
+    found.map_or(0, |[_, armor, ..]| u32::from(*armor))
+}
+
 /// The byte this many digits before the first place where these digits are, or 0 if they are nowhere.
 ///
 /// Like the original, it does not care where a modifier begins, or even a byte.
@@ -161,6 +181,34 @@ mod tests {
 
     /// A modifier behind all others, which is never looked at for the requirement.
     const LAST: [u8; 4] = [0, 0, 0, 0];
+
+    // The mods are those of recorded wares in Shing Jea Monastery
+    #[test]
+    fn what_crafted_armor_and_weapons_are_good_for() {
+        // A mask for 24, wilderness survival
+        let mask = item(
+            16,
+            &[
+                0x01, 0x18, 0xF8, 0x21, 0x00, 0x19, 0xC8, 0xA3, 0x00, 0x00, 0x30, 0x80,
+            ],
+        );
+        assert_eq!(
+            (armor(&mask), attribute(&mask)),
+            (25, Some(AttributeId(24)))
+        );
+        // A staff for 5, death magic
+        let staff = item(
+            STAFF,
+            &[
+                0x01, 0x05, 0x98, 0x27, 0x05, 0x08, 0xA8, 0xA7, 0, 0, 0, 0xC0,
+            ],
+        );
+        assert_eq!(
+            (armor(&staff), attribute(&staff)),
+            (0, Some(AttributeId(5)))
+        );
+        assert_eq!(attribute(&item(7, &[0x00, 0x19, 0xC8, 0xA3])), None);
+    }
 
     fn sword(low: u8, high: u8, rank: u8) -> Item {
         let mods = [[rank, 20, 0x98, 0x27], [low, high, 0xA8, 0xA7], LAST];

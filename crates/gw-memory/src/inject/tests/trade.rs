@@ -232,6 +232,39 @@ fn each_handler_gives_the_game_what_the_original_does() {
     assert_eq!(game.number(ADDRESSES.salvage_global + 4), 0x88);
 }
 
+/// 3 is what the public headers of Py4GW call buying from a crafter.
+#[test]
+fn a_crafter_gets_the_gold_and_the_pieces_of_each_stack() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    let craft = Command::CraftItem {
+        ware: ITEM,
+        price: 1_000,
+        materials: vec![(ItemId(0x91), 50), (ItemId(0x92), 25), (ItemId(0x93), 12)],
+    };
+    send(&game, &mut hook, &craft);
+    let (function, stack, _) = round(&game);
+    assert_eq!(function, ADDRESSES.transaction);
+    let [3, 1_000, 3, stacks, pieces, 0, 1, ware, 0] = stack else {
+        panic!("{stack:?}");
+    };
+    let three = |at| [0, 4, 8].map(|place| game.number(at + place));
+    assert_eq!(three(stacks), [0x91, 0x92, 0x93]);
+    assert_eq!(three(pieces), [50, 25, 12]);
+    assert_eq!(game.number(ware), ITEM.0);
+
+    // Nothing may be written behind the slot
+    for count in [0, 31] {
+        let craft = Command::CraftItem {
+            ware: ITEM,
+            price: 20,
+            materials: vec![(ItemId(0x91), 1); count],
+        };
+        let new = Entry::new(&craft, || Ok(AgentId(1)), |_| Ok(AgentId(1)));
+        assert!(new.is_err(), "{count} stacks");
+    }
+}
+
 #[test]
 fn the_trader_hook_notes_each_answer_and_changes_nothing_else() {
     let game = game();

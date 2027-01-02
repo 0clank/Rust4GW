@@ -55,6 +55,7 @@ pub struct Scenario {
     pub(crate) bags: Vec<(BagIndex, usize)>,
     pub(crate) carried: Vec<Stuff>,
     pub(crate) stored: Vec<Stuff>,
+    pub(crate) armor: Vec<Stuff>,
     pub(crate) bonus: Vec<Stuff>,
     pub(crate) login_number: u32,
     pub(crate) district: ExactDistrict,
@@ -97,6 +98,7 @@ impl Scenario {
                 .collect(),
             carried: Vec::new(),
             stored: Vec::new(),
+            armor: Vec::new(),
             bonus: Vec::new(),
             login_number: 1,
             district: ExactDistrict {
@@ -253,6 +255,12 @@ impl Scenario {
         self.bags.retain(|(other, _)| *other != bag);
         self.bags.push((bag, slots));
         self.bags.sort();
+        self
+    }
+
+    /// A piece of armor that the character has on. It changes nothing in a fight.
+    pub fn wears(mut self, armor: Stuff) -> Self {
+        self.armor.push(armor);
         self
     }
 
@@ -2116,6 +2124,15 @@ pub(crate) enum Shop {
     Trader(Vec<(ModelId, u32)>),
     /// The price of ten pieces of a basic material.
     MaterialTrader(Vec<(ModelId, u32)>),
+    Crafter(Vec<Craft>),
+}
+
+/// What a crafter makes, and what it wants for it.
+#[derive(Clone)]
+pub struct Craft {
+    pub ware: Stuff,
+    pub gold: u32,
+    pub materials: Vec<(ModelId, u32)>,
 }
 
 impl Npc {
@@ -2212,6 +2229,12 @@ impl Npc {
     /// Buys and sells ten of each of these basic materials at this price.
     pub fn material_trader(mut self, prices: impl IntoIterator<Item = (ModelId, u32)>) -> Self {
         self.shop = Shop::MaterialTrader(prices.into_iter().collect());
+        self
+    }
+
+    /// Makes these for gold and materials, in this order.
+    pub fn crafter(mut self, crafts: impl IntoIterator<Item = Craft>) -> Self {
+        self.shop = Shop::Crafter(crafts.into_iter().collect());
         self
     }
 

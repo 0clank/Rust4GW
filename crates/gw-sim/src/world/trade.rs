@@ -89,6 +89,11 @@ impl World {
                     self.gold.carried += price;
                 })
             }
+            Command::CraftItem {
+                ware,
+                price,
+                ref materials,
+            } => self.craft(ware, price, materials),
             Command::AskPrice { item, deal } => {
                 let model = match deal {
                     Deal::Buy => ModelId(item.0.wrapping_sub(FIRST_WARE)),
@@ -115,6 +120,51 @@ impl World {
             }
             _ => Err("it is not about trade"),
         }
+    }
+
+    fn craft(
+        &mut self,
+        ware: ItemId,
+        price: u32,
+        stacks: &[(ItemId, u32)],
+    ) -> Result<(), &'static str> {
+        let Shop::Crafter(crafts) = self.shop() else {
+            return Err("no crafter is there");
+        };
+        let index = ware.0.checked_sub(FIRST_WARE);
+        let craft = index.and_then(|index| crafts.get(index as usize)).cloned();
+        let craft = craft.ok_or("the crafter does not make it")?;
+        if price != craft.gold {
+            return Err("the price is not right");
+        }
+        let mut given: Vec<(ModelId, u32)> = Vec::new();
+        for (place, (stack, pieces)) in stacks.iter().enumerate() {
+            if stacks[..place].iter().any(|(other, _)| other == stack) {
+                return Err("a stack is given twice");
+            }
+            let slot = self.slot_of(*stack)?;
+            let item = slot.as_ref().map(|stuff| &stuff.item);
+            let item = item.filter(|item| *pieces > 0 && item.quantity >= *pieces);
+            let model = item.ok_or("there are not that many")?.model;
+            match given.iter_mut().find(|(other, _)| *other == model) {
+                Some((_, sum)) => *sum += pieces,
+                None => given.push((model, *pieces)),
+            }
+        }
+        let is_all = craft.materials.len() == given.len()
+            && craft.materials.iter().all(|one| given.contains(one));
+        if !is_all {
+            return Err("these are not the materials for it");
+        }
+        self.pay(price)?;
+        // It needs room before the materials are gone
+        self.hand_over(craft.ware, 1).inspect_err(|_| {
+            self.gold.carried += price;
+        })?;
+        for (stack, pieces) in stacks {
+            take(self.slot_of(*stack)?, *pieces);
+        }
+        Ok(())
     }
 
     fn price(&self, model: ModelId) -> Option<u32> {
@@ -222,7 +272,8 @@ impl World {
         self.check_loaded(None)?;
         let wares = match self.shop() {
             Shop::None => return Ok(Vec::new()),
-            Shop::Merchant(wares) => wares,
+            Shop::Merchant(wares) => wares.clone(),
+            Shop::Crafter(crafts) => crafts.iter().map(|craft| craft.ware.clone()).collect(),
             Shop::Trader(prices) | Shop::MaterialTrader(prices) => {
                 let ware = |model: &ModelId| Item::new(ItemId(FIRST_WARE + model.0), *model);
                 return Ok(prices.iter().map(|(model, _)| ware(model)).collect());
@@ -230,7 +281,7 @@ impl World {
         };
         let wares = (FIRST_WARE..).zip(wares).map(|(id, stuff)| Item {
             id: ItemId(id),
-            ..stuff.item.clone()
+            ..stuff.item
         });
         Ok(wares.collect())
     }

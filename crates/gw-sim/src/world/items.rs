@@ -54,6 +54,9 @@ pub(super) fn shown_bags(bags: &[SimBag]) -> Vec<Bag> {
 /// For the scenario and for tests.
 // GWA2_ID_Items.au3: ID_TYPE_OFFHAND, ID_TYPE_SHIELD
 const OTHER_HAND: [u32; 2] = [12, 24];
+/// Feet, chest, hands, head and legs.
+// GWA2_ID_Items.au3: ID_TYPE_BOOT_ARMOR, ID_TYPE_CHEST_ARMOR, ID_TYPE_GLOVES_ARMOR, ID_TYPE_HEADGEAR_ARMOR, ID_TYPE_LEG_ARMOR
+const ARMOR: [u32; 5] = [4, 7, 13, 16, 19];
 
 impl World {
     pub fn set_gold(&mut self, gold: Gold) {
@@ -327,6 +330,14 @@ impl World {
                 let kind = self.bags[new.0].1[new.1]
                     .as_ref()
                     .map_or(0, |new| new.item.kind);
+                if ARMOR.contains(&kind) {
+                    // What was worn there takes its place
+                    let worn = self.armor.iter().position(|old| old.item.kind == kind);
+                    let old = worn.map(|worn| self.armor.swap_remove(worn));
+                    let new = std::mem::replace(&mut self.bags[new.0].1[new.1], old);
+                    self.armor.extend(new);
+                    return Ok(());
+                }
                 let all = self.bags.iter_mut().filter(|(bag, _)| bag.number() <= 5);
                 for stuff in all.flat_map(|(_, slots)| slots.iter_mut().flatten()) {
                     if OTHER_HAND.contains(&stuff.item.kind) != OTHER_HAND.contains(&kind) {
@@ -696,7 +707,9 @@ impl World {
         // In the material storage the same number means something else
         let carried = bags.into_iter().filter(|bag| bag.index.number() <= 5);
         let items = carried.flat_map(|bag| bag.items).map(|(_, item)| item);
-        Ok(items.filter(|item| item.equipped > 0).collect())
+        let held = items.filter(|item| item.equipped > 0);
+        let armor = self.armor.iter().map(|stuff| stuff.item.clone());
+        Ok(held.chain(armor).collect())
     }
 
     pub(crate) fn read_hero_items(&self, hero: HeroIndex) -> gw_core::Result<HeroItems> {

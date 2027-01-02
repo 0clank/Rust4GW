@@ -129,7 +129,7 @@ mod world;
 pub use clients::SimClients;
 pub use ground::{Ground, Terrain};
 pub use scenario::{
-    Character, Effect, Flight, Foe, FormFor, Map, MapAlly, Moves, Npc, Scenario, SimSkill,
+    Character, Craft, Effect, Flight, Foe, FormFor, Map, MapAlly, Moves, Npc, Scenario, SimSkill,
 };
 pub use sim::Sim;
 pub use stuff::Stuff;
