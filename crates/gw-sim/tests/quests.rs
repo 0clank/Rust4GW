@@ -33,6 +33,7 @@ fn task(id: QuestId, parts: Vec<(Part, Marks)>) -> Task {
         name: format!("Quest {}", id.0),
         from: person(TOWN, "Ludo"),
         needs: Vec::new(),
+        teaches: Vec::new(),
         parts,
         to: (person(TOWN, "Ludo"), vec![(TOWN, at(0.0))]),
         gives: Reward {
@@ -223,7 +224,13 @@ fn an_abandoned_quest_can_be_taken_again_from_its_beginning() {
 fn experience_gives_levels_and_the_party_fights_by_them_from_the_next_map_on() {
     let player = Character::new().level(1).points(0).health(100).energy(20);
     let player = player.professions(Profession::Warrior, None);
-    let sim = start(vec![task(FIRST, Vec::new())], |scenario| {
+    // https://wiki.guildwars.com/wiki/Talon's_Duel: he teaches it when the quest is taken
+    let cyclone_axe = SkillId(330);
+    let quest = Task {
+        teaches: vec![cyclone_axe],
+        ..task(FIRST, Vec::new())
+    };
+    let sim = start(vec![quest], |scenario| {
         let scenario = scenario.player(player).skill_book([], 0, 0);
         scenario.grows(|sheet| {
             assert_eq!(sheet.hero, None);
@@ -231,13 +238,19 @@ fn experience_gives_levels_and_the_party_fights_by_them_from_the_next_map_on() {
             Some(Character::new().health(health))
         })
     });
+    let knows = |skill| {
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.skill_book().unwrap().knows(skill)
+    };
     let read = || {
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let player = session.player().unwrap();
         let points = session.skill_book().unwrap().points;
         (player.level, player.max_health, points)
     };
+    assert!(!knows(cyclone_axe));
     tell(&sim, &[Word::Take.about(FIRST)]);
+    assert!(knows(cyclone_axe));
     assert_eq!(read(), (1, 100, 0));
     // 2,000 are just enough for the second level
     tell(&sim, &[Word::Reward.about(FIRST)]);

@@ -123,6 +123,8 @@ impl World {
                 if is(Word::Take) {
                     self.close_dialog();
                     self.take_quest(quest);
+                    let taught = task.teaches.iter().copied();
+                    taught.for_each(|skill| self.learn(skill));
                     self.happened(Happened::QuestTaken(quest));
                     self.tasks.begun.push((quest, 0));
                     self.part_begins(quest);

@@ -75,6 +75,8 @@ pub struct Task {
     pub from: Person,
     /// Quests that have to be done before.
     pub needs: Vec<QuestId>,
+    /// Skills that the player learns as soon as it takes the quest, mostly because they help with it.
+    pub teaches: Vec<SkillId>,
     /// One after the other.
     pub parts: Vec<(Part, Marks)>,
     /// Who has the reward, when all of it is done.
