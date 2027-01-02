@@ -23,7 +23,7 @@ use gw_engine::{Ended, RunLimit, is_defeated_alive, is_party_wiped};
 use crate::format::{Action, ActionKind, Bot, Mode, PartySetup, Play, Team};
 use crate::setup::{Choices, Setup, tell_skill_rules};
 use crate::{File, Mistake};
-use stage::{Stage, Supplies};
+use stage::{Stage, Supplies, is_growing};
 
 /// A bot file that can be played.
 pub struct JsonBot {
@@ -94,8 +94,10 @@ impl JsonBot {
     }
 
     /// One run that leaves the player where it ends, as the story goes on from there.
-    pub(crate) fn play_through(&self, session: &Session) -> Result<()> {
-        Run::new(self, session).play()
+    pub(crate) fn play_through(&self, session: &Session, is_again: bool) -> Result<()> {
+        let mut run = Run::new(self, session);
+        run.is_again = is_again;
+        run.play()
     }
 }
 
@@ -129,11 +131,16 @@ const DEAD_LIMIT: Duration = Duration::from_secs(120);
 /// One more ends the run.
 // Utils-Agents.au3: IsRunFailed, AutoSweep.au3: AUTO_SWEEP_MAX_WIPES
 const WIPES_ALLOWED: u32 = 5;
+/// So many times longer a mission may take for a character below level 20: its party kills more slowly, and rests after each fight. The
+/// duration in the file of a bot is that of a party with good builds.
+const PATIENCE_WHILE_GROWING: u32 = 2;
 
 /// One run of a bot.
 struct Run<'a> {
     bot: &'a JsonBot,
     session: &'a Session<'a>,
+    /// The try before it failed, and the player may still be where that was.
+    is_again: bool,
     limit: RunLimit,
     wipes: u32,
     stage: Stage<'a>,
@@ -151,12 +158,17 @@ impl<'a> Run<'a> {
         // Without an outpost, no action asks for it
         let outpost = setup.start.unwrap_or(MapId(0));
         let mut stage = Stage::new(session, setup.districts, outpost, supplies);
-        stage.limit = Some((session.now(), bot.max_duration));
+        // If it cannot be read, the run fails for that soon
+        let is_slow = bot.is_story && is_growing(session).unwrap_or(false);
+        let factor = if is_slow { PATIENCE_WHILE_GROWING } else { 1 };
+        let max_duration = bot.max_duration * factor;
+        stage.limit = Some((session.now(), max_duration));
         stage.is_story = bot.is_story;
         Self {
             bot,
             session,
-            limit: RunLimit::new(session, bot.max_duration),
+            is_again: false,
+            limit: RunLimit::new(session, max_duration),
             wipes: 0,
             stage,
         }
@@ -237,6 +249,10 @@ impl<'a> Run<'a> {
         else {
             return Ok(None);
         };
+        // Nobody knows which of its goals are reached, and there may be no way back to the first ones
+        if self.is_again && matches!(self.bot.actions[index].kind, ActionKind::Mission { .. }) {
+            return Ok(None);
+        }
         let party = self
             .stage
             .read("reading the party", || self.session.party())?;

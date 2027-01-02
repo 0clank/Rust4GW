@@ -125,7 +125,8 @@ In Factions, a new character becomes stronger by itself:
 
 - **Bags:** a new character has 20 slots. Looting leaves six of them free for the rewards of quests and for gear, and full bags do not stop a mission.
   If the settings permit to sell, the bot sells in Kaineng Center while the character cannot travel to the Eye of the North.
-- **Below level 20** the party rests for 20 to 40 seconds after each fight, and in missions it kills the foes beside the way too.
+- **Below level 20** the party rests for 20 to 40 seconds after each fight, and in missions it kills the foes beside the way too. A mission
+  may take four times as long as its bot says, in place of twice.
 
 **To Kaineng Center first:** there are the best armor and the quick heroes, so the side quests of Shing Jea Island are left out unless you want
 them. Then:

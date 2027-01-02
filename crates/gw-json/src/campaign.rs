@@ -469,7 +469,7 @@ pub(crate) fn play_with_tries(
 ) -> Result<()> {
     let mut attempt = 1;
     loop {
-        let error = match before().and_then(|()| bot.play_through(session)) {
+        let error = match before().and_then(|()| bot.play_through(session, attempt > 1)) {
             Ok(()) => return Ok(()),
             Err(error @ (Error::Stopped | Error::GameClosed | Error::Refused(_))) => {
                 return Err(error);

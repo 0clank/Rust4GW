@@ -13,7 +13,7 @@ use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::classes::Classes;
 use gw_json::teams::Teams;
-use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
+use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, JsonBot, ProgressFile, read_file};
 use gw_sim::quest::{Part, Person, Reward, Task};
 use gw_sim::*;
 
@@ -735,6 +735,37 @@ fn a_bot_in_a_campaign_gets_three_tries_too() {
     assert_eq!(arrivals(&sim, FIELD).len(), 3);
     let progress = folder.progress().read(WHO, "EotN").unwrap();
     assert!(!progress.is_done(&folder.step("0004_EotN_All_Mission")));
+}
+
+/// In Nahpui Quarter the party is behind a portal by then, and there is no way back to the first goal.
+#[test]
+fn a_mission_that_failed_begins_again_in_its_outpost() {
+    let wait = r#"{"do": "mission", "here": "MOUNT_QINKAI",
+        "goals": [{"name": "Nobody", "way": [[1500, 500]], "dead": [{"model": 999}]}]}"#;
+    let folder = Folder::new("mission-again", &[])
+        .and("0001_EotN_All_Mission", BY_BOT)
+        .and_mission(&[EXIT, wait]);
+    let sim = scenario(field()).start();
+    let error = play(&folder.bot(), &sim).error();
+    assert!(error.contains("took longer"), "{error}");
+    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+}
+
+/// The bot says 5 minutes, and may take twice as long.
+#[test]
+fn a_growing_character_has_twice_the_time_for_a_mission() {
+    let nobody = r#"{"do": "mission",
+        "goals": [{"name": "Nobody", "way": [[1500, 500]], "dead": [{"model": 999}]}]}"#;
+    let minutes = |name: &str, level| {
+        let folder = Folder::new(name, &[]).and_mission(&[EXIT, nobody]);
+        let file = read_file(&folder.0.join("mission.json"), june()).unwrap();
+        let bot = JsonBot::new(&file, folder.choices().user).unwrap();
+        let sim = scenario(field()).player(warrior(level, 20)).start();
+        let began = sim.now();
+        let _ = play(&bot, &sim);
+        (sim.now() - began).as_secs() / 60
+    };
+    assert_eq!((minutes("grown", 20), minutes("growing", 10)), (10, 20));
 }
 
 /// Only there: a farm does not go for any quest that somebody offers.

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gw_core::{MapId, Position};
 use gw_data::connections::{Connection, exits};
@@ -30,6 +30,11 @@ const BROUGHT_TO: [(&str, Position); 3] = [
 // NEAR in walker.rs of gw-engine
 const NEAR: u32 = 6;
 
+/// A day without a festival. On others, the names of some outposts are those of their festive maps.
+fn june() -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(151 * 24 * 60 * 60)
+}
+
 fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -42,7 +47,7 @@ fn missions() -> BTreeMap<String, (MapId, Vec<Action>)> {
         let folder = home().join("bots/missions").join(campaign);
         for entry in fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
-            let Content::Bot(bot) = read_file(&path, UNIX_EPOCH).unwrap().content else {
+            let Content::Bot(bot) = read_file(&path, june()).unwrap().content else {
                 continue;
             };
             let Play::Actions(actions) = bot.play else {
@@ -215,7 +220,7 @@ fn wrong_door((exits, ground): &Here, reached: Option<&Search>, at: Position) ->
 
 /// What a step or a bot does itself, and where it begins.
 fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
-    match read_file(path, UNIX_EPOCH).unwrap().content {
+    match read_file(path, june()).unwrap().content {
         Content::Step(step) => match step.play {
             StepPlay::Written(step) => Some((step.start, step.actions)),
             StepPlay::Bot { .. }

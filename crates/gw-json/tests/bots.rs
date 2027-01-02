@@ -120,14 +120,15 @@ fn the_campaigns_play_all_missions_that_have_a_bot() {
             }
             let file = path.file_name().unwrap();
             let file = Path::new("../missions").join(missions).join(file);
-            for side in [Faction::Kurzick, Faction::Luxon] {
-                let times = by_bot.iter().filter(|(of, only, bot)| {
-                    of == campaign
-                        && *bot == file
-                        && only.is_none_or(|only| Faction::from(only) == side)
-                });
-                assert_eq!(times.count(), 1, "{campaign}: {}", bot.name);
-            }
+            // A road may leave out the mission of the other side
+            let times = [Faction::Kurzick, Faction::Luxon].map(|side| {
+                let played = by_bot
+                    .iter()
+                    .filter(|(of, _, bot)| of == campaign && *bot == file);
+                let is_for = |only: Option<_>| only.is_none_or(|only| Faction::from(only) == side);
+                played.filter(|(_, only, _)| is_for(*only)).count()
+            });
+            assert_eq!(times.iter().max(), Some(&1), "{campaign}: {}", bot.name);
             assert!(!by_hand.contains(&bot.name), "{} is by hand", bot.name);
         }
     }
