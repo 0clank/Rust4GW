@@ -110,7 +110,7 @@ impl HubView {
             let time = bot.duration.map(|time| (clock(time), "a run".to_owned()));
             all.extend(time);
             let steps = self.hub.walk().map(|walk| walk.rows().len());
-            let steps = steps.or(bot.campaign.as_ref().map(|it| it.steps.len()));
+            let steps = steps.or(bot.campaign.as_ref().map(|_| self.hub.steps().len()));
             let steps = steps.filter(|steps| *steps > 0);
             all.extend(steps.map(|steps| (steps.to_string(), "steps".to_owned())));
             if let Some(start) = &bot.start {
