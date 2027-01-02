@@ -589,7 +589,8 @@ pub struct SkillRule {
     /// It makes spirits, and is not used again while they stand. Left out: yes for rituals.
     #[serde(default)]
     makes_spirits: Option<bool>,
-    /// How far the spirits that it makes reach. Left out: as far as a spell. Those further away from the foe are of no use.
+    /// How far the spirits that it makes reach. Left out: as far as spirits attack. Those further away from
+    /// all foes are of no use.
     #[serde(default, deserialize_with = "distance")]
     pub spirit_reach: Option<f32>,
     /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
@@ -610,6 +611,10 @@ pub struct SkillRule {
     /// While its effect is on the player, other skills cost less.
     #[serde(default)]
     pub cheaper: Option<Cheaper>,
+    /// The ashes that the player holds since then are dropped as soon as all of one of these is true. Left out: they are held until
+    /// their time is over.
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub drop_when: Vec<Conditions>,
     /// For whoever reads the file.
     #[serde(default)]
     pub note: Option<String>,
@@ -657,6 +662,7 @@ impl SkillRule {
             is_close: false,
             free_with: Vec::new(),
             cheaper: None,
+            drop_when: Vec::new(),
             note: None,
         }
     }
@@ -678,6 +684,13 @@ impl SkillRule {
         for conditions in &self.requires_any {
             let checked = conditions.check();
             checked.map_err(|why| format!("requires_any: {why}"))?;
+        }
+        for conditions in &self.drop_when {
+            let checked = conditions.check();
+            checked.map_err(|why| format!("drop_when: {why}"))?;
+        }
+        if !self.drop_when.is_empty() && self.kind != Kind::ItemSpell {
+            return Err("drop_when is only for an item_spell".into());
         }
         let is_for_foe = matches!(self.aim(), Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe);
         if self.kind.is_attack() && !is_for_foe {
@@ -758,6 +771,12 @@ impl SkillRule {
 
     pub fn makes_spirits(&self) -> bool {
         self.makes_spirits.unwrap_or(self.kind == Kind::Spirit)
+    }
+
+    /// How far its spirits help or attack.
+    // https://wiki.guildwars.com/wiki/Attack_spirit: "attacks at longbow range"
+    pub fn spirits_reach(&self) -> f32 {
+        self.spirit_reach.unwrap_or(range::exact::LONGBOW)
     }
 
     /// It is for somebody who is in need, so it can also be used when no foe is left. What only protects is not used then.

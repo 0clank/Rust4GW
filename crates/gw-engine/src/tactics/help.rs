@@ -113,10 +113,14 @@ impl Fighter<'_> {
             let mut turn = Turn::Idle;
             if book.is_for(&bar) && (has_time || is_reviving) {
                 let mut skills = watch.read(|| Skills::read(session, &book, &bar))?;
-                skills
-                    .list
-                    .retain(|(.., rule)| rule.get().helps_after_fights());
-                turn = self.use_best(&skills, &bar, &view, None)?;
+                let helps = |rule: &SkillRule| rule.helps_after_fights();
+                turn = match self.drops_ashes(&skills, &view, None)? {
+                    true => Turn::Used,
+                    false => {
+                        skills.list.retain(|(.., rule)| helps(rule.get()));
+                        self.use_best(&skills, &bar, &view, None)?
+                    }
+                };
             }
             match (turn, fallen.first()) {
                 (Turn::Used, _) => {}

@@ -4079,11 +4079,14 @@ impl World {
     // https://wiki.guildwars.com/wiki/Bundle: "Your weapons are disabled: you cannot use them to attack (nor use attack skills)". So foes
     // have to drop them first. They stole health with Vengeful Was Khanhei after 185 of 339 recorded blows that they took before their
     // next attack, and after 3 of 213 since then
-    pub(super) fn drop_item(&mut self, index: usize) {
+    /// Returns whether it had any.
+    pub(super) fn drop_item(&mut self, index: usize) -> bool {
         let mut staying = self.units[index].staying.iter();
-        if let Some(place) = staying.position(|it| it.kind == SkillKind::Item) {
-            self.take_off(index, place);
-        }
+        let Some(place) = staying.position(|it| it.kind == SkillKind::Item) else {
+            return false;
+        };
+        self.take_off(index, place);
+        true
     }
 
     /// Something is gone from `index`, and does what it does then.
@@ -6257,12 +6260,21 @@ impl Unit {
         for skill in self.shown_staying.extract_if(.., has_ended) {
             self.effects.retain(|it| it.skill != skill);
         }
+        // In recordings, whoever holds the ashes of Protective Was Kaolai is seen without a weapon
+        let holds_ashes = self.holds_item();
+        if holds_ashes != self.shows_ashes {
+            self.shows_ashes = holds_ashes;
+            let has_weapon = !holds_ashes && self.bundle.is_none();
+            self.agent.weapon_type = u32::from(has_weapon);
+        }
     }
 
     fn shows_staying(&self) -> bool {
         let bits = self.staying.iter().fold(0, |all, it| all | shown_of(it));
         let stays = |skill: &gw_core::SkillId| self.staying.iter().any(|it| it.skill == *skill);
-        self.agent.effects == self.effects_shown(bits) && self.shown_staying.iter().all(stays)
+        self.agent.effects == self.effects_shown(bits)
+            && self.shown_staying.iter().all(stays)
+            && self.holds_item() == self.shows_ashes
     }
 
     pub fn is_busy(&self, now: Duration) -> bool {

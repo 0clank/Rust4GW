@@ -12,6 +12,7 @@ pub mod maps;
 pub mod outposts;
 pub mod quests;
 pub mod skills;
+pub mod spirits;
 mod table;
 pub mod upgrades;
 pub mod zaishen;

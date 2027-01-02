@@ -91,13 +91,14 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `again_after` | Not used again on the same target for so many seconds | 0, for spirits 25 |
 | `spreads` | It reaches foes this close to the target too, so `again_after` counts for them as well: a number or a name such as `nearby` | only the target |
 | `makes_spirits` | It makes spirits, and is not used again while they stand: see below | `true` for `spirit` |
-| `spirit_reach` | How far its spirits help or attack: a number or a name such as `spirit`. Those further away from the foe are called or made again | 1240 |
+| `spirit_reach` | How far its spirits help or attack: a number or a name such as `spirit`. Without a foe that close to them they are called or made again | 1498, the range of a longbow |
 | `waits_for_combo` | Seconds. It is held back if a skill that needs the combo point on the foe is ready within that time | 0 |
 | `before_fight` | Used on the way as soon as foes are near: `no`, `also`, or `only`, which is not used in the fight. See below | `also` for enchantments, forms, preparations and glyphs that are kept up, otherwise `no` |
 | `primes` | It makes the next skill better, such as a glyph, so it waits for one that is worth it: see below | |
 | `close` | It does something only to foes next to the player: see "Casters that go close" | `false` |
 | `free_with` | Costs no energy while these effects are on the player | |
 | `cheaper` | Other skills cost less while its effect is on the player: see "What a skill costs" | |
+| `drop_when` | Only for `item_spell`: the ashes are dropped as soon as all of these conditions are true, or all of one in a list of them. See "Ashes in the hands" | they are held until their time is over |
 | `note` | For you | |
 
 ## Conditions
@@ -116,7 +117,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
 | `dead_allies` | At least so many of the party are dead |
-| `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe, while the player is closer and not next to them |
+| `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those without any foe within their `spirit_reach`, while the player is that close to its foe and not next to them |
 | `foes_near_corpse` | At least so many foes are nearby the corpse that is the nearest one to the target. For what explodes there |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
 
@@ -139,11 +140,21 @@ What cannot be seen:
 ## Spirits
 
 The engine remembers which spirits the player has made, from one fight to the next. A skill is not used again as long as all of its
-spirits live, have at least 40% health, and are within 1240 of the foe, or within their `spirit_reach`. Before, Bloodsong and Vampirism were made again every 30
-seconds, in four of five cases while the old ones stood next to the player with full health. Spirits that are too
+spirits live, have at least 40% health, and have some foe within 1498, the range of a longbow, or within their `spirit_reach`. They choose
+their targets themselves, so it does not have to be the foe of the player. A spirit only counts as the player's if it is of a kind that the
+skill makes (`crates/gw-data/src/spirits.rs`), because those of heroes appear beside the player too. Spirits that are too
 far away are brought with `Summon Spirits`, as soon as the player has a foe in range. While it recharges, they are not made again
 either. That only happens if no skill with `out_of_reach` is on the bar, if it did not work, or if they are more than 5000 away, which is as
-far as `Summon Spirits` reaches. On the way to the next foes, spirits that are 4000 behind are brought along for that reason.
+far as `Summon Spirits` reaches. On the way to the next foes, spirits that are 4000 behind are brought along for that reason, or 4700 with a
+foe within 2500, so that `Summon Spirits` is ready when the fight begins. Skills that make spirits wait until a foe is in their reach.
+
+## Ashes in the hands
+
+Whoever uses an item spell holds the ashes of a spirit instead of a weapon, and cannot attack. The player then stays where it is and walks up
+to no foe, and keeps the ashes until their time is over, because many give something while they are held, such as Destructive Was Glaive.
+Only rules with `drop_when` drop them earlier, and only Protective Was Kaolai has one: it heals the whole party when it is dropped, from any
+distance. That happens as soon as somebody is below 70% health, also after a fight, and the spell is used again when it is ready. Item spells
+that do something only when they are dropped next to foes are not used.
 
 ## Foes that are about to die
 

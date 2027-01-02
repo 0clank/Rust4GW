@@ -322,6 +322,23 @@ fn the_player_attacks_only_after_a_shadow_step_has_taken_the_ashes() {
     assert!(!attacks_of(&sim, me).is_empty());
 }
 
+/// The command for bundles drops ashes too, and recorded heroes were seen without a weapon for as long as they held some.
+#[test]
+fn ashes_are_held_instead_of_a_weapon_until_they_are_dropped() {
+    let sim = start([rooted(150.0)], [ashes(NEARBY, Stay::new(LONG))]);
+    let has_weapon = || sim.world(|world| world.player().unwrap().weapon_type != 0);
+    assert!(has_weapon());
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    assert!(!has_weapon());
+    assert!(hurt(&sim, Who::Foe).is_empty());
+
+    send(&sim, Command::DropBundle);
+    wait(&sim, 500);
+    assert!(has_weapon());
+    assert_eq!(hurt(&sim, Who::Foe), [11.0]);
+}
+
 /// "Shadow stepping while activating a skill cancels the skill, e.g. if a stance such as Shadow Walk ends while casting."
 /// https://wiki.guildwars.com/wiki/Shadow_step
 #[test]

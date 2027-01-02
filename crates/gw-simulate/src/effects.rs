@@ -759,6 +759,10 @@ impl Reader<'_> {
             if let Some(count) = self.number(&effect.times) {
                 spirit = spirit.count(count as u32);
             }
+            let ids = self.skill.ids.iter().map(|id| SkillId(*id));
+            if let Some(kinds) = ids.into_iter().find_map(gw_data::spirits::kinds_of) {
+                spirit = spirit.kinds(kinds.iter().map(|kind| kind.0));
+            }
             self.spirit = Some(spirit);
             return Some(());
         }

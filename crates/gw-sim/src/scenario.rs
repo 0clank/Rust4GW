@@ -1143,7 +1143,7 @@ pub struct SimSkill {
     pub(crate) lasts: Option<Duration>,
     pub(crate) strike: Option<(Strike, Option<Strike>)>,
     pub(crate) maintained: bool,
-    pub(crate) summons: bool,
+    pub(crate) summons: Option<ModelId>,
     pub(crate) deeds: Vec<Deed>,
     pub(crate) kind: SkillKind,
     pub(crate) aim: Aim,
@@ -1247,7 +1247,7 @@ impl SimSkill {
             lasts: None,
             strike: None,
             maintained: false,
-            summons: false,
+            summons: None,
             deeds: Vec::new(),
             kind: SkillKind::Other,
             aim: Aim::Own,
@@ -1414,9 +1414,9 @@ impl SimSkill {
         self
     }
 
-    /// Puts a spirit where the one who uses it stands. The spirit does nothing.
-    pub fn summons(mut self) -> Self {
-        self.summons = true;
+    /// Puts a spirit where the one who uses it stands. The spirit does nothing. `kind` is its number in the game.
+    pub fn summons(mut self, kind: u32) -> Self {
+        self.summons = Some(ModelId(kind));
         self
     }
 

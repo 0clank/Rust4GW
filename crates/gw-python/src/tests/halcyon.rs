@@ -70,7 +70,7 @@ fn halcyon_with(lexis: Npc, rion: Npc, guards: &[Foe]) -> Scenario {
         .energy(500)
         .damage(0);
     let spirit = |id| {
-        let spirit = SimSkill::new(id, Effect::Nothing).summons();
+        let spirit = SimSkill::new(id, Effect::Nothing).summons(0);
         spirit.recharge(ms(30_000))
     };
     Scenario::new(cavalon)

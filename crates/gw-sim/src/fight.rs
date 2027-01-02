@@ -2348,6 +2348,8 @@ impl Condition {
 #[derive(Clone, Debug)]
 pub struct Spirit {
     pub(crate) model: u32,
+    /// Of each of them, if they are not all the same.
+    pub(crate) kinds: Vec<u32>,
     pub(crate) level: u32,
     pub(crate) lasts: Duration,
     pub(crate) count: u32,
@@ -2369,6 +2371,7 @@ impl Spirit {
     pub fn new(level: u32, lasts: Duration) -> Self {
         Self {
             model: 0,
+            kinds: Vec::new(),
             level,
             lasts,
             count: 1,
@@ -2449,6 +2452,12 @@ impl Spirit {
     /// Its number in the game.
     pub fn model(mut self, model: u32) -> Self {
         self.model = model;
+        self
+    }
+
+    /// The numbers in the game, one after the other, if the skill makes several kinds.
+    pub fn kinds(mut self, kinds: impl IntoIterator<Item = u32>) -> Self {
+        self.kinds = kinds.into_iter().collect();
         self
     }
 

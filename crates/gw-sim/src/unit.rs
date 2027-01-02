@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Maintained, Position,
-    SkillId, Skillbar, SkillbarSlot,
+    ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Maintained, ModelId,
+    Position, SkillId, Skillbar, SkillbarSlot,
 };
 
 use crate::Stuff;
@@ -176,6 +176,8 @@ pub(crate) struct Unit {
     pub effects: Vec<ActiveEffect>,
     /// Which of the effects are only shown as long as what the skill left stays.
     pub shown_staying: Vec<SkillId>,
+    /// It is seen without a weapon, because it holds the ashes of an item spell.
+    pub shows_ashes: bool,
     /// Which of the effects are of something it ate.
     pub ends_with_death: Vec<SkillId>,
     /// Enchantments it keeps up, on whomever.
@@ -630,6 +632,7 @@ impl Unit {
             fell_at: None,
             effects: Vec::new(),
             shown_staying: Vec::new(),
+            shows_ashes: false,
             ends_with_death: Vec::new(),
             maintained: Vec::new(),
             toll: Toll::default(),
@@ -839,9 +842,10 @@ impl Unit {
     }
 
     /// A spirit of the party that does nothing.
-    pub fn spirit(id: AgentId, at: Position) -> Self {
+    pub fn spirit(id: AgentId, at: Position, kind: ModelId) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
         unit.agent.allegiance = Allegiance::Spirit;
+        unit.agent.model = kind;
         // GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION, spirits of ritualists. They keep it when nobody fights: the first bot, which only
         // knew Agent::TYPES_SPIRIT, called its spirits in recordings although some stood next to it, 24 times in six maps more than
         // 12 seconds after a fight. Skills that need a spirit it used only 10 times in all of them
@@ -858,12 +862,13 @@ impl Unit {
         fighter: Fighter,
         health: u32,
     ) -> Self {
-        let mut unit = Self::spirit(id, at);
+        let kind = state.is.kinds.get(state.number as usize);
+        let kind = ModelId(*kind.unwrap_or(&state.is.model));
+        let mut unit = Self::spirit(id, at, kind);
         unit.side = side;
         if side.is_hostile() {
             unit.agent.allegiance = Allegiance::Foe;
         }
-        unit.agent.model = gw_core::ModelId(state.is.model);
         unit.agent.level = level_of(&Some(fighter.clone()));
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.fighter, unit.spirit) = (Some(fighter), Some(state));

@@ -366,7 +366,7 @@ impl World {
             Command::DonateFaction(faction) => self.take_donation(faction),
             Command::DropBundle => {
                 self.living_player()?;
-                match self.lay_down(0) {
+                match self.drop_item(0) || self.lay_down(0) {
                     true => Ok(()),
                     false => Err("the player carries nothing"),
                 }

@@ -153,6 +153,27 @@ fn turns_to_a_healer_that_comes_into_reach() {
     assert_eq!(count(&sim, |c| *c == Command::CallTarget(healer)), 1);
 }
 
+/// With the ashes of an item spell in the hands it cannot attack, and would only walk up to the foe.
+#[test]
+fn whoever_holds_ashes_turns_to_another_foe_without_attacking_it() {
+    let sim = with_a_healer_that_comes_later().start();
+    sim.world(|world| {
+        let me = world.player().unwrap().id;
+        world.change(me, |me| me.weapon_type = 0);
+    });
+    let rule = json!({"type": "item_spell", "use": false});
+    let rule: SkillRule = serde_json::from_value(rule).unwrap();
+    let rules = HashMap::from([(SkillId(JAGGED_STRIKE), rule)]);
+    let options = FightOptions {
+        rules: Some(Arc::new(RuleBook::new(HashMap::new(), rules, Vec::new()))),
+        ..by_rules()
+    };
+    let ended = kill_foes(&session(&sim), &options, None);
+    assert_eq!(ended, Ok(Ended::TimeLimit));
+    assert_eq!(targets(&sim), [0, 2]);
+    assert_eq!(count(&sim, |c| matches!(c, Command::Attack(_))), 0);
+}
+
 #[test]
 fn a_target_that_the_user_has_chosen_is_kept() {
     let control = Control::new();

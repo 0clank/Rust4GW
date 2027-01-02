@@ -48,8 +48,8 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
-    Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, QuestId, Result,
-    SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
+    Instance, Maintained, MapId, MapState, ModelId, OnlineStatus, Party, Position, Quest, QuestId,
+    Result, SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
 use crate::fight::{Condition, Dice, Laid, Pending, SecondStrike};
@@ -920,6 +920,13 @@ impl World {
     }
 
     /// A foe that was not there before, as in an ambush.
+    /// One that somebody else of the party has made, where that one stands. It does nothing.
+    pub fn add_spirit(&mut self, at: Position, kind: ModelId) -> AgentId {
+        let id = self.new_id();
+        self.units.push(Unit::spirit(id, at, kind));
+        id
+    }
+
     pub fn add_foe(&mut self, foe: Foe) {
         if self.map.loaded {
             let id = self.new_id();

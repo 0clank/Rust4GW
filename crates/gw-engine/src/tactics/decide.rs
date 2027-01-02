@@ -328,12 +328,14 @@ impl Scene<'_> {
         spirit.distance_to(self.me) > range::exact::PARTY
     }
 
-    /// It is too far away from the foe, and would not be where the player stands, to which it can be brought.
+    /// It is too far away from all foes, and would not be where the player stands, to which it can be brought. Spirits choose their
+    /// targets themselves, so it does not have to be the foe of the player.
     fn is_left_behind(&self, spirit: &Agent, reach: f32) -> bool {
+        let is_fight = self.foe.id != self.me.id;
         !self.is_lost(spirit)
-            && spirit.distance_to(self.foe) > reach
-            && self.me.distance_to(self.foe) <= range::exact::SPELL
+            && self.me.distance_to(self.foe) <= reach
             && spirit.distance_to(self.me) > range::exact::AREA
+            && !(is_fight && self.foes().any(|foe| spirit.distance_to(foe) <= reach))
     }
 
     /// A skill that brings spirits to the player will be ready soon.
@@ -612,6 +614,15 @@ impl Scene<'_> {
         Some(format!("not while {what}"))
     }
 
+    /// The player holds the ashes of this item spell, and it is time to drop them.
+    pub(super) fn is_to_drop(&self, id: SkillId, rule: &SkillRule) -> bool {
+        let holds = |conditions: &Conditions| {
+            let facts = self.facts(rule, conditions, self.foe);
+            facts.iter().all(|(_, is_true)| *is_true)
+        };
+        self.has(id) && rule.drop_when.iter().any(holds)
+    }
+
     fn priority(&self, rule: &SkillRule, target: &Agent) -> i32 {
         let mut priority = rule.priority;
         let is_preferred = !rule.prefer_when.is_empty()
@@ -669,8 +680,13 @@ impl Scene<'_> {
         if place.is_too_far {
             return Some("the foe is out of reach".into());
         }
-        if rule.makes_spirits() && self.still_stand(place.skill.id, places) {
-            return Some("its spirits still stand".into());
+        if rule.makes_spirits() {
+            if self.still_stand(place.skill.id, places) {
+                return Some("its spirits still stand".into());
+            }
+            if self.before_fight.is_none() && self.me.distance_to(self.foe) > rule.spirits_reach() {
+                return Some("the foe is out of reach of its spirits".into());
+            }
         }
         if rule.is_kept_up() {
             let soon = place.takes + RENEW_BEFORE;

@@ -13,6 +13,7 @@ use common::*;
 use gw_core::*;
 use gw_engine::tactics::{BuildRules, RuleBook, SkillRule};
 use gw_engine::*;
+use gw_sim::fight;
 use gw_sim::*;
 use serde_json::{Value, json};
 
@@ -518,6 +519,7 @@ fn rules_that_make_no_sense_are_found() {
     assert!(state.contains("tired"), "{state}");
     wrong(json!({"type": "lead", "target": "ally"}));
     wrong(json!({"type": "lead", "target": "any_foe"}));
+    wrong(json!({"type": "weapon_spell", "drop_when": {"foes_near_self": 1}}));
 }
 
 const ORISON: u32 = 281;
@@ -530,6 +532,7 @@ const PAINFUL_BOND: u32 = 1237;
 const BLOODSONG: u32 = 1253;
 const SPIRIT_LIGHT: u32 = 915;
 const KAOLAI: u32 = 1219;
+const GLAIVE: u32 = 1732;
 
 fn monk() -> Value {
     json!({
@@ -811,7 +814,7 @@ fn a_skill_that_needs_spirits_is_used_once_one_stands_there_and_fights() {
         let player = Character::new()
             .energy(1_000)
             .skill(SimSkill::damage(PAINFUL_BOND, 0))
-            .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons());
+            .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons(KIND_OF_BLOODSONG));
         let sim = scenario(field().foe(dummy(300.0))).player(player).start();
         let session = Play::new().session(&sim);
         if has_spirit {
@@ -824,6 +827,9 @@ fn a_skill_that_needs_spirits_is_used_once_one_stands_there_and_fights() {
 }
 
 const SUMMON_SPIRITS: u32 = 2051;
+// Counted in recordings, see gw-data: spirits.rs
+const KIND_OF_BLOODSONG: u32 = 4278;
+const KIND_OF_UNION: ModelId = ModelId(4275);
 const CHANNELED_STRIKE: u32 = 1225;
 
 fn caller() -> Character {
@@ -831,7 +837,7 @@ fn caller() -> Character {
     Character::new()
         .energy(1_000)
         .skill(ready_soon(
-            SimSkill::new(BLOODSONG, Effect::Nothing).summons(),
+            SimSkill::new(BLOODSONG, Effect::Nothing).summons(KIND_OF_BLOODSONG),
         ))
         .skill(ready_soon(SimSkill::new(SUMMON_SPIRITS, Effect::Nothing)))
 }
@@ -884,6 +890,32 @@ fn a_spirit_is_only_made_again_when_it_is_dead_or_nearly() {
     assert_eq!(after_death, [BLOODSONG, BLOODSONG]);
 }
 
+/// In 15 recordings it was taken for one of the player, who then made its own ones again and called them, as soon as the other one had
+/// died or stood too far away.
+#[test]
+fn a_spirit_of_a_hero_that_appears_at_the_same_time_is_not_one_of_the_player() {
+    let fights = |happens: fn(&mut World, AgentId)| {
+        let ritual = SimSkill::new(BLOODSONG, Effect::Nothing).summons(KIND_OF_BLOODSONG);
+        let player = Character::new()
+            .energy(1_000)
+            .skill(ritual.activation(ms(1_000)).recharge(ms(2_000)))
+            .skill(SimSkill::new(SUMMON_SPIRITS, Effect::Nothing).recharge(ms(2_000)));
+        let sim = scenario(field().foe(dummy(300.0)))
+            .player(player)
+            .at(ms(600), move |world| {
+                let at = world.player().unwrap().position;
+                let spirit = world.add_spirit(at, KIND_OF_UNION);
+                world.after(ms(3_000), move |world| happens(world, spirit));
+            })
+            .start();
+        fight_for(&sim, &by(calling()), 12);
+        used(&sim)
+    };
+    assert_eq!(fights(World::kill), [BLOODSONG]);
+    let goes_away = |world: &mut World, spirit| world.put(spirit, at(-2_000.0, 0.0));
+    assert_eq!(fights(goes_away), [BLOODSONG]);
+}
+
 /// https://wiki.guildwars.com/wiki/Soul_Twisting: a ritual is ready again at once, so that it never shows that it recharges.
 #[test]
 fn a_ritual_that_is_ready_again_at_once_has_worked_if_its_spirit_is_there() {
@@ -891,7 +923,7 @@ fn a_ritual_that_is_ready_again_at_once_has_worked_if_its_spirit_is_there() {
     let ready = Deed::new(Does::Recharge(Which::This, 100), To::Own);
     let ritual = SimSkill::new(BLOODSONG, Effect::Nothing)
         .does(SkillKind::Ritual, Aim::Own, [ready])
-        .summons()
+        .summons(KIND_OF_BLOODSONG)
         .recharge(ms(30_000));
     let player = Character::new().energy(1_000).fighter(Fighter::new(20));
     let sim = scenario(field().foe(dummy(300.0)))
@@ -929,8 +961,8 @@ fn spirits_out_of_range_of_the_call_are_made_again() {
     assert_eq!(used, [BLOODSONG, BLOODSONG]);
 }
 
-/// Kills a foe, and then walks so far.
-fn walk_from_spirit(distance: f32) -> Vec<u32> {
+/// Kills a foe, and then walks so far. Another foe may stand there, which does not notice the player.
+fn walk_from_spirit(distance: f32, foe: Option<f32>) -> Vec<u32> {
     let ground = Ground::drawn(&["#".repeat(80).as_str(); 5]);
     let map = Map::explorable(FIELD, at(500.0, 500.0))
         .ground(ground)
@@ -941,6 +973,9 @@ fn walk_from_spirit(distance: f32) -> Vec<u32> {
     walker.set_rules(by(calling()).rules);
     assert_eq!(walker.wait(&session, ms(3_000)), Ok(Ended::Done));
     assert_eq!(living_foes(&sim), 0);
+    if let Some(x) = foe {
+        sim.world(|world| world.add_foe(Foe::at(x, 500.0).notices(0.0)));
+    }
     let to = at(500.0 + distance, 500.0);
     let went = walker.go_to(&session, to, &GoOptions::default());
     assert_eq!(went, Ok(Ended::Done));
@@ -949,9 +984,17 @@ fn walk_from_spirit(distance: f32) -> Vec<u32> {
 
 #[test]
 fn spirits_are_called_on_the_way_before_they_are_out_of_range() {
-    assert_eq!(walk_from_spirit(3_500.0), [BLOODSONG]);
-    let far = walk_from_spirit(6_500.0);
+    assert_eq!(walk_from_spirit(3_500.0, None), [BLOODSONG]);
+    let far = walk_from_spirit(6_500.0, None);
     assert_eq!(far[..2], [BLOODSONG, SUMMON_SPIRITS]);
+}
+
+/// Recorded: spirits were called 1,000 before the place of the next fight, and there again, after new ones had been put beside them.
+#[test]
+fn shortly_before_a_fight_spirits_are_not_called_on_the_way() {
+    let called = walk_from_spirit(4_400.0, None);
+    assert_eq!(called, [BLOODSONG, SUMMON_SPIRITS]);
+    assert_eq!(walk_from_spirit(4_400.0, Some(6_900.0)), [BLOODSONG]);
 }
 
 #[test]
@@ -959,6 +1002,21 @@ fn spirits_next_to_the_player_are_not_called() {
     // Too far away from the foe, but calling them would change nothing
     let used = fight_with_spirit_against(dummy(1_200.0), &calling(), |world, spirit| {
         world.put(spirit, at(-150.0, 0.0));
+    });
+    assert_eq!(used, [BLOODSONG]);
+}
+
+/// https://wiki.guildwars.com/wiki/Attack_spirit: "attacks at longbow range", which is 1,498. It was called from 1,248 on.
+#[test]
+fn spirits_that_still_reach_a_foe_are_not_called() {
+    let used = fight_with_spirit_against(dummy(1_000.0), &calling(), |world, spirit| {
+        world.put(spirit, at(-450.0, 0.0));
+    });
+    assert_eq!(used, [BLOODSONG]);
+    // Too far away from the one that the player fights, but it has another one there
+    let used = fight_with_spirit(|world, spirit| {
+        world.add_foe(dummy(-2_500.0));
+        world.put(spirit, at(-2_000.0, 0.0));
     });
     assert_eq!(used, [BLOODSONG]);
 }
@@ -973,7 +1031,7 @@ fn hurt_spirits_are_healed() {
 fn spirits_of_others_are_not_those_of_the_player() {
     let hero = Character::new()
         .energy(1_000)
-        .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons());
+        .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons(KIND_OF_BLOODSONG));
     let sim = scenario(field().foe(dummy(300.0)))
         .player(caller())
         .hero(HeroId(1), hero)
@@ -1144,6 +1202,110 @@ fn whoever_holds_ashes_heals_but_does_not_attack() {
     };
     assert_eq!(attacks(0), 0);
     assert!(attacks(1) > 0);
+}
+
+/// Takes the ashes of a spirit for a minute. Dropping them does `does` to `to`.
+fn ashes(id: u32, does: fight::Does, to: fight::To) -> SimSkill {
+    use gw_sim::fight::{Aim, Deed, Does, SkillKind, Stay, To, When};
+    let stay = Stay::new(ms(60_000)).on(When::Dropped, Deed::new(does, to));
+    let takes = Deed::new(Does::Leaves(stay), To::Own);
+    SimSkill::new(id, Effect::Nothing)
+        .does(SkillKind::Item, Aim::Own, [takes])
+        .activation(ms(500))
+        .recharge(ms(5_000))
+}
+
+fn healing_ashes() -> SimSkill {
+    ashes(KAOLAI, fight::Does::Heal(500), fight::To::Party(5_000.0))
+}
+
+fn drops_for_the_hurt() -> Value {
+    json!({
+        "Protective Was Kaolai": {
+            "type": "item_spell", "forbids": {"self": "holding"}, "drop_when": {"allies": {"count": 1, "health_below": 0.7}}
+        },
+    })
+}
+
+fn when_dropped(sim: &Sim) -> Vec<Duration> {
+    let is_drop = |what: &Happened| matches!(what, Happened::Received { command, .. } if *command == Command::DropBundle);
+    let log = sim.log().into_iter().filter(|entry| is_drop(&entry.what));
+    log.map(|entry| entry.at).collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Protective_Was_Kaolai: "When you drop her ashes, all party members are healed"
+#[test]
+fn ashes_that_heal_are_dropped_once_somebody_is_hurt_and_taken_again() {
+    let fight = |lost: u32| {
+        let healer = Character::new().fighter(fight::Fighter::new(20));
+        let sim = party_of(healer.skill(healing_ashes()), dummy(500.0));
+        let hurt = hero(0, &sim);
+        sim.world(|world| {
+            world.lose_next_of(lost, |command| *command == Command::DropBundle);
+            world.after(ms(8_000), move |world| world.set_health(hurt, 0.3));
+        });
+        let begin = sim.now();
+        fight_for(&sim, &by(drops_for_the_hurt()), 14);
+        assert!(sim.agent(hurt).unwrap().unwrap().health > 0.7);
+        assert_eq!(times(&sim, KAOLAI), 2);
+        let dropped = when_dropped(&sim).into_iter();
+        dropped.map(|at| (at - begin).as_secs()).collect::<Vec<_>>()
+    };
+    assert_eq!(fight(0), [8]);
+    // It is tried again, but not at once
+    assert_eq!(fight(1), [8, 10]);
+}
+
+#[test]
+fn ashes_that_heal_are_dropped_after_a_fight_too() {
+    let healer = Character::new()
+        .fighter(fight::Fighter::new(20))
+        .skill(healing_ashes())
+        .skill(SimSkill::damage(SMITE, 500).activation(ms(1_000)));
+    let sim = party_of(healer, Foe::at(500.0, 0.0).damage(0).health(100));
+    let (session, slot) = (session(&sim), SkillSlot::new(1).unwrap());
+    let take = Command::UseSkill { slot, target: None };
+    session.send(take).unwrap();
+    session.sleep(ms(2_000)).unwrap();
+    // The foe dies soon after that
+    let hurt = hero(0, &sim);
+    sim.world(|world| world.after(ms(500), move |world| world.set_health(hurt, 0.3)));
+    let rules = with(drops_for_the_hurt(), "Smite", json!({"type": "spell"}));
+    let ended = kill_foes(&session, &by(rules), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(when_dropped(&sim).len(), 1);
+    // To take them again costs energy, and nobody needs it
+    assert_eq!(used(&sim), [KAOLAI, SMITE]);
+}
+
+/// The user: "What about the ritu items, that it should not drop and not go close to the enemy? Some of them give bonus dmg while holding
+/// it"
+#[test]
+fn other_ashes_stay_in_the_hands_and_the_player_stays_away_from_foes() {
+    let moves = |is_holding: bool| {
+        let hurts = fight::Does::Damage(20, Some(fight::DamageKind::Lightning));
+        let player = [SHOCKWAVE, AFTERSHOCK]
+            .map(|id| SimSkill::new(id, Effect::Nothing))
+            .into_iter()
+            .fold(Character::new().energy(1_000), Character::skill)
+            .fighter(fight::Fighter::new(20))
+            .skill(ashes(GLAIVE, hurts, fight::To::Target));
+        let sim = scenario(field().foe(dummy(900.0).moves(Moves::Never)))
+            .player(player)
+            .start();
+        let around = json!({"type": "spell", "target": "self", "requires": {"foes_near_self": 1}});
+        let rules = json!({
+            "Destructive Was Glaive": {"type": "item_spell", "use": is_holding, "forbids": {"self": "holding"}},
+            "Shockwave": around, "Aftershock": around,
+        });
+        fight_for(&sim, &by(rules), 8);
+        assert_eq!(times(&sim, GLAIVE), usize::from(is_holding));
+        assert!(when_dropped(&sim).is_empty());
+        crate::player(&sim).position.distance_to(at(0.0, 0.0))
+    };
+    assert_eq!(moves(true), 0.0);
+    // Without the ashes, both spells that hit around it make it go there
+    assert!(moves(false) > 600.0);
 }
 
 fn signet() -> SimSkill {

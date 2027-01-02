@@ -172,7 +172,7 @@ fn spirit_caller(scenario: Scenario) -> Scenario {
         .knows(SimSkill::damage(PAINFUL_BOND, 100).energy(15).hexes())
         .knows(SimSkill::damage(PAIN_INVERTER, 100).energy(10).hexes());
     for id in [SIGNET_OF_SPIRITS, BLOODSONG, SHADOWSONG, PAIN, VAMPIRISM] {
-        scenario = scenario.knows(SimSkill::new(id, Effect::Nothing).summons());
+        scenario = scenario.knows(SimSkill::new(id, Effect::Nothing).summons(0));
     }
     scenario
 }

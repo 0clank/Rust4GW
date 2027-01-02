@@ -49,6 +49,9 @@ const SHOWN_LATE: Duration = Duration::from_millis(400);
 // for, they began after 1.0 to 1.2 s
 const AHEAD: Duration = Duration::from_millis(200);
 
+/// If the ashes of an item spell are still there after dropping them, it is tried again after this time.
+const DROPS_AGAIN: Duration = Duration::from_secs(2);
+
 /// While another skill is being used, the player looks this often whether there is a shout or a stance to use.
 const SHOUT_PAUSE: Duration = Duration::from_millis(300);
 /// So many of them at once, so that something else gets its turn.
@@ -87,6 +90,8 @@ pub(crate) struct Memory {
     /// The spirits that the player has made.
     pub(super) spirits: Spirits,
     pub(super) hands: Hands,
+    /// When the ashes of an item spell were last dropped, or should have been.
+    dropped_at: Option<Duration>,
     /// The last reasons for using nothing, and when they were told.
     told: Option<(Duration, String)>,
 }
@@ -265,11 +270,15 @@ impl Fighter<'_> {
             // Again, because it may have died or been hit since
             let foe = view.agents.iter().find(|agent| agent.id == foe.id);
             let better = foe.and_then(|foe| self.better_target(&view, foe, leash));
+            // Whoever holds the ashes of an item spell cannot attack, and would only walk up to the foe
+            let is_holding = skills.has_item_spell() && view.me.weapon_type == 0;
             if let Some(better) = better {
                 self.turns_to(better)?;
                 // The heroes stay with the old one until the player attacks the new one
-                watch.send(Command::Attack(better))?;
-                attacked = Some((better, session.now()));
+                if !is_holding {
+                    watch.send(Command::Attack(better))?;
+                    attacked = Some((better, session.now()));
+                }
                 session.sleep_with_ping(COMMAND_PAUSE)?;
             } else if let Some(foe) = foe.filter(|foe| is_living_foe(foe)) {
                 let bar = watch.read(|| session.skillbar(Member::Player))?;
@@ -286,16 +295,16 @@ impl Fighter<'_> {
                     Turn::Used => attacked = None,
                     Turn::Shouted => {}
                     Turn::Waiting | Turn::Idle => {
-                        // Whoever holds the ashes of an item spell cannot attack
-                        let is_holding = skills.has_item_spell() && view.me.weapon_type == 0;
                         let is_due = attacked.is_none_or(|(id, at)| {
                             id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
                         });
-                        // One step at a time, because the foe may move too
-                        if skills.are_for_close() && foe.distance_to(&view.me) > CLOSE {
+                        if is_holding {
+                            // It stays where it is
+                        } else if skills.are_for_close() && foe.distance_to(&view.me) > CLOSE {
+                            // One step at a time, because the foe may move too
                             watch.send(Command::Move(foe.position))?;
                             attacked = None;
-                        } else if is_due && !is_holding {
+                        } else if is_due {
                             watch.send(Command::Attack(foe.id))?;
                             attacked = Some((foe.id, session.now()));
                         }
@@ -494,6 +503,9 @@ impl Fighter<'_> {
         self.memory.spirits.look(&view.agents, now);
         self.memory.losses.look(&view.agents, now);
         self.settle(bar);
+        if self.drops_ashes(skills, view, foe)? {
+            return Ok(Turn::Used);
+        }
         let effects = effects(watch)?;
         let mut hands = self.memory.hands;
         let places = self.places(skills, bar, &view.me, foe, &effects);
@@ -537,7 +549,7 @@ impl Fighter<'_> {
         let used = self.use_place(place, target, skills, foe, &view.agents)?;
         let now = watch.session.now();
         if is_calling && used == Used::Done {
-            let reach = place.rule.spirit_reach.unwrap_or(range::exact::SPELL);
+            let reach = place.rule.spirits_reach();
             (self.memory.spirits).called(place.skill.id, reach, &view.me, &view.agents, now);
         }
         match used {
@@ -563,6 +575,40 @@ impl Fighter<'_> {
             None => watch.session.sleep_with_ping(COMMAND_PAUSE)?,
         }
         Ok(Turn::Used)
+    }
+
+    /// Drops the ashes of an item spell if its rule says that it is time. False if there was nothing to do.
+    pub(super) fn drops_ashes(
+        &mut self,
+        skills: &Skills,
+        view: &View,
+        foe: Option<&Agent>,
+    ) -> watch::Result<bool> {
+        let watch = self.watch;
+        let session = watch.session;
+        let start = session.now();
+        let has_just = |at: Duration| start.saturating_sub(at) < DROPS_AGAIN;
+        if view.me.weapon_type != 0 || self.memory.dropped_at.is_some_and(has_just) {
+            return Ok(false);
+        }
+        let scene = self.scene(skills, &view.me, &view.agents, foe, effects(watch)?);
+        let mut held = skills.list.iter();
+        let Some((_, _, name, ..)) =
+            held.find(|(_, id, _, _, rule)| scene.is_to_drop(*id, rule.get()))
+        else {
+            return Ok(false);
+        };
+        session.info(format!("Dropping the ashes of {name}"));
+        self.memory.dropped_at = Some(start);
+        watch.send(Command::DropBundle)?;
+        let limit = 2 * session.ping().unwrap_or_default() + SHOWN_LATE;
+        while session.now().saturating_sub(start) <= limit {
+            session.sleep(LOOK_PAUSE)?;
+            if watch.me()?.weapon_type != 0 {
+                break;
+            }
+        }
+        Ok(true)
     }
 
     /// Uses a skill and waits until it is done.
@@ -647,7 +693,7 @@ impl Fighter<'_> {
                 || has_begun
                     && !me.is_casting()
                     && place.rule.makes_spirits()
-                    && has_new_spirit(before, &watch.look()?.agents, &me);
+                    && has_new_spirit(place.skill.id, before, &watch.look()?.agents, &me);
             if has_begun && is_over && !me.is_casting() {
                 return Ok(Used::Done);
             }

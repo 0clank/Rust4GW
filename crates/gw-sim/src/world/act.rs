@@ -2739,10 +2739,8 @@ impl World {
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
-        if used.summons {
-            let at = self.units[index].agent.position;
-            let id = self.new_id();
-            self.units.push(Unit::spirit(id, at));
+        if let Some(kind) = used.summons {
+            self.add_spirit(self.units[index].agent.position, kind);
         }
         if used.at_smoke {
             self.shoot_to(index, cast.at, &used);
