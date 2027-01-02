@@ -114,7 +114,7 @@ impl Fighter<'_> {
             if book.is_for(&bar) && (has_time || is_reviving) {
                 let mut skills = watch.read(|| Skills::read(session, &book, &bar))?;
                 let helps = |rule: &SkillRule| rule.helps_after_fights();
-                turn = match self.drops_ashes(&skills, &view, None)? {
+                turn = match self.drops_ashes(&skills, &bar, &view, None)? {
                     true => Turn::Used,
                     false => {
                         skills.list.retain(|(.., rule)| helps(rule.get()));

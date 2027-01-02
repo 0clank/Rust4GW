@@ -83,6 +83,8 @@ pub(crate) struct Memory {
     failures: HashMap<SkillId, u32>,
     blocking: HashMap<AgentId, Duration>,
     sent: Vec<Sent>,
+    /// Skills that were not ready at the last look.
+    recharging: Vec<SkillId>,
     /// How long the last two casts of a skill took, without the aftercast. The game only tells the time without Fast Casting, consumables
     /// and so on.
     casts: HashMap<SkillId, [Duration; 2]>,
@@ -298,13 +300,12 @@ impl Fighter<'_> {
                         let is_due = attacked.is_none_or(|(id, at)| {
                             id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
                         });
-                        if is_holding {
-                            // It stays where it is
-                        } else if skills.are_for_close() && foe.distance_to(&view.me) > CLOSE {
+                        let goes_close = !is_holding && skills.are_for_close();
+                        if goes_close && foe.distance_to(&view.me) > CLOSE {
                             // One step at a time, because the foe may move too
                             watch.send(Command::Move(foe.position))?;
                             attacked = None;
-                        } else if is_due {
+                        } else if is_due && !is_holding {
                             watch.send(Command::Attack(foe.id))?;
                             attacked = Some((foe.id, session.now()));
                         }
@@ -386,6 +387,7 @@ impl Fighter<'_> {
             made: self.memory.spirits.made(),
             book: skills.book,
             losses: &self.memory.losses,
+            recharging: &self.memory.recharging,
             ranks: &skills.ranks,
             has_attacks: skills.have_attacks(),
             before_fight: skills.before_fight,
@@ -503,7 +505,7 @@ impl Fighter<'_> {
         self.memory.spirits.look(&view.agents, now);
         self.memory.losses.look(&view.agents, now);
         self.settle(bar);
-        if self.drops_ashes(skills, view, foe)? {
+        if self.drops_ashes(skills, bar, view, foe)? {
             return Ok(Turn::Used);
         }
         let effects = effects(watch)?;
@@ -581,12 +583,15 @@ impl Fighter<'_> {
     pub(super) fn drops_ashes(
         &mut self,
         skills: &Skills,
+        bar: &Skillbar,
         view: &View,
         foe: Option<&Agent>,
     ) -> watch::Result<bool> {
         let watch = self.watch;
         let session = watch.session;
         let start = session.now();
+        let recharging = bar.slots.iter().filter(|slot| !slot.recharged);
+        self.memory.recharging = recharging.filter_map(|slot| slot.skill).collect();
         let has_just = |at: Duration| start.saturating_sub(at) < DROPS_AGAIN;
         if view.me.weapon_type != 0 || self.memory.dropped_at.is_some_and(has_just) {
             return Ok(false);

@@ -343,6 +343,16 @@ pub struct OwnSpirits {
     pub out_of_reach: bool,
 }
 
+/// How many skills of the player recharge.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recharging {
+    /// At least so many.
+    pub count: usize,
+    #[serde(deserialize_with = "skill_names")]
+    pub skills: Vec<SkillId>,
+}
+
 /// Which skill the next one should be, for one that makes the next one better, such as a glyph.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -484,6 +494,11 @@ pub struct Conditions {
     pub spirits_near: Option<usize>,
     /// At least so many of the spirits that the player has made are in need.
     pub own_spirits: Option<OwnSpirits>,
+    /// None of these skills recharges. Those that are not on the bar do not matter.
+    #[serde(deserialize_with = "skill_names")]
+    pub ready: Vec<SkillId>,
+    /// At least so many of these skills recharge.
+    pub recharging: Option<Recharging>,
 }
 
 impl Conditions {

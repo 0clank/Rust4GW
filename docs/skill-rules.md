@@ -119,6 +119,8 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `dead_allies` | At least so many of the party are dead |
 | `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those without any foe within their `spirit_reach`, while the player is that close to its foe and not next to them |
 | `foes_near_corpse` | At least so many foes are nearby the corpse that is the nearest one to the target. For what explodes there |
+| `ready` | None of these skills recharges: a name or a list |
+| `recharging` | At least `count` of these `skills` recharge |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
 
 For a skill whose target is `self`, everything about the target (`target`, `target_health_below`, `foes_near_target` and so on) is about the
@@ -151,10 +153,23 @@ foe within 2500, so that `Summon Spirits` is ready when the fight begins. Skills
 ## Ashes in the hands
 
 Whoever uses an item spell holds the ashes of a spirit instead of a weapon, and cannot attack. The player then stays where it is and walks up
-to no foe, and keeps the ashes until their time is over, because many give something while they are held, such as Destructive Was Glaive.
-Only rules with `drop_when` drop them earlier, and only Protective Was Kaolai has one: it heals the whole party when it is dropped, from any
-distance. That happens as soon as somebody is below 70% health, also after a fight, and the spell is used again when it is ready. Item spells
-that do something only when they are dropped next to foes are not used.
+to no foe. The ashes stay in the hands until their time is over, unless the rule has `drop_when`:
+
+| Ashes | What the player does | Why |
+|---|---|---|
+| Destructive Was Glaive | Holds them, and drops them for a foe next to it once the spell is ready again | 20% armor penetration for the skills of a ritualist while they are held, and damage around the player when they are dropped |
+| Cruel Was Daoshen | The same, or at once for three foes | The same with 10%, and it recharges for 30 seconds |
+| Grasping Was Kuurong | Drops them at once for two foes, or for one once the spell is ready again | Only dropping them does something: damage, and the foes fall down |
+| Blind Was Mingson | Drops them for a foe next to it | Only dropping them does something: it blinds |
+| Protective Was Kaolai | Drops them when somebody is below 70% health, also after a fight | Heals the whole party from any distance |
+| Pure Was Li Ming | Takes and drops them when two of the party have conditions | Takes conditions from everybody in earshot |
+| Anguished Was Lingwah | Holds them, and drops them when two hexes recharge and the spell is ready again | Hexes of a ritualist cost less and last longer, and dropping recharges them |
+| Energetic Was Lee Sa | Holds them with less than 20 energy | Gives energy all the time, and the rest at the end by itself |
+| Mighty Was Vorizun | Holds them | Dropping them takes the 30 energy away again |
+| Attuned Was Songkai, Defiant Was Xinrae, Generous Was Tsungrai, Resilient Was Xiko, Tranquil Was Tanasen, Vengeful Was Khanhei, Vocal Was Sogolon | Holds them | They help while they are held |
+| Lively Was Naomei | Not used | Revives only those who lie around the player |
+
+Those that last long and help from the beginning are taken on the way to a fight already, see "Before a fight".
 
 ## Foes that are about to die
 

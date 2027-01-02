@@ -159,6 +159,8 @@ pub(super) struct Scene<'a> {
     /// Tells what sort of skill others use.
     pub book: &'a RuleBook,
     pub losses: &'a Losses,
+    /// Skills of the player that are not ready.
+    pub recharging: &'a [SkillId],
     /// Those of the player, with runes.
     pub ranks: &'a [(AttributeId, u32)],
     /// The bar of the player has attack skills, so it fights with its weapon, whatever its profession.
@@ -211,6 +213,7 @@ impl Scene<'_> {
             made: self.made,
             book: self.book,
             losses: self.losses,
+            recharging: self.recharging,
             ranks: self.ranks,
             has_attacks: self.has_attacks,
             before_fight: self.before_fight,
@@ -592,6 +595,20 @@ impl Scene<'_> {
         if let Some(spirits) = conditions.own_spirits {
             let is_true = self.own_spirits(&spirits) >= spirits.count;
             add(format!("{} own spirits in need", spirits.count), is_true);
+        }
+        let recharges = |id: &&SkillId| self.recharging.contains(id);
+        if let Some(id) = conditions
+            .ready
+            .iter()
+            .find(recharges)
+            .or(conditions.ready.first())
+        {
+            let name = gw_data::skills::info(*id).map_or("a skill", |skill| skill.name);
+            add(format!("{name} ready"), !recharges(&id));
+        }
+        if let Some(wanted) = &conditions.recharging {
+            let is_true = wanted.skills.iter().filter(recharges).count() >= wanted.count;
+            add(format!("{} skills recharging", wanted.count), is_true);
         }
         facts
     }

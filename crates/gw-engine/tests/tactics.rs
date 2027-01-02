@@ -533,6 +533,7 @@ const BLOODSONG: u32 = 1253;
 const SPIRIT_LIGHT: u32 = 915;
 const KAOLAI: u32 = 1219;
 const GLAIVE: u32 = 1732;
+const LINGWAH: u32 = 1223;
 
 fn monk() -> Value {
     json!({
@@ -1278,11 +1279,11 @@ fn ashes_that_heal_are_dropped_after_a_fight_too() {
     assert_eq!(used(&sim), [KAOLAI, SMITE]);
 }
 
-/// The user: "What about the ritu items, that it should not drop and not go close to the enemy? Some of them give bonus dmg while holding
-/// it"
+/// https://wiki.guildwars.com/wiki/Destructive_Was_Glaive gives something while it is held too, so it is only dropped when it can be taken
+/// again at once. The user: "it should not drop and not go close to the enemy"
 #[test]
-fn other_ashes_stay_in_the_hands_and_the_player_stays_away_from_foes() {
-    let moves = |is_holding: bool| {
+fn ashes_that_hurt_foes_are_dropped_when_one_has_come_and_the_player_stays_away() {
+    let fight = |is_used: bool| {
         let hurts = fight::Does::Damage(20, Some(fight::DamageKind::Lightning));
         let player = [SHOCKWAVE, AFTERSHOCK]
             .map(|id| SimSkill::new(id, Effect::Nothing))
@@ -1290,22 +1291,71 @@ fn other_ashes_stay_in_the_hands_and_the_player_stays_away_from_foes() {
             .fold(Character::new().energy(1_000), Character::skill)
             .fighter(fight::Fighter::new(20))
             .skill(ashes(GLAIVE, hurts, fight::To::Target));
+        // The foe comes after 7 s, when the spell is ready again
         let sim = scenario(field().foe(dummy(900.0).moves(Moves::Never)))
             .player(player)
+            .at(ms(7_000), |world| {
+                let foe = world.foes()[0].id;
+                world.put(foe, at(100.0, 0.0));
+            })
             .start();
         let around = json!({"type": "spell", "target": "self", "requires": {"foes_near_self": 1}});
+        let drop_when = json!({"ready": "Destructive Was Glaive", "foes_near_self": 1});
         let rules = json!({
-            "Destructive Was Glaive": {"type": "item_spell", "use": is_holding, "forbids": {"self": "holding"}},
+            "Destructive Was Glaive": {
+                "type": "item_spell", "priority": 90, "use": is_used, "forbids": {"self": "holding"}, "drop_when": drop_when
+            },
             "Shockwave": around, "Aftershock": around,
         });
-        fight_for(&sim, &by(rules), 8);
-        assert_eq!(times(&sim, GLAIVE), usize::from(is_holding));
-        assert!(when_dropped(&sim).is_empty());
-        crate::player(&sim).position.distance_to(at(0.0, 0.0))
+        fight_for(&sim, &by(rules), 20);
+        let dropped = when_dropped(&sim).into_iter();
+        let dropped: Vec<_> = dropped.map(|at| at.as_secs()).collect();
+        (
+            dropped,
+            crate::player(&sim).position.distance_to(at(0.0, 0.0)),
+        )
     };
-    assert_eq!(moves(true), 0.0);
-    // Without the ashes, both spells that hit around it make it go there
-    assert!(moves(false) > 600.0);
+    // Each time after the 5 s that it recharges
+    let (dropped, way) = fight(true);
+    assert_eq!(way, 0.0);
+    assert_eq!(dropped[0], 7);
+    assert_eq!(dropped.len(), 3, "{dropped:?}");
+    assert!(
+        dropped.windows(2).all(|pair| pair[1] - pair[0] >= 5),
+        "{dropped:?}"
+    );
+    // Without the ashes, both spells that hit around it make it go to the foe
+    let (dropped, way) = fight(false);
+    assert!(dropped.is_empty());
+    assert!(way > 200.0, "{way}");
+}
+
+/// https://wiki.guildwars.com/wiki/Anguished_Was_Lingwah recharges all hexes of a ritualist when it is dropped.
+#[test]
+fn ashes_that_recharge_hexes_are_dropped_when_enough_of_them_recharge() {
+    let fight = |count: usize| {
+        let hex = |id: u32| SimSkill::new(id, Effect::Nothing).recharge(ms(60_000));
+        let nothing = fight::Does::Heal(0);
+        let player = Character::new()
+            .energy(1_000)
+            .fighter(fight::Fighter::new(20))
+            .skill(ashes(LINGWAH, nothing, fight::To::Own))
+            .skill(hex(PAINFUL_BOND));
+        let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+        let drop_when =
+            json!({"recharging": {"count": count, "skills": ["Painful Bond", "Lamentation"]}});
+        let rules = json!({
+            "Anguished Was Lingwah": {
+                "type": "item_spell", "priority": 90, "forbids": {"self": "holding"}, "drop_when": drop_when
+            },
+            "Painful Bond": {"type": "hex"},
+        });
+        fight_for(&sim, &by(rules), 4);
+        assert_eq!(used(&sim), [LINGWAH, PAINFUL_BOND]);
+        when_dropped(&sim).len()
+    };
+    assert_eq!(fight(1), 1);
+    assert_eq!(fight(2), 0);
 }
 
 fn signet() -> SimSkill {
