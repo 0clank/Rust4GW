@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::{AgentId, DialogId, Position, SkillId};
+use gw_core::{AgentId, DialogId, Position, QuestId, SkillId};
 
 use super::act::follow_distance;
 use super::{Happened, World};
@@ -37,6 +37,8 @@ struct Fallen {
 #[derive(Default)]
 pub(super) struct Goals {
     mission: Option<Arc<Mission>>,
+    /// It happens only because of this quest.
+    quest: Option<QuestId>,
     /// Which line-up of each team plays.
     line_ups: Vec<usize>,
     /// When each step happens, once that is known.
@@ -176,7 +178,13 @@ impl World {
 
 impl World {
     pub(super) fn begin_goals(&mut self) {
-        let mission = self.here().and_then(|map| map.mission.clone());
+        let own = self.here().and_then(|map| map.mission.clone());
+        let of_quest = match own {
+            Some(_) => None,
+            None => self.played_for_quest(self.map.id),
+        };
+        let (quest, of_quest) = of_quest.unzip();
+        let mission = own.or(of_quest);
         let count = mission.as_ref().map_or(0, |it| it.steps.len());
         // https://wiki.guildwars.com/wiki/Unwaking_Waters: "the composition of the group will remain the same for the remainder of the
         // mission but will differ next time you play"
@@ -186,6 +194,7 @@ impl World {
         };
         self.goals = Goals {
             mission,
+            quest,
             line_ups,
             due: vec![None; count],
             happened: vec![false; count],
@@ -210,6 +219,11 @@ impl World {
             return;
         };
         if !self.map.loaded || self.defeated && !self.may_raise_party(&mission) {
+            return;
+        }
+        if let Some(quest) = self.goals.quest.filter(|_| self.goals.is_won) {
+            self.end_goals();
+            self.part_is_done(quest);
             return;
         }
         if self.goals.is_won {
@@ -253,6 +267,36 @@ impl World {
         self.fly();
         self.follow_holder();
         self.walk_ahead();
+    }
+
+    /// Whether something happens here by itself at the moment.
+    pub(super) fn is_playing(&self) -> bool {
+        self.goals.mission.is_some()
+    }
+
+    /// Nothing more comes of it here. It begins anew when the party comes back.
+    fn fail_quest(&mut self) {
+        if let Some(quest) = self.goals.quest {
+            self.end_goals();
+            self.happened(Happened::QuestFailed(quest));
+        }
+    }
+
+    /// Nothing happens here by itself any more. Whoever has come for it stays, and nobody has to live for it now.
+    fn end_goals(&mut self) {
+        self.goals = Goals::default();
+        for unit in self.units.iter_mut() {
+            if let Role::Summoned { must_live, .. } = &mut unit.role {
+                *must_live = false;
+            }
+        }
+    }
+
+    /// Somebody has died who had to live for a quest. False if it was not for one.
+    pub(super) fn fails_quest(&mut self) -> bool {
+        let is_for_quest = self.goals.quest.is_some();
+        self.fail_quest();
+        is_for_quest
     }
 
     /// A lost party is not the end yet if a step that is still to come makes it stand up.
@@ -471,6 +515,7 @@ impl World {
                 self.goals.is_won = true;
                 self.happened(Happened::Won);
             }
+            Do::Fail if self.goals.quest.is_some() => self.fail_quest(),
             Do::Fail => self.defeat_at = Some(self.now),
         }
     }

@@ -308,7 +308,9 @@ impl World {
 
     /// As for a foe or a quest. It also takes off the player's death penalty.
     pub fn gain_experience(&mut self, points: u32) {
+        let before = self.experience;
         self.experience += points;
+        self.get_levels(before);
         if let Some(player) = self.units.first_mut() {
             player.work_off(points);
         }

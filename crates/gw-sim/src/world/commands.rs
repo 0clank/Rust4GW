@@ -140,7 +140,7 @@ impl World {
                 let is_offered = self.is_offered(dialog);
                 self.note_answer(dialog);
                 self.happened(Happened::Answered { npc, dialog });
-                if self.is_lesson(dialog) {
+                if self.is_lesson(dialog) || self.answers_quest(npc, dialog) {
                     return Ok(());
                 }
                 if let Role::Npc { answers, .. } = &self.units[index].role {
@@ -161,6 +161,7 @@ impl World {
                     return Err("the quest is not in the log");
                 }
                 self.end_quest(quest);
+                self.forget_task(quest);
             }
             Command::SetActiveQuest(quest) => {
                 if !self.quests().contains(&quest) {

@@ -1,0 +1,269 @@
+//! Plays what there is to do for a [`Task`].
+
+use std::sync::Arc;
+
+use gw_core::{AgentId, DialogId, Faction, MapId, QuestId};
+
+use super::{Happened, World};
+use crate::mission::Mission;
+use crate::quest::{Marks, Part, Person, Reward, Task, Word};
+use crate::unit::Role;
+
+/// A character cannot carry more.
+// https://wiki.guildwars.com/wiki/Gold
+const MOST_GOLD: u32 = 100_000;
+
+#[derive(Default)]
+pub(super) struct Tasks {
+    all: Vec<Arc<Task>>,
+    /// Those in the log, with the number of the part that is the next to do. After the last one, the reward waits.
+    begun: Vec<(QuestId, usize)>,
+    done: Vec<QuestId>,
+}
+
+impl Tasks {
+    pub fn new(all: Vec<Task>) -> Self {
+        Self {
+            all: all.into_iter().map(Arc::new).collect(),
+            ..Self::default()
+        }
+    }
+}
+
+/// For the scenario and for tests.
+impl World {
+    /// Whether the character has had the reward of a quest.
+    pub fn is_quest_done(&self, quest: QuestId) -> bool {
+        self.tasks.done.contains(&quest)
+    }
+
+    /// As if the character had done all of it and had its reward.
+    pub fn do_quest(&mut self, quest: QuestId) {
+        let task = self.tasks.all.iter().find(|task| task.id == quest).cloned();
+        if let Some(task) = task.filter(|_| !self.is_quest_done(quest)) {
+            self.reward_for(&task);
+        }
+    }
+}
+
+impl World {
+    fn task(&self, quest: QuestId) -> Option<&Arc<Task>> {
+        self.tasks.all.iter().find(|task| task.id == quest)
+    }
+
+    /// The quests in the log that are played here, with what is the next to do. `None`: the reward.
+    fn begun(&self) -> impl Iterator<Item = (&Arc<Task>, Option<&(Part, Marks)>)> {
+        let begun = self.tasks.begun.iter();
+        begun.filter_map(|(quest, number)| {
+            let task = self.task(*quest)?;
+            Some((task, task.parts.get(*number)))
+        })
+    }
+
+    fn is_person(&self, npc: usize, person: &Person) -> bool {
+        let name = match &self.units[npc].role {
+            Role::Npc { name, .. } => name.as_deref(),
+            _ => self.units[npc].names[0].as_deref(),
+        };
+        person.map == self.map.id && name == Some(&person.name)
+    }
+
+    /// What somebody says about quests, and what the player can say to it.
+    fn words_of(&self, npc: usize) -> Vec<(DialogId, String)> {
+        let mut words = Vec::new();
+        for (task, part) in self.begun() {
+            let word = match part {
+                Some((Part::Talk(person), _)) if self.is_person(npc, person) => Word::GoOn,
+                None if self.is_person(npc, &task.to.0) => Word::AskForReward,
+                _ => continue,
+            };
+            words.push((word.about(task.id), task.name.clone()));
+        }
+        for task in &self.tasks.all {
+            if self.can_take(task) && self.is_person(npc, &task.from) {
+                words.push((Word::Ask.about(task.id), task.name.clone()));
+            }
+        }
+        words
+    }
+
+    fn can_take(&self, task: &Task) -> bool {
+        let is_begun = self.tasks.begun.iter().any(|(quest, _)| *quest == task.id);
+        let needs = task.needs.iter();
+        !is_begun
+            && !self.is_quest_done(task.id)
+            && needs.copied().all(|quest| self.is_quest_done(quest))
+    }
+
+    /// Adds quests to the window that somebody has opened.
+    pub(super) fn offer_quests(&mut self, npc: usize) {
+        for (id, text) in self.words_of(npc) {
+            self.offers(id, &text);
+        }
+    }
+
+    /// The player says something to somebody. True if it was about a quest that this one knows something of.
+    pub(super) fn answers_quest(&mut self, npc: AgentId, said: DialogId) -> bool {
+        let Some(index) = self.find(npc) else {
+            return false;
+        };
+        let quest = QuestId(said.0 >> 8 & 0x7FFF);
+        let Some(task) = self.task(quest).cloned() else {
+            return false;
+        };
+        let is = |word: Word| word.about(quest) == said;
+        let begun = self.begun().find(|(task, _)| task.id == quest);
+        let begun = begun.map(|(_, part)| part.map(|(part, _)| part.clone()));
+        match begun {
+            None if self.can_take(&task) && self.is_person(index, &task.from) => {
+                if is(Word::Ask) {
+                    self.say(&task.name, &[(Word::Take.about(quest), "Accept")]);
+                    return true;
+                }
+                if is(Word::Take) {
+                    self.close_dialog();
+                    self.take_quest(quest);
+                    self.happened(Happened::QuestTaken(quest));
+                    self.tasks.begun.push((quest, 0));
+                    self.part_begins(quest);
+                    return true;
+                }
+            }
+            Some(Some(Part::Talk(person))) if self.is_person(index, &person) => {
+                if is(Word::GoOn) {
+                    self.close_dialog();
+                    self.part_is_done(quest);
+                    return true;
+                }
+            }
+            Some(None) if self.is_person(index, &task.to.0) => {
+                if is(Word::AskForReward) {
+                    self.say(&task.name, &[(Word::Reward.about(quest), "Accept")]);
+                    return true;
+                }
+                if is(Word::Reward) {
+                    self.close_dialog();
+                    self.reward_for(&task);
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        false
+    }
+
+    fn reward_for(&mut self, task: &Task) {
+        for (part, _) in &task.parts {
+            if let Part::Bring(model, count) = part {
+                self.take_pieces(*model, *count);
+            }
+        }
+        self.tasks.begun.retain(|(quest, _)| *quest != task.id);
+        self.tasks.done.push(task.id);
+        self.end_quest(task.id);
+        self.quest_markers.retain(|(quest, ..)| *quest != task.id);
+        // Another quest of the log is the active one then
+        if let (None, Some((next, _))) = (self.active_quest, self.tasks.begun.last().copied()) {
+            self.make_active(next);
+        }
+        let Reward {
+            experience,
+            gold,
+            skill_points,
+            attribute_points,
+            points,
+            skills,
+        } = task.gives.clone();
+        self.gain_experience(experience);
+        let carried = &mut self.gold.carried;
+        *carried = (*carried + gold).min(MOST_GOLD);
+        if let Some(book) = &mut self.skill_book {
+            book.points += skill_points;
+            book.earned += skill_points;
+        }
+        self.character.points += attribute_points;
+        match points {
+            Some((Faction::Kurzick, more)) => {
+                let most = self.factions.kurzick_max.max(self.factions.kurzick);
+                self.factions.kurzick = (self.factions.kurzick + more).min(most);
+            }
+            Some((Faction::Luxon, more)) => {
+                let most = self.factions.luxon_max.max(self.factions.luxon);
+                self.factions.luxon = (self.factions.luxon + more).min(most);
+            }
+            None => {}
+        }
+        skills.into_iter().for_each(|skill| self.learn(skill));
+        self.happened(Happened::QuestDone(task.id));
+    }
+
+    /// Shows where the quest goes on, and begins what happens there if the party is on that map.
+    fn part_begins(&mut self, quest: QuestId) {
+        let part = self.begun().find(|(task, _)| task.id == quest);
+        let Some((task, part)) = part else {
+            return;
+        };
+        let marks = part.map_or(&task.to.1, |(_, marks)| marks).clone();
+        let is_last = part.is_none();
+        let begins = matches!(part, Some((Part::Play { map, .. }, _)) if *map == self.map.id);
+        self.quest_markers.retain(|(other, ..)| *other != quest);
+        let marks = marks.into_iter().map(|(map, at)| (quest, map, at));
+        self.quest_markers.extend(marks);
+        self.show_marker();
+        if is_last {
+            self.finish_quest(quest);
+        }
+        if begins && self.map.loaded && !self.is_playing() {
+            self.begin_goals();
+        }
+    }
+
+    /// What was the next to do for this quest is done.
+    pub(super) fn part_is_done(&mut self, quest: QuestId) {
+        let begun = self.tasks.begun.iter_mut();
+        if let Some((_, number)) = begun.into_iter().find(|(other, _)| *other == quest) {
+            *number += 1;
+            let number = *number;
+            self.happened(Happened::QuestGoesOn(quest, number));
+            self.part_begins(quest);
+        }
+    }
+
+    /// What happens on this map because of a quest in the log.
+    pub(super) fn played_for_quest(&self, here: MapId) -> Option<(QuestId, Arc<Mission>)> {
+        self.begun().find_map(|(task, part)| match part {
+            Some((Part::Play { map, mission }, _)) if *map == here => {
+                Some((task.id, mission.clone()))
+            }
+            _ => None,
+        })
+    }
+
+    /// Notices what the party has done by itself.
+    pub(super) fn tend_tasks(&mut self) {
+        if !self.map.loaded || self.tasks.begun.is_empty() {
+            return;
+        }
+        let others = self.party_size().saturating_sub(1);
+        let done = self.begun().filter_map(|(task, part)| {
+            let is_done = match &part?.0 {
+                Part::Reach(map) => *map == self.map.id,
+                Part::Points(Faction::Kurzick, count) => self.factions.kurzick >= *count,
+                Part::Points(Faction::Luxon, count) => self.factions.luxon >= *count,
+                Part::Bring(model, count) => self.carried(*model) >= *count,
+                Part::Company(count) => others >= *count,
+                Part::Talk(_) | Part::Play { .. } => false,
+            };
+            is_done.then_some(task.id)
+        });
+        for quest in done.collect::<Vec<_>>() {
+            self.part_is_done(quest);
+        }
+    }
+
+    /// The player does not want it any more.
+    pub(super) fn forget_task(&mut self, quest: QuestId) {
+        self.tasks.begun.retain(|(other, _)| *other != quest);
+        self.quest_markers.retain(|(other, ..)| *other != quest);
+    }
+}

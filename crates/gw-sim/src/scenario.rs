@@ -15,8 +15,10 @@ use gw_core::{
 
 use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While, whole_seconds_of};
 use crate::mission::Mission;
+use crate::quest::Task;
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
+use crate::world::growth::{Maker, Sheet};
 use crate::world::patrol::Round;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{GroundEffect, Plan, World};
@@ -48,6 +50,8 @@ pub struct Scenario {
     pub(crate) shows_ready_after: Duration,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
+    pub(crate) tasks: Vec<Task>,
+    pub(crate) maker: Option<Maker>,
     pub(crate) gold: Gold,
     /// `None`: the character knows all skills.
     pub(crate) skill_book: Option<SkillBook>,
@@ -90,6 +94,8 @@ impl Scenario {
             shows_ready_after: Duration::ZERO,
             loading: ms(3_000),
             plans: Vec::new(),
+            tasks: Vec::new(),
+            maker: None,
             gold: Gold::default(),
             skill_book: None,
             bags: [(1, 20), (8, 25)]
@@ -159,6 +165,22 @@ impl Scenario {
 
     pub fn factions(mut self, factions: Factions) -> Self {
         self.factions = factions;
+        self
+    }
+
+    /// A quest that the player can take, do and be rewarded for.
+    pub fn quest(mut self, task: Task) -> Self {
+        self.tasks.push(task);
+        self
+    }
+
+    /// Experience gives the player new levels, skill points and attribute points. Each time the party comes to an explorable area, this
+    /// works out how the player and the heroes fight there, from what they have by then. `None` leaves somebody as it is.
+    pub fn grows(
+        mut self,
+        fights: impl Fn(&Sheet) -> Option<Character> + Send + Sync + 'static,
+    ) -> Self {
+        self.maker = Some(Arc::new(fights));
         self
     }
 

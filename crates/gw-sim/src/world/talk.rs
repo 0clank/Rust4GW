@@ -106,6 +106,15 @@ impl World {
         self.talk.watched = true;
     }
 
+    /// Something more that the player can answer.
+    pub(super) fn offers(&mut self, id: DialogId, text: &str) {
+        self.talk.offers.push(DialogOffer {
+            id,
+            text: Some(text.to_owned()),
+        });
+        self.talk.messages += 1;
+    }
+
     pub(super) fn is_offered(&self, answer: DialogId) -> bool {
         self.talk.offers.iter().any(|it| it.id == answer)
     }
@@ -165,6 +174,7 @@ impl World {
         if let Some(gift) = gift.filter(|_| self.units[0].bundle.is_none()) {
             self.take_in_hands(gift);
         }
+        self.offer_quests(npc);
     }
 
     pub(super) fn note_price(&mut self, item: ItemId, price: u32) {

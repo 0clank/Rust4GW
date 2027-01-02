@@ -62,6 +62,8 @@
 //!   outpost again, in normal mode.
 //! - **Missions** have goals, gates that open, foes that come later or again and again, and end when they are won or lost: see
 //!   [`mission::Mission`].
+//! - **Quests** are offered by whoever has something to say about them, have things to do and a marker, and give a reward, see
+//!   [`quest::Task`].
 //! - **NPCs** open a dialog when the player has walked up to them. Answers only count while it is open.
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
@@ -83,6 +85,8 @@
 //! - **Morale:** each death costs 15%, apart from those soon after a resurrection. It changes the maximum health and energy of those
 //!   with a [`fight::Fighter`], but not what comes from equipment. Dead foes give experience, split between the members who
 //!   are near, and 75 take off 1% of a death penalty. An outpost takes off all.
+//! - **Levels** come from experience, with their skill point, attribute points and health, if the scenario has a [`Scenario::grows`].
+//!   That also works out how the party fights with what it has learned and wears since the last map.
 //! - **Maintained enchantments** stay until they are ended, or until one of the two dies. They change nothing and cost no energy.
 //! - **World map:** walking on a map with [`Map::on_world_map`] uncovers the squares around the player. An area counts as vanquished
 //!   once its last foe is dead in hard mode, and an outpost as unlocked from the start, or from the first visit if it is
@@ -101,7 +105,7 @@
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
 //!   how long arrows and spells fly, except what spirits shoot, and minions of foes or without a master.
 //! - Knock-downs, weapon ranges by type.
-//! - Pets, other players, and what is in a quest. What effects change without a `Fighter`. New levels from experience.
+//! - Pets and other players. What effects change without a `Fighter`.
 //! - What items can be equipped, and which bag takes them.
 //! - Without a [`fight::Fighter`]: what a death penalty and morale do to health and energy. They are counted, and stop shrines.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
@@ -117,6 +121,7 @@ mod generated;
 mod ground;
 pub mod mission;
 mod noted;
+pub mod quest;
 mod scenario;
 mod sides;
 mod sim;
@@ -136,7 +141,7 @@ pub use stuff::Stuff;
 pub use summons::{CalledAlly, Summoned, Summons};
 pub use world::{
     ByArrows, Entry, Figure, GroundEffect, GroundFor, Happened, HasOn, LeftBehind, Lost, OnBar,
-    TICK, Value, Who, World,
+    Sheet, TICK, Value, Who, World,
 };
 
 use std::time::Duration;

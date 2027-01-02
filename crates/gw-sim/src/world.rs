@@ -15,6 +15,7 @@ mod fire;
 pub(crate) mod flee;
 mod forms;
 mod goals;
+pub(crate) mod growth;
 mod hidden;
 mod items;
 mod learning;
@@ -32,6 +33,7 @@ mod spear;
 mod straight;
 mod summoned;
 mod talk;
+mod tasks;
 mod team;
 mod trade;
 pub(crate) mod units;
@@ -57,6 +59,7 @@ use crate::{Ground, Stuff, ms};
 use act::follow_distance;
 pub use blame::{ByArrows, HasOn, OnBar};
 pub use figures::Figure;
+pub use growth::Sheet;
 pub use places::{GroundEffect, GroundFor};
 use units::Mark;
 
@@ -247,6 +250,16 @@ pub enum Happened {
     BackAtShrine(Position),
     Left(MapId),
     Arrived(MapId),
+    /// The player has this quest now, see [`crate::quest::Task`].
+    QuestTaken(QuestId),
+    /// So many parts of it are done.
+    QuestGoesOn(QuestId, usize),
+    /// What was to be done for it here has failed, and begins anew when the party comes back.
+    QuestFailed(QuestId),
+    /// The player has had its reward.
+    QuestDone(QuestId),
+    /// The player has this level now.
+    NewLevel(u8),
 }
 
 /// Why a shot came to nothing: https://wiki.guildwars.com/wiki/Line_of_sight
@@ -470,6 +483,9 @@ pub struct World {
     quests: Vec<Quest>,
     active_quest: Option<QuestId>,
     quest_markers: Vec<(QuestId, MapId, Position)>,
+    tasks: tasks::Tasks,
+    /// `None`: experience gives no levels.
+    maker: Option<growth::Maker>,
 
     hard_mode: bool,
     /// Death penalty and morale of the party on the way to the next map.
@@ -1009,6 +1025,8 @@ impl World {
             quests: Vec::new(),
             active_quest: None,
             quest_markers: Vec::new(),
+            tasks: tasks::Tasks::new(scenario.tasks),
+            maker: scenario.maker,
             hard_mode: scenario.hard_mode,
             tolls: Vec::new(),
             spear_waits: false,
@@ -1159,6 +1177,7 @@ impl World {
             .is_multiple_of(goals::LOOKS.as_millis())
         {
             self.follow_goals();
+            self.tend_tasks();
         }
         self.check_defeat();
         self.use_exits();
@@ -1270,6 +1289,10 @@ impl World {
             self.outpost = Some(self.place);
             self.change_henchmen();
             self.send_surplus_away();
+        }
+
+        if self.map.instance == Instance::Explorable {
+            self.make_party_anew();
         }
 
         let id_of_player = self.id_of_member(0);
@@ -1451,11 +1474,13 @@ impl World {
         }
         self.wake_shrines();
         if self.units.is_there(Mark::Failed) {
-            self.defeat_at = Some(self.now);
             let mut had_to_live = self.units.iter().filter(|it| it.fails_mission());
             let name = had_to_live.find_map(|unit| unit.names.iter().flatten().next());
             let name = name.map_or_else(|| "an ally".to_owned(), |it| it.to_string());
             self.happened(Happened::LostByDeathOf(name));
+            if !self.fails_quest() {
+                self.defeat_at = Some(self.now);
+            }
         }
         if !self.is_wiped() {
             self.revival_at = None;

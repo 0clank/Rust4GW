@@ -1,0 +1,251 @@
+//! Quests from the first word to the reward, and what a character becomes by them.
+
+#![allow(clippy::unwrap_used)]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gw_core::*;
+use gw_sim::fight::*;
+use gw_sim::mission::*;
+use gw_sim::quest::*;
+use gw_sim::*;
+
+const TOWN: MapId = MapId(1);
+const FIELD: MapId = MapId(2);
+const FIRST: QuestId = QuestId(400);
+const SECOND: QuestId = QuestId(401);
+
+fn at(x: f32) -> Position {
+    Position::new(x, 0.0)
+}
+
+fn person(map: MapId, name: &str) -> Person {
+    Person {
+        map,
+        name: name.to_owned(),
+    }
+}
+
+fn task(id: QuestId, parts: Vec<(Part, Marks)>) -> Task {
+    Task {
+        id,
+        name: format!("Quest {}", id.0),
+        from: person(TOWN, "Ludo"),
+        needs: Vec::new(),
+        parts,
+        to: (person(TOWN, "Ludo"), vec![(TOWN, at(0.0))]),
+        gives: Reward {
+            experience: 2_000,
+            gold: 50,
+            ..Reward::default()
+        },
+    }
+}
+
+fn thief(x: f32) -> Foe {
+    Foe::at(x, 0.0).health(50).notices(0.0).named("Thief")
+}
+
+/// Thieves come when the party is near, and have to die. Weng Gha has to live.
+fn thieves() -> Mission {
+    let ally = Summoned::new(Fighter::new(20), 480, range::exact::TOUCH);
+    let weng_gha = MapAlly::new(ally, at(1_500.0)).named("Weng Gha");
+    Mission::new()
+        .foe("thieves", thief(1_200.0))
+        .ally("thieves", weng_gha.must_live())
+        .step(
+            Step::new("they come")
+                .needs(If::Near(at(1_000.0), 300.0))
+                .does(Do::Come("thieves".into())),
+        )
+        .step(
+            Step::new("they are dead")
+                .needs(If::Dead("Thief".into()))
+                .does(Do::Win),
+        )
+}
+
+fn start(tasks: Vec<Task>, change: impl FnOnce(Scenario) -> Scenario) -> Sim {
+    let town = Map::outpost(TOWN, at(0.0))
+        .npc(Npc::at(100.0, 0.0).name("Ludo"))
+        .exit(at(3_000.0), FIELD, at(0.0));
+    let field = Map::explorable(FIELD, at(0.0)).exit(at(-3_000.0), TOWN, at(0.0));
+    let scenario = Scenario::new(town).map(field);
+    let scenario = tasks.into_iter().fold(scenario, Scenario::quest);
+    change(scenario).start()
+}
+
+fn wait(sim: &Sim, seconds: u64) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.sleep(Duration::from_secs(seconds)).unwrap();
+}
+
+fn send(sim: &Sim, command: Command) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.send(command).unwrap();
+}
+
+/// Walks to Ludo, and tells this. What he then offers.
+fn tell(sim: &Sim, words: &[DialogId]) -> Vec<DialogId> {
+    send(sim, Command::WatchDialogs);
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    let agents = session.agents().unwrap();
+    let here = agents.iter().find(|it| it.position == at(100.0)).unwrap();
+    send(sim, Command::TalkTo(here.id));
+    wait(sim, 2);
+    for word in words {
+        send(sim, Command::Dialog(*word));
+        wait(sim, 1);
+    }
+    let window = session.dialog().unwrap().unwrap();
+    window.offers.iter().map(|it| it.id).collect()
+}
+
+fn go(sim: &Sim, x: f32, seconds: u64) {
+    send(sim, Command::Move(at(x)));
+    wait(sim, seconds);
+}
+
+fn kill(sim: &Sim, name: &str) {
+    for agent in sim.world(|world| world.those_called(name)) {
+        sim.world(|world| world.kill(agent.id));
+    }
+    wait(sim, 2);
+}
+
+fn has(sim: &Sim, what: &Happened) -> usize {
+    sim.log().iter().filter(|it| it.what == *what).count()
+}
+
+fn marker(sim: &Sim) -> Option<Position> {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.quest_log().unwrap().first().unwrap().marker
+}
+
+fn is_done(sim: &Sim, quest: QuestId) -> bool {
+    sim.world(|world| world.is_quest_done(quest))
+}
+
+#[test]
+fn somebody_gives_a_quest_and_its_reward_when_all_of_it_is_done() {
+    let marks = vec![(TOWN, at(3_000.0)), (FIELD, at(1_000.0))];
+    let first = task(FIRST, vec![(Part::Reach(FIELD), marks)]);
+    let mut second = task(SECOND, Vec::new());
+    second.needs = vec![FIRST];
+    let sim = start(vec![first, second], |it| it);
+
+    // Only the first one, and its reward not yet
+    assert_eq!(tell(&sim, &[]), [Word::Ask.about(FIRST)]);
+    tell(&sim, &[Word::Take.about(SECOND), Word::Reward.about(FIRST)]);
+    assert_eq!(sim.world(|world| world.quests()), []);
+
+    let said = tell(&sim, &[Word::Ask.about(FIRST)]);
+    assert_eq!(said, [Word::Take.about(FIRST)]);
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    assert_eq!(sim.world(|world| world.quests()), [FIRST]);
+    assert_eq!(marker(&sim), Some(at(3_000.0)));
+    tell(&sim, &[Word::Reward.about(FIRST)]);
+    assert!(!is_done(&sim, FIRST));
+
+    // It is done as soon as the party is there, so the marker leads back, and there is none to somebody on another map
+    go(&sim, 3_000.0, 20);
+    assert_eq!(marker(&sim), None);
+    go(&sim, -3_000.0, 20);
+    assert_eq!(marker(&sim), Some(at(0.0)));
+    assert_eq!(tell(&sim, &[]), [Word::AskForReward.about(FIRST)]);
+    tell(&sim, &[Word::Reward.about(FIRST)]);
+    assert!(is_done(&sim, FIRST));
+    assert_eq!(sim.world(|world| world.quests()), []);
+    assert_eq!(sim.world(|world| world.gold().carried), 50);
+
+    // Nobody gets it twice, and the next one is there
+    assert_eq!(tell(&sim, &[]), [Word::Ask.about(SECOND)]);
+}
+
+#[test]
+fn what_happens_for_a_quest_begins_anew_until_it_is_won() {
+    let play = Part::Play {
+        map: FIELD,
+        mission: Arc::new(thieves()),
+    };
+    let sim = start(vec![task(FIRST, vec![(play, Vec::new())])], |it| it);
+    let thieves = || sim.world(|world| world.those_called("Thief").len());
+
+    // Without the quest nobody comes
+    go(&sim, 3_000.0, 20);
+    go(&sim, 1_000.0, 6);
+    assert_eq!(thieves(), 0);
+    go(&sim, -3_000.0, 30);
+
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    go(&sim, 3_000.0, 20);
+    assert_eq!(thieves(), 0);
+    go(&sim, 1_000.0, 6);
+    assert_eq!(thieves(), 1);
+
+    // Weng Gha dies. The party is not defeated by that, but nothing more comes of it here
+    kill(&sim, "Weng Gha");
+    assert_eq!(has(&sim, &Happened::QuestFailed(FIRST)), 1);
+    kill(&sim, "Thief");
+    assert_eq!(has(&sim, &Happened::QuestGoesOn(FIRST, 1)), 0);
+    assert_eq!(has(&sim, &Happened::Defeated), 0);
+
+    go(&sim, -3_000.0, 30);
+    go(&sim, 3_000.0, 20);
+    go(&sim, 1_000.0, 6);
+    kill(&sim, "Thief");
+    assert_eq!(has(&sim, &Happened::QuestGoesOn(FIRST, 1)), 1);
+    // Now it does not matter any more
+    kill(&sim, "Weng Gha");
+    assert_eq!(has(&sim, &Happened::QuestFailed(FIRST)), 1);
+    assert_eq!(has(&sim, &Happened::Defeated), 0);
+    go(&sim, -3_000.0, 30);
+    tell(&sim, &[Word::Reward.about(FIRST)]);
+    assert!(is_done(&sim, FIRST));
+}
+
+#[test]
+fn an_abandoned_quest_can_be_taken_again_from_its_beginning() {
+    let talk = Part::Talk(person(TOWN, "Ludo"));
+    let sim = start(vec![task(FIRST, vec![(talk, Vec::new())])], |it| it);
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    tell(&sim, &[Word::GoOn.about(FIRST)]);
+    assert_eq!(tell(&sim, &[]), [Word::AskForReward.about(FIRST)]);
+    send(&sim, Command::AbandonQuest(FIRST));
+    wait(&sim, 1);
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    assert_eq!(tell(&sim, &[]), [Word::GoOn.about(FIRST)]);
+}
+
+/// What a level gives is in the table `character_level` of the database, from the wiki.
+#[test]
+fn experience_gives_levels_and_the_party_fights_by_them_from_the_next_map_on() {
+    let player = Character::new().level(1).points(0).health(100).energy(20);
+    let player = player.professions(Profession::Warrior, None);
+    let sim = start(vec![task(FIRST, Vec::new())], |scenario| {
+        let scenario = scenario.player(player).skill_book([], 0, 0);
+        scenario.grows(|sheet| {
+            assert_eq!(sheet.hero, None);
+            let health = 80 + 20 * u32::from(sheet.level) + 7;
+            Some(Character::new().health(health))
+        })
+    });
+    let read = || {
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let player = session.player().unwrap();
+        let points = session.skill_book().unwrap().points;
+        (player.level, player.max_health, points)
+    };
+    tell(&sim, &[Word::Take.about(FIRST)]);
+    assert_eq!(read(), (1, 100, 0));
+    // 2,000 are just enough for the second level
+    tell(&sim, &[Word::Reward.about(FIRST)]);
+    assert_eq!(read(), (2, 120, 1));
+    assert_eq!(has(&sim, &Happened::NewLevel(2)), 1);
+    go(&sim, 3_000.0, 20);
+    assert_eq!(read(), (2, 127, 1));
+    // Nobody gets higher than 20, but there are still skill points: 140,600 for that level, and 13,400 more
+    sim.world(|world| world.gain_experience(152_000));
+    assert_eq!(read(), (20, 127 + 18 * 20, 20));
+}
