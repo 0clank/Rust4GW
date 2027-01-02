@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
-    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position, Quest,
-    QuestId, Quote, Result, Session, ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroId, HeroIndex,
+    HeroItems, Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position,
+    Quest, QuestId, Quote, Result, Session, ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId,
     Walkable, WalkableMark, WeaponSet,
 };
 
@@ -119,6 +119,13 @@ pub trait Game: Send {
     /// What the skill trainer teaches to whom the player talks. Empty without one.
     fn taught_skills(&self) -> Result<Vec<SkillId>> {
         Ok(Vec::new())
+    }
+
+    /// The heroes that the character has, also those that are not in the party.
+    fn own_heroes(&self) -> Result<Vec<HeroId>> {
+        Err(crate::Error::Unreadable(
+            "the heroes of the character".to_owned(),
+        ))
     }
 
     /// How many can be in a party on this map. `None` if the game does not say.

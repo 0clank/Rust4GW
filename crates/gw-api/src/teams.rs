@@ -25,7 +25,34 @@ mod area {
 /// More than any party has.
 pub(crate) const MAX_LIMIT: u32 = 100;
 
+/// Every hero that the character has.
+// From the public headers of GWCA, as Py4GW_Reforged_Native has them: include/GW/context/world.h, hero_info, and hero.h, HeroInfo
+mod own {
+    pub const LIST: u32 = 0x594;
+    pub const COUNT: u32 = LIST + 8;
+    /// Of each in numbers of 4 bytes. The first is its ID.
+    pub const SIZE: usize = 0x78 / 4;
+    /// More than this means that what was read is not the number.
+    pub const MOST: u32 = 100;
+}
+
 impl<M: Memory> GameClient<M> {
+    pub(crate) fn read_own_heroes(&self) -> Result<Vec<HeroId>> {
+        self.check_loaded()?;
+        let what = "the heroes of the character";
+        let number = |offset| self.read_chain(&[0, 0x18, 0x2C, offset]);
+        let read = || -> MemoryResult<_> { Ok((number(own::LIST)?, number(own::COUNT)?)) };
+        let (address, count) = read().map_err(unreadable(what))?;
+        if count > own::MOST || (count > 0 && address == 0) {
+            return Err(Error::Unreadable(format!(
+                "{what}: {count} at {address:#x}"
+            )));
+        }
+        let heroes = self.read_list::<{ own::SIZE }>(address, count as usize);
+        let heroes = heroes.map_err(unreadable(what))?;
+        Ok(heroes.into_iter().map(|[id, ..]| HeroId(id)).collect())
+    }
+
     // Utils-Party.au3: MapPartySize
     pub(crate) fn read_party_limit(&self, map: MapId) -> Result<Option<u32>> {
         let what = format!("the party size of map {map}");
@@ -455,6 +482,22 @@ mod tests {
     const HAYDA: HeroId = HeroId(22);
 
     const TOWN: MapId = MapId(55);
+
+    #[test]
+    fn the_heroes_of_the_character_are_in_a_list_of_the_game() {
+        let game = FakeGame::new();
+        let list = 0x9_0000;
+        game.set(FakeGame::WORLD + own::LIST, list);
+        game.set(FakeGame::WORLD + own::COUNT, 2);
+        // Each has 120 bytes, and begins with its ID
+        let mut heroes = vec![0; 240];
+        put(&mut heroes, 0, GOREN.0.to_le_bytes());
+        put(&mut heroes, 120, KOSS.0.to_le_bytes());
+        game.add(list, &heroes);
+        assert_eq!(game.client().own_heroes(), Ok(vec![GOREN, KOSS]));
+        game.set(FakeGame::WORLD + own::COUNT, 70_000);
+        assert!(game.client().own_heroes().is_err());
+    }
 
     fn town() -> Map {
         Map::outpost(TOWN, Position::default())

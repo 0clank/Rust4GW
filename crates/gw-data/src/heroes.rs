@@ -16,6 +16,13 @@ pub struct Hero {
     pub profession: Option<Profession>,
 }
 
+impl Hero {
+    /// Another character of the account, who comes along as a hero.
+    pub fn is_mercenary(&self) -> bool {
+        self.name.starts_with("MERCENARY_HERO")
+    }
+}
+
 /// Finds a hero by either name: bot files use the one that is shown.
 pub fn by_name(name: &str) -> Option<&'static Hero> {
     HEROES

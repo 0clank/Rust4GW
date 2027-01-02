@@ -7,9 +7,10 @@ use std::time::{Duration, Instant};
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
-    Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
-    Member, ModelId, Named, Party, Position, Quest, QuestId, Quote, Result, ShopEvent, ShopKind,
-    ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
+    Game, Gold, HeroId, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet,
+    MapState, Member, ModelId, Named, Party, Position, Quest, QuestId, Quote, Result, ShopEvent,
+    ShopKind, ShopNews, Skill, SkillBook, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable,
+    WalkableMark,
 };
 use gw_memory::inject::{
     AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
@@ -405,6 +406,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn taught_skills(&self) -> Result<Vec<SkillId>> {
         self.read_taught_skills()
+    }
+
+    fn own_heroes(&self) -> Result<Vec<HeroId>> {
+        self.read_own_heroes()
     }
 
     fn party_id(&self) -> Result<u32> {

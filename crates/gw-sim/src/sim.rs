@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold, HeroId,
     HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
     Named, Party, Quest, QuestId, Quote, Result, ShopNews, Skill, SkillBook, SkillId, Skillbar,
     TitleId, Vanquish, Walkable, WalkableMark, WeaponSet,
@@ -112,6 +112,10 @@ impl Game for Sim {
 
     fn taught_skills(&self) -> Result<Vec<SkillId>> {
         self.lock().read_taught_skills()
+    }
+
+    fn own_heroes(&self) -> Result<Vec<HeroId>> {
+        self.lock().read_own_heroes()
     }
 
     fn party_id(&self) -> Result<u32> {

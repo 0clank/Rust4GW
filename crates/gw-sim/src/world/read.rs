@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Error, ExactDistrict, Factions, FightMessage, FightNews, MapState,
-    Party, PartyHero, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
-    WeaponSet, range,
+    Agent, AgentId, Command, Error, ExactDistrict, Factions, FightMessage, FightNews, HeroId,
+    MapState, Party, PartyHero, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable,
+    WalkableMark, WeaponSet, range,
 };
 
 use super::{Happened, Value, View, World};
@@ -70,6 +70,14 @@ impl World {
             Some(view) => view.party.clone(),
             None => self.party(),
         }
+    }
+
+    pub(crate) fn read_own_heroes(&self) -> Result<Vec<HeroId>> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        let all = self.hero_characters.iter().chain(&self.available_heroes);
+        Ok(all.map(|(hero, _)| *hero).collect())
     }
 
     pub(crate) fn read_whispers(&self) -> Result<Option<u32>> {
