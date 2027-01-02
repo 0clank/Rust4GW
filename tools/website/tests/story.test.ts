@@ -61,7 +61,7 @@ test("every route of our bots for the campaign is at one of its quests or missio
   await give(store, sharedRoutes());
   const { rows } = await listRoutes(store, null);
   expect(rows.filter((it) => kinds.get(it.id) === "campaign")).toEqual([]);
-  expect(new Set(rows.map((it) => it.kind))).toEqual(new Set(["farm", "vanquish"]));
+  expect(rows).toHaveLength(OURS.routes.length - ofCampaign.length);
   expect(rows.find((it) => it.id === "mantids")).toBeDefined();
   expect(playedQuests()).toContain("the-iron-truth");
 });

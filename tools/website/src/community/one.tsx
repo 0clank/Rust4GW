@@ -13,10 +13,11 @@ import type { MapOf } from "../site/data";
 import { LoadingPart } from "../site/loading";
 import { linkTo } from "../site/now";
 import { count } from "../site/words";
+import { FARMED, farmedBy, farmedInWords } from "./farmed";
 import { Legs } from "./legs";
 import { timeOf } from "./list";
 import { placesFrom } from "./places";
-import { mapsOf, ROUTE_KINDS, type OneOfOurs } from "./routes";
+import { mapsOf, type OneOfOurs } from "./routes";
 
 /** Those whose build is written down. Some bots take whatever the player has. */
 function membersOf(game: Game, all: readonly FarmMember[]): Member[] {
@@ -33,7 +34,9 @@ function membersOf(game: Game, all: readonly FarmMember[]): Member[] {
 /** `shared` is nothing for a part of the campaign, which nobody shares. */
 export function RouteOfBot({ one: { route, unseen }, shared: first, maps }: { one: OneOfOurs; shared: SharedOne | null; maps: readonly MapOf[] }) {
   const [shared, setShared] = useState(first);
-  const { name, kind, mode, minutes, about, legs, size } = route;
+  const { id, name, kind, mode, minutes, about, legs, size } = route;
+  const gives = farmedBy(id);
+  const [main] = gives;
   const [game, setGame] = useState<Game | null>(null);
   useEffect(() => {
     document.title = `${name} - Rust4GW`;
@@ -55,7 +58,7 @@ export function RouteOfBot({ one: { route, unseen }, shared: first, maps }: { on
           )}
         </div>
         <p className="about">
-          {ROUTE_KINDS[kind].one} by <b>{shared?.by ?? "Rust4GW"}</b> on {where.length > 3 ? `${where[0]} and ${where.length - 1} more maps` : where.join(", ")}
+          {kind === "campaign" ? "Part of the campaign" : gives.length > 0 ? `Farm for ${farmedInWords(gives)}` : "Farm"} by <b>{shared?.by ?? "Rust4GW"}</b> on {where.length > 3 ? `${where[0]} and ${where.length - 1} more maps` : where.join(", ")}
           {mode && `, ${mode} mode`}
           {minutes !== null && `, about ${timeOf(minutes * 60)} for a run`}
           {size !== null && `, ${size === 1 ? "alone" : `a party of ${size}`}`}.
@@ -79,8 +82,8 @@ export function RouteOfBot({ one: { route, unseen }, shared: first, maps }: { on
         )}
         {players.length + heroes.length === 0 && (game ? <p className="about">It goes with the build and the party that you have.</p> : <LoadingPart what="Loading the team" />)}
         <div className="card-buttons">
-          <a className="button" href={kind === "campaign" ? linkTo("campaign", null) : linkTo("routes", null, { kind })}>
-            {kind === "campaign" ? "See the campaign" : `All ${ROUTE_KINDS[kind].many.toLowerCase()}`}
+          <a className="button" href={kind === "campaign" ? linkTo("campaign", null) : linkTo("routes", null, { for: main })}>
+            {kind === "campaign" ? "See the campaign" : main ? `All farms for ${FARMED[main].of}` : "All farms"}
           </a>
         </div>
         {shared && <Judge one={shared} set={setShared} />}

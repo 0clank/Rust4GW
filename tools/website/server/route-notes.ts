@@ -87,10 +87,10 @@ ${TO_UNDERWORLD}`,
   "titles/ldoa":
     "Levels a character before the Searing up to 20, for the title Legendary Defender of Ascalon. Level 1: get the bonus weapons of the account, do the first quests and kill worms outside Ashford Abbey. Levels 2 to 9: the quest Charr at the Gate again and again. Levels 10 to 19: the quest Farmer Hamnet, which is only offered on some days. The Igneous Summoning Stone does much of the fighting. Travel to safety when you are below a third of your health. You can still die, so this is not safe for the Survivor title.",
   "titles/lightbringer": `Clears a part of The Mirror of Lyss for the Lightbringer title, taking the blessing first. ${STRONG}`,
-  "vanquishes/drazach_thicket": `Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. ${STRONG} A few foes are easily missed on this way.`,
-  "vanquishes/ferndale": `Vanquishes Ferndale for Kurzick points. ${STRONG} A few foes are easily missed on this way.`,
-  "vanquishes/mount_qinkai": `Vanquishes Mount Qinkai for Luxon points. ${STRONG}`,
-  "vanquishes/silent_surf": `Vanquishes Silent Surf for Luxon points. ${STRONG}`,
+  "titles/drazach_thicket": `Vanquishes Drazach Thicket for the Kurzick title, as a shorter alternative to Ferndale. ${STRONG} A few foes are easily missed on this way.`,
+  "titles/ferndale": `Vanquishes Ferndale for the Kurzick title. ${STRONG} A few foes are easily missed on this way.`,
+  "titles/mount_qinkai": `Vanquishes Mount Qinkai for the Luxon title. ${STRONG}`,
+  "titles/silent_surf": `Vanquishes Silent Surf for the Luxon title. ${STRONG}`,
 };
 
 /** What the pages say about the route of this file, or what its own description says. */

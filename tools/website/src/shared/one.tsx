@@ -10,6 +10,7 @@ import { saveTeam } from "../build-editor/store";
 import { readTeam, type Team } from "../build-editor/team";
 import { AddTo, InCollections } from "../collections/add";
 import { legsOfWay } from "../community/drawn";
+import { FARMED } from "../community/farmed";
 import { Legs } from "../community/legs";
 import { placesFrom } from "../community/places";
 import { CommentsOn } from "../comments/said";
@@ -91,6 +92,7 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
                 </Fragment>
               ))}
           {!isGeneral && `, ${one.mode} mode`}. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
+          {way?.gives && ` To farm ${FARMED[way.gives].of}.`}
         </p>
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
         {one.note && <Notes text={one.note} />}

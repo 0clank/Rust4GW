@@ -10,10 +10,16 @@ import { linkTo } from "../site/now";
 import { Sign } from "../site/ui";
 import { amount, capital, count } from "../site/words";
 import { askRoutes } from "./calls";
+import { ALL_FARMED, FARMED, type Farmed } from "./farmed";
 import { placesFrom, type PlaceOfRoute } from "./places";
-import { ROUTE_KINDS, type ListedKind, type RouteList, type RouteRow } from "./routes";
+import type { RouteList, RouteRow } from "./routes";
 
-const KINDS: ListedKind[] = ["farm", "vanquish"];
+/** For those of which nobody has said what one farms there. */
+const ELSE = "else";
+const CATEGORIES: readonly (Farmed | typeof ELSE)[] = [...ALL_FARMED, ELSE];
+const nameOf = (it: Farmed | typeof ELSE) => (it === ELSE ? "Something else" : FARMED[it].name);
+const isFor = ({ gives }: Pick<RouteRow, "gives">, wanted: Farmed | typeof ELSE) => (wanted === ELSE ? gives.length === 0 : gives.includes(wanted));
+const mainOf = ({ gives }: Pick<RouteRow, "gives">) => gives[0] ?? ELSE;
 
 /** More classes than this only say that the class does not matter. */
 const MOST_CLASSES = 5;
@@ -37,7 +43,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
     });
   }, [all]);
 
-  const kind = KINDS.find((it) => it === address.get("kind")) ?? null;
+  const wanted = CATEGORIES.find((it) => it === address.get("for")) ?? null;
   const profession = address.get("class");
   const mode = address.get("only");
   const isMine = address.has("mine");
@@ -46,7 +52,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
   const found = rows.filter((it) => {
     const about = `${it.name} ${it.by} ${it.where}`.toLowerCase();
     return (
-      (!kind || it.kind === kind) &&
+      (!wanted || isFor(it, wanted)) &&
       (!profession || it.classes.includes(profession)) &&
       (!mode || it.mode === mode) &&
       (!isMine || it.isMine) &&
@@ -58,12 +64,14 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
   });
 
   const chips: Chip[] = [
-    ...(kind ? [{ name: ROUTE_KINDS[kind].many, clear: { kind: null } }] : []),
+    ...(wanted ? [{ name: nameOf(wanted), clear: { for: null } }] : []),
     ...(profession ? [{ name: `You play ${profession}`, clear: { class: null } }] : []),
     ...(mode ? [{ name: `${capital(mode)} mode`, clear: { only: null } }] : []),
     ...byPlace.chips,
     ...(isMine ? [{ name: "Mine", clear: { mine: null } }] : []),
   ];
+  // Most of the time somebody has said it for all
+  const offered = CATEGORIES.filter((it) => it !== ELSE || it === wanted || rows.some((row) => isFor(row, it)));
   const last = (it: number | null) => it ?? Infinity;
   const columns: Column<Row>[] = [
     {
@@ -79,7 +87,17 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
         </span>
       ),
     },
-    { key: "kind", name: "For", order: (a, b) => a.kind.localeCompare(b.kind), cell: (it) => ROUTE_KINDS[it.kind].one },
+    {
+      key: "for",
+      name: "For",
+      order: (a, b) => CATEGORIES.indexOf(mainOf(a)) - CATEGORIES.indexOf(mainOf(b)),
+      cell: (it) => (
+        <span>
+          {it.gives[0] && FARMED[it.gives[0]].name}
+          {it.gives.length > 1 && <span className="quiet">, {it.gives.slice(1).map((more) => FARMED[more].of).join(", ")}</span>}
+        </span>
+      ),
+    },
     {
       key: "map",
       name: "Map",
@@ -105,14 +123,14 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
       chips={chips}
       counted={all ? (found.length === rows.length ? count(rows.length, "route") : `${found.length} of ${count(rows.length, "route")}`) : ""}
       show={`Show ${count(found.length, "route")}`}
-      note={'"Share it" in the route planner puts yours in here.'}
+      note={'"Share it" in the route planner puts yours in here. You say there what it is for.'}
       filters={
         <>
-          <Part name="For">
+          <Part name="What to farm">
             <Lines
-              options={[{ value: null, name: "All" }, ...KINDS.map((it) => ({ value: it, name: ROUTE_KINDS[it].many }))].map((it) => ({ ...it, count: all ? rows.filter((row) => it.value === null || row.kind === it.value).length : undefined }))}
-              value={kind}
-              choose={(value) => set({ kind: value })}
+              options={[{ value: null, name: "All", count: all ? rows.length : undefined }, ...offered.map((it) => ({ value: it, name: nameOf(it), count: all ? rows.filter((row) => isFor(row, it)).length : undefined }))]}
+              value={wanted}
+              choose={(value) => set({ for: value })}
             />
           </Part>
           <Part name="You play">
@@ -140,7 +158,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
         short={(it) => ({
           picture: <Sign of={it.isOurs ? "swords" : "route"} size={20} />,
           name: it.name,
-          about: [`by ${it.by}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
+          about: [...(it.gives[0] ? [FARMED[it.gives[0]].name] : []), `by ${it.by}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
           ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }),
         })}
         foot="The best ones are first. One vote alone does not count much. Quests and missions are in the campaign."

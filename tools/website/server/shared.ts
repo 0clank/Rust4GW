@@ -5,6 +5,7 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Game } from "../src/build-editor/numbers.ts";
 import { readTeam, type Member, type Team } from "../src/build-editor/team.ts";
+import type { Farmed } from "../src/community/farmed.ts";
 import type { BotRoute, RouteLeg } from "../src/community/routes.ts";
 import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
 import { ofPlayersOnly, readBuild, type Build } from "../src/shared/builds.ts";
@@ -158,20 +159,20 @@ export async function listShared(store: Store, me: string | null, ...kinds: Shar
 }
 
 /** The steps of all ways that everybody may see, and the outposts before them. The rest of them is for whoever opens one. */
-export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, "from" | "steps">>> {
+export async function waysOfShared(store: Store): Promise<Map<string, Pick<Way, "from" | "steps"> & { gives: Farmed | null }>> {
   const rows = await store
-    .select({ id: shared.id, from: sql<number>`${shared.content} -> 'from'`, steps: sql<Step[]>`${shared.content} -> 'steps'` })
+    .select({ id: shared.id, from: sql<number>`${shared.content} -> 'from'`, steps: sql<Step[]>`${shared.content} -> 'steps'`, gives: sql<Farmed | null>`${shared.content} ->> 'gives'` })
     .from(shared)
     .innerJoin(user, eq(user.id, shared.userId))
     .where(and(isShown, eq(shared.kind, "way")));
   return new Map(rows.map(({ id, ...way }) => [id, way]));
 }
 
-type AboutRoute = Pick<BotRoute, "kind" | "mode" | "minutes"> & { legs: Pick<RouteLeg, "map" | "town">[] };
+type AboutRoute = Pick<BotRoute, "mode" | "minutes"> & { legs: Pick<RouteLeg, "map" | "town">[] };
 /** What the list says of the routes of bots, without their places. */
 export async function aboutBotRoutes(store: Store): Promise<Map<string, AboutRoute>> {
   const about = sql<AboutRoute>`jsonb_build_object(
-    'kind', ${shared.content} -> 'kind', 'mode', ${shared.content} -> 'mode', 'minutes', ${shared.content} -> 'minutes',
+    'mode', ${shared.content} -> 'mode', 'minutes', ${shared.content} -> 'minutes',
     'legs', (select jsonb_agg(jsonb_build_object('map', leg -> 'map', 'town', leg -> 'town') order by at) from jsonb_array_elements(${shared.content} -> 'legs') with ordinality as it(leg, at)))`;
   const rows = await store.select({ id: shared.id, about }).from(shared).where(eq(shared.kind, "route"));
   return new Map(rows.map((it) => [it.id, it.about]));

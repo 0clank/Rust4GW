@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { beforeAll, expect, test } from "vitest";
 import { preparedFiles } from "../server/prepared";
 import { loadPresets } from "../src/build-editor/presets";
+import { OF_OURS } from "../src/community/farmed";
 import { OUTPOSTS } from "../src/map-viewer/outposts";
 import { KNOWN } from "../src/nick/known";
 import { farmedFor } from "../src/nick/made";
@@ -134,6 +135,9 @@ test("solo farms come first, and the list says where the first one is", () => {
 test("the page knows all places of our own farms", () => {
   const ours = weeks.flatMap((it) => it.farms).filter((it) => it.kind === "ours");
   expect(ours.length).toBeGreaterThan(0);
+  // The routes of the category for him are in one of his weeks
+  const forHim = Object.keys(OF_OURS).filter((it) => OF_OURS[it]!.includes("nicholas"));
+  expect(forHim.filter((id) => !ours.some((it) => it.id === id))).toEqual([]);
   for (const { id, legs, first, places } of ours) {
     const asked = [...legs.map((it) => keyOfPlace(it.map, it.town)), ...(first ? [keyOfPlace(first.map)] : [])];
     expect(asked.filter((it) => !(it in places)), id).toEqual([]);

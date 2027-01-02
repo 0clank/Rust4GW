@@ -6,6 +6,7 @@ import { legsOfWay } from "../src/community/drawn";
 import { frameOf, hasPicture } from "../src/community/legs";
 import { placesFrom } from "../src/community/places";
 import { lineOf, linesOf, mapsOf } from "../src/community/routes";
+import { farmedBy, farmedInWords, OF_OURS } from "../src/community/farmed";
 import type { Point, Way } from "../src/route-planner/way";
 import { OURS } from "../server/ours";
 import { campaignRoute, listRoutes, listTrips, withUnseen } from "../server/routes";
@@ -32,7 +33,7 @@ const textOf = (file: string) => readFileSync(join(BOTS, file), "utf8").replaceA
 test("every bot that goes somewhere is among the routes, as it is now", () => {
   // They go wherever something is left to do
   const without = ["farms/nicholas_the_traveler", "titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"];
-  const files = ["farms", "runs", "vanquishes", "missions", "campaign", "titles"].flatMap((folder) =>
+  const files = ["farms", "runs", "missions", "campaign", "titles"].flatMap((folder) =>
     readdirSync(join(BOTS, folder), { recursive: true, encoding: "utf8" })
       .filter((it) => it.endsWith(".json"))
       .map((it) => join(folder, it.slice(0, -".json".length)).replaceAll("\\", "/")),
@@ -163,11 +164,27 @@ test("what people draw is among the routes, and teams are not", async () => {
   await share(store, game, "bob", { kind: "team", content: members(), note: "" });
   const id = await share(store, game, "ann", { kind: "way", content: way, note: "" });
   // 2,880 at 288 a second, and 5 seconds of waiting
-  expect((await listRoutes(store, "ann")).rows).toMatchObject([{ id, name: "Short", by: "ANN", isMine: true, isOurs: false, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 }]);
+  expect((await listRoutes(store, "ann")).rows).toMatchObject([{ id, name: "Short", by: "ANN", isMine: true, isOurs: false, gives: [], maps: [239], classes: ["ritualist"], seconds: 15 }]);
   expect((await listRoutes(store, null)).rows[0]!.isMine).toBe(false);
+  // Whoever shares one says what it is for, now or later
+  await share(store, game, "ann", { kind: "way", content: { ...way, gives: "chests" }, note: "" });
+  expect((await listRoutes(store, null)).rows).toMatchObject([{ id, gives: ["chests"] }]);
+  await share(store, game, "ann", { kind: "way", content: { ...way, gives: "toString" }, note: "" });
+  expect((await listRoutes(store, null)).rows).toMatchObject([{ id, gives: [] }]);
 
   await store.update(shared).set({ isHidden: true });
   expect((await listRoutes(store, "ann")).rows).toEqual([]);
+});
+
+test("each farm of our bots has a category, and those that the window has under Titles are for titles", () => {
+  const farms = routes.filter((it) => it.kind !== "campaign");
+  expect(Object.keys(OF_OURS).sort()).toEqual(farms.map((it) => it.id).sort());
+  const categoryOf = (file: string) => (JSON.parse(textOf(`${file}.json`)) as { category: string }).category;
+  const forTitles = farms.filter((it) => farmedBy(it.id)[0] === "titles").map((it) => it.id);
+  expect(forTitles).toEqual(farms.filter((it) => categoryOf(it.file) === "Titles").map((it) => it.id));
+  // Seven vanquishes, and Deldrimor, LDOA, Lightbringer, and Lightbringer & Sunspear
+  expect(forTitles).toHaveLength(11);
+  expect(farmedInWords(farmedBy("raptors"))).toBe("gold and loot, titles and gifts for Nicholas");
 });
 
 test("the farms and vanquishes of our bots are shared like all others, and keep their addresses", async () => {
@@ -176,9 +193,9 @@ test("the farms and vanquishes of our bots are shared like all others, and keep 
   // Quests and missions are in the campaign
   expect(rows.map((it) => it.id).sort()).toEqual(routes.filter((it) => it.kind !== "campaign").map((it) => it.id).sort());
   // bots/farms/mantids.json and bots/farms/vaettirs.py
-  expect(rows.find((it) => it.id === "mantids")).toMatchObject({ name: "Mantids", by: "admin", isOurs: true, kind: "farm", maps: [239], seconds: of("mantids").minutes! * 60 });
+  expect(rows.find((it) => it.id === "mantids")).toMatchObject({ name: "Mantids", by: "admin", isOurs: true, gives: ["materials", "weapons"], maps: [239], seconds: of("mantids").minutes! * 60 });
   expect(rows.find((it) => it.id === "vaettirs")!.maps).toEqual([482, 546]);
-  expect(rows.find((it) => it.id === "ferndale")).toMatchObject({ kind: "vanquish", mode: "hard" });
+  expect(rows.find((it) => it.id === "ferndale")).toMatchObject({ gives: ["titles"], mode: "hard" });
   expect((await oneShared(store, "mantids", null))!.content).toEqual(of("mantids"));
   // The farm finder has the recorded runs of whole maps for the vanquishes
   const { trips } = await listTrips(store);

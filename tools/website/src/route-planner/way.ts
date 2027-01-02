@@ -6,6 +6,7 @@ import type { Farm } from "../build-editor/facts";
 import type { Game } from "../build-editor/numbers";
 import { templateOf } from "../build-editor/rules";
 import { readTeam, SLOTS, type Mode, type Team } from "../build-editor/team";
+import { isFarmed, type Farmed } from "../community/farmed";
 import { OUTPOSTS } from "../map-viewer/outposts";
 import { WAYS } from "../map-viewer/ways";
 import type { Entrance } from "../site/data";
@@ -82,6 +83,8 @@ export interface Way {
   /** The heroes use no skills but those of the steps. */
   isStill: boolean;
   team: Team;
+  /** What one farms with it, if somebody has said so. */
+  gives?: Farmed | undefined;
 }
 
 /** More than any way needs, but not so many that a page gets stuck with a broken link. */
@@ -249,7 +252,7 @@ function readPart(value: unknown, size: number): Part | null {
 /** What a page has kept or a link has brought. Nothing if it is no way. */
 export function readWay(game: Game, value: unknown): Way | null {
   if (!isObject(value) || !Array.isArray(value.steps) || value.steps.length > MOST_STEPS) return null;
-  const { name, map, from, mode, isStill } = value;
+  const { name, map, from, mode, isStill, gives } = value;
   const team = readTeam(game.basics, value.team);
   if (!team || typeof name !== "string" || !isWhole(map, 1, 10_000) || !isWhole(from, 1, 10_000)) return null;
   const steps: Step[] = [];
@@ -260,7 +263,7 @@ export function readWay(game: Game, value: unknown): Way | null {
     steps.push({ name: typeof step.name === "string" ? step.name.slice(0, 80) : "", parts });
   }
   if (whyNoLegs({ map, steps })) return null;
-  return { name: name.slice(0, 80), map, from, mode: mode === "normal" ? "normal" : "hard", isStill: isStill === true, steps, team };
+  return { name: name.slice(0, 80), map, from, mode: mode === "normal" ? "normal" : "hard", isStill: isStill === true, steps, team, ...(isFarmed(gives) ? { gives } : {}) };
 }
 
 /** The fields of a part from those of an action. Nothing for actions that a way does not have. */

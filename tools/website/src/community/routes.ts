@@ -4,15 +4,10 @@ import type { FarmMember } from "../build-editor/facts";
 import type { Mode } from "../build-editor/team";
 import { reachOf, type Part, type Point } from "../route-planner/way";
 import type { MapOf } from "../site/data";
+import type { Farmed } from "./farmed";
 
-/** What our bots do with their routes. All that people share are farms. Those of the campaign are not in the list: src/campaign */
-export const ROUTE_KINDS = {
-  farm: { one: "Farm", many: "Farms" },
-  vanquish: { one: "Vanquish", many: "Vanquishes" },
-  campaign: { one: "Part of the campaign", many: "Campaign" },
-} as const;
-export type RouteKind = keyof typeof ROUTE_KINDS;
-export type ListedKind = Exclude<RouteKind, "campaign">;
+/** A vanquish is a farm that kills the whole map. Those of the campaign are not in the list: src/campaign */
+export type RouteKind = "farm" | "vanquish" | "campaign";
 
 /** `use` is anything that is clicked on, `exit` leads to the next map, and at `stay` the heroes wait. */
 export type RouteDoing = "walk" | "fight" | "pull" | "among" | "talk" | "use" | "exit" | "stay";
@@ -96,7 +91,8 @@ export interface BotRoutes {
 export interface RouteRow {
   id: string;
   name: string;
-  kind: ListedKind;
+  /** What one farms with it, the main thing first. Nothing if nobody has said so. */
+  gives: readonly Farmed[];
   by: string;
   /** Nobody has drawn it: a bot goes there. */
   isOurs: boolean;

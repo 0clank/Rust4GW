@@ -10,6 +10,7 @@ import type { Game } from "../build-editor/numbers";
 import { simulate, type Line, type Run } from "../build-editor/runs";
 import { lastTeam, savedTeams } from "../build-editor/store";
 import { newTeam, type Mode, type Team } from "../build-editor/team";
+import { ALL_FARMED, FARMED, isFarmed } from "../community/farmed";
 import { useOutline } from "../database/details";
 import { OUTPOSTS } from "../map-viewer/outposts";
 import { WAYS } from "../map-viewer/ways";
@@ -483,7 +484,27 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
         }}
         team={{ name: way.team.name || "Your team", pick }}
       />
-      {isPublishing && <Publish kind="way" name={name} content={() => ({ ...way, name })} close={() => setPublishing(false)} />}
+      {isPublishing && (
+        <Publish
+          kind="way"
+          name={name}
+          content={() => ({ ...way, name })}
+          more={
+            <label className="choose">
+              <span>What to farm with it</span>
+              <select value={way.gives ?? ""} onChange={({ currentTarget: { value } }) => edit({ gives: isFarmed(value) ? value : undefined }, true)}>
+                <option value="">Something else</option>
+                {ALL_FARMED.map((it) => (
+                  <option key={it} value={it}>
+                    {FARMED[it].name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+          close={() => setPublishing(false)}
+        />
+      )}
       <main className="planner">
         <div className="plan-top">
           <Field className="plan-name" aria-label="Name of the way" placeholder={name} value={way.name} maxLength={80} write={(text) => edit({ name: text.trim() })} />

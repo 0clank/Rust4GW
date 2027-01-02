@@ -1,7 +1,7 @@
 // "Share" in the build editor and in the route planner: shows a team, a way or a build to everybody.
 
 import "./publish.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { me } from "../account/me";
 import { linkTo } from "../site/now";
 import { shareThis } from "./calls";
@@ -13,10 +13,12 @@ interface Of {
   /** It has no name of its own, so somebody can choose one here. */
   isUnnamed?: boolean;
   content: (name: string) => object;
+  /** What else one can say about it. */
+  more?: ReactNode;
   close: () => void;
 }
 
-export function Publish({ kind, name: first, isUnnamed = false, content, close }: Of) {
+export function Publish({ kind, name: first, isUnnamed = false, content, more, close }: Of) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => box.current?.showModal(), []);
   const [name, setName] = useState(first);
@@ -53,6 +55,7 @@ export function Publish({ kind, name: first, isUnnamed = false, content, close }
                 <input required maxLength={MOST_NAME} value={name} onChange={(event) => setName(event.currentTarget.value)} />
               </label>
             )}
+            {more}
             <label className="choose">
               <span>What others should know, if you like</span>
               <textarea rows={5} maxLength={MOST_NOTE} value={note} onChange={(event) => setNote(event.currentTarget.value)} />

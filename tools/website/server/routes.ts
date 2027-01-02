@@ -1,6 +1,7 @@
 // The routes of the tab Community: those of bots, and those that people draw and share. The campaign has those of its quests and missions.
 
-import { mapsOf, placed, secondsIn, tripOf, walkFrom, type BotRoute, type ListedKind, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
+import { mapsOf, placed, secondsIn, tripOf, walkFrom, type BotRoute, type OneOfOurs, type RouteList, type RouteRow, type Trip, type Trips } from "../src/community/routes.ts";
+import { farmedBy } from "../src/community/farmed.ts";
 import { legsOf, secondsOf } from "../src/route-planner/way.ts";
 import { OURS } from "./ours.ts";
 import { aboutBotRoutes, botFarms, listShared, waysOfShared } from "./shared.ts";
@@ -13,10 +14,10 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
     const row = { id, name, by, isMine, stars, ratings, copies };
     if (kind === "route") {
       const about = bots.get(id);
-      return about ? [{ ...row, isOurs: true, kind: about.kind as ListedKind, maps: mapsOf(about.legs), mode: about.mode, classes, seconds: secondsIn(about) }] : [];
+      return about ? [{ ...row, isOurs: true, gives: farmedBy(id), maps: mapsOf(about.legs), mode: about.mode, classes, seconds: secondsIn(about) }] : [];
     }
-    const steps = drawn.get(id)?.steps ?? [];
-    return [{ ...row, isOurs: false, kind: "farm", maps: [...new Set(legsOf({ map, steps }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: steps.length > 0 ? secondsOf({ map, steps }) : null }];
+    const { steps = [], gives } = drawn.get(id) ?? {};
+    return [{ ...row, isOurs: false, gives: gives ? [gives] : [], maps: [...new Set(legsOf({ map, steps }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: steps.length > 0 ? secondsOf({ map, steps }) : null }];
   });
   return { unseen: OURS.maps, rows };
 }

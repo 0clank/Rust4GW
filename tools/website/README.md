@@ -159,8 +159,9 @@ as it has a team, and only whoever has made it can change it.
 
 ## Routes
 
-Farms and vanquishes, those of bots and those that people share from the route planner, in one list (`src/community`). Dungeons, chests and titles are
-farms too, and quests and missions are in the [campaign](#campaign). The page of a route tells it map by map:
+Farms, those of bots and those that people share from the route planner, in one list (`src/community`). It has categories for what to farm, such as
+titles, weapons or chests, and a route can be in several. Those of our bots are in `src/community/farmed.ts`, and a test finds a bot that has none
+there yet. Whoever shares a way chooses one in the route planner. Quests and missions are in the [campaign](#campaign). The page of a route tells it map by map:
 some go over several of them. It also says what is done once before the first run, such as out into the area and straight back in, so that everybody who
 resigns comes back to that exit, and on which map each later run begins.
 
