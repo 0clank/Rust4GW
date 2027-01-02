@@ -228,6 +228,13 @@ mod tests {
         assert_eq!(one(238, false, (3943, 22), false), (3, 140));
     }
 
+    /// https://wiki.guildwars.com/wiki/Bound_Teinai has only level 24, and it was recorded with 30 in hard mode
+    #[test]
+    fn a_boss_has_the_only_level_that_the_wiki_knows_in_normal_mode() {
+        assert_eq!(one(217, true, (4136, 30), false).0, 24);
+        assert_eq!(one(217, true, (4136, 30), true).0, 30);
+    }
+
     fn group(hard: bool, foes: usize) -> Group {
         let foe = Spawn {
             model: 1,

@@ -48,6 +48,16 @@ pub(super) fn in_other_mode(
         "SELECT DISTINCT {other} FROM foe_level WHERE foe = ? AND {own} = ? AND {other} IS NOT NULL ORDER BY 1"
     );
     let anywhere: Vec<u8> = all(db, &sql, (foe, level.0), |row| row.get(0))?;
+    // The wiki does not have the recorded level, or another one in its place. Bound Teinai has 24 there, or 24 (28), and was seen with
+    // 30 in hard mode. 24 (30) is what most other bosses have
+    if anywhere.is_empty() {
+        let sql =
+            format!("SELECT DISTINCT {other} FROM foe_level WHERE foe = ? AND {other} IS NOT NULL");
+        let all: Vec<u8> = all(db, &sql, [foe], |row| row.get(0))?;
+        if let [only] = all[..] {
+            return Ok(vec![only]);
+        }
+    }
     let usual = usual_in_other_mode(db, level)?;
     let fits = usual.filter(|it| anywhere.is_empty() || anywhere.contains(it));
     Ok(fits.or(anywhere.last().copied()).into_iter().collect())
