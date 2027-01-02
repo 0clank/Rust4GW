@@ -59,6 +59,12 @@ impl World {
         self.part_begins(quest);
     }
 
+    /// As if the character had done all of it, and only had to ask for the reward. Nothing happens if it has not taken the quest.
+    pub fn end_parts(&mut self, quest: QuestId) {
+        let count = self.task(quest).map_or(0, |task| task.parts.len());
+        self.goes_to_part(quest, |_| count);
+    }
+
     /// As if the character had done all of it and had its reward.
     pub fn do_quest(&mut self, quest: QuestId) {
         let task = self.tasks.all.iter().find(|task| task.id == quest).cloned();
@@ -106,6 +112,9 @@ impl World {
         for (task, part) in self.begun() {
             let word = match part {
                 Some((Part::Talk(person), _)) if self.is_person(npc, person) => Word::GoOn,
+                Some((Part::Hand { to, what }, _)) if self.brings_it_to(npc, to, what) => {
+                    Word::GoOn
+                }
                 None if self.has_reward(npc, task) => Word::AskForReward,
                 _ => continue,
             };
@@ -161,6 +170,14 @@ impl World {
             Some(Some(Part::Talk(person))) if self.is_person(index, &person) => {
                 if is(Word::GoOn) {
                     self.close_dialog();
+                    self.part_is_done(quest);
+                    return true;
+                }
+            }
+            Some(Some(Part::Hand { to, what })) if self.brings_it_to(index, &to, &what) => {
+                if is(Word::GoOn) {
+                    self.close_dialog();
+                    self.empty_hands();
                     self.part_is_done(quest);
                     return true;
                 }
@@ -254,11 +271,31 @@ impl World {
         }
     }
 
+    /// The player stands before the one who wants a thing, and has it.
+    fn brings_it_to(&self, npc: usize, to: &Person, what: &str) -> bool {
+        let player = self.units.first();
+        let has = player.and_then(|it| it.bundle.as_ref()?.name.as_deref());
+        has == Some(what) && self.is_person(npc, to)
+    }
+
+    /// Nobody has this thing any more, and it lies nowhere on this map.
+    fn is_lost(&self, what: &str) -> bool {
+        let is_it = |stuff: &Stuff| stuff.name.as_deref() == Some(what);
+        !self.units.iter().any(|unit| {
+            unit.bundle.as_ref().is_some_and(is_it)
+                || matches!(&unit.role, Role::Item { stuff } if is_it(stuff))
+        })
+    }
+
     /// What was the next to do for this quest is done.
     pub(super) fn part_is_done(&mut self, quest: QuestId) {
+        self.goes_to_part(quest, |number| number + 1);
+    }
+
+    fn goes_to_part(&mut self, quest: QuestId, next: impl Fn(usize) -> usize) {
         let begun = self.tasks.begun.iter_mut();
         if let Some((_, number)) = begun.into_iter().find(|(other, _)| *other == quest) {
-            *number += 1;
+            *number = next(*number);
             let number = *number;
             self.happened(Happened::QuestGoesOn(quest, number));
             self.part_begins(quest);
@@ -296,6 +333,13 @@ impl World {
         if !self.map.loaded || self.tasks.begun.is_empty() {
             return;
         }
+        let lost = self.begun().filter_map(|(task, part)| match &part?.0 {
+            Part::Hand { what, .. } if self.is_lost(what) => Some(task.id),
+            _ => None,
+        });
+        for quest in lost.collect::<Vec<_>>() {
+            self.goes_to_part(quest, |number| number.saturating_sub(1));
+        }
         let others = self.party_size().saturating_sub(1);
         let done = self.begun().filter_map(|(task, part)| {
             let is_done = match &part?.0 {
@@ -305,6 +349,7 @@ impl World {
                 Part::Bring { what, count, .. } => self.carried(*what) >= *count,
                 Part::Company(count) => others >= *count,
                 Part::Talk(_)
+                | Part::Hand { .. }
                 | Part::Play { .. }
                 | Part::Hero(..)
                 | Part::Begins(_)

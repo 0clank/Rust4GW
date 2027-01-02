@@ -25,6 +25,8 @@ const APART: f32 = 120.0;
 /// Whoever goes ahead sets out when the party is so close, and is there so close to the last place.
 const BEGINS_WITHIN: f32 = 600.0;
 const THERE_WITHIN: f32 = 400.0;
+/// What a fight is about.
+const THING: &str = "What is to be handed over";
 /// So many squares around a place the ground is looked for.
 const BESIDE: u32 = 12;
 
@@ -196,6 +198,8 @@ struct Quest {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Does {
     Talk(String, String),
+    /// Somebody on a map gets what the fight before was about.
+    Hand(String, String),
     Reach(String),
     Points(u32),
     /// An item, how many, and a part of the name of the foes who have it.
@@ -233,6 +237,10 @@ struct Fight {
     /// Who helps, and at which level.
     #[serde(default)]
     with: Vec<Helper>,
+    /// Something lies there that the player can take once the foes are dead, with the number of its model. Then the fight is done. What
+    /// comes next is to [hand](Does::Hand) it to somebody.
+    #[serde(default)]
+    about: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -445,7 +453,7 @@ impl Story {
         let mut needed = BTreeSet::new();
         for quest in &self.quests {
             let talks = quest.parts.iter().filter_map(|part| match part {
-                Does::Talk(name, map) => Some((name, map)),
+                Does::Talk(name, map) | Does::Hand(name, map) => Some((name, map)),
                 _ => None,
             });
             let ends = [&quest.from, &quest.to].into_iter().flatten();
@@ -622,6 +630,13 @@ impl Story {
                         let marks = self.marks(who.map, at, people)?;
                         (Part::Talk(who), marks)
                     }
+                    Does::Hand(name, map) => {
+                        let to = person(&Who(name.clone(), map.clone()))?;
+                        let (at, ..) = people.find(to.map, &to.name)?;
+                        let marks = self.marks(to.map, at, people)?;
+                        let what = THING.into();
+                        (Part::Hand { to, what }, marks)
+                    }
                     Does::Reach(name) => {
                         let map = map(name)?;
                         let mut marks = self.marks(map, Position::default(), people)?;
@@ -777,8 +792,14 @@ impl Story {
             let last = helper.walks.last();
             ends.push(json!({"there": {"who": who, "at": last, "within": THERE_WITHIN}}));
         }
+        let mut things = Vec::new();
+        if let Some(model) = fight.about {
+            things.push(json!({"name": THING, "model": model, "at": fight.at, "is": "bundle"}));
+            steps.push(json!({"name": "It is free", "needs": ends, "does": [{"free": THING}]}));
+            ends = vec![json!({"taken": THING})];
+        }
         steps.push(json!({"name": "It is done", "needs": ends, "does": ["win"]}));
-        Ok(json!({"teams": teams, "allies": allies, "steps": steps}))
+        Ok(json!({"teams": teams, "allies": allies, "things": things, "steps": steps}))
     }
 }
 

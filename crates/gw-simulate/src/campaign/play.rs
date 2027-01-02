@@ -128,26 +128,45 @@ fn steps_of(home: &Path, campaign: &str) -> Answer<Campaign> {
     found.ok_or_else(|| format!("there are no steps for {campaign:?}"))
 }
 
-/// The quests that somebody has to have done to be behind a step: all that it takes or gives the reward for.
-fn quests_of(step: &Path) -> Answer<BTreeSet<QuestId>> {
-    fn look(value: &Value, found: &mut BTreeSet<QuestId>) {
+/// The quests of a step.
+#[derive(Default)]
+struct Quests {
+    takes: BTreeSet<QuestId>,
+    /// It has a part of them done.
+    does: BTreeSet<QuestId>,
+    /// It asks for their reward.
+    ends: BTreeSet<QuestId>,
+}
+
+impl Quests {
+    fn of(step: &Path) -> Answer<Self> {
+        let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+        let value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+        let mut found = Self::default();
+        found.look(&value);
+        Ok(found)
+    }
+
+    fn look(&mut self, value: &Value) {
         match value {
-            Value::Array(all) => all.iter().for_each(|it| look(it, found)),
+            Value::Array(all) => all.iter().for_each(|it| self.look(it)),
             Value::Object(all) => {
                 for (key, value) in all {
-                    let name = value.as_str().filter(|_| key == "reward");
-                    found.extend(name.and_then(|it| quest(it).ok()));
-                    look(value, found);
+                    let those = match key.as_str() {
+                        "take" => &mut self.takes,
+                        "quest" | "marker" | "go_on" => &mut self.does,
+                        "reward" => &mut self.ends,
+                        _ => {
+                            self.look(value);
+                            continue;
+                        }
+                    };
+                    those.extend(value.as_str().and_then(|it| quest(it).ok()));
                 }
             }
             _ => {}
         }
     }
-    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
-    let value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
-    let mut found = BTreeSet::new();
-    look(&value, &mut found);
-    Ok(found)
 }
 
 /// The outposts that a step begins in, or opens.
@@ -362,7 +381,12 @@ fn play(
         if all.is_empty() && options.from > 0 {
             level_up(step.index);
             let open = outposts_of(&step.path)?;
+            let Quests { takes, does, ends } = Quests::of(&step.path)?;
             sim.world(|world| {
+                // What is done for these was in the steps before
+                for quest in &(&ends - &takes) - &does {
+                    world.end_parts(quest);
+                }
                 for outpost in open {
                     world.mark_done(Completion::Unlocked, outpost);
                 }
@@ -446,7 +470,7 @@ struct Player<'a> {
 impl Player<'_> {
     /// As if the character had done a step.
     fn skip(&self, step: &StepFile) -> Answer<()> {
-        let quests = quests_of(&step.path)?;
+        let quests = Quests::of(&step.path)?;
         let open = outposts_of(&step.path)?;
         let second = match has_action(&step.path, &["second_profession"])? {
             true => Classes::default().second_for(self.options.profession),
@@ -455,8 +479,11 @@ impl Player<'_> {
         let (names, needs_level) = heroes_of(&step.path, &self.heroes)?;
         let heroes = names.iter().filter_map(|name| self.heroes.get(name));
         self.sim.world(|world| {
-            for quest in quests {
+            for quest in quests.ends {
                 world.do_quest(quest);
+            }
+            for quest in quests.takes {
+                world.begin_quest(quest);
             }
             if let Some(second) = second {
                 world.choose_second_profession(second);

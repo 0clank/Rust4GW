@@ -125,6 +125,8 @@ enum ThingIs {
     Spear,
     /// Siege turtles shoot at it, see [`Stuff::smoke_canister`].
     SmokeCanister,
+    /// It does nothing, and somebody wants to have it.
+    Bundle,
 }
 
 impl ThingIs {
@@ -133,6 +135,7 @@ impl ThingIs {
             Self::Urn => stuff.urn(),
             Self::Spear => stuff.spear(),
             Self::SmokeCanister => stuff.smoke_canister(),
+            Self::Bundle => stuff.bundle(),
         }
     }
 }

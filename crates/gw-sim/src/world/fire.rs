@@ -45,6 +45,17 @@ impl World {
         self.show_carried();
     }
 
+    /// The player has given away what it carried.
+    pub(super) fn empty_hands(&mut self) {
+        if let Some(player) = self.units.first_mut()
+            && player.bundle.take().is_some()
+        {
+            player.agent.weapon_type = 1;
+            player.effects.retain(|it| it.skill != FLAME_STAFF);
+            self.show_carried();
+        }
+    }
+
     /// Somebody has nothing in its hands any more, and it lies there. Returns whether it had anything. A torch burns on for a while: "The
     /// effect persists on your character when the torch is dropped."
     pub(super) fn lay_down(&mut self, index: usize) -> bool {

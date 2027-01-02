@@ -325,6 +325,64 @@ fn foes_leave_what_a_quest_asks_for_until_there_is_enough() {
     assert_eq!(left("Jade Brotherhood Mesmer"), 0);
 }
 
+/// https://wiki.guildwars.com/wiki/Bundle: it is carried in both hands, and does not come along to another map.
+#[test]
+fn what_a_fight_was_about_is_handed_over_and_all_of_it_begins_anew_when_it_is_lost() {
+    let chest = "The chest".to_owned();
+    let lies_there = Stuff::new(ModelId(1)).bundle().named(&chest);
+    let fight = Mission::new()
+        .thing(at(1_000.0), 0, lies_there)
+        .step(
+            Step::new("it can be taken")
+                .needs(If::Near(at(1_000.0), 300.0))
+                .does(Do::Free(chest.clone())),
+        )
+        .step(
+            Step::new("it is taken")
+                .needs(If::Taken(chest.clone()))
+                .does(Do::Win),
+        );
+    let play = Part::Play {
+        map: FIELD,
+        mission: Arc::new(fight),
+    };
+    let hand = Part::Hand {
+        to: person(FIELD, "Ludo"),
+        what: chest.as_str().into(),
+    };
+    let quest = task(FIRST, vec![(play, Vec::new()), (hand, Vec::new())]);
+    let town = Map::outpost(TOWN, at(0.0)).exit(at(3_000.0), FIELD, at(0.0));
+    let field = Map::explorable(FIELD, at(0.0))
+        .npc(Npc::at(100.0, 0.0).name("Ludo"))
+        .exit(at(-3_000.0), TOWN, at(0.0));
+    let sim = Scenario::new(town).map(field).quest(quest).start();
+    sim.world(|world| world.begin_quest(FIRST));
+    let take_it = || {
+        go(&sim, 1_000.0, 6);
+        let agents = sim.agents().unwrap();
+        let item = agents.iter().find(|it| it.kind == AgentKind::Item);
+        send(&sim, Command::PickUp(item.unwrap().id));
+        wait(&sim, 3);
+    };
+    let went_on = |part| has(&sim, &Happened::QuestGoesOn(FIRST, part));
+
+    go(&sim, 3_000.0, 20);
+    take_it();
+    assert_eq!((went_on(1), went_on(0)), (1, 0));
+    go(&sim, -3_000.0, 30);
+    go(&sim, 3_000.0, 20);
+    assert_eq!(went_on(0), 1);
+    tell(&sim, &[Word::GoOn.about(FIRST)]);
+    assert_eq!(went_on(2), 0);
+
+    take_it();
+    go(&sim, 0.0, 6);
+    tell(&sim, &[Word::GoOn.about(FIRST)]);
+    assert_eq!((went_on(1), went_on(2)), (2, 1));
+    let is_item = |it: &Agent| it.kind == AgentKind::Item;
+    assert!(!sim.agents().unwrap().iter().any(is_item));
+}
+
 #[test]
 fn an_abandoned_quest_can_be_taken_again_from_its_beginning() {
     let talk = Part::Talk(person(TOWN, "Ludo"));

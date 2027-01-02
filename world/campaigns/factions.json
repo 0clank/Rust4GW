@@ -1370,6 +1370,7 @@
             "map": "MAISHANG_HILLS",
             "at": [18920, -603],
             "within": 1500,
+            "about": 1,
             "foes": [
               [
                 ["Sergeant Rodrik", 24, 1],
@@ -1381,7 +1382,7 @@
             ]
           }
         },
-        {"talk": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"]}
+        {"hand": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"]}
       ],
       "side": "luxon"
     },

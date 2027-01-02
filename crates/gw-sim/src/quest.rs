@@ -40,6 +40,9 @@ pub struct Person {
 pub enum Part {
     /// The player tells this person to go on.
     Talk(Person),
+    /// The same, with this bundle in the hands, which the person takes. It is a [thing](Mission::thing) of what was to do before, and that
+    /// begins anew if it is lost: on another map it is gone.
+    Hand { to: Person, what: Arc<str> },
     /// All of this happens on a map while it is the next thing to do, until the party has won it. If the party leaves before that, it
     /// begins anew the next time.
     Play { map: MapId, mission: Arc<Mission> },

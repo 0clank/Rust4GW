@@ -15,7 +15,7 @@ It prints one line for each step: how long it took in the game, where the charac
 |---|---|
 | `--profession` | the class of the new character. Warrior if it is missing |
 | `--side` | `kurzick` or `luxon`. Kurzick if it is missing |
-| `--from` | begins with this step, as if all before it were done. The character then has their quests, outposts and second profession, and gets the skills and the gear in the towns. It has the level from `grown` in the data of the campaign, which simulated stories had at that step, and less gold, because it has killed nothing |
+| `--from` | begins with this step, as if all before it were done. The character then has their quests, also those that are not at their end yet, outposts and second profession, and gets the skills and the gear in the towns. It has the level from `grown` in the data of the campaign, which simulated stories had at that step, and less gold, because it has killed nothing |
 | `--last` | ends after this step |
 | `--seed` | other luck |
 | `--teams` | a file with your own teams, such as `conf/teams.json`. Its mercenary heroes join in Kaineng Center, at level 20 and without weapons and runes, as the wiki has them for another character |
@@ -73,7 +73,8 @@ after the other:
 | `{"company": n}` | so many are in the party |
 | `{"points": n}` | the player has so many unspent points of its side |
 | `{"bring": [model, n, name]}` | the player has so many of an item. Each foe with this in its name leaves one |
-| `{"fight": {…}}` | the foes that came when the party was near are dead, and whoever must live does. Without foes, when the party is near |
+| `{"fight": {…}}` | the foes that came when the party was near are dead, and whoever must live does. Without foes, when the party is near. With `about`, the number of a model, something lies there, and the player has to pick it up after the fight |
+| `{"hand": who}` | the player has talked to them with that in its hands. If it is lost, as on the way to another map, the fight begins anew |
 | `{"play": {…}}` | a mission in the format of `world/missions` is won. For whatever `fight` cannot say |
 
 | `{"hero": name}` | at once: one of the `heroes` joins |
