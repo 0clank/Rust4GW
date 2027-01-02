@@ -15,7 +15,7 @@ It prints one line for each step: how long it took in the game, where the charac
 |---|---|
 | `--profession` | the class of the new character. Warrior if it is missing |
 | `--side` | `kurzick` or `luxon`. Kurzick if it is missing |
-| `--from` | begins with this step, as if all before it were done. The character then has their quests and outposts, but neither the skills nor the gear |
+| `--from` | begins with this step, as if all before it were done. The character then has their quests, outposts and second profession, and gets the skills and the gear in the towns. It has less experience and gold, because it has killed nothing |
 | `--last` | ends after this step |
 | `--seed` | other luck |
 | `--talks` | also everything that the bot says, how far the quests came, and who stood around the player when it died |
@@ -62,7 +62,7 @@ after the other:
 | `{"reach": map}` | the party is there |
 | `{"company": n}` | so many are in the party |
 | `{"points": n}` | the player has so many unspent points of its side |
-| `{"bring": [model, n]}` | the player has so many of an item when it talks to the last person |
+| `{"bring": [model, n, name]}` | the player has so many of an item. Each foe with this in its name leaves one |
 | `{"fight": {…}}` | the foes that came when the party was near are dead, and whoever must live does. Without foes, when the party is near |
 | `{"play": {…}}` | a mission in the format of `world/missions` is won. For whatever `fight` cannot say |
 

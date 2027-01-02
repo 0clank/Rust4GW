@@ -8,7 +8,9 @@ use gw_record::Worn;
 use gw_record::world::{self, SeenBuild};
 use gw_sim::{Character, Sheet};
 
-use super::super::{Answer, Loader, armor_of_character, energy_of, id_of, modes, profession_of};
+use super::super::{
+    Answer, Loader, armor_of_character, energy_of, id_of, modes, profession_of, weapons,
+};
 
 /// https://wiki.guildwars.com/wiki/Health
 const HEALTH: u32 = 80;
@@ -165,8 +167,8 @@ impl Loader<'_> {
         let level = build.level.unwrap_or(LEVELS).min(LEVELS);
         let attribute = skills::attribute(of).map_or(0, |id| id.0);
         let damage = self.weapons.get(*name).map(|it| {
-            let at_level = |most: u32| (most * u32::from(level) / u32::from(LEVELS)).max(1) as u8;
-            (at_level(it.damage.0), at_level(it.damage.1))
+            let (least, most) = weapons::part_of(it.damage, weapons::part_at_level(level));
+            (least.max(1) as u8, most.max(1) as u8)
         });
         build.worn = vec![Worn {
             model: 0,

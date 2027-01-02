@@ -166,8 +166,8 @@ enum Does {
     Talk(String, String),
     Reach(String),
     Points(u32),
-    /// The number of an item in the game, and how many.
-    Bring(u32, u32),
+    /// An item, how many, and a part of the name of the foes who have it.
+    Bring(u32, u32, String),
     /// So many others in the party.
     Company(usize),
     Fight(Fight),
@@ -519,8 +519,13 @@ impl Story {
                         (Part::Reach(map), marks)
                     }
                     Does::Points(points) => (Part::Points(side, *points), last.clone()),
-                    Does::Bring(model, count) => {
-                        (Part::Bring(ModelId(*model), *count), last.clone())
+                    Does::Bring(model, count, from) => {
+                        let part = Part::Bring {
+                            what: ModelId(*model),
+                            count: *count,
+                            from: Some(from.clone()),
+                        };
+                        (part, last.clone())
                     }
                     Does::Company(count) => (Part::Company(*count), last.clone()),
                     Does::Fight(fight) => {

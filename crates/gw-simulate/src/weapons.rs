@@ -20,6 +20,12 @@ const HARDER_IN_HARD_MODE: u32 = 5;
 /// Foes do not hold the best weapons. The wiki has nothing about it. In percent of the damage of the best one of its type: 19 weapons
 /// of foes in recordings had 88 to 97, and the greatest hits of others fit 79 to 100 with the ranks that the wiki lists for them.
 const DAMAGE_OF_HELD: (u32, u32) = (82, 98);
+/// How good the weapons of a level are, in percent of the best ones. Those of a new character, and those of the crafters of Shing Jea
+/// Monastery, Tsumei Village, Seitung Harbor and Kaineng Center at the level that henchmen have there. Foes of low levels do not leave
+/// the best ones either.
+// https://wiki.guildwars.com/wiki/Starter_Sword, https://wiki.guildwars.com/wiki/List_of_Factions_weaponsmiths,
+// https://wiki.guildwars.com/wiki/Guild_Wars_Wiki_talk:Projects/Drop_research
+const WEAPONS_OF_LEVELS: [(u32, u32); 5] = [(1, 13), (3, 43), (6, 62), (13, 82), (20, 100)];
 /// Creatures that fight without a weapon can have a rank with it or not. Those that have one hit critically in 16 to 83% of their
 /// recorded attacks, and the others in 0 to 12%.
 const CRITICALS_OF_FIGHTERS: f32 = 0.14;
@@ -59,6 +65,8 @@ pub struct Weapon {
     pub attribute: Option<String>,
     /// Not claws, teeth and the like.
     pub is_held: bool,
+    /// It is like those that players have, and not one that only foes have, whose numbers grow with the level by themselves.
+    is_usual: bool,
     /// Some creatures have no rank with their claws, and hit as if they had learned nothing.
     pub is_weak: bool,
     /// Way per second of what it shoots.
@@ -89,6 +97,7 @@ impl Weapon {
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
             is_held: true,
+            is_usual: false,
             is_weak: false,
             shot_speed: shot_speed(name),
             // https://wiki.guildwars.com/wiki/Z-axis
@@ -124,6 +133,14 @@ impl Weapon {
         self.damage = part_of(self.damage, percent);
         self.harder = self.harder.map(|it| part_of(it, percent));
         self
+    }
+
+    /// What somebody of this level holds instead of it.
+    pub fn of_level(self, level: u8) -> Self {
+        match self.is_usual {
+            true => self.stronger(part_at_level(level)),
+            false => self,
+        }
     }
 
     /// Wands and staves do the kind of damage of the attribute that they are for. The rank in it decides how hard any other weapon
@@ -175,7 +192,18 @@ impl Weapon {
     }
 }
 
-fn part_of((least, most): (u32, u32), percent: u32) -> (u32, u32) {
+/// See [`WEAPONS_OF_LEVELS`].
+pub fn part_at_level(level: u8) -> u32 {
+    let level = u32::from(level).max(1);
+    let after = WEAPONS_OF_LEVELS.iter().position(|(at, _)| *at > level);
+    let Some(after) = after.filter(|after| *after > 0) else {
+        return 100;
+    };
+    let ((from, worse), (to, better)) = (WEAPONS_OF_LEVELS[after - 1], WEAPONS_OF_LEVELS[after]);
+    worse + (better - worse) * (level - from) / (to - from)
+}
+
+pub fn part_of((least, most): (u32, u32), percent: u32) -> (u32, u32) {
     let part = |it: u32| (it * percent + 50) / 100;
     (part(least), part(most))
 }
@@ -438,6 +466,7 @@ pub fn of_foe(
     }
     if let Some((least, most)) = item.and_then(|it| it.damage) {
         weapon.damage = (least.into(), most.into());
+        weapon.is_usual = true;
     } else if let Some(((least, most), grows)) = own_numbers {
         // The numbers of the hits fit the level of normal mode
         let more = (u32::from(grows) * u32::from(level) + 50) / 100;
@@ -451,6 +480,7 @@ pub fn of_foe(
         let (worst, best) = DAMAGE_OF_HELD;
         let percent = worst + (number / 13) as u32 % (best - worst + 1);
         weapon.damage = part_of(weapon.damage, percent);
+        weapon.is_usual = true;
     }
     if !is_armed {
         weapon.is_held = false;
@@ -818,6 +848,29 @@ mod tests {
         let staff = [item(26, Some((10, 20)), "0111A823090198270006B8240A14A8A7")];
         let staff = holding("8", &staff);
         assert_eq!((staff.damage, staff.criticals_vary), ((10, 20), false));
+    }
+
+    /// Hiroyuki makes a Katana of 7 to 9 in Shing Jea Monastery, Teipao Tahliwaj one of 10 to 13 in Tsumei Village and Hai Jeling one of
+    /// 13 to 17 in Seitung Harbor. The best one does 15 to 22.
+    // https://wiki.guildwars.com/wiki/List_of_Factions_weaponsmiths
+    #[test]
+    fn the_weapons_of_low_levels_are_worse() {
+        let usual = foe(&seen("7", "1.33", (0, 0)), Profession::Warrior);
+        let katana = |level| {
+            let mut sword = usual.clone();
+            sword.damage = (15, 22);
+            sword.of_level(level).damage
+        };
+        for (level, made) in [(3, (7, 9)), (6, (10, 13)), (13, (13, 17)), (20, (15, 22))] {
+            let (least, most) = katana(level);
+            let is_near = least.abs_diff(made.0) <= 1 && most.abs_diff(made.1) <= 1;
+            assert!(is_near, "{least} to {most} at level {level}");
+        }
+        // The numbers of weapons that only foes have are those of the level already
+        let axe = [item(2, None, "0002B824040EA8A40032C8A4000000C0")];
+        let numbers = seen("2", "1.33", (0, 0));
+        let axe = of_foe(&[&numbers], Some(&numbers), None, &axe, (6, 0), weapons()).unwrap();
+        assert_eq!(axe.of_level(6).damage, (4, 17));
     }
 
     /// Leviathan Mouths have an item that nobody has looked at. Critical hits of theirs on spirits of level 14 took 40 each time, and

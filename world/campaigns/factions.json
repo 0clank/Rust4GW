@@ -143,11 +143,63 @@
   },
   "people": [
     {"name": "Ludo", "map": "SUNQUA_VALE", "at": [19673, -6982], "model": 3115},
-    {"name": "Master Togo", "map": "LINNOK_COURTYARD", "at": [-92, 9217], "model": 3121}
+    {"name": "Master Togo", "map": "LINNOK_COURTYARD", "at": [-92, 9217], "model": 3121},
+    {"name": "Raitahn Nem", "map": "MINISTER_CHOS_ESTATE_EXPLORABLE", "at": [-17979, -493], "model": 3093},
+    {"name": "Soar Honorclaw", "map": "KINYA_PROVINCE", "at": [-1023, 4844]},
+    {"name": "Sister Tai", "map": "PANJANG_PENINSULA", "at": [10078, 8048], "model": 3367},
+    {"name": "Brother Pe Wan", "map": "SAOSHANG_TRAIL", "at": [1254, 10875], "model": 3368},
+    {"name": "Guard Tsukaro", "map": "LINNOK_COURTYARD", "at": [538, 10125], "model": 3279},
+    {"name": "Zho", "map": "JAYA_BLUFFS", "at": [-12685, 5064], "model": 3380},
+    {"name": "Su", "map": "HAIJU_LAGOON", "at": [1541, -1482], "model": 3360},
+    {"name": "Master Togo", "map": "HAIJU_LAGOON", "at": [15972, -19781], "model": 3121},
+    {"name": "Headmaster Greico", "map": "KAINENG_DOCKS", "at": [9950, 20033]},
+    {"name": "Master Togo", "map": "WAJJUN_BAZAAR", "at": [-1893, 6922], "model": 3171},
+    {"name": "Jia", "map": "WAJJUN_BAZAAR", "at": [10774, -6636], "model": 3307},
+    {"name": "Kisai", "map": "WAJJUN_BAZAAR", "at": [5844, 14321]},
+    {"name": "Mai", "map": "WAJJUN_BAZAAR", "at": [4512, 8681]},
+    {"name": "Aeson", "map": "WAJJUN_BAZAAR", "at": [284, 6962]},
+    {"name": "Yuun", "map": "WAJJUN_BAZAAR", "at": [4928, 58]},
+    {"name": "Lukas", "map": "WAJJUN_BAZAAR", "at": [13889, -2836]},
+    {"name": "Jinzo", "map": "THE_UNDERCITY", "at": [-2077, -10095]},
+    {"name": "Master Togo", "map": "THE_UNDERCITY", "at": [-1900, -10095], "model": 3171},
+    {"name": "Guardsman Pei", "map": "THE_UNDERCITY", "at": [18081, 15275], "model": 3279},
+    {"name": "Brother Mhenlo", "map": "SHADOWS_PASSAGE", "at": [3326, 12300], "model": 3172},
+    {"name": "Nika", "map": "BUKDEK_BYWAY", "at": [7364, -4304]},
+    {"name": "Messenger Gosuh", "map": "DRAGONS_THROAT", "at": [-11925, 5841]},
+    {"name": "Fishmonger Bihzun", "map": "WAJJUN_BAZAAR", "at": [-238, 10847]},
+    {"name": "Master Togo", "map": "SHENZUN_TUNNELS", "at": [12201, 2391], "model": 3171},
+    {"name": "Nika", "map": "SHENZUN_TUNNELS", "at": [12350, 2391]},
+    {"name": "Emperor Kisu", "map": "TAHNAKAI_TEMPLE_EXPLORABLE", "at": [7413, -15000], "model": 3282},
+    {"name": "Danika zu Heltzer", "map": "SUNJIANG_DISTRICT_EXPLORABLE", "at": [8000, -12000], "model": 3091},
+    {"name": "Danika zu Heltzer", "map": "PONGMEI_VALLEY", "at": [-12700, 7300], "model": 3091},
+    {"name": "Redemptor Karl", "map": "ARBORSTONE_EXPLORABLE", "at": [11131, 18781]},
+    {"name": "Master Togo", "map": "PONGMEI_VALLEY", "at": [-8639, 4685], "model": 3171},
+    {"name": "Emperor Kisu", "map": "RAISU_PAVILLION", "at": [-23768, -4696], "model": 3282},
+    {"name": "Emperor's Hand", "map": "RAISU_PAVILLION", "at": [-23600, -4600], "model": 3282},
+    {"name": "Klaus", "map": "DRAZACH_THICKET", "at": [-4225, 11652]},
+    {"name": "Leiber", "map": "DRAZACH_THICKET", "at": [-2486, 380]},
+    {"name": "Ex-Redemptor Berta", "map": "DRAZACH_THICKET", "at": [-6140, -9939]},
+    {"name": "Brother Mhenlo", "map": "MOROSTAV_TRAIL", "at": [-21000, 7200], "model": 3172},
+    {"name": "Master Togo", "map": "SILENT_SURF", "at": [9500, 24700], "model": 3171},
+    {"name": "Palace Guard Tsungkim", "map": "RAISU_PAVILLION", "at": [-21952, -4696], "model": 3282}
   ],
   "gates": [
     {"who": ["Ludo", "MONASTERY_OVERLOOK"], "to": "SHING_JEA_MONASTERY", "answer": "0x85"},
-    {"who": ["Guardsman Zui", "SUNQUA_VALE"], "to": "MINISTER_CHOS_ESTATE", "answer": "0x80000B"}
+    {"who": ["Guardsman Zui", "SUNQUA_VALE"], "to": "MINISTER_CHOS_ESTATE", "answer": "0x80000B"},
+    {"who": ["Guard Tsukaro", "LINNOK_COURTYARD"], "to": "SAOSHANG_TRAIL", "answer": "0x80000B"},
+    {"who": ["Brother Hanjui", "HAIJU_LAGOON"], "to": "ZEN_DAIJUN", "answer": "0x80000B"},
+    {"who": ["First Mate Xiang", "SEITUNG_HARBOR"], "to": "KAINENG_DOCKS", "answer": "0x84"},
+    {"who": ["Guardsman Pei", "THE_UNDERCITY"], "to": "VIZUNAH_SQUARE_LOCAL_QUARTER", "answer": "0x80000B"},
+    {"who": ["Loud Kou", "WAJJUN_BAZAAR"], "to": "NAHPUI_QUARTER", "answer": "0x80000B"},
+    {"who": ["Temple Guard Bai", "SHENZUN_TUNNELS"], "to": "TAHNAKAI_TEMPLE", "answer": "0x80000B"},
+    {"who": ["Lift Operator Shulz", "ARBORSTONE_EXPLORABLE"], "to": "ARBORSTONE", "answer": "0x80000B"},
+    {"who": ["Seaguard Lykaios", "PONGMEI_VALLEY"], "to": "BOREAS_SEABED", "answer": "0x80000B"},
+    {"who": ["Commander Jafai", "SHENZUN_TUNNELS"], "to": "SUNJIANG_DISTRICT", "answer": "0x80000B"},
+    {"who": ["Sergeant Geinrich", "DRAZACH_THICKET"], "to": "THE_ETERNAL_GROVE", "answer": "0x80000B"},
+    {"who": ["Acolyte Jorg", "MOROSTAV_TRAIL"], "to": "UNWAKING_WATERS_KURZICK_MISSION", "answer": "0x80000B"},
+    {"who": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"], "to": "GYALA_HATCHERY", "answer": "0x80000B"},
+    {"who": ["Attis", "SILENT_SURF"], "to": "UNWAKING_WATERS_LUXON_MISSION", "answer": "0x80000B"},
+    {"who": ["Palace Guard Tsungkim", "RAISU_PAVILLION"], "to": "RAISU_PALACE", "answer": "0x80000B"}
   ],
   "objects": [
     {"map": "SUNQUA_VALE", "at": [9584, -5397]},
@@ -197,7 +249,56 @@
       "profession": "assassin",
       "skills": ["Critical Strike", "Iron Palm", "Jungle Strike", "Shadow Refuge"],
       "ranks": {"Dagger Mastery": 12, "Shadow Arts": 9}
-    }
+    },
+    "Raitahn Nem": {"model": 3093, "profession": "warrior", "skills": ["Healing Signet"]},
+    "Talon Silverwing": {"profession": "warrior", "skills": ["Healing Signet", "Silverwing Slash", "Sun and Moon Slash"], "ranks": {"Swordsmanship": 12}},
+    "Lo Sha": {"profession": "mesmer", "skills": ["Ether Feast"]},
+    "Sister Tai": {"model": 3367, "profession": "monk", "skills": ["Orison of Healing"], "ranks": {"Healing Prayers": 12}},
+    "Professor Gai": {"profession": "ritualist", "skills": ["Vengeful Weapon"], "ranks": {"Restoration Magic": 12}},
+    "Kai Ying": {"profession": "elementalist", "skills": ["Aura of Restoration"]},
+    "Canthan Guard": {
+      "model": 3280,
+      "profession": "warrior",
+      "skills": ["\"Watch Yourself!\"", "Healing Signet", "Protector's Defense", "Seeking Blade"],
+      "ranks": {"Tactics": 15, "Swordsmanship": 12}
+    },
+    "Brother Pe Wan": {"model": 3368, "profession": "monk", "skills": ["Orison of Healing"], "ranks": {"Healing Prayers": 12}},
+    "Brother Mhenlo": {
+      "model": 3172,
+      "profession": "monk",
+      "skills": ["Healing Breeze", "Orison of Healing", "Word of Healing", "Resurrect"],
+      "ranks": {"Healing Prayers": 12}
+    },
+    "Master Togo": {
+      "model": 3171,
+      "profession": "ritualist",
+      "skills": ["Recuperation", "Spirit Burn", "Spirit Rift", "Vengeful Was Khanhei", "Vengeful Weapon"],
+      "ranks": {"Restoration Magic": 15, "Channeling Magic": 12}
+    },
+    "Nika": {
+      "profession": "assassin",
+      "skills": ["Black Mantis Thrust", "Death Blossom", "Flashing Blades", "Jungle Strike", "Shadow Refuge"],
+      "ranks": {"Dagger Mastery": 12}
+    },
+    "Danika zu Heltzer": {
+      "model": 3091,
+      "profession": "monk",
+      "skills": ["Healing Breeze", "Healing Touch", "Orison of Healing", "Purge Signet", "Word of Healing"],
+      "ranks": {"Healing Prayers": 12}
+    },
+    "Brutus": {"profession": "necromancer", "skills": ["Unholy Feast", "Vampiric Gaze", "Vampiric Swarm"], "ranks": {"Blood Magic": 12}},
+    "Sheena": {"profession": "necromancer", "skills": ["Deathly Swarm", "Putrid Explosion", "Rising Bile"], "ranks": {"Death Magic": 12}},
+    "Headmaster Greico": {"profession": "ranger", "skills": ["Lightning Reflexes", "Melandru's Shot", "Troll Unguent"], "ranks": {"Marksmanship": 12}},
+    "Fishmonger Bihzun": {"profession": "warrior", "skills": []},
+    "Royal Guard": {
+      "model": 3283,
+      "profession": "warrior",
+      "skills": ["\"Watch Yourself!\"", "Healing Signet", "Protector's Defense", "Seeking Blade"],
+      "ranks": {"Tactics": 12, "Swordsmanship": 12}
+    },
+    "Klaus": {"profession": "monk", "skills": []},
+    "Leiber": {"profession": "monk", "skills": []},
+    "Ex-Redemptor Berta": {"profession": "monk", "skills": []}
   },
   "quests": [
     {
@@ -654,6 +755,615 @@
       "from": ["Master Togo", "LINNOK_COURTYARD"],
       "to": ["Guardsman Kayao", "MINISTER_CHOS_ESTATE"],
       "parts": [{"fight": {"map": "SUNQUA_VALE", "at": [17065, -7227], "within": 3000}}, {"reach": "MINISTER_CHOS_ESTATE"}]
+    },
+    {
+      "quest": "LOST_TREASURE",
+      "name": "Lost Treasure",
+      "from": ["Raitahn Nem", "RAN_MUSU_GARDENS"],
+      "to": ["Raitahn Nem", "MINISTER_CHOS_ESTATE_EXPLORABLE"],
+      "parts": [
+        {"talk": ["Raitahn Nem", "MINISTER_CHOS_ESTATE_EXPLORABLE"]},
+        {
+          "fight": {
+            "map": "MINISTER_CHOS_ESTATE_EXPLORABLE",
+            "at": [13797, -6514],
+            "within": 1500,
+            "foes": [[["Sickened Guard", 10, 3]], [["Sickened Guard", 10, 3], ["Sickened Servant", 8, 1]]],
+            "with": [{"who": "Raitahn Nem", "level": 20, "at": [-17979, -493], "walks": [[13797, -6514]], "must_live": true}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "WARNING_THE_TENGU",
+      "name": "Warning the Tengu",
+      "from": ["Ang the Ephemeral", "RAN_MUSU_GARDENS"],
+      "to": ["Soar Honorclaw", "KINYA_PROVINCE"],
+      "parts": [
+        {"talk": ["Soar Honorclaw", "KINYA_PROVINCE"]},
+        {
+          "fight": {
+            "map": "KINYA_PROVINCE",
+            "at": [-5011, 732],
+            "within": 1500,
+            "foes": [[["Afflicted Assassin", 14, 1]]],
+            "with": [{"who": "Talon Silverwing", "level": 12, "at": [-4400, 1300]}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "THE_THREAT_GROWS",
+      "name": "The Threat Grows",
+      "from": ["Soar Honorclaw", "KINYA_PROVINCE"],
+      "to": ["Sister Tai", "PANJANG_PENINSULA"],
+      "needs": ["WARNING_THE_TENGU"],
+      "parts": [
+        {
+          "fight": {
+            "map": "PANJANG_PENINSULA",
+            "at": [10078, 8048],
+            "within": 2000,
+            "foes": [[["Sickened Guard", 10, 4]], [["Sickened Guard", 10, 4]]],
+            "with": [{"who": "Canthan Guard", "level": 20, "at": [9700, 7700]}]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "JOURNEY_TO_THE_MASTER",
+      "name": "Journey to the Master",
+      "from": ["Sister Tai", "PANJANG_PENINSULA"],
+      "to": ["Master Togo", "LINNOK_COURTYARD"],
+      "needs": ["THE_THREAT_GROWS"]
+    },
+    {
+      "quest": "THE_ROAD_LESS_TRAVELED",
+      "name": "The Road Less Traveled",
+      "from": ["Master Togo", "LINNOK_COURTYARD"],
+      "to": ["Brother Pe Wan", "SEITUNG_HARBOR"],
+      "needs": ["JOURNEY_TO_THE_MASTER"],
+      "parts": [
+        {"talk": ["Brother Pe Wan", "SAOSHANG_TRAIL"]},
+        {
+          "fight": {
+            "map": "SAOSHANG_TRAIL",
+            "at": [5787, 13587],
+            "within": 1500,
+            "foes": [[["Mantid Darkwing", 6, 2], ["Mantid Glitterfang", 5, 1], ["Mantid Parasite", 4, 1]]],
+            "with": [{"who": "Brother Pe Wan", "level": 10, "at": [1254, 10875], "goes_along": true}]
+          }
+        },
+        {
+          "fight": {
+            "map": "SAOSHANG_TRAIL",
+            "at": [10092, 11044],
+            "within": 1500,
+            "foes": [[["Mantid Darkwing", 6, 2], ["Mantid Glitterfang", 5, 2], ["Mantid Parasite", 4, 1]]],
+            "with": [{"who": "Brother Pe Wan", "level": 10, "at": [9000, 11700], "goes_along": true}]
+          }
+        },
+        {"reach": "SEITUNG_HARBOR"}
+      ]
+    },
+    {
+      "quest": "LOOKING_FOR_TROUBLE",
+      "name": "Looking For Trouble",
+      "from": ["Brother Pe Wan", "SEITUNG_HARBOR"],
+      "to": ["Zho", "JAYA_BLUFFS"],
+      "needs": ["THE_ROAD_LESS_TRAVELED"],
+      "parts": [
+        {"talk": ["Zho", "JAYA_BLUFFS"]},
+        {
+          "fight": {
+            "map": "JAYA_BLUFFS",
+            "at": [-13378, 6871],
+            "within": 1200,
+            "foes": [[["Sickened Peasant", 10, 2], ["Sickened Servant", 8, 1], ["Afflicted Warrior", 12, 1]]],
+            "with": [
+              {"who": "Zho", "level": 10, "at": [-12685, 5064], "goes_along": true},
+              {"who": "Talon Silverwing", "level": 12, "at": [-12800, 5300], "goes_along": true},
+              {"who": "Panaku", "level": 10, "at": [-12500, 5300], "goes_along": true},
+              {"who": "Lo Sha", "level": 10, "at": [-12600, 4800], "goes_along": true}
+            ]
+          }
+        },
+        {
+          "fight": {
+            "map": "JAYA_BLUFFS",
+            "at": [-16578, 7071],
+            "within": 1200,
+            "foes": [[["Sickened Scribe", 8, 2], ["Sickened Peasant", 10, 1], ["Afflicted Ranger", 12, 1], ["Afflicted Necromancer", 12, 1]]],
+            "with": [
+              {"who": "Zho", "level": 10, "at": [-13378, 6871], "goes_along": true},
+              {"who": "Talon Silverwing", "level": 12, "at": [-13300, 6800], "goes_along": true},
+              {"who": "Panaku", "level": 10, "at": [-13500, 6800], "goes_along": true},
+              {"who": "Lo Sha", "level": 10, "at": [-13400, 6600], "goes_along": true}
+            ]
+          }
+        },
+        {
+          "fight": {
+            "map": "JAYA_BLUFFS",
+            "at": [-16578, 3191],
+            "within": 1200,
+            "foes": [
+              [
+                ["Sickened Peasant", 10, 1],
+                ["Sickened Scribe", 8, 1],
+                ["Afflicted Assassin", 13, 1],
+                ["Afflicted Elementalist", 13, 1],
+                ["Afflicted Monk", 13, 1]
+              ]
+            ],
+            "with": [
+              {"who": "Zho", "level": 10, "at": [-16578, 7071], "goes_along": true},
+              {"who": "Talon Silverwing", "level": 12, "at": [-16500, 6900], "goes_along": true},
+              {"who": "Panaku", "level": 10, "at": [-16400, 7000], "goes_along": true},
+              {"who": "Lo Sha", "level": 10, "at": [-16500, 7200], "goes_along": true}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "TO_THE_RESCUE_FACTIONS",
+      "name": "To the Rescue (Factions quest)",
+      "from": ["Zho", "JAYA_BLUFFS"],
+      "to": ["Su", "HAIJU_LAGOON"],
+      "needs": ["LOOKING_FOR_TROUBLE"],
+      "parts": [
+        {"talk": ["Su", "HAIJU_LAGOON"]},
+        {
+          "fight": {
+            "map": "HAIJU_LAGOON",
+            "at": [1541, -1482],
+            "within": 1500,
+            "foes": [
+              [["Sickened Guard", 10, 4]],
+              [["Sickened Guard", 10, 2], ["Afflicted Warrior", 12, 1], ["Afflicted Ranger", 12, 1], ["Afflicted Necromancer", 12, 1]],
+              [
+                ["Afflicted Warrior", 14, 1],
+                ["Afflicted Assassin", 14, 1],
+                ["Afflicted Mesmer", 14, 1],
+                ["Afflicted Elementalist", 14, 1]
+              ],
+              [["The Afflicted Senku", 16, 1]]
+            ],
+            "with": [
+              {"who": "Su", "level": 10, "at": [1541, -1482]},
+              {"who": "Sister Tai", "level": 10, "at": [1691, -1482]},
+              {"who": "Professor Gai", "level": 15, "at": [1541, -1632]},
+              {"who": "Kai Ying", "level": 10, "at": [1691, -1632]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "quest": "TO_ZEN_DAIJUN",
+      "name": "To Zen Daijun",
+      "from": ["Su", "HAIJU_LAGOON"],
+      "to": ["Brother Hanjui", "ZEN_DAIJUN"],
+      "needs": ["TO_THE_RESCUE_FACTIONS"],
+      "parts": [
+        {
+          "fight": {
+            "map": "HAIJU_LAGOON",
+            "at": [4245, -7156],
+            "within": 1500,
+            "foes": [[["Afflicted Warrior", 13, 1], ["Afflicted Ranger", 13, 1], ["Afflicted Necromancer", 13, 1]]],
+            "with": [
+              {"who": "Su", "level": 10, "at": [1541, -1482], "goes_along": true, "must_live": true},
+              {"who": "Sister Tai", "level": 10, "at": [1691, -1482], "goes_along": true},
+              {"who": "Professor Gai", "level": 15, "at": [1541, -1632], "goes_along": true},
+              {"who": "Kai Ying", "level": 10, "at": [1691, -1632], "goes_along": true}
+            ]
+          }
+        },
+        {
+          "fight": {
+            "map": "HAIJU_LAGOON",
+            "at": [8054, -14937],
+            "within": 1500,
+            "foes": [[["Afflicted Warrior", 14, 1], ["Afflicted Assassin", 14, 1], ["Afflicted Mesmer", 14, 1], ["Afflicted Monk", 14, 1]]],
+            "with": [
+              {"who": "Su", "level": 10, "at": [4245, -7156], "goes_along": true, "must_live": true},
+              {"who": "Sister Tai", "level": 10, "at": [4395, -7156], "goes_along": true},
+              {"who": "Professor Gai", "level": 15, "at": [4245, -7306], "goes_along": true},
+              {"who": "Kai Ying", "level": 10, "at": [4395, -7306], "goes_along": true}
+            ]
+          }
+        },
+        {
+          "fight": {
+            "map": "HAIJU_LAGOON",
+            "at": [14500, -18200],
+            "within": 1500,
+            "foes": [[["Afflicted Warrior", 15, 1], ["Afflicted Ranger", 15, 1], ["Afflicted Elementalist", 15, 1]]],
+            "with": [
+              {"who": "Su", "level": 10, "at": [8054, -14937], "goes_along": true, "must_live": true},
+              {"who": "Sister Tai", "level": 10, "at": [8204, -14937], "goes_along": true},
+              {"who": "Professor Gai", "level": 15, "at": [8054, -15087], "goes_along": true},
+              {"who": "Kai Ying", "level": 10, "at": [8204, -15087], "goes_along": true}
+            ]
+          }
+        },
+        {"talk": ["Master Togo", "HAIJU_LAGOON"]},
+        {"reach": "ZEN_DAIJUN"}
+      ]
+    },
+    {
+      "quest": "A_MASTERS_BURDEN",
+      "name": "A Master's Burden",
+      "from": ["First Mate Xiang", "SEITUNG_HARBOR"],
+      "to": ["Headmaster Greico", "KAINENG_DOCKS"],
+      "parts": [{"talk": ["Headmaster Greico", "KAINENG_DOCKS"]}, {"talk": ["Master Togo", "WAJJUN_BAZAAR"]}, {"talk": ["Jia", "WAJJUN_BAZAAR"]}]
+    },
+    {
+      "quest": "THE_SEARCH_FOR_A_CURE",
+      "name": "The Search for a Cure",
+      "from": ["Imperial Agent Hanjo", "KAINENG_CENTER_DEFAULT"],
+      "to": ["Bujo", "KAINENG_CENTER_DEFAULT"],
+      "parts": [{"talk": ["Bujo", "KAINENG_CENTER_DEFAULT"]}, {"bring": [6496, 3, "Jade Brotherhood"]}]
+    },
+    {
+      "quest": "MAYHEM_IN_THE_MARKET",
+      "name": "Mayhem in the Market",
+      "from": ["Headmaster Greico", "KAINENG_DOCKS"],
+      "to": ["Guardsman Pei", "VIZUNAH_SQUARE_LOCAL_QUARTER"],
+      "needs": ["A_MASTERS_BURDEN"],
+      "parts": [
+        {"talk": ["Kisai", "WAJJUN_BAZAAR"]},
+        {"talk": ["Mai", "WAJJUN_BAZAAR"]},
+        {"talk": ["Aeson", "WAJJUN_BAZAAR"]},
+        {"talk": ["Yuun", "WAJJUN_BAZAAR"]},
+        {"talk": ["Lukas", "WAJJUN_BAZAAR"]},
+        {"talk": ["Jinzo", "THE_UNDERCITY"]},
+        {"talk": ["Master Togo", "THE_UNDERCITY"]},
+        {"talk": ["Guardsman Pei", "THE_UNDERCITY"]},
+        {"reach": "VIZUNAH_SQUARE_LOCAL_QUARTER"}
+      ]
+    },
+    {
+      "quest": "FINDING_THE_ORACLE",
+      "name": "Finding The Oracle",
+      "from": ["Messenger Gosuh", "DRAGONS_THROAT"],
+      "to": ["Nika", "BUKDEK_BYWAY"],
+      "parts": [{"talk": ["Brother Mhenlo", "SHADOWS_PASSAGE"]}]
+    },
+    {
+      "quest": "CLOSER_TO_THE_STARS",
+      "name": "Closer to the Stars",
+      "from": ["Nika", "BUKDEK_BYWAY"],
+      "to": ["Adept Nai", "NAHPUI_QUARTER"],
+      "needs": ["FINDING_THE_ORACLE"],
+      "parts": [
+        {"talk": ["Fishmonger Bihzun", "WAJJUN_BAZAAR"]},
+        {
+          "fight": {
+            "map": "WAJJUN_BAZAAR",
+            "at": [-238, 10847],
+            "within": 1500,
+            "foes": [
+              [["Jade Brotherhood Knight", 20, 1]],
+              [["Jade Brotherhood Knight", 20, 1], ["Jade Brotherhood Mage", 20, 1], ["Jade Brotherhood Mesmer", 20, 1]],
+              [["Jade Brotherhood Knight", 20, 1], ["Jade Brotherhood Ritualist", 20, 1], ["Jade Brotherhood Mage", 20, 1]]
+            ],
+            "with": [{"who": "Fishmonger Bihzun", "level": 20, "at": [-238, 10847], "must_live": true}]
+          }
+        },
+        {"talk": ["Fishmonger Bihzun", "WAJJUN_BAZAAR"]},
+        {"talk": ["Loud Kou", "WAJJUN_BAZAAR"]},
+        {"reach": "NAHPUI_QUARTER"}
+      ]
+    },
+    {
+      "quest": "TO_TAHNNAKAI_TEMPLE",
+      "name": "To Tahnnakai Temple",
+      "from": ["Adept Kai", "SENJIS_CORNER"],
+      "to": ["Brother Khai Jhong", "TAHNAKAI_TEMPLE"],
+      "parts": [
+        {"talk": ["Temple Guard Bai", "SHENZUN_TUNNELS"]},
+        {
+          "fight": {
+            "map": "SHENZUN_TUNNELS",
+            "at": [12201, 2391],
+            "within": 1800,
+            "foes": [
+              [
+                ["Afflicted Warrior", 20, 1],
+                ["Afflicted Ranger", 20, 1],
+                ["Afflicted Necromancer", 20, 1],
+                ["Afflicted Assassin", 20, 1]
+              ],
+              [
+                ["Afflicted Warrior", 20, 1],
+                ["Afflicted Mesmer", 20, 1],
+                ["Afflicted Elementalist", 20, 1],
+                ["Afflicted Ritualist", 20, 1]
+              ]
+            ],
+            "with": [
+              {"who": "Master Togo", "level": 20, "at": [12201, 2391], "must_live": true},
+              {"who": "Brother Mhenlo", "level": 20, "at": [12300, 2200]},
+              {"who": "Nika", "level": 20, "at": [12350, 2391]}
+            ]
+          }
+        },
+        {
+          "fight": {
+            "map": "SHENZUN_TUNNELS",
+            "at": [15468, 14760],
+            "within": 1500,
+            "with": [{"who": "Master Togo", "level": 20, "at": [12201, 2391], "goes_along": true, "must_live": true}]
+          }
+        },
+        {"talk": ["Temple Guard Bai", "SHENZUN_TUNNELS"]},
+        {"reach": "TAHNAKAI_TEMPLE"}
+      ]
+    },
+    {
+      "quest": "A_MEETING_WITH_THE_EMPEROR",
+      "name": "A Meeting With the Emperor",
+      "from": ["Emperor's Voice", "ZIN_KU_CORRIDOR"],
+      "to": ["Emperor's Voice", "ZIN_KU_CORRIDOR"],
+      "parts": [{"talk": ["Emperor Kisu", "TAHNAKAI_TEMPLE_EXPLORABLE"]}]
+    },
+    {
+      "quest": "THE_COUNT_S_DAUGHTER",
+      "name": "The Count's Daughter",
+      "from": ["Emperor's Voice", "ZIN_KU_CORRIDOR"],
+      "to": ["Acolyte Hanz", "ARBORSTONE"],
+      "needs": ["A_MEETING_WITH_THE_EMPEROR"],
+      "parts": [
+        {"talk": ["Danika zu Heltzer", "SUNJIANG_DISTRICT_EXPLORABLE"]},
+        {"talk": ["Danika zu Heltzer", "PONGMEI_VALLEY"]},
+        {
+          "fight": {
+            "map": "PONGMEI_VALLEY",
+            "at": [-13402, -108],
+            "within": 2500,
+            "foes": [[["Meynsang the Sadistic", 24, 1]]],
+            "with": [
+              {"who": "Danika zu Heltzer", "level": 20, "at": [-12700, 7300], "goes_along": true, "must_live": true},
+              {"who": "Brutus", "level": 20, "at": [-12500, 7300], "goes_along": true},
+              {"who": "Sheena", "level": 20, "at": [-12700, 7100], "goes_along": true}
+            ]
+          }
+        },
+        {"talk": ["Redemptor Karl", "ARBORSTONE_EXPLORABLE"]},
+        {"talk": ["Lift Operator Shulz", "ARBORSTONE_EXPLORABLE"]},
+        {"reach": "ARBORSTONE"}
+      ]
+    },
+    {
+      "quest": "THE_CONVOCATION",
+      "name": "The Convocation",
+      "from": ["Headmaster Amara", "ALTRUMM_RUINS"],
+      "to": ["Elder Rhea", "BOREAS_SEABED"],
+      "parts": [
+        {"talk": ["Master Togo", "PONGMEI_VALLEY"]},
+        {
+          "fight": {
+            "map": "PONGMEI_VALLEY",
+            "at": [21101, 2068],
+            "within": 2000,
+            "with": [
+              {"who": "Master Togo", "level": 20, "at": [-8639, 4685], "goes_along": true, "must_live": true},
+              {"who": "Headmaster Greico", "level": 15, "at": [-8500, 4500], "goes_along": true}
+            ]
+          }
+        },
+        {"talk": ["Seaguard Lykaios", "PONGMEI_VALLEY"]},
+        {"reach": "BOREAS_SEABED"}
+      ]
+    },
+    {
+      "quest": "CITY_UNDER_ATTACK",
+      "name": "City Under Attack",
+      "from": ["Imperial Herald", "ZOS_SHIVROS_CHANNEL"],
+      "to": ["Emperor Kisu", "RAISU_PAVILLION"],
+      "parts": [
+        {"talk": ["Master Togo", "PONGMEI_VALLEY"]},
+        {
+          "fight": {
+            "map": "SHENZUN_TUNNELS",
+            "at": [15068, -8884],
+            "within": 2000,
+            "foes": [[["Afflicted Warrior", 20, 1], ["Afflicted Ranger", 20, 1], ["Afflicted Necromancer", 20, 1], ["Afflicted Monk", 20, 1]]],
+            "with": [{"who": "Canthan Guard", "level": 20, "at": [15500, -7500]}]
+          }
+        },
+        {"talk": ["Commander Jafai", "SHENZUN_TUNNELS"]}
+      ]
+    },
+    {
+      "quest": "BATTLE_IN_THE_SEWERS",
+      "name": "Battle in the Sewers",
+      "from": ["Emperor's Hand", "RAISU_PAVILLION"],
+      "to": ["Royal Guard Kazuya", "SUNJIANG_DISTRICT"],
+      "needs": ["CITY_UNDER_ATTACK"],
+      "parts": [
+        {"fight": {"map": "SHENZUN_TUNNELS", "at": [8099, -19370], "within": 1500}},
+        {
+          "fight": {
+            "map": "SHENZUN_TUNNELS",
+            "at": [8068, -11097],
+            "within": 1500,
+            "foes": [
+              [["Afflicted Warrior", 20, 1], ["Afflicted Ranger", 20, 1], ["Afflicted Mesmer", 20, 1]],
+              [["Afflicted Warrior", 20, 1], ["Afflicted Elementalist", 20, 1], ["Afflicted Assassin", 20, 1], ["Afflicted Monk", 20, 1]]
+            ],
+            "with": [{"who": "Royal Guard", "level": 20, "at": [8099, -19370], "goes_along": true, "must_live": true}]
+          }
+        },
+        {
+          "fight": {
+            "map": "SHENZUN_TUNNELS",
+            "at": [15068, -8884],
+            "within": 1500,
+            "with": [{"who": "Royal Guard", "level": 20, "at": [8068, -11097], "goes_along": true, "must_live": true}]
+          }
+        },
+        {"talk": ["Commander Jafai", "SHENZUN_TUNNELS"]},
+        {"reach": "SUNJIANG_DISTRICT"}
+      ]
+    },
+    {
+      "quest": "JOURNEY_TO_HOUSE_ZU_HELTZER",
+      "name": "Journey to House zu Heltzer",
+      "from": ["Jamei", "MAATU_KEEP"],
+      "to": ["Count zu Heltzer", "HOUSE_ZU_HELTZER"],
+      "parts": [{"talk": ["Guardsman Oldrich", "ALTRUMM_RUINS"]}],
+      "side": "kurzick"
+    },
+    {
+      "quest": "BEFRIENDING_THE_KURZICKS",
+      "name": "Befriending the Kurzicks",
+      "from": ["Count zu Heltzer", "HOUSE_ZU_HELTZER"],
+      "to": ["Count zu Heltzer", "HOUSE_ZU_HELTZER"],
+      "needs": ["JOURNEY_TO_HOUSE_ZU_HELTZER"],
+      "parts": [{"points": 10000}],
+      "side": "kurzick"
+    },
+    {
+      "quest": "THE_DEFENDERS_OF_THE_FOREST",
+      "name": "The Defenders of the Forest",
+      "from": ["Count zu Heltzer", "HOUSE_ZU_HELTZER"],
+      "to": ["Baron Mirek Vasburg", "THE_ETERNAL_GROVE"],
+      "needs": ["BEFRIENDING_THE_KURZICKS"],
+      "parts": [
+        {"talk": ["Klaus", "DRAZACH_THICKET"]},
+        {
+          "fight": {
+            "map": "DRAZACH_THICKET",
+            "at": [-2486, 380],
+            "within": 1000,
+            "with": [{"who": "Klaus", "level": 15, "at": [-4225, 11652], "goes_along": true, "must_live": true}]
+          }
+        },
+        {"talk": ["Leiber", "DRAZACH_THICKET"]},
+        {
+          "fight": {
+            "map": "DRAZACH_THICKET",
+            "at": [-6140, -9939],
+            "within": 1000,
+            "with": [
+              {"who": "Klaus", "level": 15, "at": [-2486, 500], "goes_along": true, "must_live": true},
+              {"who": "Leiber", "level": 15, "at": [-2486, 380], "goes_along": true, "must_live": true}
+            ]
+          }
+        },
+        {"talk": ["Ex-Redemptor Berta", "DRAZACH_THICKET"]},
+        {
+          "fight": {
+            "map": "DRAZACH_THICKET",
+            "at": [-6157, -15859],
+            "within": 1500,
+            "with": [
+              {"who": "Klaus", "level": 15, "at": [-6140, -9800], "goes_along": true, "must_live": true},
+              {"who": "Leiber", "level": 15, "at": [-6300, -9939], "goes_along": true, "must_live": true},
+              {"who": "Ex-Redemptor Berta", "level": 15, "at": [-6140, -9939], "goes_along": true, "must_live": true}
+            ]
+          }
+        },
+        {"talk": ["Sergeant Geinrich", "DRAZACH_THICKET"]},
+        {"reach": "THE_ETERNAL_GROVE"}
+      ],
+      "side": "kurzick"
+    },
+    {
+      "quest": "INTO_THE_WHIRLPOOL",
+      "name": "Into the Whirlpool",
+      "from": ["Count Durheim", "VASBURG_ARMORY"],
+      "to": ["Redemptor Iszar", "UNWAKING_WATERS_KURZICK_MISSION"],
+      "parts": [
+        {"talk": ["Brother Mhenlo", "MOROSTAV_TRAIL"]},
+        {
+          "fight": {
+            "map": "MOROSTAV_TRAIL",
+            "at": [22500, 13300],
+            "within": 1500,
+            "with": [{"who": "Brother Mhenlo", "level": 20, "at": [-21000, 7200], "goes_along": true, "must_live": true}]
+          }
+        },
+        {"talk": ["Acolyte Jorg", "MOROSTAV_TRAIL"]},
+        {"reach": "UNWAKING_WATERS_KURZICK_MISSION"}
+      ],
+      "side": "kurzick"
+    },
+    {
+      "quest": "JOURNEY_TO_CAVALON",
+      "name": "Journey to Cavalon",
+      "from": ["Jamei", "MAATU_KEEP"],
+      "to": ["Elder Rhea", "CAVALON"],
+      "parts": [{"talk": ["Watchman Bencis", "ZOS_SHIVROS_CHANNEL"]}],
+      "side": "luxon"
+    },
+    {
+      "quest": "BEFRIENDING_THE_LUXONS",
+      "name": "Befriending the Luxons",
+      "from": ["Elder Rhea", "CAVALON"],
+      "to": ["Elder Rhea", "CAVALON"],
+      "needs": ["JOURNEY_TO_CAVALON"],
+      "parts": [{"points": 10000}],
+      "side": "luxon"
+    },
+    {
+      "quest": "STOLEN_EGGS",
+      "name": "Stolen Eggs",
+      "from": ["Elder Rhea", "CAVALON"],
+      "to": ["Endre", "GYALA_HATCHERY"],
+      "needs": ["BEFRIENDING_THE_LUXONS"],
+      "parts": [
+        {
+          "fight": {
+            "map": "MAISHANG_HILLS",
+            "at": [18920, -603],
+            "within": 1500,
+            "foes": [
+              [
+                ["Sergeant Rodrik", 24, 1],
+                ["Outcast Warrior", 22, 2],
+                ["Outcast Ritualist", 23, 1],
+                ["Outcast Assassin", 22, 1],
+                ["Outcast Deathhand", 21, 1]
+              ]
+            ]
+          }
+        },
+        {"talk": ["Hatchery Keeper Gratian", "MAISHANG_HILLS"]},
+        {"reach": "GYALA_HATCHERY"}
+      ],
+      "side": "luxon"
+    },
+    {
+      "quest": "JOURNEY_TO_THE_WHIRLPOOL",
+      "name": "Journey to the Whirlpool",
+      "from": ["Petras", "LEVIATHAN_PITS"],
+      "to": ["Elder Oxis", "UNWAKING_WATERS_LUXON_MISSION"],
+      "parts": [
+        {"talk": ["Master Togo", "SILENT_SURF"]},
+        {
+          "fight": {
+            "map": "SILENT_SURF",
+            "at": [-10300, -13900],
+            "within": 1500,
+            "with": [{"who": "Master Togo", "level": 20, "at": [9500, 24700], "goes_along": true, "must_live": true}]
+          }
+        },
+        {"talk": ["Attis", "SILENT_SURF"]},
+        {"reach": "UNWAKING_WATERS_LUXON_MISSION"}
+      ],
+      "side": "luxon"
+    },
+    {
+      "quest": "TAKING_BACK_THE_PALACE",
+      "name": "Taking Back the Palace",
+      "from": ["Kuunavang", "HARVEST_TEMPLE"],
+      "to": ["Captain Sei", "RAISU_PALACE"],
+      "parts": [{"talk": ["Palace Guard Tsungkim", "RAISU_PAVILLION"]}, {"reach": "RAISU_PALACE"}]
     }
   ]
 }

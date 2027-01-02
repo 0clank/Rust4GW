@@ -91,17 +91,17 @@ fn knows_all(profession: Profession) -> Build {
     }
 }
 
-/// Everything that is made in a town, by who makes it.
-fn crafts(town: &gear::Town) -> Vec<(Position, Vec<Craft>)> {
+/// Everything that is made in a town for a character, by who makes it: weapons of all sorts, but only the armor of its own profession.
+// world.db, table npc_ware: whoever makes armor in Shing Jea Monastery showed one piece for each part of the body, and four for the head
+fn crafts(town: &gear::Town, whose: Profession) -> Vec<(Position, Vec<Craft>)> {
     let mut offers: Vec<(Offer, u32)> = Vec::new();
+    let heads = words::ATTRIBUTES.iter();
+    let heads = heads.filter(|name| bonuses::can_have(Some(whose), None, name));
+    for main in heads.filter_map(|name| Some(AttributeId(skills::attribute(name)?.0))) {
+        let sets = town.armor(whose, Some(main));
+        offers.extend(sets.into_iter().map(|it| (it, 0)));
+    }
     for class in CLASSES {
-        let heads = words::ATTRIBUTES.iter();
-        let heads = heads.filter(|name| bonuses::can_have(Some(class), None, name));
-        let heads = heads.filter_map(|name| Some(AttributeId(skills::attribute(name)?.0)));
-        for main in heads {
-            let sets = town.armor(class, Some(main));
-            offers.extend(sets.into_iter().map(|it| (it, 0)));
-        }
         let weapons = town.weapons(class, &knows_all(class));
         offers.push((weapons, town.rank_for_weapons()));
     }
@@ -199,6 +199,16 @@ impl Atlas {
         Ok(())
     }
 
+    /// Where a party comes in that somebody brings through the exit between two maps. `None` if there is none.
+    fn comes_in_from(&mut self, from: MapId, to: MapId) -> Answer<Option<Position>> {
+        let Some(back) = connections::exits(to).find(|exit| exit.to == from) else {
+            return Ok(None);
+        };
+        let ways_in = self.ways_in(to)?;
+        let way_in = ways_in.iter().find(|(exit, _)| *exit == back.at);
+        Ok(way_in.map(|(_, at)| *at))
+    }
+
     /// Where a party stands that travels to an outpost. Nobody has recorded that, so it is the way in from the first exit, or else a place
     /// beside somebody who stands there.
     pub(super) fn arrives(&mut self, id: MapId) -> Answer<Position> {
@@ -249,14 +259,18 @@ impl Atlas {
 
     /// Those who stand on a map. In the open only those whom the story needs, because others have nothing to do with it.
     pub(super) fn persons(&mut self, id: MapId, is_town: bool) -> Answer<Vec<Npc>> {
-        let needed = self.story.needed_on(id);
+        let story = self.story.clone();
+        let needed = story.needed_on(id);
         let mut persons: Vec<(String, Position, Npc)> = Vec::new();
         let recorded = match is_town {
             true => self.people.on(id)?,
             false => Arc::default(),
         };
         let crafted = is_town.then(|| gear::town(id)).flatten();
-        let mut made = crafted.as_ref().map(crafts).unwrap_or_default();
+        let mut made = crafted
+            .as_ref()
+            .map(|town| crafts(town, self.whose))
+            .unwrap_or_default();
         let traders = crafted.as_ref().map(gear::Town::traders);
         let prices = self.story.prices()?;
         for npc in recorded.iter() {
@@ -292,6 +306,14 @@ impl Atlas {
         for name in needed {
             let (at, plane, model) = self.people.find(id, name)?;
             let opens = self.story.opens(id, name)?;
+            let opens = opens.into_iter().map(|(said, what)| {
+                let arrives = match &what {
+                    Opens::Way(to) => self.comes_in_from(id, *to)?,
+                    _ => None,
+                };
+                Ok((said, what, arrives))
+            });
+            let opens = opens.collect::<Answer<Vec<_>>>()?;
             let known = persons.iter().position(|(other, ..)| other == name);
             let known = match known {
                 Some(known) => persons.remove(known).2,
@@ -300,22 +322,27 @@ impl Atlas {
                     .plane(plane)
                     .name(name),
             };
-            let person = opens.into_iter().fold(known, |person, (said, what)| {
-                person.answer(said, move |world| match what {
-                    Opens::Way(to) => world.change_map(to),
-                    Opens::Profession {
-                        profession,
-                        quest,
-                        after,
-                    } => {
-                        if world.is_quest_done(after) {
-                            world.take_quest(quest);
-                            world.choose_second_profession(profession);
+            let person = opens
+                .into_iter()
+                .fold(known, |person, (said, what, arrives)| {
+                    person.answer(said, move |world| match what {
+                        Opens::Way(to) => match arrives {
+                            Some(at) => world.change_map_to(to, at),
+                            None => world.change_map(to),
+                        },
+                        Opens::Profession {
+                            profession,
+                            quest,
+                            after,
+                        } => {
+                            if world.is_quest_done(after) {
+                                world.take_quest(quest);
+                                world.choose_second_profession(profession);
+                            }
                         }
-                    }
-                    Opens::Ends(quest) => world.end_quest(quest),
-                })
-            });
+                        Opens::Ends(quest) => world.end_quest(quest),
+                    })
+                });
             persons.push((name.to_owned(), at, person));
         }
         Ok(persons.into_iter().map(|(.., person)| person).collect())

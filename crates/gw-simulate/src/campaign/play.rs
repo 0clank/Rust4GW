@@ -269,7 +269,7 @@ fn play(
     // The maps are read as long as the program runs
     let home: &'static Path = Box::leak(home.to_owned().into_boxed_path());
     let story = Arc::new(Story::read(home, &options.campaign)?);
-    let atlas = Arc::new(Mutex::new(Atlas::new(home, story)?));
+    let atlas = Arc::new(Mutex::new(Atlas::new(home, story, options.profession)?));
     let sim = start(&atlas, options)?;
 
     let mut choices = Choices::new(Districts::Europe, Difficulty::Normal);
@@ -298,6 +298,10 @@ fn play(
     for step in steps {
         if step.index < options.from {
             player.skip(&step)?;
+            // The steps that are asked for are about somebody who has skills and gear
+            if has_action(&step.path, &["learn", "craft"])? {
+                player.play(&step)?;
+            }
             continue;
         }
         if options.last.is_some_and(|last| step.index > last) {
@@ -336,6 +340,14 @@ fn clock(time: Duration) -> String {
     )
 }
 
+/// Whether a step has an action of one of these kinds.
+fn has_action(step: &Path, kinds: &[&str]) -> Answer<bool> {
+    let text = std::fs::read_to_string(step).map_err(|it| it.to_string())?;
+    let file: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+    let mut actions = file["actions"].as_array().into_iter().flatten();
+    Ok(actions.any(|it| it["do"].as_str().is_some_and(|kind| kinds.contains(&kind))))
+}
+
 struct Player<'a> {
     home: &'a Path,
     sim: &'a Sim,
@@ -349,9 +361,16 @@ impl Player<'_> {
     fn skip(&self, step: &StepFile) -> Answer<()> {
         let quests = quests_of(&step.path)?;
         let open = outposts_of(&step.path)?;
+        let second = match has_action(&step.path, &["second_profession"])? {
+            true => Classes::default().second_for(self.options.profession),
+            false => None,
+        };
         self.sim.world(|world| {
             for quest in quests {
                 world.do_quest(quest);
+            }
+            if let Some(second) = second {
+                world.choose_second_profession(second);
             }
             for outpost in open {
                 world.mark_done(Completion::Unlocked, outpost);
@@ -506,9 +525,10 @@ mod tests {
         let home: &'static Path = Box::leak(home().into_boxed_path());
         for side in ["kurzick", "luxon"] {
             let story = Arc::new(Story::read(home, "Factions").unwrap());
-            let atlas = Arc::new(Mutex::new(Atlas::new(home, story).unwrap()));
             let options = options(&format!("Factions --side {side}"));
-            assert!(start(&atlas, &options).is_ok());
+            let atlas = Atlas::new(home, story, options.profession).unwrap();
+            let atlas = Arc::new(Mutex::new(atlas));
+            assert_eq!(start(&atlas, &options).err(), None);
             assert_eq!(open(&atlas).problems, [""; 0]);
         }
     }
@@ -527,5 +547,14 @@ mod tests {
         // Armor costs gold, which comes from the storage chest
         assert!(all[1].gold.stored == all[0].gold.stored);
         assert!(all[2].gold.stored < all[1].gold.stored);
+    }
+
+    /// What is made for one class is of no use for another one, and takes other materials.
+    #[test]
+    fn a_crafter_shows_each_class_its_own_armor() {
+        let options = options("Factions --last 25 --seed 1 --profession Necromancer");
+        let (all, _) = play(&home(), &options, |_| {}).unwrap();
+        let said = all[2].said.join("\n");
+        assert!(said.contains("Crafted 5 pieces"), "{said}");
     }
 }

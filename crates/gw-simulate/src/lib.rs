@@ -1658,7 +1658,9 @@ impl<'a> Loader<'a> {
         let weapon = weapon.ok_or("the database has no wands")?;
         let weapon = match is_hard {
             true => weapon.in_hard_mode(),
-            false => weapon,
+            // Recorded in this mode, it is that of its level already
+            false if own.is_some_and(|it| !it.hard) => weapon,
+            false => weapon.of_level(level),
         };
         let mut weapon = weapon.stronger(strength.unwrap_or(100));
         if let Some(reach) = self.reaches.get(&model) {

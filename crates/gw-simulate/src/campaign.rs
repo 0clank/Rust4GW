@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use gw_core::{Instance, MapId, Position};
+use gw_core::{Instance, MapId, Position, Profession};
 use gw_data::outposts;
 use gw_sim::mission::{Do, Mission, Step};
 use gw_sim::{Map, MapAlly, Npc};
@@ -30,6 +30,8 @@ type WaysIn = BTreeMap<MapId, Arc<Vec<(Position, Position)>>>;
 struct Atlas {
     loader: Loader<'static>,
     story: Arc<Story>,
+    /// The profession of the character.
+    whose: Profession,
     people: People<'static>,
     ways_in: WaysIn,
     /// What could not be read.
@@ -37,7 +39,7 @@ struct Atlas {
 }
 
 impl Atlas {
-    fn new(home: &'static Path, story: Arc<Story>) -> Answer<Self> {
+    fn new(home: &'static Path, story: Arc<Story>, whose: Profession) -> Answer<Self> {
         let mut loader = Loader::new(home)?;
         loader.is_hard = false;
         loader.is_chosen = true;
@@ -50,6 +52,7 @@ impl Atlas {
             people: story.people(home)?,
             loader,
             story,
+            whose,
             ways_in: BTreeMap::new(),
             problems: Vec::new(),
         })
