@@ -152,13 +152,17 @@ impl From<Side> for Faction {
 
 /// How a campaign is played.
 // RecordedBots.au3: CampaignSetSetting
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CampaignSettings {
     /// `None`: nothing was chosen.
     pub side: Option<Side>,
     /// The campaign stops after the step with this index.
     pub last: Option<u32>,
+    /// The names of other campaigns that are played after the first part.
+    pub stories: BTreeSet<String>,
+    /// The campaign does not go on after its first part and those.
+    pub only_first_part: bool,
     pub growing: Growing,
 }
 

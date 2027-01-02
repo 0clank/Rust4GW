@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use crate::format::{Content, Extra, Step, StepPlay, Written};
+use crate::format::{Content, Extra, FirstPart, Origin, Step, StepPlay, Written};
 use crate::mistake::{Lines, Mistake};
 use reader::{Fields, Node, Reader};
 
@@ -135,6 +135,10 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
     });
     let can_fail = r.maybe(&mut fields, "can_fail", Reader::flag);
     let level = r.maybe(&mut fields, "level", |r, node| r.small(node, 1, 20));
+    let only_for = r.maybe(&mut fields, "only_for", |r, node| {
+        let all = [("natives", Origin::Native), ("guests", Origin::Guest)];
+        r.one_of(node, &all)
+    });
     let gives_heroes = r.maybe(&mut fields, "gives_heroes", |r, node| {
         r.some(node, Reader::hero_name)
     });
@@ -160,6 +164,16 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         index.map(StepPlay::AsSecondClass)
     } else if let Some(node) = fields.take("of_campaign") {
         of_campaign(r, node)
+    } else if let Some(node) = fields.take("first_part") {
+        first_part(r, node)
+    } else if let Some(node) = fields.take("ways") {
+        let way = |r: &mut Reader, node: Node| {
+            let mut fields = r.object(node)?;
+            let way = written(r, &mut fields);
+            r.finish(fields);
+            way
+        };
+        r.some(node, way).map(StepPlay::Ways)
     } else {
         written(r, &mut fields).map(StepPlay::Written)
     };
@@ -170,6 +184,7 @@ fn step(r: &mut Reader, mut fields: Fields) -> Option<Step> {
         only_with,
         can_fail: can_fail.unwrap_or(only_with.is_some()),
         level: level.unwrap_or(0),
+        only_for,
         gives_heroes: gives_heroes.unwrap_or_default(),
         play: play?,
     })
@@ -184,6 +199,21 @@ fn of_campaign(r: &mut Reader, node: Node) -> Option<StepPlay> {
         name: name?,
         last: last?,
     })
+}
+
+fn first_part(r: &mut Reader, node: Node) -> Option<StepPlay> {
+    let mut fields = r.object(node)?;
+    let name = r.need(&mut fields, "name", Reader::text);
+    let home = r.need(&mut fields, "home", Reader::map);
+    let guests_begin = r.need(&mut fields, "guests_begin", |r, node| {
+        r.whole(node, 0, u32::MAX)
+    });
+    r.finish(fields);
+    Some(StepPlay::FirstPart(FirstPart {
+        name: name?,
+        home: home?,
+        guests_begin: guests_begin?,
+    }))
 }
 
 fn written(r: &mut Reader, fields: &mut Fields) -> Option<Written> {

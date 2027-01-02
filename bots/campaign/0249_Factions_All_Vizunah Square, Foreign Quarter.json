@@ -1,0 +1,9 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Vizunah Square, Foreign Quarter",
+	"note": "Mission, for characters of other campaigns",
+	"only_for": "guests",
+	"bot": "../missions/factions/vizunah_square.json",
+	"start": "VIZUNAH_SQUARE_FOREIGN_QUARTER"
+}

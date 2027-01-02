@@ -17,7 +17,7 @@ use gw_data::maps;
 use gw_json::classes::Classes;
 use gw_json::format::Faction;
 use gw_json::teams::Teams;
-use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, StepFile};
+use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, StepFile, Then};
 use gw_record::world;
 use gw_sim::{Entry, Happened, Scenario, Sheet, Sim, World};
 use serde_json::{Value, json};
@@ -115,6 +115,20 @@ fn steps_of(home: &Path, campaign: &str) -> Answer<Campaign> {
     let mut all = Campaign::all_of(files).into_iter();
     let found = all.find(|it| it.name.eq_ignore_ascii_case(campaign));
     found.ok_or_else(|| format!("there are no steps for {campaign:?}"))
+}
+
+/// The steps of a character that was made in this campaign. Where its first part ends, there is nothing to play.
+fn steps_to_play(home: &Path, options: &Options) -> Answer<Vec<StepFile>> {
+    let campaign = steps_of(home, &options.campaign)?;
+    let mut all = Vec::new();
+    for step in campaign.steps_for(options.profession, Some(options.side)) {
+        let text = std::fs::read_to_string(&step.path).map_err(|it| it.to_string())?;
+        let file: Value = serde_json::from_str(&text).map_err(|it| it.to_string())?;
+        if file["only_for"] != "guests" && file["first_part"].is_null() {
+            all.push(step.clone());
+        }
+    }
+    Ok(all)
 }
 
 /// The quests of a step.
@@ -336,10 +350,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
 
 /// The steps that are going to be played, as JSON, for a page that shows how far it is.
 fn told_before(home: &Path, options: &Options) -> Answer<String> {
-    let campaign = steps_of(home, &options.campaign)?;
-    let steps = campaign.steps_for(options.profession, Some(options.side));
+    let steps = steps_to_play(home, options)?;
     let is_played = |it: &&StepFile| options.from <= it.index && options.is_up_to(it.index);
-    let steps = steps.into_iter().filter(is_played);
+    let steps = steps.iter().filter(is_played);
     let steps = steps.map(|it| Ok(json!([it.index, it.name, kind_of(&it.path)?])));
     let steps = steps.collect::<Answer<Vec<_>>>()?;
     Ok(json!({ "is": "story", "steps": steps }).to_string())
@@ -382,9 +395,7 @@ fn play(
     choices.known_foes = Arc::new(world::places_of_foes(home)?);
     choices.classes = Some(Arc::new(options.classes.clone()));
     choices.teams = options.teams.clone();
-    let campaign = steps_of(home, &options.campaign)?;
-    let steps = campaign.steps_for(options.profession, Some(options.side));
-    let steps: Vec<StepFile> = steps.into_iter().cloned().collect();
+    let steps = steps_to_play(home, options)?;
     // Each game has a file of its own, also those of one program
     static GAMES: AtomicUsize = AtomicUsize::new(0);
     let game = GAMES.fetch_add(1, Ordering::Relaxed);
@@ -425,7 +436,12 @@ fn play(
             level_up(step.index);
             let open = outposts_of(&step.path)?;
             let Quests { takes, does, ends } = Quests::of(&step.path)?;
+            let first_part = steps_of(home, &options.campaign)?.first_part(day());
             sim.world(|world| {
+                // Who has never been there is taken for a character of another campaign
+                if let Some((_, part)) = first_part {
+                    world.mark_done(Completion::Unlocked, part.home);
+                }
                 // What is done for these was in the steps before
                 for quest in &(&ends - &takes) - &does {
                     world.end_parts(quest);
@@ -545,6 +561,7 @@ impl Player<'_> {
             character: WHO.to_owned(),
             side: Some(self.options.side),
             last: Some(index),
+            then: Then::default(),
             progress: self.progress.clone(),
             local_time: || "2027-01-01 12:00".to_owned(),
         };

@@ -13,7 +13,9 @@ use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::classes::Classes;
 use gw_json::teams::Teams;
-use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, JsonBot, ProgressFile, read_file};
+use gw_json::{
+    Campaign, CampaignBot, CampaignChoices, Choices, JsonBot, ProgressFile, Story, Then, read_file,
+};
 use gw_sim::quest::{Part, Person, Reward, Task};
 use gw_sim::*;
 
@@ -118,6 +120,7 @@ impl Folder {
             character: WHO.into(),
             side: None,
             last: None,
+            then: Then::default(),
             progress: self.progress(),
             local_time: || "2026-12-23 20:15".into(),
         }
@@ -1140,6 +1143,7 @@ fn mistakes_in_the_files_are_all_found_before_the_run() {
         character: WHO.into(),
         side: None,
         last: None,
+        then: Then::default(),
         progress: folder.progress(),
         local_time: String::new,
     };
@@ -1559,6 +1563,160 @@ fn a_part_of_another_campaign_leaves_out_what_begins_where_the_character_has_nev
         .start();
     assert_eq!(play(&grows(&folder, |_| {}), &sim).result, Ok(()));
     assert_eq!(arrivals(&sim, FIELD).len(), 1);
+}
+
+/// The first part of the campaign ends here. Cavalon stands for its home.
+const FIRST_PART: &str =
+    r#""first_part": {"name": "To the town", "home": "CAVALON", "guests_begin": 2}"#;
+
+fn walk(note: &str) -> String {
+    format!(r#"{{"do": "route", "note": "{note}", "points": [[1500, 500]]}}"#)
+}
+
+/// A campaign of two parts, and another one that the user can choose.
+fn two_parts(name: &str, other: &str) -> Folder {
+    let fields = |key: &str, note| {
+        format!(
+            r#"{key} "start": "ASPENWOOD_GATE_LUXON", "actions": [{}]"#,
+            walk(note)
+        )
+    };
+    let (natives, guests) = (r#""only_for": "natives","#, r#""only_for": "guests","#);
+    Folder::new(name, &[])
+        .and("0001_Factions_All_Young", &fields("", "young"))
+        .and("0002_Factions_All_By ship", &fields(guests, "by ship"))
+        .and("0003_Factions_All_Gear", &fields("", "gear"))
+        .and("0004_Factions_All_End", FIRST_PART)
+        .and("0005_Factions_All_Native", &fields(natives, "native"))
+        .and("0006_Factions_All_Last", &fields("", "last"))
+        .and("0001_Other_All_Begin", &fields(other, "other"))
+        .and("0002_Other_All_Goes on", &fields("", "other ends"))
+}
+
+fn then(folder: &Folder, stories: &[&str], rest: bool) -> CampaignBot {
+    let files = std::fs::read_dir(folder.0.join("campaign")).unwrap();
+    let all = Campaign::all_of(files.map(|file| file.unwrap().path()));
+    let story = |name: &&str| Story {
+        campaign: all.iter().find(|it| it.name == **name).unwrap().clone(),
+        side: None,
+        classes: None,
+    };
+    folder.bot_with(CampaignChoices {
+        then: Then {
+            stories: stories.iter().map(story).collect(),
+            rest,
+        },
+        ..folder.choices()
+    })
+}
+
+/// What was walked, in this order.
+fn walked(played: &Played) -> Vec<&str> {
+    let steps = played.steps.iter();
+    steps.map(|(_, _, name)| name.as_str()).collect()
+}
+
+#[test]
+fn what_the_user_has_chosen_is_played_after_the_first_part() {
+    let first = ["young", "gear"];
+    let (other, rest) = (["other", "other ends"], ["native", "last"]);
+    for (name, stories, with_rest, expected) in [
+        (
+            "all",
+            &["Other"][..],
+            true,
+            [&first[..], &other, &rest].concat(),
+        ),
+        ("story", &["Other"], false, [&first[..], &other].concat()),
+        ("rest", &[], true, [&first[..], &rest].concat()),
+        ("rush", &[], false, first.to_vec()),
+    ] {
+        let folder = two_parts(&format!("then-{name}"), "");
+        let sim = scenario(field()).start();
+        let played = play(&then(&folder, stories, with_rest), &sim);
+        assert_eq!(played.result, Ok(()), "{name}");
+        assert_eq!(walked(&played), expected, "{name}");
+
+        // Another day the user wants all: nothing is played twice
+        let again = play(&then(&folder, &["Other"], true), &sim);
+        let left = match (stories.is_empty(), with_rest) {
+            (false, false) => rest.to_vec(),
+            (true, false) => [&other[..], &rest].concat(),
+            // The whole campaign was complete and begins anew
+            (_, true) => continue,
+        };
+        assert_eq!(walked(&again), left, "{name}");
+    }
+}
+
+#[test]
+fn a_story_that_fails_is_gone_on_with_before_the_rest() {
+    let folder = two_parts("story-fails", "");
+    let good = std::fs::read(folder.step("0002_Other_All_Goes on")).unwrap();
+    let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
+    let bad = format!(r#""start": "ASPENWOOD_GATE_LUXON", "actions": [{nobody}]"#);
+    let folder = folder.and("0002_Other_All_Goes on", &bad);
+    let sim = scenario(field()).start();
+    let error = play(&then(&folder, &["Other"], true), &sim).error();
+    assert!(error.contains("Other, step 0002"), "{error}");
+
+    std::fs::write(folder.step("0002_Other_All_Goes on"), good).unwrap();
+    let played = play(&then(&folder, &["Other"], true), &sim);
+    assert_eq!(walked(&played), ["other ends", "native", "last"]);
+}
+
+#[test]
+fn a_story_for_a_higher_level_waits_until_the_character_has_it() {
+    let folder = two_parts("story-level", r#""level": 10,"#);
+    let with_level = |level| scenario(field()).player(warrior(level, 0)).start();
+    let sim = with_level(9);
+    // The rest is not wanted, but there is no other way to get to the level
+    let played = play(&then(&folder, &["Other"], false), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(walked(&played), ["young", "gear", "native", "last"]);
+    assert_eq!(played.warnings_with("Other was not played"), 1);
+
+    folder.progress().clear(WHO, "Factions").unwrap();
+    let sim = with_level(10);
+    let played = play(&then(&folder, &["Other"], false), &sim);
+    assert_eq!(walked(&played), ["young", "gear", "other", "other ends"]);
+}
+
+#[test]
+fn a_character_of_another_campaign_begins_where_it_gets_off_the_ship() {
+    let folder = two_parts("guest", "");
+    // It has been in Kaineng Center, but never in the home of this campaign
+    // GWA2_ID_Maps.au3: ID_KAINENG_CENTER
+    let sim = Scenario::new(gate())
+        .map(town())
+        .locked(TOWN)
+        .done(Completion::Unlocked, MapId(194))
+        .player(warrior(20, 200))
+        .start();
+    let played = play(&then(&folder, &[], true), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(walked(&played), ["by ship", "gear", "last"]);
+}
+
+#[test]
+fn a_step_with_several_ways_takes_the_one_from_where_the_character_has_been() {
+    let way = |start: &str, note| {
+        let walk = walk(note);
+        format!(r#"{{"start": "{start}", "optional": true, "actions": [{walk}]}}"#)
+    };
+    let (town_way, gate_way) = (way("CAVALON", "town"), way("ASPENWOOD_GATE_LUXON", "gate"));
+    let ways = format!(r#""ways": [{town_way}, {gate_way}]"#);
+    let folder = Folder::new("ways", &[]).and("0001_EotN_All_Ways", &ways);
+    for (locked, expected) in [(None, "town"), (Some(TOWN), "gate")] {
+        folder.progress().clear(WHO, "EotN").unwrap();
+        let mut scenario = scenario(field());
+        if let Some(outpost) = locked {
+            scenario = scenario.locked(outpost);
+        }
+        let played = play(&folder.bot(), &scenario.start());
+        assert_eq!(played.result, Ok(()));
+        assert_eq!(walked(&played), [expected]);
+    }
 }
 
 #[test]

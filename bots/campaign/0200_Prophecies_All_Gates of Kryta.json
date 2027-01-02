@@ -3,5 +3,6 @@
 	"version": 1,
 	"name": "Gates of Kryta",
 	"note": "Mission",
+	"only_for": "natives",
 	"bot": "../missions/prophecies/gates_of_kryta.json"
 }

@@ -101,6 +101,12 @@ impl Progress {
         self.values.contains_key(&key_of(step).to_lowercase())
     }
 
+    /// The step to go on with was left in the middle.
+    pub(crate) fn is_inside_a_step(&self) -> bool {
+        let checkpoint = self.values.get(CHECKPOINT);
+        checkpoint.is_some_and(|text| !text.trim().is_empty())
+    }
+
     /// The index of the step to go on with. 0 for the first one.
     pub fn start(&self) -> u32 {
         let start = self.values.get(START);

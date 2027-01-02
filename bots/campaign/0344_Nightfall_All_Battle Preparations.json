@@ -1,0 +1,65 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Battle Preparations",
+	"note": "For characters of other campaigns. Koss, Dunkoro, Melonni and Tahlkora join after the talk to Kormir",
+	"only_for": "guests",
+	"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+	"actions": [
+		{"do": "exit", "at": [-5928, 14931], "map": "SUN_DOCKS", "optional": true},
+		{
+			"do": "talk",
+			"note": "Seamarshal Bendro: the quest",
+			"name": "Bendro",
+			"dialogs": [{"take": "BATTLE_PREPARATIONS"}],
+			"optional": true
+		},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{"do": "exit", "at": [-9326, 18151], "map": "PLAIN_OF_JARIN"},
+		{
+			"do": "talk",
+			"note": "Talk to Kormir",
+			"marker": "BATTLE_PREPARATIONS",
+			"dialogs": [{"go_on": "BATTLE_PREPARATIONS"}]
+		},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{
+			"do": "talk",
+			"note": "First Spear Dehvad: the training",
+			"at": [-7874, 9799],
+			"dialogs": [{"go_on": "BATTLE_PREPARATIONS"}, {"take": "COMMAND_TRAINING"}]
+		},
+		{"do": "talk", "note": "Second Spear Binah, to Churrhir Fields", "at": [-7525, 6288], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": "CHUURHIR_FIELDS"},
+		{"do": "talk", "note": "Tactician Haj", "at": [-2000, -2825], "dialogs": ["0x8B"]},
+		{"note": "Area one", "do": "flag", "at": [1110, -4175]},
+		{"do": "wait", "seconds": 35},
+		{"note": "Area two", "do": "flag", "at": [-2362, -6126]},
+		{"do": "wait", "seconds": 35},
+		{"note": "Area three", "do": "flag", "at": [-222, -5832]},
+		{"do": "wait", "seconds": 7},
+		{"do": "unflag"},
+		{"do": "travel", "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"},
+		{
+			"do": "talk",
+			"note": "First Spear Dehvad: reward",
+			"at": [-7874, 9799],
+			"dialogs": [{"reward": "COMMAND_TRAINING"}],
+			"optional": true
+		},
+		{"do": "exit", "at": [-9326, 18151], "map": "PLAIN_OF_JARIN"},
+		{
+			"do": "quest",
+			"note": "To the Sunspear Great Hall",
+			"quest": "BATTLE_PREPARATIONS",
+			"here": "PLAIN_OF_JARIN",
+			"until": "SUNSPEAR_GREAT_HALL"
+		},
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: reward",
+			"at": [-4043, 5316],
+			"dialogs": [{"reward": "BATTLE_PREPARATIONS"}]
+		}
+	]
+}

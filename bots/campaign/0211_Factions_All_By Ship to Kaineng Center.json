@@ -1,0 +1,71 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "By Ship to Kaineng Center",
+	"note": "For characters of other campaigns",
+	"only_for": "guests",
+	"ways": [
+		{
+			"start": "LIONS_ARCH_DEFAULT",
+			"optional": true,
+			"opens": "KAINENG_CENTER_DEFAULT",
+			"actions": [
+				{
+					"do": "talk",
+					"note": "Firstwatch Sergio: the quest",
+					"at": [328, 9594],
+					"dialogs": [{"ask": "MHENLOS_REQUEST"}, {"take": "MHENLOS_REQUEST"}]
+				},
+				{"do": "exit", "at": [310, 12279], "map": "NORTH_KRYTA_PROVINCE"},
+				{"do": "talk", "note": "Talk to Mhenlo", "name": "Mhenlo", "dialogs": [{"go_on": "MHENLOS_REQUEST"}]},
+				{"do": "travel", "map": "LIONS_ARCH_DEFAULT"},
+				{
+					"do": "talk",
+					"note": "Jiaju Tai, to Cantha",
+					"marker": "MHENLOS_REQUEST",
+					"dialogs": [{"go_on": "MHENLOS_REQUEST"}, "Take me to Cantha!", "Let's Go!", "Yes"]
+				},
+				{"do": "wait_map", "map": "BEJUNKAN_PIER"},
+				{"do": "quest", "note": "To Dockhand Quangnai", "quest": "MHENLOS_REQUEST", "here": "BEJUNKAN_PIER"},
+				{
+					"do": "talk",
+					"note": "Dockhand Quangnai: reward and the next quest",
+					"name": "Quangnai",
+					"dialogs": [{"reward": "MHENLOS_REQUEST"}, {"take": "WELCOME_TO_CANTHA"}]
+				},
+				{"do": "exit", "at": [-2184, 1395], "map": "KAINENG_CENTER_DEFAULT"}
+			]
+		},
+		{
+			"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+			"optional": true,
+			"opens": "KAINENG_CENTER_DEFAULT",
+			"actions": [
+				{"do": "route", "note": "Into the middle of Kamadan", "points": [[-8739, 14000]], "optional": true},
+				{
+					"do": "talk",
+					"note": "Funwa Shento: the quest",
+					"name": "Shento",
+					"dialogs": [{"ask": "PLAGUE_IN_CANTHA"}, {"take": "PLAGUE_IN_CANTHA"}]
+				},
+				{"do": "travel", "map": "CONSULATE_DOCKS"},
+				{
+					"do": "talk",
+					"note": "Mhenlo, to Cantha",
+					"at": [-2546, 16203],
+					"name": "Mhenlo",
+					"dialogs": [{"go_on": "PLAGUE_IN_CANTHA"}, "I wish to travel to Cantha.", "Yes"]
+				},
+				{"do": "wait_map", "map": "BEJUNKAN_PIER"},
+				{"do": "quest", "note": "To Dockhand Quangnai", "quest": "PLAGUE_IN_CANTHA", "here": "BEJUNKAN_PIER"},
+				{
+					"do": "talk",
+					"note": "Dockhand Quangnai: reward and the next quest",
+					"name": "Quangnai",
+					"dialogs": [{"reward": "PLAGUE_IN_CANTHA"}, {"take": "WELCOME_TO_CANTHA"}]
+				},
+				{"do": "exit", "at": [-2184, 1395], "map": "KAINENG_CENTER_DEFAULT"}
+			]
+		}
+	]
+}

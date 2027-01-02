@@ -10,7 +10,8 @@ use gw_core::{ClientId, ClientInfo, Command, Control, Error, Event, Level, Resul
 use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
 use gw_json::{
-    Allowed, Campaign, Choices, GeneralOptions, ItemChoices, Progress, ProgressFile, template,
+    Allowed, Campaign, Choices, GeneralOptions, ItemChoices, Progress, ProgressFile, Story, Then,
+    template,
 };
 use gw_record::route::OWN_BOTS;
 
@@ -105,7 +106,28 @@ pub struct StepRow {
     pub is_next: bool,
     /// The campaign stops after it.
     pub is_last: bool,
+    /// The part of the campaign that begins with it, for one that has two.
+    pub part: Option<String>,
 }
+
+/// Another campaign that can be played after the first part of the selected one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoryRow {
+    pub name: String,
+    /// As the game calls it.
+    pub label: &'static str,
+    pub is_chosen: bool,
+    /// The selected character has played it to its end.
+    pub is_complete: bool,
+}
+
+/// The campaigns by the names of their steps, in the order in which they help the most: the first two give heroes.
+const STORIES: [(&str, &str); 4] = [
+    ("EotN", "Eye of the North"),
+    ("Nightfall", "Nightfall"),
+    ("Factions", "Factions"),
+    ("Prophecies", "Prophecies"),
+];
 
 /// A game client in the list.
 pub struct Client {
@@ -241,13 +263,13 @@ impl Status {
 }
 
 /// The side for which a campaign is played. `None` if it has no steps for one side.
-fn side_of(campaign: &Campaign, settings: CampaignSettings) -> Option<Side> {
+fn side_of(campaign: &Campaign, settings: &CampaignSettings) -> Option<Side> {
     let has_sides = campaign.steps.iter().any(|step| step.side.is_some());
     has_sides.then(|| settings.side.unwrap_or_default())
 }
 
 /// The plans for a new character are for what it can learn in Cantha.
-fn growing_of(campaign: &Campaign, settings: CampaignSettings) -> Option<Growing> {
+fn growing_of(campaign: &Campaign, settings: &CampaignSettings) -> Option<Growing> {
     (campaign.name == "Factions").then_some(settings.growing)
 }
 
@@ -1332,8 +1354,18 @@ impl Hub {
             is_done: self.progress.is_done(&step.path),
             is_next: Some(step.index) == next,
             is_last: Some(step.index) == last,
+            part: None,
         };
-        steps.into_iter().map(row).collect()
+        let mut rows: Vec<_> = steps.into_iter().map(row).collect();
+        if let Some((end, name)) = self.bot().and_then(|bot| bot.first_part.as_ref()) {
+            if let Some(first) = rows.first_mut() {
+                first.part = Some(format!("Part 1: {name}"));
+            }
+            if let Some(next) = rows.iter_mut().find(|row| row.index > *end) {
+                next.part = Some("Part 2: the rest".into());
+            }
+        }
+        rows
     }
 
     /// The bot whose steps are shown: the one that plays on the selected client, otherwise the selected one.
@@ -1379,7 +1411,7 @@ impl Hub {
     fn campaign_settings(&self) -> CampaignSettings {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
         let settings = campaign.and_then(|one| self.settings.campaigns.get(&one.name));
-        settings.copied().unwrap_or_default()
+        settings.cloned().unwrap_or_default()
     }
 
     fn change_campaign(&mut self, change: impl FnOnce(&mut CampaignSettings)) {
@@ -1393,7 +1425,7 @@ impl Hub {
     /// The side whose steps are played in the selected campaign. `None` if it has none for one side.
     pub fn side(&self) -> Option<Side> {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref())?;
-        side_of(campaign, self.campaign_settings())
+        side_of(campaign, &self.campaign_settings())
     }
 
     /// From the next run on.
@@ -1404,7 +1436,63 @@ impl Hub {
     /// What becomes of a new character in the selected campaign. `None` if nothing is known about that.
     pub fn growing(&self) -> Option<Growing> {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref())?;
-        growing_of(campaign, self.campaign_settings())
+        growing_of(campaign, &self.campaign_settings())
+    }
+
+    /// The name of the first part of the selected campaign. `None` if it is not divided.
+    pub fn first_part(&self) -> Option<&str> {
+        let (_, name) = self.bot()?.first_part.as_ref()?;
+        Some(name)
+    }
+
+    /// The other campaigns that can come after the first part, and whether they do.
+    pub fn other_campaigns(&self) -> Vec<StoryRow> {
+        let Some(name) = self
+            .bot()
+            .and_then(|bot| Some(&bot.campaign.as_ref()?.name))
+        else {
+            return Vec::new();
+        };
+        let chosen = self.campaign_settings().stories;
+        let character = self.client().and_then(|client| client.character.as_deref());
+        let others = STORIES.iter().filter(|(other, _)| other != name);
+        let row = |&(name, label): &(&str, &'static str)| {
+            let campaign = self.campaign_named(name)?;
+            let progress = character.map(|who| self.progress_file().read(who, name));
+            Some(StoryRow {
+                name: name.into(),
+                label,
+                is_chosen: chosen.contains(name),
+                is_complete: progress
+                    .and_then(|read| read.ok())
+                    .is_some_and(|progress| campaign.is_complete(&progress)),
+            })
+        };
+        others.filter_map(row).collect()
+    }
+
+    fn campaign_named(&self, name: &str) -> Option<&Campaign> {
+        let mut all = self.bots().iter().filter_map(|bot| bot.campaign.as_ref());
+        all.find(|campaign| campaign.name == name)
+    }
+
+    /// From the next run on.
+    pub fn switch_story(&mut self, name: &str) {
+        self.change_campaign(|campaign| {
+            if !campaign.stories.remove(name) {
+                campaign.stories.insert(name.to_owned());
+            }
+        });
+    }
+
+    /// The selected campaign goes on after its first part, and after the other ones that are chosen.
+    pub fn wants_rest(&self) -> bool {
+        !self.campaign_settings().only_first_part
+    }
+
+    /// From the next run on.
+    pub fn switch_rest(&mut self) {
+        self.change_campaign(|campaign| campaign.only_first_part ^= true);
     }
 
     /// From the next run on.
@@ -1538,11 +1626,30 @@ impl Hub {
         let bot = self.bots().iter().find(|one| one.path == bot)?;
         let client = self.clients.iter().find(|client| client.id == id)?;
         let campaign = bot.campaign.clone()?;
-        let settings = self.settings.campaigns.get(&campaign.name).copied();
-        let settings = settings.unwrap_or_default();
+        let settings_of = |campaign: &Campaign| {
+            let settings = self.settings.campaigns.get(&campaign.name);
+            settings.cloned().unwrap_or_default()
+        };
+        let settings = settings_of(&campaign);
+        let chosen = STORIES
+            .iter()
+            .filter(|(name, _)| *name != campaign.name && settings.stories.contains(*name));
+        let stories = chosen.filter_map(|(name, _)| {
+            let campaign = self.campaign_named(name)?.clone();
+            let settings = settings_of(&campaign);
+            Some(Story {
+                side: side_of(&campaign, &settings).map(Into::into),
+                classes: growing_of(&campaign, &settings).map(|it| Arc::new(it.into())),
+                campaign,
+            })
+        });
         Some(CampaignJob {
-            side: side_of(&campaign, settings).map(Into::into),
-            classes: growing_of(&campaign, settings).map(Into::into),
+            then: Then {
+                stories: stories.collect(),
+                rest: !settings.only_first_part,
+            },
+            side: side_of(&campaign, &settings).map(Into::into),
+            classes: growing_of(&campaign, &settings).map(Into::into),
             campaign,
             last: settings.last,
             character: client.character.clone()?,

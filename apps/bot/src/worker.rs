@@ -19,8 +19,8 @@ use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
 use gw_json::teams::Teams;
 use gw_json::{
-    Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, ScriptPlayer, dry_run,
-    read_file,
+    Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, ScriptPlayer, Then,
+    dry_run, read_file,
 };
 use gw_python::{Played, Said, Start};
 use gw_record::world;
@@ -155,6 +155,8 @@ pub struct CampaignJob {
     pub classes: Option<Classes>,
     /// Stop after this step.
     pub last: Option<u32>,
+    /// What comes after the first part.
+    pub then: Then,
     pub progress: ProgressFile,
 }
 
@@ -540,6 +542,7 @@ fn play(
                 character: played.character.clone(),
                 side: played.side,
                 last: played.last,
+                then: played.then.clone(),
                 progress: played.progress.clone(),
                 local_time,
             };

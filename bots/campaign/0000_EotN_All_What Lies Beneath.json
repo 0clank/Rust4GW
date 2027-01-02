@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "What Lies Beneath",
 	"note": "The way from Lion's Arch to Boreal Station, for those who have not been in Kaineng Center",
+	"level": 10,
 	"start": "LIONS_ARCH_DEFAULT",
 	"optional": true,
 	"opens": "BOREAL_STATION",

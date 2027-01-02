@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Mayhem in the Market",
 	"note": "Five people of the market have seen something, and Master Togo waits in the sewers",
+	"only_for": "natives",
 	"start": "THE_MARKETPLACE",
 	"actions": [
 		{"do": "exit", "at": [10343, 20329], "map": "KAINENG_DOCKS"},

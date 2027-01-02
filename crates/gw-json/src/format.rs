@@ -70,6 +70,8 @@ pub struct Step {
     pub can_fail: bool,
     /// A character below this level leaves it out.
     pub level: u8,
+    /// Only characters of the campaign itself play the step, or only those of the others. `None`: all.
+    pub only_for: Option<Origin>,
     /// All that the step is for: it is left out if the character has them already.
     pub gives_heroes: Vec<&'static Hero>,
     pub play: StepPlay,
@@ -84,10 +86,32 @@ pub enum Extra {
     QuickHeroes,
 }
 
+/// Where a character comes from, as a campaign sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Native,
+    /// It was made in another campaign, and came by ship.
+    Guest,
+}
+
+/// The part of a story that only characters of its own campaign play.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FirstPart {
+    pub name: String,
+    /// An outpost of it in which all of them have been. Nobody else gets there.
+    pub home: MapId,
+    /// The index with which the others begin.
+    pub guests_begin: u32,
+}
+
 /// How a campaign step is played.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StepPlay {
     Written(Written),
+    /// By the first of these that begins where the character has been. Never empty.
+    Ways(Vec<Written>),
+    /// The first part of the story is over. Here come the other campaigns that the user has chosen.
+    FirstPart(FirstPart),
     /// By this bot, mostly that of a mission. The path begins in the folder of the step.
     Bot {
         bot: PathBuf,

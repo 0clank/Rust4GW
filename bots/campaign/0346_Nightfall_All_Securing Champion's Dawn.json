@@ -1,0 +1,32 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Securing Champion's Dawn",
+	"note": "For characters of other campaigns",
+	"only_for": "guests",
+	"start": "SUNSPEAR_GREAT_HALL",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: the quest",
+			"at": [-4043, 5316],
+			"dialogs": [{"ask": "Securing Champion's Dawn"}, {"take": "Securing Champion's Dawn"}]
+		},
+		{"do": "exit", "at": [-3172, 3271], "map": "PLAIN_OF_JARIN"},
+		{
+			"do": "quest",
+			"note": "Elite Scout Zusoh and the scouts, on the way to Champion's Dawn",
+			"quest": "Securing Champion's Dawn",
+			"here": "PLAIN_OF_JARIN",
+			"until": "CHAMPIONS_DAWN",
+			"seconds": 1800
+		},
+		{"do": "travel", "map": "CHAMPIONS_DAWN"},
+		{
+			"do": "talk",
+			"note": "Quarrymaster Bohanna: reward",
+			"at": [22884, 7641],
+			"dialogs": [{"reward": "Securing Champion's Dawn"}]
+		}
+	]
+}

@@ -28,7 +28,7 @@ pub mod template;
 mod tests;
 mod zaishen;
 
-pub use campaign::{Campaign, CampaignBot, CampaignChoices, StepFile};
+pub use campaign::{Campaign, CampaignBot, CampaignChoices, StepFile, Story, Then};
 pub use check::{File, read_file, read_text};
 pub use clearing::{ItemChoices, dry_run};
 pub use format::{Action, ActionKind, Bot, Content, Fight, Step};

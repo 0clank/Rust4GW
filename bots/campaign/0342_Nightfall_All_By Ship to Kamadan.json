@@ -1,0 +1,89 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "By Ship to Kamadan",
+	"note": "For characters of other campaigns. Four rifts of chaos have to be closed in the town from which the ship goes",
+	"only_for": "guests",
+	"ways": [
+		{
+			"start": "KAINENG_CENTER_DEFAULT",
+			"optional": true,
+			"opens": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+			"actions": [
+				{
+					"do": "talk",
+					"note": "Imperial Guardsman Linro: the quest",
+					"at": [-1048, 859],
+					"dialogs": [{"ask": "SUNSPEARS_IN_CANTHA"}, {"take": "SUNSPEARS_IN_CANTHA"}]
+				},
+				{"do": "exit", "at": [-2184, 1395], "map": "BEJUNKAN_PIER"},
+				{
+					"do": "talk",
+					"note": "Kormir, to the fight for the town",
+					"at": [-5900, 7240],
+					"name": "Kormir",
+					"dialogs": [{"go_on": "SUNSPEARS_IN_CANTHA"}, "0x87"]
+				},
+				{"do": "wait_map", "map": "KAINENG_CENTER_DURING_SUNSPEARS_IN_CANTHA"},
+				{"do": "hold", "note": "Close the first rift", "at": [742, -4168], "radius": 1200, "seconds": 120, "quiet": 15},
+				{"do": "hold", "note": "Close the second rift", "at": [1990, -1636], "radius": 1200, "seconds": 120, "quiet": 15},
+				{"do": "hold", "note": "Close the third rift", "at": [4565, -1631], "radius": 1200, "seconds": 120, "quiet": 15},
+				{"do": "hold", "note": "Close the last rift", "at": [1355, 583], "radius": 1200, "seconds": 120, "quiet": 15},
+				{"do": "wait_map", "map": "BEJUNKAN_PIER", "seconds": 120},
+				{"do": "talk", "note": "Kormir, to Elona", "name": "Kormir", "dialogs": ["0x84"]},
+				{"do": "wait_map", "map": "SUN_DOCKS"},
+				{
+					"do": "talk",
+					"note": "Seamarshal Bendro: reward and the next quest",
+					"name": "Bendro",
+					"dialogs": [{"reward": "SUNSPEARS_IN_CANTHA"}, {"take": "BATTLE_PREPARATIONS"}]
+				},
+				{"do": "exit", "at": [-5928, 14931], "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"}
+			]
+		},
+		{
+			"start": "LIONS_ARCH_DEFAULT",
+			"optional": true,
+			"opens": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+			"actions": [
+				{
+					"do": "talk",
+					"note": "Lionguard Figo: the quest",
+					"at": [-432, 3486],
+					"dialogs": [{"ask": "SUNSPEARS_IN_KRYTA"}, {"take": "SUNSPEARS_IN_KRYTA"}]
+				},
+				{
+					"do": "talk",
+					"note": "Lionguard Bedo opens the gate",
+					"marker": "SUNSPEARS_IN_KRYTA",
+					"dialogs": [{"go_on": "SUNSPEARS_IN_KRYTA"}]
+				},
+				{"do": "exit", "at": [10414, 1497], "map": "LIONS_GATE"},
+				{
+					"do": "talk",
+					"note": "Kormir, to the fight for the town",
+					"name": "Kormir",
+					"dialogs": [{"go_on": "SUNSPEARS_IN_KRYTA"}, "Yes"]
+				},
+				{"do": "wait_map", "map": "LIONS_ARCH_DURING_SUNSPEARS_IN_KRYTA"},
+				{
+					"do": "quest",
+					"note": "Close the four rifts",
+					"quest": "SUNSPEARS_IN_KRYTA",
+					"until": "LIONS_GATE",
+					"here": "LIONS_ARCH_DURING_SUNSPEARS_IN_KRYTA",
+					"seconds": 1800
+				},
+				{"do": "talk", "note": "Kormir, to Elona", "name": "Kormir", "dialogs": ["Yes"]},
+				{"do": "wait_map", "map": "SUN_DOCKS"},
+				{
+					"do": "talk",
+					"note": "Seamarshal Bendro: reward and the next quest",
+					"name": "Bendro",
+					"dialogs": [{"reward": "SUNSPEARS_IN_KRYTA"}, {"take": "BATTLE_PREPARATIONS"}]
+				},
+				{"do": "exit", "at": [-5928, 14931], "map": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT"}
+			]
+		}
+	]
+}

@@ -5,19 +5,24 @@
 // RecordedBots.au3, region Campaign
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use gw_api::consumables::Need;
 use gw_api::faction::points;
 use gw_api::orders::call_all_back;
-use gw_core::{Command, Difficulty, Error, HeroId, Instance, Member, Profession, Result, Session};
+use gw_core::{
+    Command, Difficulty, Error, HeroId, Instance, MapId, Member, Profession, Result, Session,
+};
 use gw_engine::Looter;
 use gw_engine::cinematics::wait_loaded;
 
 use crate::check::read_file;
+use crate::classes::Classes;
 use crate::clearing::Cleaner;
 use crate::format::{
-    ActionKind, Bot, Content, Extra, Faction, Mode, Play, StepPlay, Team, Written,
+    ActionKind, Bot, Content, Extra, Faction, FirstPart, Mode, Origin, Play, StepPlay, Team,
+    Written,
 };
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
@@ -58,9 +63,38 @@ pub struct CampaignChoices {
     pub side: Option<Faction>,
     /// The campaign is stopped after this index.
     pub last: Option<u32>,
+    /// What is played after the first part, if the campaign has two.
+    pub then: Then,
     pub progress: ProgressFile,
     /// The time to be noted for a step that is done: `2026-12-23 20:15`.
     pub local_time: fn() -> String,
+}
+
+/// What the user wants after the first part of a campaign.
+#[derive(Clone, Debug)]
+pub struct Then {
+    /// Other campaigns, in this order.
+    pub stories: Vec<Story>,
+    /// The campaign itself goes on after them. Otherwise it stops.
+    pub rest: bool,
+}
+
+/// Another campaign that the character plays before it goes on with its own.
+#[derive(Clone, Debug)]
+pub struct Story {
+    pub campaign: Campaign,
+    pub side: Option<Faction>,
+    /// `None`: as in the campaign around it.
+    pub classes: Option<Arc<Classes>>,
+}
+
+impl Default for Then {
+    fn default() -> Self {
+        Self {
+            stories: Vec::new(),
+            rest: true,
+        }
+    }
 }
 
 impl StepFile {
@@ -182,6 +216,27 @@ impl Campaign {
         }
         chosen
     }
+
+    /// The first part of the story, and the index of the step that ends it. `None` if it is not divided.
+    pub fn first_part(&self, now: SystemTime) -> Option<(u32, FirstPart)> {
+        self.steps.iter().find_map(|step| {
+            // Mistakes are reported for the steps that are played
+            match read_file(&step.path, now).ok()?.content {
+                Content::Step(crate::format::Step {
+                    play: StepPlay::FirstPart(part),
+                    ..
+                }) => Some((step.index, part)),
+                _ => None,
+            }
+        })
+    }
+
+    /// The character has played it to its end.
+    pub fn is_complete(&self, progress: &Progress) -> bool {
+        let last = self.steps.last().map(|step| step.index);
+        let mut last = self.steps.iter().filter(|step| Some(step.index) == last);
+        progress.start() == 0 && last.any(|step| progress.is_done(&step.path))
+    }
 }
 
 // BotsHub.au3: FillFarmMap, for CampaignFarm
@@ -191,18 +246,26 @@ const FREE_SLOTS: usize = 5;
 // https://wiki.guildwars.com/wiki/Blessing_of_the_Kurzicks: 10 for each in normal mode
 const LEAST_POINTS: u32 = 100;
 
+/// The towns from which ships go to the other continents. A character gets to the first of them in its own campaign.
+// https://wiki.guildwars.com/wiki/Campaign_travel
+// GWA2_ID_Maps.au3: ID_LIONS_ARCH, ID_KAINENG_CENTER, ID_KAMADAN
+const HARBORS: [MapId; 3] = [MapId(55), MapId(194), MapId(449)];
+
 /// What is in a step file, ready to be played.
 struct Loaded {
     note: Option<String>,
     only_with: Option<Extra>,
     can_fail: bool,
     level: u8,
+    only_for: Option<Origin>,
     gives_heroes: Vec<&'static gw_data::Hero>,
     play: LoadedPlay,
 }
 
 enum LoadedPlay {
     Written(Written),
+    Ways(Vec<Written>),
+    FirstPart(FirstPart),
     Bot(Box<JsonBot>),
     Points(Box<JsonBot>, u32),
     ByHand(Vec<String>),
@@ -220,8 +283,21 @@ pub struct CampaignBot {
     choices: CampaignChoices,
     party: PartyPlan,
     start: u32,
-    /// It is played as a step of another campaign.
-    is_part: bool,
+    role: Role,
+    /// With the index of its last step.
+    first_part: Option<(u32, FirstPart)>,
+    /// The other campaigns that come after it, without those that the character has played.
+    stories: Vec<CampaignBot>,
+}
+
+/// As what a campaign is played.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    Main,
+    /// Between the two parts of another one.
+    Story,
+    /// Some of its steps are a step of another one, whose story does not need them.
+    Part,
 }
 
 impl CampaignBot {
@@ -231,14 +307,14 @@ impl CampaignBot {
         choices: CampaignChoices,
         now: SystemTime,
     ) -> std::result::Result<Self, Vec<Mistake>> {
-        Self::load(campaign, choices, now, false)
+        Self::load(campaign, choices, now, Role::Main)
     }
 
     fn load(
         campaign: Campaign,
         choices: CampaignChoices,
         now: SystemTime,
-        is_part: bool,
+        role: Role,
     ) -> std::result::Result<Self, Vec<Mistake>> {
         let progress = read_progress(&campaign, &choices).map_err(|problem| vec![problem])?;
         let start = progress.start();
@@ -250,8 +326,17 @@ impl CampaignBot {
                 contents.push(None);
                 continue;
             }
-            match load(&campaign, step, &choices, now, is_part) {
+            match load(&campaign, step, &choices, now, role) {
                 Ok(content) => contents.push(Some(content)),
+                Err(found) => mistakes.extend(found),
+            }
+        }
+        let first_part = campaign.first_part(now);
+        let mut stories = Vec::new();
+        let chosen = choices.then.stories.iter().filter(|_| first_part.is_some());
+        for story in chosen {
+            match load_story(story, &choices, now) {
+                Ok(story) => stories.extend(story),
                 Err(found) => mistakes.extend(found),
             }
         }
@@ -268,7 +353,9 @@ impl CampaignBot {
             choices,
             party,
             start,
-            is_part,
+            role,
+            first_part,
+            stories,
         })
     }
 
@@ -373,6 +460,30 @@ fn collects_points(bot: &mut Bot) {
     }
 }
 
+/// A campaign between the two parts of another one. `None` if the character has played it.
+fn load_story(
+    story: &Story,
+    choices: &CampaignChoices,
+    now: SystemTime,
+) -> std::result::Result<Option<CampaignBot>, Vec<Mistake>> {
+    let progress = read_progress(&story.campaign, choices).map_err(|problem| vec![problem])?;
+    if story.campaign.is_complete(&progress) {
+        return Ok(None);
+    }
+    let classes = story.classes.clone().or(choices.user.classes.clone());
+    let choices = CampaignChoices {
+        user: Choices {
+            classes,
+            ..choices.user.clone()
+        },
+        side: story.side,
+        last: None,
+        then: Then::default(),
+        ..choices.clone()
+    };
+    CampaignBot::load(story.campaign.clone(), choices, now, Role::Story).map(Some)
+}
+
 /// The campaign of this name in the folder of a step.
 fn load_other(
     path: &Path,
@@ -380,11 +491,11 @@ fn load_other(
     last: u32,
     choices: &CampaignChoices,
     now: SystemTime,
-    is_part: bool,
+    role: Role,
 ) -> std::result::Result<CampaignBot, Vec<Mistake>> {
     let wrong = |reason: String| mistake(path, "of_campaign", reason);
     // This one is played inside of another already, and could be its own
-    if is_part {
+    if role == Role::Part {
         return Err(wrong(
             "is in a campaign that is part of another one itself".into(),
         ));
@@ -399,9 +510,10 @@ fn load_other(
     let choices = CampaignChoices {
         side: None,
         last: Some(last),
+        then: Then::default(),
         ..choices.clone()
     };
-    CampaignBot::load(campaign, choices, now, true)
+    CampaignBot::load(campaign, choices, now, Role::Part)
 }
 
 fn load(
@@ -409,7 +521,7 @@ fn load(
     step: &StepFile,
     campaign_choices: &CampaignChoices,
     now: SystemTime,
-    is_part: bool,
+    role: Role,
 ) -> std::result::Result<Loaded, Vec<Mistake>> {
     let (path, choices) = (&step.path, &campaign_choices.user);
     let Content::Step(step) = read_file(path, now)?.content else {
@@ -417,6 +529,8 @@ fn load(
     };
     let play = match step.play {
         StepPlay::Written(written) => LoadedPlay::Written(written),
+        StepPlay::Ways(ways) => LoadedPlay::Ways(ways),
+        StepPlay::FirstPart(part) => LoadedPlay::FirstPart(part),
         StepPlay::ByHand(quests) => LoadedPlay::ByHand(quests),
         StepPlay::AsSecondClass(index) => {
             let classes = load_classes(campaign, index, now)?;
@@ -427,7 +541,7 @@ fn load(
             LoadedPlay::AsSecondClass(classes)
         }
         StepPlay::OfCampaign { name, last } => {
-            let other = load_other(path, name, last, campaign_choices, now, is_part)?;
+            let other = load_other(path, name, last, campaign_choices, now, role)?;
             LoadedPlay::OfCampaign(Box::new(other))
         }
         StepPlay::Bot { bot, start } => {
@@ -444,6 +558,7 @@ fn load(
         only_with: step.only_with,
         can_fail: step.can_fail,
         level: step.level,
+        only_for: step.only_for,
         gives_heroes: step.gives_heroes,
         play,
     })
@@ -589,10 +704,17 @@ impl CampaignBot {
         player: &mut StepPlayer,
         profession: Profession,
         start: u32,
-    ) -> Result<()> {
+    ) -> Result<Ending> {
         let session = player.session();
+        let mut stories: Vec<Waiting> = self.stories.iter().map(Waiting::new).collect();
         for (step, content) in self.left_for(profession, start) {
-            if let Some(why) = self.needless(session, content)? {
+            if self.is_behind_the_first_part(step.index) {
+                self.play_stories(player, profession, &mut stories)?;
+                if stories.is_empty() && !self.choices.then.rest {
+                    return Ok(Ending::FirstPart);
+                }
+            }
+            if let Some(why) = self.needless(player, content)? {
                 session.info(format!("Step {} is left out: {why}", step.label()));
                 self.note(
                     session,
@@ -609,6 +731,20 @@ impl CampaignBot {
             }
             let played = match &content.play {
                 LoadedPlay::Written(written) => self.play_story(player, step, written),
+                LoadedPlay::Ways(ways) => match way_from_here(player, ways)? {
+                    Some(way) => self.play_story(player, step, way),
+                    None => Err(Error::Failed(format!(
+                        "the character has never been in {}",
+                        ways.iter()
+                            .map(|way| crate::play::map_name(way.start))
+                            .collect::<Vec<_>>()
+                            .join(" or ")
+                    ))),
+                },
+                LoadedPlay::FirstPart(part) => {
+                    session.info(format!("The first part is complete: {}", part.name));
+                    Ok(Played::Done)
+                }
                 LoadedPlay::Bot(bot) => {
                     let result = play_bot(player, bot);
                     result.map(|()| Played::Done)
@@ -650,7 +786,91 @@ impl CampaignBot {
             }
             self.note(session, &values);
         }
+        for story in stories.iter().filter(|story| story.is_told) {
+            session.warn(format!(
+                "{} was not played: the level of the character is too low",
+                story.bot.campaign.name
+            ));
+        }
+        Ok(Ending::Whole)
+    }
+
+    fn is_behind_the_first_part(&self, index: u32) -> bool {
+        let first_part = self.first_part.as_ref();
+        first_part.is_some_and(|(end, _)| index > *end)
+    }
+
+    /// Plays the other campaigns that the user has chosen. Those for which the level of the character is too low stay in the list,
+    /// and so do all of them as long as it is in the middle of a step.
+    fn play_stories(
+        &self,
+        player: &mut StepPlayer,
+        profession: Profession,
+        stories: &mut Vec<Waiting>,
+    ) -> Result<()> {
+        let session = player.session();
+        let progress = read_progress(&self.campaign, &self.choices);
+        if progress.is_ok_and(|progress| progress.is_inside_a_step()) {
+            return Ok(());
+        }
+        for mut story in std::mem::take(stories) {
+            let (bot, name) = (story.bot, &story.bot.campaign.name);
+            let start = bot.start_now(player)?;
+            let first = bot.left_for(profession, start);
+            let needed = first.first().map_or(0, |(_, content)| content.level);
+            let level = || session.player().map(|player| player.level);
+            if needed > 0 && read(session, "reading the level", READ_LIMIT, level)? < needed {
+                if !story.is_told {
+                    session.info(format!(
+                        "{name} begins at level {needed}. Until then {} goes on",
+                        self.campaign.name
+                    ));
+                    story.is_told = true;
+                }
+                stories.push(story);
+                continue;
+            }
+            session.info(format!("Now comes the campaign {name}"));
+            bot.play_as_story(session, profession)
+                .map_err(|error| match error {
+                    Error::Stopped | Error::GameClosed => error,
+                    Error::Refused(why) => Error::Refused(format!("{name}, {why}")),
+                    error => Error::Failed(format!("{name}, {error}")),
+                })?;
+            session.info(format!("The campaign {name} is complete"));
+            player.forget_map();
+        }
         Ok(())
+    }
+
+    /// The step to go on with. A character of another campaign cannot play the first part.
+    fn start_now(&self, player: &StepPlayer) -> Result<u32> {
+        // It may have been played as a part since it was loaded
+        let progress = read_progress(&self.campaign, &self.choices);
+        let start = progress.map_or(self.start, |progress| progress.start());
+        Ok(match &self.first_part {
+            Some((_, part)) if start < part.guests_begin && self.is_guest(player)? => {
+                part.guests_begin
+            }
+            _ => start,
+        })
+    }
+
+    /// The character was made in another campaign.
+    fn is_guest(&self, player: &StepPlayer) -> Result<bool> {
+        let Some((_, part)) = &self.first_part else {
+            return Ok(false);
+        };
+        if player.has_unlocked(part.home)? != Some(false) {
+            return Ok(false);
+        }
+        // A new character has not been at home yet, but nowhere else either
+        for harbor in HARBORS {
+            if player.has_unlocked(harbor)? == Some(true) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Plays the bot until the character has enough points, and no further. A run that was lost has given some too.
@@ -696,7 +916,18 @@ impl CampaignBot {
     }
 
     /// Why the step is not for this character. `None` if it is.
-    fn needless(&self, session: &Session, step: &Loaded) -> Result<Option<String>> {
+    fn needless(&self, player: &StepPlayer, step: &Loaded) -> Result<Option<String>> {
+        let session = player.session();
+        if let Some(origin) = step.only_for {
+            let why = match (origin, self.is_guest(player)?) {
+                (Origin::Native, true) => Some("it is for characters of this campaign"),
+                (Origin::Guest, false) => Some("it is for characters of other campaigns"),
+                _ => None,
+            };
+            if let Some(why) = why {
+                return Ok(Some(why.into()));
+            }
+        }
         let classes = self.choices.user.classes.as_deref();
         let is_wanted = |extra| classes.is_some_and(|classes| classes.wants(extra));
         if let Some(extra) = step.only_with.filter(|extra| !is_wanted(*extra)) {
@@ -727,7 +958,7 @@ impl CampaignBot {
         step: &StepFile,
         written: &Written,
     ) -> Result<Played> {
-        if !self.is_part {
+        if self.role != Role::Part {
             return self.play_written(player, step, written);
         }
         if player.has_unlocked(written.start)? == Some(false) {
@@ -761,7 +992,7 @@ impl CampaignBot {
         let progress = read_progress(&self.campaign, &self.choices);
         let start = progress.map_or(self.start, |progress| progress.start());
         match self.play_steps(player, profession, start) {
-            Ok(()) => Ok(Played::Done),
+            Ok(_) => Ok(Played::Done),
             Err(error @ (Error::Stopped | Error::GameClosed)) => Err(error),
             Err(error) => {
                 session.warn(format!("{}: {error}", self.campaign.name));
@@ -769,6 +1000,70 @@ impl CampaignBot {
             }
         }
     }
+
+    /// Between the two parts of another campaign. That one goes on only when this one is complete.
+    fn play_as_story(&self, session: &Session, profession: Profession) -> Result<()> {
+        self.note_profession(session, profession);
+        let mut player = self.player(session);
+        let start = self.start_now(&player)?;
+        self.play_steps(&mut player, profession, start)?;
+        self.note(session, &[(progress::START, "0")]);
+        Ok(())
+    }
+
+    fn note_profession(&self, session: &Session, profession: Profession) {
+        let number = (profession as u32).to_string();
+        self.note(session, &[(progress::PROFESSION, &number)]);
+    }
+
+    fn player<'a>(&self, session: &'a Session<'a>) -> StepPlayer<'a> {
+        let user = &self.choices.user;
+        let mut consumables = user.allowed.consumables();
+        // CampaignStory.au3: CampaignStoryEnterMap
+        if user.allowed.summoning_stone {
+            consumables = consumables.summoning_stone(Need::Allowed);
+        }
+        let supplies = Supplies {
+            looter: Looter::new(user.loot.clone()).keep_free(KEPT_FREE_IN_CAMPAIGNS),
+            consumables,
+            skill_rules: user.skill_rules.clone(),
+            known_foes: user.known_foes.clone(),
+        };
+        StepPlayer::new(session, user.districts, self.party.clone(), supplies)
+    }
+}
+
+/// How the steps of a campaign ended that did not fail.
+enum Ending {
+    Whole,
+    /// Nothing is chosen that comes after it.
+    FirstPart,
+}
+
+/// Another campaign that the user has chosen and that is not played yet.
+struct Waiting<'a> {
+    bot: &'a CampaignBot,
+    /// The user knows what it waits for.
+    is_told: bool,
+}
+
+impl<'a> Waiting<'a> {
+    fn new(bot: &'a CampaignBot) -> Self {
+        Self {
+            bot,
+            is_told: false,
+        }
+    }
+}
+
+/// The first of these ways that begins where the character has been. If the game does not say, the first of all.
+fn way_from_here<'a>(player: &StepPlayer, ways: &'a [Written]) -> Result<Option<&'a Written>> {
+    for way in ways {
+        if player.has_unlocked(way.start)? != Some(false) {
+            return Ok(Some(way));
+        }
+    }
+    Ok(None)
 }
 
 impl gw_core::Bot for CampaignBot {
@@ -781,8 +1076,7 @@ impl gw_core::Bot for CampaignBot {
             )));
         }
         let profession = profession(session)?;
-        let number = (profession as u32).to_string();
-        self.note(session, &[(progress::PROFESSION, &number)]);
+        self.note_profession(session, profession);
         // A step can go on without room, only nothing is picked up then
         let free = Cleaner::new(&self.choices.user).clear(session, FREE_SLOTS)?;
         if free < FREE_SLOTS {
@@ -790,21 +1084,18 @@ impl gw_core::Bot for CampaignBot {
         }
 
         watch_dialogs(session)?;
-        let user = &self.choices.user;
-        user.general.apply(session)?;
-        let mut consumables = user.allowed.consumables();
-        // CampaignStory.au3: CampaignStoryEnterMap
-        if user.allowed.summoning_stone {
-            consumables = consumables.summoning_stone(Need::Allowed);
+        self.choices.user.general.apply(session)?;
+        let mut player = self.player(session);
+        let start = self.start_now(&player)?;
+        if start > self.start {
+            session.info(format!(
+                "The character is of another campaign and begins with step {start}"
+            ));
         }
-        let supplies = Supplies {
-            looter: Looter::new(user.loot.clone()).keep_free(KEPT_FREE_IN_CAMPAIGNS),
-            consumables,
-            skill_rules: user.skill_rules.clone(),
-            known_foes: user.known_foes.clone(),
-        };
-        let mut player = StepPlayer::new(session, user.districts, self.party.clone(), supplies);
-        self.play_steps(&mut player, profession, self.start)?;
+        if let Ending::FirstPart = self.play_steps(&mut player, profession, start)? {
+            session.info("The campaign stops here, because its rest is not chosen");
+            return Ok(());
+        }
         // Also when there was nothing for this character in the last steps
         let next = self.choices.last.map_or(0, |last| self.next_index(last));
         self.note(session, &[(progress::START, &next.to_string())]);

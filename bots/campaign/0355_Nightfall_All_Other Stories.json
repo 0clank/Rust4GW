@@ -1,0 +1,7 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Other Stories",
+	"note": "The end of the first part. The stories come here that you have chosen on the page of the campaign",
+	"first_part": {"name": "To the Consulate Docks", "home": "CHAHBEK_VILLAGE", "guests_begin": 342}
+}

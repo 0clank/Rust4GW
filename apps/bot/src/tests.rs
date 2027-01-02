@@ -1374,6 +1374,54 @@ fn a_campaign_stops_after_the_chosen_step_and_plays_the_chosen_side() {
 }
 
 #[test]
+fn what_comes_after_the_first_part_of_a_campaign_is_chosen_and_played() {
+    let home = Home::new()
+        .with_step("0001_Factions_All_Young.json", LEAVE)
+        .with_step("0003_Factions_All_Old.json", LEAVE)
+        .with_step("0001_EotN_All_North.json", LEAVE)
+        .with_step("0001_Other_All_Of the user.json", LEAVE);
+    let end = r#"{"format": "BotsHub campaign step",
+        "first_part": {"name": "To the gate", "home": "ASPENWOOD_GATE_LUXON", "guests_begin": 1}}"#;
+    fs::write(home.0.join("bots/campaign/0002_Factions_All_End.json"), end).unwrap();
+    let sim = campaign_game().start();
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/EotN");
+    assert_eq!(window.hub.first_part(), None);
+    window.select_bot("campaign/Factions");
+    assert_eq!(window.hub.first_part(), Some("To the gate"));
+    let steps = window.hub.steps().into_iter();
+    let parts: Vec<_> = steps.map(|step| step.part).collect();
+    let parts: Vec<_> = parts.iter().map(Option::as_deref).collect();
+    let expected = [Some("Part 1: To the gate"), None, Some("Part 2: the rest")];
+    assert_eq!(parts, expected);
+
+    // At first nothing changes for who chooses nothing
+    let stories = |window: &Window| -> Vec<_> {
+        let stories = window.hub.other_campaigns().into_iter();
+        stories
+            .map(|it| (it.label, it.is_chosen, it.is_complete))
+            .collect()
+    };
+    assert_eq!(stories(&window), [("Eye of the North", false, false)]);
+    assert!(window.hub.wants_rest());
+
+    window.hub.switch_story("EotN");
+    window.hub.switch_rest();
+    window.hub.start();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Finished, "{:?}", window.log());
+    let mut window = Window::open_in(window.home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/Factions");
+    assert_eq!(stories(&window), [("Eye of the North", true, true)]);
+    assert!(!window.hub.wants_rest());
+    let steps = window.hub.steps().into_iter();
+    let done: Vec<_> = steps.map(|step| (step.is_done, step.is_next)).collect();
+    assert_eq!(done, [(true, false), (true, false), (false, true)]);
+}
+
+#[test]
 fn what_becomes_of_a_new_character_is_chosen_for_factions_and_kept() {
     // The quests of the headmaster of a Ritualist lead out, and those of a Monk nowhere
     let home = Home::new()

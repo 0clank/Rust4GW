@@ -21,13 +21,21 @@ const BOTS = join(import.meta.dirname, "../../../bots");
 const { routes } = OURS;
 const of = (id: string) => routes.find((it) => it.id === id)!;
 
+interface Action {
+  do: string;
+  at?: number[];
+  points?: number[][];
+  map?: string;
+}
 interface BotFile {
-  actions?: { do: string; at?: number[]; points?: number[][]; map?: string }[];
+  actions?: Action[];
+  ways?: { actions: Action[] }[];
   script?: string;
   variants?: { name: string; script?: string }[];
 }
 /** One that only crafts stays where it is. */
-const goesSomewhere = ({ script, actions }: BotFile) => script !== undefined || (actions ?? []).some((it) => it.at || it.points || it.map);
+const goesSomewhere = ({ script, actions, ways }: BotFile) =>
+  script !== undefined || [actions ?? [], ...(ways ?? []).map((it) => it.actions)].flat().some((it) => it.at || it.points || it.map);
 const textOf = (file: string) => readFileSync(join(BOTS, file), "utf8").replaceAll("\r\n", "\n");
 
 test("every bot that goes somewhere is among the routes, as it is now", () => {

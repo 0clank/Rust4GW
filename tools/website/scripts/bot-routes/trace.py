@@ -917,7 +917,15 @@ def read(file):
     key = file.relative_to(BOTS).with_suffix("").as_posix()
     bot = json.loads(file.read_text())
     # The campaign plays missions with their bots, which are there by themselves, and quests that nobody plays have no way
-    if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot):
+    if folder not in FOLDERS or key in WITHOUT_WAY or not ("script" in bot or "actions" in bot or "ways" in bot):
+        return
+    # Each begins in another town, with a quest of its own
+    for place, way in enumerate(bot.get("ways", [])):
+        use = {**bot, **way}
+        takes = [it["take"] for action in way["actions"] for it in action.get("dialogs", []) if isinstance(it, dict) and "take" in it]
+        is_first = place == 0 and bot.get("only_for") != "guests"
+        yield told(key, use, play_actions(use), None if is_first else quest_of(takes[0])), 1, 1, set()
+    if "ways" in bot:
         return
     if "script" not in bot:
         yield told(key, bot, play_actions(bot)), 1, 1, set()

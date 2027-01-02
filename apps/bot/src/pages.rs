@@ -40,6 +40,7 @@ impl HubView {
         };
         let side = self.hub.side().map(|side| Self::side_choice(side, cx));
         let growing = self.hub.growing().map(|now| Self::growing(now, cx));
+        let then = self.after_the_first_part(cx);
         let has_choices = side.is_some() || growing.is_some();
         let campaign = has_choices.then(|| {
             settings("How it is played")
@@ -49,6 +50,7 @@ impl HubView {
         let delete = self.delete_bot(cx).map(|line| part().child(line));
         page()
             .child(about(bot))
+            .children(then)
             .children(campaign)
             .children(self.variants(bot, cx))
             .children(route.map(|map| map.flex_none().h(px(260.))))
@@ -137,6 +139,39 @@ impl HubView {
             "Side",
             "The story goes one of two ways after Sunjiang District.",
             choices().flex_none().children(sides),
+        )
+    }
+
+    /// What the user can choose for the time when the first part of a campaign is over.
+    fn after_the_first_part(&self, cx: &Context<Self>) -> Option<Div> {
+        let part = self.hub.first_part()?;
+        let stories = self.hub.other_campaigns().into_iter().map(|story| {
+            let help = match story.is_complete {
+                true => "This character has played it to its end.",
+                false if story.name == "EotN" => {
+                    "From level 10 on. It gives six heroes, and it can be played by every character."
+                }
+                false => "From the place where characters of other campaigns get off the ship.",
+            };
+            let (name, label) = (story.name, story.label);
+            let press = Self::on_press(cx, move |hub: &mut Hub| hub.switch_story(&name));
+            setting(label, help, switch(label, label, story.is_chosen).on_click(press))
+        });
+        let rest = switch("rest", "The rest of this campaign", self.hub.wants_rest())
+            .on_click(Self::on_press(cx, Hub::switch_rest));
+        let rest = setting(
+            "The rest of this campaign",
+            "It comes last. Without it, the bot stops when everything else is done.",
+            rest,
+        );
+        Some(
+            settings("After the first part")
+                .child(small(format!(
+                    "The first part of this campaign is called \"{part}\". What you switch on here comes after it, one after \
+                     the other."
+                )))
+                .children(stories)
+                .child(rest),
         )
     }
 
@@ -277,7 +312,11 @@ impl HubView {
             .progress_problem()
             .map(|problem| div().text_color(rgb(style::RED)).child(problem.to_owned()));
         let rows = steps.into_iter().enumerate();
-        let rows = rows.map(|(place, step)| Self::step(place, step, cx));
+        let rows = rows.flat_map(|(place, mut step)| {
+            let part = step.part.take();
+            let part = part.map(|name| div().pt_3().pb_1().child(heading(name)));
+            part.into_iter().chain([Self::step(place, step, cx)])
+        });
         part()
             .child(title)
             .child(small(

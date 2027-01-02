@@ -189,6 +189,7 @@ mod tests {
             builds: Vec::new(),
             plans: Vec::new(),
             campaign: None,
+            first_part: None,
             state: BotState::Ready,
             problems: Vec::new(),
         }

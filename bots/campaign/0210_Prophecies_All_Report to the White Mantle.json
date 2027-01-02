@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Report to the White Mantle",
 	"note": "Only for characters of other campaigns",
+	"only_for": "guests",
 	"start": "LIONS_ARCH_DEFAULT",
 	"optional": true,
 	"actions": [

@@ -3,6 +3,7 @@
 	"version": 1,
 	"name": "Welcome to Cantha",
 	"note": "Only for characters of other campaigns, who got the quest in Kaineng Center",
+	"only_for": "guests",
 	"start": "KAINENG_CENTER_DEFAULT",
 	"optional": true,
 	"actions": [

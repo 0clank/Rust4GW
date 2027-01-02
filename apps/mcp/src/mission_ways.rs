@@ -218,20 +218,22 @@ fn wrong_door((exits, ground): &Here, reached: Option<&Search>, at: Position) ->
     end.is_none().then(what)
 }
 
-/// What a step or a bot does itself, and where it begins.
-fn written(path: &Path) -> Option<(MapId, Vec<Action>)> {
+/// What a step or a bot does itself, and where it begins. A step can have several ways.
+fn written(path: &Path) -> Vec<(MapId, Vec<Action>)> {
     match read_file(path, june()).unwrap().content {
         Content::Step(step) => match step.play {
-            StepPlay::Written(step) => Some((step.start, step.actions)),
+            StepPlay::Written(step) => vec![(step.start, step.actions)],
+            StepPlay::Ways(ways) => ways.into_iter().map(|it| (it.start, it.actions)).collect(),
             StepPlay::Bot { .. }
             | StepPlay::Points { .. }
             | StepPlay::ByHand(_)
             | StepPlay::AsSecondClass(_)
-            | StepPlay::OfCampaign { .. } => None,
+            | StepPlay::FirstPart(_)
+            | StepPlay::OfCampaign { .. } => Vec::new(),
         },
-        Content::Bot(bot) => match bot.play {
-            Play::Actions(actions) => Some((bot.start?, actions)),
-            Play::Script(_) | Play::Zaishen(_) | Play::Planned => None,
+        Content::Bot(bot) => match (bot.play, bot.start) {
+            (Play::Actions(actions), Some(start)) => vec![(start, actions)],
+            _ => Vec::new(),
         },
     }
 }
@@ -259,14 +261,14 @@ fn steps_of_the_campaigns_and_missions_in_the_north_get_to_all_their_places() {
     files.sort();
     let mut wrong = Vec::new();
     let (mut checked, mut unknown) = (0, 0);
-    for path in files {
-        if path.extension().is_none_or(|end| end != "json") {
-            continue;
-        }
+    files.retain(|path| path.extension().is_some_and(|end| end == "json"));
+    let ways = files.iter().flat_map(|path| {
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let Some((start, actions)) = written(&path) else {
-            continue;
-        };
+        written(path)
+            .into_iter()
+            .map(move |way| (name.clone(), way))
+    });
+    for (name, (start, actions)) in ways {
         let mut map = start;
         let mut here: Option<Rc<Here>> = ground(map);
         let mut reached = None;

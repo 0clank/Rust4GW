@@ -12,7 +12,7 @@ File names: `<index>_<campaign>_<class or faction>_<name>.json`
 | name | Free text, shown in the list of steps |
 
 The steps of Prophecies, Factions and Nightfall are numbered in tens, so that there is room for more between them. EotN has one way
-to Boreal Station from Lion's Arch (`0000`) and one from Kaineng Center (`0001`). The second is left out when the first was played.
+to Boreal Station from Lion's Arch (`0000`) and one from Kaineng Center or Kamadan (`0001`). The second is left out when the first was played.
 
 Several files can share an index: each character plays the one made for its class and faction, else the one for every class,
 and skips the step when there is none.
@@ -27,19 +27,56 @@ and the step to resume from. Renaming a step file loses its checkmark. **Clear c
 | Campaign | Quests and other steps | Missions by our bots | Left to the player |
 | --- | --- | --- | --- |
 | EotN | 19 | 11 | nothing |
-| Nightfall | 69 | 17 | the choice of the second profession |
-| Prophecies | 26 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
-| Factions | 49, on the roads of the Kurzicks and the Luxons | 13, all that there are | nothing |
+| Nightfall | 73 | 17 | the choice of the second profession |
+| Prophecies | 27 | 20 | the second profession, the way out of the first area, and the missions of the Crystal Desert |
+| Factions | 50, on the roads of the Kurzicks and the Luxons | 13, all that there are | nothing |
 
 - The places and answers of all but the 29 steps of the original come from Py4GW Reforged, and the order and names from the wiki.
   `apps/mcp/src/mission_ways.rs` tests that a party can walk to each place, where we have the ground of the map.
 - The quests of Factions from "Looking For Trouble" on are from the wiki, with the places of the people from our own recordings. Where nobody
   has recorded a place, the steps follow the marker of the quest. None of them has been played in the game yet.
 - Factions has the quests of the headmaster for each of its 8 classes, and Prophecies the first quests of its 6 classes.
-- A character of another campaign does not get the first quests. In Nightfall it begins with Battle Preparations, Securing
-  Champion's Dawn and A Land of Heroes, which are up to the player.
+- A character of another campaign does not get the first quests, see below. In Nightfall it begins with Battle Preparations, Securing
+  Champion's Dawn and A Land of Heroes.
 - Factions needs to know the side of the character from "Journey to House zu Heltzer" or "Journey to Cavalon" on.
 - The choices are those of one way through the story: in Nightfall that of the Master of Whispers, where there are two.
+
+## Two parts, and other stories between them
+
+Prophecies, Factions and Nightfall have two parts. The first one is what only characters of that campaign play. It ends where ships go to the other
+continents:
+
+| Campaign | First part | Characters of other campaigns begin with |
+| --- | --- | --- |
+| Prophecies | up to Lion's Arch | the ship from Kaineng Center or the Consulate Docks, then Report to the White Mantle |
+| Factions | up to Kaineng Center, with the gear and the quick heroes there | the ship from Lion's Arch or the Consulate Docks, then Welcome to Cantha |
+| Nightfall | up to the Consulate Docks | the ship from Kaineng Center or Lion's Arch, then Battle Preparations |
+
+On the page of the campaign you choose what comes after the first part: Eye of the North, the other campaigns, and the rest of this one. They are
+played in this order: Eye of the North, Nightfall, Factions, Prophecies, and the rest of the campaign last. The first two give heroes. If you
+choose nothing, the campaign goes on as if it had one part. Without the rest, it stops when everything else is done.
+
+- Each campaign keeps its own progress. If you stop in the middle of Eye of the North and press start again, it goes on there.
+- Eye of the North needs level 10. Until the character has it, the campaign itself goes on.
+- If one of the other campaigns fails, the bot stops and tells you. It does not go on with the rest.
+- A campaign that you start yourself finds out by itself that the character comes from elsewhere, and begins with the ship.
+- The ships and the first quests of guests are from the wiki. Nobody has played these steps in the game yet.
+
+A step that ends the first part looks like this. `home` is an outpost in which every character of the campaign has been and nobody else,
+`guests_begin` is the index with which characters of other campaigns begin:
+
+```json
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Other Stories",
+	"first_part": {"name": "To Kaineng Center", "home": "SHING_JEA_MONASTERY_DEFAULT", "guests_begin": 211}
+}
+```
+
+`"only_for": "natives"` or `"guests"` in any step says that only characters of the campaign play it, or only the others. And in place of `start` and
+`actions`, a step can have several `ways`, each with its own `start`, `actions`, `optional` and `opens`. The first one is played that begins
+in an outpost where the character has been.
 
 ## The party
 

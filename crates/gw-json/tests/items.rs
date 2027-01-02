@@ -376,6 +376,7 @@ fn a_campaign_clears_the_bags_too_and_goes_on_if_they_stay_full() {
             character: "Test One".into(),
             side: None,
             last: None,
+            then: gw_json::Then::default(),
             progress: ProgressFile::new(folder.join("progress.ini")),
             local_time: || "2026-12-23 20:15".into(),
         };

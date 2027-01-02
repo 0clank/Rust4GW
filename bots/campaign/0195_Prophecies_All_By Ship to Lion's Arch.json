@@ -1,0 +1,71 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "By Ship to Lion's Arch",
+	"note": "For characters of other campaigns",
+	"only_for": "guests",
+	"ways": [
+		{
+			"start": "KAINENG_CENTER_DEFAULT",
+			"optional": true,
+			"opens": "LIONS_ARCH_DEFAULT",
+			"actions": [
+				{
+					"do": "talk",
+					"note": "Guardsman Chienpo: the quest",
+					"at": [-1045, -752],
+					"dialogs": [{"ask": "CHAOS_IN_KRYTA"}, {"take": "CHAOS_IN_KRYTA"}]
+				},
+				{"do": "exit", "at": [-2184, 1395], "map": "BEJUNKAN_PIER"},
+				{
+					"do": "talk",
+					"note": "Talk to Mhenlo",
+					"at": [-5626, 7017],
+					"name": "Mhenlo",
+					"dialogs": [{"go_on": "CHAOS_IN_KRYTA"}]
+				},
+				{"do": "talk", "note": "Armian, to Kryta", "at": [-4661, 7480], "name": "Armian", "dialogs": ["0x84"]},
+				{"do": "wait_map", "map": "LIONS_GATE"},
+				{"do": "talk", "note": "Lionguard Neiro opens the gate", "at": [-1181, 1038], "dialogs": ["0x85"]},
+				{"do": "exit", "at": [-1954, 1526], "map": "LIONS_ARCH_DEFAULT"},
+				{
+					"do": "talk",
+					"note": "Firstwatch Sergio: reward",
+					"at": [328, 9594],
+					"dialogs": [{"reward": "CHAOS_IN_KRYTA"}]
+				}
+			]
+		},
+		{
+			"start": "KAMADAN_JEWEL_OF_ISTAN_DEFAULT",
+			"optional": true,
+			"opens": "LIONS_ARCH_DEFAULT",
+			"actions": [
+				{"do": "route", "note": "Into the middle of Kamadan", "points": [[-8739, 14000]], "optional": true},
+				{
+					"do": "talk",
+					"note": "Deras Tenderlin: the quest",
+					"name": "Tenderlin",
+					"dialogs": [{"ask": "TERROR_IN_TYRIA"}, {"take": "TERROR_IN_TYRIA"}]
+				},
+				{"do": "travel", "map": "CONSULATE_DOCKS"},
+				{
+					"do": "talk",
+					"note": "Mhenlo, to Kryta",
+					"at": [-2546, 16203],
+					"name": "Mhenlo",
+					"dialogs": [{"go_on": "TERROR_IN_TYRIA"}, "0x89"]
+				},
+				{"do": "wait_map", "map": "LIONS_GATE"},
+				{"do": "talk", "note": "Lionguard Neiro opens the gate", "at": [-1181, 1038], "dialogs": ["0x85"]},
+				{"do": "exit", "at": [-1954, 1526], "map": "LIONS_ARCH_DEFAULT"},
+				{
+					"do": "talk",
+					"note": "Firstwatch Sergio: reward",
+					"at": [328, 9594],
+					"dialogs": [{"reward": "TERROR_IN_TYRIA"}]
+				}
+			]
+		}
+	]
+}

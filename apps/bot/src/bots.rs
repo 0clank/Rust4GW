@@ -39,6 +39,8 @@ pub struct BotFile {
     /// To show it on a map, if the file says it.
     pub route: Option<Route>,
     pub campaign: Option<Campaign>,
+    /// The index of the last step in the first part of the campaign, and the name of the part.
+    pub first_part: Option<(u32, String)>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
     pub problems: Vec<Mistake>,
@@ -123,7 +125,7 @@ pub fn find_in(folders: Vec<PathBuf>, now: SystemTime) -> Found {
             }
         }
     }
-    found.bots.extend(campaigns(steps));
+    found.bots.extend(campaigns(steps, now));
     let order = |bot: &BotFile| {
         let has_mistakes = bot.state == BotState::Mistakes;
         let category = bot.category.to_lowercase();
@@ -150,7 +152,7 @@ pub fn loot_files(folder: &Path) -> Vec<String> {
 }
 
 /// The steps, put together.
-fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
+fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>, now: SystemTime) -> Vec<BotFile> {
     let paths = steps.iter().map(|(path, _)| path.clone());
     let campaigns = Campaign::all_of(paths).into_iter().map(|campaign| {
         let is_own = |path: &PathBuf| campaign.steps.iter().any(|step| step.path == *path);
@@ -179,6 +181,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
                 false => BotState::Mistakes,
             },
             problems,
+            first_part: campaign.first_part(now).map(|(end, part)| (end, part.name)),
             campaign: Some(campaign),
         }
     });
@@ -208,6 +211,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         plans: Vec::new(),
         route: None,
         campaign: None,
+        first_part: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
         path,

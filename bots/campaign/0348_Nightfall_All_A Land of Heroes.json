@@ -1,0 +1,38 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Land of Heroes",
+	"note": "For characters of other campaigns. Kormir must live",
+	"only_for": "guests",
+	"start": "CHAMPIONS_DAWN",
+	"actions": [
+		{
+			"do": "talk",
+			"note": "Quarrymaster Bohanna: the quest",
+			"at": [22884, 7641],
+			"dialogs": [{"ask": "A_LAND_OF_HEROES"}, {"take": "A_LAND_OF_HEROES"}]
+		},
+		{
+			"do": "talk",
+			"note": "Quarrymaster Bohanna, to Kormir",
+			"at": [22884, 7641],
+			"dialogs": [{"go_on": "A_LAND_OF_HEROES"}, "Yes"]
+		},
+		{"do": "wait_map", "map": "A_LAND_OF_HEROES"},
+		{
+			"do": "quest",
+			"note": "Defend the beach, take the landing points and the camps of the corsairs",
+			"quest": "A_LAND_OF_HEROES",
+			"here": "A_LAND_OF_HEROES",
+			"until": "SUNSPEAR_GREAT_HALL",
+			"radius": 2500,
+			"seconds": 3600
+		},
+		{
+			"do": "talk",
+			"note": "Castellan Puuba: reward",
+			"at": [-4043, 5316],
+			"dialogs": [{"reward": "A_LAND_OF_HEROES"}]
+		}
+	]
+}

@@ -3,5 +3,6 @@
 	"version": 1,
 	"name": "Vizunah Square",
 	"note": "Mission",
+	"only_for": "natives",
 	"bot": "../missions/factions/vizunah_square.json"
 }
