@@ -26,7 +26,8 @@ import { Bar as SkillBar } from "../team-finder/choose";
 import { OpenButton } from "../team-finder/open";
 import { countCopy, rateThis, reportThis, takeThisBack } from "./calls";
 import { dayOf, Stars } from "./list";
-import { MOST_WHY, type SharedOne } from "./shared";
+import { Notes } from "./notes";
+import { KINDS, MOST_WHY, type SharedOne } from "./shared";
 import { Simulated } from "./simulated";
 
 export const readGame = async (): Promise<Game> => new Game(await loadFacts());
@@ -61,14 +62,6 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
       await count1();
       setSaid(way ? "It is in the route planner now, under Open." : "It is in the build editor now, under Open.");
     });
-  const rate = (stars: number) =>
-    act(async () => {
-      const own = one.own === stars ? null : stars;
-      await rateThis({ data: { id: one.id, stars: own } });
-      const [sum, ratings] = [(one.stars ?? 0) * one.ratings - (one.own ?? 0) + (own ?? 0), one.ratings - Number(one.own !== null) + Number(own !== null)];
-      setOne({ ...one, own, ratings, stars: ratings === 0 ? null : sum / ratings });
-    });
-  const { user } = me();
   const placeOf = placesFrom(maps, {});
   /** All maps that it goes over, each once. */
   const places = way ? [...new Set(legsOf(way).map((it) => it.map))].map(placeWith) : [place];
@@ -94,8 +87,8 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
           , {one.mode} mode. {capital(dayOf(one.changedAt))}, copied {count(one.copies, "time")}.
         </p>
         {one.isHidden && <p className="wrong about">An admin has hidden this. Only you and admins can see it.</p>}
-        {one.note && <p className="note-text">{one.note}</p>}
-        {team && team.notes !== "" && team.notes !== one.note && <p className="note-text quiet">{team.notes}</p>}
+        {one.note && <Notes text={one.note} />}
+        {team && team.notes !== "" && team.notes !== one.note && <Notes text={team.notes} isQuiet />}
         {game && way && <Legs legs={legsOfWay(game, way, placeOf, entrance?.back ?? null)} first={entrance ? { map: way.map, points: [entrance.back] } : null} again={null} placeOf={placeOf} />}
         {game && team && one.kind === "team" && <Members game={game} members={team.members} />}
       </section>
@@ -118,30 +111,49 @@ export function SharedPage({ one: first, maps }: { one: SharedOne; maps: readonl
             <Members game={game} members={way.team.members} />
           </section>
         )}
-        {!one.isMine && (
-          <div className="rate">
-            <h2>{one.own === null ? "How good is it?" : "Your stars"}</h2>
-            {user ? (
-              <div className="rate-stars" role="group" aria-label="Your stars">
-                {[1, 2, 3, 4, 5].map((it) => (
-                  <button key={it} type="button" className="ghost" aria-label={count(it, "star")} aria-pressed={it <= (one.own ?? 0)} onClick={() => void rate(it)}>
-                    <Sign of="star" size={22} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p>
-                <a href="/account">Sign in</a> to rate it.
-              </p>
-            )}
-          </div>
-        )}
-        {one.kind === "team" && <InCollections id={one.id} />}
-        {one.isMine ? <TakeBack one={one} /> : user && !user.isAdmin && <Report one={one} />}
-        {user?.isAdmin && <Hide one={one} hidden={(isHidden) => setOne({ ...one, isHidden })} />}
+        <Judge one={one} set={setOne} />
       </aside>
       {game && team && one.teamId !== null && <HowItWent id={one.id} teamId={one.teamId} place={{ map: one.map, farm: team.farm, mode: one.mode }} game={game} maps={maps} />}
     </main>
+  );
+}
+
+/** What others think of it, and what its owner and the admins can do. */
+export function Judge({ one, set }: { one: SharedOne; set: (one: SharedOne) => void }) {
+  const { user } = me();
+  const { wrong, act } = useDoing();
+  const rate = (stars: number) =>
+    act(async () => {
+      const own = one.own === stars ? null : stars;
+      await rateThis({ data: { id: one.id, stars: own } });
+      const [sum, ratings] = [(one.stars ?? 0) * one.ratings - (one.own ?? 0) + (own ?? 0), one.ratings - Number(one.own !== null) + Number(own !== null)];
+      set({ ...one, own, ratings, stars: ratings === 0 ? null : sum / ratings });
+    });
+  return (
+    <>
+      {!one.isMine && (
+        <div className="rate">
+          <h2>{one.own === null ? "How good is it?" : "Your stars"}</h2>
+          {user ? (
+            <div className="rate-stars" role="group" aria-label="Your stars">
+              {[1, 2, 3, 4, 5].map((it) => (
+                <button key={it} type="button" className="ghost" aria-label={count(it, "star")} aria-pressed={it <= (one.own ?? 0)} onClick={() => void rate(it)}>
+                  <Sign of="star" size={22} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p>
+              <a href="/account">Sign in</a> to rate it.
+            </p>
+          )}
+          {wrong && <p className="wrong">{wrong}</p>}
+        </div>
+      )}
+      {one.kind === "team" && <InCollections id={one.id} />}
+      {one.isMine ? <TakeBack one={one} /> : user && !user.isAdmin && <Report one={one} />}
+      {user?.isAdmin && <Hide one={one} hidden={(isHidden) => set({ ...one, isHidden })} />}
+    </>
   );
 }
 
@@ -184,11 +196,11 @@ export function Members({ game, members }: { game: Game; members: readonly Membe
 function TakeBack({ one }: { one: SharedOne }) {
   const { wrong, act } = useDoing();
   const [isSure, setSure] = useState(false);
-  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo(one.kind === "way" ? "routes" : "teams", null, { mine: "1" }))));
+  const take = () => act(async () => (await takeThisBack({ data: { id: one.id } }), location.assign(linkTo(KINDS[one.kind].page, null, { mine: "1" }))));
   return (
     <div className="card-buttons">
       <button type="button" className="button danger" onClick={() => (isSure ? void take() : setSure(true))}>
-        {isSure ? "Yes, take it back with its stars and comments" : "Take it back"}
+        {isSure ? `Yes, take it back with its stars${one.kind === "team" ? " and comments" : ""}` : "Take it back"}
       </button>
       {wrong && <p className="wrong">{wrong}</p>}
       <p className="quiet">To change it, open it, change it, and share it again under the same name.</p>

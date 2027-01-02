@@ -25,6 +25,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/puzzles` | [Puzzle fights](#puzzle-fights): one boss with one odd rule, and who beats it fastest. `/puzzles/alone` is one of them |
 | `/routes` | [Routes](#routes) of our bots and of other players. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a shared one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
+| `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
 | `/collections` | [Collections](#collections) of teams. `/collections/vanquish-cantha` is one of ours, and `/collections/k3x9mpq2a` one of a player |
 | `/campaign` | [Campaign](#campaign), and `/campaign/borlis-pass` is one of its quests and missions |
 | `/tours` | [Mission tours](#mission-tours): a short film in 3D for each mission, and `/tours/zen-daijun` is that of one |
@@ -85,6 +86,11 @@ make others admins too. With `npm run dev` the code is what the variable `ADMIN_
 or save a copy. Sharing it again under the same name changes it, and it keeps its stars. The server only takes what the tools can read
 (`server/shared.ts`). In the list, each one counts as if two people more had given it 3 stars, so one friend does not make it the best of all.
 Whoever reports one tells the admins, who can hide it. Shared ways are among the [routes](#routes).
+
+**Builds** are for one character: for the player at `/builds`, and for heroes at `/hero-builds` (`src/shared/builds.ts`). "Share this build" is in the
+menu beside each member of a team in the build editor. A hero build with a skill that only players can use is refused. Its page puts it on somebody of the
+team that is open in the build editor, or on a hero who then joins it: `/build-editor?build=k3x9mpq2a&on=24`, with the number of the hero, or `on=you`.
+"Choose a shared build" beside a member opens the list for this class. In notes, only links to the PvX wiki and the Guild Wars Wiki can be clicked.
 
 ## Comments
 

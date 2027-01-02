@@ -1,16 +1,20 @@
 import { linkTo } from "../site/now";
 
-/** What people share is in three lists. */
-export const Ways = ({ at }: { at: "routes" | "teams" | "collections" }) => (
+const LISTS = [
+  ["teams", "Teams"],
+  ["builds", "Builds"],
+  ["hero-builds", "Hero builds"],
+  ["routes", "Routes"],
+  ["collections", "Collections"],
+] as const;
+
+/** What people share is in these lists. */
+export const Ways = ({ at }: { at: (typeof LISTS)[number][0] }) => (
   <nav className="ways" aria-label="What people share">
-    <a href={linkTo("routes", null)} aria-current={at === "routes" ? "page" : undefined}>
-      Routes
-    </a>
-    <a href={linkTo("teams", null)} aria-current={at === "teams" ? "page" : undefined}>
-      Teams
-    </a>
-    <a href={linkTo("collections", null)} aria-current={at === "collections" ? "page" : undefined}>
-      Collections
-    </a>
+    {LISTS.map(([key, name]) => (
+      <a key={key} href={linkTo(key, null)} aria-current={at === key ? "page" : undefined}>
+        {name}
+      </a>
+    ))}
   </nav>
 );

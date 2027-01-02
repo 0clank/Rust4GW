@@ -1,10 +1,10 @@
 // What a chat shows of a link to something that somebody shares.
 
 import { count } from "../site/words";
-import type { SharedOne } from "./shared";
+import { isBuild, KINDS, type SharedOne } from "./shared";
 
 export const aboutShared = (one: SharedOne) =>
-  `${one.kind === "team" ? "A team" : "A farm route"} by ${one.by}, ${one.mode} mode${one.stars === null ? "" : `, ${one.stars.toFixed(1)} of 5 stars from ${count(one.ratings, "person", "people")}`}. ${one.note}`.trim();
+  `A ${KINDS[one.kind].one} by ${one.by}${isBuild(one.kind) ? "" : `, ${one.mode} mode`}${one.stars === null ? "" : `, ${one.stars.toFixed(1)} of 5 stars from ${count(one.ratings, "person", "people")}`}. ${one.note}`.trim();
 
 export const headOf = (name: string, about: string) => ({
   meta: [
@@ -16,3 +16,9 @@ export const headOf = (name: string, about: string) => ({
     { property: "og:type", content: "website" },
   ],
 });
+
+/** `data` is what `askOne` answers, and nothing for the list, which is called `title`. */
+export function headOfShared(data: string | null | undefined, title: string) {
+  const one = data ? (JSON.parse(data) as SharedOne | null) : null;
+  return one ? headOf(one.name, aboutShared(one)) : { meta: [{ title: `${title} - Rust4GW` }] };
+}

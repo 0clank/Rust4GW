@@ -21,9 +21,7 @@ import {
 } from "./presets";
 import type { Member, Team } from "./team";
 import { Choose, SkillPicture } from "./ui";
-
-export const professionsOf = ({ profession, secondary }: { profession: string; secondary?: string | null }) =>
-  secondary ? `${capital(profession)} / ${capital(secondary)}` : capital(profession);
+import { professionsOf } from "./words";
 
 /** So many are shown at first, because each one has eight pictures. */
 const SHOWN = 40;

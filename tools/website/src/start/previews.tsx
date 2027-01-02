@@ -7,6 +7,7 @@ import type { MeasuredMap } from "../measured/measured";
 import { slugOf, type Outline, type Start } from "../site/data";
 import type { Glyph } from "../site/glyphs";
 import { readOpen } from "../site/now";
+import type { BuildKind } from "../shared/shared";
 import { readOwned, type List } from "../site/owned";
 import type { ToolKey } from "../site/pages";
 import { ClassTile, ItemTile, Portrait, Sign, SkillTile } from "../site/ui";
@@ -130,26 +131,52 @@ const RANKS = 7;
 
 /** Shown until there is a team of one's own. */
 const EXAMPLE: [name: string, skills: string[]][] = [
-  ["You", ["Signet of Spirits", "Bloodsong", "Vampirism", "Painful Bond", "Spirit Siphon", "Channeled Strike", "Summon Spirits", "Flesh of My Flesh"]],
+  ["You", ["Signet of Spirits", "Bloodsong", "Vampirism", "Painful Bond", "Spirit Siphon", "Channeled Strike", "Summon Spirits (Luxon)", "Flesh of My Flesh"]],
   ["Gwen", ["Energy Surge", "Cry of Frustration", "Mistrust", "Unnatural Signet", "Shatter Hex", "Power Drain", "Power Spike", "Resurrection Chant"]],
   ["Norgu", ["Energy Surge", "Cry of Frustration", "Mistrust", "Unnatural Signet", "Shatter Hex", "Power Drain", "Power Spike", "Flesh of My Flesh"]],
   ["Xandra", ["Soul Twisting", "Shelter", "Union", "Displacement", "Armor of Unfeeling", "Power Drain", "Leech Signet", "Flesh of My Flesh"]],
   ["Zei Ri", ["Signet of Spirits", "Bloodsong", "Weapon of Shadow", "Spirit Transfer", "Mend Body and Soul", "Spirit Light", "Spirit Siphon", "Death Pact Signet"]],
 ];
 
+/** Builds as somebody could share them: for the player, and for heroes. */
+const SHARED: Record<BuildKind, [name: string, skills: string[]][]> = {
+  build: [
+    ["Ritualist", ["Signet of Spirits", "Bloodsong", "Vampirism", "Painful Bond", "Spirit Siphon", "Splinter Weapon", "Ancestors' Rage", "Flesh of My Flesh"]],
+    ["Warrior", ["Dragon Slash", "Sun and Moon Slash", "Flail", '"For Great Justice!"', "Lion's Comfort", "Brawling Headbutt", "Enraging Charge", "Resurrection Signet"]],
+    ["Dervish", ["Vow of Strength", "Mystic Vigor", "Mystic Regeneration", "Eremite's Attack", "Radiant Scythe", "Sand Shards", "Staggering Force", "Resurrection Signet"]],
+  ],
+  hero: EXAMPLE.slice(2),
+};
+
 type Skill = { name: string; profession: string | null; elite: boolean };
+const NO_SKILL: Skill = { name: "", profession: null, elite: false };
+
+export function BuildsPreview({ skills, of }: { skills: Start["skills"]; of: BuildKind }) {
+  const byName = useMemo(() => new Map(skills.map(([, name, profession, elite]): [string, Skill] => [name, { name, profession, elite: elite === 1 }])), [skills]);
+  return (
+    <div className="bars">
+      {SHARED[of].map(([name, wanted]) => (
+        <div key={name}>
+          <span>{name}</span>
+          {wanted.map((it) => (
+            <SkillTile key={it} {...(byName.get(it) ?? NO_SKILL)} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function TeamPreview({ skills }: { skills: Start["skills"] }) {
   const rows = useMemo(() => {
     const all = skills.map(([id, name, profession, elite]) => ({ id, name, profession, elite: elite === 1 }));
-    const none: Skill = { name: "", profession: null, elite: false };
     const own = readOpen();
     if (own) {
       const byId = new Map(all.map((it) => [it.id, it]));
-      return own.members.map((it, at) => ({ name: at === 0 ? "You" : it.name, skills: it.skills.map((id) => byId.get(id) ?? none) }));
+      return own.members.map((it, at) => ({ name: at === 0 ? "You" : it.name, skills: it.skills.map((id) => byId.get(id) ?? NO_SKILL) }));
     }
     const byName = new Map(all.map((it) => [it.name, it]));
-    return EXAMPLE.map(([name, wanted]) => ({ name, skills: wanted.map((it) => byName.get(it) ?? none) }));
+    return EXAMPLE.map(([name, wanted]) => ({ name, skills: wanted.map((it) => byName.get(it) ?? NO_SKILL) }));
   }, [skills]);
   return (
     <div className="bars">

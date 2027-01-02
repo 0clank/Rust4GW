@@ -24,7 +24,10 @@ import { Bar, useMaps } from "../site/bar";
 import { slugOf, type MapOf } from "../site/data";
 import { linkTo as linkToPage, nameOfMap, readNow, remember, setAddress, setNow, type Mode } from "../site/now";
 import { Sign } from "../site/ui";
+import { buildOf, nameFor, readBuild, teamWith } from "../shared/builds";
+import { askOne, countCopy } from "../shared/calls";
 import { Publish } from "../shared/publish";
+import { isBuild, type BuildKind, type SharedOne } from "../shared/shared";
 
 /** What a phone shows. With more room, only the supplies and the simulation make a difference. */
 const VIEWS = { party: "Team", skills: "Skills", member: "Gear", supplies: "Buffs", simulation: "Results" } as const;
@@ -57,6 +60,8 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
   const file = useRef<HTMLInputElement>(null);
   const [isLibraryOpen, setLibraryOpen] = useState(false);
   const [isPublishing, setPublishing] = useState(false);
+  /** The member whose build somebody shows to everybody. */
+  const [published, publish] = useState<Member | null>(null);
   const simulations = useSimulations(game);
   const [{ runs, seed, isFilmed }, setOrder] = useState(lastOrder);
   const setRuns = (runs: number) => setOrder((it) => ({ ...it, runs }));
@@ -220,6 +225,27 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     change({ ...team, members: team.members.map((it) => (owners.includes(it) ? { ...it, pet: { ...it.pet, kind: pet.name } } : it)) });
     const names = owners.map((it) => (it === team.members[0] ? "You" : it.name));
     setSaid(`${names.join(" and ")} ${names.length === 1 && names[0] !== "You" ? "has" : "have"} the ${pet.name} now.`);
+  }, []);
+  // A build that somebody shares: shared/build.tsx
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search);
+    const [id, on] = [asked.get("build"), asked.get("on")];
+    setAddress({ build: null, on: null });
+    if (id === null) return;
+    const put = async () => {
+      const one = JSON.parse(await askOne({ data: { id } })) as SharedOne | null;
+      const build = one && isBuild(one.kind) ? readBuild(game, one.content, one.kind) : null;
+      if (!one || !isBuild(one.kind) || !build) return setSaid("This build is not there any more.");
+      const hero = on === null || on === "you" ? null : Number(on);
+      const next = teamWith(game, team, build, one.kind, hero);
+      if (!next) return setSaid(`Nobody in this team can play ${build.name}.`);
+      change(next.team);
+      setChosen(next.at);
+      setSlot(0);
+      setSaid(hero === null ? `You play ${build.name} now. Undo brings back what you had.` : `${next.team.members[next.at]!.name} plays ${build.name} now. Undo brings back the team from before.`);
+      await countCopy({ data: { id } });
+    };
+    put().catch(() => setSaid("The build could not be loaded. Is the internet connection gone?"));
   }, []);
   // The map of another page, and maybe a team of the vanquish guide or the team finder: measured/links.ts
   useEffect(() => {
@@ -431,6 +457,9 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
           )}
         </header>
         {isPublishing && <Publish kind="team" name={team.name} content={() => team} close={() => setPublishing(false)} />}
+        {published && (
+          <Publish kind={kindOf(published)} name={nameFor(game, published)} isUnnamed content={(name) => buildOf(name, "", published, kindOf(published))} close={() => publish(null)} />
+        )}
         {said && (
           <p className="said" role="status">
             {said}
@@ -456,6 +485,7 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
                 setChosen(index);
                 presets();
               }}
+              share={(index) => publish(team.members[index]!)}
               say={setSaid}
             />
             {view === "supplies" ? (
@@ -633,6 +663,8 @@ export function App({ game, first }: { game: Game; first: Team | null }) {
     </>
   );
 }
+
+const kindOf = ({ hero }: Member): BuildKind => (hero === null ? "build" : "hero");
 
 const Key = ({ keys, does }: { keys: string; does: string }) => (
   <span>

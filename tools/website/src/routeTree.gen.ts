@@ -34,11 +34,13 @@ import { Route as WorldDotdbRouteImport } from './routes/world[.]db'
 import { Route as AdminChar123PartChar125RouteImport } from './routes/admin.{-$part}'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiDiscordRouteImport } from './routes/api/discord'
+import { Route as BuildsChar123IdChar125RouteImport } from './routes/builds.{-$id}'
 import { Route as CampaignChar123PartChar125RouteImport } from './routes/campaign.{-$part}'
 import { Route as CinemaChar123FilmChar125RouteImport } from './routes/cinema.{-$film}'
 import { Route as CollectionsChar123IdChar125RouteImport } from './routes/collections.{-$id}'
 import { Route as DataSplatRouteImport } from './routes/data/$'
 import { Route as FoesChar123NameChar125RouteImport } from './routes/foes.{-$name}'
+import { Route as HeroBuildsChar123IdChar125RouteImport } from './routes/hero-builds.{-$id}'
 import { Route as ItemsChar123NameChar125RouteImport } from './routes/items.{-$name}'
 import { Route as LandMapRouteImport } from './routes/land.$map'
 import { Route as LeaderboardChar123PlaceChar125RouteImport } from './routes/leaderboard.{-$place}'
@@ -185,6 +187,11 @@ const ApiDiscordRoute = ApiDiscordRouteImport.update({
   path: '/api/discord',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuildsChar123IdChar125Route = BuildsChar123IdChar125RouteImport.update({
+  id: '/builds/{-$id}',
+  path: '/builds/{-$id}',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignChar123PartChar125Route =
   CampaignChar123PartChar125RouteImport.update({
     id: '/campaign/{-$part}',
@@ -213,6 +220,12 @@ const FoesChar123NameChar125Route = FoesChar123NameChar125RouteImport.update({
   path: '/foes/{-$name}',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HeroBuildsChar123IdChar125Route =
+  HeroBuildsChar123IdChar125RouteImport.update({
+    id: '/hero-builds/{-$id}',
+    path: '/hero-builds/{-$id}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ItemsChar123NameChar125Route = ItemsChar123NameChar125RouteImport.update({
   id: '/items/{-$name}',
   path: '/items/{-$name}',
@@ -345,11 +358,13 @@ export interface FileRoutesByFullPath {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/builds/{-$id}': typeof BuildsChar123IdChar125Route
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
+  '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -397,11 +412,13 @@ export interface FileRoutesByTo {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/builds/{-$id}': typeof BuildsChar123IdChar125Route
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
+  '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -450,11 +467,13 @@ export interface FileRoutesById {
   '/world.db': typeof WorldDotdbRoute
   '/admin/{-$part}': typeof AdminChar123PartChar125Route
   '/api/discord': typeof ApiDiscordRoute
+  '/builds/{-$id}': typeof BuildsChar123IdChar125Route
   '/campaign/{-$part}': typeof CampaignChar123PartChar125Route
   '/cinema/{-$film}': typeof CinemaChar123FilmChar125Route
   '/collections/{-$id}': typeof CollectionsChar123IdChar125Route
   '/data/$': typeof DataSplatRoute
   '/foes/{-$name}': typeof FoesChar123NameChar125Route
+  '/hero-builds/{-$id}': typeof HeroBuildsChar123IdChar125Route
   '/items/{-$name}': typeof ItemsChar123NameChar125Route
   '/land/$map': typeof LandMapRoute
   '/leaderboard/{-$place}': typeof LeaderboardChar123PlaceChar125Route
@@ -504,11 +523,13 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/builds/{-$id}'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
     | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
+    | '/hero-builds/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -556,11 +577,13 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/builds/{-$id}'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
     | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
+    | '/hero-builds/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -608,11 +631,13 @@ export interface FileRouteTypes {
     | '/world.db'
     | '/admin/{-$part}'
     | '/api/discord'
+    | '/builds/{-$id}'
     | '/campaign/{-$part}'
     | '/cinema/{-$film}'
     | '/collections/{-$id}'
     | '/data/$'
     | '/foes/{-$name}'
+    | '/hero-builds/{-$id}'
     | '/items/{-$name}'
     | '/land/$map'
     | '/leaderboard/{-$place}'
@@ -661,11 +686,13 @@ export interface RootRouteChildren {
   WorldDotdbRoute: typeof WorldDotdbRoute
   AdminChar123PartChar125Route: typeof AdminChar123PartChar125Route
   ApiDiscordRoute: typeof ApiDiscordRoute
+  BuildsChar123IdChar125Route: typeof BuildsChar123IdChar125Route
   CampaignChar123PartChar125Route: typeof CampaignChar123PartChar125Route
   CinemaChar123FilmChar125Route: typeof CinemaChar123FilmChar125Route
   CollectionsChar123IdChar125Route: typeof CollectionsChar123IdChar125Route
   DataSplatRoute: typeof DataSplatRoute
   FoesChar123NameChar125Route: typeof FoesChar123NameChar125Route
+  HeroBuildsChar123IdChar125Route: typeof HeroBuildsChar123IdChar125Route
   ItemsChar123NameChar125Route: typeof ItemsChar123NameChar125Route
   LandMapRoute: typeof LandMapRoute
   LeaderboardChar123PlaceChar125Route: typeof LeaderboardChar123PlaceChar125Route
@@ -866,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDiscordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/builds/{-$id}': {
+      id: '/builds/{-$id}'
+      path: '/builds/{-$id}'
+      fullPath: '/builds/{-$id}'
+      preLoaderRoute: typeof BuildsChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/campaign/{-$part}': {
       id: '/campaign/{-$part}'
       path: '/campaign/{-$part}'
@@ -899,6 +933,13 @@ declare module '@tanstack/react-router' {
       path: '/foes/{-$name}'
       fullPath: '/foes/{-$name}'
       preLoaderRoute: typeof FoesChar123NameChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hero-builds/{-$id}': {
+      id: '/hero-builds/{-$id}'
+      path: '/hero-builds/{-$id}'
+      fullPath: '/hero-builds/{-$id}'
+      preLoaderRoute: typeof HeroBuildsChar123IdChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/items/{-$name}': {
@@ -1069,11 +1110,13 @@ const rootRouteChildren: RootRouteChildren = {
   WorldDotdbRoute: WorldDotdbRoute,
   AdminChar123PartChar125Route: AdminChar123PartChar125Route,
   ApiDiscordRoute: ApiDiscordRoute,
+  BuildsChar123IdChar125Route: BuildsChar123IdChar125Route,
   CampaignChar123PartChar125Route: CampaignChar123PartChar125Route,
   CinemaChar123FilmChar125Route: CinemaChar123FilmChar125Route,
   CollectionsChar123IdChar125Route: CollectionsChar123IdChar125Route,
   DataSplatRoute: DataSplatRoute,
   FoesChar123NameChar125Route: FoesChar123NameChar125Route,
+  HeroBuildsChar123IdChar125Route: HeroBuildsChar123IdChar125Route,
   ItemsChar123NameChar125Route: ItemsChar123NameChar125Route,
   LandMapRoute: LandMapRoute,
   LeaderboardChar123PlaceChar125Route: LeaderboardChar123PlaceChar125Route,

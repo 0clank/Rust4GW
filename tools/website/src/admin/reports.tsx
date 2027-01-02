@@ -3,6 +3,8 @@
 import { useDoing } from "../account/sign-in";
 import { REPORTS_TO_HIDE, type ReportedComment } from "../comments/comments";
 import { dayOf } from "../shared/list";
+import { KINDS } from "../shared/shared";
+import { linkTo } from "../site/now";
 import { count } from "../site/words";
 import type { ReportedRow, Verdict } from "./admin";
 import { askReported, askReportedComments, judgeThis, judgeThisCollection, judgeThisComment } from "./calls";
@@ -93,14 +95,13 @@ function Decide({ isHidden, isReported, judge }: { isHidden: boolean; isReported
   );
 }
 
-const KINDS: Record<ReportedRow["kind"], string> = { team: "team", way: "farm route", collection: "collection" };
-const JUDGE = { team: judgeThis, way: judgeThis, collection: judgeThisCollection };
+const linkOf = ({ kind, id }: ReportedRow) => (kind === "collection" ? linkTo("collections", id) : linkTo(KINDS[kind].page, id));
 
 function Reported({ of, again }: { of: ReportedRow; again: () => Promise<void> }) {
   return (
     <article>
       <h3>
-        <a href={`/${of.kind === "collection" ? "collections" : "teams"}/${of.id}`}>{of.name}</a> <span className="quiet">{KINDS[of.kind]} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
+        <a href={linkOf(of)}>{of.name}</a> <span className="quiet">{of.kind === "collection" ? "collection" : KINDS[of.kind].one} by {of.by}{of.isHidden && of.reports.length > 0 && ", hidden"}</span>
       </h3>
       <ul>
         {of.reports.map((it, at) => (
@@ -109,7 +110,7 @@ function Reported({ of, again }: { of: ReportedRow; again: () => Promise<void> }
           </li>
         ))}
       </ul>
-      <Decide isHidden={of.isHidden} isReported={of.reports.length > 0} judge={(verdict) => JUDGE[of.kind]({ data: { id: of.id, verdict } }).then(again)} />
+      <Decide isHidden={of.isHidden} isReported={of.reports.length > 0} judge={(verdict) => (of.kind === "collection" ? judgeThisCollection : judgeThis)({ data: { id: of.id, verdict } }).then(again)} />
     </article>
   );
 }

@@ -28,3 +28,15 @@
   .shared-members .picture { flex: 1; width: auto; }
   .rate-stars button { min-height: 44px; padding: 0 8px; }
 }
+
+.build-plays { display: grid; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+.build-plays .skills { display: grid; grid-template-columns: repeat(8, minmax(0, 56px)); gap: 6px; }
+.build-plays .picture { width: auto; }
+.build-plays ol { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 14px; }
+.build-plays li:not(:last-child)::after { content: ","; color: var(--soft); }
+.build-plays dl { display: grid; gap: 5px; font-size: 14px; }
+.build-plays dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+.build-plays dt { color: var(--soft); }
+.build-plays dd { margin: 0; }
+.list .skills { display: flex; gap: 3px; }
+.list .skills .picture { width: 30px; }

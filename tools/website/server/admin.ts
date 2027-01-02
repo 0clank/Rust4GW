@@ -10,6 +10,7 @@ import { forget, isMadeUp } from "./auth.ts";
 import { checksIn } from "./checks.ts";
 import { dayOf } from "./counting.ts";
 import { sumOfRecordings } from "./recordings.ts";
+import { idOnly } from "./shared.ts";
 import type { Store } from "./store/open.ts";
 import { account, collection, collectionReport, comment, commentReport, counted, kept, report, run, session, shared, tested, user } from "./store/tables.ts";
 
@@ -209,7 +210,7 @@ export async function listReported(store: Store): Promise<ReportedRow[]> {
   return rows.sort((a, b) => (b.reports[0]?.at ?? 0) - (a.reports[0]?.at ?? 0));
 }
 
-export const judging = z.object({ id: z.string().max(20), verdict: z.enum(VERDICTS) });
+export const judging = z.object({ id: idOnly.shape.id, verdict: z.enum(VERDICTS) });
 
 /** All three answer the reports, so they are gone afterwards. */
 export async function judge(store: Store, { id, verdict }: z.infer<typeof judging>): Promise<void> {

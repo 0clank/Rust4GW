@@ -1,5 +1,7 @@
 // What the dashboard of the admins shows: server/admin.ts reads it, and page.tsx draws it.
 
+import type { SharedKind } from "../shared/shared";
+
 /** What is counted for each day, in the order of the charts. */
 export const MEASURES = {
   visitors: { title: "Visitors", one: "visitor" },
@@ -82,7 +84,7 @@ export type Change = (typeof CHANGES)[number];
 /** Something shared that somebody has reported, or that is hidden. */
 export interface ReportedRow {
   id: string;
-  kind: "team" | "way" | "collection";
+  kind: SharedKind | "collection";
   name: string;
   by: string;
   isHidden: boolean;

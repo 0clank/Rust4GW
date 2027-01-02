@@ -16,7 +16,7 @@ export interface Address {
 
 const keyOf = (name: string) => `${name}.address`;
 /** These are chosen in the bar for all pages, or are only meant for now. */
-const NOT_KEPT = ["map", "mode", "q", "farm"];
+const NOT_KEPT = ["map", "mode", "q", "farm", "on"];
 const keptIn = (text: string) => [...new URLSearchParams(text)].filter(([it]) => !NOT_KEPT.includes(it));
 
 /** With a name, what is chosen also stays in this browser: a page that is opened without anything of that in its address begins with it. */

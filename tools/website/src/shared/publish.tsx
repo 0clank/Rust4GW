@@ -1,15 +1,25 @@
-// "Share" in the build editor and in the route planner: shows a team or a way to everybody.
+// "Share" in the build editor and in the route planner: shows a team, a way or a build to everybody.
 
 import "./publish.css";
 import { useEffect, useRef, useState } from "react";
 import { me } from "../account/me";
 import { linkTo } from "../site/now";
 import { shareThis } from "./calls";
-import { MOST_NOTE, type SharedKind } from "./shared";
+import { KINDS, MOST_NAME, MOST_NOTE, type SharedKind } from "./shared";
 
-export function Publish({ kind, name, content, close }: { kind: SharedKind; name: string; content: () => object; close: () => void }) {
+interface Of {
+  kind: SharedKind;
+  name: string;
+  /** It has no name of its own, so somebody can choose one here. */
+  isUnnamed?: boolean;
+  content: (name: string) => object;
+  close: () => void;
+}
+
+export function Publish({ kind, name: first, isUnnamed = false, content, close }: Of) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => box.current?.showModal(), []);
+  const [name, setName] = useState(first);
   const [note, setNote] = useState("");
   const [isBusy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
@@ -18,8 +28,8 @@ export function Publish({ kind, name, content, close }: { kind: SharedKind; name
     setBusy(true);
     setWrong("");
     try {
-      const id = await shareThis({ data: { kind, content: content(), note } });
-      location.assign(linkTo(kind === "way" ? "routes" : "teams", id));
+      const id = await shareThis({ data: { kind, content: content(name), note } });
+      location.assign(linkTo(KINDS[kind].page, id));
     } catch (error) {
       setWrong(error instanceof Error ? error.message : String(error));
       setBusy(false);
@@ -33,10 +43,16 @@ export function Publish({ kind, name, content, close }: { kind: SharedKind; name
           void send();
         }}
       >
-        <h2>Share "{name}"</h2>
+        <h2>{isUnnamed ? `Share this ${KINDS[kind].one}` : `Share "${name}"`}</h2>
         {user ? (
           <>
-            <p>{`Everybody can see this ${kind} on this website, with your name (${user.name}), rate it and take a copy. You can take it back at any time.`}</p>
+            <p>{`Everybody can see this ${KINDS[kind].one} on this website, with your name (${user.name}), rate it and take a copy. You can take it back at any time.`}</p>
+            {isUnnamed && (
+              <label className="choose">
+                <span>Its name</span>
+                <input required maxLength={MOST_NAME} value={name} onChange={(event) => setName(event.currentTarget.value)} />
+              </label>
+            )}
             <label className="choose">
               <span>What others should know, if you like</span>
               <textarea rows={5} maxLength={MOST_NOTE} value={note} onChange={(event) => setNote(event.currentTarget.value)} />

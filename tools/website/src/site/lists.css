@@ -130,6 +130,6 @@ select.is-set { border-color: var(--accent); }
 
 @media (max-width: 900px) {
   .top > .ways { flex: 1 0 100%; }
-  .ways a { flex: 1; justify-content: center; }
+  .ways a { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
   .ways a { min-height: 40px; }
 }

@@ -1,7 +1,8 @@
-// What the pages ask the server about teams and ways that people share.
+// What the pages ask the server about teams, ways and builds that people share.
 
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
 import { signedIn, withStore } from "../../server/asked";
 import { theAuth, whoIs } from "../../server/auth";
 import { talliesOfShared } from "../../server/comments";
@@ -21,6 +22,10 @@ export const askShared = asking.handler(async ({ context: { store } }): Promise<
   const [rows, said] = await Promise.all([listShared(store, me?.id ?? null, "team"), talliesOfShared(store)]);
   return rows.map((it) => ({ ...it, said: said[it.id] }));
 });
+
+export const askBuilds = asking
+  .validator(z.object({ kind: z.enum(["build", "hero"]) }))
+  .handler(async ({ data: { kind }, context: { store } }): Promise<SharedRow[]> => listShared(store, (await whoIs(theAuth, getRequest().headers))?.id ?? null, kind));
 
 /** As text, because the server does not say what the content is. */
 export const askOne = asking.validator(idOnly).handler(async ({ data: { id }, context: { store } }): Promise<string> => {

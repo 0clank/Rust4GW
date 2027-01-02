@@ -1,8 +1,9 @@
-// What upgrades and consumables give, in short words.
+// What upgrades and consumables give, and what a member has, in short words.
 
 import type { Consumable, Given, Upgrade } from "./facts";
-import type { Game } from "./numbers";
-import type { Held, Use } from "./team";
+import { capital } from "../site/words";
+import type { Game, Numbers } from "./numbers";
+import { PIECES, type Held, type Member, type Use } from "./team";
 
 const signed = (points: number) => (points > 0 ? `+${points}` : `−${Math.abs(points)}`);
 
@@ -66,6 +67,28 @@ function wordsOf(given: Given): string {
 export function wordsOfSet({ main, off }: { main: Held | null; off: Held | null }): string {
   const names = [main, off].flatMap((it) => (it ? it.weapon : []));
   return names.join(" and ") || "nothing";
+}
+
+/** "Mesmer / Ritualist" */
+export const professionsOf = ({ profession, secondary }: { profession: string; secondary?: string | null }) =>
+  secondary ? `${capital(profession)} / ${capital(secondary)}` : capital(profession);
+
+/** "16 Domination, 10 Inspiration", only those that the member has put points into. */
+export function ranksOf(member: Member, { ranks }: Numbers): string {
+  return Object.keys(member.points)
+    .filter((it) => member.points[it]! > 0 && ranks[it])
+    .sort((a, b) => ranks[b]!.total - ranks[a]!.total)
+    .map((it) => `${ranks[it]!.total} ${it.replace(/ (?:Magic|Prayers|Mastery|Arts|Power)$/, "")}`)
+    .join(", ");
+}
+
+/** "Shaman's, Superior Vigor": what is on most pieces, and without the runes that are seen in the ranks. */
+export function armorOf(game: Game, { armor }: Member): string {
+  const nameOf = (mod: string | null) => (mod ? game.upgrades.get(mod)?.name : undefined);
+  const each = (names: (string | undefined)[]) => [...new Set(names.filter((it) => it !== undefined))];
+  const insignias = each(PIECES.map((it) => nameOf(armor[it].insignia)));
+  const runes = each(PIECES.map((it) => nameOf(armor[it].rune))).filter((it) => it.endsWith("Vigor"));
+  return [...insignias, ...runes].join(", ");
 }
 
 /** When the player of the simulation takes another weapon set: gw-engine, tactics/swaps.rs. */

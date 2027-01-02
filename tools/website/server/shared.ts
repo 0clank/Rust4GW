@@ -1,12 +1,13 @@
-// Teams and ways that people show to everybody, with stars from others.
+// Teams, ways and builds that people show to everybody, with stars from others.
 
 import { randomInt } from "node:crypto";
 import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Game } from "../src/build-editor/numbers.ts";
-import { readTeam, type Team } from "../src/build-editor/team.ts";
+import { readTeam, type Member, type Team } from "../src/build-editor/team.ts";
 import { readWay, type Step, type Way } from "../src/route-planner/way.ts";
-import { MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
+import { ofPlayersOnly, readBuild, type Build } from "../src/shared/builds.ts";
+import { isBuild, MOST_NAME, MOST_NOTE, MOST_WHY, SHARED_KINDS, type SharedKind, type SharedOne, type SharedRow } from "../src/shared/shared.ts";
 import type { Who } from "./auth.ts";
 import { idOfTeam } from "./leaderboard.ts";
 import type { Store } from "./store/open.ts";
@@ -15,7 +16,6 @@ import { rating, report, shared, user } from "./store/tables.ts";
 
 /** Letters of one as JSON. */
 const MOST_LETTERS = 60_000;
-const MOST_NAME = 80;
 /** So many somebody can share. */
 export const MOST_SHARED = 100;
 /** So many are in the list, the best ones. */
@@ -26,7 +26,8 @@ export const sharing = z.object({
   content: z.unknown().refine((it) => it !== undefined && JSON.stringify(it).length <= MOST_LETTERS, "This is too large to be shared."),
   note: z.string().max(MOST_NOTE),
 });
-export const idOnly = z.object({ id: z.string().max(20) });
+/** Those of people have nine letters, and ours are names: server/given.ts */
+export const idOnly = z.object({ id: z.string().max(100) });
 export const rated = idOnly.extend({ stars: z.number().int().min(1).max(5).nullable() });
 export const reported = idOnly.extend({ why: z.string().trim().min(3).max(MOST_WHY) });
 
@@ -40,36 +41,35 @@ export const withoutNull = (value: unknown): unknown => JSON.parse(JSON.stringif
 const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
 export const newId = () => Array.from({ length: 9 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
 
-/** What the tools can read of it, or `null`. Everything that they do not know is gone afterwards. */
-function readContent(game: Game, kind: SharedKind, value: unknown): { content: Team | Way; team: Team } | null {
-  if (kind === "team") {
-    const team = readTeam(game.basics, value);
-    return team && { content: team, team };
+/** What a row of the table says about it, besides its name and its note. */
+type Read = Pick<typeof shared.$inferInsert, "map" | "mode" | "classes" | "teamId"> & { content: Team | Way | Build };
+
+/** What the tools can read of it. Everything that they do not know is gone afterwards. Throws why it cannot be shared. */
+function readContent(game: Game, kind: SharedKind, value: unknown): Read {
+  const isEmpty = (it: Member) => it.skills.every((id) => id === 0);
+  if (isBuild(kind)) {
+    const build = readBuild(game, value, kind);
+    if (!build) throw new Error("This build cannot be read.");
+    if (isEmpty(build.member)) throw new Error("This build has no skill yet.");
+    const [only] = kind === "hero" ? ofPlayersOnly(game, build.member) : [];
+    if (only !== undefined) throw new Error(`A hero cannot use ${only}, only you can. Share it as a build for the player.`);
+    return { content: build, map: 0, mode: "hard", classes: [build.member.profession], teamId: null };
   }
-  const way = readWay(game, value);
-  return way && way.steps.length > 0 ? { content: way, team: way.team } : null;
+  const way = kind === "way" ? readWay(game, value) : null;
+  const team = way ? way.team : readTeam(game.basics, value);
+  const content = kind === "way" ? way : team;
+  if (!content || !team) throw new Error(kind === "way" ? "This way cannot be read." : "This team cannot be read.");
+  if (way?.steps.length === 0) throw new Error("This way has no steps yet.");
+  if (team.members.every(isEmpty)) throw new Error("Nobody in this team has a skill yet.");
+  return { content, map: content.map, mode: content.mode, classes: team.members.map((it) => it.profession), teamId: kind === "team" ? idOfTeam(team) : null };
 }
 
 /** Shows it to everybody, or changes what somebody has shared under the same name. Throws why it cannot be. */
 export async function share(store: Store, game: Game, me: string, { kind, content: value, note }: z.infer<typeof sharing>): Promise<string> {
-  const read = readContent(game, kind, value);
-  if (!read) throw new Error(kind === "team" ? "This team cannot be read." : "This way has no steps yet.");
-  const { content, team } = read;
-  if (team.members.every((it) => it.skills.every((id) => id === 0))) throw new Error("Nobody in this team has a skill yet.");
+  const { content, ...read } = readContent(game, kind, value);
   const name = lineOf(content.name);
   if (!name) throw new Error("It needs a name.");
-  const { map, mode } = content;
-  const row = {
-    kind,
-    name,
-    note: clean(note),
-    content: withoutNull({ ...content, name }),
-    map,
-    mode,
-    classes: team.members.map((it) => it.profession),
-    teamId: kind === "team" ? idOfTeam(team) : null,
-    changedAt: new Date(),
-  };
+  const row = { kind, name, note: clean(note), content: withoutNull({ ...content, name }), ...read, changedAt: new Date() };
   return store.transaction(async (work) => {
     const [all] = await work.select({ count: count() }).from(shared).where(eq(shared.userId, me));
     const [done] = await work
@@ -77,7 +77,7 @@ export async function share(store: Store, game: Game, me: string, { kind, conten
       .values({ id: newId(), userId: me, ...row })
       .onConflictDoUpdate({ target: [shared.userId, shared.kind, shared.map, shared.name], set: row })
       .returning({ id: shared.id, isNew: sql<boolean>`xmax = 0` });
-    if (done!.isNew && all!.count >= MOST_SHARED) throw new Error(`You can share ${MOST_SHARED} teams and ways. Take one back first.`);
+    if (done!.isNew && all!.count >= MOST_SHARED) throw new Error(`You can share ${MOST_SHARED} teams, routes and builds. Take one back first.`);
     return done!.id;
   });
 }
@@ -95,6 +95,7 @@ const ROW = {
   map: shared.map,
   mode: shared.mode,
   classes: shared.classes,
+  bar: sql<SharedRow["bar"]>`case when ${shared.content} ? 'member' then jsonb_build_object('secondary', ${shared.content} #> '{member,secondary}', 'skills', ${shared.content} #> '{member,skills}') end`,
   stars: STARS,
   ratings: count(rating.stars),
   copies: shared.copies,
@@ -111,6 +112,7 @@ const rowOf = (it: Row, me: string | null): SharedRow => ({
   map: it.map as number,
   mode: it.mode as SharedRow["mode"],
   classes: it.classes as string[],
+  bar: it.bar,
   stars: it.stars === null ? null : Number(it.stars),
   ratings: it.ratings,
   copies: it.copies as number,

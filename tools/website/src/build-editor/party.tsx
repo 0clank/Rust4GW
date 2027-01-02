@@ -2,14 +2,14 @@
 
 import { useMemo } from "react";
 import type { Hero } from "./facts";
-import { professionsOf } from "./library";
-import { type Game, type Numbers } from "./numbers";
+import type { Game } from "./numbers";
+import { linkTo } from "../site/now";
 import { capital } from "../site/words";
 import { mistakes, templateOf } from "./rules";
 import { Slots } from "./skills";
-import { MOST_HEROES, newMember, PIECES, type Member, type Team } from "./team";
+import { MOST_HEROES, newMember, type Member, type Team } from "./team";
 import { Choose, hint, Icon, Menu, SumCard } from "./ui";
-import { wordsOfSet } from "./words";
+import { armorOf, professionsOf, ranksOf, wordsOfSet } from "./words";
 
 /** As the game writes them behind a name: https://wiki.guildwars.com/wiki/Profession */
 const SHORT: Record<string, string> = {
@@ -24,24 +24,6 @@ const SHORT: Record<string, string> = {
   paragon: "P",
   dervish: "D",
 };
-
-/** "16 Domination, 10 Inspiration", only those that the member has put points into. */
-function ranksOf(member: Member, { ranks }: Numbers): string {
-  return Object.keys(member.points)
-    .filter((it) => member.points[it]! > 0 && ranks[it])
-    .sort((a, b) => ranks[b]!.total - ranks[a]!.total)
-    .map((it) => `${ranks[it]!.total} ${it.replace(/ (?:Magic|Prayers|Mastery|Arts|Power)$/, "")}`)
-    .join(", ");
-}
-
-/** "Shaman's, Superior Vigor": what is on most pieces, and without the runes that are seen in the ranks. */
-function armorOf(game: Game, { armor }: Member): string {
-  const nameOf = (mod: string | null) => (mod ? game.upgrades.get(mod)?.name : undefined);
-  const each = (names: (string | undefined)[]) => [...new Set(names.filter((it) => it !== undefined))];
-  const insignias = each(PIECES.map((it) => nameOf(armor[it].insignia)));
-  const runes = each(PIECES.map((it) => nameOf(armor[it].rune))).filter((it) => it.endsWith("Vigor"));
-  return [...insignias, ...runes].join(", ");
-}
 
 export function heroGroups(heroes: Hero[]) {
   const asChoice = (hero: Hero) => ({ value: String(hero.id), text: hero.name });
@@ -66,6 +48,8 @@ interface Props {
   choose: (member: number, slot?: number) => void;
   /** Opens the presets for this member. */
   preset: (member: number) => void;
+  /** Shows the build of this member to everybody. */
+  share: (member: number) => void;
   say: (words: string) => void;
 }
 
@@ -119,8 +103,11 @@ export function Party(props: Props) {
   );
 }
 
+/** The builds of other players for this member. The page of a build then puts it on them: shared/build.tsx */
+const linkToShared = ({ hero, profession }: Member) => linkTo(hero === null ? "builds" : "hero-builds", null, { class: profession, on: hero === null ? "you" : String(hero) });
+
 function Row(props: Props & { member: Member; index: number; isShown: boolean }) {
-  const { game, team, member, index, isShown, slot, change, choose, preset, say } = props;
+  const { game, team, member, index, isShown, slot, change, choose, preset, share, say } = props;
   const numbers = useMemo(() => game.numbers(team, member), [game, team, member]);
   const wrong = mistakes(game, member);
   const put = (index: number, next: Member) => change({ ...team, members: team.members.map((it, own) => (own === index ? next : it)) });
@@ -171,6 +158,12 @@ function Row(props: Props & { member: Member; index: number; isShown: boolean })
         <Menu button={<Icon of="menu" />} label={`More for ${member.name}`} kind="ghost">
           <button type="button" onClick={() => preset(index)}>
             Choose a preset build
+          </button>
+          <a className="button" href={linkToShared(member)}>
+            Choose a shared build
+          </a>
+          <button type="button" disabled={member.skills.every((it) => it === 0)} onClick={() => share(index)}>
+            Share this build
           </button>
           <button type="button" onClick={() => void copy()}>
             Copy the code for the game

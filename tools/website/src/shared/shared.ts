@@ -1,11 +1,26 @@
-// Teams and ways that people show to everybody.
+// What people show to everybody: teams, ways, and builds for one character.
 
 import type { Mode } from "../build-editor/team";
 import type { Tally } from "../comments/comments";
+import type { ToolKey } from "../site/pages";
 
-export const SHARED_KINDS = ["team", "way"] as const;
+/** A `build` is for the player, and `hero` is one for a hero. */
+export const SHARED_KINDS = ["team", "way", "build", "hero"] as const;
 export type SharedKind = (typeof SHARED_KINDS)[number];
 
+/** On which page each kind is, and what it is called. */
+export const KINDS = {
+  team: { page: "teams", one: "team" },
+  way: { page: "routes", one: "farm route" },
+  build: { page: "builds", one: "build" },
+  hero: { page: "hero-builds", one: "hero build" },
+} as const satisfies Record<SharedKind, { page: ToolKey; one: string }>;
+
+/** The two kinds for one character: builds.ts */
+export type BuildKind = "build" | "hero";
+export const isBuild = (kind: SharedKind): kind is BuildKind => kind === "build" || kind === "hero";
+
+export const MOST_NAME = 80;
 export const MOST_NOTE = 1_000;
 export const MOST_WHY = 300;
 
@@ -16,9 +31,12 @@ export interface SharedRow {
   name: string;
   by: string;
   isMine: boolean;
+  /** 0 for a build, which is for no map. */
   map: number;
   mode: Mode;
   classes: string[];
+  /** What a build for one character plays. `null` for a team and a way. */
+  bar: { secondary: string | null; skills: number[] } | null;
   /** From 1 to 5, or `null` if nobody has rated it. */
   stars: number | null;
   ratings: number;
@@ -31,9 +49,9 @@ export interface SharedRow {
 
 export interface SharedOne extends SharedRow {
   note: string;
-  /** A `Team` or a `Way`. */
+  /** A `Team`, a `Way` or a `Build`. */
   content: unknown;
-  /** What the leaderboards call the team. `null` for a way. */
+  /** What the leaderboards call the team. `null` for everything else. */
   teamId: string | null;
   /** What the one who asks has given. */
   own: number | null;

@@ -8,7 +8,9 @@ import { copied, listShared, MOST_SHARED, oneShared, rate, rated, reportShared, 
 import { openOwn, type Store } from "../server/store/open";
 import { report, shared, user } from "../server/store/tables";
 import { eq } from "drizzle-orm";
-import { game, player, skill, team } from "./facts";
+import { readBuild } from "../src/shared/builds";
+import { piecesOf } from "../src/shared/notes";
+import { game, hero, held, player, skill, team } from "./facts";
 
 let store: Store;
 beforeAll(async () => void (store = await openOwn()));
@@ -45,6 +47,43 @@ test("sharing it again under the same name changes it, and it keeps its stars", 
   expect(await oneShared(store, id, bob)).toMatchObject({ note: "Better now.", stars: 4, own: 4 });
   // That of somebody else with the same name is another one
   expect(await shareTeam(bob)).not.toBe(id);
+});
+
+const bar = (...names: string[]) => Array.from({ length: 8 }, (_, at) => (names[at] ? skill(names[at]).id : 0));
+
+test("builds for the player and for heroes are in two lists, and say nothing of whom they are from", async () => {
+  const spirits = player("ritualist", { secondary: "paragon", skills: bar("Signet of Spirits", "Bloodsong"), points: { "Channeling Magic": 12 }, otherSets: [{ main: held("staff", "Channeling Magic"), off: null, uses: ["danger"], skills: [] }] });
+  const id = await share(store, game, ann.id, { kind: "build", content: { name: " Signet \n of Spirits ", notes: "", member: spirits }, note: "Stay back." });
+  const gwen = await share(store, game, ann.id, { kind: "hero", content: { name: "Panic", notes: "", member: hero("Gwen", { skills: bar("Panic") }) }, note: "" });
+
+  expect(await listShared(store, null, "build")).toMatchObject([{ id, kind: "build", name: "Signet of Spirits", by: "ANN", map: 0, classes: ["ritualist"], bar: { secondary: "paragon", skills: bar("Signet of Spirits", "Bloodsong") } }]);
+  expect(await listShared(store, null, "hero")).toMatchObject([{ id: gwen, name: "Panic", bar: { secondary: null, skills: bar("Panic") } }]);
+  expect(await names()).toEqual([]);
+  const one = await oneShared(store, id, null);
+  expect(one).toMatchObject({ note: "Stay back.", teamId: null });
+  expect(readBuild(game, one!.content, "build")).toEqual({ name: "Signet of Spirits", notes: "", member: spirits });
+  expect(readBuild(game, (await oneShared(store, gwen, null))!.content, "hero")!.member).toMatchObject({ hero: null, name: "You", skills: bar("Panic") });
+
+  // The same name again is a change, but a hero build with it is another one
+  expect(await share(store, game, ann.id, { kind: "build", content: { name: "Signet of Spirits", notes: "", member: spirits }, note: "" })).toBe(id);
+  expect(await share(store, game, ann.id, { kind: "hero", content: { name: "Signet of Spirits", notes: "", member: spirits }, note: "" })).not.toBe(id);
+});
+
+test("a build that nobody could use is not shared", async () => {
+  const shareBuild = (kind: "build" | "hero", member: unknown) => share(store, game, ann.id, { kind, content: { name: "Bad", notes: "", member }, note: "" });
+  await expect(shareBuild("build", player("ritualist"))).rejects.toThrow("no skill");
+  await expect(shareBuild("build", { ...player("ritualist"), profession: "jester" })).rejects.toThrow("read");
+  await expect(shareBuild("build", null)).rejects.toThrow("read");
+  // https://wiki.guildwars.com/wiki/PvE-only_skill: heroes cannot use them
+  const cry = { skills: bar("Energy Surge", "Cry of Pain") };
+  await expect(shareBuild("hero", hero("Gwen", cry))).rejects.toThrow("A hero cannot use Cry of Pain");
+  await shareBuild("build", player("mesmer", cry));
+});
+
+test("only pages of the two wikis become links in what somebody writes", () => {
+  const page = "https://gwpvx.fandom.com/wiki/Build:Me/any_Energy_Surge";
+  expect(piecesOf(`From ${page}. It is good.`)).toEqual(["From ", page, ". It is good."]);
+  for (const bad of ["https://example.com/wiki/A", "https://gwpvx.fandom.com.example.com/wiki/A", "javascript:alert(1)", "https://example.com/?https:gwpvx.fandom.com/wiki/A"]) expect(piecesOf(bad)).toEqual([bad]);
 });
 
 test("what no tool could open is not shared", async () => {
