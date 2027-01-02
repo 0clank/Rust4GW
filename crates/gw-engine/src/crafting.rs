@@ -98,7 +98,11 @@ pub fn craft_cheapest(
     }
     let pieces = result?;
     let gold = all(before).saturating_sub(all(purse(session)?));
-    session.info(format!("Crafted {pieces} pieces for {gold} gold in all"));
+    let all_pieces = match pieces {
+        1 => "1 piece".to_owned(),
+        _ => format!("{pieces} pieces"),
+    };
+    session.info(format!("Crafted {all_pieces} for {gold} gold in all"));
     Ok(Crafted { pieces, gold })
 }
 
