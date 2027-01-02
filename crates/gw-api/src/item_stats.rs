@@ -82,14 +82,18 @@ pub fn requirement(item: &Item) -> u32 {
     found.map_or(0, |[rank, ..]| u32::from(*rank))
 }
 
-/// The attribute that a weapon needs or a headpiece raises.
-// GWA2.au3: GetItemAttribute. That of a headpiece is as in the recorded wares of Moon Ahn, in `npc_ware` of world/world.db
+/// The attribute that an item is good for: that whose spells a staff casts faster, that a weapon needs or that a headpiece raises.
+///
+/// The one of the spells comes first: every staff of a Monk needs divine favor.
+// GWA2.au3: GetItemAttribute. Utils-Items_Modstructs.au3: STRUCT_INHERENT_HCT_IDENTIFIER. That of a headpiece is as in the
+// recorded wares of Moon Ahn, in `npc_ware` of world/world.db
 pub fn attribute(item: &Item) -> Option<AttributeId> {
     let (mods, _) = item.mods.as_chunks::<4>();
-    let found = mods
-        .iter()
-        .find(|[_, _, high, low]| matches!((*high, *low), (0x98, 0x27) | (0xF8, 0x21)));
-    found.map(|[_, attribute, ..]| AttributeId(u32::from(*attribute)))
+    let find = |kind: [u8; 2]| mods.iter().find(|one| one[2..] == kind);
+    let faster_spells = find([0x18, 0x22]).map(|one| one[0]);
+    let needed_or_raised = || find([0x98, 0x27]).or_else(|| find([0xF8, 0x21]));
+    let found = faster_spells.or_else(|| needed_or_raised().map(|one| one[1]));
+    found.map(|attribute| AttributeId(u32::from(attribute)))
 }
 
 /// The armor of something to put on, without what runes and insignias add. 0 for all else.
@@ -208,6 +212,17 @@ mod tests {
             (0, Some(AttributeId(5)))
         );
         assert_eq!(attribute(&item(7, &[0x00, 0x19, 0xC8, 0xA3])), None);
+        // A healing staff, for 13. It needs 16, divine favor, as all staves of a monk
+        let healing = [
+            [0x01, 0x10, 0x98, 0x27],
+            [0x00, 0x05, 0xB8, 0x24],
+            [0x04, 0x00, 0x98, 0x26],
+            [0x0D, 0x0A, 0x18, 0x22],
+            [0x05, 0x08, 0xA8, 0xA7],
+            [0x00, 0x00, 0x00, 0xC0],
+        ];
+        let healing = item(STAFF, healing.as_flattened());
+        assert_eq!(attribute(&healing), Some(AttributeId(13)));
     }
 
     fn sword(low: u8, high: u8, rank: u8) -> Item {
