@@ -19,8 +19,8 @@ export const programForBrowser = (home: string) => join(home, "target/wasm32-was
 const MISSIONS = "world/missions";
 /** The bot for maps that are no missions is in there, and the rules by which skills are used. */
 const OTHER_TEXTS = ["bots/auto", "skills"];
-/** For a whole campaign, as crates/gw-simulate/src/campaign reads it. Its steps name bots for missions and vanquishes. */
-const TEXTS_OF_CAMPAIGNS = ["bots/campaign", "bots/missions", "bots/vanquishes", "world/campaigns"];
+/** For a whole campaign, as crates/gw-simulate/src/campaign reads it. Its steps name bots for missions, and for titles two that bring faction points. */
+const TEXTS_OF_CAMPAIGNS = ["bots/campaign", "bots/missions", "bots/titles", "world/campaigns"];
 /** The files for it have this in front of their names. Only Factions can be simulated. */
 const CAMPAIGN = "campaign/";
 const FACTIONS = "Factions";

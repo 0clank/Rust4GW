@@ -456,7 +456,7 @@ Values that the AutoIt bot does not state are made up here.
 	"format": "BotsHub bot",
 	"version": 1,
 	"name": "Mount Qinkai",
-	"category": "Vanquish",
+	"category": "Titles",
 	"description": "Needs a hero team that clears hard mode easily, and a build that can be played from skill 1 to 8.",
 	"duration": 20,
 	"free_slots": 10,

@@ -65,7 +65,7 @@ The table counted 64 files when it was made: the 62 scripts open then except Con
 | SkaleFins | Skale fins | script | yes | yes | P B | ported |
 | Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
-| Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | - | ported, as `lightbringer_sunspear` |
+| Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | - | ported, in `bots/titles` as `lightbringer_sunspear` |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `fow_tower_of_courage`, next to the other bots of the Fissure. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
@@ -182,7 +182,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 ## Vanquishes (7 files)
 
 Asuran, KurzickDrazach, KurzickFerndale, LuxonMountQinkai, LuxonSilentSurf, Norn and Vanguard: JSON, ported, all registered
-and in the README of the original.
+and in the README of the original. They are in `bots/titles`, because each of them farms a title.
 
 ## Utilities (19 files) and auto (3 files)
 

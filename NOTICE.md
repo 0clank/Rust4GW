@@ -30,7 +30,7 @@ the same, that is for what BotsHub and Rust4GW changed. If one of them is yours 
 | `bots/missions/fow_tower_of_courage` | Zaishen, RiflemanX, Monk Reborn |
 | `bots/missions/underworld` | Akiro, The Great Gree |
 | `bots/titles/lightbringer` | Unknown, from a bot called OmniTitle |
-| `bots/vanquishes/ferndale`, `mount_qinkai`, `silent_surf`, and the way in `crates/gw-sim/src/demo.rs` | The same |
+| `bots/titles/ferndale`, `mount_qinkai`, `silent_surf`, and the way in `crates/gw-sim/src/demo.rs` | The same |
 | `bots/campaign`: ways, dialogs and order, and some places of people in `world/campaigns/factions.json` | Sky, Apo and others of Py4GW Reforged |
 | `bots/missions/prophecies`, `bots/missions/nightfall`, and in `bots/missions/factions` the bots `minister_chos_estate` and `vizunah_square`: places and dialogs | The same |
 | `tools/website/src/nick/places.ts`: where Nicholas the Traveler stands on 16 maps | Authors of the farms for him in Py4GW Reforged |

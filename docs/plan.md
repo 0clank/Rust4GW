@@ -128,7 +128,7 @@ Rust4GW/
     gw-simulate/   plays a map of the database in it, for `mcp simulate`
   bots/
     campaign/      JSON
-    vanquishes/    JSON
+    titles/        JSON or Python, also the seven fixed vanquishes
     runs/          JSON or Python
     farms/         JSON or Python
     missions/      mostly Python

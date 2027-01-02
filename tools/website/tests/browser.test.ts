@@ -103,7 +103,7 @@ test("only what the simulation reads can be asked for", async () => {
 
 test("a whole campaign also gets its steps and what they play", async () => {
   await write("bots/campaign/0320_Factions_All_Imperial Sanctum.json", "the step");
-  await write("bots/vanquishes/mount_qinkai.json", "the vanquish");
+  await write("bots/titles/mount_qinkai.json", "the points");
   await write("world/campaigns/factions.json", "the quests");
   const texts = (await (await get("campaign/texts.json")).json()) as Record<string, string>;
   expect(Object.keys(texts).sort()).toEqual([
@@ -111,7 +111,7 @@ test("a whole campaign also gets its steps and what they play", async () => {
     "bots/campaign/0320_Factions_All_Imperial Sanctum.json",
     "bots/missions/factions/arborstone.json",
     "bots/missions/factions/zen_daijun.json",
-    "bots/vanquishes/mount_qinkai.json",
+    "bots/titles/mount_qinkai.json",
     "skills/builds/tank.json",
     "skills/monk.json",
     "world/campaigns/factions.json",

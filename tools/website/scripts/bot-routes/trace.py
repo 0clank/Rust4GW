@@ -33,7 +33,7 @@ HOME = Path(__file__).resolve().parents[4]
 BOTS = HOME / "bots"
 OUT = HOME / "tools/website/src/community/bots.json"
 WAYS = OUT.with_name("ways.json")
-FOLDERS = {"farms", "runs", "vanquishes", "missions", "campaign", "titles"}
+FOLDERS = {"farms", "runs", "missions", "campaign", "titles"}
 # They have no way of their own: they go wherever something is left to do
 WITHOUT_WAY = {"farms/nicholas_the_traveler", "titles/cartographer", "titles/cartographer_vanquish", "titles/vanquisher"}
 MOST_CALLS = 60_000
@@ -732,7 +732,7 @@ def kind_of(key, bot):
     folder = key.split("/")[0]
     if folder == "campaign" or "story" in bot:
         return "campaign"
-    return "vanquish" if folder == "vanquishes" else "farm"
+    return "vanquish" if any(it["do"] == "check_vanquished" for it in bot.get("actions", [])) else "farm"
 
 
 CLASSES = "Warrior Ranger Monk Necromancer Mesmer Elementalist Assassin Ritualist Paragon Dervish".split()

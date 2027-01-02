@@ -187,11 +187,13 @@ fn the_vanquishes_have_the_routes_of_the_original() {
         ("dalada_uplands", 93, (-12373, 12899), (-5561, -5483), 0, 7),
     ];
     for (name, count, first, last, other_ranges, blessings) in routes {
-        let file = read(&folder().join(format!("vanquishes/{name}.json"))).unwrap();
+        let file = read(&folder().join(format!("titles/{name}.json"))).unwrap();
         assert_eq!(file.not_built_yet(), []);
         let Content::Bot(bot) = file.content else {
             panic!("{name} is a campaign step");
         };
+        // Each of them farms a title
+        assert_eq!(bot.category, "Titles", "{name}");
         let Play::Actions(actions) = bot.play else {
             panic!("{name} has a script");
         };

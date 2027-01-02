@@ -65,7 +65,7 @@ fn scenario(field: Map) -> Scenario {
 #[test]
 fn the_whole_vanquish_of_mount_qinkai() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let path = path.join("../../bots/vanquishes/mount_qinkai.json");
+    let path = path.join("../../bots/titles/mount_qinkai.json");
     let file = read_file(&path, june()).unwrap();
     let bot = JsonBot::new(&file, choices()).unwrap();
     // The game begins at the gate, in normal mode

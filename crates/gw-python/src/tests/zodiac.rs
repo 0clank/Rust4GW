@@ -1,4 +1,4 @@
-//! Lightbringer & Sunspear and Zodiac of bots/farms, as in `farms`.
+//! Lightbringer & Sunspear of bots/titles and Zodiac of bots/farms, as in `farms`.
 
 use super::farms::*;
 use super::*;
@@ -7,7 +7,7 @@ use super::*;
 
 const REMAINS_OF_SAHLAHJA: MapId = MapId(545);
 const SULFUROUS_WASTES: MapId = MapId(444);
-const LIGHTBRINGER: &str = "lightbringer_sunspear";
+const LIGHTBRINGER: &str = "titles/lightbringer_sunspear";
 const STRIKE: u32 = 1439;
 const SMASH: u32 = 1440;
 const SIEGE: u32 = 1441;

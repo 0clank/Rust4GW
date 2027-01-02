@@ -935,7 +935,7 @@ fn mistakes_in_the_file_are_found_before_a_run() {
     assert!(mistakes(&bounty)[0].contains("no Zaishen bounty \"Justiciar Tommis\""));
     assert!(mistakes("{}").iter().any(|it| it.contains("missions")));
     // It starts in an outpost, and has its own way
-    let other = "../vanquishes/ferndale.json";
+    let other = "../titles/ferndale.json";
     let other = format!(r#"{{{rest}, "vanquish": "{other}"}}"#);
     assert!(mistakes(&other)[0].contains("zaishen.vanquish"));
 }

@@ -3,6 +3,6 @@
 	"version": 1,
 	"name": "Befriending the Kurzicks",
 	"note": "Count zu Heltzer wants to see 10,000 unspent Kurzick points, which are not taken away. They come from the foes of Ferndale, with the blessing",
-	"bot": "../vanquishes/ferndale.json",
+	"bot": "../titles/ferndale.json",
 	"until_points": 10000
 }

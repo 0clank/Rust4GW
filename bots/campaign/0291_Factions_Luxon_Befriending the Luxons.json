@@ -3,6 +3,6 @@
 	"version": 1,
 	"name": "Befriending the Luxons",
 	"note": "Elder Rhea wants to see 10,000 unspent Luxon points, which are not taken away. They come from the foes of Mount Qinkai, with the blessing",
-	"bot": "../vanquishes/mount_qinkai.json",
+	"bot": "../titles/mount_qinkai.json",
 	"until_points": 10000
 }
