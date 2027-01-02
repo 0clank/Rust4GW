@@ -54,3 +54,10 @@ todo = "warn"
 # Only where a simulated run depends on it: those crates switch it on, see clippy.toml
 disallowed_methods = "allow"
 unimplemented = "warn"
+
+# Tests play whole fights, and without this they take four times as long. All checks of debug builds are still there
+[profile.dev.package]
+gw-core.opt-level = 1
+gw-engine.opt-level = 1
+gw-sim.opt-level = 1
+libsqlite3-sys.opt-level = 1

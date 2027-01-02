@@ -85,7 +85,7 @@ cargo test -p gw-python --features interpreter
 ```
 
 The two for `gw-python` are there because the workspace leaves its program out, which needs Python 3.13. The clippy one is quick and always
-runs. The tests take about 8 minutes, and are only needed if `gw-python`, a crate that it uses or a bot in Python has changed.
+runs. The tests take about 4 minutes, and are only needed if `gw-python`, a crate that it uses or a bot in Python has changed.
 On Windows set `PYO3_NO_PYTHON=1` for clippy, then it needs no Python.
 
 While working, test only your own crate with `-p <crate>`. Report a check that could not run as not run.
