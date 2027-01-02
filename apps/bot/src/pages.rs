@@ -3,17 +3,32 @@
 use std::path::Path;
 
 use gpui::{Context, Div, PathPromptOptions, div, prelude::*, px, rgb};
+use gw_core::Profession;
 use gw_json::{Allowed, FactionPoints, ItemChoices, Mistake, Status as GeneralStatus};
 
 use crate::bots::{BotFile, BotState};
 use crate::hub::{GameState, Hub, Status, StepRow};
 use crate::log::clock;
-use crate::settings::{DistrictChoice, GameChoice, LoginChoice, ModeChoice, Side};
+use crate::settings::{DistrictChoice, GameChoice, Growing, LoginChoice, ModeChoice, Side};
 use crate::steps::{self, State};
 use crate::style::{
     self, GAP, Look, button, choice, choices, heading, pane, row, setting, small, switch,
 };
 use crate::view::{HubView, Page};
+
+/// Those that a headmaster in Shing Jea Monastery teaches.
+const SECOND_PROFESSIONS: [(&str, Profession); 8] = [
+    ("Assassin", Profession::Assassin),
+    ("Elementalist", Profession::Elementalist),
+    ("Mesmer", Profession::Mesmer),
+    ("Monk", Profession::Monk),
+    ("Necromancer", Profession::Necromancer),
+    ("Ranger", Profession::Ranger),
+    ("Ritualist", Profession::Ritualist),
+    ("Warrior", Profession::Warrior),
+];
+
+const GEAR_GOLD: [(&str, u32); 3] = [("10,000", 10_000), ("30,000", 30_000), ("100,000", 100_000)];
 
 impl HubView {
     // The selected bot
@@ -23,10 +38,14 @@ impl HubView {
         let Some(bot) = self.hub.bot() else {
             return self.first_steps();
         };
-        let side = bot
-            .campaign
-            .is_some()
-            .then(|| part().child(self.side_choice(cx)));
+        let side = self.hub.side().map(|side| Self::side_choice(side, cx));
+        let growing = self.hub.growing().map(|now| Self::growing(now, cx));
+        let has_choices = side.is_some() || growing.is_some();
+        let campaign = has_choices.then(|| {
+            settings("How it is played")
+                .children(side)
+                .children(growing.into_iter().flatten())
+        });
         let delete = self.delete_bot(cx).map(|line| part().child(line));
         page()
             .child(about(bot))
@@ -34,7 +53,7 @@ impl HubView {
             .children(route.map(|map| map.flex_none().h(px(260.))))
             .children(self.builds(cx))
             .child(self.options_choice(cx))
-            .children(side)
+            .children(campaign)
             .children(delete)
     }
 
@@ -105,21 +124,107 @@ impl HubView {
         Some(part().child(heading("Variant")).child(choices))
     }
 
-    fn side_choice(&self, cx: &Context<Self>) -> Div {
+    fn side_choice(chosen: Side, cx: &Context<Self>) -> Div {
         let sides = [
-            ("no-side", "None", None),
-            ("luxon", "Luxon", Some(Side::Luxon)),
-            ("kurzick", "Kurzick", Some(Side::Kurzick)),
+            ("luxon", "Luxon", Side::Luxon),
+            ("kurzick", "Kurzick", Side::Kurzick),
         ];
-        let sides = sides.into_iter().map(|(id, label, side)| {
-            choice(id, label, self.hub.side() == side, true)
+        let sides = sides.map(|(id, label, side)| {
+            choice(id, label, chosen == side, true)
                 .on_click(Self::on_press(cx, move |hub| hub.choose_side(side)))
         });
         setting(
-            "Side in Factions",
-            "Steps for only one side are left out unless it is chosen here.",
+            "Side",
+            "The story goes one of two ways after Sunjiang District.",
             choices().flex_none().children(sides),
         )
+    }
+
+    /// What becomes of a new character.
+    fn growing(now: Growing, cx: &Context<Self>) -> Vec<Div> {
+        let change = |change: fn(&mut Growing)| {
+            Self::on_press(cx, move |hub: &mut Hub| hub.change_growing(change))
+        };
+        let on_or_off = |id, name, help: &'static str, is_on, press| {
+            setting(name, help, switch(id, name, is_on).on_click(change(press)))
+        };
+        let best = choice("second-best", "Best fit", now.second.is_none(), true)
+            .on_click(change(|growing| growing.second = None));
+        let seconds = SECOND_PROFESSIONS.map(|(label, profession)| {
+            choice(label, label, now.second == Some(profession), true)
+                .on_click(Self::on_press(cx, move |hub| {
+                    hub.change_growing(|growing| growing.second = Some(profession))
+                }))
+        });
+        let limits = GEAR_GOLD.map(|(label, gold)| {
+            choice(label, label, now.gear_gold == gold, true)
+                .on_click(Self::on_press(cx, move |hub| {
+                    hub.change_growing(|growing| growing.gear_gold = gold)
+                }))
+        });
+        vec![
+            setting(
+                "Second profession",
+                "The campaign does the quests of its headmaster. It changes nothing for a character that has one.",
+                choices().child(best).children(seconds),
+            ),
+            on_or_off(
+                "builds",
+                "Builds for its level",
+                "In each outpost the best of the skills that it has learned. A build of your own team comes first, once it knows \
+                 all skills of it.",
+                now.builds,
+                |growing| growing.builds ^= true,
+            ),
+            on_or_off(
+                "skills",
+                "Buy skills",
+                "From trainers on the way, with the gold that the character carries.",
+                now.skills,
+                |growing| growing.skills ^= true,
+            ),
+            on_or_off(
+                "armor",
+                "Craft armor",
+                "In Shing Jea Monastery and Kaineng Center, if it is better than what the character wears.",
+                now.armor,
+                |growing| growing.armor ^= true,
+            ),
+            on_or_off(
+                "weapons",
+                "Craft weapons",
+                "In the same towns.",
+                now.weapons,
+                |growing| growing.weapons ^= true,
+            ),
+            setting(
+                "Gold for armor and weapons",
+                "The most for one town, materials included. It is taken out of the storage chest, and what is left goes back.",
+                choices().flex_none().children(limits),
+            ),
+            on_or_off(
+                "mercenaries",
+                "Mercenary heroes",
+                "Those in your own team come along from Kaineng Center on.",
+                now.mercenaries,
+                |growing| growing.mercenaries ^= true,
+            ),
+            on_or_off(
+                "quick-heroes",
+                "Get Ogden, Vekk, Gwen and M.O.X.",
+                "A trip from Kaineng Center to the Eye of the North once the character has level 10. They fill your team before \
+                 henchmen do.",
+                now.quick_heroes,
+                |growing| growing.quick_heroes ^= true,
+            ),
+            on_or_off(
+                "side-quests",
+                "Side quests",
+                "Six on Shing Jea Island. Without them the character gets to Kaineng Center sooner.",
+                now.side_quests,
+                |growing| growing.side_quests ^= true,
+            ),
+        ]
     }
 
     // The steps

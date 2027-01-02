@@ -23,7 +23,8 @@ use crate::loot_tree::{LootEditor, Names};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
-    self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
+    self, CampaignSettings, DistrictChoice, GameChoice, Growing, LoginChoice, ModeChoice, Settings,
+    Side,
 };
 use crate::stats::{Gains, Stats};
 use crate::steps::{Plan, Route, Walk};
@@ -237,6 +238,17 @@ impl Status {
             Self::Closed => "Closed",
         }
     }
+}
+
+/// The side for which a campaign is played. `None` if it has no steps for one side.
+fn side_of(campaign: &Campaign, settings: CampaignSettings) -> Option<Side> {
+    let has_sides = campaign.steps.iter().any(|step| step.side.is_some());
+    has_sides.then(|| settings.side.unwrap_or_default())
+}
+
+/// The plans for a new character are for what it can learn in Cantha.
+fn growing_of(campaign: &Campaign, settings: CampaignSettings) -> Option<Growing> {
+    (campaign.name == "Factions").then_some(settings.growing)
 }
 
 impl Client {
@@ -1369,14 +1381,26 @@ impl Hub {
         }
     }
 
-    /// The side whose steps are played in the selected campaign.
+    /// The side whose steps are played in the selected campaign. `None` if it has none for one side.
     pub fn side(&self) -> Option<Side> {
-        self.campaign_settings().side
+        let campaign = self.bot().and_then(|bot| bot.campaign.as_ref())?;
+        side_of(campaign, self.campaign_settings())
     }
 
-    /// From the next run on. `None`: steps for one side are left out.
-    pub fn choose_side(&mut self, side: Option<Side>) {
-        self.change_campaign(|campaign| campaign.side = side);
+    /// From the next run on.
+    pub fn choose_side(&mut self, side: Side) {
+        self.change_campaign(|campaign| campaign.side = Some(side));
+    }
+
+    /// What becomes of a new character in the selected campaign. `None` if nothing is known about that.
+    pub fn growing(&self) -> Option<Growing> {
+        let campaign = self.bot().and_then(|bot| bot.campaign.as_ref())?;
+        growing_of(campaign, self.campaign_settings())
+    }
+
+    /// From the next run on.
+    pub fn change_growing(&mut self, change: impl FnOnce(&mut Growing)) {
+        self.change_campaign(|campaign| change(&mut campaign.growing));
     }
 
     /// The campaign stops after this step. Chosen again, it does not.
@@ -1508,8 +1532,9 @@ impl Hub {
         let settings = self.settings.campaigns.get(&campaign.name).copied();
         let settings = settings.unwrap_or_default();
         Some(CampaignJob {
+            side: side_of(&campaign, settings).map(Into::into),
+            classes: growing_of(&campaign, settings).map(Into::into),
             campaign,
-            side: settings.side.map(Into::into),
             last: settings.last,
             character: client.character.clone()?,
             progress: self.progress_file(),

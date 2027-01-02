@@ -1319,7 +1319,8 @@ fn a_campaign_stops_after_the_chosen_step_and_plays_the_chosen_side() {
     let mut window = Window::open_in(home, player::json(), &[&sim]);
     window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
     window.select_bot("campaign/Factions");
-    window.hub.choose_side(Some(Side::Kurzick));
+    assert_eq!(window.hub.side(), Some(Side::default()));
+    window.hub.choose_side(Side::Kurzick);
     window.hub.switch_last_step(1);
     window.hub.switch_last_step(2);
     window.hub.start();
@@ -1347,6 +1348,49 @@ fn a_campaign_stops_after_the_chosen_step_and_plays_the_chosen_side() {
     window.select_bot("campaign/Factions");
     assert_eq!(window.hub.side(), Some(Side::Kurzick));
     assert!(shown(&window).iter().all(|(.., is_last)| !is_last));
+}
+
+#[test]
+fn what_becomes_of_a_new_character_is_chosen_for_factions_and_kept() {
+    // The quests of the headmaster of a Ritualist lead out, and those of a Monk nowhere
+    let home = Home::new()
+        .with_step("0001_Factions_Ritualist_Quin.json", NO_WAY)
+        .with_step("0001_Factions_Monk_Amara.json", LEAVE)
+        .with_step("0001_EotN_All_First.json", LEAVE);
+    std::fs::write(
+        home.0.join("bots/campaign/0002_Factions_All_Second.json"),
+        r#"{"format": "BotsHub campaign step", "version": 1, "as_second_class": 1}"#,
+    )
+    .unwrap();
+    let sim = campaign_game().start();
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/EotN");
+    assert_eq!((window.hub.growing(), window.hub.side()), (None, None));
+    window.select_bot("campaign/Factions");
+    // As many say so as the user has to change nothing
+    let usual = window.hub.growing().unwrap();
+    assert!(usual.second.is_none() && usual.quick_heroes && !usual.side_quests);
+    window.hub.change_growing(|growing| {
+        growing.second = Some(Profession::Monk);
+        growing.mercenaries = false;
+    });
+    window.hub.start();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Finished, "{:?}", window.log());
+    assert_ne!(
+        sim.map().unwrap().id,
+        campaign_game().start().map().unwrap().id
+    );
+
+    let mut window = Window::open_in(window.home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/Factions");
+    let now = window.hub.growing().unwrap();
+    assert_eq!(
+        (now.second, now.mercenaries),
+        (Some(Profession::Monk), false)
+    );
 }
 
 #[test]

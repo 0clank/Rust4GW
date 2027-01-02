@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
-use gw_core::{District, Login};
+use gw_core::{District, Login, Profession};
+use gw_json::classes::Classes;
 use gw_json::format::Faction;
 use gw_json::{Allowed, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
@@ -131,10 +132,12 @@ impl From<LoginChoice> for Login {
 }
 
 /// The side of a character in Factions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Side {
     Luxon,
+    // The story cannot go on without one. Both take as long, and here nobody has to walk through four maps first
+    #[default]
     Kurzick,
 }
 
@@ -152,10 +155,83 @@ impl From<Side> for Faction {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CampaignSettings {
-    /// `None`: steps for one side are left out.
+    /// `None`: nothing was chosen.
     pub side: Option<Side>,
     /// The campaign stops after the step with this index.
     pub last: Option<u32>,
+    pub growing: Growing,
+}
+
+/// What becomes of a new character in a campaign. Only Factions has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Growing {
+    /// `None`: the one that goes best with the first.
+    #[serde(with = "profession_name")]
+    pub second: Option<Profession>,
+    pub builds: bool,
+    pub skills: bool,
+    pub armor: bool,
+    pub weapons: bool,
+    /// The most gold for armor and weapons in one town.
+    pub gear_gold: u32,
+    pub mercenaries: bool,
+    pub quick_heroes: bool,
+    pub side_quests: bool,
+}
+
+impl Default for Growing {
+    fn default() -> Self {
+        let classes = Classes::default();
+        Self {
+            second: classes.second,
+            builds: classes.makes_builds,
+            skills: classes.buys_skills,
+            armor: classes.crafts_armor,
+            weapons: classes.crafts_weapons,
+            gear_gold: classes.gear_gold,
+            mercenaries: classes.mercenaries,
+            quick_heroes: classes.quick_heroes,
+            side_quests: classes.side_quests,
+        }
+    }
+}
+
+impl From<Growing> for Classes {
+    fn from(growing: Growing) -> Self {
+        let mut classes = Self::default();
+        classes.second = growing.second;
+        classes.makes_builds = growing.builds;
+        classes.buys_skills = growing.skills;
+        classes.crafts_armor = growing.armor;
+        classes.crafts_weapons = growing.weapons;
+        classes.gear_gold = growing.gear_gold;
+        classes.mercenaries = growing.mercenaries;
+        classes.quick_heroes = growing.quick_heroes;
+        classes.side_quests = growing.side_quests;
+        classes
+    }
+}
+
+/// A profession as the name that the game shows.
+mod profession_name {
+    use gw_core::Profession;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        one: &Option<Profession>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        one.map(Profession::name).serialize(serializer)
+    }
+
+    /// A name that is none counts as no choice.
+    pub fn deserialize<'a, D: Deserializer<'a>>(
+        deserializer: D,
+    ) -> Result<Option<Profession>, D::Error> {
+        let name = Option::<String>::deserialize(deserializer)?;
+        Ok(name.and_then(|name| Profession::from_name(&name)))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

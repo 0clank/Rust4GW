@@ -150,6 +150,8 @@ pub struct CampaignJob {
     pub campaign: Campaign,
     pub character: String,
     pub side: Option<Faction>,
+    /// What becomes of a new character. `None` if the campaign does nothing about it.
+    pub classes: Option<Classes>,
     /// Stop after this step.
     pub last: Option<u32>,
     pub progress: ProgressFile,
@@ -530,10 +532,7 @@ fn play(
             choices,
         }),
         (None, Some(played), _) => {
-            // The plans are for skills that a character can learn in Cantha
-            if played.campaign.name == "Factions" {
-                choices.classes = Some(Arc::new(Classes::default()));
-            }
+            choices.classes = played.classes.clone().map(Arc::new);
             let choices = CampaignChoices {
                 user: choices,
                 character: played.character.clone(),
