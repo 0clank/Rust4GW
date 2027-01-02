@@ -166,9 +166,17 @@ impl Walker {
 
     /// Stays next to an NPC that walks, until it has brought the player near a point.
     ///
-    /// Fails if it is dead or gone, because it does not come back before the map is entered again.
+    /// Fails if it is dead or gone, because it does not come back before the map is entered again. It walks on by itself, so also a
+    /// [careful](Walker::be_careful) party neither draws foes away from it nor rests.
     // CampaignStory.au3: CampaignStoryFollow, which waits for it until the time is over and only attacks
     pub fn follow(&mut self, session: &Session, follow: &Follow) -> Result<Ended> {
+        let is_careful = std::mem::take(&mut self.is_careful);
+        let ended = self.stay_beside(session, follow);
+        self.is_careful = is_careful;
+        ended
+    }
+
+    fn stay_beside(&mut self, session: &Session, follow: &Follow) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
             let start = session.now();

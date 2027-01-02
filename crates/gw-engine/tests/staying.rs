@@ -186,6 +186,29 @@ fn whoever_follows_from_far_enough_fights_with_all_skills() {
     assert_eq!(skills_used(240.0), 0);
 }
 
+/// Elsewhere such a party draws foes back to where it came from. The one in front would fight them alone then.
+#[test]
+fn a_careful_party_stays_beside_somebody_who_walks_on() {
+    const GUIDE: ModelId = ModelId(77);
+    let guide = at(3_000.0, 500.0);
+    let map = plain().npc(Npc::at(guide.x, guide.y).model(GUIDE));
+    let sim = scenario(map).player(fighter()).start();
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.be_careful();
+    let came = walker.go_to(&session, at(2_500.0, 500.0), &GoOptions::default());
+    assert_eq!(came, Ok(Ended::Done));
+    let foe = Foe::at(3_700.0, 500.0).health(100_000).damage(1);
+    sim.world(|world| world.add_foe(foe));
+    let follow = Follow {
+        limit: ms(15_000),
+        ..beside(GUIDE, 1_000.0)
+    };
+    walker.follow(&session, &follow).unwrap_err();
+    let me = player(&sim).position;
+    assert!(me.x > 2_400.0, "{me:?}");
+}
+
 #[test]
 fn nobody_follows_the_dead_for_long() {
     const GUIDE: ModelId = ModelId(77);
