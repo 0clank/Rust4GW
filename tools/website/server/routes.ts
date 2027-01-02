@@ -13,10 +13,10 @@ export async function listRoutes(store: Store, me: string | null): Promise<Route
     const row = { id, name, by, isMine, stars, ratings, copies };
     if (kind === "route") {
       const about = bots.get(id);
-      return about ? [{ ...row, isBot: true, kind: about.kind as ListedKind, maps: mapsOf(about.legs), mode: about.mode, classes, seconds: secondsIn(about) }] : [];
+      return about ? [{ ...row, isOurs: true, kind: about.kind as ListedKind, maps: mapsOf(about.legs), mode: about.mode, classes, seconds: secondsIn(about) }] : [];
     }
     const steps = drawn.get(id)?.steps ?? [];
-    return [{ ...row, isBot: false, kind: "farm", maps: [...new Set(legsOf({ map, steps }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: steps.length > 0 ? secondsOf({ map, steps }) : null }];
+    return [{ ...row, isOurs: false, kind: "farm", maps: [...new Set(legsOf({ map, steps }).map((it) => it.map))], mode, classes: classes.slice(0, 1), seconds: steps.length > 0 ? secondsOf({ map, steps }) : null }];
   });
   return { unseen: OURS.maps, rows };
 }
@@ -34,7 +34,7 @@ export async function listTrips(store: Store): Promise<Trips> {
       const parts = steps.flatMap((it) => it.parts.flatMap(placed));
       return { map, parts, walk: walkFrom(start, [{ parts }]) };
     });
-    return [{ id, name, by, isBot: false, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, ...(from === undefined ? {} : { from }), legs }];
+    return [{ id, name, by, isOurs: false, about: "", maps: [...new Set(legs.map((it) => it.map))], mode, seconds: own.length > 0 ? secondsOf({ map, steps: own }) : null, party: classes.length, ...(from === undefined ? {} : { from }), legs }];
   });
   return { unseen: OURS.maps, trips };
 }

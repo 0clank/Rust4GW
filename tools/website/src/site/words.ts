@@ -12,7 +12,10 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
 const written = new Intl.NumberFormat("en-US");
 /** "2,779" */
 /** What went wrong, in words. */
-export const whyOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const whyOf = (error: unknown) => plain(error instanceof Error ? error.message : String(error));
+
+/** The simulation plays farms and drawn ways from the files of bots, and its errors say so. Nobody who reads them here has seen one. */
+export const plain = (why: string) => why.replace(/\bbot(s?)\b/g, "farm$1");
 
 export const amount = (value: number) => written.format(value);
 

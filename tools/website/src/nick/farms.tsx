@@ -36,7 +36,7 @@ const titleOf = (farm: FarmOfNick): string => {
 
 /** Who says that it works. */
 const FROM: Record<FarmOfNick["kind"], string> = {
-  ours: "One of our bots plays it",
+  ours: "One of our routes",
   simulated: "Worked in our simulation",
   known: "From players, in the wiki",
   area: "Where they live",

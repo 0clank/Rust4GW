@@ -26,16 +26,16 @@ export const askPlayed = createServerFn({ method: "GET" })
 
 export interface AnyRoute {
   /** Nothing for a way that somebody has drawn. */
-  bot: OneOfOurs | null;
-  /** Nothing for a part of the campaign, which nobody shares. Without its content if that is in `bot`. */
+  ours: OneOfOurs | null;
+  /** Nothing for a part of the campaign, which nobody shares. Without its content if that is in `ours`. */
   shared: SharedOne | null;
 }
 
 /** As text, because the server does not say what the content is. `null` if there is none with this address. */
 export const askRoute = asking.validator(z.object({ id: z.string().max(80) })).handler(async ({ data: { id }, context: { store } }): Promise<string> => {
   const ofCampaign = campaignRoute(id);
-  if (ofCampaign) return JSON.stringify({ bot: ofCampaign, shared: null } satisfies AnyRoute);
+  if (ofCampaign) return JSON.stringify({ ours: ofCampaign, shared: null } satisfies AnyRoute);
   const shared = await oneShared(store, id, await whoIs(theAuth, getRequest().headers));
-  if (shared?.kind === "route") return JSON.stringify({ bot: withUnseen(shared.content as BotRoute), shared: { ...shared, content: null } } satisfies AnyRoute);
-  return JSON.stringify(shared?.kind === "way" ? ({ bot: null, shared } satisfies AnyRoute) : null);
+  if (shared?.kind === "route") return JSON.stringify({ ours: withUnseen(shared.content as BotRoute), shared: { ...shared, content: null } } satisfies AnyRoute);
+  return JSON.stringify(shared?.kind === "way" ? ({ ours: null, shared } satisfies AnyRoute) : null);
 });

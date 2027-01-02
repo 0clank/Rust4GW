@@ -7,7 +7,7 @@ import { Details, TABS, type Tab } from "./details";
 import { damageInFights } from "./events";
 import { Ground } from "./ground";
 import { type Game } from "./numbers";
-import { capital } from "../site/words";
+import { capital, plain } from "../site/words";
 import {
   capitalRun,
   clock as timeOf,
@@ -197,7 +197,7 @@ export function Results(props: {
                       {it.seed - session.first + 1}
                     </button>
                   </td>
-                  <td className={isSuccess(it) ? "good" : "bad"} title={it.error ?? undefined}>
+                  <td className={isSuccess(it) ? "good" : "bad"} title={it.error ? plain(it.error) : undefined}>
                     {endOf(it)}
                   </td>
                   <td className="number">{timeOf(lengthOf(it) * 1_000)}</td>

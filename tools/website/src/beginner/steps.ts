@@ -329,7 +329,7 @@ export const STAGES: Stage[] = [
         slug: "finish-factions",
         only: ["factions"],
         name: "Win Imperial Sanctum",
-        what: "It is the last mission of Factions. In the simulation the teams of this page rarely win it, but most stronger ones do. The campaign page has every step until then, and where our bots play it, also the way.",
+        what: "It is the last mission of Factions. In the simulation the teams of this page rarely win it, but most stronger ones do. The campaign page has every step until then, and for many of them also the way.",
         links: [mission("imperial-sanctum", "Imperial Sanctum"), tour("imperial-sanctum"), { to: "leaderboard", slug: "imperial-sanctum", mode: "normal", name: "Teams that win it" }],
       },
       {

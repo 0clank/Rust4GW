@@ -78,7 +78,7 @@ function Opened({ campaigns, maps, slug, drawn, chosen }: { campaigns: Campaign[
         ))}
       </div>
       <p className="story-about">
-        {count(parts.length, "step")}, and our bots play {drawn ? parts.filter(isDrawn).length : "some"} of them. Those have their way on the maps.
+        {count(parts.length, "step")}, and {drawn ? parts.filter(isDrawn).length : "some"} of them have their way on the maps.
       </p>
       {campaign.chapters.some((it) => it.parts.some((one) => one.profession !== null)) && slug === null && (
         <div className="story-class">
@@ -193,7 +193,7 @@ function Step(props: { part: StoryPart; campaign: Campaign; number: number; befo
       {played === null ? (
         failed ? <p className="about wrong">The way could not be loaded. {failed}</p> : <LoadingPart what="Loading the way" />
       ) : played.length === 0 ? (
-        <p className="about quiet">None of our bots plays this yet, so there is no way to show.</p>
+        <p className="about quiet">Nobody has drawn a way for this yet.</p>
       ) : (
         <Ways of={part.slug} played={played} names={names} profession={profession} maps={maps} />
       )}
@@ -225,24 +225,24 @@ function Ways({ of, played, names, profession, maps }: { of: string; played: One
     <>
       {before.length > 0 && (
         <>
-          <h2>What our bot does before it</h2>
+          <h2>What to do before it</h2>
           {before.map((it) => (
             <Before key={it.route.id} one={it} maps={maps} />
           ))}
         </>
       )}
-      {ways.length === 0 && <p className="about quiet">None of our bots plays this one itself yet.</p>}
+      {ways.length === 0 && <p className="about quiet">Nobody has drawn a way for this one itself yet.</p>}
       {ways.map(({ route, unseen }, at) => {
         const others = (route.quests ?? []).filter((it) => it !== of).flatMap((it) => names.get(it) ?? []);
         return (
           <Fragment key={route.id}>
-            <h2>{ways.length === 1 ? "The way of our bot" : route.name}</h2>
+            <h2>{ways.length === 1 ? "The way" : route.name}</h2>
             {at === 0 && classes.length > 1 && (
               <div className="story-class">
                 <Choice label="Your class" options={classes.map((it) => ({ value: it, name: `As a ${it}` }))} value={own} choose={setOwn} />
               </div>
             )}
-            {others.length > 0 && <p className="note-text">The bot plays it in one go with {listed(others)}.</p>}
+            {others.length > 0 && <p className="note-text">This way does it in one go with {listed(others)}.</p>}
             {route.about && <p className="note-text">{route.about}</p>}
             <Way route={route} unseen={unseen} maps={maps} />
           </Fragment>

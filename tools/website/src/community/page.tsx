@@ -28,8 +28,8 @@ export function Community({ one }: { one: AnyRoute | null | undefined }) {
         <LoadingScreen of={openedTool("routes")} failed={failed} />
       ) : !one ? (
         <Routes maps={files.maps.maps} chosen={chosen} />
-      ) : one.bot ? (
-        <RouteOfBot one={one.bot} shared={one.shared} maps={files.maps.maps} />
+      ) : one.ours ? (
+        <RouteOfBot one={one.ours} shared={one.shared} maps={files.maps.maps} />
       ) : (
         one.shared && <SharedPage one={one.shared} maps={files.maps.maps} />
       )}

@@ -4,6 +4,7 @@ import bots from "../src/community/bots.json";
 import ways from "../src/community/ways.json";
 import { tripOf, type BotRoutes, type Trip, type Walk } from "../src/community/routes.ts";
 import type { Point } from "../src/route-planner/way.ts";
+import { noteOf } from "./route-notes.ts";
 
 // Both files are written by programs that know nothing about types: scripts/bot-routes/trace.py
 const read = bots as unknown as BotRoutes;
@@ -14,6 +15,7 @@ export const OURS: BotRoutes = {
   maps: read.maps,
   routes: read.routes.map((route) => ({
     ...route,
+    about: noteOf(route.file, route.about),
     legs: route.legs.map((leg, at) => {
       const walk = walks[route.id]?.[at];
       return walk ? { ...leg, walk } : leg;

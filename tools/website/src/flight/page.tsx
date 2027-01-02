@@ -66,7 +66,7 @@ const hasFilm = (known: Known) => known === "all" || known === "way";
 
 const LEVELS: { known: Known; name: string; about: string }[] = [
   { known: "all", name: "Full tour", about: "The way with its doors and bosses, and what to look out for." },
-  { known: "way", name: "The way", about: "How our bot walks through the mission, and what it does at each place." },
+  { known: "way", name: "The way", about: "One way through the mission, and what to do at each place." },
   { known: "land", name: "Only the map", about: "Nobody has recorded a way yet. You can look around in 3D, and see the bosses that we know." },
   { known: "nothing", name: "Nothing yet", about: "Only what the wiki says about it." },
 ];
@@ -210,7 +210,7 @@ function Stage({ tour, leg, pilot, setView, next, go }: { tour: Tour; leg: TourL
 
 const SOURCES: Record<Known, string> = {
   all: "What to do is from the Guild Wars wiki, and the way from missions that we have recorded.",
-  way: "This is how our bot walks through the mission. Nobody has written down yet what to look out for.",
+  way: "This is one way through the mission. Nobody has written down yet what to look out for.",
   land: "Nobody has recorded a way through this mission yet, so there is no film. Look around on its map.",
   nothing: "Nobody has recorded this mission yet. This is what the wiki says about it.",
 };

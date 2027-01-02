@@ -35,7 +35,7 @@ test("for one item only maps with foes that drop it count, also those that nobod
   expect(itemsOn(3, { foes })).toEqual([["Idol", 3], ["Cloth", 1]]);
 });
 
-const trip = (id: string, more: Partial<Trip> = {}): Trip => ({ id, name: id, by: "admin", isBot: true, about: "", maps: [1], mode: "hard", seconds: 90, party: 2, legs: [{ map: 1, parts: [{ do: "walk", points: [[0, 0], [10_000, 0]] }] }], ...more });
+const trip = (id: string, more: Partial<Trip> = {}): Trip => ({ id, name: id, by: "admin", isOurs: true, about: "", maps: [1], mode: "hard", seconds: 90, party: 2, legs: [{ map: 1, parts: [{ do: "walk", points: [[0, 0], [10_000, 0]] }] }], ...more });
 const NOBODY = { foes: { foes: [], places: [] }, runs: { runs: [], parts: [] } };
 
 test("a bot that nobody has recorded gets as many foes and gold items as its way is good for", () => {
@@ -46,13 +46,13 @@ test("a bot that nobody has recorded gets as many foes and gold items as its way
   const files = { foes: { foes: [mantid], places: [] }, runs: { runs: [run(1, 1_800, { items: { gold: 1 } })], parts: [] } };
   const [row] = tripRows([fights], files, null);
   // 2 foes in 90 seconds are 80 in an hour, and with 0.08 for each one there are 6.4 gold items for two people
-  expect(row).toMatchObject({ key: "route-fights", sort: "bot", recorded: null, killed: 2, foes: 80, coins: null });
+  expect(row).toMatchObject({ key: "route-fights", sort: "known", recorded: null, killed: 2, foes: 80, coins: null });
   expect(row!.gold).toBeCloseTo(3.2);
   // The recorded runs are all in hard mode, and nobody knows how many share the items if any party will do
   expect(tripRows([{ ...fights, mode: "normal" }], files, null)[0]).toMatchObject({ killed: 1, gold: null });
   expect(tripRows([{ ...fights, party: null }], files, null)[0]!.gold).toBeNull();
   // Who has drawn a way can say how far it is about foes
-  const wide = trip("wide", { isBot: false, legs: [{ map: 1, parts: [{ do: "pull", points: [[10_000, 0]], reach: 1_248 }] }] });
+  const wide = trip("wide", { isOurs: false, legs: [{ map: 1, parts: [{ do: "pull", points: [[10_000, 0]], reach: 1_248 }] }] });
   expect(tripRows([wide], files, null)[0]).toMatchObject({ sort: "drawn", killed: 3 });
 });
 
@@ -72,7 +72,7 @@ test("a bot that only runs kills nobody, and is after whoever has the item if it
   expect(tripRows(all, files, { name: "Bone" }).map((it) => [it.name, it.droppers])).toEqual([["raptors", null]]);
   expect(itemsOf(preyOf(all[2]!, files.foes)!)).toEqual([["Bone", 0]]);
   // What somebody has drawn can have the address of a bot, but not its foes
-  expect(preyOf({ ...all[1]!, isBot: false }, files.foes)).toBeNull();
+  expect(preyOf({ ...all[1]!, isOurs: false }, files.foes)).toBeNull();
 });
 
 test("a bot with several rounds in a run kills its foes in each one, and who comes in waves is not counted", () => {
@@ -84,7 +84,7 @@ test("a bot with several rounds in a run kills its foes in each one, and who com
 
 test("a recorded run of a part of the map counts for the bot that it fits", () => {
   const runs = { runs: [], parts: [run(1, 60, { party: 2, killed: 18, coins: 100, items: { gold: 1 } }), run(1, 60, { killed: 50 }), run(1, 600, { party: 2 })] };
-  const [bot, longer, theirs] = tripRows([trip("bot"), trip("longer", { seconds: 2_000 }), trip("theirs", { isBot: false })], { ...NOBODY, runs }, null);
+  const [bot, longer, theirs] = tripRows([trip("bot"), trip("longer", { seconds: 2_000 }), trip("theirs", { isOurs: false })], { ...NOBODY, runs }, null);
   // It took a minute until the last one was dead, and a minute and a half with the way back
   expect(bot).toMatchObject({ recorded: { runs: 1, killed: 18 }, seconds: 90, foes: 720, gold: 40, coins: 4_000 });
   expect([longer!.recorded, theirs!.recorded]).toEqual([null, null]);
@@ -97,10 +97,10 @@ test("what is known comes first, and then the short ones", () => {
 
 test("a farm that can be done in several ways is in the list once", () => {
   // Somebody else can call a way like one of ours, and that is a farm of its own
-  const rows = tripRows([trip("feathers"), trip("feathers-assassin"), trip("kappa"), trip("feathers-assassin", { isBot: false })], NOBODY, null);
+  const rows = tripRows([trip("feathers"), trip("feathers-assassin"), trip("kappa"), trip("feathers-assassin", { isOurs: false })], NOBODY, null);
   expect(rows.map((it) => [it.name, it.sort, it.others.map((other) => other.id)])).toEqual([
-    ["feathers", "bot", ["feathers-assassin"]],
-    ["kappa", "bot", []],
+    ["feathers", "known", ["feathers-assassin"]],
+    ["kappa", "known", []],
     ["feathers-assassin", "drawn", []],
   ]);
 });

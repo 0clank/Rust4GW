@@ -163,7 +163,7 @@ test("what people draw is among the routes, and teams are not", async () => {
   await share(store, game, "bob", { kind: "team", content: members(), note: "" });
   const id = await share(store, game, "ann", { kind: "way", content: way, note: "" });
   // 2,880 at 288 a second, and 5 seconds of waiting
-  expect((await listRoutes(store, "ann")).rows).toMatchObject([{ id, name: "Short", by: "ANN", isMine: true, isBot: false, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 }]);
+  expect((await listRoutes(store, "ann")).rows).toMatchObject([{ id, name: "Short", by: "ANN", isMine: true, isOurs: false, kind: "farm", maps: [239], classes: ["ritualist"], seconds: 15 }]);
   expect((await listRoutes(store, null)).rows[0]!.isMine).toBe(false);
 
   await store.update(shared).set({ isHidden: true });
@@ -176,13 +176,13 @@ test("the farms and vanquishes of our bots are shared like all others, and keep 
   // Quests and missions are in the campaign
   expect(rows.map((it) => it.id).sort()).toEqual(routes.filter((it) => it.kind !== "campaign").map((it) => it.id).sort());
   // bots/farms/mantids.json and bots/farms/vaettirs.py
-  expect(rows.find((it) => it.id === "mantids")).toMatchObject({ name: "Mantids", by: "admin", isBot: true, kind: "farm", maps: [239], seconds: of("mantids").minutes! * 60 });
+  expect(rows.find((it) => it.id === "mantids")).toMatchObject({ name: "Mantids", by: "admin", isOurs: true, kind: "farm", maps: [239], seconds: of("mantids").minutes! * 60 });
   expect(rows.find((it) => it.id === "vaettirs")!.maps).toEqual([482, 546]);
   expect(rows.find((it) => it.id === "ferndale")).toMatchObject({ kind: "vanquish", mode: "hard" });
   expect((await oneShared(store, "mantids", null))!.content).toEqual(of("mantids"));
   // The farm finder has the recorded runs of whole maps for the vanquishes
   const { trips } = await listTrips(store);
-  expect([trips.length, trips.every((it) => it.isBot)]).toEqual([routes.filter((it) => it.kind === "farm").length, true]);
+  expect([trips.length, trips.every((it) => it.isOurs)]).toEqual([routes.filter((it) => it.kind === "farm").length, true]);
   expect(trips.find((it) => it.id === "mantids")).toMatchObject({ by: "admin", party: of("mantids").size, legs: [{ map: 239, walk: of("mantids").legs[1]!.walk }] });
 
   await takeBack(store, "admin", "mantids");

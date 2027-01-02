@@ -23,7 +23,7 @@ code of a tool is in a folder of `src`, `src/site` is what all of them share, an
 | `/leaderboard` | [Leaderboards](#leaderboards): the best teams overall. `/leaderboard/maps` has all maps, `/leaderboard/missions` the missions, and `/leaderboard/wajjun-bazaar?mode=hard` is that of one |
 | `/tournament` | [Weekly tournament](#weekly-tournament): enter a team, the ranking, and the finals. `/tournament/2027-01-04` is that of another week |
 | `/puzzles` | [Puzzle fights](#puzzle-fights): one boss with one odd rule, and who beats it fastest. `/puzzles/alone` is one of them |
-| `/routes` | [Routes](#routes) of bots, and those that players have drawn. `/routes/mantids` is that of a bot, and `/routes/k3x9mpq2a` a drawn one |
+| `/routes` | [Routes](#routes): farms and vanquishes, also those that players have drawn. `/routes/mantids` is one of ours, and `/routes/k3x9mpq2a` a drawn one |
 | `/teams` | [Teams](#shared) that people share, and `/teams/k3x9mpq2a` is one of them, with [what players say](#comments) about it. `/shared` leads there |
 | `/hero-teams` | [Teams of heroes](#shared) to take along, without a build for the player. `/hero-teams/k3x9mpq2a` is one of them |
 | `/builds`, `/hero-builds` | [Builds](#shared) for one character, the player or a hero, and `/builds/k3x9mpq2a` is one of them |
@@ -58,6 +58,17 @@ npm run build && npm start   # then open http://localhost:8080
 
 What the pages show of foes, items, pets, NPCs, quests and maps is made from `world/world.db` and `world/ground.db` into the folder `prepared`
 (`server/database.ts`, `server/prepared.ts`). That takes half a minute, and only happens again after one of the two has changed.
+
+## No page mentions a bot
+
+The website belongs to the community. Our bots only bring data from the game into it, and no page says that there are any: not for visitors, not for
+admins, and not in Discord, where ours is "the app". `tests/words.test.ts` reads all texts of `src` and `server` and all routes for it.
+
+- **What bots do** is told as what it is for a player: a farm, a route, the way through a mission. Never say that players made or proved what a bot did.
+- **Routes** have the description of their bot, or the one in `server/route-notes.ts` if that is about using the bot. So whoever changes the description
+  of a bot that is in there changes the note too.
+- **Errors of the simulation** go through `plain` or `whyOf` of `src/site/words.ts` before somebody reads them.
+- **Comments, names in the code and this file** may say it. So may the files that the simulation loads, which nobody sees on a page.
 
 ## Accounts
 
@@ -524,12 +535,12 @@ until somebody stops it: it swaps a build or a skill, and keeps what is surely b
 
 Draw a way over a map, say where to pull, fight, use a skill or wait, and see whether a team survives it. A way is the same as a
 [bot](../../docs/bot-format.md) that leaves its outpost: each part of a step is one action of it (`src/route-planner/way.ts`), and the
-farms of `bots/farms` are the examples.
+farms of `bots/farms` that are such a way are the examples (`src/route-planner/examples.ts`).
 
 - **Everybody** can save a way, copy a link that carries the whole way with its team, and share it, see [Routes](#routes).
-- **Only admins** see "Make a bot out of it", here and at each shared way (`src/route-planner/bot.tsx`). It saves a file for the bot window. "The
-  file of a bot" under "Open" is only for them too, and opens any other bot that does nothing but what the planner knows. Neither is a secret:
-  a shared way is public, and the page that plays it in the simulation makes the same bot.
+- **Only admins** see "Save as a file", here and at each shared way (`src/route-planner/bot.tsx`). That file is a bot: put it into the folder `conf/bots`
+  of Rust4GW, and press Reload in its window. "A file from your PC" under "Open" is only for them too, and opens any other bot that does nothing but
+  what the planner knows. Neither is a secret: a shared way is public, and the page that plays it in the simulation makes the same bot.
 
 A way can go over up to 6 maps. A click on an exit, or "Go to Sunqua Vale" under "Add a step", walks there and goes on where one comes out on the
 next map. Each map has its own steps and is shown by itself, and while a run is watched, the page follows it from map to map. Exits to outposts
@@ -582,11 +593,11 @@ hottest places also says in how many runs somebody died there. The address has i
 
 ## Farm finder
 
-What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, the **farm of a bot**, or a way that a
+What gives the most gold items, coins or foes in an hour: a **whole map** in hard mode, a **known farm**, or a way that a
 **player** has drawn. Whoever wants "One item" sees whose foes can drop it.
 
 - Whole maps are counted in the recorded runs of `world/world.db`: `seen_run`. Only the sums of a run are on the website, never a recording.
-- The farms of bots are those among the [routes](#routes). Each is in the list once: `SAME_FARM` in `src/farm-finder/hunts.ts` has the routes that are only another way to
+- The known farms are those of our bots among the [routes](#routes). Each is in the list once: `SAME_FARM` in `src/farm-finder/hunts.ts` has the routes that are only another way to
   do one, for another class or a small team. The chosen farm links to them.
 - A recorded run in which only a part of a map was killed belongs to the farm of a bot if the map, the number of people and about the time fit.
   Only the mantids have one so far.

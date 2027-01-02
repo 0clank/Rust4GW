@@ -37,7 +37,7 @@ export async function answerDiscord(request: Request, key: KeyObject, knows: Kno
     const choices = await (command?.suggest(knows, String(text ?? "")) ?? Promise.resolve([])).catch(report);
     return Response.json({ type: ANSWER.choices, data: { choices: choices ?? [] } });
   }
-  if (type !== ASKED.command || !command) return say({ content: "This bot does not know that command any more.", flags: ONLY_FOR_YOU });
+  if (type !== ASKED.command || !command) return say({ content: "This command does not exist any more.", flags: ONLY_FOR_YOU });
   count(command.about.name);
   const given: Given = Object.fromEntries(options.map((it) => [it.name, String(it.value ?? "")]));
   const message = await command.answer(knows, given, new URL(request.url).origin).catch(report);
@@ -45,6 +45,6 @@ export async function answerDiscord(request: Request, key: KeyObject, knows: Kno
 }
 
 const report = (error: unknown): null => {
-  console.error("The bot of Discord:", error);
+  console.error("The app in Discord:", error);
   return null;
 };

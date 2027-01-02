@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { Foe, Run } from "../src/build-editor/runs";
@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { me, meIs, NOBODY } from "../src/account/me";
 import { MakeBot } from "../src/route-planner/bot";
 import { changed, endOf, exitStep, placeBefore, placeFor } from "../src/route-planner/change";
+import { FILES } from "../src/route-planner/examples";
 import { drawn, fromBot, legsOf, placesOf, readWay, secondsOf, toBot, type Part, type Point, type Step, type Way } from "../src/route-planner/way";
 import { entrancesFrom } from "../server/database";
 import { fight, game, hero, player, run, team } from "./facts";
@@ -87,10 +88,24 @@ describe("a way as a bot", () => {
 
   test("a bot that does more than a way can is refused with the reason", () => {
     const bot = (...actions: object[]) => ({ ...mantids, actions: [mantids.actions[0], ...actions] });
-    expect(() => fromBot(bot({ do: "talk", at: [0, 0] }), MAPS)).toThrow('action 2 of this bot, "talk"');
+    expect(() => fromBot(bot({ do: "talk", at: [0, 0] }), MAPS)).toThrow('action 2 of this file, "talk"');
     expect(() => fromBot(bot({ do: "hero_skill", hero: 2, slot: 1 }), MAPS)).toThrow("action 2");
     expect(() => fromBot({ ...mantids, actions: [] }, MAPS)).toThrow("leaving an outpost");
-    expect(() => fromBot([1, 2], MAPS)).toThrow("not the file of a bot");
+    expect(() => fromBot([1, 2], MAPS)).toThrow("not the file of a way");
+  });
+
+  test("each farm that is a way is an example", () => {
+    const farms = readdirSync(resolve(home, "bots/farms")).filter((it) => it.endsWith(".json")).map((it) => JSON.parse(readFileSync(resolve(home, "bots/farms", it), "utf8")) as unknown);
+    const isWay = (farm: unknown) => {
+      try {
+        fromBot(farm, MAPS);
+        return true;
+      } catch (error) {
+        // The map of a new one is not in MAPS
+        return String(error).includes("leaving an outpost") && (farm as typeof mantids).actions?.[0]?.do === "leave_outpost";
+      }
+    };
+    expect(FILES).toEqual(farms.filter(isWay));
   });
 
   test("a broken link is no way", () => {
@@ -119,7 +134,7 @@ test("only admins can make a bot out of a way", () => {
   meIs({ ...me(), user });
   expect(shown()).toBe("");
   meIs({ ...me(), user: { ...user, isAdmin: true } });
-  expect(shown()).toContain("Make a bot out of it");
+  expect(shown()).toContain("Save as a file");
   meIs(NOBODY);
 });
 

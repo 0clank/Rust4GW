@@ -11,7 +11,7 @@ export const Route = createFileRoute("/routes/{-$id}")({
     const one = loaderData ? (JSON.parse(loaderData) as AnyRoute | null) : null;
     if (!one) return { meta: [{ title: "Routes - Rust4GW" }] };
     if (one.shared) return headOf(one.shared.name, aboutShared(one.shared));
-    const { name, kind, about } = one.bot!.route;
+    const { name, kind, about } = one.ours!.route;
     return headOf(name, `${ROUTE_KINDS[kind].one} by Rust4GW. ${about}`.trim());
   },
   component: Page,

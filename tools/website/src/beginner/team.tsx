@@ -97,7 +97,7 @@ function HowItDid({ team, profession }: { team: TeamKey; profession: string }) {
       <p className="quiet">
         {`With you as a ${profession}, it cleared the four areas in ${shareOf(own)} runs. `}
         {team === "next" && `In hard mode it won ${shareOf(RESULTS.hard)}. `}
-        In Vizunah Square runs are mostly lost because Master Togo dies, which happens to stronger teams too. Everybody is level 20 there with the best armor. In the game a run can go differently, also because you play it and not a bot.
+        In Vizunah Square runs are mostly lost because Master Togo dies, which happens to stronger teams too. Everybody is level 20 there with the best armor. In the game a run can go differently, also because you play it yourself.
       </p>
     </>
   );

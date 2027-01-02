@@ -28,7 +28,7 @@ const WORDS: Record<After, { name: string; column: string; unit: string }> = {
 const COLUMNS: After[] = ["gold", "coins", "foes"];
 const FROM: Record<Sort, { name: string; sign: Glyph }> = {
   map: { name: "Whole maps", sign: "map" },
-  bot: { name: "Farms of bots", sign: "swords" },
+  known: { name: "Known farms", sign: "swords" },
   drawn: { name: "Drawn by players", sign: "route" },
 };
 const TIMES = ["20", "30", "45", "60"];
@@ -380,7 +380,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
           {row.foes === null
             ? ", so its loot is not known."
             : `. The foes are those that were recorded where it goes${row.gold === null ? "" : ", and the gold items are your part of what so many drop in recorded runs"}.`}
-          {!trip.isBot && " Its time is that of walking and waiting."}
+          {!trip.isOurs && " Its time is that of walking and waiting."}
         </p>
       )}
       <Drops of={drops} files={files} map={map && met.length > 0 ? { slug: map.slug, mode: met.some((it) => it.spot[1] === 1) ? "hard" : "normal" } : null} />
@@ -396,7 +396,7 @@ function ChosenTrip({ row, trip, files, item, placeOf, about }: OfChosen & { tri
       )}
       <div className="card-buttons">
         <a className="button is-main" href={linkTo("routes", trip.id)}>
-          {trip.isBot ? "See its route and its team" : "See its route"}
+          {trip.isOurs ? "See its route and its team" : "See its route"}
         </a>
         {map && (
           <a className="button" href={linkTo("map-viewer", null, { map: map.slug, ...(row.mode ? { mode: row.mode } : {}) })}>

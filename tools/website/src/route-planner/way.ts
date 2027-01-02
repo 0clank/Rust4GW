@@ -315,20 +315,20 @@ export interface FromBot {
 
 /** Throws with a reason that can be shown if it does something that a way cannot. */
 export function fromBot(value: unknown, maps: Iterable<{ id: number; name: string }>): FromBot {
-  if (!isObject(value) || value.format !== FORMAT || !Array.isArray(value.actions)) throw new Error("This is not the file of a bot.");
+  if (!isObject(value) || value.format !== FORMAT || !Array.isArray(value.actions)) throw new Error("This is not the file of a way.");
   const [first, ...rest] = value.actions as unknown[];
   const leaves = isObject(first) && first.do === "leave_outpost" ? first : null;
   const all = maps instanceof Array ? maps : [...maps];
   const map = leaves && mapFrom(leaves.map, all);
   const from = mapFrom(value.start, [...OUTPOSTS].map(([id, { name }]) => ({ id, name })));
-  if (!map || !from) throw new Error("Only bots that begin by leaving an outpost can be opened here, such as Mantids.");
+  if (!map || !from) throw new Error("Only ways that begin by leaving an outpost can be opened here, such as Mantids.");
   const heroes = isObject(value.party) && Array.isArray(value.party.heroes) ? value.party.heroes.filter(isObject) : [];
   const steps: Step[] = [];
   let last: string | null = null;
   for (const [at, action] of rest.entries()) {
     const fields = isObject(action) ? partOf(action, all) : null;
     const part = fields && readPart(fields, heroes.length + 1);
-    if (!part) throw new Error(`The way cannot have action ${at + 2} of this bot, "${isObject(action) ? String(action.do) : "?"}".`);
+    if (!part) throw new Error(`The way cannot have action ${at + 2} of this file, "${isObject(action) ? String(action.do) : "?"}".`);
     const name = isObject(action) && typeof action.note === "string" ? action.note : "";
     // The notes of a bot say what several actions are good for together, and nothing of a step happens on the next map
     if (name && name === last && !exitOf(steps.at(-1)!)) steps.at(-1)!.parts.push(part);

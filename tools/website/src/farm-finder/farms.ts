@@ -14,7 +14,7 @@ export const AFTER = ["gold", "coins", "foes", "item"] as const;
 export type After = (typeof AFTER)[number];
 
 /** What a farm is: a map as a whole, that of a bot, or a way that somebody has drawn. */
-export const SORTS = ["map", "bot", "drawn"] as const;
+export const SORTS = ["map", "known", "drawn"] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The recorded runs of a farm. */
@@ -142,8 +142,8 @@ const isNamed = (name: string, wanted: string) => {
 };
 
 /** Whom a farm is after. `null`: whoever stands where it fights. */
-function huntedBy({ id, isBot, maps }: Pick<Trip, "id" | "isBot" | "maps">, { foes, places }: Pick<Foes, "foes" | "places">): FoeOf[] | null {
-  const names = isBot && Object.hasOwn(HUNTS, id) ? HUNTS[id]! : null;
+function huntedBy({ id, isOurs, maps }: Pick<Trip, "id" | "isOurs" | "maps">, { foes, places }: Pick<Foes, "foes" | "places">): FoeOf[] | null {
+  const names = isOurs && Object.hasOwn(HUNTS, id) ? HUNTS[id]! : null;
   if (!names) return null;
   const all = foes.filter((foe) => names.some((it) => isNamed(foe.name, it)));
   const here = all.filter((foe) => foe.places.some((at) => maps.includes(places[at]!.map ?? -1)) || foe.spots.some(([map]) => maps.includes(map)));
@@ -162,8 +162,8 @@ export interface Prey {
 /** Whom a bot kills, or who goes a drawn way. `null`: nobody knows, or it only runs. */
 export function preyOf(trip: Omit<Trip, "by">, files: Pick<Foes, "foes" | "places">): Prey | null {
   const hunted = huntedBy(trip, files);
-  const { isBot } = trip;
-  if (hunted && isBot && IN_WAVES.includes(trip.id)) return { kinds: hunted, met: [], rounds: 1 };
+  const { isOurs } = trip;
+  if (hunted && isOurs && IN_WAVES.includes(trip.id)) return { kinds: hunted, met: [], rounds: 1 };
   if (!hunted && !trip.legs.some((leg) => leg.parts.some(isFight))) return null;
   const met = new Map<Spot, FoeOf>();
   for (const { map, parts, walk } of trip.legs) {
@@ -178,15 +178,15 @@ export function preyOf(trip: Omit<Trip, "by">, files: Pick<Foes, "foes" | "place
     const inMode = here.filter(({ spot }) => spot[1] === (trip.mode === "normal" ? 0 : 1));
     for (const { foe, spot } of inMode.length > 0 ? inMode : here) if (isMet([spot[3], spot[4]])) met.set(spot, foe);
   }
-  return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })), rounds: (isBot && ROUNDS[trip.id]) || 1 };
+  return { kinds: hunted ?? [...new Set(met.values())], met: [...met].map(([spot, foe]) => ({ foe, spot })), rounds: (isOurs && ROUNDS[trip.id]) || 1 };
 }
 
 /** A recorded run is one of a bot if it took at most so many times as long as the farm says, or as short. */
 const LIKE = 2;
 
 /** Runs of a bot. The recordings do not say whose they are: it is the same map, as many people and about the time that it takes. */
-function runsOf({ isBot, maps, mode, party, seconds }: Trip, parts: readonly RunOf[]): RunOf[] {
-  if (!isBot || maps.length !== 1 || mode !== "hard" || party === null || seconds === null) return [];
+function runsOf({ isOurs, maps, mode, party, seconds }: Trip, parts: readonly RunOf[]): RunOf[] {
+  if (!isOurs || maps.length !== 1 || mode !== "hard" || party === null || seconds === null) return [];
   return parts.filter((it) => it.map === maps[0] && it.party === party && it.seconds <= seconds * LIKE && it.seconds >= seconds / LIKE);
 }
 
@@ -198,8 +198,8 @@ export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Fo
   const perFoe = goldOfFoe(runs.runs);
   const drops = (foe: FoeOf) => foe.drops.some(([name]) => name === item?.name);
   return trips.flatMap((trip): Row[] => {
-    const { isBot } = trip;
-    if (isBot && farmOf(trip)) return [];
+    const { isOurs } = trip;
+    if (isOurs && farmOf(trip)) return [];
     const prey = preyOf(trip, foes);
     if (item && !prey?.kinds.some(drops)) return [];
     const own = runsOf(trip, runs.parts);
@@ -214,10 +214,10 @@ export function tripRows(trips: readonly Trip[], { foes, runs }: { foes: Pick<Fo
     return [
       {
         key: `route-${id}`,
-        sort: isBot ? "bot" : "drawn",
+        sort: isOurs ? "known" : "drawn",
         name,
         trip,
-        others: isBot ? trips.filter((it) => it.isBot && farmOf(it) === id) : [],
+        others: isOurs ? trips.filter((it) => it.isOurs && farmOf(it) === id) : [],
         maps,
         mode,
         party,

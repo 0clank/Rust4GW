@@ -1,4 +1,4 @@
-// "Make a bot out of it" in the route planner and at a shared way. Only admins have it: all others share their ways.
+// "Save as a file" in the route planner and at a shared way. It is the file of a bot, which the page does not say. Only admins have it: all others share their ways.
 
 import { me } from "../account/me";
 import type { Game } from "../build-editor/numbers";
@@ -27,12 +27,12 @@ export function MakeBot({ game, way, entrance, seconds, said }: Props) {
     const link = Object.assign(document.createElement("a"), { href: address, download: `${slugOf(way.name)}.json` });
     link.click();
     setTimeout(() => URL.revokeObjectURL(address), 10_000);
-    said("Put the file into the folder conf/bots of Rust4GW, and press Reload in the window of the bots.");
+    said("The file is in your downloads, for Rust4GW on your PC.");
   };
   return (
     <button type="button" className="button" title="Only admins can do this" disabled={way.steps.length === 0} onClick={make}>
-      <Sign of="bot" size={16} />
-      Make a bot out of it
+      <Sign of="save" size={16} />
+      Save as a file
     </button>
   );
 }

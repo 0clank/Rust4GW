@@ -10,6 +10,7 @@ import type { Effect, Facts, Farm, FarmMember, Given, Grows, Hero, OfMode, Side,
 import { run } from "../src/build-editor/program.ts";
 import type { Mode } from "../src/build-editor/team";
 import { programForBrowser, readTexts } from "./browser.ts";
+import { noteOf } from "./route-notes.ts";
 import { programIn } from "./simulate.ts";
 
 type Row = Record<string, string | number | null>;
@@ -333,7 +334,7 @@ async function readFarm(home: string, { file, about, map }: NonNullable<Playable
   const heroes = party.heroes.map(({ hero, profession, build }): FarmMember => ({ hero, profession, build, gear: null }));
   return {
     map: map ?? "",
-    about,
+    about: about && noteOf(file.replace(/^bots\/|\.json$/g, ""), about),
     mode: mode === "hard" ? "hard" : "normal",
     party: [{ hero: null, profession: you.profession, build: you.build, gear: you.equipment ?? null }, ...heroes],
   };

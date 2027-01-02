@@ -1,6 +1,7 @@
 // What the runs of a way say about it: how many survive, what they kill, how much health is left where, and in which step one died.
 
 import type { Death, Run } from "../build-editor/runs";
+import { plain } from "../site/words";
 import type { AsBot, Point, Step } from "./way";
 
 /** The bot says it so when the player has died: gw-json and gw-engine. */
@@ -63,7 +64,7 @@ export function endOf(run: Run, stepOf: AsBot["stepOf"]): Ended | null {
   const death = run.fights.flatMap((it) => it.deaths).find((it) => it.member === 0) ?? null;
   const [, number, why] = /^action (\d+) (?:\(.*?\) )?failed: (.*)$/s.exec(run.error ?? "") ?? [];
   const time = death?.t ?? run.actions.at(-1)?.[0] ?? run.seconds * 1_000;
-  return { step: number ? stepOf[Number(number)] : stepAt(run, time, stepOf), time, death, why: why ?? run.error ?? "the player died", left: run.left };
+  return { step: number ? stepOf[Number(number)] : stepAt(run, time, stepOf), time, death, why: plain(why ?? run.error ?? "the player died"), left: run.left };
 }
 
 const middle = <T>(all: readonly T[], of: (one: T) => number): T | undefined => all.toSorted((a, b) => of(a) - of(b))[Math.floor((all.length - 1) / 2)];

@@ -99,7 +99,7 @@ export interface RouteRow {
   kind: ListedKind;
   by: string;
   /** Nobody has drawn it: a bot goes there. */
-  isBot: boolean;
+  isOurs: boolean;
   isMine: boolean;
   /** Without outposts, each once. */
   maps: number[];
@@ -117,7 +117,7 @@ export interface RouteList {
 }
 
 /** A route that kills something or opens chests, as the farm finder wants it. */
-export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "isBot" | "maps" | "mode" | "seconds"> {
+export interface Trip extends Pick<RouteRow, "id" | "name" | "by" | "isOurs" | "maps" | "mode" | "seconds"> {
   about: string;
   /** With the player. `null`: any. */
   party: number | null;
@@ -183,7 +183,7 @@ export const secondsIn = ({ minutes }: Pick<BotRoute, "minutes">) => (minutes ==
 export const tripOf = (route: BotRoute): Omit<Trip, "by"> => ({
   id: route.id,
   name: route.name,
-  isBot: true,
+  isOurs: true,
   about: route.about,
   maps: mapsOf(route.legs),
   mode: route.mode,

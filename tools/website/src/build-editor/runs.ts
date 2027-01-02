@@ -1,6 +1,7 @@
 // What the simulation tells about its runs, and what can be read from it: why a team failed, and what each skill was good for.
 
 import type { Filmed } from "../cinema/film";
+import { plain } from "../site/words";
 import type { Details, Seen } from "./events";
 import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
@@ -197,7 +198,7 @@ export const isSuccess = ({ mission, is_farm, killed, left, error }: Run) =>
 function stopOf({ error }: Run): string | null {
   if (error === null) return null;
   const [, step, why] = /^action \d+ \((.*?)\) failed: (.*)$/s.exec(error) ?? [];
-  return step ? `The bot stopped at "${step}": ${why}.` : `The bot stopped: ${error}.`;
+  return plain(step ? `The run stopped at "${step}": ${why}.` : `The run stopped: ${error}.`);
 }
 
 /** "Run 2". `first` is the seed of the first one. */
@@ -227,7 +228,7 @@ export function endOf(run: Run): string {
   if (run.is_farm) return isSuccess(run) ? "Done" : run.error?.includes("the player died") ? "Died" : run.error ? "Stopped" : "Nobody killed";
   if (isSuccess(run)) return "Cleared";
   if (run.error?.includes("wiped")) return "Gave up";
-  if (run.error) return `Stopped: ${run.error}`;
+  if (run.error) return `Stopped: ${plain(run.error)}`;
   return mission ? "Not won" : `${count(run.left, "foe")} not reached`;
 }
 

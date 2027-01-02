@@ -46,7 +46,7 @@ export const addBot = (): string | null => {
 
 export async function answerHere(request: Request): Promise<Response> {
   const bot = theBot();
-  if (!bot) return new Response("There is no bot here.", { status: 404 });
+  if (!bot) return new Response("Discord is not connected here.", { status: 404 });
   return answerDiscord(request, bot.key, KNOWS, (what) => tally(`api discord-${what}`));
 }
 

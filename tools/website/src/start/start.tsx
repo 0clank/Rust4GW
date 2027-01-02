@@ -141,8 +141,8 @@ export function StartPage() {
         <div>
           <Sign of="pc" size={26} />
           <span>
-            <b>The bot on your PC</b>
-            <small>Recordings stay there, unless you <a href="/recordings">send them in</a>, and so does “Why did we die?”</small>
+            <b>Help with what you play</b>
+            <small>The simulation only knows maps that somebody has recorded in the game. <a href="/recordings">Send in yours</a></small>
           </span>
         </div>
       </section>

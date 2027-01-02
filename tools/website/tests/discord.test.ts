@@ -173,7 +173,7 @@ test("/today has the quests that are there now, until when, and a team where we 
 });
 
 test("a command that has gone, and one that fails, still get an answer", async () => {
-  expect((await command("weather", {})).content).toContain("does not know");
+  expect((await command("weather", {})).content).toContain("does not exist");
   knows = { ...knows, board: async () => Promise.reject(new Error("the database is away")) };
   expect(await command("team", { map: "wajjun-bazaar" })).toMatchObject({ content: expect.stringContaining("went wrong"), flags: 64 });
 });

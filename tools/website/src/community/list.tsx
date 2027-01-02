@@ -72,7 +72,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
       order: (a, b) => a.name.localeCompare(b.name),
       cell: (it) => (
         <span className="named">
-          <Sign of={it.isBot ? "swords" : "route"} size={17} />
+          <Sign of={it.isOurs ? "swords" : "route"} size={17} />
           <span>
             <b>{it.name}</b> <span className="quiet">by {it.by}</span>
           </span>
@@ -138,7 +138,7 @@ export function Routes({ maps, chosen }: { maps: readonly MapOf[]; chosen: Chose
         map={() => null}
         details={(it) => linkTo("routes", it.id)}
         short={(it) => ({
-          picture: <Sign of={it.isBot ? "swords" : "route"} size={20} />,
+          picture: <Sign of={it.isOurs ? "swords" : "route"} size={20} />,
           name: it.name,
           about: [`by ${it.by}`, ...(it.seconds === null ? [] : [timeOf(it.seconds)]), it.where].join(", "),
           ...(it.stars === null ? {} : { number: it.stars.toFixed(1) }),

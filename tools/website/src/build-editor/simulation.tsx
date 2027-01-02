@@ -8,7 +8,7 @@ import { filmOf, keepFilm } from "../cinema/play";
 import { isPhone, simulateHere } from "./browser";
 import { teamOfFarm } from "./farms";
 import { type Game } from "./numbers";
-import { capital } from "../site/words";
+import { capital, plain, whyOf } from "../site/words";
 import { nameOfPlace, placeOf } from "./places";
 import { Results } from "./results";
 import type { Warnings } from "./rules";
@@ -138,14 +138,14 @@ export function useSimulations(game: Game): Simulations {
           // Without it the cinema plays the run once more
           if (run) linkToFilm(game, team, run.seed, run).then((link) => keepFilm(link, filmOf(game, team, run, line)), console.error);
         } else if (line.is === "end") change(() => ({ missing: line.missing }));
-        else if (line.is === "failed") change(() => ({ error: line.error }));
+        else if (line.is === "failed") change(() => ({ error: plain(line.error) }));
       },
       stop.signal,
     ).then(
       () => over(null),
       (error: unknown) => {
         if (stop.signal.aborted) return over("Stopped.");
-        const why = error instanceof Error ? error.message : String(error);
+        const why = whyOf(error);
         if (isHere) return over(`The simulation failed. ${why}`);
         over(`The build editor lost its server (${why}). Start it again, and reload this page.`);
       },
@@ -202,7 +202,7 @@ export function Setup(props: {
     if (!next.farm) return change({ ...team, map: next.id, farm: null });
     // Its bot knows only its own party
     change(teamOfFarm(game, next, next.farm));
-    say(`This is the party that the bot ${next.name} asks for, and you can change it. Undo brings back the team that was open before.`);
+    say(`This is the party for the farm ${next.name}, and you can change it. Undo brings back the team that was open before.`);
   };
   const farms = maps.filter((it) => it.farm);
   return (
@@ -404,7 +404,7 @@ function About({ map, mode }: { map: GameMap; mode: Mode }) {
     <p className="quiet">
       {map.farm ? (
         <>
-          The bot pulls {count(all, "foe")} together in {map.farm.map} and kills them at once: {listOf(some, 5)}. It uses each skill by its place
+          The party pulls {count(all, "foe")} together in {map.farm.map} and kills them at once: {listOf(some, 5)}. Each skill is used by its place
           on the bar, so change what you like, but keep the order.
         </>
       ) : map.isMission ? (

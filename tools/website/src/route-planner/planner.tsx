@@ -1,5 +1,5 @@
 // The route planner: somebody draws a way over a map and through its exits to the next ones, the simulation walks it many times, and what
-// works is shared. Only admins can make a bot out of it.
+// works is shared. Only admins can save it as a file for the bot.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field } from "../site/field";
@@ -22,7 +22,7 @@ import { loadFloor } from "../site/load";
 import { LoadingPart } from "../site/loading";
 import { linkTo, nameOfMap, readNow, remember, setAddress, setNow } from "../site/now";
 import { Icon, Menu, Sign, Tabs, useNarrow } from "../site/ui";
-import { count } from "../site/words";
+import { count, plain, whyOf } from "../site/words";
 import { Publish } from "../shared/publish";
 import { MakeBot } from "./bot";
 import { changed, endOf, exitStep, placeBefore, placeFor } from "./change";
@@ -383,7 +383,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
     setWatched(null);
     setProgress({ done: 0, of: RUNS });
     const hear = (line: Line) => {
-      if (line.is === "failed") setFailed(line.error);
+      if (line.is === "failed") setFailed(plain(line.error));
       if (line.is === "map" && line.id === way.map) setStarts((it) => ({ ...it, [entrance.outpost]: line.start }));
       if (line.is !== "run") return;
       runs.push(line);
@@ -398,7 +398,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
       await play(game, team, { runs: RUNS, seed, bot, others }, hear, stop.signal);
       remember({ tool: "route-planner", title: way.name || `A way on ${map.name}`, note: `${nameOfMap(map)}, ${way.mode}`, link: linkTo("route-planner", null, { map: map.slug, mode: way.mode }) });
     } catch (error) {
-      if (!stop.signal.aborted) setFailed(error instanceof Error ? error.message : String(error));
+      if (!stop.signal.aborted) setFailed(whyOf(error));
     }
     setProgress(null);
   };
@@ -523,7 +523,7 @@ function OnMap({ map, maps, foes, game, known, first, open, to, isBroken }: OnMa
               {isAdmin && (
                 <li>
                   <button type="button" onClick={() => file.current?.click()}>
-                    The file of a bot
+                    A file from your PC
                   </button>
                 </li>
               )}

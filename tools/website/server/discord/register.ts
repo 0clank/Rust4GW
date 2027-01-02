@@ -21,7 +21,7 @@ export async function register({ id, secret }: { id: string; secret: string }, a
     body: new URLSearchParams({ grant_type: "client_credentials", scope: "applications.commands.update" }),
     signal: AbortSignal.timeout(PATIENCE),
   });
-  const { access_token } = (await answerOf(signIn, "let the bot in")) as { access_token: string };
+  const { access_token } = (await answerOf(signIn, "let the app in")) as { access_token: string };
   const done = await ask(`${DISCORD}/applications/${id}/commands`, {
     method: "PUT",
     headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" },

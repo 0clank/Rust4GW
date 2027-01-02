@@ -143,7 +143,7 @@ export function Ground(props: { game: Game; team: Team; ground: Shape; run: Run;
           <i className="foe dead" /> Killed
         </li>
         {wanted.length < run.foes.length && (
-          <li title="The bot leaves them alone.">
+          <li title="This farm leaves them alone.">
             <i className="foe aside" /> Other foe
           </li>
         )}
